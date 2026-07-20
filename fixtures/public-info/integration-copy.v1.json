@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "public-integration-copy",
+  "fixtureVersion": "1.0.0",
+  "platforms": {
+    "android": [
+      "Copy the res directory into the Android app module",
+      "android:icon",
+      "@mipmap/ic_launcher",
+      "android:roundIcon",
+      "@mipmap/ic_launcher_round",
+      "play_store_512.png",
+      "full square without a precomputed system mask or outer shadow"
+    ],
+    "ios": [
+      "Copy AppIcon.appiconset into Assets.xcassets",
+      "Any",
+      "Dark",
+      "Tinted",
+      "Dark preserves the resolved recipe and must contain transparency",
+      "Tinted is converted to grayscale after final composition while preserving alpha",
+      "do not pre-mask"
+    ],
+    "web": [
+      "Merge only the icons member from manifest-icons.fragment.json",
+      "Link favicon.ico with rel=\"icon\"",
+      "apple-touch-icon.png with rel=\"apple-touch-icon\"",
+      "regular and maskable PWA PNGs are referenced by the fragment"
+    ]
+  }
+}

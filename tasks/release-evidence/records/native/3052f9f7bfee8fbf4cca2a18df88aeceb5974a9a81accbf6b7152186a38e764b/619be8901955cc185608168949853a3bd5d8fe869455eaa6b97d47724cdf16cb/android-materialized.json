@@ -1,0 +1,105 @@
+{
+  "status": "passed",
+  "doctorStatus": "passed",
+  "warnings": [],
+  "target": "android",
+  "profile": "mvp",
+  "resolutionContext": {
+    "targetEnabled": true,
+    "vectorEligibility": {
+      "foreground": "eligible",
+      "background": "eligible",
+      "monochrome": "eligible"
+    }
+  },
+  "sourceZip": ".tmp/toolchains/generated/path-only.zip",
+  "sourceZipSha256": "c187509166cda3c268cbe32adfbd43a6e86c981d19af140053ea9fbafe9e3e5c",
+  "exportedAt": "2026-07-20T05:10:55.068Z",
+  "files": [
+    {
+      "path": "play_store_512.png",
+      "byteLength": 9919,
+      "sha256": "060d6609efc21b2a3ec42ab26926afb1535ead19861507fc843af22f3553a803"
+    },
+    {
+      "path": "README.md",
+      "byteLength": 402,
+      "sha256": "e1fa6f50b6e1538e397e72cba9701d35738e24ef418722ec93727732eb4f3185"
+    },
+    {
+      "path": "res/drawable/ic_launcher_background.xml",
+      "byteLength": 332,
+      "sha256": "fb72cddf2fa1dd6c3f73ef8f015a3b6e1260ffd6722f2947e0a4888064766ab7"
+    },
+    {
+      "path": "res/drawable/ic_launcher_foreground.xml",
+      "byteLength": 718,
+      "sha256": "b3d39bb6b72d1508cab75b12e3ab0ded1ffb5baab2a2516e8978348017e204d2"
+    },
+    {
+      "path": "res/drawable/ic_launcher_monochrome.xml",
+      "byteLength": 718,
+      "sha256": "60b94721b8c12425de00a473432962237cc9f66239b09130f8ad021e487ec4fa"
+    },
+    {
+      "path": "res/mipmap-anydpi-v26/ic_launcher_round.xml",
+      "byteLength": 344,
+      "sha256": "ada31da9e23f4520f3753e71ca23799a107431473daa3774b6cecac26847260c"
+    },
+    {
+      "path": "res/mipmap-anydpi-v26/ic_launcher.xml",
+      "byteLength": 344,
+      "sha256": "ada31da9e23f4520f3753e71ca23799a107431473daa3774b6cecac26847260c"
+    },
+    {
+      "path": "res/mipmap-hdpi/ic_launcher_round.png",
+      "byteLength": 1400,
+      "sha256": "99993bfb1d134edd954d0578733754c5f81471900949f990db7e7faa381dcd42"
+    },
+    {
+      "path": "res/mipmap-hdpi/ic_launcher.png",
+      "byteLength": 1049,
+      "sha256": "b8a23565642a01357efdad29f58df3a176ec5f4645b2466bb8991ba6a56d9b56"
+    },
+    {
+      "path": "res/mipmap-mdpi/ic_launcher_round.png",
+      "byteLength": 1040,
+      "sha256": "7d4f0698515fd7dafcc460b20569f1d6bfbadea6be56f2e1ac40841b8861390a"
+    },
+    {
+      "path": "res/mipmap-mdpi/ic_launcher.png",
+      "byteLength": 779,
+      "sha256": "2a95f5c251b9091336d6fef339e7d69b08ce7304230b446697db644ad1db89cf"
+    },
+    {
+      "path": "res/mipmap-xhdpi/ic_launcher_round.png",
+      "byteLength": 2073,
+      "sha256": "81503a391c8cda32aed6f01fec35e95ef7953b676b7d9e83bef6ffed9c2bb201"
+    },
+    {
+      "path": "res/mipmap-xhdpi/ic_launcher.png",
+      "byteLength": 1507,
+      "sha256": "eb8a4bb766d80c7409e8dc4950100604d7b1d5313a1614507ac1cda728baf822"
+    },
+    {
+      "path": "res/mipmap-xxhdpi/ic_launcher_round.png",
+      "byteLength": 3215,
+      "sha256": "c4bebe5579523177f707237f42df85365766dfac27bd4036eede5e796e7ad049"
+    },
+    {
+      "path": "res/mipmap-xxhdpi/ic_launcher.png",
+      "byteLength": 2197,
+      "sha256": "8fb3d7c36236b4ee17045dd84114a9b37381c39bd195bca1d0c3ece83d2f8ffb"
+    },
+    {
+      "path": "res/mipmap-xxxhdpi/ic_launcher_round.png",
+      "byteLength": 4549,
+      "sha256": "aecb2218c4c9c0ae43935820f247cc26b7196be6536681647f9fc1f998987a23"
+    },
+    {
+      "path": "res/mipmap-xxxhdpi/ic_launcher.png",
+      "byteLength": 3118,
+      "sha256": "8e86dc8e980ec281c1ea895b3cecd3a9b922d7e860d7cd40d4bf4ac80b1486c1"
+    }
+  ]
+}

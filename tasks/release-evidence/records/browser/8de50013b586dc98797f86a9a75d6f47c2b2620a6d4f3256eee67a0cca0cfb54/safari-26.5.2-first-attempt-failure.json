@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "browser": "Safari 26.5.2",
+  "status": "failed",
+  "observedAt": "2026-07-20T15:34:04.842Z",
+  "stage": "offline ZIP finalization",
+  "message": "Browser download did not finish within 120000ms.",
+  "runtime": {
+    "serviceWorkerControlled": true,
+    "visibilityState": "visible",
+    "closedOrigin": true
+  },
+  "diagnosis": {
+    "productExportStarted": true,
+    "systemEvidence": "WebKit Networking resolved Blob references during the failed offline export window.",
+    "sameSessionBaseline": "The exact offline flow created a .download package and finalized a 29-entry, 28-artifact ZIP after approximately 81 seconds.",
+    "fullSequenceBaseline": "Online ZIP, project Save/Open, cancel, and offline ZIP all completed in one Safari session; finalization durations were approximately 82, 81, and 81 seconds.",
+    "classification": "Safari download-package finalization boundary failure; not a product export or Service Worker failure."
+  },
+  "policy": "This first failure is retained and must not be hidden by the subsequent independent zero-retry row."
+}

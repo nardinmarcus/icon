@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-434859f51080ce8549f73f871a2a47b374ed7e2d21ae0084e0eb0ba1fcea96fd",
+  "requirementId": "project-roundtrip",
+  "status": "passed",
+  "observedAt": "2026-07-20T04:45:10.813Z",
+  "method": "Versioned project schema unit regressions and production browser flows",
+  "environment": {
+    "os": "darwin arm64",
+    "node": "v22.22.3",
+    "packageVersion": "0.1.0",
+    "vitest": "4.1.10",
+    "playwright": "1.61.1",
+    "vite": "8.1.5",
+    "ci": true,
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm test",
+    "npm run test:e2e -- --workers=1 --retries=0"
+  ],
+  "assertions": [
+    "Current roundtrip, historical migrations, recovery, and future-schema read-only regressions passed."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/automated/434859f51080ce8549f73f871a2a47b374ed7e2d21ae0084e0eb0ba1fcea96fd/run.json",
+      "bytes": 5112,
+      "sha256": "sha256-a69147582eda2cd88c27bdc4e261c0372b00d8c15086f8dd60f74d70f4d66916"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/434859f51080ce8549f73f871a2a47b374ed7e2d21ae0084e0eb0ba1fcea96fd/03-unit.log",
+      "bytes": 12260,
+      "sha256": "sha256-3d5e1989cf77b24d23723fa9e4749a68474cd9778a0837ee7a97a1aa53f708aa"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/434859f51080ce8549f73f871a2a47b374ed7e2d21ae0084e0eb0ba1fcea96fd/06-e2e-three-engine.log",
+      "bytes": 4548,
+      "sha256": "sha256-5a412d8321075dc6b9492ed6d3cb94ff78517cd179041f6d901ea65cf1c50147"
+    }
+  ]
+}

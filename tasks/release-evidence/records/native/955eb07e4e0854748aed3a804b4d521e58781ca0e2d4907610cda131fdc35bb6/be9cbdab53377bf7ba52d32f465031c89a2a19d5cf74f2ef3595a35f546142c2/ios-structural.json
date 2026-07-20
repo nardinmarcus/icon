@@ -1,0 +1,63 @@
+{
+  "status": "structural-preflight-passed",
+  "checkedAt": "2026-07-20T02:58:54.847Z",
+  "input": {
+    "kind": "artifact-directory",
+    "root": ".tmp/toolchains/ios/generated-input",
+    "profile": "mvp",
+    "enabledAppearances": [],
+    "requireFixedAnyOpaque": false
+  },
+  "spec": {
+    "fixtureId": "ios-appicon-spec",
+    "fixtureVersion": "1.1.2",
+    "fixtureHash": "sha256-d594a103cb86753adfd2e031bc95f64418d1c2b637a2704451436ac78c97c7b8"
+  },
+  "contract": {
+    "fixtureId": "ios-mvp-artifacts",
+    "fixtureVersion": "1.0.1",
+    "fixtureHash": "sha256-4b76c42e7b2be8e2e4bc1ae4db6a440a7460cfb32c9b0e1a04d072c14d64bf63"
+  },
+  "selectorStatus": "candidate-needs-xcode",
+  "selectors": [
+    {
+      "filename": "AppIcon-Any-1024.png",
+      "idiom": "universal",
+      "platform": "ios",
+      "size": "1024x1024"
+    }
+  ],
+  "files": [
+    {
+      "path": "Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "physicalPath": "Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "artifactId": "ios-contents-json",
+      "bytes": 211,
+      "sha256": "e90bad09dc384798355eaa607262ea890018782054956c112240720ddf1bc35a"
+    },
+    {
+      "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-Any-1024.png",
+      "physicalPath": "Assets.xcassets/AppIcon.appiconset/AppIcon-Any-1024.png",
+      "artifactId": "ios-appicon-any",
+      "bytes": 23219,
+      "sha256": "ed6b630ed744b7f8affad589eb52323647539ef19fdb1e50ad7e913a1606976d",
+      "png": {
+        "width": 1024,
+        "height": 1024,
+        "bitDepth": 8,
+        "colorType": 6,
+        "hasTransparency": false,
+        "hasVisiblePixels": true,
+        "grayscale": false
+      }
+    },
+    {
+      "path": "README.md",
+      "physicalPath": "README.md",
+      "artifactId": "ios-integration-readme",
+      "bytes": 411,
+      "sha256": "a3839adb02be2675e72fc35b879b13d02181de73efba0b8063bd5407360069f6"
+    }
+  ],
+  "note": "This result does not prove actool, Xcode, App Store Connect, or App Review acceptance."
+}

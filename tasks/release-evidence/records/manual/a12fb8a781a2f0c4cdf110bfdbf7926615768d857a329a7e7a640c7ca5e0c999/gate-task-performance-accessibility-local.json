@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-a12fb8a781a2f0c4cdf110bfdbf7926615768d857a329a7e7a640c7ca5e0c999",
+  "requirementId": "task-performance-accessibility",
+  "status": "passed",
+  "observedAt": "2026-07-20T12:43:26.316Z",
+  "method": "Candidate-bound development-machine performance and automated accessibility regression",
+  "environment": {
+    "os": "darwin 25.5.0",
+    "architecture": "arm64",
+    "cpu": "Apple M1 Pro",
+    "logicalCpuCount": 10,
+    "memoryGiB": 16,
+    "node": "v22.22.3",
+    "performanceBrowser": "Chromium 149.0.7827.55",
+    "viewport": "1440x900",
+    "headless": true,
+    "accessibilityEngines": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "hardwareAuthority": "development machine only"
+  },
+  "commands": [
+    "ICON_RELEASE_CANDIDATE_ID=sha256-a12fb8a781a2f0c4cdf110bfdbf7926615768d857a329a7e7a640c7ca5e0c999 npm run test:performance -- --workers=1 --retries=0 --reporter=json",
+    "npm run test:a11y -- --workers=1 --retries=0 --reporter=json",
+    "node scripts/verify-build-budget.mjs"
+  ],
+  "assertions": [
+    "The verified release candidate remained unchanged before and after the performance and accessibility evidence was recorded.",
+    "Preview response P95 was 13.5 ms against a 300 ms budget; default three-target export P95 was 360 ms against a 3000 ms budget.",
+    "Initial JavaScript was 235.94 KiB at gzip level 9 against a 350 KiB budget, and all 50 sampled exports passed.",
+    "The automated Chromium, Firefox, and WebKit accessibility matrix passed 36 of 36 scenarios with zero skipped, unexpected, or flaky results.",
+    "This is partial evidence only: the target-year mainstream laptop, five-to-ten-person task observation, human screen readers, real mobile, 200 percent zoom, reduced-motion, and forced-colors sessions remain required."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/manual/a12fb8a781a2f0c4cdf110bfdbf7926615768d857a329a7e7a640c7ca5e0c999/performance-run.json",
+      "bytes": 2762,
+      "sha256": "sha256-1d1d43c02dea070e680de29c9abd20466d7c9462e4f9a8f8ecd86ffbd4d84b9b"
+    },
+    {
+      "path": "tasks/release-evidence/records/manual/a12fb8a781a2f0c4cdf110bfdbf7926615768d857a329a7e7a640c7ca5e0c999/performance-playwright-report.json",
+      "bytes": 5619,
+      "sha256": "sha256-f81208c7c27b782a55b9bb7a297b6c25cdd0c61a47672fc55e7e0f47253007fb"
+    },
+    {
+      "path": "tasks/release-evidence/records/manual/a12fb8a781a2f0c4cdf110bfdbf7926615768d857a329a7e7a640c7ca5e0c999/a11y-playwright-report.json",
+      "bytes": 40930,
+      "sha256": "sha256-1585907526b141279f067c4ba436bf1afd9621fa0cb76e5f7ba869c9d236ebac"
+    },
+    {
+      "path": "tasks/release-evidence/records/manual/a12fb8a781a2f0c4cdf110bfdbf7926615768d857a329a7e7a640c7ca5e0c999/build-budget.json",
+      "bytes": 622,
+      "sha256": "sha256-22d9be9f7173d316204c9acd9e03852c4a8685e6dc07884c36775f3ab7e3ff61"
+    }
+  ]
+}

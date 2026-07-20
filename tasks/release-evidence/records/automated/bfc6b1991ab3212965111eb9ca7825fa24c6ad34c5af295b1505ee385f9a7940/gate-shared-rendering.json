@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-bfc6b1991ab3212965111eb9ca7825fa24c6ad34c5af295b1505ee385f9a7940",
+  "requirementId": "shared-rendering",
+  "status": "passed",
+  "observedAt": "2026-07-18T20:59:57.834Z",
+  "method": "Production cross-browser structure and canonical Chromium bitmap golden",
+  "environment": {
+    "os": "darwin arm64",
+    "node": "v22.22.3",
+    "packageVersion": "0.1.0",
+    "vitest": "4.1.10",
+    "playwright": "1.61.1",
+    "vite": "8.1.5",
+    "ci": true,
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm run test:e2e -- --workers=1 --retries=0",
+    "npm run test:golden -- --workers=1 --retries=0"
+  ],
+  "assertions": [
+    "The production three-engine structural matrix and canonical bitmap golden passed with zero retries.",
+    "This is partial evidence only; it does not establish Android framework VectorDrawable reference rasterization."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/automated/bfc6b1991ab3212965111eb9ca7825fa24c6ad34c5af295b1505ee385f9a7940/run.json",
+      "bytes": 5111,
+      "sha256": "sha256-a81ee70abd934c3f77944d9e3c333e6632f75b88f898a042520fe7e6a5134fa3"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/bfc6b1991ab3212965111eb9ca7825fa24c6ad34c5af295b1505ee385f9a7940/06-e2e-three-engine.log",
+      "bytes": 4548,
+      "sha256": "sha256-52f3bfa1df91a303a08a38a5d6197006959c6269fdf845b28aa9d84e82b23082"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/bfc6b1991ab3212965111eb9ca7825fa24c6ad34c5af295b1505ee385f9a7940/08-canonical-golden.log",
+      "bytes": 4165,
+      "sha256": "sha256-836f3928bc377426f23ba99aa33d5d9643bef60dc605d65bb82cb86fa182762c"
+    }
+  ]
+}

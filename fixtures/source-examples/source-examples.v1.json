@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "source-examples",
+  "fixtureVersion": "1.0.0",
+  "fixtureHash": "sha256-4dc44422533880368f97b7832fca2a18661b306ce02fff3ddf7db48afc7ec9a9",
+  "checkedAt": "2026-07-18",
+  "licenseNotice": {
+    "path": "NOTICE.md",
+    "byteLength": 463,
+    "sha256": "f733b34f4af3e071185af92fb8f2376f7429aa7e3a6278151afe3cbefcbcd52e"
+  },
+  "samples": [
+    {
+      "id": "orbit",
+      "name": "Orbit",
+      "description": "A concentric orbital mark with a warm satellite.",
+      "source": "Original artwork created for the Icon project.",
+      "assetPath": "assets/orbit.svg",
+      "byteLength": 265,
+      "sha256": "9992fc658fbd226a4b01f92adb0b057a3f65d2db25a6bb3a0d3b1e0062eb71c4",
+      "normalizedSha256": "8d6538560a7129b00d413b50dfb86897cc365aa14b120d55ceafe16d42c87459",
+      "copyright": "Icon project contributors",
+      "license": {
+        "spdx": "CC0-1.0",
+        "attributionRequired": false
+      },
+      "notice": "NOTICE.md"
+    },
+    {
+      "id": "spark",
+      "name": "Spark",
+      "description": "A crisp geometric spark with a smaller companion.",
+      "source": "Original artwork created for the Icon project.",
+      "assetPath": "assets/spark.svg",
+      "byteLength": 223,
+      "sha256": "f6da8c0eda187222ec9db42ca993d3f549cd91955a68921594c7b52d686d5cf4",
+      "normalizedSha256": "9f383a4995dbefb67d2db28a5759ae7edab89e3be4f8be688a9c326b5ede84a2",
+      "copyright": "Icon project contributors",
+      "license": {
+        "spdx": "CC0-1.0",
+        "attributionRequired": false
+      },
+      "notice": "NOTICE.md"
+    },
+    {
+      "id": "brackets",
+      "name": "Brackets",
+      "description": "Balanced brackets joined by a compact center bar.",
+      "source": "Original artwork created for the Icon project.",
+      "assetPath": "assets/brackets.svg",
+      "byteLength": 230,
+      "sha256": "889dd4d4c36a3fc6e354c30f3aa42273b518a969f826f380e0acca6b616d9f6f",
+      "normalizedSha256": "d9355f84fd0e3016c84919b53989ce42d1aefa44ab3140b5483ccd91cb3ac640",
+      "copyright": "Icon project contributors",
+      "license": {
+        "spdx": "CC0-1.0",
+        "attributionRequired": false
+      },
+      "notice": "NOTICE.md"
+    }
+  ]
+}

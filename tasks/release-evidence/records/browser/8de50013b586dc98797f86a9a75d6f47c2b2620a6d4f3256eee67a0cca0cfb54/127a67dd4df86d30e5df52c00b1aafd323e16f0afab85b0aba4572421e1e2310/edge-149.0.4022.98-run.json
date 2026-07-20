@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-20T16:11:27.084Z",
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "browser": {
+    "family": "edge",
+    "executable": "/Users/dapeng/projects/icon/.tmp/browsers/edge-149-fresh/MicrosoftEdge-149.0.4022.98.pkg/Payload/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "executableSha256": "sha256-e7da6f1bf1824324bcdd44ad75f87fc40d02bd848a10b5020bd52518133648af",
+    "version": "Microsoft Edge 149.0.4022.98",
+    "versionNumber": "149.0.4022.98"
+  },
+  "suite": {
+    "workers": 1,
+    "retries": 0,
+    "report": ".tmp/browser-matrix/edge-149.0.4022.98/playwright-report.json",
+    "sha256": "sha256-c1c0b541128d8ebde3adc9dcee8ce1c17897ac997213cb158978eb04649e5643",
+    "expected": 38,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "durationMs": 496369.927
+  },
+  "boundary": "One installed Chromium-family release only; previous stable, Safari, Firefox, Edge when absent, and iOS Safari remain separate matrix rows."
+}

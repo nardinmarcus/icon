@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "requirementId": "offline-browser-matrix",
+  "status": "passed",
+  "observedAt": "2026-07-20T16:33:48.836Z",
+  "method": "Candidate-bound official release-catalog freshness for required desktop browser rows",
+  "environment": {
+    "retrievedAt": "2026-07-20T16:33:48.836Z",
+    "platform": "macOS arm64 browser rows",
+    "authorities": [
+      "Chromium Dashboard",
+      "Chrome for Testing",
+      "Microsoft Edge Update",
+      "Mozilla Product Details"
+    ]
+  },
+  "commands": [
+    "curl -sS -f -L https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=20&offset=0",
+    "curl -sS -f -L https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json",
+    "curl -sS -f -L https://edgeupdates.microsoft.com/api/products?view=enterprise",
+    "curl -sS -f -L https://product-details.mozilla.org/1.0/firefox_versions.json",
+    "curl -sS -f -L https://product-details.mozilla.org/1.0/firefox_history_stability_releases.json"
+  ],
+  "assertions": [
+    "Chrome Stable milestones 151 and 150 include the tested 151.0.7922.34 and 150.0.7871.128 rows.",
+    "Edge Stable current and previous milestones include the tested 150.0.4078.83 and 149.0.4022.98 rows.",
+    "Firefox current and previous stable milestones include the tested 152.0.6 and 151.0.4 rows.",
+    "All required desktop current-and-previous browser versions have matching candidate-bound full browser reports; real iOS Safari remains a separate physical-device authority."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/release-catalog-541846e967d6e29dea92a9b83b2e353585b47b60e114c41ac4f788eaf086c034/chrome-desktop-stable.json",
+      "bytes": 11994,
+      "sha256": "sha256-98f5765a4fca2fddac7ebc1de7e639fc63a3220060c28bf3f3c7930b67fa8347"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/release-catalog-541846e967d6e29dea92a9b83b2e353585b47b60e114c41ac4f788eaf086c034/chrome-for-testing-channels.json",
+      "bytes": 8680,
+      "sha256": "sha256-ef97136ed5cd013d1a7c31d3e384506d21f55bec61d9038fd3b018b5af79e04f"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/release-catalog-541846e967d6e29dea92a9b83b2e353585b47b60e114c41ac4f788eaf086c034/edge-enterprise-products.json",
+      "bytes": 213125,
+      "sha256": "sha256-2b7a6b424489e1a6a3b5cdea23866b26c1ca0ef54c2bcb80d63790a3d160aed5"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/release-catalog-541846e967d6e29dea92a9b83b2e353585b47b60e114c41ac4f788eaf086c034/firefox-versions.json",
+      "bytes": 631,
+      "sha256": "sha256-b8395725c058d1edae58babfaebdafde52971a37f1217ee0565cf1d4491d987d"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/release-catalog-541846e967d6e29dea92a9b83b2e353585b47b60e114c41ac4f788eaf086c034/firefox-stability-history.json",
+      "bytes": 17449,
+      "sha256": "sha256-5bc037e3af45392e35380640f2f37c61fa31eed4801f21c856ff1fb0d8cb4cee"
+    }
+  ]
+}

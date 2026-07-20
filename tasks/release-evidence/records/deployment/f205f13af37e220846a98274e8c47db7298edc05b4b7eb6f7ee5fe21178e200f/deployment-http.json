@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-20T04:30:32.712Z",
+  "candidateId": "sha256-f205f13af37e220846a98274e8c47db7298edc05b4b7eb6f7ee5fe21178e200f",
+  "origin": "https://icon.namooca.com",
+  "appVersion": "0.1.0",
+  "resources": [
+    {
+      "path": "/",
+      "byteLength": 743,
+      "sha256": "sha256-dfc0279deb0da4cb1cd6f9a62975900657d4d164427ea91398aa986376e837fb",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/assets/index-C1jrvxcu.js",
+      "byteLength": 891147,
+      "sha256": "sha256-20fa40d74eb6cfe7d5badfb8415937910015b0e207599e5a356acf41d0d9fd20",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/javascript",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/assets/pathkit-OZ2_8fQS.js",
+      "byteLength": 32567,
+      "sha256": "sha256-ecbda1210e63157130599f6bb38421f70d93d4b51ee8e38bebf36ed678681461",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/javascript",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/assets/pathkit-TvCMI01v.wasm",
+      "byteLength": 324290,
+      "sha256": "sha256-1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/wasm",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/assets/pathkit-YgGYQQVe.js",
+      "byteLength": 59,
+      "sha256": "sha256-1f2fd4f16397f85fd2b92fdc64b66962a5e7effbfd164605fed218773d43f63d",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/javascript",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/integration",
+      "byteLength": 5506,
+      "sha256": "sha256-3c09dcc2c73da85d4cf6613b0abb2ae9fa2c80b852933e48e3ba6142b15c5068",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/notices",
+      "byteLength": 4884,
+      "sha256": "sha256-bc866ecffabb4129b836cddfbc7a7310d7031a9a269d5f1e03a502a047ba8591",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/privacy",
+      "byteLength": 4384,
+      "sha256": "sha256-ed587fca3123ce5c67deb0cff95a5e348a48d3fab0262a7ec8ef919587245bf2",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/sources",
+      "byteLength": 6664,
+      "sha256": "sha256-5a6a317faa9ff6fdac70102a4318c29065d0ebfe8b327baa69666c904c6ab441",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/sw.js",
+      "byteLength": 1958,
+      "sha256": "sha256-9621ca6f175350aa814d33419641a5a3b5d93342bf62d050d9d65d2031466b7d",
+      "headers": {
+        "cache-control": "public, max-age=14400, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/javascript",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/update.json",
+      "byteLength": 49,
+      "sha256": "sha256-9f8af057ff66d25fc623d4e04b4231a3cfa6346db79a6bff08b8a24275a6aa5c",
+      "headers": {
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/json",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    }
+  ],
+  "pathKitWasm": {
+    "path": "/assets/pathkit-TvCMI01v.wasm",
+    "byteLength": 324290,
+    "sha256": "sha256-1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+    "contentType": "application/wasm",
+    "precached": true
+  },
+  "boundary": "HTTP/header/byte readback only; browser Service Worker and offline export require the deployment Playwright gate."
+}

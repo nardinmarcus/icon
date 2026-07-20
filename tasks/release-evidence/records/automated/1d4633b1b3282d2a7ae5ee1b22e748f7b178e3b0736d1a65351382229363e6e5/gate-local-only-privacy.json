@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-1d4633b1b3282d2a7ae5ee1b22e748f7b178e3b0736d1a65351382229363e6e5",
+  "requirementId": "local-only-privacy",
+  "status": "passed",
+  "observedAt": "2026-07-18T21:10:25.447Z",
+  "method": "Candidate source tests plus production privacy, CSP, offline, and browser-flow verification",
+  "environment": {
+    "os": "darwin arm64",
+    "node": "v22.22.3",
+    "packageVersion": "0.1.0",
+    "vitest": "4.1.10",
+    "playwright": "1.61.1",
+    "vite": "8.1.5",
+    "ci": true,
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm test",
+    "npm run build",
+    "npm run verify:public-release",
+    "npm run test:e2e -- --workers=1 --retries=0"
+  ],
+  "assertions": [
+    "The candidate local-only processing, same-origin production policy, privacy disclosure, and offline flows passed their automated contracts."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/automated/1d4633b1b3282d2a7ae5ee1b22e748f7b178e3b0736d1a65351382229363e6e5/run.json",
+      "bytes": 5111,
+      "sha256": "sha256-6431dc8e95111365de38d170bacb74d038347175acc9379d6366760de43bfe00"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/1d4633b1b3282d2a7ae5ee1b22e748f7b178e3b0736d1a65351382229363e6e5/03-unit.log",
+      "bytes": 12260,
+      "sha256": "sha256-823eeb3bc22b132210600ca60e43d0347ad3e70a18ea16789239df71fdab8c02"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/1d4633b1b3282d2a7ae5ee1b22e748f7b178e3b0736d1a65351382229363e6e5/04-build.log",
+      "bytes": 3471,
+      "sha256": "sha256-f3bbdd14202a35f9abb8cf5b9e96dba704580a9b374fd5659f9606b753a6ebfe"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/1d4633b1b3282d2a7ae5ee1b22e748f7b178e3b0736d1a65351382229363e6e5/05-public-release.log",
+      "bytes": 683,
+      "sha256": "sha256-42e77993bd5af0f2259580e21b6f3c151a65a3b29d36ac0077308295d6b1527a"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/1d4633b1b3282d2a7ae5ee1b22e748f7b178e3b0736d1a65351382229363e6e5/06-e2e-three-engine.log",
+      "bytes": 4548,
+      "sha256": "sha256-317b9630d4f3f243639faea6971f6faf3a44ea304b91cab60f9c05b9b1ca50aa"
+    }
+  ]
+}

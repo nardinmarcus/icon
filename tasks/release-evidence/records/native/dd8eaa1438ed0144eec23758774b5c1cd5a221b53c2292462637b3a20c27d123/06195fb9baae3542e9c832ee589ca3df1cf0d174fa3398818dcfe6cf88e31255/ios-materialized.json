@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "doctorStatus": "passed",
+  "warnings": [],
+  "target": "ios",
+  "profile": "mvp",
+  "resolutionContext": {
+    "targetEnabled": true,
+    "enabledAppearances": []
+  },
+  "sourceZip": ".tmp/toolchains/generated/path-only.zip",
+  "sourceZipSha256": "aea475afedff6076d1536ec8f96bc19aee52e1ce65a69c12454c52d2852beb50",
+  "exportedAt": "2026-07-20T03:50:39.209Z",
+  "files": [
+    {
+      "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-Any-1024.png",
+      "byteLength": 23219,
+      "sha256": "ed6b630ed744b7f8affad589eb52323647539ef19fdb1e50ad7e913a1606976d"
+    },
+    {
+      "path": "Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "byteLength": 211,
+      "sha256": "e90bad09dc384798355eaa607262ea890018782054956c112240720ddf1bc35a"
+    },
+    {
+      "path": "README.md",
+      "byteLength": 411,
+      "sha256": "a3839adb02be2675e72fc35b879b13d02181de73efba0b8063bd5407360069f6"
+    }
+  ]
+}

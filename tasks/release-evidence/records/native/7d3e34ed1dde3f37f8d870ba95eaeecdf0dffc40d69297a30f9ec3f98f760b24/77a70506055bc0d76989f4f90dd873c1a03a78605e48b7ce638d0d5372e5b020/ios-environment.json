@@ -1,0 +1,14 @@
+{
+  "selectedDeveloperDir": "/Library/Developer/CommandLineTools",
+  "requestedDeveloperDir": null,
+  "candidateId": "sha256-7d3e34ed1dde3f37f8d870ba95eaeecdf0dffc40d69297a30f9ec3f98f760b24",
+  "probes": {
+    "xcode": "Full Xcode is not selected."
+  },
+  "input": {
+    "kind": "product-export",
+    "profile": "mvp",
+    "zip": ".tmp/toolchains/generated/path-only.zip",
+    "zipSha256": "eb7f8a0dd1a64b41214069f4c01358c0913cdfe229839bce31fb5341a475d11e"
+  }
+}

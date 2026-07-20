@@ -1,0 +1,314 @@
+import path from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
+const VIEWPORTS = [
+  { label: 'desktop', width: 1440, height: 900 },
+  { label: 'tablet', width: 768, height: 1024 },
+  { label: 'mobile', width: 390, height: 844 },
+  { label: 'compact mobile', width: 360, height: 640 },
+] as const
+
+async function importPathOnlySource(page: Page): Promise<void> {
+  await page.getByLabel('Choose source image').setInputFiles(
+    path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
+  )
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
+  await expect(page.getByLabel('Foreground scale')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+}
+
+async function expectNoWcagViolations(page: Page, state: string): Promise<void> {
+  const results = await new AxeBuilder({ page }).withTags([...WCAG_TAGS]).analyze()
+  const summary = results.violations.map((violation) => ({
+    id: violation.id,
+    impact: violation.impact,
+    help: violation.help,
+    targets: violation.nodes.map((node) => node.target),
+  }))
+  expect(results.violations, `${state}: ${JSON.stringify(summary, null, 2)}`).toEqual([])
+}
+
+async function visibleFocusOutline(page: Page, selector: string): Promise<boolean> {
+  return page.locator(selector).evaluate((element) => {
+    const style = getComputedStyle(element)
+    return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
+  })
+}
+
+for (const viewport of VIEWPORTS) {
+  test(`passes empty and ready accessibility at ${viewport.label} ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+    await expectNoWcagViolations(page, `${viewport.label} empty`)
+
+    await importPathOnlySource(page)
+    await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Preview Android' })).toHaveAccessibleDescription(
+      /Active preview.*Included in Preview and Download.*Diagnostic Ready.*Uses the shared recipe.*preview-only/i,
+    )
+    await expect(page.getByRole('button', { name: 'Preview iOS' })).toHaveAccessibleDescription(
+      /Not active preview.*Included in Preview and Download.*Diagnostic Ready.*Uses the shared recipe.*preview-only/i,
+    )
+    await expectNoWcagViolations(page, `${viewport.label} imported`)
+
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
+
+    const targetHitAreas = await page
+      .locator('[data-workbench-section="targets"] button, [data-workbench-section="targets"] label')
+      .evaluateAll((controls) => controls.filter((control) => {
+        const style = getComputedStyle(control)
+        return style.visibility !== 'hidden' && style.display !== 'none'
+      }).map((control) => {
+        const bounds = control.getBoundingClientRect()
+        return { width: bounds.width, height: bounds.height }
+      }))
+    expect(targetHitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
+
+    if (viewport.width < 900) {
+      const sectionOrder = await page.locator('[data-workbench-section]').evaluateAll((sections) => (
+        sections.map((section) => section.getAttribute('data-workbench-section'))
+      ))
+      expect(sectionOrder).toEqual(['intro', 'targets', 'preview', 'source', 'foreground', 'background', 'doctor'])
+
+      const positions = await Promise.all(
+        ['targets', 'preview', 'source', 'foreground', 'background', 'doctor'].map(async (name) => {
+          const box = await page.locator(`[data-workbench-section="${name}"]`).boundingBox()
+          return box?.y ?? Number.POSITIVE_INFINITY
+        }),
+      )
+      expect(positions).toEqual([...positions].sort((left, right) => left - right))
+
+      const rail = page.getByLabel('Export actions')
+      const railBox = await rail.boundingBox()
+      await expect(rail).toBeVisible()
+      expect(await rail.evaluate((element) => getComputedStyle(element).position)).toBe('fixed')
+      expect(Math.round((railBox?.y ?? 0) + (railBox?.height ?? 0))).toBe(viewport.height)
+
+      await page.getByRole('tab', { name: 'Text', exact: true }).click()
+      const textInput = page.getByRole('textbox', { name: 'Text' })
+      const fontSelect = page.getByRole('combobox', { name: 'Font' })
+      expect(Number.parseFloat(await textInput.evaluate((element) => getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16)
+      expect(Number.parseFloat(await fontSelect.evaluate((element) => getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16)
+
+      if (viewport.width <= 599) {
+        const targetRail = page.locator('[data-workbench-section="targets"] ul')
+        expect(await targetRail.evaluate((element) => getComputedStyle(element).overflowX)).toBe('auto')
+        expect(await targetRail.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+      }
+    }
+
+    if (viewport.width === 360) {
+      const preview = await page.getByRole('img', { name: 'Rendered icon preview' }).boundingBox()
+      expect(preview?.width ?? 0).toBeGreaterThanOrEqual(180)
+    }
+  })
+}
+
+for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
+  test(`passes dark-mode accessibility at ${viewport.label}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto('/')
+    await expectNoWcagViolations(page, `${viewport.label} dark empty`)
+    await importPathOnlySource(page)
+    await expectNoWcagViolations(page, `${viewport.label} dark imported`)
+  })
+}
+
+test('keeps source tabs, target previews, and focus indication keyboard-operable', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+
+  const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
+  const textTab = page.getByRole('tab', { name: 'Text', exact: true })
+  const examplesTab = page.getByRole('tab', { name: 'Examples', exact: true })
+  await imageTab.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(textTab).toBeFocused()
+  await expect(textTab).toHaveAttribute('aria-selected', 'true')
+  expect(await visibleFocusOutline(page, '#source-tab-text')).toBe(true)
+  await page.keyboard.press('End')
+  await expect(examplesTab).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(imageTab).toBeFocused()
+
+  await importPathOnlySource(page)
+  const android = page.getByRole('button', { name: 'Preview Android' })
+  const ios = page.getByRole('button', { name: 'Preview iOS' })
+  await android.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(ios).toBeFocused()
+  await expect(ios).toHaveAttribute('aria-pressed', 'true')
+  expect(await visibleFocusOutline(page, 'button[aria-label="Preview iOS"]')).toBe(true)
+
+  const includeIos = page.getByRole('checkbox', { name: 'Include iOS in Preview and Download' })
+  await includeIos.focus()
+  await page.keyboard.press('Space')
+  await expect(includeIos).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'Preview Web' })).toBeFocused()
+
+  const customizeAndroid = page.getByRole('button', { name: 'Customize Android' })
+  await customizeAndroid.click()
+  await page.getByLabel('Foreground scale').fill('0.83')
+  await page.getByRole('button', { name: 'Reset Android Adaptive to shared' }).click()
+  await expect(customizeAndroid).toBeFocused()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const mobileAndroid = page.getByRole('button', { name: 'Preview Android' })
+  const mobileWeb = page.getByRole('button', { name: 'Preview Web' })
+  await expect(mobileAndroid).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(mobileWeb).toBeFocused()
+  await expect.poll(() => page.locator('[data-workbench-section="targets"] ul').evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+  await page.keyboard.press('Home')
+  await expect(mobileAndroid).toBeFocused()
+  await page.getByRole('tab', { name: 'Text', exact: true }).click()
+  const textInput = page.getByRole('textbox', { name: 'Text' })
+  await textInput.focus()
+  await page.setViewportSize({ width: 1024, height: 844 })
+  await expect(textInput).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(textInput).toBeFocused()
+
+  const dropShadow = page.getByRole('radio', { name: 'Drop Shadow' })
+  await dropShadow.focus()
+  await page.setViewportSize({ width: 1024, height: 844 })
+  await expect(dropShadow).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(dropShadow).toBeFocused()
+
+  const backgroundImage = page.getByRole('button', { name: 'Image', exact: true })
+  await backgroundImage.focus()
+  await page.setViewportSize({ width: 1024, height: 844 })
+  await expect(backgroundImage).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(backgroundImage).toBeFocused()
+})
+
+test('keeps public information reachable and accessible on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+
+  const footer = page.getByRole('contentinfo', { name: 'Public information' })
+  await footer.scrollIntoViewIfNeeded()
+  const links = footer.getByRole('link')
+  await expect(links).toHaveCount(4)
+  const hitAreas = await links.evaluateAll((entries) => entries.map((entry) => {
+    const bounds = entry.getBoundingClientRect()
+    return { width: bounds.width, height: bounds.height }
+  }))
+  expect(hitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
+
+  const privacy = footer.getByRole('link', { name: 'Privacy' })
+  await privacy.focus()
+  await expect(privacy).toBeFocused()
+  expect(await visibleFocusOutline(page, 'footer[aria-label="Public information"] a[href="/privacy.html"]')).toBe(true)
+
+  for (const publicPage of [
+    { path: '/privacy.html', heading: 'Privacy' },
+    { path: '/notices.html', heading: 'Third-party notices' },
+    { path: '/sources.html', heading: 'Specification sources' },
+    { path: '/integration.html', heading: 'Integration help' },
+  ]) {
+    await page.goto(publicPage.path)
+    await expect(page.getByRole('heading', { name: publicPage.heading, level: 1 })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    await expectNoWcagViolations(page, publicPage.path)
+  }
+})
+
+for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
+  test(`associates validation errors at ${viewport.label}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await page.goto('/')
+
+    const sourceInput = page.getByLabel('Choose source image')
+    await sourceInput.setInputFiles({
+      name: 'unsafe.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+    })
+    await expect(sourceInput).toHaveAttribute('aria-invalid', 'true')
+    await expect(sourceInput).toHaveAccessibleDescription(/not allowed|SVG/i)
+    await expectNoWcagViolations(page, `${viewport.label} source error`)
+
+    await page.reload()
+    const openProject = page.getByLabel('Open Project')
+    await openProject.setInputFiles({
+      name: 'wrong.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('not a project'),
+    })
+    await expect(openProject).toHaveAttribute('aria-invalid', 'true')
+    await expect(openProject).toHaveAccessibleDescription(/\.icon-project/i)
+    await expectNoWcagViolations(page, `${viewport.label} project error`)
+
+    await page.reload()
+    await page.getByRole('tab', { name: 'Text', exact: true }).click()
+    const textInput = page.getByRole('textbox', { name: 'Text' })
+    await textInput.fill('ABCDEFGHIJKLM')
+    await expect(textInput).toHaveAttribute('aria-invalid', 'true')
+    await expect(textInput).toHaveAccessibleDescription(/Use 1–12 ASCII characters/i)
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expectNoWcagViolations(page, `${viewport.label} text error`)
+
+    await page.getByRole('tab', { name: 'Image', exact: true }).click()
+    await importPathOnlySource(page)
+    const hexInput = page.getByRole('textbox', { name: 'Background hex value' })
+    await hexInput.fill('invalid')
+    await hexInput.blur()
+    await expect(hexInput).toHaveAttribute('aria-invalid', 'true')
+    await expect(hexInput).toHaveValue('invalid')
+    await expect(hexInput).toHaveAccessibleDescription(/hex/i)
+    await expectNoWcagViolations(page, `${viewport.label} background error`)
+    await hexInput.focus()
+    await page.keyboard.press('Escape')
+    await expect(hexInput).toHaveAttribute('aria-invalid', 'false')
+    await expect(hexInput).toHaveValue('#0b6bd3')
+    await expect(hexInput).toBeFocused()
+  })
+}
+
+test('moves export completion focus to Doctor and returns Cancel to Download', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
+
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const warning = page.getByRole('button', { name: /^Review warning:/ })
+  await expect(warning).toHaveCount(1)
+  await warning.click()
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Continue & Download' }).click()
+  const download = await downloadPromise
+  await download.path()
+  const doctorHeading = page.getByRole('heading', { name: 'Icon Doctor', level: 2 })
+  await expect(doctorHeading).toBeFocused()
+  await expect(doctorHeading).toBeInViewport()
+  await download.delete()
+
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
+  const cancel = page.getByRole('button', { name: 'Cancel Export' })
+  await cancel.click()
+  await expect(page.getByRole('status')).toContainText('Export cancelled')
+  const downloadButton = page.getByRole('button', { name: 'Download ZIP' })
+  await expect(downloadButton).toBeFocused()
+})
+
+test('exposes the offline notice as a named reachable status', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await context.setOffline(true)
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+  const notice = page.getByRole('region', { name: 'Network status' })
+  await expect(notice).toContainText('Offline')
+  await expect(notice).toHaveAttribute('aria-live', 'polite')
+  await expectNoWcagViolations(page, 'offline notice')
+  await context.setOffline(false)
+})

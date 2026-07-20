@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-dd8eaa1438ed0144eec23758774b5c1cd5a221b53c2292462637b3a20c27d123",
+  "requirementId": "shared-rendering",
+  "status": "passed",
+  "observedAt": "2026-07-20T03:50:19.995Z",
+  "method": "Candidate-bound canonical bitmap, cross-browser, and Android framework raster authority",
+  "environment": {
+    "android": {
+      "status": "passed",
+      "zipSha256": "3eeb3ffeeb38fe6a820fd4be03ab83540940be359d439b97998c9eecac626777"
+    },
+    "regressionRecords": 1
+  },
+  "commands": [
+    "npm run release:native:android -- --candidate-id sha256-dd8eaa1438ed0144eec23758774b5c1cd5a221b53c2292462637b3a20c27d123",
+    "npm run release:evidence:auto",
+    "npm run release:evidence:native"
+  ],
+  "assertions": [
+    "The Android product ZIP retained the committed VectorDrawable and adaptive-icon structural contract.",
+    "Android framework raster comparison, canonical bitmap golden, and cross-browser structure all passed for this candidate."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/native/dd8eaa1438ed0144eec23758774b5c1cd5a221b53c2292462637b3a20c27d123/06195fb9baae3542e9c832ee589ca3df1cf0d174fa3398818dcfe6cf88e31255/gate-android-artifact-contract.json",
+      "bytes": 19701,
+      "sha256": "sha256-2a82a4af6c0fce2e571ed863250a82ce8bca7826498ed754c3bde612b4aca5c8"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/dd8eaa1438ed0144eec23758774b5c1cd5a221b53c2292462637b3a20c27d123/gate-shared-rendering.json",
+      "bytes": 1729,
+      "sha256": "sha256-bc7a45969f9f67350394eef33ceea3f09a8fe02ffea1a2fd3f7f03c363f8cc47"
+    }
+  ]
+}

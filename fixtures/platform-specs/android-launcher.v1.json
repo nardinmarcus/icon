@@ -1,0 +1,262 @@
+{
+  "documentType": "platform-spec",
+  "fixtureId": "android-launcher-spec",
+  "fixtureVersion": "1.1.2",
+  "platform": "android",
+  "checkedAt": "2026-07-18",
+  "supersedes": ["1.1.1"],
+  "fixtureHash": "sha256-3dbcce3d755c2740ede6269a23d28ed26fa8b8ef19dfaffacd17ef7d4e3ce809",
+  "platformVersion": {
+    "legacy": "Android API 25 and lower",
+    "adaptive": "Android API 26+",
+    "themed": "Android API 33+",
+    "automaticThemingFallback": "Android 16 QPR2+",
+    "playStore": "Google Play icon specification updated 2026-06-15"
+  },
+  "sources": [
+    {
+      "sourceId": "android-adaptive-design",
+      "title": "Adaptive icons",
+      "sourceUrl": "https://developer.android.com/develop/ui/compose/system/icon_design_adaptive",
+      "locator": "Design adaptive icons; Size all layers; Add your adaptive icon to your app",
+      "documentVersion": "Last updated 2026-06-16 UTC",
+      "sourceKind": "official-guidance",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "android-adaptive-api",
+      "title": "AdaptiveIconDrawable API reference",
+      "sourceUrl": "https://developer.android.com/reference/android/graphics/drawable/AdaptiveIconDrawable.html",
+      "locator": "Class overview; MASK_SIZE; getMonochrome",
+      "documentVersion": "Android API reference checked 2026-07-18",
+      "sourceKind": "normative",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "android-themed-icons",
+      "title": "AEP themed app icons",
+      "sourceUrl": "https://developer.android.com/distribute/aep/aep-req-theme-app-icons",
+      "locator": "Themed app icon requirements",
+      "documentVersion": "Last updated 2026-06-24 UTC",
+      "sourceKind": "official-guidance",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "android-density",
+      "title": "Support different pixel densities",
+      "sourceUrl": "https://developer.android.com/training/multiscreen/screendensities",
+      "locator": "Provide alternative bitmaps; Put app icons in mipmap directories",
+      "documentVersion": "Last updated 2026-03-05 UTC",
+      "sourceKind": "official-guidance",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "google-play-icon",
+      "title": "Google Play icon design specifications",
+      "sourceUrl": "https://developer.android.com/distribute/google-play/resources/icon-design-specifications",
+      "locator": "Creating assets; Attributes; Sizing",
+      "documentVersion": "Last updated 2026-06-15 UTC",
+      "sourceKind": "official-guidance",
+      "checkedAt": "2026-07-18"
+    }
+  ],
+  "rules": [
+    {
+      "ruleId": "android.launcher.legacy.density-set",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["legacy-launcher", "round-launcher"],
+      "sourceIds": ["android-density"],
+      "platformVersion": "Android all supported APIs",
+      "summary": "Launcher bitmaps use the mdpi through xxxhdpi mipmap density set."
+    },
+    {
+      "ruleId": "android.launcher.legacy.pixel-size",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "derived",
+      "enforcement": "validator",
+      "appliesTo": ["legacy-launcher", "round-launcher"],
+      "sourceIds": ["android-density"],
+      "platformVersion": "Android all supported APIs",
+      "summary": "Launcher bitmap pixels derive from the 48dp baseline and official density scales."
+    },
+    {
+      "ruleId": "android.launcher.legacy.shape-geometry",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["legacy-launcher", "round-launcher"],
+      "sourceIds": ["android-density"],
+      "platformVersion": "Icon MVP Android contract",
+      "summary": "Legacy launcher shape selection uses versioned square, circle, and exponent-4 superellipse geometry with fixed alpha coverage sampling."
+    },
+    {
+      "ruleId": "android.launcher.round.resource-complete",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["round-launcher", "integration-readme"],
+      "sourceIds": ["android-adaptive-design"],
+      "platformVersion": "Icon MVP Android contract",
+      "summary": "Round raster resources, adaptive XML, and the Manifest roundIcon example ship together."
+    },
+    {
+      "ruleId": "android.launcher.adaptive.layer-canvas",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["adaptive-foreground", "adaptive-background", "adaptive-monochrome"],
+      "sourceIds": ["android-adaptive-design", "android-adaptive-api"],
+      "platformVersion": "Android API 26+",
+      "summary": "Every adaptive layer uses the 108dp canvas model."
+    },
+    {
+      "ruleId": "android.launcher.adaptive.safe-zone",
+      "classification": "heuristic",
+      "severity": "warning",
+      "origin": "official",
+      "enforcement": "doctor",
+      "appliesTo": ["adaptive-foreground", "adaptive-monochrome"],
+      "sourceIds": ["android-adaptive-design", "android-adaptive-api"],
+      "platformVersion": "Android API 26+",
+      "summary": "Important logo detail outside the conservative 66dp zone requires review; the 72dp masked viewport remains a separate value.",
+      "presentation": {
+        "title": "Adaptive icon safe-zone review",
+        "nextAction": "Open Customize Android / Adaptive and reduce Scale or recenter Position, then review the mask preview."
+      }
+    },
+    {
+      "ruleId": "android.launcher.monochrome.explicit",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["adaptive-monochrome", "adaptive-xml"],
+      "sourceIds": ["android-adaptive-design", "android-themed-icons"],
+      "platformVersion": "Android API 33+ themed presentation",
+      "summary": "A distinct monochrome layer is generated and referenced instead of relying on automatic theming fallback."
+    },
+    {
+      "ruleId": "android.launcher.xml.reference-integrity",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["adaptive-xml"],
+      "sourceIds": ["android-adaptive-design"],
+      "platformVersion": "Android API 26+",
+      "summary": "Adaptive icon XML is parseable and every referenced resource exists."
+    },
+    {
+      "ruleId": "android.play.icon.dimensions",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["play-store-icon"],
+      "sourceIds": ["google-play-icon"],
+      "platformVersion": "Google Play specification 2026-06-15",
+      "summary": "The Google Play listing icon is exactly 512 by 512 pixels."
+    },
+    {
+      "ruleId": "android.play.icon.encoding",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["play-store-icon"],
+      "sourceIds": ["google-play-icon"],
+      "platformVersion": "Google Play specification 2026-06-15",
+      "summary": "The Google Play listing icon is a 32-bit sRGB PNG."
+    },
+    {
+      "ruleId": "android.play.icon.max-bytes",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["play-store-icon"],
+      "sourceIds": ["google-play-icon"],
+      "platformVersion": "Google Play specification 2026-06-15",
+      "summary": "The Google Play listing icon is no larger than 1024KB."
+    },
+    {
+      "ruleId": "android.play.icon.no-pre-mask",
+      "classification": "heuristic",
+      "severity": "warning",
+      "origin": "official",
+      "enforcement": "doctor",
+      "appliesTo": ["play-store-icon"],
+      "sourceIds": ["google-play-icon"],
+      "platformVersion": "Google Play specification 2026-06-15",
+      "summary": "The listing icon should remain a full square because Google Play applies its own mask.",
+      "presentation": {
+        "title": "Google Play mask review",
+        "nextAction": "Open Customize Android / Play Store and use an opaque full-square background without a baked mask."
+      }
+    },
+    {
+      "ruleId": "android.play.icon.no-outer-shadow",
+      "classification": "heuristic",
+      "severity": "warning",
+      "origin": "official",
+      "enforcement": "doctor",
+      "appliesTo": ["play-store-icon"],
+      "sourceIds": ["google-play-icon"],
+      "platformVersion": "Google Play specification 2026-06-15",
+      "summary": "The listing icon should not bake the outer shadow that Google Play adds dynamically.",
+      "presentation": {
+        "title": "Google Play outer-shadow review",
+        "nextAction": "Open Customize Android / Adaptive and remove Drop Shadow or Cast Shadow; the Play Store icon inherits this Effect setting."
+      }
+    }
+  ],
+  "spec": {
+    "legacy": {
+      "appliesThroughApi": 25,
+      "baseSizeDp": 48,
+      "defaultShape": "square",
+      "roundResourceShape": "circle",
+      "coverageSampleGrid": 4,
+      "shapeGeometry": {
+        "square": { "kind": "none" },
+        "circle": { "kind": "circle" },
+        "squircle": { "kind": "superellipse", "exponent": 4 }
+      },
+      "densities": [
+        { "qualifier": "mdpi", "scale": 1 },
+        { "qualifier": "hdpi", "scale": 1.5 },
+        { "qualifier": "xhdpi", "scale": 2 },
+        { "qualifier": "xxhdpi", "scale": 3 },
+        { "qualifier": "xxxhdpi", "scale": 4 }
+      ]
+    },
+    "adaptive": {
+      "minimumApi": 26,
+      "layerCanvasDp": 108,
+      "maskedViewportDp": 72,
+      "guaranteedSafeZoneDp": 66,
+      "reservedInsetDp": 18,
+      "recommendedLogoDp": { "min": 48, "max": 66 },
+      "colorLayers": ["foreground", "background"],
+      "themedMinimumApi": 33,
+      "requireExplicitMonochrome": true
+    },
+    "playStore": {
+      "widthPx": 512,
+      "heightPx": 512,
+      "format": "png",
+      "bitDepth": 32,
+      "colorSpace": "srgb",
+      "maxBytes": 1048576,
+      "systemAppliesMask": true,
+      "systemAppliesOuterShadow": true
+    }
+  }
+}

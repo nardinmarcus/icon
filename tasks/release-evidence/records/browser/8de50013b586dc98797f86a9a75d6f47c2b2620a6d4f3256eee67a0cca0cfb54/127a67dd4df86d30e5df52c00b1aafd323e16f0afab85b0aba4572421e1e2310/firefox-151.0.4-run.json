@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-20T15:26:37.534Z",
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "browser": {
+    "family": "firefox",
+    "version": "151.0.4",
+    "versionOutput": "Mozilla Firefox 151.0.4",
+    "executable": "/Users/dapeng/projects/icon/.tmp/browsers/firefox-151/Firefox/Firefox.app/Contents/MacOS/firefox",
+    "executableSha256": "sha256-100892dd135a0c4c1820aa791a1dd69cb4cf264e5b7910289e18582525184772",
+    "driverExecutable": "/Users/dapeng/projects/icon/.tmp/browsers/geckodriver-0.37.0/geckodriver",
+    "driverSha256": "sha256-3b06fe82aee69e7bd30ddf4d7a5303295cfc451417540105d94571c825a2519b",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:151.0) Gecko/20100101 Firefox/151.0"
+  },
+  "origin": "http://127.0.0.1:49969",
+  "assertions": {
+    "sourceImported": true,
+    "projectSaveOpen": {
+      "sha256": "sha256-04066e8e73a8c73abfacee1606829c06753e80a62033b876219ae087a1e0c5ad",
+      "bytes": 1213,
+      "entries": 2,
+      "schemaVersion": 8,
+      "foregroundScale": 0.7272727272727273
+    },
+    "cancelledExportCreatedNoFile": true,
+    "serviceWorkerControlled": true,
+    "closedOriginNetworkProbeFailed": true,
+    "onlineZip": {
+      "sha256": "sha256-b25c2bb8d5c16375a78901c2ec4d9b41dec6a663418590e7c08c4c32281603ac",
+      "bytes": 84948,
+      "entries": 29,
+      "artifacts": 28
+    },
+    "offlineZip": {
+      "sha256": "sha256-a1abf4c3c7c22d238a9870919a827c7c2269a874a09fc0a27d9fb22add82392e",
+      "bytes": 99163,
+      "entries": 29,
+      "artifacts": 28
+    }
+  },
+  "screenshot": {
+    "path": ".tmp/browser-matrix/firefox-151.0.4/offline.png",
+    "sha256": "sha256-0dd24286322eec90ae98741836ca02256f60c6cc23d0cc5dfeb1766bd5f6132e"
+  },
+  "boundary": "One real installed browser version; other versions, families, iOS Safari, human accessibility, and target hardware remain separate rows."
+}

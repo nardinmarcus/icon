@@ -1,0 +1,29 @@
+$ npm run verify:public-release
+startedAt=2026-07-20T13:41:17.518Z
+
+> icon@0.1.0 verify:public-release
+> node scripts/verify-public-release.mjs
+
+{
+  "status": "passed",
+  "pages": [
+    "/privacy.html",
+    "/notices.html",
+    "/sources.html",
+    "/integration.html"
+  ],
+  "packages": 16,
+  "fonts": 12,
+  "sourceExamples": 3,
+  "pathKitWasm": {
+    "url": "/assets/pathkit-TvCMI01v.wasm",
+    "bytes": 324290,
+    "sha256": "1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+    "precached": true
+  },
+  "cloudflareHeaders": "present in production artifact; online enforcement still requires deployment"
+}
+
+finishedAt=2026-07-20T13:41:17.722Z
+exitCode=0
+signal=

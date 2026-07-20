@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-07-20T06:34:24Z",
+  "accountId": "4f16b53a560765de8773b667ead62bd8",
+  "zone": {
+    "id": "b5ced1351088b66a3c79fe48af061ba4",
+    "name": "namooca.com",
+    "status": "active"
+  },
+  "project": {
+    "id": "fb53b94a-a02e-41a9-ad85-eb0054f77242",
+    "name": "icon",
+    "subdomain": "icon-ai0.pages.dev",
+    "productionBranch": "main",
+    "domains": [
+      "icon-ai0.pages.dev",
+      "icon.namooca.com"
+    ]
+  },
+  "canonicalDeployment": {
+    "id": "ace54419-c69a-4c04-bffe-288aa35ec297",
+    "url": "https://ace54419.icon-ai0.pages.dev",
+    "environment": "production",
+    "status": "success",
+    "commitMessage": "Icon MVP candidate sha256-3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b"
+  },
+  "customDomain": {
+    "id": "e0081aaf-e41d-45fa-8e16-1a9d77534720",
+    "name": "icon.namooca.com",
+    "status": "active",
+    "verificationStatus": "active",
+    "validationStatus": "active",
+    "validationMethod": "http",
+    "certificateAuthority": "google"
+  },
+  "dns": {
+    "id": "1e02eb225bf884954f9dbbb14c013155",
+    "name": "icon.namooca.com",
+    "type": "CNAME",
+    "content": "icon-ai0.pages.dev",
+    "proxied": true,
+    "ttl": 1
+  }
+}

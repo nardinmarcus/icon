@@ -1,0 +1,1704 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { App } from './App'
+import type {
+  exportService as ExportService,
+  WarningReviewDecision,
+} from './export/export-project'
+import type { recoveryService as RecoveryService } from './recovery/recovery'
+import { packageZip } from './export/zip'
+import { sourceExampleCatalog } from './source-examples/catalog'
+import type { ImportedText, ProjectDocument } from './model/types'
+import { createDefaultProject } from './model/project'
+import { IconError } from './core/IconError'
+import type { DoctorIssue, DoctorSeverity } from './diagnostics/issues'
+import type { PwaRuntime } from './pwa'
+import { sourceTextCatalog } from './source-text/catalog'
+import { saveIconProject } from './project-file/icon-project'
+import { setPathKitFactoryForTests } from './import/pathkit-engine'
+
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
+const sourceExamples = sourceExampleCatalog.list()
+
+function compiledText(text: string, fontId: string): ImportedText {
+  const sha256 = 'd'.repeat(64)
+  return {
+    kind: 'text',
+    name: text,
+    intent: {
+      text,
+      font: { id: fontId, version: '1.0.0', fingerprint: `sha256-${'a'.repeat(64)}` },
+    },
+    compilation: {
+      registryId: 'builtin-fonts',
+      registryVersion: '1.0.0',
+      registryHash: `sha256-${'b'.repeat(64)}`,
+      rendererId: 'text-renderer',
+      rendererVersion: '1.0.0',
+      rendererHash: `sha256-${'c'.repeat(64)}`,
+    },
+    canonicalAsset: {
+      kind: 'raster',
+      name: `${text}.png`,
+      byteLength: 1,
+      originalMediaType: 'image/png',
+      width: 2,
+      height: 1,
+      rgba: new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 0]),
+      alphaBounds: { minX: 0, minY: 0, width: 1, height: 1 },
+      normalizedPng: new Uint8Array([1]),
+      sha256,
+    },
+    sha256,
+  }
+}
+
+function testDoctorIssue({
+  issueId,
+  severity,
+  target = 'web',
+  title,
+}: Readonly<{
+  issueId: string
+  severity: DoctorSeverity
+  target?: 'android' | 'ios' | 'web' | 'export'
+  title: string
+}>): DoctorIssue {
+  const ruleId = `test.${issueId}`
+  const targetForConfirmation = target === 'export' ? 'web' : target
+  return {
+    schemaVersion: 1,
+    issueId,
+    severity,
+    target,
+    ruleId,
+    classification: severity === 'warning' ? 'heuristic' : 'deterministic',
+    enforcement: severity === 'info' ? 'integration-doc' : severity === 'warning' ? 'doctor' : 'validator',
+    title,
+    summary: `${title} summary.`,
+    appliesTo: [`${target}/scope`],
+    affectedArtifacts: [{ artifactId: `${issueId}-artifact`, path: `${target}/${issueId}.png` }],
+    sourceDetails: [{
+      sourceId: `${issueId}-source`,
+      title: `${title} source`,
+      sourceUrl: 'https://example.test/icon-guidance',
+      locator: 'Section 1',
+      documentVersion: '2026-01-01',
+      checkedAt: '2026-07-18',
+    }],
+    nextAction: `Resolve ${title.toLowerCase()}.`,
+    fixture: { id: `${target}-spec`, version: '1.0.0', hash: `sha256-${'f'.repeat(64)}` },
+    ...(severity === 'warning'
+      ? {
+          confirmation: {
+            key: `confirmation-${issueId}`,
+            recipeHash: `sha256-${'e'.repeat(64)}`,
+            target: targetForConfirmation,
+            fixtureHash: `sha256-${'f'.repeat(64)}`,
+            ruleId,
+            acknowledged: false,
+          },
+        }
+      : {}),
+  }
+}
+
+function mockZipDownload() {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  vi.stubGlobal('URL', {
+    createObjectURL: vi.fn(() => 'blob:icon-doctor-test'),
+    revokeObjectURL: vi.fn(),
+  })
+  return click
+}
+
+function beforeUnloadPrevented(): boolean {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+async function uploadSvg(container: HTMLElement, name: string) {
+  const input = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+  if (!input) throw new Error('Source input is missing.')
+  fireEvent.change(input, {
+    target: {
+      files: [{
+        name: `${name}.svg`,
+        type: 'image/svg+xml',
+        size: svg.length,
+        arrayBuffer: async () => new TextEncoder().encode(svg).buffer,
+      }],
+    },
+  })
+  await screen.findByText(`${name} · 1 paths`)
+}
+
+function memoryRecovery() {
+  const save = vi.fn(async (project: ProjectDocument) => {
+    void project
+    return { mode: 'indexeddb' as const }
+  })
+  return {
+    save,
+    service: {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save,
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService,
+  }
+}
+
+function testPwaRuntime(overrides: Partial<PwaRuntime> = {}): PwaRuntime {
+  return {
+    online: true,
+    offline: false,
+    offlineReady: false,
+    updateAvailable: false,
+    reloadRequired: false,
+    registrationFailed: false,
+    updatePolicy: { state: 'clear' },
+    canExport: () => true,
+    activateUpdate: vi.fn(async () => undefined),
+    dismissUpdate: vi.fn(),
+    ...overrides,
+  }
+}
+
+function criticalUpdateRuntime(targetVersion = '9.0.0'): PwaRuntime {
+  return testPwaRuntime({
+    canExport: () => false,
+    updatePolicy: {
+      state: 'blocked',
+      reason: 'critical',
+      persistence: 'stored',
+      record: {
+        schemaVersion: 1,
+        blockedAppVersion: '0.1.0',
+        targetVersion,
+        severity: 'critical',
+        discoveredAt: 1,
+      },
+    },
+  })
+}
+
+describe('App', () => {
+  it('renders the workbench with export and project save disabled until a valid source exists', () => {
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+    const publicInformation = screen.getByRole('contentinfo', { name: 'Public information' })
+    expect(within(publicInformation).getByText(/Source files, rendering, validation, and ZIP packaging stay in this browser/)).toBeVisible()
+    expect(within(publicInformation).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy.html')
+    expect(within(publicInformation).getByRole('link', { name: 'Third-party notices' })).toHaveAttribute('href', '/notices.html')
+    expect(within(publicInformation).getByRole('link', { name: 'Specification sources' })).toHaveAttribute('href', '/sources.html')
+    expect(within(publicInformation).getByRole('link', { name: 'Integration help' })).toHaveAttribute('href', '/integration.html')
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save Project' })).toBeDisabled()
+    expect(screen.getByLabelText('Open Project')).toBeEnabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Choose a source image')
+  })
+
+  it('warns only for work that differs from the last formal Open or Save baseline', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const saved = await saveIconProject(createDefaultProject(selected.source, selected.origin))
+    const { service } = memoryRecovery()
+    render(<App recovery={service} />)
+
+    expect(beforeUnloadPrevented()).toBe(false)
+    fireEvent.change(screen.getByLabelText('Open Project'), {
+      target: {
+        files: [{
+          name: 'clean.icon-project',
+          arrayBuffer: async () => saved.bytes.slice().buffer,
+        }],
+      },
+    })
+    await screen.findByText(/Opened clean\.icon-project · ready to export/)
+    expect(beforeUnloadPrevented()).toBe(false)
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    expect(beforeUnloadPrevented()).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(beforeUnloadPrevented()).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(beforeUnloadPrevented()).toBe(true)
+
+    mockZipDownload()
+    fireEvent.click(screen.getByRole('button', { name: 'Save Project' }))
+    await screen.findByText(/verified project round trip/)
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(false))
+
+    const backgroundHex = screen.getByLabelText('Background hex value')
+    fireEvent.change(backgroundHex, { target: { value: '#bad' } })
+    expect(beforeUnloadPrevented()).toBe(true)
+    fireEvent.keyDown(backgroundHex, { key: 'Escape' })
+    expect(beforeUnloadPrevented()).toBe(false)
+  })
+
+  it('keeps recovered autosave work dirty until a formal project Save', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'recovery-is-not-save')
+
+    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 1_500 })
+    expect(beforeUnloadPrevented()).toBe(true)
+  })
+
+  it('warns for an unapplied Text draft', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'DRAFT' } })
+    expect(beforeUnloadPrevented()).toBe(true)
+  })
+
+  it('clears UI only after deleting recovery and preserves the project when deletion fails', async () => {
+    const clear = vi.fn()
+      .mockRejectedValueOnce(new Error('IndexedDB delete failed.'))
+      .mockResolvedValueOnce(undefined)
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear,
+    } as unknown as typeof RecoveryService
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { container } = render(<App recovery={recovery} />)
+    await uploadSvg(container, 'clear-boundary')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Project' }))
+    expect(clear).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+
+    confirm.mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Project' }))
+    await screen.findByText('IndexedDB delete failed.')
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    expect(screen.getByLabelText('Current source')).toHaveTextContent('clear-boundary')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Project' }))
+    await screen.findByText('Project cleared · automatic recovery snapshot deleted')
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+    expect(screen.getByLabelText('Current source')).toHaveTextContent('No source selected')
+    expect(clear).toHaveBeenCalledTimes(2)
+  })
+
+  it('suppresses a pending automatic save while recovery deletion is in flight', async () => {
+    let resolveClear: (() => void) | undefined
+    const clear = vi.fn(() => new Promise<void>((resolve) => { resolveClear = resolve }))
+    const save = vi.fn(async () => ({ mode: 'indexeddb' as const }))
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save,
+      clear,
+    } as unknown as typeof RecoveryService
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { container } = render(<App recovery={recovery} />)
+    await uploadSvg(container, 'clear-race')
+    save.mockClear()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Project' }))
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
+    expect(clear).toHaveBeenCalledOnce()
+    expect(save).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Current source')).toHaveTextContent('clear-race')
+
+    await act(async () => { resolveClear?.() })
+    await screen.findByText('Project cleared · automatic recovery snapshot deleted')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('keeps an available update passive, verifies recovery first, and freezes every project mutation through handoff', async () => {
+    let resolveCheckpoint: ((value: { ok: true; mode: 'indexeddb'; sha256: string }) => void) | undefined
+    const checkpoint = vi.fn(() => new Promise<{ ok: true; mode: 'indexeddb'; sha256: string }>((resolve) => {
+      resolveCheckpoint = resolve
+    }))
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+      checkpoint,
+    } as unknown as typeof RecoveryService
+    const activateUpdate = vi.fn(async () => undefined)
+    const pwaRuntime = testPwaRuntime({ updateAvailable: true, activateUpdate })
+    const { container } = render(<App recovery={recovery} pwaRuntime={pwaRuntime} />)
+
+    expect(screen.getByRole('region', { name: 'Application update' })).toHaveTextContent('Update available')
+    expect(activateUpdate).not.toHaveBeenCalled()
+    await uploadSvg(container, 'update-safe')
+    fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    const resetScope = screen.getByRole('button', { name: 'Reset Android Adaptive to shared' })
+    expect(resetScope).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Secure work and update' }))
+    await waitFor(() => expect(checkpoint).toHaveBeenCalledOnce())
+    expect(activateUpdate).not.toHaveBeenCalled()
+    expect(resetScope).toBeDisabled()
+    expect(screen.getByLabelText('Choose source image')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save Project' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+
+    await act(async () => {
+      resolveCheckpoint?.({ ok: true, mode: 'indexeddb', sha256: 'a'.repeat(64) })
+    })
+    await waitFor(() => expect(activateUpdate).toHaveBeenCalledOnce())
+    expect(checkpoint.mock.invocationCallOrder[0]).toBeLessThan(activateUpdate.mock.invocationCallOrder[0])
+    expect(resetScope).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Verifying recovery…' })).toBeDisabled()
+  })
+
+  it('keeps the current version and history editable when recovery checkpoint verification fails', async () => {
+    const checkpoint = vi.fn(async () => ({
+      ok: false as const,
+      reason: 'readback-mismatch' as const,
+      message: 'The recovery checkpoint could not be verified.',
+    }))
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+      checkpoint,
+    } as unknown as typeof RecoveryService
+    const activateUpdate = vi.fn(async () => undefined)
+    const { container } = render(
+      <App
+        recovery={recovery}
+        pwaRuntime={testPwaRuntime({ updateAvailable: true, activateUpdate })}
+      />,
+    )
+    await uploadSvg(container, 'update-failure')
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Secure work and update' }))
+    const updateAlert = await screen.findByText(/Save a \.icon-project file before trying again/)
+    expect(updateAlert).toHaveAttribute('role', 'alert')
+    expect(activateUpdate).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Foreground scale')).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    expect(screen.getByRole('status')).toHaveTextContent('current version and editing history remain active')
+  })
+
+  it('keeps project custody actions available while a critical update blocks every new ZIP export', async () => {
+    const exporter = { exportProject: vi.fn() } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(
+      <App exporter={exporter} recovery={service} pwaRuntime={criticalUpdateRuntime()} />,
+    )
+    await uploadSvg(container, 'critical-custody')
+
+    expect(screen.getByRole('alert', { name: 'Critical update required' })).toHaveTextContent('Version 9.0.0 or later')
+    expect(screen.queryByRole('button', { name: 'Later' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save Project' })).toBeEnabled()
+    expect(screen.getByLabelText('Open Project')).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Clear Project' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    expect(exporter.exportProject).not.toHaveBeenCalled()
+  })
+
+  it('aborts an in-flight ExportAttempt when a critical update arrives and never hands off its late ZIP', async () => {
+    let resolveExport: ((value: unknown) => void) | undefined
+    let exportSignal: AbortSignal | undefined
+    const exporter = {
+      exportProject: vi.fn((_project, options) => new Promise((resolve) => {
+        exportSignal = options?.signal
+        resolveExport = resolve
+      })),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const clearRuntime = testPwaRuntime()
+    const view = render(<App exporter={exporter} recovery={service} pwaRuntime={clearRuntime} />)
+    await uploadSvg(view.container, 'critical-race')
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    await waitFor(() => expect(exporter.exportProject).toHaveBeenCalledOnce())
+    expect(exportSignal?.aborted).toBe(false)
+
+    view.rerender(<App exporter={exporter} recovery={service} pwaRuntime={criticalUpdateRuntime()} />)
+    await waitFor(() => expect(exportSignal?.aborted).toBe(true))
+    await act(async () => {
+      resolveExport?.({
+        filename: 'late-critical.zip',
+        bytes: new Uint8Array([1]),
+        report: { status: 'passed', artifacts: [], issues: [] },
+      })
+    })
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('critical update required'))
+    expect(download).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  })
+
+  it('can activate an update without recovery when no project or read-only data exists', async () => {
+    const checkpoint = vi.fn()
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+      checkpoint,
+    } as unknown as typeof RecoveryService
+    const activateUpdate = vi.fn(async () => undefined)
+    render(<App recovery={recovery} pwaRuntime={testPwaRuntime({ updateAvailable: true, activateUpdate })} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Secure work and update' }))
+    await waitFor(() => expect(activateUpdate).toHaveBeenCalledOnce())
+    expect(checkpoint).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Open Project')).toBeDisabled()
+  })
+
+  it('marks exact cached and unavailable fonts while offline', async () => {
+    const fonts = sourceTextCatalog.list()
+    const cachedUrl = sourceTextCatalog.assetUrl(fonts[0].id)
+    const match = vi.fn(async (url: string) => url === cachedUrl ? { status: 200 } : undefined)
+    vi.stubGlobal('caches', { open: vi.fn(async () => ({ match, put: vi.fn() })) })
+    render(<App pwaRuntime={testPwaRuntime({ online: false, offline: true, offlineReady: true })} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+
+    const fontSelect = screen.getByRole('combobox', { name: 'Font' })
+    await waitFor(() => expect(fontSelect.querySelectorAll('option')[0]).toHaveTextContent('Cached'))
+    expect(fontSelect.querySelectorAll('option')[1]).toHaveTextContent('Unavailable offline')
+    expect(fontSelect.querySelectorAll('option')[1]).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Text' })).toBeEnabled()
+    expect(screen.getByRole('region', { name: 'Network status' })).toHaveTextContent('Offline')
+  })
+
+  it('reports late offline readiness without inserting a banner above active controls', () => {
+    const view = render(<App pwaRuntime={testPwaRuntime()} />)
+    expect(screen.getByText('Online · Shared recipe')).toBeVisible()
+
+    view.rerender(<App pwaRuntime={testPwaRuntime({ offlineReady: true })} />)
+
+    expect(screen.getByText('Online · Offline ready')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.queryByRole('region', { name: 'Offline setup status' })).not.toBeInTheDocument()
+  })
+
+  it('keeps target preview, inclusion, diagnostic, and override state independent', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'targets')
+
+    const androidPreview = screen.getByRole('button', { name: 'Preview Android' })
+    const iosPreview = screen.getByRole('button', { name: 'Preview iOS' })
+    const androidEnabled = screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' })
+
+    expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
+    expect(androidEnabled).toBeChecked()
+    expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready')
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+
+    fireEvent.click(iosPreview)
+    expect(iosPreview).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+    fireEvent.click(androidPreview)
+    fireEvent.click(androidEnabled)
+    expect(androidEnabled).not.toBeChecked()
+    expect(iosPreview).toHaveAttribute('aria-pressed', 'true')
+    expect(iosPreview).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(androidEnabled).toBeChecked()
+    expect(iosPreview).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(androidEnabled)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' }))
+    expect(screen.getByRole('checkbox', { name: 'Include iOS in Preview and Download' })).toBeDisabled()
+  })
+
+  it('creates a sparse Android Adaptive override only on first edit and resets it as one undoable step', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'override')
+
+    const customize = screen.getByRole('button', { name: 'Customize Android' })
+    fireEvent.click(customize)
+    expect(customize).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+    expect(screen.getByLabelText('Android Adaptive scale override status')).toHaveTextContent('Inherited')
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    expect(screen.getByText('Customizing: Android / Adaptive')).toBeVisible()
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
+    expect(screen.getByLabelText('Android Adaptive scale override status')).toHaveTextContent('Custom')
+    expect(screen.getByLabelText('Android Adaptive positionX override status')).toHaveTextContent('Inherited')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Android Adaptive to shared' }))
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+    expect(screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' })).toBeChecked()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+  })
+
+  it('switches among all Android MVP scopes without creating sparse intent', async () => {
+    const { service } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'android-scopes')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
+    const scopes = screen.getByRole('group', { name: 'Android override scope' })
+    expect(within(scopes).getByRole('button', { name: 'Adaptive' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(scopes).getByRole('button', { name: 'Monochrome' })).toBeVisible()
+    expect(within(scopes).getByRole('button', { name: 'Legacy' })).toBeVisible()
+    expect(within(scopes).getByRole('button', { name: 'Play Store' })).toBeVisible()
+
+    fireEvent.click(within(scopes).getByRole('button', { name: 'Legacy' }))
+    expect(screen.getByText('Preview · Android / Legacy')).toBeVisible()
+    expect(screen.getByRole('radio', { name: 'Square' })).toBeChecked()
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+    fireEvent.click(within(scopes).getByRole('button', { name: 'Play Store' }))
+    expect(screen.getByText('Preview · Android / Play Store')).toBeVisible()
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  })
+
+  it('stores Legacy shape or recipe intent only after a user edit and keeps it undoable', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'legacy-intent')
+    fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Legacy' }))
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Circle' }))
+    expect(screen.getByRole('radio', { name: 'Circle' })).toBeChecked()
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('radio', { name: 'Square' })).toBeChecked()
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    expect(screen.getByRole('radio', { name: 'Square' })).toBeChecked()
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
+    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 2_000 })
+    const saved = save.mock.calls.at(-1)?.[0] as ProjectDocument
+    expect(saved.overrides.android?.subconfigs?.legacy).toEqual({
+      recipe: { foreground: { scale: 0.9 } },
+    })
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.7272727272727273' } })
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+  })
+
+  it('limits Play Store to background plus scale and position, then resets the scope in one step', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'play-store')
+    fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Play Store' }))
+
+    expect(screen.getByLabelText('Foreground scale')).toBeVisible()
+    expect(screen.getByLabelText('Position X')).toBeVisible()
+    expect(screen.getByLabelText('Position Y')).toBeVisible()
+    expect(screen.queryByLabelText('Padding')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Trim transparent edges')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Effect' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Background type' })).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    fireEvent.change(screen.getByLabelText('Background color'), { target: { value: '#ff0000' } })
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 2')
+    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 2_000 })
+    const saved = save.mock.calls.at(-1)?.[0] as ProjectDocument
+    expect(saved.overrides.android?.subconfigs?.playStore?.recipe).toEqual({
+      background: {
+        kind: 'solid',
+        color: { red: 255, green: 0, blue: 0, alpha: 255 },
+      },
+      foreground: { scale: 0.9 },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Android Play Store to Adaptive' }))
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+    expect(screen.getByText('73%', { exact: true })).toBeVisible()
+    expect(screen.getByLabelText('Background color')).toHaveValue('#0b6bd3')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 2')
+    expect(screen.getByLabelText('Foreground scale')).toHaveValue('0.9')
+    expect(screen.getByLabelText('Background color')).toHaveValue('#ff0000')
+  })
+
+  it('selects iOS Any, Dark, and Tinted without intent, then preserves a Dark recipe across disable and enable', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'ios-appearances')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Customize iOS' }))
+    const scopes = screen.getByRole('group', { name: 'iOS override scope' })
+    expect(within(scopes).getByRole('button', { name: 'Any' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(scopes).getByRole('button', { name: 'Dark' })).toBeVisible()
+    expect(within(scopes).getByRole('button', { name: 'Tinted' })).toBeVisible()
+
+    fireEvent.click(within(scopes).getByRole('button', { name: 'Dark' }))
+    expect(screen.getByText('Not delivered · iOS / Dark is disabled')).toBeVisible()
+    expect(screen.getByLabelText('iOS overrides')).toHaveTextContent('Shared')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Reset iOS Dark to Any' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enable iOS Dark appearance' }))
+    expect(screen.getByText('Delivered · iOS / Dark')).toBeVisible()
+    await waitFor(() => {
+      const saved = save.mock.calls.at(-1)?.[0] as ProjectDocument | undefined
+      expect(saved?.overrides.ios?.appearances?.dark).toEqual({ enabled: true, recipe: {} })
+    }, { timeout: 2_000 })
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    expect(screen.getByText('Delivered · iOS / Dark')).toBeVisible()
+    expect(screen.getByLabelText('iOS overrides')).toHaveTextContent('Custom · 2')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disable iOS Dark appearance' }))
+    expect(screen.getByText('Not delivered · iOS / Dark is disabled')).toBeVisible()
+    await waitFor(() => {
+      const saved = save.mock.calls.at(-1)?.[0] as ProjectDocument | undefined
+      expect(saved?.overrides.ios?.appearances?.dark).toEqual({
+        enabled: false,
+        recipe: { foreground: { scale: 0.9 } },
+      })
+    }, { timeout: 2_000 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enable iOS Dark appearance' }))
+    expect(screen.getByText('Delivered · iOS / Dark')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByText('Not delivered · iOS / Dark is disabled')).toBeVisible()
+    expect(screen.getByLabelText('Foreground scale')).toHaveValue('0.9')
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(screen.getByText('Delivered · iOS / Dark')).toBeVisible()
+    expect(screen.getByLabelText('Foreground scale')).toHaveValue('0.9')
+  })
+
+  it('auto-enables an iOS appearance on first edit and resets the complete node as one undoable step', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'ios-tinted-intent')
+    fireEvent.click(screen.getByRole('button', { name: 'Customize iOS' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tinted' }))
+
+    fireEvent.change(screen.getByLabelText('Position Y'), { target: { value: '0.25' } })
+    expect(screen.getByText('Delivered · iOS / Tinted')).toBeVisible()
+    await waitFor(() => {
+      const saved = save.mock.calls.at(-1)?.[0] as ProjectDocument | undefined
+      expect(saved?.overrides.ios?.appearances?.tinted).toEqual({
+        enabled: true,
+        recipe: { foreground: { positionY: 0.25 } },
+      })
+    }, { timeout: 2_000 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset iOS Tinted to Any' }))
+    expect(screen.getByText('Not delivered · iOS / Tinted is disabled')).toBeVisible()
+    expect(screen.getByLabelText('iOS overrides')).toHaveTextContent('Shared')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByText('Delivered · iOS / Tinted')).toBeVisible()
+    expect(screen.getByLabelText('Position Y')).toHaveValue('0.25')
+  })
+
+  it('stores Dark transparent background intent with truthful alpha and restores it through Undo', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'ios-dark-alpha')
+    fireEvent.click(screen.getByRole('button', { name: 'Customize iOS' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
+
+    expect(screen.getByText('Dark appearance requires a transparent background for iOS delivery.')).toBeVisible()
+    expect(screen.getByText('Solid · Alpha 100%')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Use transparent background' }))
+    expect(screen.getByText('Solid · Alpha 0%')).toBeVisible()
+    expect(screen.getByText('Alpha 0%')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Use transparent background' })).toBeDisabled()
+    await waitFor(() => {
+      const saved = save.mock.calls.at(-1)?.[0] as ProjectDocument | undefined
+      expect(saved?.overrides.ios?.appearances?.dark).toEqual({
+        enabled: true,
+        recipe: {
+          background: {
+            kind: 'solid',
+            color: { red: 11, green: 107, blue: 211, alpha: 0 },
+          },
+        },
+      })
+    }, { timeout: 2_000 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByText('Solid · Alpha 100%')).toBeVisible()
+    expect(screen.getByText('Not delivered · iOS / Dark is disabled')).toBeVisible()
+  })
+
+  it('preserves target overrides as a read-only summary below 900px', async () => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query === '(max-width: 899px)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })))
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project = {
+      ...createDefaultProject(selected.source, selected.origin),
+      overrides: { android: { recipe: { foreground: { scale: 0.9 } } } },
+    }
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+
+    render(<App recovery={recovery} />)
+
+    expect(await screen.findByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
+    expect(screen.queryByRole('button', { name: 'Customize Android' })).not.toBeInTheDocument()
+    expect(screen.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
+  })
+
+  it('exposes Image, Text, and Examples as automatically activated keyboard tabs', () => {
+    render(<App />)
+
+    const image = screen.getByRole('tab', { name: 'Image' })
+    const text = screen.getByRole('tab', { name: 'Text' })
+    const examples = screen.getByRole('tab', { name: 'Examples' })
+    expect(image).toHaveAttribute('aria-selected', 'true')
+    expect(image).toHaveAttribute('aria-controls', 'source-panel-image')
+    expect(text).toHaveAttribute('tabindex', '-1')
+    expect(examples).toHaveAttribute('tabindex', '-1')
+
+    image.focus()
+    fireEvent.keyDown(image, { key: 'ArrowRight' })
+    expect(text).toHaveFocus()
+    expect(text).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.keyDown(text, { key: 'ArrowRight' })
+    expect(examples).toHaveFocus()
+    expect(examples).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.keyDown(examples, { key: 'Home' })
+    expect(image).toHaveFocus()
+    fireEvent.keyDown(image, { key: 'End' })
+    expect(examples).toHaveFocus()
+    fireEvent.keyDown(examples, { key: 'ArrowLeft' })
+    expect(text).toHaveFocus()
+    fireEvent.keyDown(text, { key: 'ArrowLeft' })
+    expect(image).toHaveFocus()
+    fireEvent.keyDown(image, { key: 'ArrowLeft' })
+    expect(examples).toHaveFocus()
+    fireEvent.keyDown(examples, { key: 'ArrowRight' })
+    expect(image).toHaveFocus()
+  })
+
+  it('restores a delayed recovery project without overriding a source tab chosen by the user', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project = createDefaultProject(selected.source, selected.origin)
+    type EditableRecovery = {
+      mode: 'indexeddb'
+      project: { mode: 'editable'; project: ProjectDocument; fixtureDifferences: [] }
+    }
+    let resolveLoad: ((value: EditableRecovery) => void) | undefined
+    const load = vi.fn(() => new Promise<EditableRecovery>((resolve) => { resolveLoad = resolve }))
+    const recovery = {
+      load,
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+
+    render(<App recovery={recovery} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'DRAFT' } })
+    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
+    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
+
+    await act(async () => {
+      resolveLoad?.({
+        mode: 'indexeddb',
+        project: { mode: 'editable', project, fixtureDifferences: [] },
+      })
+    })
+
+    await screen.findByText(/Restored recovery snapshot/)
+    expect(screen.getByLabelText('Current source')).toHaveTextContent('Orbit')
+    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('DRAFT')
+    expect(beforeUnloadPrevented()).toBe(true)
+  })
+
+  it('shows a single-column Text draft with exactly 12 fonts without creating a project', () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+
+    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Font' }).querySelectorAll('option')).toHaveLength(12)
+    expect(screen.getByText(/1–12 ASCII characters/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Use Text' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save Project' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  })
+
+  it('does not report an unsupported IME composition until composition ends', async () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    const input = screen.getByRole('textbox', { name: 'Text' })
+
+    fireEvent.compositionStart(input)
+    fireEvent.change(input, { target: { value: '中' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    fireEvent.compositionEnd(input, { data: '中' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('1–12 ASCII characters')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('compiles one valid Text draft for a batched IME composition', async () => {
+    const compiler = {
+      compile: vi.fn(async (request: Readonly<{ text: string; fontId: string }>) => compiledText(request.text, request.fontId)),
+    }
+    render(<App textCompiler={compiler as never} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    const input = screen.getByRole('textbox', { name: 'Text' })
+
+    act(() => {
+      fireEvent.compositionStart(input)
+      fireEvent.compositionUpdate(input, { data: 'ICON' })
+      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      valueSetter?.call(input, 'ICON')
+      fireEvent.compositionEnd(input, { data: 'ICON' })
+      fireEvent.input(input, { data: 'ICON', inputType: 'insertCompositionText' })
+    })
+
+    expect(await screen.findByText('Coverage complete · 4 characters')).toBeVisible()
+    expect(compiler.compile).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a Text draft and the Text tab selected when Undo changes only the recipe', async () => {
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'draft.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('draft · 1 paths')
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'DRAFT' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(screen.getByRole('tab', { name: 'Text' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('DRAFT')
+    expect(screen.getByText('73%', { exact: true })).toBeVisible()
+  })
+
+  it('applies one valid Text source transaction while preserving the shared recipe', async () => {
+    const compiler = {
+      compile: vi.fn(async (request: Readonly<{ text: string; fontId: string }>) => compiledText(request.text, request.fontId)),
+    }
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} textCompiler={compiler as never} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'before-text.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('before-text · 1 paths')
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'ICON' } })
+    expect(await screen.findByText(/Coverage complete/)).toBeVisible()
+    const apply = screen.getByRole('button', { name: 'Use Text' })
+    await waitFor(() => expect(apply).toBeEnabled())
+    fireEvent.click(apply)
+
+    await waitFor(() => expect(screen.getByLabelText('Current source')).toHaveTextContent(/Text.*ICON/))
+    expect(screen.getByRole('button', { name: 'Update Text' })).toBeDisabled()
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+    expect(screen.getByText(/Source · Text “ICON”/)).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('tab', { name: 'Image' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*before-text/)
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(screen.getByRole('tab', { name: 'Text' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('ICON')
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(/Text.*ICON/)
+  })
+
+  it('trusts an opened clean Text canonical asset without recompiling its font', async () => {
+    const source = compiledText('OPEN', 'abeezee')
+    const project = createDefaultProject(source, { kind: 'text' })
+    const compiler = { compile: vi.fn(async () => { throw new Error('Font should not be loaded.') }) }
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+
+    render(<App recovery={recovery} textCompiler={compiler as never} />)
+
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Text' })).toHaveAttribute('aria-selected', 'true'))
+    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('OPEN')
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    expect(compiler.compile).not.toHaveBeenCalled()
+  })
+
+  it('keeps only the newest asynchronous Text compilation result', async () => {
+    let releaseSlow: ((source: ImportedText) => void) | undefined
+    const slow = new Promise<ImportedText>((resolve) => { releaseSlow = resolve })
+    const compiler = {
+      compile: vi.fn((request: Readonly<{ text: string; fontId: string }>) => (
+        request.text === 'SLOW'
+          ? slow
+          : Promise.resolve(compiledText(request.text, request.fontId))
+      )),
+    }
+    render(<App textCompiler={compiler as never} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    const input = screen.getByRole('textbox', { name: 'Text' })
+
+    fireEvent.change(input, { target: { value: 'SLOW' } })
+    expect(screen.getByText('Loading font and checking coverage…')).toBeVisible()
+    fireEvent.change(input, { target: { value: 'FAST' } })
+    expect(await screen.findByText(/Coverage complete/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Use Text' }))
+    await waitFor(() => expect(screen.getByLabelText('Current source')).toHaveTextContent(/Text.*FAST/))
+
+    await act(async () => { releaseSlow?.(compiledText('SLOW', 'abeezee-regular')) })
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(/Text.*FAST/)
+    expect(screen.getByLabelText('Current source')).not.toHaveTextContent('SLOW')
+  })
+
+  it('keeps the current project when Text compilation fails', async () => {
+    const compiler = {
+      compile: vi.fn(async () => { throw new Error('Selected font does not cover this text.') }),
+    }
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} textCompiler={compiler as never} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'preserved.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('preserved · 1 paths')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'FAIL' } })
+
+    expect(await screen.findByText('Selected font does not cover this text.')).toHaveAttribute('role', 'alert')
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*preserved/)
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  })
+
+  it('uses Try a sample only as tab navigation and does not create a project', () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    expect(screen.queryByRole('button', { name: 'Try a sample' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try a sample' }))
+
+    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Save Project' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+    const radios = within(screen.getByRole('group', { name: 'Built-in source samples' })).getAllByRole('radio')
+    radios.forEach((radio) => expect(radio).not.toBeChecked())
+  })
+
+  it('creates a Sample-identified project without adding a no-op history entry', async () => {
+    const sample = sourceExamples[0]
+    if (!sample) throw new Error('A source example is required for this test.')
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
+    const option = screen.getByRole('radio', { name: new RegExp(sample.name) })
+    fireEvent.click(option)
+
+    await waitFor(() => expect(option).toBeChecked())
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`))
+    expect(screen.getByLabelText('Current source')).toHaveTextContent('CC0-1.0')
+    expect(screen.getByText(`Source · Sample ${sample.name} · CC0-1.0`)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
+    fireEvent.click(option)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  })
+
+  it('keeps recipe edits while Sample and Upload replacements remain one-step undoable', async () => {
+    const sample = sourceExamples[0]
+    if (!sample) throw new Error('A source example is required for this test.')
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'uploaded.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('uploaded · 1 paths')
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
+    const option = screen.getByRole('radio', { name: new RegExp(sample.name) })
+    fireEvent.click(option)
+    await waitFor(() => expect(option).toBeChecked())
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+
+    fireEvent.click(option)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('tab', { name: 'Image' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*uploaded/)
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+    expect(screen.getByText('Source · Uploaded asset')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`))
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'replacement.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('replacement · 1 paths')
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*replacement/)
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+    expect(screen.getByText('Source · Uploaded asset')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`))
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+  })
+
+  it('keeps the newest SVG selection when an older file read finishes later', async () => {
+    let releaseSlow: ((value: string) => void) | undefined
+    const slowText = new Promise<string>((resolve) => { releaseSlow = resolve })
+    const { container } = render(<App />)
+    const input = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!input) throw new Error('SVG input is missing.')
+
+    fireEvent.change(input, {
+      target: { files: [{ name: 'slow.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(await slowText).buffer }] },
+    })
+    fireEvent.change(input, {
+      target: { files: [{ name: 'fast.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('fast · 1 paths')
+
+    await act(async () => { releaseSlow?.(svg) })
+    await waitFor(() => expect(screen.getByText('fast · 1 paths')).toBeVisible())
+    expect(screen.queryByText('slow · 1 paths')).not.toBeInTheDocument()
+  })
+
+  it('cancels the active ExportAttempt through its AbortSignal without creating a download', async () => {
+    const exporter = {
+      exportProject: vi.fn((_project, options) => new Promise((_resolve, reject) => {
+        const signal = options?.signal
+        signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+      })),
+    } as unknown as typeof ExportService
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App exporter={exporter} recovery={recovery} />)
+    const input = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!input) throw new Error('SVG input is missing.')
+    fireEvent.change(input, {
+      target: { files: [{ name: 'cancel.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('cancel · 1 paths')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Export' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export cancelled'))
+    expect(exporter.exportProject).toHaveBeenCalledOnce()
+  })
+
+  it('reviews every warning in the same ExportAttempt before resolving exact confirmation keys and downloading once', async () => {
+    const firstWarning = testDoctorIssue({
+      issueId: 'maskable-transparency',
+      severity: 'warning',
+      title: 'Maskable icon contains transparency',
+    })
+    const secondWarning = testDoctorIssue({
+      issueId: 'play-pre-mask',
+      severity: 'warning',
+      target: 'android',
+      title: 'Play icon appears pre-masked',
+    })
+    const info = testDoctorIssue({
+      issueId: 'manifest-guidance',
+      severity: 'info',
+      title: 'Complete the web manifest integration',
+    })
+    const issues = [firstWarning, secondWarning, info]
+    const decisions: WarningReviewDecision[] = []
+    const exporter = {
+      exportProject: vi.fn(async (_project, options) => {
+        options?.onProgress?.('review')
+        options?.onIssues?.(issues)
+        const decision = await options?.reviewWarnings?.([firstWarning, secondWarning])
+        if (!decision || decision.kind === 'cancel') throw new DOMException('Cancelled.', 'AbortError')
+        decisions.push(decision)
+        const acknowledged = issues.map((issue) => issue.confirmation
+          ? { ...issue, confirmation: { ...issue.confirmation, acknowledged: true } }
+          : issue) as readonly DoctorIssue[]
+        options?.onIssues?.(acknowledged)
+        return {
+          filename: 'warning-review.zip',
+          bytes: new Uint8Array([1]),
+          report: { status: 'passed-with-warnings', artifacts: [], issues: acknowledged },
+        }
+      }),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'warning-review')
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+
+    const firstReview = await screen.findByRole('button', {
+      name: 'Review warning: Maskable icon contains transparency',
+    })
+    const secondReview = screen.getByRole('button', { name: 'Review warning: Play icon appears pre-masked' })
+    const continueDownload = screen.getByRole('button', { name: 'Continue & Download' })
+    expect(continueDownload).toBeDisabled()
+    expect(download).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Doctor issue counts')).toHaveTextContent('Warning 2')
+    expect(screen.getByLabelText('Doctor issue counts')).toHaveTextContent('Info 1')
+    expect(screen.queryByRole('button', { name: /Complete the web manifest integration/ })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Web diagnostic')).toHaveTextContent('Review')
+    expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Review')
+    expect(screen.getByLabelText('iOS diagnostic')).toHaveTextContent('Checked')
+
+    fireEvent.click(firstReview)
+    expect(screen.getByRole('button', {
+      name: 'Reviewed warning: Maskable icon contains transparency',
+    })).toBeDisabled()
+    expect(continueDownload).toBeDisabled()
+    expect(download).not.toHaveBeenCalled()
+
+    fireEvent.click(secondReview)
+    expect(continueDownload).toBeEnabled()
+    fireEvent.click(continueDownload)
+
+    await waitFor(() => expect(download).toHaveBeenCalledOnce())
+    expect(exporter.exportProject).toHaveBeenCalledOnce()
+    expect(decisions).toEqual([{
+      kind: 'confirm',
+      confirmationKeys: ['confirmation-maskable-transparency', 'confirmation-play-pre-mask'],
+    }])
+    expect(screen.getByText('Passed with confirmed warnings')).toBeVisible()
+    expect(screen.getByLabelText('Web diagnostic')).toHaveTextContent('Confirmed warning')
+    expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Confirmed warning')
+    expect(screen.getByLabelText('iOS diagnostic')).toHaveTextContent('Passed')
+    expect(within(screen.getByRole('region', { name: 'Web Doctor issues' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(screen.getByRole('region', { name: 'Android Doctor issues' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toHaveFocus()
+  })
+
+  it('cancels warning review through the active AbortController without starting or downloading another export', async () => {
+    const warning = testDoctorIssue({
+      issueId: 'review-cancel',
+      severity: 'warning',
+      title: 'Review this warning',
+    })
+    let reviewDecision: WarningReviewDecision | undefined
+    let signalWasAborted = false
+    const exporter = {
+      exportProject: vi.fn(async (_project, options) => {
+        options?.onIssues?.([warning])
+        reviewDecision = await options?.reviewWarnings?.([warning])
+        signalWasAborted = options?.signal?.aborted ?? false
+        throw new DOMException('Cancelled.', 'AbortError')
+      }),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'review-cancel')
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    await screen.findByRole('button', { name: 'Review warning: Review this warning' })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel Export' }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export cancelled'))
+    expect(reviewDecision).toEqual({ kind: 'cancel' })
+    expect(signalWasAborted).toBe(true)
+    expect(exporter.exportProject).toHaveBeenCalledOnce()
+    expect(download).not.toHaveBeenCalled()
+    expect(screen.getByText('Ready to validate')).toBeVisible()
+    expect(screen.queryByText('Last export passed')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toHaveFocus()
+  })
+
+  it('cancels and aborts a pending warning review on unmount without downloading a late result', async () => {
+    const warning = testDoctorIssue({
+      issueId: 'review-unmount',
+      severity: 'warning',
+      title: 'Review before unmount',
+    })
+    let reviewDecision: WarningReviewDecision | undefined
+    let signalWasAborted = false
+    let releaseExport: (() => void) | undefined
+    const releaseGate = new Promise<void>((resolve) => { releaseExport = resolve })
+    const exportProject = vi.fn(async (_project, options) => {
+      options?.onProgress?.('review')
+      options?.onIssues?.([warning])
+      reviewDecision = await options?.reviewWarnings?.([warning])
+      signalWasAborted = options?.signal?.aborted ?? false
+      await releaseGate
+      return {
+        filename: 'late-warning-review.zip',
+        bytes: new Uint8Array([1]),
+        report: {
+          status: 'passed-with-warnings' as const,
+          artifacts: [],
+          issues: [{ ...warning, confirmation: { ...warning.confirmation!, acknowledged: true } }],
+        },
+      }
+    })
+    const exporter = { exportProject } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container, unmount } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'review-unmount')
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    await screen.findByRole('button', { name: 'Review warning: Review before unmount' })
+    unmount()
+
+    await waitFor(() => expect(reviewDecision).toEqual({ kind: 'cancel' }))
+    expect(signalWasAborted).toBe(true)
+    await act(async () => {
+      releaseExport?.()
+      await exportProject.mock.results[0].value
+    })
+    expect(download).not.toHaveBeenCalled()
+  })
+
+  it('shows a failed Doctor result only after an export validation fails', async () => {
+    const fixtureIssue: DoctorIssue = {
+      ...testDoctorIssue({
+        issueId: 'web:web.pwa.maskable.sizes',
+        severity: 'error',
+        title: 'Web maskable dimensions failed',
+      }),
+      ruleId: 'web.pwa.maskable.sizes',
+      summary: 'Maskable icons must match the current Web fixture dimensions.',
+      appliesTo: ['Web App Manifest maskable icons'],
+      nextAction: 'Regenerate the affected Web maskable icon.',
+      sourceDetails: [{
+        sourceId: 'web-app-manifest-images',
+        title: 'Web App Manifest image resources',
+        sourceUrl: 'https://www.w3.org/TR/appmanifest/',
+        locator: 'Image resources',
+        documentVersion: '2025-09-03',
+        checkedAt: '2026-07-18',
+      }],
+    }
+    const exporter = {
+      exportProject: vi.fn(async (_project, options) => {
+        options?.onProgress?.('verify', 'web')
+        throw new IconError('artifact.validation', 'Artifact validation failed.', {
+          target: 'web',
+          ruleId: 'web.pwa.maskable.sizes',
+          artifactId: 'web-icon-192',
+          path: 'icons/icon-192.png',
+          doctorIssue: fixtureIssue,
+        })
+      }),
+    } as unknown as typeof ExportService
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App exporter={exporter} recovery={recovery} />)
+    const input = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!input) throw new Error('SVG input is missing.')
+    fireEvent.change(input, {
+      target: { files: [{ name: 'failed.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('failed · 1 paths')
+    expect(screen.getByText('Ready to validate')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+
+    expect(await screen.findByText('Artifact validation failed.')).toBeVisible()
+    expect(screen.getByText('Export failed during ZIP verification')).toBeVisible()
+    expect(screen.getByLabelText('Doctor issue counts')).toHaveTextContent('Error 1')
+    expect(screen.getByLabelText('Web diagnostic')).toHaveTextContent('Error')
+    expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Stopped')
+    expect(screen.getByLabelText('iOS diagnostic')).toHaveTextContent('Stopped')
+    expect(screen.getByRole('region', { name: 'Web Doctor issues' })).toBeVisible()
+    expect(screen.getByText('web · web.pwa.maskable.sizes')).toBeVisible()
+    expect(screen.getByText('Web maskable dimensions failed')).toBeVisible()
+    expect(screen.getByText(/Maskable icons must match/)).toBeVisible()
+    expect(screen.getByText(/Web App Manifest image resources/)).toBeVisible()
+    expect(screen.getByText(/Regenerate the affected Web maskable icon/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    expect(screen.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toHaveFocus()
+  })
+
+  it('copies serialized Doctor diagnostics without project or report data and catches clipboard failure', async () => {
+    const exporter = {
+      exportProject: vi.fn(async () => {
+        throw new IconError('artifact.validation', 'Private-source validation failed.', {
+          target: 'android',
+          ruleId: 'android.test.rule',
+          path: 'mipmap/icon.png',
+        })
+      }),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'private-project-source')
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    await screen.findByText('Export failed during validation')
+    const writeText = vi.fn(async (payload: string) => { void payload })
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
+    const payload = writeText.mock.calls[0][0]
+    const parsed = JSON.parse(payload) as Record<string, unknown>
+    expect(Object.keys(parsed)).toEqual(['schemaVersion', 'state', 'counts', 'issues'])
+    expect(payload).toContain('android.test.rule')
+    expect(payload).not.toContain('private-project-source')
+    expect(payload).not.toContain('sourceSha256')
+    expect(payload).not.toContain('recipeHash')
+    expect(payload).not.toContain('artifacts": [')
+    expect(screen.getByRole('status')).toHaveTextContent('project data excluded')
+
+    writeText.mockRejectedValueOnce(new Error('Clipboard denied.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('could not be copied'))
+  })
+
+  it('opens a future project read-only even when recovery cache clearing fails', async () => {
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => { throw new Error('IndexedDB delete failed') }),
+    } as unknown as typeof RecoveryService
+    const futureBytes = packageZip({
+      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 9, name: 'Future project' })),
+      'assets/source.svg': new TextEncoder().encode(svg),
+    })
+    const { container } = render(<App recovery={recovery} pwaRuntime={criticalUpdateRuntime()} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'current.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('current · 1 paths')
+
+    fireEvent.change(screen.getByLabelText('Open Project'), {
+      target: {
+        files: [{
+          name: 'future.icon-project',
+          arrayBuffer: async () => futureBytes.slice().buffer,
+        }],
+      },
+    })
+
+    expect(await screen.findByRole('region', { name: 'Read-only project' })).toHaveTextContent('Future project')
+    expect(screen.getByRole('button', { name: 'Extract assets' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('automatic recovery cache could not be cleared')
+    expect(recovery.clear).toHaveBeenCalledOnce()
+  })
+
+  it('coalesces a foreground scale drag into one Undo and restores it with Redo', async () => {
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'history.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('history · 1 paths')
+
+    const scale = screen.getByLabelText('Foreground scale')
+    expect(screen.getByText('73%', { exact: true })).toBeVisible()
+    fireEvent.pointerDown(scale)
+    fireEvent.change(scale, { target: { value: '0.8' } })
+    fireEvent.change(scale, { target: { value: '0.9' } })
+    fireEvent.pointerUp(scale)
+
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByText('73%', { exact: true })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+  })
+
+  it('exposes four native effect choices and commits one undoable foreground intent', async () => {
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'effect.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('effect · 1 paths')
+
+    const group = screen.getByRole('group', { name: 'Effect' })
+    const none = screen.getByRole('radio', { name: 'None' })
+    const dropShadow = screen.getByRole('radio', { name: 'Drop Shadow' })
+    expect(group).toContainElement(none)
+    expect(screen.getAllByRole('radio')).toHaveLength(4)
+    expect(none).toBeChecked()
+    expect(screen.getByText(/Effects apply to color outputs only/)).toBeVisible()
+    expect(screen.getByText('Effect intent · None · Monochrome none')).toBeVisible()
+
+    fireEvent.click(dropShadow)
+    expect(dropShadow).toBeChecked()
+    expect(screen.getByRole('status')).toHaveTextContent('Foreground effect · Drop Shadow')
+    expect(screen.getByText('Effect intent · Drop Shadow · Monochrome excluded')).toBeVisible()
+
+    fireEvent.click(dropShadow)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(none).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(dropShadow).toBeChecked()
+  })
+
+  it('rejects invalid UTF-8 SVG bytes without replacing the current project', async () => {
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'valid.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('valid · 1 paths')
+
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'invalid.svg', type: 'image/svg+xml', size: 2, arrayBuffer: async () => Uint8Array.from([0xc3, 0x28]).buffer }] },
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('valid UTF-8')
+    expect(screen.getByText('valid · 1 paths')).toBeVisible()
+  })
+
+  it('commits a solid background color as one undoable shared recipe edit', async () => {
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'background.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('background · 1 paths')
+
+    fireEvent.change(screen.getByLabelText('Background color'), { target: { value: '#ff0000' } })
+    expect(screen.getByLabelText('Background hex value')).toHaveValue('#ff0000')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Background color')).toHaveValue('#0b6bd3')
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(screen.getByLabelText('Background color')).toHaveValue('#ff0000')
+  })
+
+  it('switches to a linear gradient and keeps its controls undoable', async () => {
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'gradient.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('gradient · 1 paths')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Linear' }))
+    expect(screen.getByLabelText('Gradient start hex value')).toHaveValue('#0b6bd3')
+    expect(screen.getByLabelText('Gradient end hex value')).toHaveValue('#0b6bd3')
+    fireEvent.change(screen.getByLabelText('Gradient end color'), { target: { value: '#0000ff' } })
+    expect(screen.getByLabelText('Gradient end hex value')).toHaveValue('#0000ff')
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Gradient end color')).toHaveValue('#0b6bd3')
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(screen.getByLabelText('Gradient end color')).toHaveValue('#0000ff')
+  })
+
+  it('stores path-only Trim, position, and padding as undoable framing edits', async () => {
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    fireEvent.change(sourceInput, {
+      target: { files: [{ name: 'framing.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
+    })
+    await screen.findByText('framing · 1 paths')
+    const trim = screen.getByLabelText('Trim transparent edges')
+    expect(trim).toBeEnabled()
+    expect(screen.getByText('Fit from canonical Skia filled-region bounds.')).toBeVisible()
+    fireEvent.click(trim)
+    expect(trim).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(trim).not.toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(trim).toBeChecked()
+
+    fireEvent.change(screen.getByLabelText('Position X'), { target: { value: '0.25' } })
+    fireEvent.change(screen.getByLabelText('Padding'), { target: { value: '0.1' } })
+    expect(screen.getByText('+25%', { exact: true })).toBeVisible()
+    expect(screen.getByText('10%', { exact: true })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Padding')).toHaveValue('0')
+    expect(screen.getByText('+25%', { exact: true })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Position X')).toHaveValue('0')
+  })
+
+  it('keeps Trim disabled when a path-only source has no visible filled region', async () => {
+    const recovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const { container } = render(<App recovery={recovery} />)
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    const emptySvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg>'
+    fireEvent.change(sourceInput, {
+      target: {
+        files: [{
+          name: 'empty.svg',
+          type: 'image/svg+xml',
+          size: emptySvg.length,
+          arrayBuffer: async () => new TextEncoder().encode(emptySvg).buffer,
+        }],
+      },
+    })
+    await screen.findByText('empty · 1 paths')
+    expect(screen.getByLabelText('Trim transparent edges')).toBeDisabled()
+    expect(screen.getByText('Unavailable because this vector has no visible filled region.')).toBeVisible()
+  })
+
+  it('does not downgrade a canonical geometry failure to safe SVG', async () => {
+    const { save, service } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'current')
+    await waitFor(() => expect(save).toHaveBeenCalled())
+
+    const restorePathKit = setPathKitFactoryForTests(async () => {
+      throw new Error('simulated WASM load failure')
+    })
+    try {
+      const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+      if (!sourceInput) throw new Error('Source input is missing.')
+      fireEvent.change(sourceInput, {
+        target: {
+          files: [{
+            name: 'replacement.svg',
+            type: 'image/svg+xml',
+            size: svg.length,
+            arrayBuffer: async () => new TextEncoder().encode(svg).buffer,
+          }],
+        },
+      })
+      expect(await screen.findByText('Canonical SVG path geometry is unavailable.')).toBeVisible()
+      expect(screen.getByText('current · 1 paths')).toBeVisible()
+      expect(screen.queryByText(/safe SVG uses raster platform fallback/)).not.toBeInTheDocument()
+    } finally {
+      restorePathKit()
+    }
+  })
+
+  it('preserves the current source when empty vector replacement conflicts with Trim intent', async () => {
+    const { container } = render(<App recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'current')
+    const trim = screen.getByLabelText('Trim transparent edges')
+    fireEvent.click(trim)
+    expect(trim).toBeChecked()
+
+    const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!sourceInput) throw new Error('Source input is missing.')
+    const emptySvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg>'
+    fireEvent.change(sourceInput, {
+      target: {
+        files: [{
+          name: 'empty.svg',
+          type: 'image/svg+xml',
+          size: emptySvg.length,
+          arrayBuffer: async () => new TextEncoder().encode(emptySvg).buffer,
+        }],
+      },
+    })
+    expect(await screen.findByText(/Turn off Trim in every customized target/)).toBeVisible()
+    expect(screen.getByText('current · 1 paths')).toBeVisible()
+    expect(trim).toBeChecked()
+    expect(trim).toBeEnabled()
+  })
+})

@@ -1,0 +1,90 @@
+[
+  {
+    "path": "app/build.gradle.kts",
+    "sha256": "dabc0440c7585f0f5341bcdaa7e4ef650f9f8c8864e48ee1809b586b62b079ba"
+  },
+  {
+    "path": "app/src/main/AndroidManifest.xml",
+    "sha256": "9814de1cac7a0ce1ea42ad4d9df5ff6e9dd4032ca5c71798a7a02da3f03d5e7d"
+  },
+  {
+    "path": "app/src/main/java/dev/icon/toolchain/MainActivity.java",
+    "sha256": "ef8ab94d77787479304a7a4da345ea613038f3d8810a1b3dac588aee03c850ab"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_background.xml",
+    "sha256": "fb72cddf2fa1dd6c3f73ef8f015a3b6e1260ffd6722f2947e0a4888064766ab7"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+    "sha256": "b3d39bb6b72d1508cab75b12e3ab0ded1ffb5baab2a2516e8978348017e204d2"
+  },
+  {
+    "path": "app/src/main/res/drawable/ic_launcher_monochrome.xml",
+    "sha256": "60b94721b8c12425de00a473432962237cc9f66239b09130f8ad021e487ec4fa"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    "sha256": "ada31da9e23f4520f3753e71ca23799a107431473daa3774b6cecac26847260c"
+  },
+  {
+    "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+    "sha256": "ada31da9e23f4520f3753e71ca23799a107431473daa3774b6cecac26847260c"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher.png",
+    "sha256": "b8a23565642a01357efdad29f58df3a176ec5f4645b2466bb8991ba6a56d9b56"
+  },
+  {
+    "path": "app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+    "sha256": "99993bfb1d134edd954d0578733754c5f81471900949f990db7e7faa381dcd42"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher.png",
+    "sha256": "2a95f5c251b9091336d6fef339e7d69b08ce7304230b446697db644ad1db89cf"
+  },
+  {
+    "path": "app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+    "sha256": "7d4f0698515fd7dafcc460b20569f1d6bfbadea6be56f2e1ac40841b8861390a"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+    "sha256": "eb8a4bb766d80c7409e8dc4950100604d7b1d5313a1614507ac1cda728baf822"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+    "sha256": "81503a391c8cda32aed6f01fec35e95ef7953b676b7d9e83bef6ffed9c2bb201"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+    "sha256": "8fb3d7c36236b4ee17045dd84114a9b37381c39bd195bca1d0c3ece83d2f8ffb"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+    "sha256": "c4bebe5579523177f707237f42df85365766dfac27bd4036eede5e796e7ad049"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "sha256": "8e86dc8e980ec281c1ea895b3cecd3a9b922d7e860d7cd40d4bf4ac80b1486c1"
+  },
+  {
+    "path": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+    "sha256": "aecb2218c4c9c0ae43935820f247cc26b7196be6536681647f9fc1f998987a23"
+  },
+  {
+    "path": "build.gradle.kts",
+    "sha256": "f635b381665f7dd6c45df396cae81ad4812cc403d904f10f2909fd174575fec3"
+  },
+  {
+    "path": "gradle/wrapper/gradle-wrapper.properties",
+    "sha256": "807d272a0401eaca977f1c5f023f8e107aaa51d897db6364480b6c736df71e82"
+  },
+  {
+    "path": "gradle.properties",
+    "sha256": "daeed907237fba57da9e947f1122be8df353731e2e271a5c58439d3c24912e65"
+  },
+  {
+    "path": "settings.gradle.kts",
+    "sha256": "7aab3db75975ea29c3eea4827c929dd87f5915ba42d19b1ce7e90639654cbd32"
+  }
+]

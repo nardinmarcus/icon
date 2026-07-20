@@ -1,0 +1,86 @@
+$ npm run toolchain:web:generated
+startedAt=2026-07-18T21:33:10.045Z
+
+> icon@0.1.0 toolchain:web:generated
+> node tests/toolchains/web/run-generated.mjs
+
+vite v8.1.5 building client environment for production...
+[2Ktransforming...[plugin rolldown:vite-resolve] Module "path" has been externalized for browser compatibility, imported by "/Users/dapeng/projects/icon/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "/Users/dapeng/projects/icon/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 206 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                             0.23 kB
+dist/index.html                                       0.74 kB │ gzip:   0.40 kB
+dist/assets/unifrakturcook-bold-DCcVtruz.ttf         42.68 kB
+dist/assets/righteous-regular-Bb80xR-s.ttf           43.10 kB
+dist/assets/abeezee-regular-DPa0IToU.ttf             46.01 kB
+dist/assets/dm-serif-display-regular-CVKzmwbz.ttf    76.58 kB
+dist/assets/space-mono-regular-DFDYVJRE.ttf          99.35 kB
+dist/assets/crimson-text-regular-BCzjjqmc.ttf       107.20 kB
+dist/assets/saira-stencil-one-regular-CU77QEwx.ttf  109.94 kB
+dist/assets/press-start-2p-regular-2BZhbCiP.ttf     118.20 kB
+dist/assets/bungee-regular-BbhcPAtb.ttf             118.99 kB
+dist/assets/rubik-mono-one-regular-B_hV5WxP.ttf     141.08 kB
+dist/assets/anton-regular-DDTWnLuj.ttf              170.81 kB
+dist/assets/pathkit-TvCMI01v.wasm                   324.29 kB │ gzip: 138.03 kB
+dist/assets/pacifico-regular-CxeUuf1v.ttf           329.38 kB
+dist/assets/index-B9DQBwfh.css                       39.47 kB │ gzip:   6.58 kB
+dist/assets/pathkit-YgGYQQVe.js                       0.05 kB │ gzip:   0.07 kB
+dist/assets/workbox-window.prod.es5-Bd17z0YL.js       5.65 kB │ gzip:   2.20 kB
+dist/assets/pathkit-OZ2_8fQS.js                      32.56 kB │ gzip:  11.33 kB
+dist/assets/index-C1jrvxcu.js                       891.14 kB │ gzip: 244.11 kB
+
+✓ built in 368ms
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+PWA v1.3.0
+mode      generateSW
+precache  14 entries (1369.70 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-271d3e69.js
+Generated Android canonical RGBA sidecar for .tmp/toolchains/generated/path-only.zip.
+Generated and verified .tmp/toolchains/generated/path-only.zip from the production app.
+Validated 8 Web artifacts against web-mvp-artifacts.
+vite v8.1.5 building client environment for production...
+[2Ktransforming...✓ 2 modules transformed.
+rendering chunks...
+computing gzip size...
+.tmp/toolchains/web/dist/index.html  0.57 kB │ gzip: 0.33 kB
+
+✓ built in 24ms
+
+[WebServer] (node:87794) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] (node:87838) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 3 tests using 3 workers
+
+
+
+(node:87840) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:87839) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+
+(node:87841) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[1/3] [firefox] › tests/toolchains/web/web-toolchain.spec.ts:3:1 › loads and decodes the fixed Web artifact contract
+[2/3] [chromium] › tests/toolchains/web/web-toolchain.spec.ts:3:1 › loads and decodes the fixed Web artifact contract
+[3/3] [webkit] › tests/toolchains/web/web-toolchain.spec.ts:3:1 › loads and decodes the fixed Web artifact contract
+  3 passed (3.9s)
+Web toolchain completed. Evidence is in .tmp/toolchains/web/.
+
+finishedAt=2026-07-18T21:33:19.986Z
+exitCode=0
+signal=

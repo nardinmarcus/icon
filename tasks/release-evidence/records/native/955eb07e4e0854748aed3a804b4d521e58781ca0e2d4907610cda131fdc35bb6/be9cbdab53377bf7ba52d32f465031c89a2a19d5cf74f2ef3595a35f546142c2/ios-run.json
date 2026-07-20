@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-955eb07e4e0854748aed3a804b4d521e58781ca0e2d4907610cda131fdc35bb6",
+  "input": {
+    "kind": "product-export",
+    "profile": "mvp",
+    "zip": ".tmp/toolchains/generated/path-only.zip",
+    "zipSha256": "84b05ad89ff5e35238b7f7f3fb61189e45f13d2e3be38bf2b624e96eaea7cd57"
+  },
+  "status": "unavailable",
+  "checkedAt": "2026-07-20T02:58:55.137Z",
+  "phase": "probe",
+  "fixtureHash": "sha256-d594a103cb86753adfd2e031bc95f64418d1c2b637a2704451436ac78c97c7b8",
+  "artifactContractHash": "sha256-4b76c42e7b2be8e2e4bc1ae4db6a440a7460cfb32c9b0e1a04d072c14d64bf63",
+  "message": "Full Xcode 26.6 is required; only Command Line Tools are selected."
+}

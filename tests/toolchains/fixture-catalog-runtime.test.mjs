@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import path from 'node:path'
+import process from 'node:process'
+import { fileURLToPath } from 'node:url'
+import { loadFixtureCatalog } from './fixture-catalog.mjs'
+
+const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
+
+async function withNodeEnv(value, operation) {
+  const original = process.env.NODE_ENV
+  try {
+    if (value === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = value
+    await operation()
+  } finally {
+    if (original === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = original
+  }
+}
+
+test('fixture SSR loading restores an initially absent NODE_ENV', async () => {
+  await withNodeEnv(undefined, async () => {
+    await loadFixtureCatalog(root)
+    assert.equal(process.env.NODE_ENV, undefined)
+  })
+})
+
+test('fixture SSR loading preserves a caller-owned production NODE_ENV', async () => {
+  await withNodeEnv('production', async () => {
+    await loadFixtureCatalog(root)
+    assert.equal(process.env.NODE_ENV, 'production')
+  })
+})

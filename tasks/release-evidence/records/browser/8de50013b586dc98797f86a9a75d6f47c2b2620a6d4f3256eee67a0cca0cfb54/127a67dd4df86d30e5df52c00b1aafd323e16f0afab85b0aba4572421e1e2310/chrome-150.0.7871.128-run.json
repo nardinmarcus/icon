@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-20T15:14:04.908Z",
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "browser": {
+    "family": "chrome",
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "executableSha256": "sha256-4ce5a25b215f906ebadf2c305a72563f3757c8198c1db90bfced70ad639aa11a",
+    "version": "Google Chrome 150.0.7871.128",
+    "versionNumber": "150.0.7871.128"
+  },
+  "suite": {
+    "workers": 1,
+    "retries": 0,
+    "report": ".tmp/browser-matrix/chrome-150.0.7871.128/playwright-report.json",
+    "sha256": "sha256-b34d00b72ba8bd7aec42e4c943f9152418c7f8e523771bd95bfc45f6c13c763f",
+    "expected": 38,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "durationMs": 70089.727
+  },
+  "boundary": "One installed Chromium-family release only; previous stable, Safari, Firefox, Edge when absent, and iOS Safari remain separate matrix rows."
+}

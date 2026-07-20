@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-20T06:33:13.452Z",
+  "candidateId": "sha256-3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b",
+  "origin": "https://icon.namooca.com",
+  "browser": {
+    "engine": "chromium",
+    "version": "150.0.7871.128",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.7827.55 Safari/537.36"
+  },
+  "serviceWorkerControlled": true,
+  "onlineZip": {
+    "sha256": "sha256-6697c1e0b4423f5d0ae2fc2a8fcd4e6b839bf5b0fbd2eb86789ae6197fd440b7",
+    "artifacts": 28,
+    "entries": 29
+  },
+  "offlineZip": {
+    "sha256": "sha256-f1147f9634fc5e10318cea019f2c1cf34a642d5b9dc849b0928d68d8855cdba6",
+    "artifacts": 28,
+    "entries": 29
+  },
+  "boundary": "Browser deployment smoke; real Safari/iOS Safari and the full two-version support matrix remain separate gates."
+}

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-20T16:00:09.304Z",
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "browser": {
+    "family": "safari",
+    "version": "26.5.2",
+    "versionOutput": "Included with Safari 26.5.2 (21624.2.5.11.8)",
+    "executable": "/Applications/Safari.app/Contents/MacOS/Safari",
+    "executableSha256": "sha256-1d781f86a8b2d348230894a827af2a2b7cd7b890f14a78fe7f21d0dec1788116",
+    "driverExecutable": "/System/Volumes/Preboot/Cryptexes/App/usr/bin/safaridriver",
+    "driverSha256": "sha256-e2e7835d38b24955760d0810730523cc72a57b03887c4da8fbd9556d8b4ddbc4",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5.2 Safari/605.1.15"
+  },
+  "origin": "http://127.0.0.1:56754",
+  "assertions": {
+    "sourceImported": true,
+    "projectSaveOpen": {
+      "sha256": "sha256-04066e8e73a8c73abfacee1606829c06753e80a62033b876219ae087a1e0c5ad",
+      "bytes": 1213,
+      "entries": 2,
+      "schemaVersion": 8,
+      "foregroundScale": 0.7272727272727273
+    },
+    "cancelledExportCreatedNoFile": true,
+    "serviceWorkerControlled": true,
+    "closedOriginNetworkProbeFailed": true,
+    "onlineZip": {
+      "sha256": "sha256-21c9bb670be10526bb24d8a55e34cb4a21d25a2aa46a9b7861d7d6dbd45b2e90",
+      "bytes": 75960,
+      "entries": 29,
+      "artifacts": 28
+    },
+    "offlineZip": {
+      "sha256": "sha256-f1aaaf21883126018cceab411295c54df5feb71161e2e73e4dd0a199a922acec",
+      "bytes": 89903,
+      "entries": 29,
+      "artifacts": 28
+    }
+  },
+  "screenshot": {
+    "path": ".tmp/browser-matrix/safari-26.5.2/offline.png",
+    "sha256": "sha256-91a2c219796a9b69c75537017591f298aef73ef65f884dce2a1d7dd916e012c7"
+  },
+  "boundary": "One real installed browser version; other versions, families, iOS Safari, human accessibility, and target hardware remain separate rows."
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073",
+  "requirementId": "shared-rendering",
+  "status": "passed",
+  "observedAt": "2026-07-19T12:47:07.570Z",
+  "method": "Candidate-bound Android vector structure with canonical bitmap regression evidence",
+  "environment": {
+    "android": {
+      "status": "unavailable",
+      "zipSha256": "3869ea28732c34b372afe7264157dbc1aeac08deb67bece8639ec4b04c61bfba"
+    },
+    "regressionRecords": 1
+  },
+  "commands": [
+    "npm run release:native:android -- --candidate-id sha256-7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073",
+    "npm run release:evidence:auto",
+    "npm run release:evidence:native"
+  ],
+  "assertions": [
+    "The Android product ZIP retained the committed VectorDrawable and adaptive-icon structural contract.",
+    "Android framework raster authority remains unavailable, so this record is partial and cannot close shared rendering."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/native/7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073/40a07cc774c4f5b79782e22096aa32803df08409cf6213070f9d3656ec41949f/gate-android-artifact-contract.json",
+      "bytes": 3636,
+      "sha256": "sha256-e231a81ffa0c78afc9f141ccfc59f5a3febe25af3c0da93341a59dc3d3fa5a55"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073/gate-shared-rendering.json",
+      "bytes": 1729,
+      "sha256": "sha256-77a7a7e8dc08185c7cc35fa53f0d12774f676b596fa1f93408d84a114091bb60"
+    }
+  ]
+}

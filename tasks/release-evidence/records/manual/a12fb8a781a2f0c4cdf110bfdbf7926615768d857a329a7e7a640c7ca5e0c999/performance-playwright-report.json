@@ -1,0 +1,142 @@
+{
+  "config": {
+    "argv": [
+      "/Users/dapeng/.hermes/node/bin/node",
+      "/Users/dapeng/projects/icon/node_modules/.bin/playwright",
+      "test",
+      "--config=playwright.performance.config.ts",
+      "--workers=1",
+      "--retries=0",
+      "--reporter=json"
+    ],
+    "configFile": "/Users/dapeng/projects/icon/playwright.performance.config.ts",
+    "rootDir": "/Users/dapeng/projects/icon/tests/performance",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/dapeng/projects/icon/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium-performance",
+        "name": "chromium-performance",
+        "testDir": "/Users/dapeng/projects/icon/tests/performance",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 600000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": {
+      "command": "npm run preview -- --host 127.0.0.1 --port 4187 --strictPort",
+      "reuseExistingServer": false,
+      "url": "http://127.0.0.1:4187"
+    }
+  },
+  "suites": [
+    {
+      "title": "mvp-budget.spec.ts",
+      "file": "mvp-budget.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "meets the frozen production performance budgets",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 1800000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon/tests/performance/mvp-budget.spec.ts",
+                    "line": 154,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chromium-performance",
+              "projectName": "chromium-performance",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 41395,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "SLICE5B_PERFORMANCE {\"schemaVersion\":3,\"measuredAt\":\"2026-07-20T12:41:47.330Z\",\"releaseCandidateId\":\"sha256-a12fb8a781a2f0c4cdf110bfdbf7926615768d857a329a7e7a640c7ca5e0c999\",\"source\":\"production build; browser-native markers; fresh contexts; no Service Worker controller or cached navigation\",\"sourceSnapshot\":{\"gitHead\":null,\"digest\":\"sha256-15bce357e3e1476d24f415a4f7eefbc3da606d27d60e1f4a7f545f1307d5701e\",\"fileCount\":295},\"environment\":{\"os\":\"darwin 25.5.0\",\"architecture\":\"arm64\",\"cpu\":\"Apple M1 Pro\",\"logicalCpuCount\":10,\"memoryGiB\":16,\"node\":\"v22.22.3\",\"browser\":\"Chromium 149.0.7827.55\",\"headless\":true,\"viewport\":{\"width\":1440,\"height\":900},\"fixture\":\"tests/e2e/fixtures/path-only.svg\"},\"coldShell\":{\"samples\":[213.8,124.5,125,125.3,123.1,124.3,124.3,114,126.8,124],\"medianMs\":124.3,\"p95Ms\":213.8,\"maxMs\":213.8},\"pathOnlyImport\":{\"samples\":[51.1,36.6,34.7,35.3,33,38.6,32.9,29.2,31.4,37],\"medianMs\":34.7,\"p95Ms\":51.1,\"maxMs\":51.1},\"previewResponse\":{\"samples\":[8.4,15.1,12.1,11.7,11.7,11.2,10.1,8,10.5,13.5,9.5,8.8,11.2,10.8,11.6,11.2,10.5,11.5,12.5,11.6,3.2,9.5,12.5,11.5,9.9,12.5,12.9,12.4,10.8,8.8,6.3,8.3,7.3,9.6,13,8.7,10.7,14.7,12.3,11.7,3.1,8.3,12,12.5,9.8,11.4,11.3,11.2,12.9,12.4],\"medianMs\":11.2,\"p95Ms\":13.5,\"maxMs\":15.1},\"defaultExport\":{\"samples\":[360,350,350.1,352.1,354.6,352.6,348.2,353,345.7,349.5,353,358.4,349.6,349.5,353.7,350.3,351.9,357.1,346,348,349.7,355.3,348.3,354,350.9,348,350,352.5,350.4,360.5,357.5,347.3,349.4,351,344.7,392.2,346.5,351,346.9,350.6,346.1,347,351.1,346.2,349.9,350.3,355.1,346.2,343.8,349.8],\"medianMs\":350.1,\"p95Ms\":360,\"maxMs\":392.2},\"budgets\":{\"previewP95Ms\":300,\"defaultExportP95Ms\":3000}}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-07-20T12:41:05.500Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon/tests/performance/mvp-budget.spec.ts",
+                        "line": 154,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e1c25ae59a9886ec09e7-77f1e59ca55bd4fdea6e",
+          "file": "mvp-budget.spec.ts",
+          "line": 153,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-07-20T12:41:04.839Z",
+    "duration": 42531.623999999996,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

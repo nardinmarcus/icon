@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "checkedAt": "2026-07-20T04:28:11.831Z",
+  "candidateId": "sha256-4709882f59c369a02ad6ad3d6bce3d5b5d9cb16920dfb78a99213724ee41c19b",
+  "origin": "https://icon.namooca.com",
+  "message": "/privacy.html redirected outside its exact production path."
+}

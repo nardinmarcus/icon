@@ -1,0 +1,22 @@
+{
+  "metric": "initial-javascript",
+  "method": "production index module scripts plus modulepreload dependencies, gzip level 9",
+  "environment": {
+    "node": "v22.22.3",
+    "zlib": "1.3.1-e00f703"
+  },
+  "files": [
+    {
+      "path": "assets/index-8STKLYeg.js",
+      "bytes": 891183,
+      "gzipBytes": 241606,
+      "sha256": "sha256-07f09d9f8faa43aced5c96f2fa2363b4a1f4bc24b9805bd6f23f49da051d9cd7"
+    }
+  ],
+  "bundleSha256": "sha256-1b9ee66d7ee2822e6065871c943441197d3b9822add08d10193fc06ba9b59ac6",
+  "gzipBytes": 241606,
+  "gzipKiB": 235.94,
+  "budgetBytes": 358400,
+  "budgetKiB": 350,
+  "status": "passed"
+}

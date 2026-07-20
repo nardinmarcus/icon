@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073",
+  "requirementId": "android-artifact-contract",
+  "status": "passed",
+  "observedAt": "2026-07-19T12:47:07.570Z",
+  "method": "Candidate-bound android materialization and structural preflight",
+  "environment": {
+    "target": "android",
+    "nativeOutcome": "unavailable",
+    "phase": "probe",
+    "input": {
+      "kind": "product-export",
+      "profile": "mvp",
+      "zip": ".tmp/toolchains/generated/path-only.zip",
+      "zipSha256": "3869ea28732c34b372afe7264157dbc1aeac08deb67bece8639ec4b04c61bfba"
+    },
+    "materialization": {
+      "doctorStatus": "passed",
+      "exportedAt": "2026-07-19T12:47:05.119Z",
+      "files": 17,
+      "warnings": 0
+    },
+    "structuralPreflight": {
+      "checkedAt": "2026-07-19T12:47:07.437Z",
+      "fixtureId": "android-launcher-spec",
+      "fixtureVersion": "1.1.2",
+      "fixtureHash": "sha256-3dbcce3d755c2740ede6269a23d28ed26fa8b8ef19dfaffacd17ef7d4e3ce809",
+      "contractId": "android-mvp-artifacts",
+      "contractVersion": "1.1.2",
+      "contractHash": "sha256-b3739dfc82cf1916f28be714cf023dcb36c89ea70e42fb6fdc0618626dd631d0",
+      "files": 17
+    },
+    "toolchain": {
+      "missing": [
+        "JDK 17",
+        "ANDROID_HOME"
+      ],
+      "build": null,
+      "runtime": null
+    }
+  },
+  "commands": [
+    "npm run release:native:android -- --candidate-id sha256-7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073",
+    "npm run release:evidence:native"
+  ],
+  "assertions": [
+    "The exact release candidate produced a Doctor-passed android MVP ZIP with 17 closed artifacts.",
+    "The committed android fixture and artifact contract matched every materialized file by path, byte length, and SHA-256.",
+    "The overall android native outcome remains unavailable; this partial record does not establish the missing authoritative toolchain stages."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/native/7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073/40a07cc774c4f5b79782e22096aa32803df08409cf6213070f9d3656ec41949f/android-run.json",
+      "bytes": 537,
+      "sha256": "sha256-276b8998aeb69afb91ec9c6d8cc86d860bb78d02954c37f71d0c0e84d6f3bc2c"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073/40a07cc774c4f5b79782e22096aa32803df08409cf6213070f9d3656ec41949f/android-materialized.json",
+      "bytes": 3456,
+      "sha256": "sha256-1e3f5f7527c19533b0386c534216a65ca5982b64e852892bc6ff814c8b75b22a"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073/40a07cc774c4f5b79782e22096aa32803df08409cf6213070f9d3656ec41949f/android-structural.json",
+      "bytes": 5330,
+      "sha256": "sha256-2914ef445cc7254b61160bd9203d9449b4052015dceda912972437e96d8b7397"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073/40a07cc774c4f5b79782e22096aa32803df08409cf6213070f9d3656ec41949f/android-environment.json",
+      "bytes": 913,
+      "sha256": "sha256-597c75caeb6f30de0fc2fa36901c140a2d420f94933cd41d7cc1f684c4038cf1"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073/40a07cc774c4f5b79782e22096aa32803df08409cf6213070f9d3656ec41949f/android-commands.json",
+      "bytes": 851,
+      "sha256": "sha256-16bc15e75504c40d8267d99f1002617163d9a3fb37decc20c878755e9f70e1f6"
+    }
+  ]
+}

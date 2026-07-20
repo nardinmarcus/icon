@@ -1,0 +1,3388 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react'
+import styles from './App.module.css'
+import { IconError } from './core/IconError'
+import {
+  exportService,
+  type ExportPhase,
+  type WarningReviewDecision,
+} from './export/export-project'
+import {
+  doctorIssueFromError,
+  serializeDoctorDiagnostics,
+  type DoctorIssue,
+} from './diagnostics/issues'
+import { importPathOnlySvg } from './import/svg'
+import { rasterImporter } from './import/raster'
+import { safeSvgImporter } from './import/safe-svg'
+import { createDefaultProject, replaceProjectSource } from './model/project'
+import { resolveTargetRecipe } from './model/target-recipe'
+import type {
+  AndroidLegacyShape,
+  AndroidTargetOverrides,
+  BackgroundRecipe,
+  Color,
+  ForegroundEffect,
+  ImportedSource,
+  ImportedText,
+  IosTargetOverrides,
+  ProjectDocument,
+  RecipeOverride,
+  SharedRecipe,
+  SourceOrigin,
+  Target,
+  TargetOverrides,
+  TargetRecipeContext,
+  WebTargetOverrides,
+} from './model/types'
+import { resolveAndroidLegacyClip } from './platforms/android/legacy-shape'
+import { fixtureCatalog } from './platforms/fixtures/catalog'
+import { renderIosAppearancePixels } from './platforms/ios/appearance'
+import {
+  openIconProject,
+  saveIconProject,
+  saveReadOnlyAssets,
+  type ReadOnlyProjectOpenResult,
+} from './project-file/icon-project'
+import { recoveryService } from './recovery/recovery'
+import { createRenderProject } from './render/plan'
+import { renderProjectPixels } from './render/raster'
+import {
+  beginProjectGesture,
+  commitProject,
+  createProjectHistory,
+  endProjectGesture,
+  redoProject,
+  sameProjectDocument,
+  undoProject,
+  updateProjectGesture,
+  type ProjectHistory,
+} from './history/project-history'
+import { sourceExampleCatalog } from './source-examples/catalog'
+import { sourceTextCatalog } from './source-text/catalog'
+import { sourceTextCompiler } from './source-text/compiler'
+import { isFontAssetCached } from './pwa/font-cache'
+import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
+import { performanceMetricNames, recordPerformanceMeasure } from './performance/metrics'
+
+const phaseLabels: Readonly<Record<ExportPhase, string>> = {
+  render: 'Rendering',
+  validate: 'Validating',
+  review: 'Reviewing issues',
+  report: 'Writing report',
+  package: 'Packaging',
+  verify: 'Verifying ZIP',
+  complete: 'Ready',
+}
+
+const failedPhaseLabels: Readonly<Record<ExportPhase, string>> = {
+  render: 'rendering',
+  validate: 'validation',
+  review: 'issue review',
+  report: 'report writing',
+  package: 'packaging',
+  verify: 'ZIP verification',
+  complete: 'download handoff',
+}
+
+const targets = [
+  { id: 'android', name: 'Android', detail: 'Adaptive · Legacy · Monochrome · Play Store' },
+  { id: 'ios', name: 'iOS', detail: 'AppIcon · Any · Dark · Tinted' },
+  { id: 'web', name: 'Web', detail: 'Regular · Maskable · Manifest' },
+] as const
+
+const sourceTabs = [
+  { id: 'image', label: 'Image' },
+  { id: 'text', label: 'Text' },
+  { id: 'examples', label: 'Examples' },
+] as const
+
+type SourceView = (typeof sourceTabs)[number]['id']
+type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable'
+type IosAppearance = 'dark' | 'tinted'
+
+const sourceExamples = sourceExampleCatalog.list()
+const sourceFonts = sourceTextCatalog.list()
+const defaultSourceFontId = sourceFonts[0]?.id ?? ''
+const sourceTextRule = 'Use 1–12 ASCII characters without leading or trailing spaces.'
+const androidFixtures = fixtureCatalog.get('android')
+if (androidFixtures.spec.platform !== 'android') throw new Error('Expected Android fixture.')
+const androidLegacySpec = androidFixtures.spec.spec.legacy
+const iosFixtures = fixtureCatalog.get('ios')
+const androidLegacyShapes = ['square', 'squircle', 'circle'] as const satisfies readonly AndroidLegacyShape[]
+const defaultTargetScopes: Readonly<Record<Target, TargetScope>> = {
+  android: 'adaptive',
+  ios: 'any',
+  web: 'base',
+}
+
+const singleColumnQuery = '(max-width: 899px)'
+const defaultBackgroundColor: Color = { red: 11, green: 107, blue: 211, alpha: 255 }
+
+type ResponsiveFocusTarget = Readonly<{
+  tagName: string
+  id?: string
+  ariaLabel?: string
+  section?: string
+  name?: string
+  value?: string
+  inputType?: string
+  text?: string
+}>
+
+type WorkbenchError = Readonly<{
+  surface: 'project' | 'source' | 'preview' | 'doctor'
+  message: string
+  sourceControl?: 'image' | 'examples' | 'text'
+  projectControl?: 'save' | 'open' | 'extract' | 'clear'
+}>
+
+function captureResponsiveFocusTarget(): ResponsiveFocusTarget | undefined {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || active === document.body) return undefined
+  const text = active.textContent?.replace(/\s+/g, ' ').trim()
+  const section = active.closest<HTMLElement>('[data-workbench-section]')?.dataset.workbenchSection
+  const name = active.getAttribute('name')
+  const value = active instanceof HTMLInputElement ? active.value : active.getAttribute('value')
+  const inputType = active instanceof HTMLInputElement ? active.type : undefined
+  return {
+    tagName: active.tagName,
+    ...(active.id ? { id: active.id } : {}),
+    ...(active.getAttribute('aria-label') ? { ariaLabel: active.getAttribute('aria-label') ?? undefined } : {}),
+    ...(section ? { section } : {}),
+    ...(name ? { name } : {}),
+    ...(value ? { value } : {}),
+    ...(inputType ? { inputType } : {}),
+    ...(text ? { text } : {}),
+  }
+}
+
+function restoreResponsiveFocusTarget(target: ResponsiveFocusTarget): boolean {
+  const scope = (target.section
+    ? [...document.querySelectorAll<HTMLElement>('[data-workbench-section]')].find((candidate) => (
+        candidate.dataset.workbenchSection === target.section
+      ))
+    : undefined) ?? document
+  const candidates = [...scope.querySelectorAll<HTMLElement>(target.tagName.toLowerCase())]
+  const byId = target.id ? document.getElementById(target.id) : null
+  const byAriaLabel = target.ariaLabel
+    ? candidates.find((candidate) => candidate.getAttribute('aria-label') === target.ariaLabel)
+    : undefined
+  const byFormIdentity = target.name
+    ? candidates.find((candidate) => (
+        candidate.getAttribute('name') === target.name
+        && (!(candidate instanceof HTMLInputElement) || (
+          candidate.value === target.value && candidate.type === target.inputType
+        ))
+      ))
+    : undefined
+  const byText = target.text
+    ? candidates.find((candidate) => (
+        candidate.textContent?.replace(/\s+/g, ' ').trim() === target.text
+      ))
+    : undefined
+  const candidate = byId ?? byAriaLabel ?? byFormIdentity ?? byText
+  if (!candidate || candidate.matches(':disabled')) return false
+  candidate.focus({ preventScroll: true })
+  return document.activeElement === candidate
+}
+
+function useSingleColumnLayout(onBeforeChange: () => void): boolean {
+  const [singleColumn, setSingleColumn] = useState(() => (
+    typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia(singleColumnQuery).matches
+  ))
+  const onBeforeChangeRef = useRef(onBeforeChange)
+
+  useEffect(() => {
+    onBeforeChangeRef.current = onBeforeChange
+  }, [onBeforeChange])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia(singleColumnQuery)
+    const handleChange = (event: MediaQueryListEvent) => {
+      onBeforeChangeRef.current()
+      setSingleColumn(event.matches)
+    }
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
+  }, [])
+
+  return singleColumn
+}
+
+function decodeUtf8(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw new IconError('source.invalid-utf8', 'SVG source must be valid UTF-8.')
+  }
+}
+
+function colorHex(color: Color): string {
+  return `#${[color.red, color.green, color.blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
+}
+
+function colorFromHex(hex: string, alpha = 255): Color {
+  return {
+    red: Number.parseInt(hex.slice(1, 3), 16),
+    green: Number.parseInt(hex.slice(3, 5), 16),
+    blue: Number.parseInt(hex.slice(5, 7), 16),
+    alpha,
+  }
+}
+
+function alphaPercentage(alpha: number): string {
+  return `${Math.round((alpha / 255) * 100)}%`
+}
+
+function backgroundAlphaSummary(background: BackgroundRecipe): string {
+  if (background.kind === 'solid') return `Alpha ${alphaPercentage(background.color.alpha)}`
+  if (background.kind === 'linear-gradient') {
+    const start = alphaPercentage(background.startColor.alpha)
+    const end = alphaPercentage(background.endColor.alpha)
+    return start === end ? `Alpha ${start}` : `Alpha ${start} → ${end}`
+  }
+  return 'Image alpha preserved'
+}
+
+type AppProps = Readonly<{
+  exporter?: typeof exportService
+  recovery?: typeof recoveryService
+  textCompiler?: typeof sourceTextCompiler
+  pwaRuntime?: PwaRuntime
+}>
+
+type ForegroundNumericField = 'scale' | 'positionX' | 'positionY' | 'padding'
+type BackgroundColorField = 'solid' | 'start' | 'end'
+type DoctorState = 'unvalidated' | 'validating' | 'reviewing' | 'passed' | 'passed-with-warnings' | 'failed'
+type DoctorResult = Readonly<{
+  state: Exclude<DoctorState, 'unvalidated'>
+  project: ProjectDocument
+  issues: readonly DoctorIssue[]
+  phase: ExportPhase
+}>
+type WarningReviewState = Readonly<{
+  project: ProjectDocument
+  warnings: readonly DoctorIssue[]
+  reviewedConfirmationKeys: readonly string[]
+}>
+type TextCompilationState = Readonly<
+  | { state: 'idle' }
+  | { state: 'loading' }
+  | { state: 'ready'; source: ImportedText }
+  | { state: 'error'; message: string }
+>
+
+const foregroundEffects = [
+  { value: 'none', label: 'None', description: 'Use the source without an added foreground effect.' },
+  { value: 'drop-shadow', label: 'Drop Shadow', description: 'Add a compact shadow behind the color foreground.' },
+  { value: 'cast-shadow', label: 'Cast Shadow', description: 'Project a longer directional shadow from the color foreground.' },
+  { value: 'score', label: 'Score', description: 'Add a centered horizontal crease inside the foreground.' },
+] as const satisfies readonly Readonly<{ value: ForegroundEffect; label: string; description: string }>[]
+
+function foregroundEffectDefinition(effect: ForegroundEffect) {
+  return foregroundEffects.find((candidate) => candidate.value === effect) ?? foregroundEffects[0]
+}
+
+function percentage(value: number, signed = false): string {
+  const rounded = Math.round(value * 100)
+  return `${signed && rounded > 0 ? '+' : ''}${rounded}%`
+}
+
+function sourceViewForProject(project: ProjectDocument): SourceView {
+  return project.sourceOrigin.kind === 'sample'
+    ? 'examples'
+    : project.sourceOrigin.kind === 'text'
+      ? 'text'
+      : 'image'
+}
+
+function sourceAssetDetail(source: ImportedSource): string {
+  return source.kind === 'path-only-svg'
+    ? `${source.paths.length} paths`
+    : source.kind === 'text'
+      ? `${source.canonicalAsset.width}×${source.canonicalAsset.height} text bitmap`
+    : source.kind === 'safe-svg'
+      ? `${source.elementCount} SVG elements · sRGB work copy`
+      : `${source.width}×${source.height} sRGB`
+}
+
+function sourceAssetSummary(source: ImportedSource): string {
+  return `${source.name} · ${sourceAssetDetail(source)}`
+}
+
+const safeSvgFallbackErrorCodes = new Set([
+  'svg.incomplete-size',
+  'svg.paths-required',
+  'svg.text-forbidden',
+  'svg.unsupported-attribute',
+  'svg.unsupported-element',
+  'svg.unsupported-fill',
+  'svg.unsupported-fill-rule',
+  'svg.unsupported-length',
+  'svg.viewbox-required',
+])
+
+function canRetryAsSafeSvg(error: unknown): boolean {
+  return error instanceof IconError && safeSvgFallbackErrorCodes.has(error.code)
+}
+
+function replaceSourceHistory(
+  history: ProjectHistory | undefined,
+  source: ImportedSource,
+  origin: SourceOrigin,
+): ProjectHistory {
+  if (!history) return createProjectHistory(createDefaultProject(source, origin))
+  return commitProject(history, replaceProjectSource(history.present, source, origin))
+}
+
+function examplePreviewUrl(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+function sourceIdentityKey(project: ProjectDocument): string {
+  const source = project.source
+  const intent = source.kind === 'text'
+    ? `${source.intent.text}:${source.intent.font.id}:${source.intent.font.version}:${source.intent.font.fingerprint}`
+    : ''
+  const sample = project.sourceOrigin.kind === 'sample' ? project.sourceOrigin.sampleId : ''
+  return `${source.kind}:${source.sha256}:${intent}:${project.sourceOrigin.kind}:${sample}`
+}
+
+function sourceFontName(id: string): string {
+  const font = sourceFonts.find((candidate) => candidate.id === id)
+  return font ? `${font.family} · ${font.style}` : id
+}
+
+function textRuleError(text: string): string | undefined {
+  if (text.length === 0) return undefined
+  return /^[\x20-\x7e]{1,12}$/.test(text) && !text.startsWith(' ') && !text.endsWith(' ')
+    ? undefined
+    : sourceTextRule
+}
+
+function targetRecipeContext(target: Target, scope: TargetScope): TargetRecipeContext {
+  if (target === 'android') {
+    if (scope === 'monochrome') return { target, subconfig: 'monochrome' }
+    if (scope === 'legacy') return { target, subconfig: 'legacy' }
+    if (scope === 'play-store') return { target, subconfig: 'play-store' }
+    return { target }
+  }
+  if (target === 'ios') {
+    if (scope === 'dark') return { target, appearance: 'dark' }
+    if (scope === 'tinted') return { target, appearance: 'tinted' }
+    return { target }
+  }
+  if (target === 'web') return scope === 'maskable' ? { target, subconfig: 'maskable' } : { target }
+  return { target: 'ios' }
+}
+
+function targetScopeOptions(target: Target): readonly TargetScope[] {
+  if (target === 'android') return ['adaptive', 'monochrome', 'legacy', 'play-store']
+  if (target === 'ios') return ['any', 'dark', 'tinted']
+  if (target === 'web') return ['base', 'maskable']
+  return ['any']
+}
+
+function targetScopeLabel(scope: TargetScope): string {
+  if (scope === 'adaptive') return 'Adaptive'
+  if (scope === 'any') return 'Any'
+  if (scope === 'dark') return 'Dark'
+  if (scope === 'monochrome') return 'Monochrome'
+  if (scope === 'legacy') return 'Legacy'
+  if (scope === 'play-store') return 'Play Store'
+  if (scope === 'tinted') return 'Tinted'
+  if (scope === 'maskable') return 'Maskable'
+  return 'Base'
+}
+
+function targetScopeParentLabel(target: Target, scope: TargetScope): string {
+  if (target === 'android') return scope === 'adaptive' ? 'shared' : 'Adaptive'
+  if (target === 'ios') return scope === 'any' ? 'shared' : 'Any'
+  return scope === 'base' ? 'shared' : 'Base'
+}
+
+function iosAppearanceForScope(scope: TargetScope): IosAppearance | undefined {
+  if (scope === 'dark' || scope === 'tinted') return scope
+  return undefined
+}
+
+function targetRecipeOverrideAtContext(
+  project: ProjectDocument,
+  context: TargetRecipeContext,
+): RecipeOverride | undefined {
+  if (context.target === 'android') {
+    if (context.subconfig === 'monochrome') return project.overrides.android?.subconfigs?.monochrome?.recipe
+    if (context.subconfig === 'legacy') return project.overrides.android?.subconfigs?.legacy?.recipe
+    if (context.subconfig === 'play-store') return project.overrides.android?.subconfigs?.playStore?.recipe
+    return project.overrides.android?.recipe
+  }
+  if (context.target === 'web') {
+    return context.subconfig === 'maskable'
+      ? project.overrides.web?.subconfigs?.maskable?.recipe
+      : project.overrides.web?.recipe
+  }
+  if (context.appearance === 'dark') return project.overrides.ios?.appearances?.dark?.recipe
+  if (context.appearance === 'tinted') return project.overrides.ios?.appearances?.tinted?.recipe
+  return project.overrides.ios?.recipe
+}
+
+function sameColor(left: Color, right: Color): boolean {
+  return left.red === right.red
+    && left.green === right.green
+    && left.blue === right.blue
+    && left.alpha === right.alpha
+}
+
+function sameBackground(left: BackgroundRecipe, right: BackgroundRecipe): boolean {
+  if (left.kind !== right.kind) return false
+  if (left.kind === 'solid' && right.kind === 'solid') return sameColor(left.color, right.color)
+  if (left.kind === 'linear-gradient' && right.kind === 'linear-gradient') {
+    return sameColor(left.startColor, right.startColor)
+      && sameColor(left.endColor, right.endColor)
+      && left.angleDegrees === right.angleDegrees
+  }
+  if (left.kind === 'image' && right.kind === 'image') {
+    return left.image.sha256 === right.image.sha256
+      && left.fit === right.fit
+      && left.positionX === right.positionX
+      && left.positionY === right.positionY
+  }
+  return false
+}
+
+function recipeOverrideForScope(
+  recipe: SharedRecipe,
+  parent: SharedRecipe,
+  context: TargetRecipeContext,
+): RecipeOverride {
+  const allowBackground = context.target !== 'android' || context.subconfig !== 'monochrome'
+  const scalePositionOnly = (context.target === 'android' && context.subconfig === 'play-store')
+    || (context.target === 'web' && context.subconfig === 'maskable')
+  const allowPaddingAndTrim = !scalePositionOnly
+  const allowEffect = !(
+    (context.target === 'android' && (context.subconfig === 'monochrome' || context.subconfig === 'play-store'))
+    || (context.target === 'web' && context.subconfig === 'maskable')
+  )
+  const foreground = {
+    ...(recipe.foreground.scale !== parent.foreground.scale ? { scale: recipe.foreground.scale } : {}),
+    ...(recipe.foreground.positionX !== parent.foreground.positionX ? { positionX: recipe.foreground.positionX } : {}),
+    ...(recipe.foreground.positionY !== parent.foreground.positionY ? { positionY: recipe.foreground.positionY } : {}),
+    ...(allowPaddingAndTrim && recipe.foreground.padding !== parent.foreground.padding
+      ? { padding: recipe.foreground.padding }
+      : {}),
+    ...(allowPaddingAndTrim && recipe.foreground.trim !== parent.foreground.trim
+      ? { trim: recipe.foreground.trim }
+      : {}),
+    ...(allowEffect && recipe.foreground.effect !== parent.foreground.effect
+      ? { effect: recipe.foreground.effect }
+      : {}),
+  }
+  return {
+    ...(allowBackground && !sameBackground(recipe.background, parent.background)
+      ? { background: recipe.background }
+      : {}),
+    ...(Object.keys(foreground).length > 0 ? { foreground } : {}),
+  }
+}
+
+function replaceTargetOverride(
+  overrides: TargetOverrides,
+  target: Target,
+  next: AndroidTargetOverrides | IosTargetOverrides | WebTargetOverrides | undefined,
+): TargetOverrides {
+  return {
+    ...(target === 'android'
+      ? next && Object.keys(next).length > 0 ? { android: next as AndroidTargetOverrides } : {}
+      : overrides.android ? { android: overrides.android } : {}),
+    ...(target === 'ios'
+      ? next && Object.keys(next).length > 0 ? { ios: next as IosTargetOverrides } : {}
+      : overrides.ios ? { ios: overrides.ios } : {}),
+    ...(target === 'web'
+      ? next && Object.keys(next).length > 0 ? { web: next as WebTargetOverrides } : {}
+      : overrides.web ? { web: overrides.web } : {}),
+  }
+}
+
+function applyResolvedTargetRecipe(
+  project: ProjectDocument,
+  context: TargetRecipeContext,
+  recipe: SharedRecipe,
+): ProjectDocument {
+  const contextual = (context.target === 'android' && context.subconfig !== undefined)
+    || (context.target === 'ios' && context.appearance !== undefined)
+    || (context.target === 'web' && context.subconfig === 'maskable')
+  const parent = contextual
+    ? resolveTargetRecipe(project, { target: context.target } as TargetRecipeContext)
+    : project.recipe
+  const override = recipeOverrideForScope(recipe, parent, context)
+  const hasOverride = Object.keys(override).length > 0
+
+  if (context.target === 'android') {
+    const current = project.overrides.android
+    if (context.subconfig === 'monochrome') {
+      const subconfigs = {
+        ...(hasOverride ? { monochrome: { recipe: override } } : {}),
+        ...(current?.subconfigs?.legacy ? { legacy: current.subconfigs.legacy } : {}),
+        ...(current?.subconfigs?.playStore ? { playStore: current.subconfigs.playStore } : {}),
+      }
+      const next: AndroidTargetOverrides = {
+        ...(current?.recipe ? { recipe: current.recipe } : {}),
+        ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
+      }
+      return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
+    }
+    if (context.subconfig === 'legacy') {
+      const currentLegacy = current?.subconfigs?.legacy
+      const customShape = currentLegacy?.shape !== undefined
+        && currentLegacy.shape !== androidLegacySpec.defaultShape
+        ? currentLegacy.shape
+        : undefined
+      const keepLegacy = hasOverride || customShape !== undefined
+      const subconfigs = {
+        ...(current?.subconfigs?.monochrome ? { monochrome: current.subconfigs.monochrome } : {}),
+        ...(keepLegacy
+          ? {
+              legacy: {
+                ...(customShape ? { shape: customShape } : {}),
+                recipe: override,
+              },
+            }
+          : {}),
+        ...(current?.subconfigs?.playStore ? { playStore: current.subconfigs.playStore } : {}),
+      }
+      const next: AndroidTargetOverrides = {
+        ...(current?.recipe ? { recipe: current.recipe } : {}),
+        ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
+      }
+      return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
+    }
+    if (context.subconfig === 'play-store') {
+      const subconfigs = {
+        ...(current?.subconfigs?.monochrome ? { monochrome: current.subconfigs.monochrome } : {}),
+        ...(current?.subconfigs?.legacy ? { legacy: current.subconfigs.legacy } : {}),
+        ...(hasOverride ? { playStore: { recipe: override } } : {}),
+      }
+      const next: AndroidTargetOverrides = {
+        ...(current?.recipe ? { recipe: current.recipe } : {}),
+        ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
+      }
+      return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
+    }
+    const next: AndroidTargetOverrides = {
+      ...(hasOverride ? { recipe: override } : {}),
+      ...(current?.subconfigs ? { subconfigs: current.subconfigs } : {}),
+    }
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
+  }
+
+  if (context.target === 'web') {
+    const current = project.overrides.web
+    if (context.subconfig === 'maskable') {
+      const subconfigs = hasOverride ? { maskable: { recipe: override } } : undefined
+      const next: WebTargetOverrides = {
+        ...(current?.recipe ? { recipe: current.recipe } : {}),
+        ...(subconfigs ? { subconfigs } : {}),
+      }
+      return { ...project, overrides: replaceTargetOverride(project.overrides, 'web', next) }
+    }
+    const next: WebTargetOverrides = {
+      ...(hasOverride ? { recipe: override } : {}),
+      ...(current?.subconfigs ? { subconfigs: current.subconfigs } : {}),
+    }
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'web', next) }
+  }
+
+  const current = project.overrides.ios
+  if (context.appearance) {
+    const appearances = {
+      ...(context.appearance === 'dark'
+        ? { dark: { enabled: true, recipe: override } }
+        : current?.appearances?.dark ? { dark: current.appearances.dark } : {}),
+      ...(context.appearance === 'tinted'
+        ? { tinted: { enabled: true, recipe: override } }
+        : current?.appearances?.tinted ? { tinted: current.appearances.tinted } : {}),
+    }
+    const next: IosTargetOverrides = {
+      ...(current?.recipe ? { recipe: current.recipe } : {}),
+      appearances,
+    }
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
+  }
+  const next: IosTargetOverrides = {
+    ...(hasOverride ? { recipe: override } : {}),
+    ...(current?.appearances ? { appearances: current.appearances } : {}),
+  }
+  return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
+}
+
+function resetTargetScopeOverride(project: ProjectDocument, context: TargetRecipeContext): ProjectDocument {
+  if (context.target === 'android') {
+    const current = project.overrides.android
+    const subconfigs = {
+      ...(context.subconfig !== 'monochrome' && current?.subconfigs?.monochrome
+        ? { monochrome: current.subconfigs.monochrome }
+        : {}),
+      ...(context.subconfig !== 'legacy' && current?.subconfigs?.legacy
+        ? { legacy: current.subconfigs.legacy }
+        : {}),
+      ...(context.subconfig !== 'play-store' && current?.subconfigs?.playStore
+        ? { playStore: current.subconfigs.playStore }
+        : {}),
+    }
+    const next: AndroidTargetOverrides = {
+      ...(context.subconfig !== undefined && current?.recipe ? { recipe: current.recipe } : {}),
+      ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
+    }
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
+  }
+  if (context.target === 'web') {
+    const current = project.overrides.web
+    const next: WebTargetOverrides = {
+      ...(context.subconfig === 'maskable' && current?.recipe ? { recipe: current.recipe } : {}),
+      ...(context.subconfig !== 'maskable' && current?.subconfigs ? { subconfigs: current.subconfigs } : {}),
+    }
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'web', next) }
+  }
+  const current = project.overrides.ios
+  if (context.appearance) {
+    const appearances = {
+      ...(context.appearance !== 'dark' && current?.appearances?.dark
+        ? { dark: current.appearances.dark }
+        : {}),
+      ...(context.appearance !== 'tinted' && current?.appearances?.tinted
+        ? { tinted: current.appearances.tinted }
+        : {}),
+    }
+    const next: IosTargetOverrides = {
+      ...(current?.recipe ? { recipe: current.recipe } : {}),
+      ...(Object.keys(appearances).length > 0 ? { appearances } : {}),
+    }
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
+  }
+  const next: IosTargetOverrides = {
+    ...(current?.appearances ? { appearances: current.appearances } : {}),
+  }
+  return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
+}
+
+function resetTargetOverride(project: ProjectDocument, target: Target): ProjectDocument {
+  return { ...project, overrides: replaceTargetOverride(project.overrides, target, undefined) }
+}
+
+function setIosAppearanceEnabled(
+  project: ProjectDocument,
+  appearance: IosAppearance,
+  enabled: boolean,
+): ProjectDocument {
+  const current = project.overrides.ios
+  const currentAppearance = current?.appearances?.[appearance]
+  if (currentAppearance?.enabled === enabled) return project
+  const appearances = {
+    ...(appearance === 'dark'
+      ? { dark: { enabled, recipe: currentAppearance?.recipe ?? {} } }
+      : current?.appearances?.dark ? { dark: current.appearances.dark } : {}),
+    ...(appearance === 'tinted'
+      ? { tinted: { enabled, recipe: currentAppearance?.recipe ?? {} } }
+      : current?.appearances?.tinted ? { tinted: current.appearances.tinted } : {}),
+  }
+  const next: IosTargetOverrides = {
+    ...(current?.recipe ? { recipe: current.recipe } : {}),
+    appearances,
+  }
+  return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
+}
+
+function recipeOverrideCount(override: RecipeOverride | undefined): number {
+  if (!override) return 0
+  return (override.background ? 1 : 0) + Object.keys(override.foreground ?? {}).length
+}
+
+function targetOverrideCount(project: ProjectDocument | undefined, target: Target): number {
+  if (!project) return 0
+  if (target === 'android') {
+    const override = project.overrides.android
+    const legacy = override?.subconfigs?.legacy
+    return recipeOverrideCount(override?.recipe)
+      + recipeOverrideCount(override?.subconfigs?.monochrome?.recipe)
+      + recipeOverrideCount(legacy?.recipe)
+      + (legacy?.shape !== undefined && legacy.shape !== androidLegacySpec.defaultShape ? 1 : 0)
+      + recipeOverrideCount(override?.subconfigs?.playStore?.recipe)
+  }
+  if (target === 'ios') {
+    const override = project.overrides.ios
+    return recipeOverrideCount(override?.recipe)
+      + recipeOverrideCount(override?.appearances?.dark?.recipe)
+      + (override?.appearances?.dark ? 1 : 0)
+      + recipeOverrideCount(override?.appearances?.tinted?.recipe)
+      + (override?.appearances?.tinted ? 1 : 0)
+  }
+  const override = project.overrides.web
+  return recipeOverrideCount(override?.recipe) + recipeOverrideCount(override?.subconfigs?.maskable?.recipe)
+}
+
+function targetScopeOverrideCount(project: ProjectDocument | undefined, target: Target, scope: TargetScope): number {
+  if (!project) return 0
+  if (target === 'android') {
+    const override = project.overrides.android
+    if (scope === 'monochrome') return recipeOverrideCount(override?.subconfigs?.monochrome?.recipe)
+    if (scope === 'legacy') {
+      const legacy = override?.subconfigs?.legacy
+      return recipeOverrideCount(legacy?.recipe)
+        + (legacy?.shape !== undefined && legacy.shape !== androidLegacySpec.defaultShape ? 1 : 0)
+    }
+    if (scope === 'play-store') return recipeOverrideCount(override?.subconfigs?.playStore?.recipe)
+    return recipeOverrideCount(override?.recipe)
+  }
+  if (target === 'web') {
+    return scope === 'maskable'
+      ? recipeOverrideCount(project.overrides.web?.subconfigs?.maskable?.recipe)
+      : recipeOverrideCount(project.overrides.web?.recipe)
+  }
+  const appearance = iosAppearanceForScope(scope)
+  if (appearance) {
+    const node = project.overrides.ios?.appearances?.[appearance]
+    return node ? 1 + recipeOverrideCount(node.recipe) : 0
+  }
+  return recipeOverrideCount(project.overrides.ios?.recipe)
+}
+
+function targetCustomScopeCount(project: ProjectDocument | undefined): number {
+  if (!project) return 0
+  return [
+    recipeOverrideCount(project.overrides.android?.recipe),
+    recipeOverrideCount(project.overrides.android?.subconfigs?.monochrome?.recipe),
+    project.overrides.android?.subconfigs?.legacy ? 1 : 0,
+    recipeOverrideCount(project.overrides.android?.subconfigs?.playStore?.recipe),
+    recipeOverrideCount(project.overrides.ios?.recipe),
+    project.overrides.ios?.appearances?.dark ? 1 : 0,
+    project.overrides.ios?.appearances?.tinted ? 1 : 0,
+    recipeOverrideCount(project.overrides.web?.recipe),
+    recipeOverrideCount(project.overrides.web?.subconfigs?.maskable?.recipe),
+  ].filter((count) => count > 0).length
+}
+
+export function App({
+  exporter = exportService,
+  recovery = recoveryService,
+  textCompiler = sourceTextCompiler,
+  pwaRuntime,
+}: AppProps = {}) {
+  const contextPwaRuntime = usePwaRuntime()
+  const pwa = pwaRuntime ?? contextPwaRuntime
+  const [history, setHistory] = useState<ProjectHistory>()
+  const [savedProject, setSavedProject] = useState<ProjectDocument>()
+  const [readOnlyProject, setReadOnlyProject] = useState<ReadOnlyProjectOpenResult>()
+  const [sourceView, setSourceView] = useState<SourceView>('image')
+  const [selectingExampleId, setSelectingExampleId] = useState<string>()
+  const [textDraft, setTextDraft] = useState('')
+  const [textFontId, setTextFontId] = useState(defaultSourceFontId)
+  const textComposing = useRef(false)
+  const [textCompositionActive, setTextCompositionActive] = useState(false)
+  const textCompositionCommit = useRef<string | undefined>(undefined)
+  const [textCompilation, setTextCompilation] = useState<TextCompilationState>({ state: 'idle' })
+  const [sourceImporting, setSourceImporting] = useState(false)
+  const [cachedFontIds, setCachedFontIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [fontCacheChecked, setFontCacheChecked] = useState(false)
+  const [recoverySaveRevision, setRecoverySaveRevision] = useState(0)
+  const [error, setError] = useState<WorkbenchError>()
+  const [updateError, setUpdateError] = useState<string>()
+  const [backgroundDraft, setBackgroundDraft] = useState<Readonly<{ field: BackgroundColorField; value: string }>>()
+  const [backgroundError, setBackgroundError] = useState<Readonly<{ field: BackgroundColorField; message: string }>>()
+  const [backgroundImageError, setBackgroundImageError] = useState<string>()
+  const [status, setStatus] = useState('Choose a source image to begin.')
+  const [activity, setActivity] = useState<'export' | 'save' | 'open' | 'background' | 'update' | 'clear'>()
+  const [doctorResult, setDoctorResult] = useState<DoctorResult>()
+  const [warningReview, setWarningReview] = useState<WarningReviewState>()
+  const [activeTarget, setActiveTarget] = useState<Target>('android')
+  const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
+  const [customizeOpen, setCustomizeOpen] = useState(false)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const backgroundImageInputRef = useRef<HTMLInputElement>(null)
+  const sourceTabRefs = useRef<Record<SourceView, HTMLButtonElement | null>>({ image: null, text: null, examples: null })
+  const sourceViewGeneration = useRef(0)
+  const textDraftGeneration = useRef(0)
+  const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
+  const targetCustomizeButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
+  const doctorHeadingRef = useRef<HTMLHeadingElement>(null)
+  const pendingTargetFocus = useRef<Target | undefined>(undefined)
+  const userActionGeneration = useRef(0)
+  const sourceImportingRef = useRef(false)
+  const textCompilationGeneration = useRef(0)
+  const exportController = useRef<AbortController | undefined>(undefined)
+  const canExport = useRef(pwa.canExport)
+  const warningReviewResolver = useRef<((decision: WarningReviewDecision) => void) | undefined>(undefined)
+  const statusGeneration = useRef(0)
+  const recoverySaveEpoch = useRef(0)
+  const recoverySaveSuppressed = useRef(false)
+  const responsiveFocusTarget = useRef<ResponsiveFocusTarget | undefined>(undefined)
+  const pendingDoctorFocus = useRef(false)
+  const pendingImportPerformance = useRef<number | undefined>(undefined)
+  const pendingPreviewPerformance = useRef<number | undefined>(undefined)
+
+  useLayoutEffect(() => {
+    canExport.current = pwa.canExport
+  }, [pwa.canExport])
+
+  useEffect(() => () => {
+    const resolveWarningReview = warningReviewResolver.current
+    warningReviewResolver.current = undefined
+    resolveWarningReview?.({ kind: 'cancel' })
+    exportController.current?.abort()
+    exportController.current = undefined
+  }, [])
+
+  useEffect(() => {
+    let secondFrame: number | undefined
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        recordPerformanceMeasure(performanceMetricNames.shellReady, 0)
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(firstFrame)
+      if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame)
+    }
+  }, [])
+
+  const project: ProjectDocument | undefined = history?.present
+  const singleColumnLayout = useSingleColumnLayout(() => {
+    responsiveFocusTarget.current = captureResponsiveFocusTarget()
+  })
+
+  useLayoutEffect(() => {
+    const target = responsiveFocusTarget.current
+    responsiveFocusTarget.current = undefined
+    if (!target) return
+    const restored = restoreResponsiveFocusTarget(target)
+    if (!restored && singleColumnLayout && target.section === 'targets') {
+      targetButtonRefs.current[activeTarget]?.focus({ preventScroll: true })
+    }
+  }, [activeTarget, singleColumnLayout])
+  const activeScope = targetScopes[activeTarget]
+  const activeContext = targetRecipeContext(activeTarget, activeScope)
+  const activeIosAppearance = activeTarget === 'ios' ? iosAppearanceForScope(activeScope) : undefined
+  const activeIosAppearanceNode = activeIosAppearance
+    ? project?.overrides.ios?.appearances?.[activeIosAppearance]
+    : undefined
+  const editingContext = customizeOpen && !singleColumnLayout ? activeContext : undefined
+  const editingRecipe = project
+    ? editingContext ? resolveTargetRecipe(project, editingContext) : project.recipe
+    : undefined
+  const editingOverride = project && editingContext
+    ? targetRecipeOverrideAtContext(project, editingContext)
+    : undefined
+  const totalOverrideFields = targets.reduce((total, target) => total + targetOverrideCount(project, target.id), 0)
+  const totalOverrideScopes = targetCustomScopeCount(project)
+  const activeSampleId = project?.sourceOrigin.kind === 'sample' ? project.sourceOrigin.sampleId : undefined
+  const foregroundEffect = editingRecipe?.foreground.effect ?? 'none'
+  const sharedForegroundEffect = project?.recipe.foreground.effect ?? 'none'
+  const doctorState: DoctorState = doctorResult && doctorResult.project === project
+    ? doctorResult.state
+    : 'unvalidated'
+
+  useLayoutEffect(() => {
+    if (!pendingDoctorFocus.current || !['passed', 'passed-with-warnings', 'failed'].includes(doctorState)) return
+    pendingDoctorFocus.current = false
+    doctorHeadingRef.current?.focus()
+  }, [doctorState])
+  const doctorIssues = doctorResult && doctorResult.project === project
+    ? doctorResult.issues
+    : []
+  const activeDoctorResult = doctorResult && doctorResult.project === project
+    ? doctorResult
+    : undefined
+  const activeWarningReview = warningReview && warningReview.project === project
+    ? warningReview
+    : undefined
+  const warningConfirmationKeys = activeWarningReview?.warnings.flatMap((issue) => (
+    issue.confirmation ? [issue.confirmation.key] : []
+  )) ?? []
+  const warningReviewReady = Boolean(
+    activeWarningReview
+    && warningConfirmationKeys.length === activeWarningReview.warnings.length
+    && warningConfirmationKeys.every((key) => activeWarningReview.reviewedConfirmationKeys.includes(key)),
+  )
+  const background = editingRecipe?.background
+  const editingDarkAppearance = editingContext?.target === 'ios' && editingContext.appearance === 'dark'
+  const darkBackgroundIsOpaque = background?.kind === 'solid'
+    ? background.color.alpha === 255
+    : background?.kind === 'linear-gradient'
+      ? background.startColor.alpha === 255 && background.endColor.alpha === 255
+      : false
+  const darkBackgroundTransparencyExplicit = background?.kind === 'solid'
+    ? background.color.alpha < 255
+    : background?.kind === 'linear-gradient'
+      ? background.startColor.alpha < 255 || background.endColor.alpha < 255
+      : false
+  const committedTextSource = project?.source.kind === 'text' ? project.source : undefined
+  const committedText = committedTextSource?.intent
+  const textDraftDirty = committedText
+    ? textDraft !== committedText.text || textFontId !== committedText.font.id
+    : textDraft.length > 0
+  const projectDirty = Boolean(project && (!savedProject || !sameProjectDocument(savedProject, project)))
+  const hasUnsavedWork = projectDirty || textDraftDirty || backgroundDraft !== undefined
+  const activeTextUnready = project?.source.kind === 'text'
+    && !textDraftDirty
+    && textCompilation.state !== 'ready'
+  const busy = activity !== undefined
+  const selectedFontCached = cachedFontIds.has(textFontId)
+  const offlineFontChecking = pwa.offline && !fontCacheChecked
+  const selectedFontUnavailableOffline = pwa.offline && fontCacheChecked && !selectedFontCached
+  const updateBlocker = readOnlyProject
+    ? 'Extract or reopen this read-only project after updating.'
+    : sourceImporting
+      ? 'Wait for the source image import to finish.'
+      : selectingExampleId !== undefined
+        ? 'Wait for the sample import to finish.'
+        : textCompositionActive || textCompilation.state === 'loading'
+          ? 'Wait for Text compilation to finish.'
+          : textDraftDirty
+            ? 'Apply or discard the pending Text draft first.'
+            : backgroundDraft
+              ? 'Finish the pending background color edit first.'
+              : history?.gestureStart
+                ? 'Finish the active recipe gesture first.'
+                : undefined
+  const updateStatus = useCallback((value: string) => {
+    statusGeneration.current += 1
+    setStatus(value)
+  }, [])
+  useEffect(() => {
+    if (pwa.updatePolicy.state !== 'blocked') return
+    const resolveWarningReview = warningReviewResolver.current
+    warningReviewResolver.current = undefined
+    resolveWarningReview?.({ kind: 'cancel' })
+    if (exportController.current) {
+      exportController.current.abort('critical-update')
+      updateStatus('Export blocked · critical update required')
+    }
+  }, [pwa.updatePolicy.state, updateStatus])
+  const suppressRecoverySave = (suppressed: boolean) => {
+    recoverySaveEpoch.current += 1
+    recoverySaveSuppressed.current = suppressed
+    setRecoverySaveRevision(recoverySaveEpoch.current)
+  }
+  const refreshFontCacheState = useCallback(async () => {
+    const states = await Promise.all(sourceFonts.map(async (font) => {
+      try {
+        return [font.id, await isFontAssetCached(sourceTextCatalog.assetUrl(font.id))] as const
+      } catch {
+        return [font.id, false] as const
+      }
+    }))
+    setCachedFontIds(new Set(states.flatMap(([id, cached]) => cached ? [id] : [])))
+    setFontCacheChecked(true)
+  }, [])
+  const syncTextDraftFromProject = useCallback((nextProject: ProjectDocument | undefined) => {
+    textCompilationGeneration.current += 1
+    textComposing.current = false
+    setTextCompositionActive(false)
+    textCompositionCommit.current = undefined
+    if (nextProject?.source.kind === 'text') {
+      setTextDraft(nextProject.source.intent.text)
+      setTextFontId(nextProject.source.intent.font.id)
+      setTextCompilation({ state: 'ready', source: nextProject.source })
+    } else {
+      setTextDraft('')
+      setTextFontId(defaultSourceFontId)
+      setTextCompilation({ state: 'idle' })
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!pwa.offline) return
+    let active = true
+    void Promise.all(sourceFonts.map(async (font) => {
+      try {
+        return [font.id, await isFontAssetCached(sourceTextCatalog.assetUrl(font.id))] as const
+      } catch {
+        return [font.id, false] as const
+      }
+    })).then((states) => {
+      if (!active) return
+      setCachedFontIds(new Set(states.flatMap(([id, cached]) => cached ? [id] : [])))
+      setFontCacheChecked(true)
+    })
+    return () => { active = false }
+  }, [pwa.offline])
+
+  function compileTextDraft(nextText: string, nextFontId: string) {
+    const generation = textCompilationGeneration.current + 1
+    textCompilationGeneration.current = generation
+    if (nextText.length === 0) {
+      setTextCompilation({ state: 'idle' })
+      return
+    }
+    if (
+      committedTextSource
+      && nextText === committedTextSource.intent.text
+      && nextFontId === committedTextSource.intent.font.id
+    ) {
+      setTextCompilation({ state: 'ready', source: committedTextSource })
+      return
+    }
+    const ruleError = textRuleError(nextText)
+    if (ruleError) {
+      setTextCompilation({ state: 'error', message: ruleError })
+      return
+    }
+    setTextCompilation({ state: 'loading' })
+    void textCompiler.compile({ text: nextText, fontId: nextFontId }).then((source) => {
+      if (textCompilationGeneration.current === generation) {
+        setTextCompilation({ state: 'ready', source })
+        if (pwa.offline) void refreshFontCacheState()
+      }
+    }).catch((caught) => {
+      if (textCompilationGeneration.current !== generation) return
+      setTextCompilation({
+        state: 'error',
+        message: caught instanceof Error ? caught.message : 'Text could not be compiled with this font.',
+      })
+    })
+  }
+
+  useEffect(() => {
+    let active = true
+    const generation = userActionGeneration.current
+    const viewGeneration = sourceViewGeneration.current
+    const draftGeneration = textDraftGeneration.current
+    void recovery.load().then((outcome) => {
+      if (!active || userActionGeneration.current !== generation || !outcome.project) {
+        if (active && userActionGeneration.current === generation && outcome.warning) updateStatus(outcome.warning)
+        return
+      }
+      if (outcome.project.mode === 'editable') {
+        setHistory(createProjectHistory(outcome.project.project))
+        setSavedProject(undefined)
+        setActiveTarget(outcome.project.project.enabledTargets[0] ?? 'android')
+        setCustomizeOpen(false)
+        if (sourceViewGeneration.current === viewGeneration) setSourceView(sourceViewForProject(outcome.project.project))
+        if (textDraftGeneration.current === draftGeneration) syncTextDraftFromProject(outcome.project.project)
+        updateStatus('Restored recovery snapshot · save a project file for long-term storage')
+      } else {
+        setSavedProject(undefined)
+        setReadOnlyProject(outcome.project)
+        updateStatus(`Restored ${outcome.project.name} read-only · schema ${outcome.project.schemaVersion}`)
+      }
+    })
+    return () => { active = false }
+  }, [recovery, syncTextDraftFromProject, updateStatus])
+
+  useEffect(() => {
+    if (!hasUnsavedWork) return
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload)
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
+  }, [hasUnsavedWork])
+
+  useEffect(() => {
+    if (!project || recoverySaveSuppressed.current) return
+    const generation = statusGeneration.current
+    const epoch = recoverySaveEpoch.current
+    const timer = window.setTimeout(() => {
+      if (recoverySaveSuppressed.current || recoverySaveEpoch.current !== epoch) return
+      void recovery.save(project).then((outcome) => {
+        if (statusGeneration.current === generation) {
+          updateStatus(outcome.warning ?? 'Recovery snapshot saved · project file remains the long-term source of truth')
+        }
+      }).catch(() => {
+        if (statusGeneration.current === generation) updateStatus('Automatic recovery failed · save a project file to keep your work')
+      })
+    }, 700)
+    return () => window.clearTimeout(timer)
+  }, [project, recovery, recoverySaveRevision, updateStatus])
+
+  useEffect(() => {
+    const target = pendingTargetFocus.current
+    if (!target || target !== activeTarget) return
+    pendingTargetFocus.current = undefined
+    targetButtonRefs.current[target]?.focus()
+  }, [activeTarget, project?.enabledTargets])
+
+  useEffect(() => {
+    if (!project || !canvasRef.current) return
+    let firstFrame: number | undefined
+    let secondFrame: number | undefined
+    try {
+      const size = 512
+      const recipe = resolveTargetRecipe(project, targetRecipeContext(activeTarget, activeScope))
+      const legacyShape = project.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
+      const clip = activeTarget === 'android' && activeScope === 'legacy'
+        ? resolveAndroidLegacyClip(androidFixtures, legacyShape)
+        : undefined
+      const renderProject = createRenderProject(project.source, recipe)
+      const pixels = activeTarget === 'ios'
+        ? renderIosAppearancePixels(
+            renderProject,
+            iosAppearanceForScope(activeScope) ?? 'any',
+            iosFixtures,
+            size,
+          )
+        : renderProjectPixels(renderProject, { size, safeZoneRatio: 1, clip })
+      const context = canvasRef.current.getContext('2d', { colorSpace: 'srgb' })
+      if (!context) throw new Error('Canvas is unavailable.')
+      canvasRef.current.width = size
+      canvasRef.current.height = size
+      context.putImageData(new ImageData(Uint8ClampedArray.from(pixels), size, size, { colorSpace: 'srgb' }), 0, 0)
+      const importStartedAt = pendingImportPerformance.current
+      const previewStartedAt = pendingPreviewPerformance.current
+      if (importStartedAt !== undefined || previewStartedAt !== undefined) {
+        firstFrame = window.requestAnimationFrame(() => {
+          secondFrame = window.requestAnimationFrame(() => {
+            if (importStartedAt !== undefined && pendingImportPerformance.current === importStartedAt) {
+              pendingImportPerformance.current = undefined
+              recordPerformanceMeasure(performanceMetricNames.pathOnlyImport, importStartedAt)
+            }
+            if (previewStartedAt !== undefined && pendingPreviewPerformance.current === previewStartedAt) {
+              pendingPreviewPerformance.current = undefined
+              recordPerformanceMeasure(performanceMetricNames.previewResponse, previewStartedAt)
+            }
+          })
+        })
+      }
+    } catch {
+      setError({ surface: 'preview', message: 'Preview could not be rendered in this browser.' })
+    }
+    return () => {
+      if (firstFrame !== undefined) window.cancelAnimationFrame(firstFrame)
+      if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame)
+    }
+  }, [activeScope, activeTarget, project])
+
+  function activateSourceView(view: SourceView, focus = false) {
+    sourceViewGeneration.current += 1
+    setSourceView(view)
+    if (focus) sourceTabRefs.current[view]?.focus()
+  }
+
+  function handleSourceTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
+    let nextIndex: number | undefined
+    if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + sourceTabs.length) % sourceTabs.length
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % sourceTabs.length
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = sourceTabs.length - 1
+    if (nextIndex === undefined) return
+    event.preventDefault()
+    activateSourceView(sourceTabs[nextIndex].id, true)
+  }
+
+  function clearSupersededSourceImport() {
+    if (!sourceImportingRef.current) return
+    sourceImportingRef.current = false
+    pendingImportPerformance.current = undefined
+    setSourceImporting(false)
+  }
+
+  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || busy) return
+    pendingImportPerformance.current = performance.now()
+    const generation = userActionGeneration.current + 1
+    userActionGeneration.current = generation
+    sourceImportingRef.current = true
+    setSourceImporting(true)
+    setSelectingExampleId(undefined)
+
+    setError(undefined)
+    setBackgroundImageError(undefined)
+    try {
+      const svgFile = file.name.toLowerCase().endsWith('.svg')
+      const source = svgFile
+        ? await (async () => {
+            if (file.type !== 'image/svg+xml') throw new IconError('svg.mime', 'The file MIME type is not image/svg+xml.')
+            const bytes = new Uint8Array(await file.arrayBuffer())
+            const text = decodeUtf8(bytes)
+            try {
+              return await importPathOnlySvg({ name: file.name, text, byteLength: bytes.byteLength })
+            } catch (pathOnlyError) {
+              if (!canRetryAsSafeSvg(pathOnlyError)) throw pathOnlyError
+              return safeSvgImporter.importSafeSvg({ name: file.name, text, byteLength: bytes.byteLength })
+            }
+          })()
+        : await rasterImporter.importRaster({
+            name: file.name,
+            mediaType: file.type,
+            bytes: new Uint8Array(await file.arrayBuffer()),
+          })
+      if (userActionGeneration.current !== generation) return
+      const nextHistory = replaceSourceHistory(history, source, { kind: 'upload' })
+      setHistory(nextHistory)
+      setReadOnlyProject(undefined)
+      setSourceView('image')
+      syncTextDraftFromProject(undefined)
+      setBackgroundDraft(undefined)
+      setBackgroundError(undefined)
+      setBackgroundImageError(undefined)
+      updateStatus(
+        source.kind === 'raster'
+          ? 'Ready to export · normalized to sRGB PNG'
+          : source.kind === 'safe-svg'
+            ? 'Ready to export · safe SVG uses raster platform fallback'
+            : 'Ready to export · 0 blocking issues',
+      )
+    } catch (caught) {
+      if (userActionGeneration.current !== generation) return
+      pendingImportPerformance.current = undefined
+      setError({
+        surface: 'source',
+        sourceControl: 'image',
+        message: caught instanceof Error ? caught.message : 'The SVG could not be imported.',
+      })
+    } finally {
+      if (userActionGeneration.current === generation) {
+        sourceImportingRef.current = false
+        setSourceImporting(false)
+      }
+    }
+  }
+
+  async function handleExampleChange(id: string) {
+    if (busy || activeSampleId === id) return
+    const generation = userActionGeneration.current + 1
+    userActionGeneration.current = generation
+    clearSupersededSourceImport()
+    setSelectingExampleId(id)
+    setError(undefined)
+    setBackgroundImageError(undefined)
+    try {
+      const selected = await sourceExampleCatalog.select(id)
+      if (userActionGeneration.current !== generation) return
+      setHistory((current) => replaceSourceHistory(current, selected.source, selected.origin))
+      setReadOnlyProject(undefined)
+      setSourceView('examples')
+      syncTextDraftFromProject(undefined)
+      setBackgroundDraft(undefined)
+      setBackgroundError(undefined)
+      setBackgroundImageError(undefined)
+      updateStatus(`Sample selected · ${selected.origin.sampleName} · ready to export`)
+    } catch (caught) {
+      if (userActionGeneration.current !== generation) return
+      setError({
+        surface: 'source',
+        sourceControl: 'examples',
+        message: caught instanceof Error ? caught.message : 'The sample could not be imported.',
+      })
+      updateStatus('Source unchanged · sample import failed')
+    } finally {
+      if (userActionGeneration.current === generation) setSelectingExampleId(undefined)
+    }
+  }
+
+  function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !textDraftDirty || textCompilation.state !== 'ready') return
+    userActionGeneration.current += 1
+    clearSupersededSourceImport()
+    setSelectingExampleId(undefined)
+    setError(undefined)
+    try {
+      setHistory(replaceSourceHistory(history, textCompilation.source, { kind: 'text' }))
+      setReadOnlyProject(undefined)
+      setSourceView('text')
+      setBackgroundDraft(undefined)
+      setBackgroundError(undefined)
+      setBackgroundImageError(undefined)
+      updateStatus(`Text source applied · ${textDraft} · ${sourceFontName(textFontId)}`)
+    } catch (caught) {
+      setError({
+        surface: 'source',
+        sourceControl: 'text',
+        message: caught instanceof Error ? caught.message : 'The Text source could not be applied.',
+      })
+      updateStatus('Source unchanged · Text apply failed')
+    }
+  }
+
+  function triggerDownload(bytes: Uint8Array, filename: string, mediaType: string) {
+    const blobBytes = Uint8Array.from(bytes)
+    const url = URL.createObjectURL(new Blob([blobBytes.buffer], { type: mediaType }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = filename
+    document.body.append(anchor)
+    anchor.click()
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
+  }
+
+  async function handleDownload() {
+    if (!project || busy || !pwa.canExport()) return
+    const exportStartedAt = performance.now()
+    setActivity('export')
+    setDoctorResult({ state: 'validating', project, issues: [], phase: 'validate' })
+    setWarningReview(undefined)
+    setError(undefined)
+    const controller = new AbortController()
+    exportController.current = controller
+    let currentIssues: readonly DoctorIssue[] = []
+    let lastPhase: ExportPhase = 'validate'
+    try {
+      const result = await exporter.exportProject(project, {
+        signal: controller.signal,
+        onProgress: (phase, target) => {
+          lastPhase = phase
+          const targetLabel = target ? ` · ${target}` : ''
+          updateStatus(`${phaseLabels[phase]}${targetLabel}`)
+        },
+        onIssues: (issues) => {
+          currentIssues = issues
+          setDoctorResult({
+            state: issues.some((issue) => issue.severity === 'warning' && !issue.confirmation?.acknowledged)
+              ? 'reviewing'
+              : 'validating',
+            project,
+            issues,
+            phase: lastPhase,
+          })
+        },
+        reviewWarnings: (warnings) => new Promise<WarningReviewDecision>((resolve) => {
+          lastPhase = 'review'
+          warningReviewResolver.current = resolve
+          setWarningReview({ project, warnings, reviewedConfirmationKeys: [] })
+          setDoctorResult({ state: 'reviewing', project, issues: currentIssues, phase: 'review' })
+          updateStatus(`${warnings.length} ${warnings.length === 1 ? 'warning requires' : 'warnings require'} review`)
+        }),
+      })
+      controller.signal.throwIfAborted()
+      if (!canExport.current()) {
+        controller.abort('critical-update')
+        controller.signal.throwIfAborted()
+      }
+      triggerDownload(result.bytes, result.filename, 'application/zip')
+      recordPerformanceMeasure(performanceMetricNames.defaultExport, exportStartedAt)
+      pendingDoctorFocus.current = true
+      setDoctorResult({
+        state: result.report.status,
+        project,
+        issues: result.report.issues,
+        phase: 'complete',
+      })
+      updateStatus(`Downloaded ${result.filename} · ${result.report.artifacts.length} verified artifacts`)
+    } catch (caught) {
+      if (
+        controller.signal.aborted
+        || (caught instanceof DOMException && caught.name === 'AbortError')
+        || (caught instanceof Error && caught.name === 'AbortError')
+      ) {
+        setDoctorResult(undefined)
+        updateStatus(controller.signal.reason === 'critical-update'
+          ? 'Export blocked · critical update required'
+          : 'Export cancelled · no partial download')
+      } else {
+        const failureIssue = doctorIssueFromError(caught)
+        const issues = [
+          ...currentIssues.filter((issue) => issue.issueId !== failureIssue.issueId),
+          failureIssue,
+        ]
+        pendingDoctorFocus.current = true
+        setDoctorResult({ state: 'failed', project, issues, phase: lastPhase })
+        setError({
+          surface: 'doctor',
+          message: caught instanceof Error ? caught.message : 'Export failed before a ZIP could be created.',
+        })
+        updateStatus('Export stopped · no partial download')
+      }
+    } finally {
+      if (exportController.current === controller) exportController.current = undefined
+      warningReviewResolver.current = undefined
+      setWarningReview(undefined)
+      setActivity(undefined)
+    }
+  }
+
+  function handleCancelExport(event: ReactMouseEvent<HTMLButtonElement>) {
+    event.currentTarget.focus()
+    warningReviewResolver.current?.({ kind: 'cancel' })
+    warningReviewResolver.current = undefined
+    exportController.current?.abort()
+    updateStatus('Cancelling export…')
+  }
+
+  function handleReviewWarning(confirmationKey: string) {
+    setWarningReview((current) => {
+      if (!current || current.reviewedConfirmationKeys.includes(confirmationKey)) return current
+      return {
+        ...current,
+        reviewedConfirmationKeys: [...current.reviewedConfirmationKeys, confirmationKey],
+      }
+    })
+  }
+
+  function handleContinueWarningReview() {
+    const resolve = warningReviewResolver.current
+    if (!resolve || !activeWarningReview || !warningReviewReady) return
+    warningReviewResolver.current = undefined
+    setWarningReview(undefined)
+    updateStatus('Warnings reviewed · continuing the same export')
+    resolve({ kind: 'confirm', confirmationKeys: warningConfirmationKeys })
+  }
+
+  async function handleCopyDiagnostics() {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable.')
+      await navigator.clipboard.writeText(serializeDoctorDiagnostics(doctorState, doctorIssues))
+      updateStatus('Doctor diagnostics copied · project data excluded')
+    } catch {
+      updateStatus('Doctor diagnostics could not be copied · project unchanged')
+    }
+  }
+
+  async function handleSaveProject() {
+    if (!project || busy) return
+    setActivity('save')
+    setError(undefined)
+    updateStatus('Saving project · verifying round trip')
+    try {
+      const result = await saveIconProject(project)
+      triggerDownload(result.bytes, result.filename, 'application/vnd.icon-project+zip')
+      setSavedProject(project)
+      updateStatus(`Saved ${result.filename} · verified project round trip`)
+    } catch (caught) {
+      setError({
+        surface: 'project',
+        projectControl: 'save',
+        message: caught instanceof Error ? caught.message : 'Project save failed.',
+      })
+      updateStatus('Project save stopped · current project unchanged')
+    } finally {
+      setActivity(undefined)
+    }
+  }
+
+  async function handleOpenProject(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || busy) return
+    const generation = userActionGeneration.current + 1
+    userActionGeneration.current = generation
+    clearSupersededSourceImport()
+    setSelectingExampleId(undefined)
+    setActivity('open')
+    setError(undefined)
+    updateStatus('Opening project · validating container')
+    try {
+      if (!file.name.toLowerCase().endsWith('.icon-project')) {
+        throw new IconError('project.extension', 'Choose a file with the .icon-project extension.')
+      }
+      const opened = await openIconProject(new Uint8Array(await file.arrayBuffer()))
+      if (userActionGeneration.current !== generation) return
+      if (opened.mode === 'read-only') {
+        suppressRecoverySave(true)
+        setHistory(undefined)
+        setSavedProject(undefined)
+        setReadOnlyProject(opened)
+        setSourceView('image')
+        syncTextDraftFromProject(undefined)
+        try {
+          await recovery.clear()
+          updateStatus(`Opened ${opened.name} read-only · schema ${opened.schemaVersion}`)
+        } catch {
+          updateStatus(`Opened ${opened.name} read-only · automatic recovery cache could not be cleared`)
+        } finally {
+          suppressRecoverySave(false)
+        }
+      } else {
+        setHistory(createProjectHistory(opened.project))
+        setSavedProject(opened.project)
+        if (!opened.project.enabledTargets.includes(activeTarget)) {
+          setActiveTarget(opened.project.enabledTargets[0] ?? 'android')
+          setCustomizeOpen(false)
+        }
+        setReadOnlyProject(undefined)
+        setSourceView(sourceViewForProject(opened.project))
+        syncTextDraftFromProject(opened.project)
+        setBackgroundDraft(undefined)
+        setBackgroundError(undefined)
+        setBackgroundImageError(undefined)
+        updateStatus(
+          opened.fixtureDifferences.length === 0
+            ? `Opened ${file.name} · ready to export`
+            : `Opened ${file.name} · ${opened.fixtureDifferences.length} fixture changes require review`,
+        )
+      }
+    } catch (caught) {
+      if (userActionGeneration.current !== generation) return
+      setError({
+        surface: 'project',
+        projectControl: 'open',
+        message: caught instanceof Error ? caught.message : 'Project open failed.',
+      })
+      updateStatus('Project open stopped · current project unchanged')
+    } finally {
+      if (userActionGeneration.current === generation) setActivity(undefined)
+    }
+  }
+
+  async function handleClearProject() {
+    if ((!project && !readOnlyProject && !textDraftDirty) || busy) return
+    if (!window.confirm('Clear the current project and its automatic recovery snapshot? Downloaded files are not affected.')) return
+
+    userActionGeneration.current += 1
+    sourceViewGeneration.current += 1
+    suppressRecoverySave(true)
+    clearSupersededSourceImport()
+    setSelectingExampleId(undefined)
+    setActivity('clear')
+    setError(undefined)
+    updateStatus('Clearing project · deleting automatic recovery snapshot')
+    try {
+      await recovery.clear()
+      setHistory(undefined)
+      setSavedProject(undefined)
+      setReadOnlyProject(undefined)
+      setSourceView('image')
+      syncTextDraftFromProject(undefined)
+      setActiveTarget('android')
+      setTargetScopes(defaultTargetScopes)
+      setCustomizeOpen(false)
+      setBackgroundDraft(undefined)
+      setBackgroundError(undefined)
+      setBackgroundImageError(undefined)
+      setDoctorResult(undefined)
+      setWarningReview(undefined)
+      updateStatus('Project cleared · automatic recovery snapshot deleted')
+    } catch (caught) {
+      setError({
+        surface: 'project',
+        projectControl: 'clear',
+        message: caught instanceof Error ? caught.message : 'The project could not be cleared.',
+      })
+      updateStatus('Clear stopped · current project and recovery snapshot remain available')
+    } finally {
+      suppressRecoverySave(false)
+      setActivity(undefined)
+    }
+  }
+
+  async function handleApplyUpdate() {
+    if (
+      (!pwa.updateAvailable && !pwa.reloadRequired)
+      || busy
+      || updateBlocker
+      || sourceImportingRef.current
+    ) return
+
+    const checkpointProject = project
+    setActivity('update')
+    setUpdateError(undefined)
+    updateStatus(checkpointProject
+      ? 'Securing current work · verifying persistent recovery checkpoint'
+      : 'Applying update · no editable project needs a recovery checkpoint')
+
+    try {
+      if (checkpointProject) {
+        const checkpoint = await recovery.checkpoint(checkpointProject)
+        if (!checkpoint.ok) {
+          setUpdateError(`${checkpoint.message} Save a .icon-project file before trying again.`)
+          updateStatus('Update paused · current version and editing history remain active')
+          setActivity(undefined)
+          return
+        }
+      }
+      await pwa.activateUpdate()
+      updateStatus('Update activated · reloading from the verified recovery checkpoint')
+    } catch (caught) {
+      setUpdateError(
+        `${caught instanceof Error ? caught.message : 'The new version could not take control.'} `
+        + 'The current version remains active; save a .icon-project file before retrying.',
+      )
+      updateStatus('Update paused · current project and editing history remain active')
+      setActivity(undefined)
+    }
+  }
+
+  function handleExtractAssets() {
+    if (!readOnlyProject || busy) return
+    try {
+      const result = saveReadOnlyAssets(readOnlyProject)
+      triggerDownload(result.bytes, result.filename, 'application/zip')
+      updateStatus(`Extracted ${Object.keys(readOnlyProject.assets).length} read-only assets`)
+    } catch (caught) {
+      setError({
+        surface: 'project',
+        projectControl: 'extract',
+        message: caught instanceof Error ? caught.message : 'Asset extraction failed.',
+      })
+    }
+  }
+
+  function editProjectRecipe(
+    current: ProjectDocument,
+    edit: (recipe: SharedRecipe) => SharedRecipe,
+  ): ProjectDocument {
+    const recipe = editingContext ? resolveTargetRecipe(current, editingContext) : current.recipe
+    const nextRecipe = edit(recipe)
+    return editingContext
+      ? applyResolvedTargetRecipe(current, editingContext, nextRecipe)
+      : { ...current, recipe: nextRecipe }
+  }
+
+  function editedForegroundProject(
+    current: ProjectDocument,
+    field: ForegroundNumericField,
+    value: number,
+  ): ProjectDocument {
+    return editProjectRecipe(current, (recipe) => ({
+      ...recipe,
+      foreground: { ...recipe.foreground, [field]: value },
+    }))
+  }
+
+  function handleForegroundPointerDown() {
+    setHistory((current) => current && !current.gestureStart ? beginProjectGesture(current) : current)
+  }
+
+  function handleForegroundChange(
+    field: ForegroundNumericField,
+    value: number,
+    label: string,
+    startedAt: number,
+    signed = false,
+  ) {
+    pendingPreviewPerformance.current = startedAt
+    setHistory((current) => {
+      if (!current) return current
+      const next = editedForegroundProject(current.present, field, value)
+      return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
+    })
+    updateStatus(`${label} · ${percentage(value, signed)}`)
+  }
+
+  function handleTrimChange(event: ChangeEvent<HTMLInputElement>) {
+    const trim = event.target.checked
+    setHistory((current) => current
+      ? commitProject(current, editProjectRecipe(current.present, (recipe) => ({
+          ...recipe,
+          foreground: { ...recipe.foreground, trim },
+        })))
+      : current)
+    updateStatus(`Trim transparent edges · ${trim ? 'On' : 'Off'}`)
+  }
+
+  function handleForegroundEffectChange(effect: ForegroundEffect) {
+    if (!project || foregroundEffect === effect) return
+    setHistory((current) => current
+      ? commitProject(current, editProjectRecipe(current.present, (recipe) => ({
+          ...recipe,
+          foreground: { ...recipe.foreground, effect },
+        })))
+      : current)
+    updateStatus(`Foreground effect · ${foregroundEffectDefinition(effect).label}`)
+  }
+
+  function handleForegroundPointerEnd() {
+    setHistory((current) => current?.gestureStart ? endProjectGesture(current) : current)
+  }
+
+  function handleUndo() {
+    if (!history) return
+    userActionGeneration.current += 1
+    clearSupersededSourceImport()
+    setSelectingExampleId(undefined)
+    const next = undoProject(history)
+    setHistory(next)
+    if (!next.present.enabledTargets.includes(activeTarget)) {
+      setActiveTarget(next.present.enabledTargets[0] ?? 'android')
+      setCustomizeOpen(false)
+    }
+    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
+      setSourceView(sourceViewForProject(next.present))
+      syncTextDraftFromProject(next.present)
+    }
+    setBackgroundDraft(undefined)
+    setBackgroundError(undefined)
+    setBackgroundImageError(undefined)
+    updateStatus('Undid project edit')
+  }
+
+  function handleRedo() {
+    if (!history) return
+    userActionGeneration.current += 1
+    clearSupersededSourceImport()
+    setSelectingExampleId(undefined)
+    const next = redoProject(history)
+    setHistory(next)
+    if (!next.present.enabledTargets.includes(activeTarget)) {
+      setActiveTarget(next.present.enabledTargets[0] ?? 'android')
+      setCustomizeOpen(false)
+    }
+    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
+      setSourceView(sourceViewForProject(next.present))
+      syncTextDraftFromProject(next.present)
+    }
+    setBackgroundDraft(undefined)
+    setBackgroundError(undefined)
+    setBackgroundImageError(undefined)
+    updateStatus('Redid project edit')
+  }
+
+  function commitBackgroundKind(kind: ProjectDocument['recipe']['background']['kind']) {
+    if (kind === 'image') {
+      if (background?.kind !== 'image') backgroundImageInputRef.current?.click()
+      return
+    }
+    setHistory((current) => {
+      if (!current) return current
+      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      if (activeRecipe.background.kind === kind) return current
+      const active = activeRecipe.background
+      const startColor = active.kind === 'solid'
+        ? active.color
+        : active.kind === 'linear-gradient'
+          ? active.startColor
+          : defaultBackgroundColor
+      const endColor = active.kind === 'linear-gradient' ? active.endColor : startColor
+      const nextBackground: ProjectDocument['recipe']['background'] = kind === 'solid'
+        ? { kind: 'solid', color: startColor }
+        : {
+            kind: 'linear-gradient',
+            startColor,
+            endColor,
+            angleDegrees: active.kind === 'linear-gradient' ? active.angleDegrees : 0,
+          }
+      return commitProject(current, editProjectRecipe(current.present, (recipe) => ({
+        ...recipe,
+        background: nextBackground,
+      })))
+    })
+    setBackgroundDraft(undefined)
+    setBackgroundError(undefined)
+    setBackgroundImageError(undefined)
+    updateStatus(`Background · ${kind === 'solid' ? 'Solid' : 'Linear Gradient'}`)
+  }
+
+  async function handleBackgroundImage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || busy || !project) return
+    const generation = userActionGeneration.current + 1
+    userActionGeneration.current = generation
+    clearSupersededSourceImport()
+    setSelectingExampleId(undefined)
+    setActivity('background')
+    setBackgroundImageError(undefined)
+    updateStatus('Importing background image · validating and normalizing')
+    try {
+      const image = await rasterImporter.importRaster({
+        name: file.name,
+        mediaType: file.type,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+      })
+      if (userActionGeneration.current !== generation) return
+      setHistory((current) => {
+        if (!current) return current
+        const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+        const active = activeRecipe.background
+        const nextBackground: ProjectDocument['recipe']['background'] = {
+          kind: 'image',
+          image,
+          fit: active.kind === 'image' ? active.fit : 'cover',
+          positionX: active.kind === 'image' ? active.positionX : 0,
+          positionY: active.kind === 'image' ? active.positionY : 0,
+        }
+        return commitProject(current, editProjectRecipe(current.present, (recipe) => ({
+          ...recipe,
+          background: nextBackground,
+        })))
+      })
+      setBackgroundDraft(undefined)
+      setBackgroundError(undefined)
+      updateStatus(`Background image · ${image.width}×${image.height} normalized sRGB PNG`)
+    } catch (caught) {
+      if (userActionGeneration.current !== generation) return
+      setBackgroundImageError(caught instanceof Error ? caught.message : 'The background image could not be imported.')
+      updateStatus('Background unchanged · image import failed')
+    } finally {
+      if (userActionGeneration.current === generation) setActivity(undefined)
+    }
+  }
+
+  function commitBackgroundFit(fit: 'cover' | 'contain') {
+    setHistory((current) => {
+      if (!current) return current
+      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      if (activeRecipe.background.kind !== 'image') return current
+      return commitProject(current, editProjectRecipe(current.present, (recipe) => ({
+        ...recipe,
+        background: recipe.background.kind === 'image' ? { ...recipe.background, fit } : recipe.background,
+      })))
+    })
+    updateStatus(`Background image fit · ${fit === 'cover' ? 'Cover' : 'Contain'}`)
+  }
+
+  function handleBackgroundPositionChange(field: 'positionX' | 'positionY', value: number) {
+    setHistory((current) => {
+      if (!current) return current
+      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      if (activeRecipe.background.kind !== 'image') return current
+      const next = editProjectRecipe(current.present, (recipe) => ({
+        ...recipe,
+        background: recipe.background.kind === 'image'
+          ? { ...recipe.background, [field]: value }
+          : recipe.background,
+      }))
+      return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
+    })
+    updateStatus(`Background image ${field === 'positionX' ? 'X' : 'Y'} · ${percentage(value, true)}`)
+  }
+
+  function commitBackgroundColor(field: BackgroundColorField, value: string) {
+    const normalized = value.trim().toLowerCase()
+    if (!/^#[0-9a-f]{6}$/.test(normalized)) {
+      setBackgroundDraft({ field, value })
+      setBackgroundError({ field, message: 'Enter a six-digit hexadecimal color such as #0b6bd3.' })
+      updateStatus('Background unchanged · invalid hexadecimal color')
+      return
+    }
+    setHistory((current) => {
+      if (!current) return current
+      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      const active = activeRecipe.background
+      const alpha = active.kind === 'solid' && field === 'solid'
+        ? active.color.alpha
+        : active.kind === 'linear-gradient' && field === 'start'
+          ? active.startColor.alpha
+          : active.kind === 'linear-gradient' && field === 'end'
+            ? active.endColor.alpha
+            : 255
+      const color = colorFromHex(normalized, alpha)
+      const nextBackground: ProjectDocument['recipe']['background'] | undefined = active.kind === 'solid' && field === 'solid'
+        ? { ...active, color }
+        : active.kind === 'linear-gradient' && field === 'start'
+          ? { ...active, startColor: color }
+          : active.kind === 'linear-gradient' && field === 'end'
+            ? { ...active, endColor: color }
+            : undefined
+      if (!nextBackground) return current
+      return commitProject(current, editProjectRecipe(current.present, (recipe) => ({
+        ...recipe,
+        background: nextBackground,
+      })))
+    })
+    setBackgroundDraft(undefined)
+    setBackgroundError(undefined)
+    updateStatus(`Background color · ${normalized}`)
+  }
+
+  function handleBackgroundAngleChange(value: number) {
+    setHistory((current) => {
+      if (!current) return current
+      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      if (activeRecipe.background.kind !== 'linear-gradient') return current
+      const next = editProjectRecipe(current.present, (recipe) => ({
+        ...recipe,
+        background: recipe.background.kind === 'linear-gradient'
+          ? { ...recipe.background, angleDegrees: value }
+          : recipe.background,
+      }))
+      return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
+    })
+    updateStatus(`Background angle · ${value}°`)
+  }
+
+  function displayedBackgroundColor(field: BackgroundColorField, color: Color): string {
+    return backgroundDraft?.field === field ? backgroundDraft.value : colorHex(color)
+  }
+
+  function activateTarget(target: Target, focus = false) {
+    if (!project?.enabledTargets.includes(target)) return
+    if (target !== activeTarget) setCustomizeOpen(false)
+    if (focus) {
+      if (target === activeTarget) targetButtonRefs.current[target]?.focus()
+      else pendingTargetFocus.current = target
+    }
+    setActiveTarget(target)
+  }
+
+  function handleTargetPreviewKeyDown(event: KeyboardEvent<HTMLButtonElement>, target: Target) {
+    if (!project) return
+    const enabled = targets.map((candidate) => candidate.id).filter((candidate) => project.enabledTargets.includes(candidate))
+    const index = enabled.indexOf(target)
+    let nextIndex: number | undefined
+    if (event.key === 'ArrowLeft') nextIndex = (index - 1 + enabled.length) % enabled.length
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % enabled.length
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = enabled.length - 1
+    if (nextIndex === undefined) return
+    event.preventDefault()
+    activateTarget(enabled[nextIndex], true)
+  }
+
+  function handleTargetEnabled(target: Target, enabled: boolean) {
+    if (!project || busy) return
+    const currentTargets = project.enabledTargets
+    if (!enabled && currentTargets.length === 1) return
+    const nextTargets = targets
+      .map((candidate) => candidate.id)
+      .filter((candidate) => candidate === target ? enabled : currentTargets.includes(candidate))
+    setHistory((current) => current
+      ? commitProject(current, { ...current.present, enabledTargets: nextTargets })
+      : current)
+    if (!enabled && target === activeTarget) {
+      const currentIndex = targets.findIndex((candidate) => candidate.id === target)
+      const nextTarget = Array.from({ length: targets.length - 1 }, (_, offset) => (
+        targets[(currentIndex + offset + 1) % targets.length].id
+      )).find((candidate) => nextTargets.includes(candidate))
+      if (nextTarget) {
+        pendingTargetFocus.current = nextTarget
+        setActiveTarget(nextTarget)
+        setCustomizeOpen(false)
+      }
+    }
+    updateStatus(`${targets.find((candidate) => candidate.id === target)?.name} · ${enabled ? 'Included' : 'Excluded'}`)
+  }
+
+  function handleCustomizeTarget(target: Target) {
+    if (!project?.enabledTargets.includes(target) || singleColumnLayout) return
+    const opening = target !== activeTarget || !customizeOpen
+    setActiveTarget(target)
+    setCustomizeOpen(opening)
+  }
+
+  function handleTargetScope(target: Target, scope: TargetScope) {
+    if (!project?.enabledTargets.includes(target)) return
+    setActiveTarget(target)
+    setTargetScopes((current) => ({ ...current, [target]: scope }))
+    setCustomizeOpen(true)
+  }
+
+  function handleIosAppearanceEnabled(appearance: IosAppearance, enabled: boolean) {
+    setHistory((current) => current
+      ? commitProject(current, setIosAppearanceEnabled(current.present, appearance, enabled))
+      : current)
+    updateStatus(`iOS ${targetScopeLabel(appearance)} · ${enabled ? 'Enabled for delivery' : 'Disabled; saved recipe preserved'}`)
+  }
+
+  function handleDarkTransparentBackground() {
+    if (activeTarget !== 'ios' || activeScope !== 'dark') return
+    setHistory((current) => {
+      if (!current) return current
+      return commitProject(current, editProjectRecipe(current.present, (recipe) => {
+        const active = recipe.background
+        const sourceColor = active.kind === 'solid'
+          ? active.color
+          : active.kind === 'linear-gradient'
+            ? active.startColor
+            : defaultBackgroundColor
+        return {
+          ...recipe,
+          background: {
+            kind: 'solid',
+            color: { ...sourceColor, alpha: 0 },
+          },
+        }
+      }))
+    })
+    setBackgroundDraft(undefined)
+    setBackgroundError(undefined)
+    setBackgroundImageError(undefined)
+    updateStatus('iOS Dark · transparent background enabled')
+  }
+
+  function handleLegacyShapeChange(shape: AndroidLegacyShape) {
+    setHistory((current) => {
+      if (!current) return current
+      const android = current.present.overrides.android
+      const currentLegacy = android?.subconfigs?.legacy
+      const currentShape = currentLegacy?.shape ?? androidLegacySpec.defaultShape
+      if (shape === currentShape) return current
+      const recipe = currentLegacy?.recipe ?? {}
+      const keepLegacy = shape !== androidLegacySpec.defaultShape || recipeOverrideCount(recipe) > 0
+      const subconfigs = {
+        ...(android?.subconfigs?.monochrome ? { monochrome: android.subconfigs.monochrome } : {}),
+        ...(keepLegacy
+          ? { legacy: { ...(shape !== androidLegacySpec.defaultShape ? { shape } : {}), recipe } }
+          : {}),
+        ...(android?.subconfigs?.playStore ? { playStore: android.subconfigs.playStore } : {}),
+      }
+      const next: AndroidTargetOverrides = {
+        ...(android?.recipe ? { recipe: android.recipe } : {}),
+        ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
+      }
+      return commitProject(current, {
+        ...current.present,
+        overrides: replaceTargetOverride(current.present.overrides, 'android', next),
+      })
+    })
+    updateStatus(`Android Legacy shape · ${shape[0].toUpperCase()}${shape.slice(1)}`)
+  }
+
+  function handleResetTargetScope(target: Target) {
+    if (!project || busy) return
+    const context = targetRecipeContext(target, targetScopes[target])
+    setHistory((current) => current
+      ? commitProject(current, resetTargetScopeOverride(current.present, context))
+      : current)
+    targetCustomizeButtonRefs.current[target]?.focus()
+    updateStatus(`${targets.find((candidate) => candidate.id === target)?.name} ${targetScopeLabel(targetScopes[target])} · reset to parent`)
+  }
+
+  function handleResetTarget(target: Target) {
+    if (!project || busy) return
+    setHistory((current) => current
+      ? commitProject(current, resetTargetOverride(current.present, target))
+      : current)
+    targetCustomizeButtonRefs.current[target]?.focus()
+    updateStatus(`${targets.find((candidate) => candidate.id === target)?.name} overrides · reset to Shared`)
+  }
+
+  function targetDiagnosticLabel(target: Target): string {
+    if (!project) return 'Not checked'
+    if (!project.enabledTargets.includes(target)) return 'Excluded'
+    const targetHasWarning = doctorIssues.some((issue) => issue.severity === 'warning' && issue.target === target)
+    const targetHasError = doctorIssues.some((issue) => issue.severity === 'error' && issue.target === target)
+    if (doctorState === 'validating') return 'Validating'
+    if (doctorState === 'reviewing') return targetHasWarning ? 'Review' : 'Checked'
+    if (doctorState === 'passed') return 'Passed'
+    if (doctorState === 'passed-with-warnings') return targetHasWarning ? 'Confirmed warning' : 'Passed'
+    if (doctorState === 'failed') return targetHasError ? 'Error' : 'Stopped'
+    return 'Ready'
+  }
+
+  function overrideFieldMarker(section: 'background' | 'foreground', field: string) {
+    if (!editingContext) return null
+    const custom = section === 'background'
+      ? editingOverride?.background !== undefined
+      : Object.prototype.hasOwnProperty.call(editingOverride?.foreground ?? {}, field)
+    return (
+      <span
+        className={styles.overrideState}
+        aria-label={`${targets.find((target) => target.id === activeTarget)?.name} ${targetScopeLabel(activeScope)} ${field} override status`}
+      >
+        {custom ? 'Custom' : 'Inherited'}
+      </span>
+    )
+  }
+
+  const updateNoticeVisible = pwa.updateAvailable || pwa.reloadRequired
+  const systemNotice = pwa.updatePolicy.state === 'blocked' ? (
+    <section
+      className={styles.systemNotice}
+      data-tone="error"
+      aria-label="Critical update required"
+      role="alert"
+    >
+      <div className={styles.systemNoticeCopy}>
+        <strong>{pwa.updatePolicy.reason === 'critical' ? 'Critical update required' : 'Export safety check unavailable'}</strong>
+        <span id="export-policy-message">
+          {pwa.updatePolicy.reason === 'critical'
+            ? `Version ${pwa.updatePolicy.record.targetVersion} or later is required before another ZIP can be downloaded.`
+            : 'The saved critical-update state could not be verified, so ZIP downloads stay blocked for this session.'}
+        </span>
+        <small>Save, Open, Clear Project, and read-only asset extraction remain available.</small>
+        {updateNoticeVisible && updateBlocker ? <small>{updateBlocker}</small> : null}
+        {updateError ? <p>{updateError}</p> : null}
+      </div>
+      {updateNoticeVisible ? (
+        <div className={styles.systemNoticeActions}>
+          <button
+            type="button"
+            disabled={busy || Boolean(updateBlocker)}
+            onClick={() => { void handleApplyUpdate() }}
+          >
+            {activity === 'update'
+              ? 'Verifying recovery…'
+              : pwa.reloadRequired ? 'Secure work and reload' : 'Secure work and update'}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  ) : pwa.updatePolicy.state === 'hydrating' ? (
+    <section className={styles.systemNotice} data-tone="update" aria-label="Export safety status" aria-live="polite">
+      <div className={styles.systemNoticeCopy}>
+        <strong>Checking export safety</strong>
+        <span id="export-policy-message">Download unlocks after the saved critical-update state has been checked.</span>
+      </div>
+    </section>
+  ) : updateNoticeVisible ? (
+    <section
+      className={styles.systemNotice}
+      data-tone={updateError ? 'error' : 'update'}
+      aria-label="Application update"
+      aria-live="polite"
+    >
+      <div className={styles.systemNoticeCopy}>
+        <strong>{pwa.reloadRequired ? 'Update ready to reload' : 'Update available'}</strong>
+        <span>
+          {pwa.reloadRequired
+            ? 'Another tab activated the new version. Secure this tab before reloading.'
+            : 'The current version stays active until this project has a verified recovery checkpoint.'}
+        </span>
+        {updateBlocker ? <small>{updateBlocker}</small> : null}
+        {updateError ? <p role="alert">{updateError}</p> : null}
+      </div>
+      <div className={styles.systemNoticeActions}>
+        <button
+          type="button"
+          disabled={busy || Boolean(updateBlocker)}
+          onClick={() => { void handleApplyUpdate() }}
+        >
+          {activity === 'update'
+            ? 'Verifying recovery…'
+            : pwa.reloadRequired ? 'Secure work and reload' : 'Secure work and update'}
+        </button>
+        {!pwa.reloadRequired ? (
+          <button
+            type="button"
+            disabled={activity === 'update'}
+            onClick={() => {
+              setUpdateError(undefined)
+              pwa.dismissUpdate()
+            }}
+          >
+            Later
+          </button>
+        ) : null}
+      </div>
+    </section>
+  ) : pwa.offline ? (
+    <section className={styles.systemNotice} data-tone="offline" aria-label="Network status" aria-live="polite">
+      <div className={styles.systemNoticeCopy}>
+        <strong>Offline</strong>
+        <span>The cached workbench and verified local assets remain available.</span>
+      </div>
+    </section>
+  ) : pwa.registrationFailed ? (
+    <section className={styles.systemNotice} data-tone="error" aria-label="Offline setup status" aria-live="polite">
+      <div className={styles.systemNoticeCopy}>
+        <strong>Offline setup unavailable</strong>
+        <span>This session still works online; save a .icon-project file before closing it.</span>
+      </div>
+    </section>
+  ) : null
+
+  const intro = (
+    <div className={styles.intro} data-workbench-section="intro">
+      <p className={styles.eyebrow}>Local icon compiler</p>
+      <h1 id="workbench-title">Build one icon for three platforms</h1>
+      <p>Import PNG, JPEG, static WebP, or a safe SVG, or compile short text with 12 built-in fonts. Rendering, validation, and ZIP packaging stay in this browser.</p>
+      <div
+        className={styles.projectActions}
+        aria-label="Project actions"
+      >
+        <button
+          type="button"
+          onClick={handleSaveProject}
+          disabled={!project || busy || textDraftDirty || activeTextUnready}
+          aria-describedby={error?.surface === 'project' && error.projectControl === 'save' ? 'project-action-error' : undefined}
+        >
+          {activity === 'save' ? 'Saving…' : 'Save Project'}
+        </button>
+        <label className={styles.projectOpen}>
+          <input
+            type="file"
+            accept=".icon-project,application/vnd.icon-project+zip"
+            aria-label="Open Project"
+            aria-invalid={error?.surface === 'project' && error.projectControl === 'open'}
+            aria-describedby={error?.surface === 'project' && error.projectControl === 'open' ? 'project-action-error' : undefined}
+            disabled={busy}
+            onChange={handleOpenProject}
+          />
+          <span>Open Project</span>
+        </label>
+        <button
+          type="button"
+          onClick={() => { void handleClearProject() }}
+          disabled={(!project && !readOnlyProject && !textDraftDirty) || busy}
+          aria-describedby={error?.surface === 'project' && error.projectControl === 'clear' ? 'project-action-error' : undefined}
+        >
+          {activity === 'clear' ? 'Clearing…' : 'Clear Project'}
+        </button>
+        <button type="button" onClick={handleUndo} disabled={busy || Boolean(history?.gestureStart) || !history?.past.length}>Undo</button>
+        <button type="button" onClick={handleRedo} disabled={busy || Boolean(history?.gestureStart) || !history?.future.length}>Redo</button>
+      </div>
+      {error?.surface === 'project' ? (
+        <p id="project-action-error" className={styles.error} role="alert">{error.message}</p>
+      ) : null}
+      {readOnlyProject ? (
+        <div className={styles.readOnly} role="region" aria-label="Read-only project">
+          <span><strong>{readOnlyProject.name}</strong> · Schema {readOnlyProject.schemaVersion} is newer than this app.</span>
+          <button
+            type="button"
+            onClick={handleExtractAssets}
+            disabled={busy || Object.keys(readOnlyProject.assets).length === 0}
+            aria-describedby={error?.surface === 'project' && error.projectControl === 'extract' ? 'project-action-error' : undefined}
+          >
+            Extract assets
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+
+  const sourcePanel = (
+    <div className={styles.panel} data-workbench-section="source">
+      <div className={styles.panelHeading}>
+        <div>
+          <span className={styles.step}>{singleColumnLayout ? '03' : '01'}</span>
+          <h2>Source</h2>
+        </div>
+        <span className={styles.fileState}>
+          {project?.source.kind === 'text'
+            ? 'Text'
+            : project?.sourceOrigin.kind === 'sample'
+              ? 'Sample'
+              : project
+                ? 'Uploaded'
+                : 'Required'}
+        </span>
+      </div>
+      <div className={styles.sourceSummary} role="group" aria-label="Current source">
+        <span className={project?.source.kind === 'text'
+          ? styles.textBadge
+          : project?.sourceOrigin.kind === 'sample'
+            ? styles.sampleBadge
+            : styles.uploadBadge}
+        >
+          {project?.source.kind === 'text'
+            ? 'Text'
+            : project?.sourceOrigin.kind === 'sample'
+              ? 'Sample'
+              : project
+                ? 'Upload'
+                : 'None'}
+        </span>
+        <span className={styles.sourceSummaryCopy}>
+          <strong>
+            {project?.source.kind === 'text'
+              ? `“${project.source.intent.text}”`
+              : project?.sourceOrigin.kind === 'sample'
+              ? project.sourceOrigin.sampleName
+              : project?.source.name ?? 'No source selected'}
+          </strong>
+          <small>
+            {project
+              ? project.source.kind === 'text'
+                ? `${sourceFontName(project.source.intent.font.id)} · ${sourceAssetDetail(project.source)}${textDraftDirty ? ' · Text draft pending' : ''}`
+                : `${sourceAssetDetail(project.source)}${project.sourceOrigin.kind === 'sample' ? ` · ${project.sourceOrigin.license}` : ''}${textDraftDirty ? ' · Text draft pending' : ''}`
+              : textDraftDirty
+                ? 'Text draft pending · Apply before Save or Download.'
+                : 'Upload an image, enter text, or try a built-in sample.'}
+          </small>
+        </span>
+      </div>
+      <div className={styles.sourceTabs} role="tablist" aria-label="Source type">
+        {sourceTabs.map((tab, index) => (
+          <button
+            key={tab.id}
+            ref={(element) => { sourceTabRefs.current[tab.id] = element }}
+            id={`source-tab-${tab.id}`}
+            className={styles.sourceTab}
+            type="button"
+            role="tab"
+            aria-selected={sourceView === tab.id}
+            aria-controls={`source-panel-${tab.id}`}
+            tabIndex={sourceView === tab.id ? 0 : -1}
+            onClick={() => activateSourceView(tab.id)}
+            onKeyDown={(event) => handleSourceTabKeyDown(event, index)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div
+        id="source-panel-image"
+        className={styles.sourceTabPanel}
+        role="tabpanel"
+        aria-labelledby="source-tab-image"
+        hidden={sourceView !== 'image'}
+      >
+        <label className={styles.filePicker}>
+          <input
+            type="file"
+            accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
+            aria-label="Choose source image"
+            aria-invalid={error?.surface === 'source' && error.sourceControl === 'image'}
+            aria-describedby={error?.surface === 'source' && error.sourceControl === 'image' ? 'source-error' : undefined}
+            disabled={busy}
+            onChange={handleFile}
+          />
+          <span className={styles.fileAction}>{project ? 'Replace Image' : 'Choose Image'}</span>
+          <span className={styles.fileHint}>
+            {project ? sourceAssetSummary(project.source) : 'PNG · JPEG · static WebP · safe SVG · 20MB maximum'}
+          </span>
+        </label>
+        {!project ? (
+          <button className={styles.trySample} type="button" onClick={() => activateSourceView('examples', true)}>
+            Try a sample
+          </button>
+        ) : null}
+      </div>
+      <div
+        id="source-panel-text"
+        className={styles.sourceTabPanel}
+        role="tabpanel"
+        aria-labelledby="source-tab-text"
+        hidden={sourceView !== 'text'}
+      >
+        <form
+          className={styles.textSourceForm}
+          aria-busy={textCompilation.state === 'loading'}
+          aria-describedby={error?.surface === 'source' && error.sourceControl === 'text' ? 'source-error' : undefined}
+          onSubmit={handleTextSubmit}
+        >
+          <div className={styles.textSourceField}>
+            <div className={styles.textSourceLabel}>
+              <label htmlFor="source-text-value">Text</label>
+              <span aria-hidden="true">{textDraft.length} / 12</span>
+            </div>
+            <input
+              id="source-text-value"
+              type="text"
+              value={textDraft}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={busy || offlineFontChecking || selectedFontUnavailableOffline}
+              aria-describedby={textCompilation.state === 'error'
+                ? 'source-text-status'
+                : 'source-text-rule source-text-status'}
+              aria-invalid={textCompilation.state === 'error'}
+              onChange={(event) => {
+                const value = event.target.value
+                textDraftGeneration.current += 1
+                setTextDraft(value)
+                if (textCompositionCommit.current === value) {
+                  textCompositionCommit.current = undefined
+                  return
+                }
+                textCompositionCommit.current = undefined
+                if (!textComposing.current) compileTextDraft(value, textFontId)
+              }}
+              onCompositionStart={() => {
+                textCompilationGeneration.current += 1
+                textComposing.current = true
+                setTextCompositionActive(true)
+                textCompositionCommit.current = undefined
+                setTextCompilation({ state: 'idle' })
+              }}
+              onCompositionEnd={(event) => {
+                textComposing.current = false
+                setTextCompositionActive(false)
+                textCompositionCommit.current = event.currentTarget.value
+                compileTextDraft(event.currentTarget.value, textFontId)
+              }}
+            />
+            <small id="source-text-rule">{sourceTextRule}</small>
+          </div>
+          <div className={styles.textSourceField}>
+            <label htmlFor="source-text-font">Font</label>
+            <select
+              id="source-text-font"
+              value={textFontId}
+              disabled={busy || offlineFontChecking}
+              aria-describedby="source-text-status"
+              aria-invalid={textCompilation.state === 'error'}
+              onChange={(event) => {
+                const fontId = event.target.value
+                textDraftGeneration.current += 1
+                setTextFontId(fontId)
+                compileTextDraft(textDraft, fontId)
+              }}
+            >
+              {sourceFonts.map((font) => {
+                const cached = cachedFontIds.has(font.id)
+                const offlineLabel = pwa.offline
+                  ? fontCacheChecked
+                    ? cached ? ' · Cached' : ' · Unavailable offline'
+                    : ' · Checking offline availability'
+                  : ''
+                return (
+                  <option
+                    key={font.id}
+                    value={font.id}
+                    disabled={pwa.offline && fontCacheChecked && !cached}
+                  >
+                    {sourceFontName(font.id)}{offlineLabel}
+                  </option>
+                )
+              })}
+            </select>
+          </div>
+          <div className={styles.textSourceState}>
+            {textCompilation.state === 'error' ? (
+              <p id="source-text-status" className={styles.textSourceError} role="alert">{textCompilation.message}</p>
+            ) : (
+              <p id="source-text-status" className={styles.textSourceStatus} aria-live="polite">
+                {offlineFontChecking
+                  ? 'Checking cached fonts for offline editing…'
+                  : selectedFontUnavailableOffline
+                    ? 'Unavailable offline · choose a cached font before editing Text.'
+                    : textCompilation.state === 'loading'
+                  ? 'Loading font and checking coverage…'
+                  : textCompilation.state === 'ready'
+                    ? `Coverage complete · ${textDraft.length} characters${pwa.offline ? ' · font cached offline' : ''}`
+                    : 'Enter text to check glyph coverage.'}
+              </p>
+            )}
+            {textDraftDirty ? <p className={styles.textDraftNote}>Draft not applied · Apply before Save or Download.</p> : null}
+          </div>
+          <button
+            className={styles.textSourceApply}
+            type="submit"
+            disabled={busy || selectedFontUnavailableOffline || !textDraftDirty || textCompilation.state !== 'ready'}
+          >
+            {project?.source.kind === 'text' ? 'Update Text' : 'Use Text'}
+          </button>
+        </form>
+      </div>
+      <div
+        id="source-panel-examples"
+        className={styles.sourceTabPanel}
+        role="tabpanel"
+        aria-labelledby="source-tab-examples"
+        hidden={sourceView !== 'examples'}
+      >
+        <fieldset
+          className={styles.examplePicker}
+          disabled={busy || selectingExampleId !== undefined}
+          aria-busy={selectingExampleId !== undefined}
+          aria-describedby={error?.surface === 'source' && error.sourceControl === 'examples' ? 'source-error' : undefined}
+        >
+          <legend>Built-in source samples</legend>
+          <p className={styles.exampleIntro}>Original vectors included for evaluation · CC0-1.0</p>
+          <div className={styles.exampleGrid}>
+            {sourceExamples.map((example) => (
+              <label className={styles.exampleOption} key={example.id}>
+                <input
+                  type="radio"
+                  name="source-example"
+                  value={example.id}
+                  checked={activeSampleId === example.id}
+                  onChange={() => { void handleExampleChange(example.id) }}
+                />
+                <span className={styles.exampleThumbnail} aria-hidden="true">
+                  <img src={examplePreviewUrl(example.svg)} alt="" />
+                </span>
+                <span className={styles.exampleCopy}>
+                  <span className={styles.exampleTitle}>
+                    <strong>{example.name}</strong>
+                    <span className={styles.sampleBadge}>Sample</span>
+                  </span>
+                  <small>
+                    {selectingExampleId === example.id ? 'Selecting…' : example.description}
+                  </small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      {error?.surface === 'source' ? <p id="source-error" className={styles.error} role="alert">{error.message}</p> : null}
+    </div>
+  )
+
+  const foregroundPanel = project && editingRecipe ? (
+    <div className={styles.panel} data-workbench-section="foreground">
+      <div className={styles.panelHeading}>
+        <div>
+          <span className={styles.step}>{singleColumnLayout ? '04' : '02'}</span>
+          <h2>Foreground</h2>
+        </div>
+        <span className={styles.fileState}>
+          {editingContext
+            ? `Customizing: ${targets.find((target) => target.id === activeTarget)?.name} / ${targetScopeLabel(activeScope)}`
+            : 'Shared'}
+        </span>
+      </div>
+      <div className={styles.recipeEditor}>
+        <div className={styles.recipeControl}>
+          <div className={styles.recipeHeading}>
+            <label htmlFor="foreground-scale">Scale</label>
+            <span className={styles.recipeState}>
+              <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.scale)}</span>
+              {overrideFieldMarker('foreground', 'scale')}
+            </span>
+          </div>
+          <input
+            id="foreground-scale"
+            aria-label="Foreground scale"
+            type="range"
+            min="0.25"
+            max="1.5"
+            step="0.01"
+            value={editingRecipe.foreground.scale}
+            disabled={busy}
+            onPointerDown={handleForegroundPointerDown}
+            onPointerUp={handleForegroundPointerEnd}
+            onPointerCancel={handleForegroundPointerEnd}
+            onBlur={handleForegroundPointerEnd}
+            onChange={(event) => handleForegroundChange(
+              'scale',
+              Number(event.target.value),
+              'Foreground scale',
+              event.timeStamp,
+            )}
+          />
+        </div>
+        <div className={styles.framingGrid}>
+          <div className={styles.recipeControl}>
+            <div className={styles.recipeHeading}>
+              <label htmlFor="foreground-position-x">Position X</label>
+              <span className={styles.recipeState}>
+                <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.positionX, true)}</span>
+                {overrideFieldMarker('foreground', 'positionX')}
+              </span>
+            </div>
+            <input
+              id="foreground-position-x"
+              type="range"
+              min="-1"
+              max="1"
+              step="0.01"
+              value={editingRecipe.foreground.positionX}
+              disabled={busy}
+              onPointerDown={handleForegroundPointerDown}
+              onPointerUp={handleForegroundPointerEnd}
+              onPointerCancel={handleForegroundPointerEnd}
+              onBlur={handleForegroundPointerEnd}
+              onChange={(event) => handleForegroundChange(
+                'positionX',
+                Number(event.target.value),
+                'Foreground X',
+                event.timeStamp,
+                true,
+              )}
+            />
+          </div>
+          <div className={styles.recipeControl}>
+            <div className={styles.recipeHeading}>
+              <label htmlFor="foreground-position-y">Position Y</label>
+              <span className={styles.recipeState}>
+                <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.positionY, true)}</span>
+                {overrideFieldMarker('foreground', 'positionY')}
+              </span>
+            </div>
+            <input
+              id="foreground-position-y"
+              type="range"
+              min="-1"
+              max="1"
+              step="0.01"
+              value={editingRecipe.foreground.positionY}
+              disabled={busy}
+              onPointerDown={handleForegroundPointerDown}
+              onPointerUp={handleForegroundPointerEnd}
+              onPointerCancel={handleForegroundPointerEnd}
+              onBlur={handleForegroundPointerEnd}
+              onChange={(event) => handleForegroundChange(
+                'positionY',
+                Number(event.target.value),
+                'Foreground Y',
+                event.timeStamp,
+                true,
+              )}
+            />
+          </div>
+        </div>
+        {!editingContext || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
+          <div className={styles.recipeControl}>
+            <div className={styles.recipeHeading}>
+              <label htmlFor="foreground-padding">Padding</label>
+              <span className={styles.recipeState}>
+                <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.padding)}</span>
+                {overrideFieldMarker('foreground', 'padding')}
+              </span>
+            </div>
+            <input
+              id="foreground-padding"
+              type="range"
+              min="0"
+              max="0.45"
+              step="0.01"
+              value={editingRecipe.foreground.padding}
+              disabled={busy}
+              onPointerDown={handleForegroundPointerDown}
+              onPointerUp={handleForegroundPointerEnd}
+              onPointerCancel={handleForegroundPointerEnd}
+              onBlur={handleForegroundPointerEnd}
+              onChange={(event) => handleForegroundChange(
+                'padding',
+                Number(event.target.value),
+                'Foreground padding',
+                event.timeStamp,
+              )}
+            />
+          </div>
+        ) : null}
+        {!editingContext || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
+          <label className={styles.trimControl}>
+            <input
+              type="checkbox"
+              aria-label="Trim transparent edges"
+              checked={editingRecipe.foreground.trim}
+              disabled={busy || (project.source.kind === 'path-only-svg' && !project.source.filledBounds)}
+              onChange={handleTrimChange}
+            />
+            <span>
+              <strong>Trim transparent edges</strong>
+              <small>
+                {project.source.kind === 'path-only-svg'
+                  ? project.source.filledBounds
+                    ? 'Fit from canonical Skia filled-region bounds.'
+                    : 'Unavailable because this vector has no visible filled region.'
+                  : 'Fit from the normalized work copy’s non-zero alpha bounds.'}
+              </small>
+            </span>
+            {overrideFieldMarker('foreground', 'trim')}
+          </label>
+        ) : null}
+        {!editingContext || activeScope === 'base' || activeScope === 'adaptive' || activeScope === 'legacy' ? (
+          <fieldset
+            className={styles.effectControl}
+            disabled={busy}
+            aria-describedby="foreground-effect-help"
+          >
+            <legend><span>Effect</span>{overrideFieldMarker('foreground', 'effect')}</legend>
+            <div className={styles.effectModes}>
+              {foregroundEffects.map((effect) => (
+                <label className={styles.effectOption} key={effect.value}>
+                  <input
+                    type="radio"
+                    name="foreground-effect"
+                    value={effect.value}
+                    checked={foregroundEffect === effect.value}
+                    onChange={() => handleForegroundEffectChange(effect.value)}
+                  />
+                  <span>{effect.label}</span>
+                </label>
+              ))}
+            </div>
+            <small id="foreground-effect-help" className={styles.effectHint}>
+              {foregroundEffectDefinition(foregroundEffect).description}
+              {' '}Effects apply to color outputs only; Android monochrome stays effect-free.
+            </small>
+          </fieldset>
+        ) : (
+          <small className={styles.controlHint}>
+            {activeScope === 'monochrome'
+              ? 'Monochrome is effect-free and only stores foreground framing differences.'
+              : activeScope === 'play-store'
+                ? 'Play Store stores scale and position differences; padding, trim, and effects inherit Adaptive.'
+                : 'Maskable stores scale and position differences; padding, trim, and effects inherit Base.'}
+          </small>
+        )}
+      </div>
+    </div>
+  ) : null
+
+  function backgroundColorControl(field: BackgroundColorField, label: string, color: Color) {
+    const value = colorHex(color)
+    const error = backgroundError?.field === field ? backgroundError.message : undefined
+    const errorId = `background-${field}-error`
+    return (
+      <div className={styles.backgroundColorControl}>
+        {editingContext ? (
+          <div className={styles.overrideFieldHeading}>
+            <span>{label}</span>
+            {overrideFieldMarker('background', 'background')}
+          </div>
+        ) : null}
+        <div className={styles.backgroundControls}>
+          <input
+            className={styles.colorSwatch}
+            type="color"
+            aria-label={`${label} color`}
+            value={value}
+            disabled={busy}
+            onChange={(event) => commitBackgroundColor(field, event.target.value)}
+          />
+          <label className={styles.hexField}>
+            <span>{field === 'solid' ? 'Hex' : field === 'start' ? 'Start' : 'End'}</span>
+            <input
+              type="text"
+              aria-label={`${label} hex value`}
+              value={displayedBackgroundColor(field, color)}
+              disabled={busy}
+              maxLength={7}
+              spellCheck={false}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? errorId : undefined}
+              onChange={(event) => {
+                setBackgroundDraft({ field, value: event.target.value })
+                setBackgroundError(undefined)
+              }}
+              onBlur={(event) => commitBackgroundColor(field, event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setBackgroundDraft(undefined)
+                  setBackgroundError(undefined)
+                }
+              }}
+            />
+          </label>
+          <span className={styles.alphaState}>Alpha {alphaPercentage(color.alpha)}</span>
+        </div>
+        {error ? <p id={errorId} className={styles.fieldError} role="alert">{error}</p> : null}
+      </div>
+    )
+  }
+
+  const backgroundPanel = project && background ? (
+    <div className={styles.panel} data-workbench-section="background">
+      <div className={styles.panelHeading}>
+        <div>
+          <span className={styles.step}>{singleColumnLayout ? '05' : '03'}</span>
+          <h2>Background</h2>
+        </div>
+        <span className={styles.fileState}>
+          {editingContext && activeScope === 'monochrome'
+            ? 'Inherited from Android Base'
+            : background.kind === 'image'
+            ? `Image · ${background.fit === 'cover' ? 'Cover' : 'Contain'}`
+            : `${background.kind === 'solid' ? 'Solid' : 'Linear'} · ${backgroundAlphaSummary(background)}`}
+        </span>
+      </div>
+      {editingContext && activeScope === 'monochrome' ? (
+        <div className={styles.scopeReadOnly}>
+          Android Monochrome does not produce a separate background. It inherits Android Base.
+        </div>
+      ) : (
+        <div className={styles.recipeEditor}>
+        {editingDarkAppearance ? (
+          <div className={styles.scopeReadOnly}>
+            <button
+              className={styles.scopeAction}
+              type="button"
+              disabled={busy || (background.kind === 'solid' && background.color.alpha === 0)}
+              onClick={handleDarkTransparentBackground}
+            >
+              Use transparent background
+            </button>
+            {darkBackgroundIsOpaque ? (
+              <p role="alert">Dark appearance requires a transparent background for iOS delivery.</p>
+            ) : darkBackgroundTransparencyExplicit ? (
+              <p>Dark appearance background transparency is explicit in this scope.</p>
+            ) : (
+              <p>Dark delivery validates the final rendered image for transparency.</p>
+            )}
+          </div>
+        ) : null}
+        <input
+          ref={backgroundImageInputRef}
+          className={styles.backgroundImageInput}
+          type="file"
+          tabIndex={-1}
+          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+          aria-label="Choose background image"
+          disabled={busy}
+          onChange={handleBackgroundImage}
+        />
+        {editingContext ? (
+          <div className={styles.overrideFieldHeading}>
+            <span>Background type</span>
+            {overrideFieldMarker('background', 'background')}
+          </div>
+        ) : null}
+        <div className={styles.backgroundModes} role="group" aria-label="Background type">
+          <button
+            type="button"
+            aria-pressed={background.kind === 'solid'}
+            disabled={busy}
+            onClick={() => commitBackgroundKind('solid')}
+          >
+            Solid
+          </button>
+          <button
+            type="button"
+            aria-pressed={background.kind === 'linear-gradient'}
+            disabled={busy}
+            onClick={() => commitBackgroundKind('linear-gradient')}
+          >
+            Linear
+          </button>
+          <button
+            type="button"
+            aria-pressed={background.kind === 'image'}
+            aria-describedby={backgroundImageError ? 'background-image-error' : undefined}
+            disabled={busy}
+            onClick={() => commitBackgroundKind('image')}
+          >
+            Image
+          </button>
+        </div>
+        {background.kind === 'solid' ? backgroundColorControl('solid', 'Background', background.color) : background.kind === 'linear-gradient' ? (
+          <div className={styles.gradientControls}>
+            {backgroundColorControl('start', 'Gradient start', background.startColor)}
+            {backgroundColorControl('end', 'Gradient end', background.endColor)}
+            <div className={styles.recipeControl}>
+              <div className={styles.recipeHeading}>
+                <label htmlFor="background-angle">Angle</label>
+                <span className={styles.recipeState}>
+                  <span className={styles.recipeValue}>{background.angleDegrees}°</span>
+                  {overrideFieldMarker('background', 'background')}
+                </span>
+              </div>
+              <input
+                id="background-angle"
+                type="range"
+                min="0"
+                max="359"
+                step="1"
+                value={background.angleDegrees}
+                disabled={busy}
+                onPointerDown={handleForegroundPointerDown}
+                onPointerUp={handleForegroundPointerEnd}
+                onPointerCancel={handleForegroundPointerEnd}
+                onBlur={handleForegroundPointerEnd}
+                onChange={(event) => handleBackgroundAngleChange(Number(event.target.value))}
+              />
+              <small className={styles.controlHint}>0° runs left to right; 90° runs top to bottom.</small>
+            </div>
+          </div>
+        ) : (
+          <div className={styles.backgroundImageControls}>
+            <div className={styles.backgroundAsset}>
+              <span className={styles.backgroundAssetMark} aria-hidden="true">IMG</span>
+              <span className={styles.backgroundAssetName}>
+                <strong title={background.image.name}>{background.image.name}</strong>
+                <small>{background.image.width} × {background.image.height} · normalized sRGB PNG</small>
+              </span>
+              <button
+                type="button"
+                aria-describedby={backgroundImageError ? 'background-image-error' : undefined}
+                disabled={busy}
+                onClick={() => backgroundImageInputRef.current?.click()}
+              >
+                Replace
+              </button>
+            </div>
+            <div className={styles.recipeControl}>
+              <div className={styles.recipeHeading}>
+                <span>Fit</span>
+                {overrideFieldMarker('background', 'background')}
+              </div>
+              <div className={`${styles.backgroundModes} ${styles.fitModes}`} role="group" aria-label="Background image fit">
+                <button
+                  type="button"
+                  aria-pressed={background.fit === 'cover'}
+                  disabled={busy}
+                  onClick={() => commitBackgroundFit('cover')}
+                >
+                  Cover
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={background.fit === 'contain'}
+                  disabled={busy}
+                  onClick={() => commitBackgroundFit('contain')}
+                >
+                  Contain
+                </button>
+              </div>
+            </div>
+            <div className={styles.framingGrid}>
+              <div className={styles.recipeControl}>
+                <div className={styles.recipeHeading}>
+                  <label htmlFor="background-image-position-x">Position X</label>
+                  <span className={styles.recipeState}>
+                    <span className={styles.recipeValue}>{percentage(background.positionX, true)}</span>
+                    {overrideFieldMarker('background', 'background')}
+                  </span>
+                </div>
+                <input
+                  id="background-image-position-x"
+                  type="range"
+                  min="-1"
+                  max="1"
+                  step="0.01"
+                  value={background.positionX}
+                  disabled={busy}
+                  onPointerDown={handleForegroundPointerDown}
+                  onPointerUp={handleForegroundPointerEnd}
+                  onPointerCancel={handleForegroundPointerEnd}
+                  onBlur={handleForegroundPointerEnd}
+                  onChange={(event) => handleBackgroundPositionChange('positionX', Number(event.target.value))}
+                />
+              </div>
+              <div className={styles.recipeControl}>
+                <div className={styles.recipeHeading}>
+                  <label htmlFor="background-image-position-y">Position Y</label>
+                  <span className={styles.recipeState}>
+                    <span className={styles.recipeValue}>{percentage(background.positionY, true)}</span>
+                    {overrideFieldMarker('background', 'background')}
+                  </span>
+                </div>
+                <input
+                  id="background-image-position-y"
+                  type="range"
+                  min="-1"
+                  max="1"
+                  step="0.01"
+                  value={background.positionY}
+                  disabled={busy}
+                  onPointerDown={handleForegroundPointerDown}
+                  onPointerUp={handleForegroundPointerEnd}
+                  onPointerCancel={handleForegroundPointerEnd}
+                  onBlur={handleForegroundPointerEnd}
+                  onChange={(event) => handleBackgroundPositionChange('positionY', Number(event.target.value))}
+                />
+              </div>
+            </div>
+            <small className={styles.controlHint}>Position aligns the normalized image inside the square. Contain may leave transparent margins.</small>
+          </div>
+        )}
+          {backgroundImageError ? <p id="background-image-error" className={styles.fieldError} role="alert">{backgroundImageError}</p> : null}
+        </div>
+      )}
+    </div>
+  ) : null
+
+  const targetPanel = (
+    <div className={styles.panel} data-workbench-section="targets">
+      <div className={styles.panelHeading}>
+        <div>
+          <span className={styles.step}>{singleColumnLayout ? '01' : '04'}</span>
+          <h2>Targets</h2>
+        </div>
+        <span className={styles.fileState}>{project ? `${project.enabledTargets.length} enabled` : 'Default set'}</span>
+      </div>
+      <ul className={styles.targetList} aria-label="Export targets" tabIndex={project ? undefined : 0}>
+        {targets.map((target) => {
+          const enabled = project?.enabledTargets.includes(target.id) ?? true
+          const overrideCount = targetOverrideCount(project, target.id)
+          const selectedScope = targetScopes[target.id]
+          const iosAppearance = target.id === 'ios' ? iosAppearanceForScope(selectedScope) : undefined
+          const iosAppearanceNode = iosAppearance ? project?.overrides.ios?.appearances?.[iosAppearance] : undefined
+          const legacyShape = project?.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
+          const expanded = !singleColumnLayout && customizeOpen && activeTarget === target.id
+          return (
+            <li key={target.id} data-active={activeTarget === target.id} data-enabled={enabled}>
+              <button
+                ref={(node) => { targetButtonRefs.current[target.id] = node }}
+                className={styles.targetPreview}
+                type="button"
+                aria-label={`Preview ${target.name}`}
+                aria-describedby={`target-summary-${target.id}`}
+                aria-pressed={activeTarget === target.id}
+                tabIndex={activeTarget === target.id && enabled ? 0 : -1}
+                disabled={!project || busy || !enabled}
+                onClick={() => activateTarget(target.id)}
+                onKeyDown={(event) => handleTargetPreviewKeyDown(event, target.id)}
+              >
+                <strong>{target.name}</strong>
+                <small>{target.detail}</small>
+              </button>
+              <span id={`target-summary-${target.id}`} className={styles.assistiveText}>
+                {activeTarget === target.id ? 'Active preview. ' : 'Not active preview. '}
+                {enabled ? 'Included in Preview and Download. ' : 'Excluded from Preview and Download. '}
+                Diagnostic {targetDiagnosticLabel(target.id)}.{' '}
+                {overrideCount > 0
+                  ? `${overrideCount} custom ${overrideCount === 1 ? 'field' : 'fields'}. `
+                  : 'Uses the shared recipe. '}
+                {expanded
+                  ? `Customizing ${target.name} / ${targetScopeLabel(selectedScope)}.`
+                  : 'Target selection is preview-only and does not change the saved recipe.'}
+              </span>
+              <label className={styles.targetToggle}>
+                <input
+                  type="checkbox"
+                  aria-label={`Include ${target.name} in Preview and Download`}
+                  checked={enabled}
+                  disabled={!project || busy || (enabled && project.enabledTargets.length === 1)}
+                  onChange={(event) => handleTargetEnabled(target.id, event.target.checked)}
+                />
+                <span>Include</span>
+              </label>
+              <span
+                className={styles.targetDiagnostic}
+                aria-label={`${target.name} diagnostic`}
+                data-state={targetDiagnosticLabel(target.id).toLowerCase()}
+              >
+                {targetDiagnosticLabel(target.id)}
+              </span>
+              <span className={styles.targetOverrides} aria-label={`${target.name} overrides`}>
+                {overrideCount > 0 ? `Custom · ${overrideCount}` : 'Shared'}
+              </span>
+              {!singleColumnLayout ? (
+                <button
+                  ref={(node) => { targetCustomizeButtonRefs.current[target.id] = node }}
+                  className={styles.targetCustomize}
+                  type="button"
+                  aria-label={`Customize ${target.name}`}
+                  aria-expanded={expanded}
+                  aria-controls={`target-customize-${target.id}`}
+                  disabled={!project || busy || !enabled}
+                  onClick={() => handleCustomizeTarget(target.id)}
+                >
+                  Customize
+                </button>
+              ) : null}
+              {expanded ? (
+                <div id={`target-customize-${target.id}`} className={styles.targetDisclosure}>
+                  <div className={styles.targetScopes} role="group" aria-label={`${target.name} override scope`}>
+                    {targetScopeOptions(target.id).map((scope) => (
+                      <button
+                        key={scope}
+                        type="button"
+                        aria-pressed={selectedScope === scope}
+                        onClick={() => handleTargetScope(target.id, scope)}
+                      >
+                        {targetScopeLabel(scope)}
+                      </button>
+                    ))}
+                  </div>
+                  <p>Edits use the Foreground and Background controls above. Selecting a scope does not create an override.</p>
+                  {target.id === 'ios' ? iosAppearance ? (
+                    <div className={styles.scopeReadOnly}>
+                      <p>
+                        {iosAppearanceNode?.enabled
+                          ? `Delivered · iOS / ${targetScopeLabel(selectedScope)}`
+                          : `Not delivered · iOS / ${targetScopeLabel(selectedScope)} is disabled`}
+                      </p>
+                      <button
+                        className={styles.scopeAction}
+                        type="button"
+                        aria-label={`${iosAppearanceNode?.enabled ? 'Disable' : 'Enable'} iOS ${targetScopeLabel(selectedScope)} appearance`}
+                        disabled={busy}
+                        onClick={() => handleIosAppearanceEnabled(iosAppearance, !iosAppearanceNode?.enabled)}
+                      >
+                        {iosAppearanceNode?.enabled ? 'Disable' : 'Enable'}
+                      </button>
+                      <p>
+                        {iosAppearanceNode
+                          ? 'The saved appearance recipe is preserved when delivery is disabled.'
+                          : 'Enable creates explicit delivery intent without changing the inherited pixels.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <p>Delivered · iOS / Any</p>
+                  ) : null}
+                  {target.id === 'android' && selectedScope === 'legacy' ? (
+                    <fieldset className={styles.effectControl} disabled={busy}>
+                      <legend><span>Legacy shape</span></legend>
+                      <div className={`${styles.effectModes} ${styles.legacyShapeModes}`}>
+                        {androidLegacyShapes.map((shape) => (
+                          <label className={styles.effectOption} key={shape}>
+                            <input
+                              type="radio"
+                              name="android-legacy-shape"
+                              value={shape}
+                              checked={legacyShape === shape}
+                              onChange={() => handleLegacyShapeChange(shape)}
+                            />
+                            <span>{shape[0].toUpperCase()}{shape.slice(1)}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <small className={styles.effectHint}>
+                        Square is the default. Changing shape affects the Legacy launcher export and this preview.
+                      </small>
+                    </fieldset>
+                  ) : null}
+                  <div className={styles.targetResetActions}>
+                    <button
+                      type="button"
+                      aria-label={`Reset ${target.name} ${targetScopeLabel(selectedScope)} to ${targetScopeParentLabel(target.id, selectedScope)}`}
+                      disabled={busy || targetScopeOverrideCount(project, target.id, selectedScope) === 0}
+                      onClick={() => handleResetTargetScope(target.id)}
+                    >
+                      Reset {targetScopeLabel(selectedScope)}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Reset ${target.name} target`}
+                      disabled={busy || overrideCount === 0}
+                      onClick={() => handleResetTarget(target.id)}
+                    >
+                      Reset target
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+      {singleColumnLayout ? (
+        <p className={styles.targetMobileNote}>
+          {totalOverrideFields > 0
+            ? `${totalOverrideFields} custom ${totalOverrideFields === 1 ? 'field' : 'fields'} across ${totalOverrideScopes} ${totalOverrideScopes === 1 ? 'scope is' : 'scopes are'} preserved. `
+            : 'No target overrides. '}
+          Edit overrides at 900px or wider.
+        </p>
+      ) : null}
+    </div>
+  )
+
+  const previewPanel = (
+    <div className={styles.previewPanel} data-workbench-section="preview">
+      <div className={styles.previewHeading}>
+        <div>
+          <span className={styles.step}>{singleColumnLayout ? '02' : '05'}</span>
+          <h2>Preview</h2>
+        </div>
+        <span className={styles.previewContext}>
+          Preview · {targets.find((target) => target.id === activeTarget)?.name} / {targetScopeLabel(activeScope)}
+        </span>
+      </div>
+      <div className={styles.stage}>
+        {project ? (
+          <canvas
+            ref={canvasRef}
+            className={styles.previewCanvas}
+            role="img"
+            aria-label="Rendered icon preview"
+            aria-describedby={error?.surface === 'preview' ? 'preview-error' : undefined}
+          />
+        ) : (
+          <div className={styles.emptyPreview} aria-hidden="true"><span /></div>
+        )}
+      </div>
+      <p className={styles.previewNote}>
+        {activeIosAppearance && !activeIosAppearanceNode?.enabled
+          ? `This canvas previews the saved iOS ${targetScopeLabel(activeScope)} scope. It is disabled and is not included in Download.`
+          : 'This canvas shows one resolved scope. Download includes every delivered scope for each enabled target.'}
+      </p>
+      {error?.surface === 'preview' ? <p id="preview-error" className={styles.error} role="alert">{error.message}</p> : null}
+    </div>
+  )
+
+  const downloadButton = (
+    <button
+      className={styles.download}
+      type="button"
+      disabled={
+        !project
+        || textDraftDirty
+        || activeTextUnready
+        || (activity !== 'export' && pwa.updatePolicy.state !== 'clear')
+        || (busy && activity !== 'export')
+      }
+      aria-describedby={pwa.updatePolicy.state === 'clear' ? undefined : 'export-policy-message'}
+      onClick={activity === 'export' ? handleCancelExport : handleDownload}
+    >
+      {activity === 'export' ? 'Cancel Export' : 'Download ZIP'}
+    </button>
+  )
+
+  const doctorPresentation = !project
+    ? { indicator: styles.doctorIdle, label: 'Waiting for source' }
+    : doctorState === 'validating'
+      ? { indicator: styles.doctorIdle, label: 'Validating immutable snapshot' }
+      : doctorState === 'reviewing'
+        ? { indicator: styles.doctorWarning, label: 'Warnings require review' }
+        : doctorState === 'passed'
+          ? { indicator: styles.doctorReady, label: 'Last export passed' }
+          : doctorState === 'passed-with-warnings'
+            ? { indicator: styles.doctorWarning, label: 'Passed with confirmed warnings' }
+            : doctorState === 'failed'
+              ? {
+                  indicator: styles.doctorError,
+                  label: `Export failed during ${failedPhaseLabels[activeDoctorResult?.phase ?? 'validate']}`,
+                }
+              : { indicator: styles.doctorIdle, label: 'Ready to validate' }
+
+  const doctorIssueCounts = {
+    error: doctorIssues.filter((issue) => issue.severity === 'error').length,
+    warning: doctorIssues.filter((issue) => issue.severity === 'warning').length,
+    info: doctorIssues.filter((issue) => issue.severity === 'info').length,
+  }
+  const doctorIssueGroups = (['android', 'ios', 'web', 'export'] as const).flatMap((target) => {
+    const issues = doctorIssues.filter((issue) => issue.target === target)
+    if (issues.length === 0) return []
+    const label = target === 'export'
+      ? 'Export'
+      : targets.find((candidate) => candidate.id === target)?.name ?? target
+    return [{ target, label, issues }]
+  })
+
+  const doctorPanel = (
+    <section className={styles.doctorPanel} data-workbench-section="doctor" aria-labelledby="icon-doctor-title">
+      <div className={styles.doctorSummary}>
+        <span className={doctorPresentation.indicator} aria-hidden="true" />
+        <div>
+          <h2 ref={doctorHeadingRef} id="icon-doctor-title" tabIndex={-1}>Icon Doctor</h2>
+          <span>{doctorPresentation.label}</span>
+        </div>
+      </div>
+      {error?.surface === 'doctor' ? <p id="doctor-error" className={styles.error} role="alert">{error.message}</p> : null}
+      {project ? (
+        <div className={styles.doctorIntents}>
+          <p className={styles.doctorIntent}>
+            Effect intent · {foregroundEffectDefinition(sharedForegroundEffect).label}
+            {' · '}Monochrome {sharedForegroundEffect === 'none' ? 'none' : 'excluded'}
+          </p>
+          <p className={styles.doctorIntent}>
+            Source · {project.source.kind === 'text'
+              ? `Text “${project.source.intent.text}” · ${sourceFontName(project.source.intent.font.id)} ${project.source.intent.font.version}`
+              : project.sourceOrigin.kind === 'sample'
+                ? `Sample ${project.sourceOrigin.sampleName} · ${project.sourceOrigin.license}`
+                : 'Uploaded asset'}
+          </p>
+          {textDraftDirty ? <p className={styles.doctorIntent}>Text draft · Apply before Save or Download</p> : null}
+        </div>
+      ) : null}
+      {doctorState !== 'unvalidated' ? (
+        <div className={styles.doctorResults}>
+          <div className={styles.doctorCounts} aria-label="Doctor issue counts">
+            <span data-severity="error">Error <strong>{doctorIssueCounts.error}</strong></span>
+            <span data-severity="warning">Warning <strong>{doctorIssueCounts.warning}</strong></span>
+            <span data-severity="info">Info <strong>{doctorIssueCounts.info}</strong></span>
+          </div>
+          {doctorIssues.length > 0 ? (
+            <div className={styles.doctorIssueGroups} aria-label="Doctor issue groups">
+              {doctorIssueGroups.map((group) => (
+                <section
+                  className={styles.doctorIssueGroup}
+                  aria-label={`${group.label} Doctor issues`}
+                  key={group.target}
+                >
+                  <h3>{group.label}</h3>
+                  <ul className={styles.doctorIssues}>
+                    {group.issues.map((issue) => {
+                      const confirmationKey = issue.confirmation?.key
+                      const reviewed = Boolean(
+                        issue.confirmation?.acknowledged
+                        || (confirmationKey && activeWarningReview?.reviewedConfirmationKeys.includes(confirmationKey)),
+                      )
+                      const canReview = issue.severity === 'warning'
+                        && Boolean(activeWarningReview)
+                        && Boolean(confirmationKey)
+                      return (
+                        <li className={styles.doctorIssue} data-severity={issue.severity} key={issue.issueId}>
+                          <div className={styles.doctorIssueHeader}>
+                            <span>{issue.severity}</span>
+                            <code>{issue.target} · {issue.ruleId}</code>
+                          </div>
+                          <strong className={styles.doctorIssueTitle}>{issue.title}</strong>
+                          <p>{issue.summary}</p>
+                          <p><b>Next action</b> · {issue.nextAction}</p>
+                          {issue.appliesTo.length > 0 ? (
+                            <p className={styles.doctorIssueMeta}><b>Applies to</b> · {issue.appliesTo.join(', ')}</p>
+                          ) : null}
+                          {issue.affectedArtifacts.length > 0 ? (
+                            <p className={styles.doctorIssueMeta}>
+                              <b>Affected artifacts</b> · {issue.affectedArtifacts
+                                .map((artifact) => `${artifact.artifactId} (${artifact.path})`)
+                                .join(', ')}
+                            </p>
+                          ) : null}
+                          {issue.sourceDetails.length > 0 ? (
+                            <p className={styles.doctorIssueMeta}>
+                              <b>Sources</b> · {issue.sourceDetails
+                                .map((source) => `${source.title} · ${source.locator} · ${source.documentVersion}`)
+                                .join(', ')}
+                            </p>
+                          ) : null}
+                          {canReview ? (
+                            <button
+                              className={styles.reviewWarning}
+                              type="button"
+                              aria-label={`${reviewed ? 'Reviewed warning' : 'Review warning'}: ${issue.title}`}
+                              disabled={reviewed}
+                              onClick={() => { if (confirmationKey) handleReviewWarning(confirmationKey) }}
+                            >
+                              {reviewed ? 'Reviewed' : 'Review warning'}
+                            </button>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          ) : null}
+          {activeWarningReview ? (
+            <div className={styles.warningReviewActions} role="group" aria-label="Warning review actions">
+              <span>
+                {activeWarningReview.reviewedConfirmationKeys.length} of {activeWarningReview.warnings.length} reviewed
+              </span>
+              <button type="button" disabled={!warningReviewReady} onClick={handleContinueWarningReview}>
+                Continue &amp; Download
+              </button>
+            </div>
+          ) : null}
+          {doctorIssues.length > 0 ? (
+            <button className={styles.copyDiagnostics} type="button" onClick={() => void handleCopyDiagnostics()}>
+              Copy diagnostics
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <p className={styles.status} role="status" aria-live="polite">{status}</p>
+      {singleColumnLayout ? null : downloadButton}
+      <p className={styles.atomicNote}>Click validates an immutable snapshot; download begins only after every target and the final ZIP pass.</p>
+    </section>
+  )
+
+  return (
+    <div className={styles.shell}>
+      <header className={styles.appBar}>
+        <span className={styles.brand}>Icon</span>
+        <span className={styles.phase} aria-live="polite">
+          {pwa.offline
+            ? 'Offline · local workbench'
+            : pwa.offlineReady && !pwa.registrationFailed
+              ? 'Online · Offline ready'
+              : 'Online · Shared recipe'}
+        </span>
+      </header>
+
+      {systemNotice}
+
+      <main className={styles.workspace}>
+        {singleColumnLayout ? (
+          <section className={styles.mobileWorkbench} aria-labelledby="workbench-title">
+            {intro}
+            {targetPanel}
+            {previewPanel}
+            {sourcePanel}
+            {foregroundPanel}
+            {backgroundPanel}
+            {doctorPanel}
+            <div className={styles.mobileDownloadRail} aria-label="Export actions">
+              {downloadButton}
+            </div>
+          </section>
+        ) : (
+          <>
+            <section className={styles.editor} aria-labelledby="workbench-title">
+              {intro}
+              {sourcePanel}
+              {foregroundPanel}
+              {backgroundPanel}
+              {targetPanel}
+            </section>
+            <section className={styles.output} aria-label="Preview and export">
+              {previewPanel}
+              {doctorPanel}
+            </section>
+          </>
+        )}
+      </main>
+
+      <footer className={styles.publicFooter} aria-label="Public information">
+        <p>
+          <strong>Local by design.</strong>
+          {' '}Source files, rendering, validation, and ZIP packaging stay in this browser. No accounts, analytics, or automatic error reporting.
+        </p>
+        <nav aria-label="Public information links">
+          <a href="/privacy.html">Privacy</a>
+          <a href="/notices.html">Third-party notices</a>
+          <a href="/sources.html">Specification sources</a>
+          <a href="/integration.html">Integration help</a>
+        </nav>
+      </footer>
+    </div>
+  )
+}

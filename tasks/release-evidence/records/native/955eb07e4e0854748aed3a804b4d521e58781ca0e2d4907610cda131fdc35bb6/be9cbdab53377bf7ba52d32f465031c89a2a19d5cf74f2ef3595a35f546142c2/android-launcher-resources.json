@@ -1,0 +1,10 @@
+{
+  "status": "presented",
+  "normalMarker": "ICON_ANDROID_NORMAL_READY",
+  "normalClass": "android.graphics.drawable.AdaptiveIconDrawable",
+  "roundMarker": "ICON_ANDROID_ROUND_READY",
+  "roundClass": "android.graphics.drawable.AdaptiveIconDrawable",
+  "monochromeMarker": "ICON_ANDROID_MONOCHROME_READY",
+  "monochromeClass": "android.graphics.drawable.VectorDrawable",
+  "monochromeTint": "#FF6750A4"
+}

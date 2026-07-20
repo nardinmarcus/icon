@@ -1,0 +1,182 @@
+[
+  {
+    "path": "adb-clear-data.txt",
+    "byteLength": 8,
+    "sha256": "7fc0023a6402c7bd7abd98bb3e580968de4833eed07d88d1cc8d70819d69c7a0"
+  },
+  {
+    "path": "adb-devices.txt",
+    "byteLength": 142,
+    "sha256": "b64615ed1453738a6a5b45cd164a2fb7cfac909818c9c818bec37521222b1f3e"
+  },
+  {
+    "path": "adb-install.txt",
+    "byteLength": 36,
+    "sha256": "781a31c82430c97897af612ece5e0ca2205e301cb5ff121ce2660541ea5182c7"
+  },
+  {
+    "path": "adb-package-dump.txt",
+    "byteLength": 3614,
+    "sha256": "d13ff900885bab19bbcdbfcf90374043b453066ac06261d6011605de93be3776"
+  },
+  {
+    "path": "adb-package-path.txt",
+    "byteLength": 98,
+    "sha256": "7dd4d0bea1e0ace45baf6326e5a3dcf41d270fa71b2cf6d956d91c6f9c2a3c54"
+  },
+  {
+    "path": "adb-uninstall.txt",
+    "byteLength": 39,
+    "sha256": "f9646c55ffe6e79f6859da172df98883a62129949ea6c4730be71346d4659410"
+  },
+  {
+    "path": "adb-version.txt",
+    "byteLength": 187,
+    "sha256": "973fbd0df040ddf15883e3bf51d5019bc51efbe0b17d9118f39f0f08be399045"
+  },
+  {
+    "path": "canonical-reference-manifest.json",
+    "byteLength": 1446,
+    "sha256": "4e1dc53db279d95688863daf731ff5fbbb7a9d61bd589b6936daa0f5fdd3af99"
+  },
+  {
+    "path": "emulator-avds.txt",
+    "byteLength": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "emulator-properties.json",
+    "byteLength": 572,
+    "sha256": "f693acc0d87300d496d2f7103389ee2983d2aa948f7e4e6307cfb690e463d9cf"
+  },
+  {
+    "path": "emulator-version.txt",
+    "byteLength": 655,
+    "sha256": "5ede8f2a4c3d8000197bd40dd27bba42f1210c915ec1884c90dc27b674ff8454"
+  },
+  {
+    "path": "launcher-activity-top.txt",
+    "byteLength": 61616,
+    "sha256": "b973c711ec08504efd149ca96a69b235e3757f974c7cfbb0194937eaf01584c4"
+  },
+  {
+    "path": "launcher-force-stop.txt",
+    "byteLength": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "launcher-logcat.txt",
+    "byteLength": 4103,
+    "sha256": "1e6bc4901971aa9c332b0244ba4dfabfe2f4c9ea485293719eb4a4d033798123"
+  },
+  {
+    "path": "launcher-pid.txt",
+    "byteLength": 5,
+    "sha256": "8c4533445df7910748662e4fba56fd529df8b2b4603a6b3364309b20c3965436"
+  },
+  {
+    "path": "launcher-resolve.txt",
+    "byteLength": 33,
+    "sha256": "be814bd7c19c1c73012af0d18c1e597bf02e86e541c75ac5c15f521cdcb48538"
+  },
+  {
+    "path": "launcher-resources.json",
+    "byteLength": 406,
+    "sha256": "2fbdff6665361cb3ffbf788076f983fae0ea980e737bb0ca0e7f53fecbec7ec3"
+  },
+  {
+    "path": "launcher-screenshot.png",
+    "byteLength": 65615,
+    "sha256": "3f29e4b8cd3310effc632ff0fb419a0811c6e55f2c50ec8f5a8c4a4ae73badcd"
+  },
+  {
+    "path": "launcher-start.txt",
+    "byteLength": 238,
+    "sha256": "0964e8b57f78b5f13e5a4ee708bfa2f80f663a9ceff9b35259851993b7ee317f"
+  },
+  {
+    "path": "launcher-uiautomator-cleanup.txt",
+    "byteLength": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "launcher-uiautomator.txt",
+    "byteLength": 58,
+    "sha256": "0fcb6d50b8b3795bd034ebf44ac78d7f84845f0021e600cb9a4b27cebf2029ec"
+  },
+  {
+    "path": "launcher-window.xml",
+    "byteLength": 4274,
+    "sha256": "675615a700f53ad968093e5b1d9b1f6f7ffe76f49bfa077d366f7fadf16859e5"
+  },
+  {
+    "path": "raster-comparison.json",
+    "byteLength": 1778,
+    "sha256": "07c770ec5db4496727e84b6555f19f11705b4470bd3aaf623e7189b8b73c71ee"
+  },
+  {
+    "path": "render-background-start.txt",
+    "byteLength": 281,
+    "sha256": "008fd5974cd2cfc0a58cb6ea30689d463456cc12b75fa95d0d7e4a54fef835be"
+  },
+  {
+    "path": "render-background.json",
+    "byteLength": 205,
+    "sha256": "663c5d613340838db9e726e4b39b369178e68eb70b7cc9d0e85365906a0a2886"
+  },
+  {
+    "path": "render-background.png",
+    "byteLength": 364,
+    "sha256": "88a5a02461d4b18bfce8a105083c04529fcaee3db5a682f09857186bb4babdf9"
+  },
+  {
+    "path": "render-background.rgba",
+    "byteLength": 46656,
+    "sha256": "b900929aa488e1df82c2a9afc37cedb02237fbab3fa25403544e9d9244ec5ad1"
+  },
+  {
+    "path": "render-foreground-start.txt",
+    "byteLength": 281,
+    "sha256": "1076a394c451643d408e8df30e1c740ade37cad365c6aff9ca75e44ef02ca907"
+  },
+  {
+    "path": "render-foreground.json",
+    "byteLength": 205,
+    "sha256": "6098ee3a2b0272d6de836913d25395a0df88eb725af15efdc54a9fb19d73620a"
+  },
+  {
+    "path": "render-foreground.png",
+    "byteLength": 1009,
+    "sha256": "dd32679cf8a82e32e1343edff86ce70f88e23f8062ea534ac44ec970547650a8"
+  },
+  {
+    "path": "render-foreground.rgba",
+    "byteLength": 46656,
+    "sha256": "d6904c163ffb46e79cea28b4c525c368cb650ab6a6300cae744796f7f5654549"
+  },
+  {
+    "path": "render-monochrome-start.txt",
+    "byteLength": 281,
+    "sha256": "1076a394c451643d408e8df30e1c740ade37cad365c6aff9ca75e44ef02ca907"
+  },
+  {
+    "path": "render-monochrome.json",
+    "byteLength": 205,
+    "sha256": "b6e66585f46ce2137385f1a7d8197f15d3231380b8a30c26bd81aac47aee7230"
+  },
+  {
+    "path": "render-monochrome.png",
+    "byteLength": 900,
+    "sha256": "8b7296c8152279703e1271bb41c67844271e848ca7ddd9f19e694458e0a4c700"
+  },
+  {
+    "path": "render-monochrome.rgba",
+    "byteLength": 46656,
+    "sha256": "ae7461d7857c194e89d933d00e99bcf072cafcba6fa9b7e79803d6a118469326"
+  },
+  {
+    "path": "runtime-commands.json",
+    "byteLength": 11123,
+    "sha256": "a55f23864b43e427cc239e06d5050d853162cd315605e82476af2616375e62d1"
+  }
+]

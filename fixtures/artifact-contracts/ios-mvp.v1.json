@@ -1,0 +1,111 @@
+{
+  "documentType": "artifact-contract",
+  "fixtureId": "ios-mvp-artifacts",
+  "fixtureVersion": "1.0.1",
+  "platform": "ios",
+  "checkedAt": "2026-07-18",
+  "supersedes": ["1.0.0"],
+  "deliveryProfiles": {
+    "slice1": {
+      "artifactIds": ["ios-contents-json", "ios-appicon-any", "ios-integration-readme"]
+    },
+    "mvp": {
+      "artifactIds": [
+        "ios-contents-json",
+        "ios-appicon-any",
+        "ios-appicon-dark",
+        "ios-appicon-tinted",
+        "ios-integration-readme"
+      ]
+    }
+  },
+  "fixtureHash": "sha256-4b76c42e7b2be8e2e4bc1ae4db6a440a7460cfb32c9b0e1a04d072c14d64bf63",
+  "artifacts": [
+    {
+      "artifactId": "ios-contents-json",
+      "kind": "json",
+      "pathTemplate": "Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "application/json",
+      "format": "json",
+      "references": ["ios-appicon-any"],
+      "sourceRuleIds": [
+        "ios.appicon.contents-json-required",
+        "ios.appicon.contents-version-1",
+        "ios.appicon.contents-file-reference"
+      ]
+    },
+    {
+      "artifactId": "ios-appicon-any",
+      "kind": "raster",
+      "pathTemplate": "Assets.xcassets/AppIcon.appiconset/AppIcon-Any-1024.png",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "colorPolicy": "srgb",
+      "appearance": "any",
+      "alphaPolicy": "xcode-validated",
+      "widthPx": 1024,
+      "heightPx": 1024,
+      "sourceRuleIds": [
+        "ios.appicon.single-size-1024",
+        "ios.appicon.visible-pixels",
+        "ios.appicon.app-store-master",
+        "ios.appicon.no-precomputed-mask",
+        "ios.appicon.output-srgb"
+      ]
+    },
+    {
+      "artifactId": "ios-appicon-dark",
+      "kind": "raster",
+      "pathTemplate": "Assets.xcassets/AppIcon.appiconset/AppIcon-Dark-1024.png",
+      "requiredWhen": { "kind": "appearance-enabled", "appearance": "dark" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "colorPolicy": "srgb",
+      "appearance": "dark",
+      "alphaPolicy": "requires-transparency",
+      "widthPx": 1024,
+      "heightPx": 1024,
+      "sourceRuleIds": [
+        "ios.appicon.single-size-1024",
+        "ios.appicon.visible-pixels",
+        "ios.appicon.dark-has-transparency",
+        "ios.appicon.no-precomputed-mask",
+        "ios.appicon.output-srgb"
+      ]
+    },
+    {
+      "artifactId": "ios-appicon-tinted",
+      "kind": "raster",
+      "pathTemplate": "Assets.xcassets/AppIcon.appiconset/AppIcon-Tinted-1024.png",
+      "requiredWhen": { "kind": "appearance-enabled", "appearance": "tinted" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "colorPolicy": "grayscale-srgb",
+      "appearance": "tinted",
+      "alphaPolicy": "xcode-validated",
+      "widthPx": 1024,
+      "heightPx": 1024,
+      "sourceRuleIds": [
+        "ios.appicon.single-size-1024",
+        "ios.appicon.visible-pixels",
+        "ios.appicon.tinted-grayscale",
+        "ios.appicon.no-precomputed-mask",
+        "ios.appicon.output-srgb"
+      ]
+    },
+    {
+      "artifactId": "ios-integration-readme",
+      "kind": "markdown",
+      "pathTemplate": "README.md",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "text/markdown",
+      "format": "markdown",
+      "sourceRuleIds": ["ios.appicon.clear-system-derived"]
+    }
+  ]
+}

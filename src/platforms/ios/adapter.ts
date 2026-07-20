@@ -1,0 +1,38 @@
+import { createArtifactNode, textBytes, type ArtifactNode, type PlatformAdapter } from '../../export/artifact'
+import { renderIosAppearancePng, type IosAppearance } from './appearance'
+import { serializeIosContents } from './contents'
+import { serializeIosIntegrationReadme } from './integration-readme'
+
+export const iosAdapter: PlatformAdapter<'ios'> = Object.freeze({
+  target: 'ios',
+  async render(plan, signal): Promise<readonly ArtifactNode[]> {
+    signal?.throwIfAborted()
+    const { definitions, fixtures, profile, renderProjects } = plan
+    if (fixtures.spec.platform !== 'ios') throw new Error('Expected iOS fixture.')
+    const assetCatalog = fixtures.spec.spec.assetCatalog
+
+    return Promise.all(
+      definitions.map((definition) => {
+        let bytes: Uint8Array
+        if (definition.artifactId === 'ios-contents-json') {
+          bytes = textBytes(serializeIosContents(definitions, fixtures))
+        } else if (definition.kind === 'raster' && definition.appearance) {
+          const appearance = definition.appearance as IosAppearance
+          const renderProject = renderProjects[appearance]
+          if (!renderProject) throw new Error(`Missing enabled iOS ${appearance} RenderProject.`)
+          bytes = renderIosAppearancePng(
+            renderProject,
+            appearance,
+            fixtures,
+            assetCatalog.masterWidthPx,
+          )
+        } else if (definition.artifactId === 'ios-integration-readme') {
+          bytes = textBytes(serializeIosIntegrationReadme())
+        } else {
+          throw new Error(`Unsupported MVP iOS artifact: ${definition.artifactId}.`)
+        }
+        return createArtifactNode({ target: 'ios', definition, bytes, fixtures, profile })
+      }),
+    )
+  },
+})

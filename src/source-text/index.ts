@@ -1,0 +1,5 @@
+export { sourceTextCatalog } from './catalog'
+export { createSourceTextCompiler, sourceTextCompiler } from './compiler'
+export { normalizeSourceText, sourceTextCoverage } from './coverage'
+export type { LoadedSourceTextFont, SourceTextFontSummary } from './catalog'
+export type { SourceTextCompileInput, SourceTextCompilerDependencies, SourceTextRasterPlan } from './compiler'

@@ -1,0 +1,1491 @@
+{
+  "schemaVersion": 1,
+  "identityFormat": "icon-release-candidate/v1",
+  "hashAlgorithm": "sha256",
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "generatedAt": "2026-07-20T14:41:28.779Z",
+  "fileCount": 294,
+  "totalBytes": 3899898,
+  "exclusions": {
+    "ignoredByGit": true,
+    "exactPaths": [
+      "tasks/slice5b-accessibility-audit.md",
+      "tasks/slice5b-performance-baseline.md"
+    ],
+    "prefixes": [
+      "tasks/release-evidence/"
+    ]
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 124,
+      "sha256": "sha256-55319cd0dfd6e05e6154645fb13a40e19352899523ba239b15606a952a141810"
+    },
+    {
+      "path": "DESIGN.md",
+      "bytes": 41557,
+      "sha256": "sha256-b0571a0f6544d3b1308a76af1b0f7a577cf4d80643fe6c3b76ac96c00ae22d0b"
+    },
+    {
+      "path": "PLAN.md",
+      "bytes": 44677,
+      "sha256": "sha256-7debbfea0f51a4eb94d4e4316ed85893d35d40b8af0e8c5dbcc80c46b7ccaef4"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 3725,
+      "sha256": "sha256-e1631c6efcc3f4266c1b1d4e28d8906bac635d8307ddf6e5ed4036355a26c2d2"
+    },
+    {
+      "path": "eslint.config.js",
+      "bytes": 829,
+      "sha256": "sha256-751806e6d2c0a306a67271246af328701e1dd084b3ff01cc5db2f54c52d16871"
+    },
+    {
+      "path": "fixtures/README.md",
+      "bytes": 3196,
+      "sha256": "sha256-3b0f11d27570a59424253fe8acdaed52e99a05cf67a38f4791557aa336b8d89b"
+    },
+    {
+      "path": "fixtures/artifact-contracts/android-mvp.v1.json",
+      "bytes": 10556,
+      "sha256": "sha256-fbd91c9683de3d609a109a9870332599fee4a1e0b3dac57c2c6799d36dd1bf3b"
+    },
+    {
+      "path": "fixtures/artifact-contracts/ios-mvp.v1.json",
+      "bytes": 3479,
+      "sha256": "sha256-83afeaad5f844b45dc6862c04ea5f860cfb779c4d12a28c201ec39094c5db624"
+    },
+    {
+      "path": "fixtures/artifact-contracts/web-mvp.v1.json",
+      "bytes": 4351,
+      "sha256": "sha256-97624c3295ce3511db08d410ff8d05e9a676797cdd489a899123136d4a65d7f5"
+    },
+    {
+      "path": "fixtures/platform-specs/android-launcher.v1.json",
+      "bytes": 10376,
+      "sha256": "sha256-2bbb8016468fe0440cabef56636bcfc57092cac1313e7107a74c0254e171908e"
+    },
+    {
+      "path": "fixtures/platform-specs/ios-appicon.v1.json",
+      "bytes": 9319,
+      "sha256": "sha256-8253d628d8a1579595006308019e87e480dc8bd859249c93230ce30be13560a5"
+    },
+    {
+      "path": "fixtures/platform-specs/web-pwa-icons.v1.json",
+      "bytes": 8029,
+      "sha256": "sha256-a2fac3ced6352670d9fce5c08ef9b69806591281973ecafb547d0bff080e9baa"
+    },
+    {
+      "path": "fixtures/public-info/integration-copy.v1.json",
+      "bytes": 980,
+      "sha256": "sha256-0bbacaae1013dc66ace6ee8ee08747900283436c832ced543c3cc0603da262e9"
+    },
+    {
+      "path": "fixtures/rendering/foreground-effects.v1.json",
+      "bytes": 1239,
+      "sha256": "sha256-63b39cc013fb15183f967b41e172aefa991ca19fd0f1841c73d0fce632b7ff2c"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/README.md",
+      "bytes": 799,
+      "sha256": "sha256-8b955e56f5db3b9ef089da0b55578d3b831ed5d1e6161a506b0da7463db7e3a9"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/play_store_512.png",
+      "bytes": 9424,
+      "sha256": "sha256-694c2c3338beca8977d1b63d7fa50f7d0f0372a3c7c39b990c748c10263dbeff"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/drawable/ic_launcher_background.xml",
+      "bytes": 330,
+      "sha256": "sha256-4f66be0693a7b642c6b899a45666cde17f402253aba0df8f2ef8e97bfcdaad07"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/drawable/ic_launcher_foreground.xml",
+      "bytes": 431,
+      "sha256": "sha256-898a524dc48719f4bde361ce913cdac44d853d60fe3981ef20f9c79a179e4605"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/drawable/ic_launcher_monochrome.xml",
+      "bytes": 431,
+      "sha256": "sha256-3ee5ee5901cdfb3f63f857efa7f08e2c62f15de950db0842130b603142966162"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "bytes": 344,
+      "sha256": "sha256-ada31da9e23f4520f3753e71ca23799a107431473daa3774b6cecac26847260c"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+      "bytes": 344,
+      "sha256": "sha256-ada31da9e23f4520f3753e71ca23799a107431473daa3774b6cecac26847260c"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-hdpi/ic_launcher.png",
+      "bytes": 1657,
+      "sha256": "sha256-d0e341f18d52c64e70852025c15a02924d18ea425915e15a321318fe18a60cb2"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-hdpi/ic_launcher_round.png",
+      "bytes": 1754,
+      "sha256": "sha256-6f92ec7e01819b274e8adad94f4dffb5324bd4ce4ed38099cda648f8d70e4fd3"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-mdpi/ic_launcher.png",
+      "bytes": 1162,
+      "sha256": "sha256-207ffa2d355238ccaa9c09f78fd08a465663164f7ff6a2d776f5f4a22a686f52"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-mdpi/ic_launcher_round.png",
+      "bytes": 1219,
+      "sha256": "sha256-90d6e665d64fc85a46e07882f5c5150fbae351e86285df6f1ab346653bc9d25f"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-xhdpi/ic_launcher.png",
+      "bytes": 2203,
+      "sha256": "sha256-4b006fb44fca14e7c77c4eeb34816d54f584c57ee3e95da3277f3044c1705fe4"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-xhdpi/ic_launcher_round.png",
+      "bytes": 2504,
+      "sha256": "sha256-8e1f8f5b5a632005e173a393347ae97c8cc0f18a561b09b08b5f7db3b35cc852"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-xxhdpi/ic_launcher.png",
+      "bytes": 3322,
+      "sha256": "sha256-49f4c3182ea5814bd753c0cd86cb868c92678e4b33e18da237fd5f7ecc22a030"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-xxhdpi/ic_launcher_round.png",
+      "bytes": 4090,
+      "sha256": "sha256-b1c260006bd18580233b19cf1534d619cf8bda0f0b38c6ad15ac0520994ef589"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-xxxhdpi/ic_launcher.png",
+      "bytes": 4538,
+      "sha256": "sha256-47e5275bf7f2873f6d956f3163fd2df0c04de9b51e6c7db2304fe6bee43d4d7a"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/res/mipmap-xxxhdpi/ic_launcher_round.png",
+      "bytes": 5530,
+      "sha256": "sha256-09e48c6f6586d37b2de510aa48600e4316ede212bcc03cb3ae7a15d9fed1df22"
+    },
+    {
+      "path": "fixtures/sample-projects/android-toolchain/source.svg",
+      "bytes": 228,
+      "sha256": "sha256-7ae08dee4d7c3956e5023cc164d24e0d6e3e78607830ccbc1089d371075db935"
+    },
+    {
+      "path": "fixtures/sample-projects/ios-toolchain/IconToolchain.xcodeproj/project.pbxproj",
+      "bytes": 7182,
+      "sha256": "sha256-329cb64c8f7d1856afab02aff995809d8a6e11385a5d0ed4dc112dfa8420b4f3"
+    },
+    {
+      "path": "fixtures/sample-projects/ios-toolchain/IconToolchain.xcodeproj/xcshareddata/xcschemes/IconToolchain.xcscheme",
+      "bytes": 2833,
+      "sha256": "sha256-02dcf3a2fc2bb89bf3e8f7bc549026bf447769427e646cb24826c3ce92efbb09"
+    },
+    {
+      "path": "fixtures/sample-projects/ios-toolchain/IconToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-Any-1024.png",
+      "bytes": 19193,
+      "sha256": "sha256-890aea68dbf325a819b09518bfba2655b941072dbce229ac699b29d93002d17a"
+    },
+    {
+      "path": "fixtures/sample-projects/ios-toolchain/IconToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-Dark-1024.png",
+      "bytes": 17664,
+      "sha256": "sha256-fbb01ab6d2cbea95bafd23d6e86e1db3814e1ebf152beeb34d2a0db17f99b699"
+    },
+    {
+      "path": "fixtures/sample-projects/ios-toolchain/IconToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-Tinted-1024.png",
+      "bytes": 17904,
+      "sha256": "sha256-22963fd4e3f65e72091fe5ee880b365282bf7d49f647097a76f49857a0c44aa9"
+    },
+    {
+      "path": "fixtures/sample-projects/ios-toolchain/IconToolchain/Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "bytes": 735,
+      "sha256": "sha256-dfe2ac9960fba487a31a5ad07508d2f6c7a3386a90202004d68ee7867e88d777"
+    },
+    {
+      "path": "fixtures/sample-projects/ios-toolchain/IconToolchain/Assets.xcassets/Contents.json",
+      "bytes": 77,
+      "sha256": "sha256-916ed59cef14a9613001c1a518153a36b80de6d425768d0014cfea9f2779e947"
+    },
+    {
+      "path": "fixtures/sample-projects/ios-toolchain/IconToolchain/IconToolchainApp.swift",
+      "bytes": 144,
+      "sha256": "sha256-e08ad19df5ddb32a389d6143ba54a27255991182d2e0b11a5148a5d9e58d77e6"
+    },
+    {
+      "path": "fixtures/sample-projects/ios-toolchain/README.md",
+      "bytes": 869,
+      "sha256": "sha256-bfabc2314c94d14fee02d530e0acb7aac1c09a65802b03202c6e31e0ed6ba695"
+    },
+    {
+      "path": "fixtures/sample-projects/web-toolchain/README.md",
+      "bytes": 409,
+      "sha256": "sha256-93523c82ad33da4c6e78bd95365c702ca7efbb542ec0f434a3091a9eaf1dd7a8"
+    },
+    {
+      "path": "fixtures/sample-projects/web-toolchain/apple-touch-icon.png",
+      "bytes": 6260,
+      "sha256": "sha256-95c2e4fc81a9329281896cab92a5c13b1d750428ae2cbe07be51a7e61f232b8e"
+    },
+    {
+      "path": "fixtures/sample-projects/web-toolchain/favicon.ico",
+      "bytes": 5430,
+      "sha256": "sha256-b9069569b5ef452fc23ea3dbef445d945c7de365624baced19184293212bd641"
+    },
+    {
+      "path": "fixtures/sample-projects/web-toolchain/icon-192-maskable.png",
+      "bytes": 6735,
+      "sha256": "sha256-01f3551616d4454c131569ad2450895ae3a994532f2e97e4ccb885d2e2655727"
+    },
+    {
+      "path": "fixtures/sample-projects/web-toolchain/icon-192.png",
+      "bytes": 6735,
+      "sha256": "sha256-01f3551616d4454c131569ad2450895ae3a994532f2e97e4ccb885d2e2655727"
+    },
+    {
+      "path": "fixtures/sample-projects/web-toolchain/icon-512-maskable.png",
+      "bytes": 12619,
+      "sha256": "sha256-e31d1b7615b7d26f75d9163d3f1323a8075a1a0397c0c80c216e4851195c800a"
+    },
+    {
+      "path": "fixtures/sample-projects/web-toolchain/icon-512.png",
+      "bytes": 12619,
+      "sha256": "sha256-e31d1b7615b7d26f75d9163d3f1323a8075a1a0397c0c80c216e4851195c800a"
+    },
+    {
+      "path": "fixtures/sample-projects/web-toolchain/manifest-icons.fragment.json",
+      "bytes": 408,
+      "sha256": "sha256-dec7feb591bcea5dc420ff548dcdfacecca1d14982df30c20650f23007b19c24"
+    },
+    {
+      "path": "fixtures/sample-projects/web-toolchain/source.svg",
+      "bytes": 346,
+      "sha256": "sha256-919ff62180032335be702248e8d2e5af0e6a6ee307a096dfeacc8ab678d883c5"
+    },
+    {
+      "path": "fixtures/source-examples/NOTICE.md",
+      "bytes": 463,
+      "sha256": "sha256-f733b34f4af3e071185af92fb8f2376f7429aa7e3a6278151afe3cbefcbcd52e"
+    },
+    {
+      "path": "fixtures/source-examples/assets/brackets.svg",
+      "bytes": 230,
+      "sha256": "sha256-889dd4d4c36a3fc6e354c30f3aa42273b518a969f826f380e0acca6b616d9f6f"
+    },
+    {
+      "path": "fixtures/source-examples/assets/orbit.svg",
+      "bytes": 265,
+      "sha256": "sha256-9992fc658fbd226a4b01f92adb0b057a3f65d2db25a6bb3a0d3b1e0062eb71c4"
+    },
+    {
+      "path": "fixtures/source-examples/assets/spark.svg",
+      "bytes": 223,
+      "sha256": "sha256-f6da8c0eda187222ec9db42ca993d3f549cd91955a68921594c7b52d686d5cf4"
+    },
+    {
+      "path": "fixtures/source-examples/source-examples.v1.json",
+      "bytes": 2212,
+      "sha256": "sha256-678be4640cabfc2b0261e52d64432471febc8f4be632dac0cd8bbeb3be7c442a"
+    },
+    {
+      "path": "fixtures/source-text/NOTICE.md",
+      "bytes": 5336,
+      "sha256": "sha256-5b07dafaf64e73ff841104f8270e14ac5e972e711aaa4dc440d721923a1fa81d"
+    },
+    {
+      "path": "fixtures/source-text/coverage.v1.json",
+      "bytes": 449,
+      "sha256": "sha256-4203fef97c4a6dba5c18d96eb91ea8e857987a256de76614e7d3d948eba39858"
+    },
+    {
+      "path": "fixtures/source-text/font-registry.v1.json",
+      "bytes": 12370,
+      "sha256": "sha256-54edf8ab559f3aae76031d6baf196f84ae5091f1992283b4784b560ac2099ccb"
+    },
+    {
+      "path": "fixtures/source-text/fonts/abeezee-regular.ttf",
+      "bytes": 46016,
+      "sha256": "sha256-2901c8df256648cc2bb2e3afb381cb8d28e65ed3dbe11de20695ae4d5ffdeda9"
+    },
+    {
+      "path": "fixtures/source-text/fonts/anton-regular.ttf",
+      "bytes": 170812,
+      "sha256": "sha256-a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab"
+    },
+    {
+      "path": "fixtures/source-text/fonts/bungee-regular.ttf",
+      "bytes": 118996,
+      "sha256": "sha256-c4f5361ce120af3e6b9156d0bf379fa19cda2ea0cd18ac01fd99596c6bf66e3f"
+    },
+    {
+      "path": "fixtures/source-text/fonts/crimson-text-regular.ttf",
+      "bytes": 107200,
+      "sha256": "sha256-48e6c5d5ad1d01599d374ecb817e15890d1feb3b8a3a88e527d44c90389e1f06"
+    },
+    {
+      "path": "fixtures/source-text/fonts/dm-serif-display-regular.ttf",
+      "bytes": 76580,
+      "sha256": "sha256-8cc3643535edf039aa5d95440a8542735e9197e4f4b8d9303e980fefbf5ab616"
+    },
+    {
+      "path": "fixtures/source-text/fonts/pacifico-regular.ttf",
+      "bytes": 329380,
+      "sha256": "sha256-5b6c0d5334a7bf77dea52b975c5a0c408878c0f7115ed5b6fb151f634b7bf701"
+    },
+    {
+      "path": "fixtures/source-text/fonts/press-start-2p-regular.ttf",
+      "bytes": 118204,
+      "sha256": "sha256-034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d"
+    },
+    {
+      "path": "fixtures/source-text/fonts/righteous-regular.ttf",
+      "bytes": 43104,
+      "sha256": "sha256-2ffb3fe5c27d7e6571210b800448c4e234e651b46c6b4426c1bb567e5341348a"
+    },
+    {
+      "path": "fixtures/source-text/fonts/rubik-mono-one-regular.ttf",
+      "bytes": 141088,
+      "sha256": "sha256-b22624b6a36e543e942106edfccd198c50b57b65b924bfe02a6f0a5699429e6b"
+    },
+    {
+      "path": "fixtures/source-text/fonts/saira-stencil-one-regular.ttf",
+      "bytes": 109944,
+      "sha256": "sha256-781496fdaf8e04cf6741b31025f6b4ba84f66021b097a8e0d85cbea2180cf223"
+    },
+    {
+      "path": "fixtures/source-text/fonts/space-mono-regular.ttf",
+      "bytes": 99356,
+      "sha256": "sha256-95837e182baeeada83368f7748db28357f0a1b75c6b84ff7065b5edf933c8e18"
+    },
+    {
+      "path": "fixtures/source-text/fonts/unifrakturcook-bold.ttf",
+      "bytes": 42688,
+      "sha256": "sha256-ea002fa9c65f1a612af100e00d87ab65f16381f450020ec3d021f3dbf79a6dcd"
+    },
+    {
+      "path": "fixtures/source-text/licenses/abeezee-OFL.txt",
+      "bytes": 4516,
+      "sha256": "sha256-f0376d04eb58fb19e9f1690a99a1eb37380ad0246f7d503f2abd8e8a74ed12be"
+    },
+    {
+      "path": "fixtures/source-text/licenses/anton-OFL.txt",
+      "bytes": 4484,
+      "sha256": "sha256-ee67e6ee22790b7929f1a3769ca2801d565c64b5a9096942c1adf5596de9c9e4"
+    },
+    {
+      "path": "fixtures/source-text/licenses/bungee-OFL.txt",
+      "bytes": 4473,
+      "sha256": "sha256-d5787a50dde5be6c6daecab9ed459939b1bc37cff0d0e00257eaf1ec2cf4c16c"
+    },
+    {
+      "path": "fixtures/source-text/licenses/crimson-text-OFL.txt",
+      "bytes": 4393,
+      "sha256": "sha256-50fd67cddc097377a5c871e8452b778bc5aedfa3480a705cb27c5e3a078218df"
+    },
+    {
+      "path": "fixtures/source-text/licenses/dm-serif-display-OFL.txt",
+      "bytes": 4605,
+      "sha256": "sha256-a3e5cdd67d4571dd0a24fcc968de0efde7ae97ef752daf0906e4767619dd7231"
+    },
+    {
+      "path": "fixtures/source-text/licenses/pacifico-OFL.txt",
+      "bytes": 4389,
+      "sha256": "sha256-a47e5daeda73568969395c656823102678f2eefb0d7d7ecb47aac4cc17e42204"
+    },
+    {
+      "path": "fixtures/source-text/licenses/press-start-2p-OFL.txt",
+      "bytes": 4413,
+      "sha256": "sha256-705960c3281a5765ecc0b59bd4ed7ca59eed165748076bc2fc3e8fdbfeb944b0"
+    },
+    {
+      "path": "fixtures/source-text/licenses/righteous-OFL.txt",
+      "bytes": 4432,
+      "sha256": "sha256-1c5bc055869d5e9151ec7774082727db720ec4293c65be67f91a4bdcaeb02998"
+    },
+    {
+      "path": "fixtures/source-text/licenses/rubik-mono-one-OFL.txt",
+      "bytes": 4462,
+      "sha256": "sha256-43d530580461a574f6dfed9e15af6a74e95f7c04d9bfa1174a63ff036e8eee07"
+    },
+    {
+      "path": "fixtures/source-text/licenses/saira-stencil-one-OFL.txt",
+      "bytes": 4405,
+      "sha256": "sha256-fc7c16a0d286a351a7de245a0bd661275e9d393de8955c7fa37ef3c8b85b7e3e"
+    },
+    {
+      "path": "fixtures/source-text/licenses/space-mono-OFL.txt",
+      "bytes": 4392,
+      "sha256": "sha256-8e4ee42b2553e1e01504e61cb0d46d148cd8c9e5eacaa3622a7df2d4f2955b9f"
+    },
+    {
+      "path": "fixtures/source-text/licenses/unifrakturcook-OFL.txt",
+      "bytes": 4413,
+      "sha256": "sha256-99d2f30e282d6174af8ff68597f58bb53c0dcb2b104a4c1b8d19da49021d00d3"
+    },
+    {
+      "path": "fixtures/source-text/renderer.v1.json",
+      "bytes": 556,
+      "sha256": "sha256-548e3d697ad11c5c38856418571d6780dd2566e63757e75bb88c889a2e78f60c"
+    },
+    {
+      "path": "index.html",
+      "bytes": 595,
+      "sha256": "sha256-d384dfd1a7206fb83566adfb1b82f643542bba7c148a1a16dcded2e863deeb65"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 318607,
+      "sha256": "sha256-8c3c52025abb592e3082d692acceb24778f13a528bbb8a276f2d58fd1c2daa76"
+    },
+    {
+      "path": "package.json",
+      "bytes": 5214,
+      "sha256": "sha256-40f211de9af449b2f18562790814bac796cca836ac8a1696988eb79048e22c2a"
+    },
+    {
+      "path": "playwright.config.ts",
+      "bytes": 781,
+      "sha256": "sha256-f7ec304efc932e59b97ea1d207c5fe77a43f4da9b2b40db34d824c802e286a86"
+    },
+    {
+      "path": "playwright.deployment.config.ts",
+      "bytes": 997,
+      "sha256": "sha256-6bdd3f94c2dfeddfee1ab779656eca63c977cbecaffee7147c464883cb58b854"
+    },
+    {
+      "path": "playwright.golden.config.ts",
+      "bytes": 746,
+      "sha256": "sha256-6cab9e0da3ccdcf35632a301634a6fec88998a59c3ec7357b2a3a2a362f7b4f3"
+    },
+    {
+      "path": "playwright.performance.config.ts",
+      "bytes": 583,
+      "sha256": "sha256-51df6d5f0bd70129e3ce1807880d9f025e77e57f2f54c6ff4f3707631436566d"
+    },
+    {
+      "path": "playwright.real-browser.config.ts",
+      "bytes": 1048,
+      "sha256": "sha256-51b31cd238dbd4cf1e888db9a86676d07bd5c535e18075b94f9dd74f35e01a43"
+    },
+    {
+      "path": "public/_headers",
+      "bytes": 993,
+      "sha256": "sha256-65d995070d21a4f0c15abe8434218f68da97fa54bf0c41d860bfd883ea87e7b1"
+    },
+    {
+      "path": "public/integration.html",
+      "bytes": 5506,
+      "sha256": "sha256-3c09dcc2c73da85d4cf6613b0abb2ae9fa2c80b852933e48e3ba6142b15c5068"
+    },
+    {
+      "path": "public/notices.html",
+      "bytes": 4884,
+      "sha256": "sha256-bc866ecffabb4129b836cddfbc7a7310d7031a9a269d5f1e03a502a047ba8591"
+    },
+    {
+      "path": "public/privacy.html",
+      "bytes": 4384,
+      "sha256": "sha256-ed587fca3123ce5c67deb0cff95a5e348a48d3fab0262a7ec8ef919587245bf2"
+    },
+    {
+      "path": "public/public-info.css",
+      "bytes": 6257,
+      "sha256": "sha256-6a722d46bfb4830ffde59b5836b354a59083fb5f2dfa1b91e8800014f6281577"
+    },
+    {
+      "path": "public/sources.html",
+      "bytes": 6664,
+      "sha256": "sha256-5a6a317faa9ff6fdac70102a4318c29065d0ebfe8b327baa69666c904c6ab441"
+    },
+    {
+      "path": "public/update.json",
+      "bytes": 49,
+      "sha256": "sha256-9f8af057ff66d25fc623d4e04b4231a3cfa6346db79a6bff08b8a24275a6aa5c"
+    },
+    {
+      "path": "scripts/generate-public-notices.mjs",
+      "bytes": 3753,
+      "sha256": "sha256-73a4417a5a5b8ceb3396ec3fdb517d4947794c1f4b7ddbaf342f8ff3fadf3385"
+    },
+    {
+      "path": "scripts/print-fixture-hashes.mjs",
+      "bytes": 2913,
+      "sha256": "sha256-12162a30fb8fb7b943add32490efe1b9038f2f67690512c416db61d9f833d464"
+    },
+    {
+      "path": "scripts/real-browser-report.mjs",
+      "bytes": 1283,
+      "sha256": "sha256-786bd71d359aab9a3e003d68db329be530f3ac729bbc7c53ed0a0884df323d9d"
+    },
+    {
+      "path": "scripts/record-browser-release-evidence.mjs",
+      "bytes": 15169,
+      "sha256": "sha256-373dc42b1bab88fbab4459f17124d22e22780f9c0c56bdd7eb868ad2f092f892"
+    },
+    {
+      "path": "scripts/record-native-release-evidence.mjs",
+      "bytes": 31758,
+      "sha256": "sha256-e4f139d10a1eee3471b12c91089c1aff991abbef8bf2e5f7d559bc9f97c1071a"
+    },
+    {
+      "path": "scripts/release-candidate.mjs",
+      "bytes": 13056,
+      "sha256": "sha256-f0227f24967a5d0b25806e8b04bbf3785fe5eaef14fcfb4880f2a26b043b7fbe"
+    },
+    {
+      "path": "scripts/run-automated-release-evidence.mjs",
+      "bytes": 21991,
+      "sha256": "sha256-038b197fa937084f2c8967c0fd0ed683df9fb63a6656b12b886932a79e102ef4"
+    },
+    {
+      "path": "scripts/run-real-browser.mjs",
+      "bytes": 5391,
+      "sha256": "sha256-08f87a71ab473d23347dacc59b9372b9482b7486f9163cabe24538edc544ac09"
+    },
+    {
+      "path": "scripts/run-w3c-browser.mjs",
+      "bytes": 21674,
+      "sha256": "sha256-0845880014628f001467646d49b82113793ef659bbbc395f61ac09c9fc2b969e"
+    },
+    {
+      "path": "scripts/verify-build-budget.mjs",
+      "bytes": 2144,
+      "sha256": "sha256-3fdf14739f9bcc914422505d8a2e6c4ba5716c71f45c67ce88aa4eb372c71660"
+    },
+    {
+      "path": "scripts/verify-deployed-release.mjs",
+      "bytes": 12065,
+      "sha256": "sha256-350c318541961b5df914386351f9b485aea3c0b334201d13025651a95d76aea7"
+    },
+    {
+      "path": "scripts/verify-mvp-evidence.mjs",
+      "bytes": 14614,
+      "sha256": "sha256-bc8615f879129f2d0e93a8d272d2df1d37468672451f787d08a0e75e8cd552c4"
+    },
+    {
+      "path": "scripts/verify-public-release.mjs",
+      "bytes": 10011,
+      "sha256": "sha256-cc6f3e6a15064af84bb2aa5e10558a1bab1e4787e3ee86f5075444b50837e8b3"
+    },
+    {
+      "path": "src/App.module.css",
+      "bytes": 38205,
+      "sha256": "sha256-d5dc1a618eaf9d151110ee461b7a050ecfa6ed36a769063f2f50a06e210950e2"
+    },
+    {
+      "path": "src/App.test.tsx",
+      "bytes": 83438,
+      "sha256": "sha256-dce79be988f4b6aaa0cba0268694fa5a0af08e611b56f5922ed93f532adcb29f"
+    },
+    {
+      "path": "src/App.tsx",
+      "bytes": 145749,
+      "sha256": "sha256-af7e92d5eb016e9969bbc6d497bf044499184c74875f79cba2fe89f9d76c8e74"
+    },
+    {
+      "path": "src/core/IconError.ts",
+      "bytes": 312,
+      "sha256": "sha256-c8f56fd104732b71cbf9d1d96a465f3846b506911ec04023ce7c6cb48570a48e"
+    },
+    {
+      "path": "src/core/canonical-json.ts",
+      "bytes": 911,
+      "sha256": "sha256-98444fd858def2c2c05a9f3e827f4815f3a906f0dbd5b8b7a1d5df53cb2cc724"
+    },
+    {
+      "path": "src/core/freeze.ts",
+      "bytes": 284,
+      "sha256": "sha256-9d06b999ced66ea101b6280d110eb361811e0cb21ec156293915d2507d9a835c"
+    },
+    {
+      "path": "src/diagnostics/confirmation.test.ts",
+      "bytes": 4016,
+      "sha256": "sha256-73e1384fc7f31f28b7d168a2681b94a35a9f908ea934aeb635b6dc6d59ac42f0"
+    },
+    {
+      "path": "src/diagnostics/confirmation.ts",
+      "bytes": 6340,
+      "sha256": "sha256-4bb4a17a8e8d4644410635330fd99fb47c2f822a1f4ce8ef3f74539226b2d0e1"
+    },
+    {
+      "path": "src/diagnostics/issues.test.ts",
+      "bytes": 14270,
+      "sha256": "sha256-a2ecb4d69262302a4eae1bc4f2cc04ced8021b4687853e8811b6489e62abb461"
+    },
+    {
+      "path": "src/diagnostics/issues.ts",
+      "bytes": 17099,
+      "sha256": "sha256-f861bca0c29531f02e39aef725832c8acd6af2bf774806d64f905bb86adf08c7"
+    },
+    {
+      "path": "src/diagnostics/report.test.ts",
+      "bytes": 5705,
+      "sha256": "sha256-8c97c0f76ec12064b5a960b632e36ce563695c6ac4ac1b8df504ec96643f386c"
+    },
+    {
+      "path": "src/diagnostics/report.ts",
+      "bytes": 6789,
+      "sha256": "sha256-e6e1a7f143bfbab2932dad24afb960c3c2b081017a939c8e6fd8d93fd3f70c55"
+    },
+    {
+      "path": "src/diagnostics/validate-artifacts.test.ts",
+      "bytes": 17627,
+      "sha256": "sha256-87009d3c770f33eb5264f7f6146e73c5a14388063617ff3c12294e498f8fb7b5"
+    },
+    {
+      "path": "src/diagnostics/validate-artifacts.ts",
+      "bytes": 23080,
+      "sha256": "sha256-6151ac0e909ea9241788aae7fecdebdb053a1e2e7b7c8be5037679a226378f4c"
+    },
+    {
+      "path": "src/export/artifact.ts",
+      "bytes": 2855,
+      "sha256": "sha256-713e1810b5f6fe870e86f4f206fe72aa34f04150f8c7e96c11ae51002f499c6f"
+    },
+    {
+      "path": "src/export/bytes.ts",
+      "bytes": 815,
+      "sha256": "sha256-428f59259ae2faa966264bb40d27254ef366beff9eef7273c48cad328fd72aa2"
+    },
+    {
+      "path": "src/export/crc32.ts",
+      "bytes": 427,
+      "sha256": "sha256-10a24bde0b1ddaf9547155874d64212fc5547c596f10f4f539998321bd223f91"
+    },
+    {
+      "path": "src/export/export-project.test.ts",
+      "bytes": 15997,
+      "sha256": "sha256-23045d74ebc161aff1f70a8ed44cace307499eb51e0aeef1ae8d0b789ac0a291"
+    },
+    {
+      "path": "src/export/export-project.ts",
+      "bytes": 12088,
+      "sha256": "sha256-947cf1136ecfd89a8676fe7163217f653e0bb92b7a76739fca9d22c1d37dd3fb"
+    },
+    {
+      "path": "src/export/ico.ts",
+      "bytes": 2767,
+      "sha256": "sha256-33199580260fe8d7922521355d4d1ec9ab305e1f859cd430ccca3c33bac6217d"
+    },
+    {
+      "path": "src/export/ios-appicon-preflight.test.ts",
+      "bytes": 10586,
+      "sha256": "sha256-d5c0e00b98fb9107791a8b16984d3e20d8a8193ed66913196e0f68fe3e4b79b1"
+    },
+    {
+      "path": "src/export/materialize-product-export.test.ts",
+      "bytes": 16729,
+      "sha256": "sha256-3510da7f17c92f901717ee3459abe6155474343b74a865e650566610ed74d578"
+    },
+    {
+      "path": "src/export/png.test.ts",
+      "bytes": 1364,
+      "sha256": "sha256-9e0a428a5155334b18ae25ec2df02024014df6bc7d88e3a2f2239c433849e73e"
+    },
+    {
+      "path": "src/export/png.ts",
+      "bytes": 6259,
+      "sha256": "sha256-6d76a6ef45343bd3ac16fcb4524d08208e696094bab3d9f0a066e68b39e039dc"
+    },
+    {
+      "path": "src/export/zip.test.ts",
+      "bytes": 790,
+      "sha256": "sha256-20403d45466a1b88ab803d8f21a0a855a691d5f33d90890ffda89a64162f1090"
+    },
+    {
+      "path": "src/export/zip.ts",
+      "bytes": 3140,
+      "sha256": "sha256-f04083fa8044cdf34c7f870f4ea5103e37c86c9d3363e543e677073bf3eaf8d7"
+    },
+    {
+      "path": "src/history/project-history.test.ts",
+      "bytes": 6236,
+      "sha256": "sha256-ae5018859ad9f2b5213ae535712ceaef5fe9c84446f103fc7024dd73d4bac1d4"
+    },
+    {
+      "path": "src/history/project-history.ts",
+      "bytes": 3161,
+      "sha256": "sha256-ebcdc7ddbc8a3697bcd142928eda8257ecd7c001644aa66a9642e00353beb0f5"
+    },
+    {
+      "path": "src/import/alpha-bounds.test.ts",
+      "bytes": 820,
+      "sha256": "sha256-b0c7896b053487888cecf546e49f8f4d515aa5eca6b8904f060936bac6f07ba2"
+    },
+    {
+      "path": "src/import/alpha-bounds.ts",
+      "bytes": 829,
+      "sha256": "sha256-7d1a77c2e17babec98d767e215003321910942b6f7d3f90fd7271cd10024b425"
+    },
+    {
+      "path": "src/import/path-geometry.test.ts",
+      "bytes": 4896,
+      "sha256": "sha256-3b4cce18c82c03404c21fb3fef5e55945d518743b439f6a1d6d160649104a5ef"
+    },
+    {
+      "path": "src/import/path-geometry.ts",
+      "bytes": 9035,
+      "sha256": "sha256-86b03312f6377cf24e27cfceca14b0545ff8840f8dc2b5daeeff8518a3d7c089"
+    },
+    {
+      "path": "src/import/pathkit-engine.test.ts",
+      "bytes": 817,
+      "sha256": "sha256-0aa34daa1a2bf085898f9f7767f138e2db1759456fc95b907c77ec1ebf0eaf99"
+    },
+    {
+      "path": "src/import/pathkit-engine.ts",
+      "bytes": 1245,
+      "sha256": "sha256-0df6e51378997600c248dd0d19224f4427578520683e26cb111fb51ff56661e8"
+    },
+    {
+      "path": "src/import/pathkit-wasm.d.ts",
+      "bytes": 1373,
+      "sha256": "sha256-55d72a18d0fdc44eb8110fec303cd2e789800daf73ad842d47516eef38197509"
+    },
+    {
+      "path": "src/import/raster.test.ts",
+      "bytes": 4736,
+      "sha256": "sha256-8674ea05bdb2050a3972dd9bdc318ef437d6ca7b9c6f2f51458388005cef1c36"
+    },
+    {
+      "path": "src/import/raster.ts",
+      "bytes": 10701,
+      "sha256": "sha256-534c5877539a1d018f0c215a9f6c7763e7f942e38896583ff4503cf0d51e2557"
+    },
+    {
+      "path": "src/import/safe-svg-scene.test.ts",
+      "bytes": 17056,
+      "sha256": "sha256-86773dc3b82aab8aea9f8e1670bdc8b7d90b6e6f3e7a4b8a33f37c8001bda172"
+    },
+    {
+      "path": "src/import/safe-svg-scene.ts",
+      "bytes": 28407,
+      "sha256": "sha256-9894726b6ad3151620d44067501a3675d3b786c1e0ad530abac74e59039d68b3"
+    },
+    {
+      "path": "src/import/safe-svg.test.ts",
+      "bytes": 9706,
+      "sha256": "sha256-4e7713239b6ce0fe774449e1d5c881c1d1d3f437d1b4c159441b3ad382d95260"
+    },
+    {
+      "path": "src/import/safe-svg.ts",
+      "bytes": 23925,
+      "sha256": "sha256-67da4c7b1f8eb380ab5f55a4ecbd33c34bde436b77386e6dbfd5a6612134724f"
+    },
+    {
+      "path": "src/import/svg.test.ts",
+      "bytes": 7029,
+      "sha256": "sha256-7179e026360eca6c68f05f9e43fc6b790e0b7d0bd071d1d5600d61fb519b7716"
+    },
+    {
+      "path": "src/import/svg.ts",
+      "bytes": 12362,
+      "sha256": "sha256-4cb5f332def40869fd57661cece9c48876faccc5c74c5b05d1bc8633f78c5fa8"
+    },
+    {
+      "path": "src/main.tsx",
+      "bytes": 459,
+      "sha256": "sha256-330bcb6d52f721898e1f075ab46d31b95962a5ae0d39b338335a51338f18601c"
+    },
+    {
+      "path": "src/model/path-paint.ts",
+      "bytes": 124,
+      "sha256": "sha256-9de666b2eb972f4af59c95121578af5fc230c53cc9fce632eca0dd1897e1b476"
+    },
+    {
+      "path": "src/model/project.test.ts",
+      "bytes": 12656,
+      "sha256": "sha256-3606e4587c43fa1639119d9d5f9e284afe123ca2808c09028bd3b108894b0ad4"
+    },
+    {
+      "path": "src/model/project.ts",
+      "bytes": 8924,
+      "sha256": "sha256-71146782c20fca991bc38c6da1eb9a6cc7ee9f8919d17d19b7b49f489c0f2e97"
+    },
+    {
+      "path": "src/model/svg-viewport.ts",
+      "bytes": 763,
+      "sha256": "sha256-a02929dcf1fce2eeda81281d10dd6a1b0381fe2a982b21dd11382b0c73e5a69c"
+    },
+    {
+      "path": "src/model/target-recipe.test.ts",
+      "bytes": 8114,
+      "sha256": "sha256-ce050ebd954da94ec214aaf73e4a5d98b4bf089c57ec46947cd53660b48ff476"
+    },
+    {
+      "path": "src/model/target-recipe.ts",
+      "bytes": 3147,
+      "sha256": "sha256-38fb63266d41cd71659cdfd5f3c8e96494f9ed925ddaffc78c3b04c07972e1e9"
+    },
+    {
+      "path": "src/model/types.ts",
+      "bytes": 5477,
+      "sha256": "sha256-21c007f7a4a6d02096f97c736bc789cb73453df47a7a2c67e5f3f874deac522e"
+    },
+    {
+      "path": "src/performance/metrics.ts",
+      "bytes": 460,
+      "sha256": "sha256-5873b978986075a7b0f70e9111fdad6e8d5cd25efd3e6d9cf1dd25bdea831c1f"
+    },
+    {
+      "path": "src/platforms/android/adapter.test.ts",
+      "bytes": 9671,
+      "sha256": "sha256-4d7333e9afd991f23b40ca9b2ef509f43ed48f87b1fc170e378021314c763cef"
+    },
+    {
+      "path": "src/platforms/android/adapter.ts",
+      "bytes": 6110,
+      "sha256": "sha256-cec04d0689685f060d397ef1a8cfd78de59e5008e099b97f66b8f5a9ad281244"
+    },
+    {
+      "path": "src/platforms/android/eligibility.ts",
+      "bytes": 1385,
+      "sha256": "sha256-11479334285197ee634ed527267fc6a5b6c6bcacf523c3d4256c3db13209ff53"
+    },
+    {
+      "path": "src/platforms/android/integration-readme.ts",
+      "bytes": 2020,
+      "sha256": "sha256-cb1c23041f223866616458af49e249f91b43fde9530911cf750576721e967de9"
+    },
+    {
+      "path": "src/platforms/android/legacy-shape.test.ts",
+      "bytes": 711,
+      "sha256": "sha256-56d997b4cf95ef448554a57adee15a94425e84720b40cb40288dc6803aefca24"
+    },
+    {
+      "path": "src/platforms/android/legacy-shape.ts",
+      "bytes": 844,
+      "sha256": "sha256-869e377ae5fe586c71e93b67f80675e91853ba2d4652d572fe6b8d62afae20de"
+    },
+    {
+      "path": "src/platforms/android/vector-drawable.test.ts",
+      "bytes": 7767,
+      "sha256": "sha256-2733a358904a33172f0f69ea9736726a2dad2aa45507ee380f3b7876b6ad99ce"
+    },
+    {
+      "path": "src/platforms/android/vector-drawable.ts",
+      "bytes": 5179,
+      "sha256": "sha256-d223cd732b1f14541d3a8b1817cef24ed2fde22a72a9723ee1f19f40801cf4e2"
+    },
+    {
+      "path": "src/platforms/delivery-plan.test.ts",
+      "bytes": 9380,
+      "sha256": "sha256-b1c23c4197fa7eb566d6048cca080b2ed31efd26f7332eb4f1a6b585ff0aca07"
+    },
+    {
+      "path": "src/platforms/delivery-plan.ts",
+      "bytes": 11214,
+      "sha256": "sha256-f1c348be10dfef336787afacee4c9630456cae9b517251be6a0b292f3cde6db7"
+    },
+    {
+      "path": "src/platforms/delivery-profile.test.ts",
+      "bytes": 418,
+      "sha256": "sha256-621099da1d1be03dfa57c4aa56faf7830a894bd98267c6cba03cd27faad61b22"
+    },
+    {
+      "path": "src/platforms/delivery-profile.ts",
+      "bytes": 348,
+      "sha256": "sha256-90501bcf219c42f53d20f7b90819b5fdb4e09c0a547e15ccf846160c218b3b59"
+    },
+    {
+      "path": "src/platforms/fixtures/catalog.test.ts",
+      "bytes": 9454,
+      "sha256": "sha256-1de21b87aa33632910c76628c7884bda9fb98c99a6dd3d2892ade165e6e1af51"
+    },
+    {
+      "path": "src/platforms/fixtures/catalog.ts",
+      "bytes": 8739,
+      "sha256": "sha256-9bc25d1fd3891a84af36aa72102747639808b4e066efb555f3aacb5f4b903d98"
+    },
+    {
+      "path": "src/platforms/fixtures/index.ts",
+      "bytes": 191,
+      "sha256": "sha256-3311f34d0cb5b98a51c5dc23dc540b24039b8b61a93bc1465cd7ca93e92f8595"
+    },
+    {
+      "path": "src/platforms/fixtures/schema.ts",
+      "bytes": 15055,
+      "sha256": "sha256-f45e7d1f6962922913bfb72136899e957af007b7fe26b5391be98a933957afc4"
+    },
+    {
+      "path": "src/platforms/integration-readme.test.ts",
+      "bytes": 854,
+      "sha256": "sha256-eff67fb93af9943aec6c080cf24549c9a4038b0703b6d84b91e4c1885430bffb"
+    },
+    {
+      "path": "src/platforms/ios/adapter.test.ts",
+      "bytes": 5527,
+      "sha256": "sha256-a47a9b0321e5e3dc5511d1661a29a028e6cb8dc9ef6723134c8d831459405ba0"
+    },
+    {
+      "path": "src/platforms/ios/adapter.ts",
+      "bytes": 1748,
+      "sha256": "sha256-152a2b3566f21ff40d5fc17cdf598abacab72b7f69203af670de25ca5189c7ee"
+    },
+    {
+      "path": "src/platforms/ios/appearance.test.ts",
+      "bytes": 4356,
+      "sha256": "sha256-2ab7b872d2a14c9fb79446d3f3a77ef759a3c773d4881611f76d77c906b0f441"
+    },
+    {
+      "path": "src/platforms/ios/appearance.ts",
+      "bytes": 1954,
+      "sha256": "sha256-fe5acb2ec12b909bbd088da8528651cdb01234887d60d705dd17400494535089"
+    },
+    {
+      "path": "src/platforms/ios/contents.test.ts",
+      "bytes": 1756,
+      "sha256": "sha256-fdc592d6346e09108d8031572b166e825b2370bca1cdaaeaaabf7996df20c7de"
+    },
+    {
+      "path": "src/platforms/ios/contents.ts",
+      "bytes": 2439,
+      "sha256": "sha256-3667ac4aa5e12086a785427a0f1fc8a03f41bf903e96669bfa53e9546159c527"
+    },
+    {
+      "path": "src/platforms/ios/integration-readme.ts",
+      "bytes": 506,
+      "sha256": "sha256-459c91d23b32302ed092b7bb302215f4ddb04486718993b82d86be464c9b0ce2"
+    },
+    {
+      "path": "src/platforms/target-overrides.test.ts",
+      "bytes": 12280,
+      "sha256": "sha256-02a99cc842f71be5b82ac4cb6d114f4933e979ff2f0f1b6bcbe82325cac02512"
+    },
+    {
+      "path": "src/platforms/web/adapter.ts",
+      "bytes": 2253,
+      "sha256": "sha256-715305add6a333bdcf18de2d51e674dca95353f2fb1360de7b92f0db4f4a8a62"
+    },
+    {
+      "path": "src/platforms/web/integration-readme.ts",
+      "bytes": 333,
+      "sha256": "sha256-4820344128dc06db7cff10ff89df4afe3e185ef283536f6738acef900847552a"
+    },
+    {
+      "path": "src/project-file/icon-project.test.ts",
+      "bytes": 34726,
+      "sha256": "sha256-c745505cf60a5be39ac9d485087ae0aefbcf8f049c58f22bcc6402b39c32bd1b"
+    },
+    {
+      "path": "src/project-file/icon-project.ts",
+      "bytes": 36669,
+      "sha256": "sha256-d7d8d28c0f43cd240e5f90ce8320b4e494ac815b7c032c266fb016eeb1c44598"
+    },
+    {
+      "path": "src/project-file/schema.ts",
+      "bytes": 19562,
+      "sha256": "sha256-3bcc22c394083907a63cb56a36e06124072f3935824ecb7afb89961228f2c13e"
+    },
+    {
+      "path": "src/pwa/font-cache.test.ts",
+      "bytes": 1045,
+      "sha256": "sha256-8e89bcb5a28b1eb9042dd74c70002aca7d43573f7787ae2f318ce8d429f10882"
+    },
+    {
+      "path": "src/pwa/font-cache.ts",
+      "bytes": 1191,
+      "sha256": "sha256-0af34e735d0e82be15edd6f425f4b4fb261e5de609cd76eadc1c9746305492dc"
+    },
+    {
+      "path": "src/pwa/index.ts",
+      "bytes": 214,
+      "sha256": "sha256-8063686e460218380aedc1a977bc899f3d90ddb3c557d1de6e8c4c5d8328b24b"
+    },
+    {
+      "path": "src/pwa/provider.tsx",
+      "bytes": 9056,
+      "sha256": "sha256-e8e98d09d4e35f39a9b1391a549618b0fd3142bf3de24583cf552aaf01136c78"
+    },
+    {
+      "path": "src/pwa/runtime-context.ts",
+      "bytes": 909,
+      "sha256": "sha256-27d696be44a5def3e7bce133c90b4bfa4e8ea973fb7efd49d2b00588e7132e83"
+    },
+    {
+      "path": "src/pwa/runtime.test.tsx",
+      "bytes": 10888,
+      "sha256": "sha256-30cbc9d4c1ffc3c1050c67c8961921bd2d0217a19c8ca508bb1f7936d4332431"
+    },
+    {
+      "path": "src/pwa/runtime.ts",
+      "bytes": 224,
+      "sha256": "sha256-0e9000b82528c2373dbcdaa05d068f30bbfb92e0698638e46bb10c61b8171a45"
+    },
+    {
+      "path": "src/pwa/update-policy.test.ts",
+      "bytes": 13091,
+      "sha256": "sha256-08287f3743907ddd5e0320bc92e305fc034155e94be47ce78bf3ccdca53fe872"
+    },
+    {
+      "path": "src/pwa/update-policy.ts",
+      "bytes": 7393,
+      "sha256": "sha256-e8ab8d95b60a964829deb0d0022c14fb12a8c41d757562308c1729d744410e88"
+    },
+    {
+      "path": "src/recovery/recovery.test.ts",
+      "bytes": 18517,
+      "sha256": "sha256-5a80ae900c59bba06b91176828dd4a2c1ee44dcb08af2111c355883e46a8be17"
+    },
+    {
+      "path": "src/recovery/recovery.ts",
+      "bytes": 11734,
+      "sha256": "sha256-c6ccc29f02f0a8937e390aafac6637a1ac8b91a06063a223276918c567650be8"
+    },
+    {
+      "path": "src/render/clip.test.ts",
+      "bytes": 3158,
+      "sha256": "sha256-e8baefb2f4c4af6e08f9750e95363f125c7f64011edd9f742188a6597bbaf366"
+    },
+    {
+      "path": "src/render/effects.test.ts",
+      "bytes": 1492,
+      "sha256": "sha256-44cca9f942e53ca7869e074017bd2c5f193e6822c98aae32644da0ed57326310"
+    },
+    {
+      "path": "src/render/effects.ts",
+      "bytes": 4051,
+      "sha256": "sha256-d442d3af11dc57d498f710cb9125ee0a92eeae08d64cc2effbfc512de117307d"
+    },
+    {
+      "path": "src/render/foreground-effects.test.ts",
+      "bytes": 3226,
+      "sha256": "sha256-df4dbe10249d49e2f19b6221a17237769beaf547042895e0fc02ac2e432ec442"
+    },
+    {
+      "path": "src/render/foreground-effects.ts",
+      "bytes": 6479,
+      "sha256": "sha256-d603255a8963fe7fc6292be0e87c89ce919097bb089c495327a44d62a88e51d2"
+    },
+    {
+      "path": "src/render/plan.test.ts",
+      "bytes": 15231,
+      "sha256": "sha256-a640001821b6f927513f120e42b96696160a0450a039ae3d0fd087b991978c00"
+    },
+    {
+      "path": "src/render/plan.ts",
+      "bytes": 9794,
+      "sha256": "sha256-6e23d1c73e83ce98424509a0ebe30fcbb8ef3e08192caad26256c4287f5fc6bb"
+    },
+    {
+      "path": "src/render/raster.ts",
+      "bytes": 12098,
+      "sha256": "sha256-16fcf295ee7c97c3878e23721484cbb30090698545ba2265d5bf5fe1541d27da"
+    },
+    {
+      "path": "src/source-examples/catalog.test.ts",
+      "bytes": 5227,
+      "sha256": "sha256-b9633d9b0a99c22bf21e602a77b60c0140e313487ec943e4315d53b5fa1f2b92"
+    },
+    {
+      "path": "src/source-examples/catalog.ts",
+      "bytes": 8742,
+      "sha256": "sha256-ad3b853ed0e39830942fb3286a7744b9a1f71ad78de863e718044b9f08eb7737"
+    },
+    {
+      "path": "src/source-text/catalog.test.ts",
+      "bytes": 7706,
+      "sha256": "sha256-bc07efeffeb1d9e6c0e1385d72fed452500bed9b37af4a2276a90d67f1d3f624"
+    },
+    {
+      "path": "src/source-text/catalog.ts",
+      "bytes": 17903,
+      "sha256": "sha256-e949ac6e3a8eebc019ceaeac316c752a5177b89420aef9fcb1f860a541fe41cd"
+    },
+    {
+      "path": "src/source-text/compiler.test.ts",
+      "bytes": 7469,
+      "sha256": "sha256-3fc6a6ac28ec2c15ff6654e7c339961d55fad0372697182ec77fa5a38b894e42"
+    },
+    {
+      "path": "src/source-text/compiler.ts",
+      "bytes": 9339,
+      "sha256": "sha256-21f8d3da98ba8a4b397e6243dd5b00d5b375e22abc0e75d4e0909082798e4b5d"
+    },
+    {
+      "path": "src/source-text/coverage.test.ts",
+      "bytes": 856,
+      "sha256": "sha256-1d03de7f8fac92969d90943ee691255eb3307b8fbbc4943deac6943321cb284a"
+    },
+    {
+      "path": "src/source-text/coverage.ts",
+      "bytes": 1997,
+      "sha256": "sha256-ba681abdc3d0a594b98a941ed00d768eefa9c6800f6ae93057e8e1b74a52bbbe"
+    },
+    {
+      "path": "src/source-text/index.ts",
+      "bytes": 377,
+      "sha256": "sha256-962bb64355dfc15deb30fb41f326e13f358589f8af593a95abdd14f5756ba21d"
+    },
+    {
+      "path": "src/source-text/opentype.d.ts",
+      "bytes": 1197,
+      "sha256": "sha256-1173446af5c8a562fe4a21f693b6b3cb1917c202d33795fe7334be8fe4c8fa41"
+    },
+    {
+      "path": "src/styles/global.css",
+      "bytes": 598,
+      "sha256": "sha256-dfc5d568a7d7b07f0c87b8bd8921d99e5edee8bdd6890a1d66219cfdf7ed541b"
+    },
+    {
+      "path": "src/styles/tokens.css",
+      "bytes": 3489,
+      "sha256": "sha256-d505255c6c3fd771f19bb8329417ef8cc0a05a05a3fe375cd2473031e028f1dc"
+    },
+    {
+      "path": "src/test/setup.ts",
+      "bytes": 437,
+      "sha256": "sha256-8dc5989b777c3171b07e00602db55fc103db68568bd43be0bc06521cb7d5cc10"
+    },
+    {
+      "path": "src/version.ts",
+      "bytes": 43,
+      "sha256": "sha256-d48333ba420544e3bfc76674c4d558980fe34a4ef7c431bb20d7fb508da342c3"
+    },
+    {
+      "path": "src/vite-env.d.ts",
+      "bytes": 125,
+      "sha256": "sha256-2ac7eb950477c961a58dd0fa73d2aedd4c20b195d729233a4691f04091d0ba2f"
+    },
+    {
+      "path": "tasks/lessons.md",
+      "bytes": 37939,
+      "sha256": "sha256-cd4015aa3eb56d286d6a8fe890002cf4ce95fcc32c7942816b425dbfb2d694bf"
+    },
+    {
+      "path": "tasks/slice5b-acceptance-matrix.md",
+      "bytes": 4499,
+      "sha256": "sha256-f279ae15690ba84efd651569d681fb69a38109af0f20f0cd6b907c2afc96cf82"
+    },
+    {
+      "path": "tasks/slice5h-deployment-protocol.md",
+      "bytes": 1877,
+      "sha256": "sha256-b68be595982da193836c2707a7c7164f16c521baf9e053655075d77a43b167ce"
+    },
+    {
+      "path": "tasks/slice5h-manual-evidence-protocol.md",
+      "bytes": 6627,
+      "sha256": "sha256-4ae5e7d88fd18e5691d69269d88f10c9bc333516862c49786ed8963312058b97"
+    },
+    {
+      "path": "tasks/todo.md",
+      "bytes": 118343,
+      "sha256": "sha256-ec185215f7fd2d57c16d58d05f341505b3200fd8066736f7bd29673afb450ca2"
+    },
+    {
+      "path": "tests/deployment/deployed-browser.spec.ts",
+      "bytes": 6899,
+      "sha256": "sha256-42e8808f0c3be2d61a2149136ea8b87ede6b0d6835a819a10dd4f5087adc6986"
+    },
+    {
+      "path": "tests/deployment/verify-deployed-release.test.mjs",
+      "bytes": 4639,
+      "sha256": "sha256-240c90a4acdc927886a081fcfa711f2281722c5e2f5e09d5cbaeaed38e4c9ac3"
+    },
+    {
+      "path": "tests/e2e/accessibility.spec.ts",
+      "bytes": 15243,
+      "sha256": "sha256-d895132dec7d9d0dc95fe527cb71388324d776b38b94da6760032b189dadd726"
+    },
+    {
+      "path": "tests/e2e/delivery.spec.ts",
+      "bytes": 89217,
+      "sha256": "sha256-4befbed5c74e8c3a679f43c41ba929252cb542a721e04510815f06d61e6b2676"
+    },
+    {
+      "path": "tests/e2e/fixtures/full-safe.svg",
+      "bytes": 831,
+      "sha256": "sha256-be4b182e6721c77cea338c41991840e66f71e4be087b4f2494a8110f21308157"
+    },
+    {
+      "path": "tests/e2e/fixtures/path-only.svg",
+      "bytes": 201,
+      "sha256": "sha256-a3482fb9d336652a76670d198f8a37dfb61949ddc466581e5bf6fd63d7975112"
+    },
+    {
+      "path": "tests/golden/README.md",
+      "bytes": 960,
+      "sha256": "sha256-48c85c30d1660e076fb899e26c9defe2934165b23fe2464de7804b9db2ebd598"
+    },
+    {
+      "path": "tests/golden/canonical-render.spec.ts",
+      "bytes": 5193,
+      "sha256": "sha256-768083ca2a8480869ddc397e070ea591f3e112b8bc2f7154280ca4d4f4fecd84"
+    },
+    {
+      "path": "tests/golden/canonical-render.v1.json",
+      "bytes": 4012,
+      "sha256": "sha256-47bf3b3fc6568716e671b0845a25a0c4d4c23e5d1081c54bd8d57026b9aaf687"
+    },
+    {
+      "path": "tests/performance/mvp-budget.spec.ts",
+      "bytes": 9439,
+      "sha256": "sha256-034dd169e7efb849e1c2f5069e647b4bef2c53827aa89743f6285c8b25b33020"
+    },
+    {
+      "path": "tests/release/automated-release-evidence.test.mjs",
+      "bytes": 11887,
+      "sha256": "sha256-af8a74775556d53482aaca07cf76608dc98d197dfc9e6c411f4651500463ed23"
+    },
+    {
+      "path": "tests/release/browser-release-evidence.test.mjs",
+      "bytes": 8537,
+      "sha256": "sha256-229ea5039511bb547dcad1818f545aac2f3412099328a14961cc3d497e033de0"
+    },
+    {
+      "path": "tests/release/mvp-evidence.test.mjs",
+      "bytes": 10146,
+      "sha256": "sha256-267dd1387247398d699044b5d818a9244616ab9f3bc42254a8189a01adcb7ad3"
+    },
+    {
+      "path": "tests/release/native-release-evidence.test.mjs",
+      "bytes": 18109,
+      "sha256": "sha256-dd3732350089c6496625a7480a7c1ffba9dc11b80b5bdae08a39eff254d0ec8c"
+    },
+    {
+      "path": "tests/release/real-browser-runner.test.mjs",
+      "bytes": 1275,
+      "sha256": "sha256-8132cd0f35ece93d7616858e13d478ef8f746a4948e9df2511c549d216ec5eca"
+    },
+    {
+      "path": "tests/release/release-candidate.test.mjs",
+      "bytes": 6383,
+      "sha256": "sha256-ffe240696d38355d79e614c0fbdbf007515614bbd2b8ca4c8df1e6783caec15b"
+    },
+    {
+      "path": "tests/release/w3c-browser-runner.test.mjs",
+      "bytes": 4741,
+      "sha256": "sha256-c455faebe20168d117f287c0b012af7b5f005f7a69a58aa921b5594629707f04"
+    },
+    {
+      "path": "tests/toolchains/android/README.md",
+      "bytes": 6306,
+      "sha256": "sha256-a8f290e911e48504f89a08043ed64e8449d40c7d2efdd48312a39890efc701f1"
+    },
+    {
+      "path": "tests/toolchains/android/generate-canonical-sidecar.mjs",
+      "bytes": 2641,
+      "sha256": "sha256-05888f55ce4cf768b9d55944bad3a59b7e08f0fcd5c6c35a1ea96b32d42bafb1"
+    },
+    {
+      "path": "tests/toolchains/android/project/app/build.gradle.kts",
+      "bytes": 391,
+      "sha256": "sha256-dabc0440c7585f0f5341bcdaa7e4ef650f9f8c8864e48ee1809b586b62b079ba"
+    },
+    {
+      "path": "tests/toolchains/android/project/app/src/main/AndroidManifest.xml",
+      "bytes": 803,
+      "sha256": "sha256-9814de1cac7a0ce1ea42ad4d9df5ff6e9dd4032ca5c71798a7a02da3f03d5e7d"
+    },
+    {
+      "path": "tests/toolchains/android/project/app/src/main/java/dev/icon/toolchain/MainActivity.java",
+      "bytes": 8129,
+      "sha256": "sha256-ef8ab94d77787479304a7a4da345ea613038f3d8810a1b3dac588aee03c850ab"
+    },
+    {
+      "path": "tests/toolchains/android/project/build.gradle.kts",
+      "bytes": 74,
+      "sha256": "sha256-f635b381665f7dd6c45df396cae81ad4812cc403d904f10f2909fd174575fec3"
+    },
+    {
+      "path": "tests/toolchains/android/project/gradle.properties",
+      "bytes": 101,
+      "sha256": "sha256-daeed907237fba57da9e947f1122be8df353731e2e271a5c58439d3c24912e65"
+    },
+    {
+      "path": "tests/toolchains/android/project/gradle/wrapper/gradle-wrapper.properties",
+      "bytes": 340,
+      "sha256": "sha256-807d272a0401eaca977f1c5f023f8e107aaa51d897db6364480b6c736df71e82"
+    },
+    {
+      "path": "tests/toolchains/android/project/settings.gradle.kts",
+      "bytes": 405,
+      "sha256": "sha256-7aab3db75975ea29c3eea4827c929dd87f5915ba42d19b1ce7e90639654cbd32"
+    },
+    {
+      "path": "tests/toolchains/android/reference/index.html",
+      "bytes": 341,
+      "sha256": "sha256-43ff78414a5e31909d38cbd0bef44b290eeb8bf86aa7f9d07f4f82c0712c1927"
+    },
+    {
+      "path": "tests/toolchains/android/reference/main.ts",
+      "bytes": 3232,
+      "sha256": "sha256-af1d63505774e4764627c8b91d26806e086397c025dfcc88609175ab6cf4e4c6"
+    },
+    {
+      "path": "tests/toolchains/android/reference/source-types.d.ts",
+      "bytes": 71,
+      "sha256": "sha256-3c534833d5cd0ebab0080711d0756d42b18030090ba31bb62d19c4a4a77b8c22"
+    },
+    {
+      "path": "tests/toolchains/android/run.mjs",
+      "bytes": 18779,
+      "sha256": "sha256-0dca9423037e663f7442accc13b116e6be6d5a17c48a239bb98d472bb743ea2f"
+    },
+    {
+      "path": "tests/toolchains/android/runtime-evidence.mjs",
+      "bytes": 13571,
+      "sha256": "sha256-1b30b343af059d2349ca5327fd94882eaf8f901d390a5e2468f8fe94d8dc5cef"
+    },
+    {
+      "path": "tests/toolchains/android/runtime-evidence.test.mjs",
+      "bytes": 8167,
+      "sha256": "sha256-4a69f275735f6b6a878d4c2f95d9f09dcd50a515833571c5888bc896a059dae1"
+    },
+    {
+      "path": "tests/toolchains/android/runtime.mjs",
+      "bytes": 18756,
+      "sha256": "sha256-e7f889c730f21b089753aeee4cb02f7fdca42d6af986950a8a49d5b8f77967d7"
+    },
+    {
+      "path": "tests/toolchains/android/verify-structure.mjs",
+      "bytes": 17840,
+      "sha256": "sha256-2f7d481da2c5184ca054a315f23a65dd90b52c2fa44ddf7abc4b6ed432677a64"
+    },
+    {
+      "path": "tests/toolchains/fixture-catalog-runtime.test.mjs",
+      "bytes": 1099,
+      "sha256": "sha256-d1bcbc2c4979e6e6c96bcf09787d74fc51245dda6a75dfebcc8277f0c778a746"
+    },
+    {
+      "path": "tests/toolchains/fixture-catalog.mjs",
+      "bytes": 1481,
+      "sha256": "sha256-ff54a70e6142387aaa6976cec44b3b27bc55bd7ccd29df60c91bd9be05df0271"
+    },
+    {
+      "path": "tests/toolchains/generate-product-export.mjs",
+      "bytes": 20728,
+      "sha256": "sha256-1ec70906efdcf3857e8601dade22843f819cb398e9dd51039d32d840ca9d347d"
+    },
+    {
+      "path": "tests/toolchains/ios/README.md",
+      "bytes": 2360,
+      "sha256": "sha256-20db24fa92e3a91db658669c97a2f20cb98c761ea977892c01d204203c094473"
+    },
+    {
+      "path": "tests/toolchains/ios/preflight.mjs",
+      "bytes": 5320,
+      "sha256": "sha256-2135e0060d542734cf1148b48f44534dbb04645d580198e20010a2ad55e8a435"
+    },
+    {
+      "path": "tests/toolchains/ios/run.mjs",
+      "bytes": 17107,
+      "sha256": "sha256-70bab52171a3f811a1513c014c8b05436f9e18c10ebb8da478d284c91f0cdf39"
+    },
+    {
+      "path": "tests/toolchains/ios/verify-appicon-delivery.mjs",
+      "bytes": 13327,
+      "sha256": "sha256-519a46493d4c65a2dfbabaaf8245f6664172150802ba1f9f6b7d1f858174a1d6"
+    },
+    {
+      "path": "tests/toolchains/ios/verify-assetutil-appicon.mjs",
+      "bytes": 3187,
+      "sha256": "sha256-8df45c0fa9f3d889118bc6584d8f4af176145b41d844eaa4f57497e693b52d85"
+    },
+    {
+      "path": "tests/toolchains/materialize-product-export.mjs",
+      "bytes": 9378,
+      "sha256": "sha256-37359cd1d6a60b85469991c91f40244b0e057bd7ed5099d0afa9c42c23317451"
+    },
+    {
+      "path": "tests/toolchains/png.mjs",
+      "bytes": 5433,
+      "sha256": "sha256-d52dc95db6afb8e090f33920a8bf558e3882575091cad2f2b2e67537b12d4394"
+    },
+    {
+      "path": "tests/toolchains/release-candidate-binding.mjs",
+      "bytes": 886,
+      "sha256": "sha256-b5ffc2fbf8c6614b578107cbef8361400d84ee756f2b11c5a73d2719ca771f41"
+    },
+    {
+      "path": "tests/toolchains/release-candidate-binding.test.mjs",
+      "bytes": 2470,
+      "sha256": "sha256-b9b996335435043fed0b9ba097b159895b50aa7b7b8c10ea95fe0f26c5b44276"
+    },
+    {
+      "path": "tests/toolchains/run-generated-native.mjs",
+      "bytes": 2797,
+      "sha256": "sha256-a381635474db427b06f88d88f8b2db17011d95cb33cfd9c5e544c31d929b6198"
+    },
+    {
+      "path": "tests/toolchains/safe-output-root.mjs",
+      "bytes": 2635,
+      "sha256": "sha256-0db483826e15f2a8c93ef568a07bf81b2f58ad71ba72ed07290ca630d75ac200"
+    },
+    {
+      "path": "tests/toolchains/web/README.md",
+      "bytes": 641,
+      "sha256": "sha256-6df4afcec80b0888ac16180d13fbf0822a279e2d0710fd2ebe93434f6bdc3c0f"
+    },
+    {
+      "path": "tests/toolchains/web/app/index.html",
+      "bytes": 577,
+      "sha256": "sha256-9af88f89cfbceca63b2ccbcf7703a02d8e6de07162c0d31bb8c9849309a1a6b6"
+    },
+    {
+      "path": "tests/toolchains/web/app/manifest.base.webmanifest",
+      "bytes": 194,
+      "sha256": "sha256-6b96a8d97c7a03dbfb64af7705af74ef2e05091ecb4a2b903d840d7eed4fdb59"
+    },
+    {
+      "path": "tests/toolchains/web/playwright.config.ts",
+      "bytes": 624,
+      "sha256": "sha256-d536931aa1dbf86f67d4a23bc086ff42a8ed8bd1b8a1d5c152d3427a89654e74"
+    },
+    {
+      "path": "tests/toolchains/web/run-generated.mjs",
+      "bytes": 914,
+      "sha256": "sha256-bce5794dbe0aa2c7da7e36b7940123a8e1fcc3113c87d94c2b8091b283106f50"
+    },
+    {
+      "path": "tests/toolchains/web/run.mjs",
+      "bytes": 2005,
+      "sha256": "sha256-7b5a722c5996e46f9c8bc86bed2400057953d10cca49a032bc8cdc7c2d014ab5"
+    },
+    {
+      "path": "tests/toolchains/web/verify.mjs",
+      "bytes": 11723,
+      "sha256": "sha256-fc6adfc7eca9590fdab6f2336face3aa6ac053d73c2aa7f91fc00e00bdd98a78"
+    },
+    {
+      "path": "tests/toolchains/web/vite.config.ts",
+      "bytes": 440,
+      "sha256": "sha256-8d8ce5ed94afa33ca2ace289339a585fc4e88957ba0521a2526261cd6e4f11c7"
+    },
+    {
+      "path": "tests/toolchains/web/web-toolchain.spec.ts",
+      "bytes": 2315,
+      "sha256": "sha256-8e047da7b275487cde96b42cc8c16f9862539f147fd7221427bd35c38246978e"
+    },
+    {
+      "path": "tsconfig.app.json",
+      "bytes": 741,
+      "sha256": "sha256-47c00a282a572dbd5ed311d2f851457dfc15a58c3fdc97e22e57479928e1e323"
+    },
+    {
+      "path": "tsconfig.json",
+      "bytes": 165,
+      "sha256": "sha256-2ff73140473eec8316361ee3efaa16eb6db19e8dab3f75224372dc3698c93e0f"
+    },
+    {
+      "path": "tsconfig.node.json",
+      "bytes": 521,
+      "sha256": "sha256-302c03821c26e6450d7a6c6e7d6c1f1df743ac57cda26f1dd0e82ab37a0a1057"
+    },
+    {
+      "path": "tsconfig.toolchains.json",
+      "bytes": 397,
+      "sha256": "sha256-39c00949b973486cda9d57411b5f00db1f8c857b7401be4e1fd0b613c6e519db"
+    },
+    {
+      "path": "vite.config.ts",
+      "bytes": 1756,
+      "sha256": "sha256-bc9cbc02e5305aad17f2b17430d96f32b3ee49d55c4ada077b283ce587f5248d"
+    }
+  ]
+}

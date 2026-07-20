@@ -1,0 +1,36 @@
+Binary APK
+Package name=dev.icon.toolchain id=7f
+  type drawable id=01 entryCount=3
+    resource 0x7f010000 drawable/ic_launcher_background
+      () (file) res/drawable/ic_launcher_background.xml type=XML
+    resource 0x7f010001 drawable/ic_launcher_foreground
+      (ldpi) (file) res/drawable-ldpi-v4/ic_launcher_foreground.png type=PNG
+      (mdpi) (file) res/drawable-mdpi-v4/ic_launcher_foreground.png type=PNG
+      (hdpi) (file) res/drawable-hdpi-v4/ic_launcher_foreground.png type=PNG
+      (xhdpi) (file) res/drawable-xhdpi-v4/ic_launcher_foreground.png type=PNG
+      (xxhdpi) (file) res/drawable-xxhdpi-v4/ic_launcher_foreground.png type=PNG
+      (xxxhdpi) (file) res/drawable-xxxhdpi-v4/ic_launcher_foreground.png type=PNG
+      (anydpi-v24) (file) res/drawable-anydpi-v24/ic_launcher_foreground.xml type=XML
+    resource 0x7f010002 drawable/ic_launcher_monochrome
+      (ldpi) (file) res/drawable-ldpi-v4/ic_launcher_monochrome.png type=PNG
+      (mdpi) (file) res/drawable-mdpi-v4/ic_launcher_monochrome.png type=PNG
+      (hdpi) (file) res/drawable-hdpi-v4/ic_launcher_monochrome.png type=PNG
+      (xhdpi) (file) res/drawable-xhdpi-v4/ic_launcher_monochrome.png type=PNG
+      (xxhdpi) (file) res/drawable-xxhdpi-v4/ic_launcher_monochrome.png type=PNG
+      (xxxhdpi) (file) res/drawable-xxxhdpi-v4/ic_launcher_monochrome.png type=PNG
+      (anydpi-v24) (file) res/drawable-anydpi-v24/ic_launcher_monochrome.xml type=XML
+  type mipmap id=02 entryCount=2
+    resource 0x7f020000 mipmap/ic_launcher
+      (mdpi) (file) res/mipmap-mdpi-v4/ic_launcher.png type=PNG
+      (hdpi) (file) res/mipmap-hdpi-v4/ic_launcher.png type=PNG
+      (xhdpi) (file) res/mipmap-xhdpi-v4/ic_launcher.png type=PNG
+      (xxhdpi) (file) res/mipmap-xxhdpi-v4/ic_launcher.png type=PNG
+      (xxxhdpi) (file) res/mipmap-xxxhdpi-v4/ic_launcher.png type=PNG
+      (anydpi-v26) (file) res/mipmap-anydpi-v26/ic_launcher.xml type=XML
+    resource 0x7f020001 mipmap/ic_launcher_round
+      (mdpi) (file) res/mipmap-mdpi-v4/ic_launcher_round.png type=PNG
+      (hdpi) (file) res/mipmap-hdpi-v4/ic_launcher_round.png type=PNG
+      (xhdpi) (file) res/mipmap-xhdpi-v4/ic_launcher_round.png type=PNG
+      (xxhdpi) (file) res/mipmap-xxhdpi-v4/ic_launcher_round.png type=PNG
+      (xxxhdpi) (file) res/mipmap-xxxhdpi-v4/ic_launcher_round.png type=PNG
+      (anydpi-v26) (file) res/mipmap-anydpi-v26/ic_launcher_round.xml type=XML

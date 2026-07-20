@@ -1,0 +1,193 @@
+{
+  "documentType": "platform-spec",
+  "fixtureId": "web-pwa-icons-spec",
+  "fixtureVersion": "1.0.1",
+  "platform": "web",
+  "checkedAt": "2026-07-18",
+  "supersedes": ["1.0.0"],
+  "fixtureHash": "sha256-b0734b4dcfad43716602acf7671d31b620dacd789aba467dddacf4536d4f1614",
+  "platformVersion": {
+    "appManifest": "W3C Working Draft 2026-05-07",
+    "imageResource": "W3C Working Draft 2021-06-04",
+    "chromiumCompatibility": "192px and 512px raster requirements checked 2026-07-18",
+    "appleTouchIcon": "Safari web content reference checked 2026-07-18"
+  },
+  "sources": [
+    {
+      "sourceId": "w3c-manifest-icons",
+      "title": "Web Application Manifest",
+      "sourceUrl": "https://www.w3.org/TR/2026/WD-appmanifest-20260507/",
+      "locator": "Section 1.7 icons member; Section 2.1 purpose member",
+      "documentVersion": "W3C Working Draft 2026-05-07",
+      "sourceKind": "normative",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "w3c-manifest-maskable",
+      "title": "Web Application Manifest: Icon masks and safe zone",
+      "sourceUrl": "https://www.w3.org/TR/2026/WD-appmanifest-20260507/#icon-masks",
+      "locator": "Section 2.3 Icon masks and safe zone",
+      "documentVersion": "W3C Working Draft 2026-05-07",
+      "sourceKind": "normative",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "w3c-image-resource",
+      "title": "Image Resource",
+      "sourceUrl": "https://www.w3.org/TR/2021/WD-image-resource-20210604/",
+      "locator": "Processing an image resource from JSON",
+      "documentVersion": "W3C Working Draft 2021-06-04",
+      "sourceKind": "normative",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "chromium-manifest-icons",
+      "title": "Add a web app manifest",
+      "sourceUrl": "https://web.dev/articles/add-manifest",
+      "locator": "icons; Chromium 192x192 and 512x512 requirements",
+      "documentVersion": "web.dev last updated 2024-09-18; checked 2026-07-18",
+      "sourceKind": "compatibility",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "apple-touch-icon",
+      "title": "Configuring Web Applications",
+      "sourceUrl": "https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html",
+      "locator": "Specifying a Webpage Icon for Web Clip; 180x180 link example",
+      "documentVersion": "Archived Safari Web Content reference; checked 2026-07-18",
+      "sourceKind": "compatibility",
+      "checkedAt": "2026-07-18"
+    }
+  ],
+  "rules": [
+    {
+      "ruleId": "web.artifact.favicon.frames",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["favicon-ico"],
+      "sourceIds": ["w3c-image-resource"],
+      "platformVersion": "Icon MVP Web contract",
+      "summary": "favicon.ico contains 16 by 16 and 32 by 32 frames."
+    },
+    {
+      "ruleId": "web.artifact.apple-touch.size",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["apple-touch-icon"],
+      "sourceIds": ["apple-touch-icon"],
+      "platformVersion": "Icon MVP Web contract",
+      "summary": "apple-touch-icon.png is a 180 by 180 PNG integrated through an HTML link."
+    },
+    {
+      "ruleId": "web.pwa.regular.sizes",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["pwa-regular-icon"],
+      "sourceIds": ["chromium-manifest-icons"],
+      "platformVersion": "Chromium install compatibility checked 2026-07-18",
+      "summary": "The regular PWA icon set contains 192 by 192 and 512 by 512 PNG files."
+    },
+    {
+      "ruleId": "web.pwa.maskable.sizes",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["pwa-maskable-icon"],
+      "sourceIds": ["chromium-manifest-icons", "w3c-manifest-maskable"],
+      "platformVersion": "Icon MVP Web contract",
+      "summary": "The maskable PWA icon set contains separate 192 by 192 and 512 by 512 PNG files."
+    },
+    {
+      "ruleId": "web.manifest.image-resource",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "derived",
+      "enforcement": "validator",
+      "appliesTo": ["manifest-icons-fragment"],
+      "sourceIds": ["w3c-manifest-icons", "w3c-image-resource"],
+      "platformVersion": "W3C Working Draft 2026-05-07",
+      "summary": "Every icon entry has a local resolvable src and explicit accurate sizes, type, and purpose."
+    },
+    {
+      "ruleId": "web.manifest.purpose",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["manifest-icons-fragment"],
+      "sourceIds": ["w3c-manifest-icons"],
+      "platformVersion": "W3C Working Draft 2026-05-07",
+      "summary": "Regular entries declare any and maskable entries declare maskable; MVP emits no monochrome entry."
+    },
+    {
+      "ruleId": "web.maskable.safe-zone",
+      "classification": "heuristic",
+      "severity": "warning",
+      "origin": "official",
+      "enforcement": "doctor",
+      "appliesTo": ["pwa-maskable-icon"],
+      "sourceIds": ["w3c-manifest-maskable"],
+      "platformVersion": "W3C Working Draft 2026-05-07",
+      "summary": "Important content outside the centered circle with radius 40 percent of the minimum dimension requires review.",
+      "presentation": {
+        "title": "Maskable icon safe-zone review",
+        "nextAction": "Open Customize Web / Maskable and reduce Scale or recenter Position, then review the safe-zone preview."
+      }
+    },
+    {
+      "ruleId": "web.maskable.transparency",
+      "classification": "heuristic",
+      "severity": "warning",
+      "origin": "official",
+      "enforcement": "doctor",
+      "appliesTo": ["pwa-maskable-icon"],
+      "sourceIds": ["w3c-manifest-maskable"],
+      "platformVersion": "W3C Working Draft 2026-05-07",
+      "summary": "Transparent maskable pixels require review because the user agent may composite an arbitrary solid fill.",
+      "presentation": {
+        "title": "Maskable transparency review",
+        "nextAction": "Open Customize Web / Maskable and use an opaque background, or confirm arbitrary browser compositing is acceptable."
+      }
+    },
+    {
+      "ruleId": "web.integration.partial-manifest",
+      "classification": "deterministic",
+      "severity": "info",
+      "origin": "project-contract",
+      "enforcement": "integration-doc",
+      "appliesTo": ["manifest-icons-fragment", "integration-readme"],
+      "sourceIds": ["w3c-manifest-icons", "chromium-manifest-icons"],
+      "platformVersion": "Icon MVP Web contract",
+      "summary": "The product emits only an icons fragment; users remain responsible for the complete manifest and secure installation context.",
+      "presentation": {
+        "title": "Manifest fragment integration",
+        "nextAction": "Merge only the generated icons member into a complete secure-context Web App Manifest."
+      }
+    }
+  ],
+  "spec": {
+    "maskableSafeZone": {
+      "shape": "circle",
+      "centerXRatio": 0.5,
+      "centerYRatio": 0.5,
+      "radiusOfMinimumDimensionRatio": 0.4
+    },
+    "manifestFragment": {
+      "topLevelMember": "icons",
+      "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+        { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+      ],
+      "replacesWholeManifest": false
+    }
+  }
+}

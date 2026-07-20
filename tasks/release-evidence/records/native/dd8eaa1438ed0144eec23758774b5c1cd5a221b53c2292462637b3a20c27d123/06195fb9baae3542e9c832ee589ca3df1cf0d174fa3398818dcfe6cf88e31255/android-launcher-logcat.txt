@@ -1,0 +1,36 @@
+--------- beginning of main
+07-20 11:50:16.186  6585  6585 I libprocessgroup: Created cgroup /sys/fs/cgroup/apps/uid_10234
+07-20 11:50:16.187  6585  6585 I libprocessgroup: Created cgroup /sys/fs/cgroup/apps/uid_10234/pid_6585
+07-20 11:50:16.197  6585  6585 I Zygote  : Process 6585 created for dev.icon.toolchain
+07-20 11:50:16.198  6585  6585 I .icon.toolchain: Late-enabling -Xcheck:jni
+07-20 11:50:16.223  6585  6585 I .icon.toolchain: Using generational CollectorTypeCMC GC.
+07-20 11:50:16.232  6585  6585 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+07-20 11:50:16.450  6585  6585 D CompatChangeReporter: Compat change id reported: 333566037; UID 10234; state: ENABLED
+07-20 11:50:16.543  6585  6585 D nativeloader: Configuring clns-9 for other apk /data/app/~~CSwneWyRSv1wREfSeaA5nA==/dev.icon.toolchain-rAYj94dX8tJplGZ0c7KReg==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~CSwneWyRSv1wREfSeaA5nA==/dev.icon.toolchain-rAYj94dX8tJplGZ0c7KReg==/lib/arm64, permitted_path=/data:/mnt/expand:/data/user/0/dev.icon.toolchain
+07-20 11:50:16.574  6585  6585 V GraphicsEnvironment: Currently set values for:
+07-20 11:50:16.577  6585  6585 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+07-20 11:50:16.577  6585  6585 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+07-20 11:50:16.577  6585  6585 V GraphicsEnvironment: dev.icon.toolchain is not listed in per-application setting
+07-20 11:50:16.578  6585  6585 V GraphicsEnvironment: No special selections for ANGLE, returning default driver choice
+07-20 11:50:16.578  6585  6585 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+07-20 11:50:16.581  6585  6585 D CompatChangeReporter: Compat change id reported: 407952621; UID 10234; state: ENABLED
+07-20 11:50:16.581  6585  6585 D CompatChangeReporter: Compat change id reported: 419020719; UID 10234; state: ENABLED
+07-20 11:50:16.611  6585  6585 D CompatChangeReporter: Compat change id reported: 458413887; UID 10234; state: ENABLED
+--------- beginning of system
+07-20 11:50:16.616  6585  6600 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+07-20 11:50:16.727  6585  6600 I GFXSTREAM: [eglDisplay.cpp(297)] Opening libGLESv1_CM_emulation.so
+07-20 11:50:16.728  6585  6600 I GFXSTREAM: [eglDisplay.cpp(297)] Opening libGLESv2_emulation.so
+07-20 11:50:16.729  6585  6600 W libc    : Access denied finding property "vendor.mesa.virtgpu.kumquat"
+07-20 11:50:16.734  6585  6600 W HWUI    : Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+07-20 11:50:16.734  6585  6600 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+07-20 11:50:16.774  6585  6585 D CompatChangeReporter: Compat change id reported: 418924588; UID 10234; state: ENABLED
+07-20 11:50:16.777  6585  6585 W HWUI    : Unknown dataspace 0
+07-20 11:50:16.780  6585  6604 W libc    : Access denied finding property "vendor.mesa.virtgpu.kumquat"
+07-20 11:50:16.793  6585  6585 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): android.app.Activity$$ExternalSyntheticLambda0@9ef8870
+07-20 11:50:16.801  6585  6585 D VRI[MainActivity]: WindowInsets changed: 1080x2400 statusBars:[0,74,0,0] navigationBars:[0,0,0,63] mandatorySystemGestures:[0,168,0,84] 
+07-20 11:50:16.802  6585  6585 I HWUI    : Using FreeType backend (prop=Auto)
+07-20 11:50:16.828  6585  6585 I Surface : Creating surface for consumer unnamed-6585-0 with slotExpansion=1 for 64 slots
+07-20 11:50:16.830  6585  6585 I Surface : Creating surface for consumer VRI[MainActivity]#0(BLAST Consumer)0 with slotExpansion=1 for 64 slots
+07-20 11:50:17.001  6585  6585 D InsetsController: hide(ime())
+07-20 11:50:17.001  6585  6585 I ImeTracker: dev.icon.toolchain:8df59fe6: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+07-20 11:50:17.488  6585  6590 I .icon.toolchain: Compiler allocated 5303KB to compile void android.view.ViewRootImpl.performTraversals(long)

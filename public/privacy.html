@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#171816" media="(prefers-color-scheme: dark)">
+    <meta name="description" content="Privacy boundaries for the local-first Icon workbench.">
+    <title>Privacy · Icon</title>
+    <link rel="stylesheet" href="/public-info.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Icon <span>Local workbench</span></a>
+      <nav aria-label="Public information">
+        <a href="/privacy.html" aria-current="page">Privacy</a>
+        <a href="/notices.html">Notices</a>
+        <a href="/sources.html">Sources</a>
+        <a href="/integration.html">Integration</a>
+      </nav>
+    </header>
+
+    <main>
+      <header class="page-intro">
+        <p class="eyebrow">Local boundary</p>
+        <h1>Privacy</h1>
+        <p class="lede">Files stay in your browser. The workbench does not upload source art, project contents, rendered icons, or diagnostic reports to an application backend.</p>
+        <dl class="metadata">
+          <div>
+            <dt>Applies to</dt>
+            <dd>Public MVP workbench</dd>
+          </div>
+          <div>
+            <dt>Last reviewed</dt>
+            <dd>2026-07-20</dd>
+          </div>
+        </dl>
+      </header>
+
+      <section aria-labelledby="local-processing">
+        <h2 id="local-processing">What stays local</h2>
+        <ul class="fact-list">
+          <li><strong>Source material</strong>Imported PNG, JPEG, static WebP, safe SVG, and typed text are decoded and rendered on this device.</li>
+          <li><strong>Projects and recovery</strong><code>.icon-project</code> files are opened and saved locally. An editable recovery checkpoint may be stored in this browser's IndexedDB.</li>
+          <li><strong>Validation and exports</strong>Icon Doctor checks, platform assets, reports, and the final ZIP are produced in this browser.</li>
+          <li><strong>Offline assets</strong>The app shell and fonts you have verified by using may be stored in browser Cache Storage for offline use.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="network-boundary">
+        <h2 id="network-boundary">Network boundary</h2>
+        <p>The browser requests the application shell and built-in font files from this same site. Static hosting necessarily receives ordinary HTTP request metadata such as IP address, user agent, requested path, and time. The application code does not add product analytics, advertising trackers, automatic error reporting, or account tracking.</p>
+        <p>Links on the specification page open official third-party websites only when you choose them. Their privacy terms then apply.</p>
+      </section>
+
+      <section aria-labelledby="storage-control">
+        <h2 id="storage-control">Your controls</h2>
+        <ul>
+          <li>Use <strong>Save Project</strong> to keep an explicit portable project file.</li>
+          <li>Clear this site's browser data to remove recovery checkpoints, the offline app shell, and cached fonts.</li>
+          <li>Downloads remain wherever your browser or operating system saves them; the workbench cannot delete those files.</li>
+          <li>The application does not set account or advertising cookies.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="release-boundary">
+        <h2 id="release-boundary">Release boundary</h2>
+        <div class="callout">
+          <p>This page documents the implemented data path for the public Icon workbench at <strong>icon.namooca.com</strong>. Its Cloudflare Pages origin serves static application files and receives the ordinary HTTP metadata described above; it is not an application backend.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Rendering, validation, recovery, and ZIP packaging are local-first. Runtime caches are never treated as the specification source of truth.</p>
+      <nav aria-label="Footer links">
+        <a href="/">Workbench</a>
+        <a href="/notices.html">Notices</a>
+        <a href="/sources.html">Sources</a>
+        <a href="/integration.html">Integration</a>
+      </nav>
+    </footer>
+  </body>
+</html>

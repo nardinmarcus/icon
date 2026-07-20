@@ -1,0 +1,223 @@
+{
+  "documentType": "artifact-contract",
+  "fixtureId": "android-mvp-artifacts",
+  "fixtureVersion": "1.1.2",
+  "platform": "android",
+  "checkedAt": "2026-07-18",
+  "supersedes": ["1.1.1"],
+  "deliveryProfiles": {
+    "slice1": {
+      "artifactIds": [
+        "android-adaptive-foreground-raster",
+        "android-adaptive-background-raster",
+        "android-adaptive-monochrome-raster",
+        "android-adaptive-foreground-vector",
+        "android-adaptive-background-vector",
+        "android-adaptive-monochrome-vector",
+        "android-adaptive-icon-xml",
+        "android-integration-readme"
+      ]
+    },
+    "mvp": {
+      "artifactIds": [
+        "android-legacy-launcher",
+        "android-round-launcher",
+        "android-adaptive-foreground-raster",
+        "android-adaptive-background-raster",
+        "android-adaptive-monochrome-raster",
+        "android-adaptive-foreground-vector",
+        "android-adaptive-background-vector",
+        "android-adaptive-monochrome-vector",
+        "android-adaptive-icon-xml",
+        "android-round-adaptive-icon-xml",
+        "android-play-store-icon",
+        "android-integration-readme"
+      ]
+    }
+  },
+  "fixtureHash": "sha256-b3739dfc82cf1916f28be714cf023dcb36c89ea70e42fb6fdc0618626dd631d0",
+  "artifacts": [
+    {
+      "artifactId": "android-legacy-launcher",
+      "kind": "raster",
+      "pathTemplate": "res/mipmap-{density}/ic_launcher.png",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "variants": [
+        { "variantId": "mdpi", "path": "res/mipmap-mdpi/ic_launcher.png", "widthPx": 48, "heightPx": 48 },
+        { "variantId": "hdpi", "path": "res/mipmap-hdpi/ic_launcher.png", "widthPx": 72, "heightPx": 72 },
+        { "variantId": "xhdpi", "path": "res/mipmap-xhdpi/ic_launcher.png", "widthPx": 96, "heightPx": 96 },
+        { "variantId": "xxhdpi", "path": "res/mipmap-xxhdpi/ic_launcher.png", "widthPx": 144, "heightPx": 144 },
+        { "variantId": "xxxhdpi", "path": "res/mipmap-xxxhdpi/ic_launcher.png", "widthPx": 192, "heightPx": 192 }
+      ],
+      "sourceRuleIds": [
+        "android.launcher.legacy.density-set",
+        "android.launcher.legacy.pixel-size",
+        "android.launcher.legacy.shape-geometry"
+      ]
+    },
+    {
+      "artifactId": "android-round-launcher",
+      "kind": "raster",
+      "pathTemplate": "res/mipmap-{density}/ic_launcher_round.png",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "variants": [
+        { "variantId": "mdpi", "path": "res/mipmap-mdpi/ic_launcher_round.png", "widthPx": 48, "heightPx": 48 },
+        { "variantId": "hdpi", "path": "res/mipmap-hdpi/ic_launcher_round.png", "widthPx": 72, "heightPx": 72 },
+        { "variantId": "xhdpi", "path": "res/mipmap-xhdpi/ic_launcher_round.png", "widthPx": 96, "heightPx": 96 },
+        { "variantId": "xxhdpi", "path": "res/mipmap-xxhdpi/ic_launcher_round.png", "widthPx": 144, "heightPx": 144 },
+        { "variantId": "xxxhdpi", "path": "res/mipmap-xxxhdpi/ic_launcher_round.png", "widthPx": 192, "heightPx": 192 }
+      ],
+      "sourceRuleIds": [
+        "android.launcher.round.resource-complete",
+        "android.launcher.legacy.pixel-size",
+        "android.launcher.legacy.shape-geometry"
+      ]
+    },
+    {
+      "artifactId": "android-adaptive-foreground-raster",
+      "kind": "raster",
+      "pathTemplate": "res/mipmap-{density}/ic_launcher_foreground.png",
+      "requiredWhen": { "kind": "vector-eligibility", "layer": "foreground", "equals": "ineligible" },
+      "provides": ["adaptive-foreground"],
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "variants": [
+        { "variantId": "mdpi", "path": "res/mipmap-mdpi/ic_launcher_foreground.png", "widthPx": 108, "heightPx": 108 },
+        { "variantId": "hdpi", "path": "res/mipmap-hdpi/ic_launcher_foreground.png", "widthPx": 162, "heightPx": 162 },
+        { "variantId": "xhdpi", "path": "res/mipmap-xhdpi/ic_launcher_foreground.png", "widthPx": 216, "heightPx": 216 },
+        { "variantId": "xxhdpi", "path": "res/mipmap-xxhdpi/ic_launcher_foreground.png", "widthPx": 324, "heightPx": 324 },
+        { "variantId": "xxxhdpi", "path": "res/mipmap-xxxhdpi/ic_launcher_foreground.png", "widthPx": 432, "heightPx": 432 }
+      ],
+      "sourceRuleIds": ["android.launcher.adaptive.layer-canvas", "android.launcher.adaptive.safe-zone"]
+    },
+    {
+      "artifactId": "android-adaptive-background-raster",
+      "kind": "raster",
+      "pathTemplate": "res/mipmap-{density}/ic_launcher_background.png",
+      "requiredWhen": { "kind": "vector-eligibility", "layer": "background", "equals": "ineligible" },
+      "provides": ["adaptive-background"],
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "variants": [
+        { "variantId": "mdpi", "path": "res/mipmap-mdpi/ic_launcher_background.png", "widthPx": 108, "heightPx": 108 },
+        { "variantId": "hdpi", "path": "res/mipmap-hdpi/ic_launcher_background.png", "widthPx": 162, "heightPx": 162 },
+        { "variantId": "xhdpi", "path": "res/mipmap-xhdpi/ic_launcher_background.png", "widthPx": 216, "heightPx": 216 },
+        { "variantId": "xxhdpi", "path": "res/mipmap-xxhdpi/ic_launcher_background.png", "widthPx": 324, "heightPx": 324 },
+        { "variantId": "xxxhdpi", "path": "res/mipmap-xxxhdpi/ic_launcher_background.png", "widthPx": 432, "heightPx": 432 }
+      ],
+      "sourceRuleIds": ["android.launcher.adaptive.layer-canvas"]
+    },
+    {
+      "artifactId": "android-adaptive-monochrome-raster",
+      "kind": "raster",
+      "pathTemplate": "res/mipmap-{density}/ic_launcher_monochrome.png",
+      "requiredWhen": { "kind": "vector-eligibility", "layer": "monochrome", "equals": "ineligible" },
+      "provides": ["adaptive-monochrome"],
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "variants": [
+        { "variantId": "mdpi", "path": "res/mipmap-mdpi/ic_launcher_monochrome.png", "widthPx": 108, "heightPx": 108 },
+        { "variantId": "hdpi", "path": "res/mipmap-hdpi/ic_launcher_monochrome.png", "widthPx": 162, "heightPx": 162 },
+        { "variantId": "xhdpi", "path": "res/mipmap-xhdpi/ic_launcher_monochrome.png", "widthPx": 216, "heightPx": 216 },
+        { "variantId": "xxhdpi", "path": "res/mipmap-xxhdpi/ic_launcher_monochrome.png", "widthPx": 324, "heightPx": 324 },
+        { "variantId": "xxxhdpi", "path": "res/mipmap-xxxhdpi/ic_launcher_monochrome.png", "widthPx": 432, "heightPx": 432 }
+      ],
+      "sourceRuleIds": ["android.launcher.adaptive.layer-canvas", "android.launcher.adaptive.safe-zone", "android.launcher.monochrome.explicit"]
+    },
+    {
+      "artifactId": "android-adaptive-foreground-vector",
+      "kind": "vector-xml",
+      "pathTemplate": "res/drawable/ic_launcher_foreground.xml",
+      "requiredWhen": { "kind": "vector-eligibility", "layer": "foreground", "equals": "eligible" },
+      "provides": ["adaptive-foreground"],
+      "mediaType": "application/xml",
+      "format": "xml",
+      "vectorViewport": { "widthDp": 108, "heightDp": 108, "viewportWidth": 108, "viewportHeight": 108 },
+      "sourceRuleIds": ["android.launcher.adaptive.layer-canvas", "android.launcher.adaptive.safe-zone"]
+    },
+    {
+      "artifactId": "android-adaptive-background-vector",
+      "kind": "vector-xml",
+      "pathTemplate": "res/drawable/ic_launcher_background.xml",
+      "requiredWhen": { "kind": "vector-eligibility", "layer": "background", "equals": "eligible" },
+      "provides": ["adaptive-background"],
+      "mediaType": "application/xml",
+      "format": "xml",
+      "vectorViewport": { "widthDp": 108, "heightDp": 108, "viewportWidth": 108, "viewportHeight": 108 },
+      "sourceRuleIds": ["android.launcher.adaptive.layer-canvas"]
+    },
+    {
+      "artifactId": "android-adaptive-monochrome-vector",
+      "kind": "vector-xml",
+      "pathTemplate": "res/drawable/ic_launcher_monochrome.xml",
+      "requiredWhen": { "kind": "vector-eligibility", "layer": "monochrome", "equals": "eligible" },
+      "provides": ["adaptive-monochrome"],
+      "mediaType": "application/xml",
+      "format": "xml",
+      "vectorViewport": { "widthDp": 108, "heightDp": 108, "viewportWidth": 108, "viewportHeight": 108 },
+      "sourceRuleIds": ["android.launcher.adaptive.layer-canvas", "android.launcher.adaptive.safe-zone", "android.launcher.monochrome.explicit"]
+    },
+    {
+      "artifactId": "android-adaptive-icon-xml",
+      "kind": "resource-xml",
+      "pathTemplate": "res/mipmap-anydpi-v26/ic_launcher.xml",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "application/xml",
+      "format": "xml",
+      "references": ["adaptive-background", "adaptive-foreground", "adaptive-monochrome"],
+      "sourceRuleIds": ["android.launcher.monochrome.explicit", "android.launcher.xml.reference-integrity"]
+    },
+    {
+      "artifactId": "android-round-adaptive-icon-xml",
+      "kind": "resource-xml",
+      "pathTemplate": "res/mipmap-anydpi-v26/ic_launcher_round.xml",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "application/xml",
+      "format": "xml",
+      "references": ["adaptive-background", "adaptive-foreground", "adaptive-monochrome"],
+      "sourceRuleIds": ["android.launcher.round.resource-complete", "android.launcher.xml.reference-integrity"]
+    },
+    {
+      "artifactId": "android-play-store-icon",
+      "kind": "raster",
+      "pathTemplate": "play_store_512.png",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "widthPx": 512,
+      "heightPx": 512,
+      "sourceRuleIds": [
+        "android.play.icon.dimensions",
+        "android.play.icon.encoding",
+        "android.play.icon.max-bytes",
+        "android.play.icon.no-pre-mask",
+        "android.play.icon.no-outer-shadow"
+      ]
+    },
+    {
+      "artifactId": "android-integration-readme",
+      "kind": "markdown",
+      "pathTemplate": "README.md",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "text/markdown",
+      "format": "markdown",
+      "sourceRuleIds": ["android.launcher.round.resource-complete"]
+    }
+  ]
+}

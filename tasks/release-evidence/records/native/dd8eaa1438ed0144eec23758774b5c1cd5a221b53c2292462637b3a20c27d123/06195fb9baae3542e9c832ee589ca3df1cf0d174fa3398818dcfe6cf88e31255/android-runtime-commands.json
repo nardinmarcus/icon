@@ -1,0 +1,500 @@
+[
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "version"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/emulator/emulator",
+    "args": [
+      "-version"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "devices",
+      "-l"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.kernel.qemu"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.boot.qemu.avd_name"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.kernel.qemu.avd_name"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.build.version.sdk"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.build.version.sdk_minor"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.build.version.sdk_full"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.build.version.release"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.build.version.incremental"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.build.fingerprint"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "ro.product.cpu.abi"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "sys.boot_completed"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "getprop",
+      "dev.bootcomplete"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/emulator/emulator",
+    "args": [
+      "-list-avds"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "uninstall",
+      "dev.icon.toolchain"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "install",
+      "-r",
+      "-t",
+      "/Users/dapeng/projects/icon/.tmp/toolchains/android/project/app/build/outputs/apk/debug/app-debug.apk"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "pm",
+      "clear",
+      "dev.icon.toolchain"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "pm",
+      "path",
+      "dev.icon.toolchain"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "dumpsys",
+      "package",
+      "dev.icon.toolchain"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "cmd",
+      "package",
+      "resolve-activity",
+      "--brief",
+      "--components",
+      "-a",
+      "android.intent.action.MAIN",
+      "-c",
+      "android.intent.category.LAUNCHER",
+      "dev.icon.toolchain"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "am",
+      "force-stop",
+      "dev.icon.toolchain"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "am",
+      "start",
+      "-W",
+      "-a",
+      "android.intent.action.MAIN",
+      "-c",
+      "android.intent.category.LAUNCHER",
+      "-n",
+      "dev.icon.toolchain/.MainActivity"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "dumpsys",
+      "activity",
+      "top"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "uiautomator",
+      "dump",
+      "/sdcard/icon-toolchain-window.xml"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "cat",
+      "/sdcard/icon-toolchain-window.xml"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "rm",
+      "-f",
+      "/sdcard/icon-toolchain-window.xml"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/launcher-resources.json"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "screencap",
+      "-p"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "pidof",
+      "-s",
+      "dev.icon.toolchain"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "logcat",
+      "-d",
+      "-v",
+      "threadtime",
+      "--pid",
+      "6585"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "am",
+      "start",
+      "-W",
+      "-n",
+      "dev.icon.toolchain/.MainActivity",
+      "--es",
+      "icon_harness_action",
+      "render-layer",
+      "--es",
+      "icon_harness_layer",
+      "background"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/render-background.rgba"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/render-background.png"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/render-background.json"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "am",
+      "start",
+      "-W",
+      "-n",
+      "dev.icon.toolchain/.MainActivity",
+      "--es",
+      "icon_harness_action",
+      "render-layer",
+      "--es",
+      "icon_harness_layer",
+      "foreground"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/render-foreground.rgba"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/render-foreground.png"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/render-foreground.json"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "shell",
+      "am",
+      "start",
+      "-W",
+      "-n",
+      "dev.icon.toolchain/.MainActivity",
+      "--es",
+      "icon_harness_action",
+      "render-layer",
+      "--es",
+      "icon_harness_layer",
+      "monochrome"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/render-monochrome.rgba"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/render-monochrome.png"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "args": [
+      "-s",
+      "emulator-5554",
+      "exec-out",
+      "run-as",
+      "dev.icon.toolchain",
+      "cat",
+      "files/render-monochrome.json"
+    ]
+  }
+]

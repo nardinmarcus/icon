@@ -1,0 +1,55 @@
+import { readFileSync } from 'node:fs'
+import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from 'vitest/config'
+import { FONT_ASSET_CACHE_NAME } from './src/pwa/font-cache'
+
+const packageMetadata = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version?: unknown }
+if (typeof packageMetadata.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(packageMetadata.version)) {
+  throw new Error('package.json version must be a stable semantic version.')
+}
+
+export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(packageMetadata.version),
+  },
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: null,
+      manifest: {
+        name: 'Icon',
+        short_name: 'Icon',
+        description: 'A local-first workbench for compiling and validating app icon assets.',
+        display: 'standalone',
+        background_color: '#f4f4f2',
+        theme_color: '#f4f4f2',
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,txt,wasm}'],
+        globIgnores: ['**/*.ttf'],
+        skipWaiting: false,
+        clientsClaim: false,
+        runtimeCaching: [{
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('.ttf'),
+          handler: 'CacheFirst',
+          options: {
+            cacheName: FONT_ASSET_CACHE_NAME,
+            cacheableResponse: { statuses: [200] },
+            expiration: {
+              maxEntries: 12,
+              purgeOnQuotaError: true,
+            },
+          },
+        }],
+      },
+    }),
+  ],
+  test: {
+    css: true,
+    environment: 'jsdom',
+    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    setupFiles: ['./src/test/setup.ts'],
+  },
+})

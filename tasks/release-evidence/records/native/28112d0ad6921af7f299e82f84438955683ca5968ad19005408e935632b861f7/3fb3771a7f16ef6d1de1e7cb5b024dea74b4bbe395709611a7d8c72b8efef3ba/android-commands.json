@@ -1,0 +1,35 @@
+[
+  {
+    "command": "/Users/dapeng/.hermes/node/bin/node",
+    "args": [
+      "tests/toolchains/materialize-product-export.mjs",
+      "android",
+      "/Users/dapeng/projects/icon/.tmp/toolchains/generated/path-only.zip",
+      "/Users/dapeng/projects/icon/.tmp/toolchains/android/generated-input",
+      "mvp"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/.hermes/node/bin/node",
+    "args": [
+      "tests/toolchains/android/verify-structure.mjs",
+      "/Users/dapeng/projects/icon/.tmp/toolchains/android/generated-input",
+      "mvp",
+      "/Users/dapeng/projects/icon/.tmp/toolchains/android/project/app/src/main/AndroidManifest.xml",
+      "require-launcher-harness"
+    ]
+  },
+  {
+    "command": "/usr/libexec/java_home",
+    "args": [
+      "-v",
+      "17"
+    ]
+  },
+  {
+    "command": "java",
+    "args": [
+      "-version"
+    ]
+  }
+]

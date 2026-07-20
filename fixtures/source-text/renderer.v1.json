@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "source-text-renderer",
+  "fixtureVersion": "1.0.0",
+  "fixtureHash": "sha256-f9cf371db86b1d4acfddff2f1a8b8dfa3d77557ed3ca5c96555f75cde9dc16f2",
+  "canvas": {
+    "width": 1024,
+    "height": 1024,
+    "colorSpace": "srgb",
+    "padding": 96,
+    "fill": "#ffffffff"
+  },
+  "layout": {
+    "direction": "ltr",
+    "kerning": true,
+    "ligatures": false,
+    "hinting": false
+  },
+  "outline": {
+    "coordinateDecimals": 4,
+    "fit": "visible-bounds-contain",
+    "verticalAlignment": "visible-bounds-center"
+  }
+}

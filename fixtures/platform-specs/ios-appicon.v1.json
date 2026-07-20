@@ -1,0 +1,240 @@
+{
+  "documentType": "platform-spec",
+  "fixtureId": "ios-appicon-spec",
+  "fixtureVersion": "1.1.2",
+  "platform": "ios",
+  "checkedAt": "2026-07-18",
+  "supersedes": ["1.1.1"],
+  "fixtureHash": "sha256-d594a103cb86753adfd2e031bc95f64418d1c2b637a2704451436ac78c97c7b8",
+  "platformVersion": {
+    "baselineToolchain": "Xcode 26.6 (17F113)",
+    "sdk": "iOS 26.5 SDK",
+    "appearances": "Any; Dark and Tinted on iOS/iPadOS 18+",
+    "localValidation": "Candidate until built with full Xcode 26.6"
+  },
+  "sources": [
+    {
+      "sourceId": "apple-configure-app-icon",
+      "title": "Configuring your app icon using an asset catalog",
+      "sourceUrl": "https://developer.apple.com/documentation/xcode/configuring-your-app-icon",
+      "locator": "Specify app icon variations; Add dark and tinted icon variants; Specify an App Store icon",
+      "documentVersion": "Apple Developer Documentation checked 2026-07-18",
+      "sourceKind": "official-guidance",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "apple-hig-app-icons",
+      "title": "Human Interface Guidelines: App icons",
+      "sourceUrl": "https://developer.apple.com/design/human-interface-guidelines/app-icons/",
+      "locator": "Layer design; Icon shape; Appearances; Specifications; June 8, 2026 change log",
+      "documentVersion": "Refined guidance for Liquid Glass 2026-06-08",
+      "sourceKind": "official-guidance",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "apple-appicon-format",
+      "title": "Asset Catalog Format Reference: App Icon Type",
+      "sourceUrl": "https://developer.apple.com/library/archive/documentation/Xcode/Reference/xcode_ref-Asset_Catalog_Format/AppIconType.html",
+      "locator": "Contents.json File (Required); Table 6-1 App icon tags; Sample Contents.json File",
+      "documentVersion": "Archived structural reference; modern selectors require current Xcode verification",
+      "sourceKind": "normative",
+      "checkedAt": "2026-07-18"
+    },
+    {
+      "sourceId": "apple-xcode-support",
+      "title": "Xcode support",
+      "sourceUrl": "https://developer.apple.com/support/xcode",
+      "locator": "Latest Xcode versions; Xcode 26.6",
+      "documentVersion": "Xcode 26.6 released 2026-06-25",
+      "sourceKind": "compatibility",
+      "checkedAt": "2026-07-18"
+    }
+  ],
+  "rules": [
+    {
+      "ruleId": "ios.appicon.single-size-1024",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["appicon-any", "appicon-dark", "appicon-tinted"],
+      "sourceIds": ["apple-configure-app-icon"],
+      "platformVersion": "Xcode 26.6; iOS 26.5 SDK",
+      "summary": "Each enabled appearance is represented by a 1024 by 1024 PNG master."
+    },
+    {
+      "ruleId": "ios.appicon.visible-pixels",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["appicon-any", "appicon-dark", "appicon-tinted"],
+      "sourceIds": ["apple-configure-app-icon"],
+      "platformVersion": "Xcode 26.6; iOS 26.5 SDK",
+      "summary": "Every delivered appearance must contain at least one visible pixel."
+    },
+    {
+      "ruleId": "ios.appicon.app-store-master",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["appicon-any", "contents-json"],
+      "sourceIds": ["apple-configure-app-icon"],
+      "platformVersion": "Xcode 26.6; iOS 26.5 SDK",
+      "summary": "The Any 1024 master exists and is referenced by Contents.json."
+    },
+    {
+      "ruleId": "ios.appicon.dark-has-transparency",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["appicon-dark"],
+      "sourceIds": ["apple-configure-app-icon"],
+      "platformVersion": "iOS/iPadOS 18+",
+      "summary": "Dark renders the resolved recipe without a pixel transform; validation rejects an enabled Dark appearance without transparency as a stricter product contract."
+    },
+    {
+      "ruleId": "ios.appicon.tinted-grayscale",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["appicon-tinted"],
+      "sourceIds": ["apple-configure-app-icon"],
+      "platformVersion": "iOS/iPadOS 18+",
+      "summary": "Tinted converts the final resolved composite to grayscale with integer sRGB luma weights 54/183/19, divisor 256, nearest rounding, and preserved alpha."
+    },
+    {
+      "ruleId": "ios.appicon.no-precomputed-mask",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["render-plan", "appicon-any", "appicon-dark", "appicon-tinted"],
+      "sourceIds": ["apple-hig-app-icons"],
+      "platformVersion": "iOS/iPadOS current",
+      "summary": "The renderer does not pre-clip the app icon to the system rounded shape."
+    },
+    {
+      "ruleId": "ios.appicon.contents-json-required",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["contents-json"],
+      "sourceIds": ["apple-appicon-format"],
+      "platformVersion": "Asset Catalog app icon format",
+      "summary": "AppIcon.appiconset contains a parseable Contents.json."
+    },
+    {
+      "ruleId": "ios.appicon.contents-version-1",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["contents-json"],
+      "sourceIds": ["apple-appicon-format"],
+      "platformVersion": "Asset Catalog app icon format",
+      "summary": "Contents.json uses info.version 1."
+    },
+    {
+      "ruleId": "ios.appicon.contents-file-reference",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["contents-json", "appicon-any", "appicon-dark", "appicon-tinted"],
+      "sourceIds": ["apple-appicon-format", "apple-configure-app-icon"],
+      "platformVersion": "Xcode 26.6 candidate selector contract",
+      "summary": "Every filename selector is unique and resolves inside AppIcon.appiconset."
+    },
+    {
+      "ruleId": "ios.appicon.output-srgb",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["appicon-any", "appicon-dark", "appicon-tinted"],
+      "sourceIds": ["apple-hig-app-icons"],
+      "platformVersion": "Icon MVP iOS contract",
+      "summary": "Every exported app icon master uses the project's supported sRGB output subset."
+    },
+    {
+      "ruleId": "ios.appicon.clear-system-derived",
+      "classification": "deterministic",
+      "severity": "info",
+      "origin": "derived",
+      "enforcement": "integration-doc",
+      "appliesTo": ["integration-readme"],
+      "sourceIds": ["apple-configure-app-icon", "apple-hig-app-icons"],
+      "platformVersion": "iOS/iPadOS current",
+      "summary": "Clear presentations are system-derived and do not create extra source files or Contents.json entries.",
+      "presentation": {
+        "title": "Clear appearance is system-derived",
+        "nextAction": "Follow ios/README.md; do not add an extra Clear source file or Contents.json selector."
+      }
+    }
+  ],
+  "spec": {
+    "toolchainBaseline": {
+      "xcodeVersion": "26.6",
+      "xcodeBuild": "17F113",
+      "sdkVersion": "iOS 26.5",
+      "localValidationStatus": "candidate-needs-xcode"
+    },
+    "assetCatalog": {
+      "directoryName": "AppIcon.appiconset",
+      "contentsFilename": "Contents.json",
+      "contentsFormatVersion": 1,
+      "idiom": "universal",
+      "platform": "ios",
+      "masterWidthPx": 1024,
+      "masterHeightPx": 1024,
+      "systemAppliesMask": true,
+      "appearances": [
+        {
+          "appearance": "any",
+          "requiredByDefault": true,
+          "outputWhen": "iOS target enabled",
+          "alphaPolicy": "xcode-validated",
+          "colorPolicy": "srgb"
+        },
+        {
+          "appearance": "dark",
+          "requiredByDefault": false,
+          "outputWhen": "user explicitly enables or edits Dark",
+          "alphaPolicy": "requires-transparency",
+          "colorPolicy": "srgb"
+        },
+        {
+          "appearance": "tinted",
+          "requiredByDefault": false,
+          "outputWhen": "user explicitly enables or edits Tinted",
+          "alphaPolicy": "xcode-validated",
+          "colorPolicy": "grayscale-srgb"
+        }
+      ],
+      "modernSelectorStatus": "candidate-needs-xcode"
+    },
+    "appearanceRendering": {
+      "dark": {
+        "transform": "identity",
+        "alphaPolicy": "validate-only-requires-transparency"
+      },
+      "tinted": {
+        "transform": "final-composite-integer-luma",
+        "colorSpace": "srgb",
+        "weights": {
+          "red": 54,
+          "green": 183,
+          "blue": 19
+        },
+        "divisor": 256,
+        "rounding": "nearest",
+        "alpha": "preserve"
+      }
+    }
+  }
+}

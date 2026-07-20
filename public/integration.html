@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#171816" media="(prefers-color-scheme: dark)">
+    <meta name="description" content="How to integrate Icon exports into Android, iOS, and Web projects.">
+    <title>Integration help · Icon</title>
+    <link rel="stylesheet" href="/public-info.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Icon <span>Local workbench</span></a>
+      <nav aria-label="Public information">
+        <a href="/privacy.html">Privacy</a>
+        <a href="/notices.html">Notices</a>
+        <a href="/sources.html">Sources</a>
+        <a href="/integration.html" aria-current="page">Integration</a>
+      </nav>
+    </header>
+
+    <main>
+      <header class="page-intro">
+        <p class="eyebrow">ZIP to real project</p>
+        <h1>Integration help</h1>
+        <p class="lede">Download validates one immutable project snapshot and produces a single atomic ZIP. Each platform folder includes its own README; use the root Doctor report to confirm exactly what was validated.</p>
+        <dl class="metadata">
+          <div>
+            <dt>MVP targets</dt>
+            <dd>Android · iOS · Web</dd>
+          </div>
+          <div>
+            <dt>Delivery rule</dt>
+            <dd>All enabled targets or none</dd>
+          </div>
+        </dl>
+      </header>
+
+      <section aria-labelledby="before-integration">
+        <h2 id="before-integration">Before integration</h2>
+        <ol>
+          <li>Resolve every Icon Doctor error. Review and explicitly confirm each warning.</li>
+          <li>Keep the root report and each platform README with the exported assets during review.</li>
+          <li>Integrate into a branch and inspect the icon on real launchers, system masks, light/dark appearances, and install surfaces.</li>
+          <li>Do not rename generated resource files unless you also update the consuming manifest or asset catalog.</li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="platform-integration">
+        <h2 id="platform-integration">Platform steps</h2>
+        <article class="platform">
+          <span class="scope-label">Android</span>
+          <h3>Copy the <code>res</code> directory into the Android app module</h3>
+          <p>Set <code>android:icon</code> to <code>@mipmap/ic_launcher</code> and <code>android:roundIcon</code> to <code>@mipmap/ic_launcher_round</code>. The MVP includes Legacy and round density PNGs plus adaptive foreground, background, and monochrome resources. Eligible layers use VectorDrawable; other layers use density PNGs.</p>
+          <p>Upload <code>play_store_512.png</code> separately as the Google Play listing icon. It is a full square without a precomputed system mask or outer shadow.</p>
+        </article>
+        <article class="platform">
+          <span class="scope-label">iOS</span>
+          <h3>Copy <code>AppIcon.appiconset</code> into <code>Assets.xcassets</code></h3>
+          <p>Any is always emitted. Dark and Tinted are emitted only when explicitly enabled. Dark preserves the resolved recipe and must contain transparency. Tinted is converted to grayscale after final composition while preserving alpha. iOS applies the system mask, so do not pre-mask these files.</p>
+        </article>
+        <article class="platform">
+          <span class="scope-label">Web</span>
+          <h3>Merge only the <code>icons</code> member</h3>
+          <p>Merge only the <code>icons</code> member from <code>manifest-icons.fragment.json</code> into the application's existing Web App Manifest. Do not replace the whole manifest. Link <code>favicon.ico</code> with <code>rel="icon"</code> and <code>apple-touch-icon.png</code> with <code>rel="apple-touch-icon"</code>; the regular and maskable PWA PNGs are referenced by the fragment.</p>
+        </article>
+      </section>
+
+      <section aria-labelledby="project-verification">
+        <h2 id="project-verification">Verify in the consuming project</h2>
+        <ul>
+          <li><strong>Android:</strong> build with the target project's supported JDK and Android SDK, then inspect legacy, round, adaptive, and themed launcher presentations.</li>
+          <li><strong>iOS:</strong> build with the current supported full Xcode, then inspect Any and every enabled appearance.</li>
+          <li><strong>Web:</strong> build the merged manifest, install the PWA, and confirm regular, maskable, favicon, and Apple touch icon references.</li>
+          <li>Return to the workbench and regenerate the entire ZIP if the source or recipe changes; do not mix files from different runs.</li>
+        </ul>
+        <div class="callout">
+          <p>A successful browser-side structural check is not a substitute for Android or Xcode compilation. The public MVP gate stays open until both native projects build in their authoritative toolchains.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Integration instructions mirror the README files produced inside each platform folder.</p>
+      <nav aria-label="Footer links">
+        <a href="/">Workbench</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/notices.html">Notices</a>
+        <a href="/sources.html">Sources</a>
+      </nav>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#171816" media="(prefers-color-scheme: dark)">
+    <meta name="description" content="Official Android, Apple, and Web icon specification sources used by Icon.">
+    <title>Specification sources · Icon</title>
+    <link rel="stylesheet" href="/public-info.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Icon <span>Local workbench</span></a>
+      <nav aria-label="Public information">
+        <a href="/privacy.html">Privacy</a>
+        <a href="/notices.html">Notices</a>
+        <a href="/sources.html" aria-current="page">Sources</a>
+        <a href="/integration.html">Integration</a>
+      </nav>
+    </header>
+
+    <main>
+      <header class="page-intro">
+        <p class="eyebrow">Versioned rule basis</p>
+        <h1>Specification sources</h1>
+        <p class="lede">These official and normative documents define the platform fixtures used by adapters, validators, and Icon Doctor. The browser never treats a live page or runtime cache as its rule source.</p>
+        <dl class="metadata">
+          <div>
+            <dt>Fixture check</dt>
+            <dd>2026-07-18</dd>
+          </div>
+          <div>
+            <dt>Policy</dt>
+            <dd>Conflict blocks release</dd>
+          </div>
+        </dl>
+      </header>
+
+      <section aria-labelledby="source-method">
+        <h2 id="source-method">How sources are used</h2>
+        <ol>
+          <li>Official pages are reviewed before a release candidate.</li>
+          <li>Applicable requirements are recorded in versioned JSON fixtures with locator, document version, review date, and hash.</li>
+          <li>Runtime validation reads those shipped fixtures, not a network response or cached copy.</li>
+          <li>A source change must update the fixture, adapter, Doctor rule, integration help, and real-project evidence together.</li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="android-sources">
+        <h2 id="android-sources">Android and Google Play</h2>
+        <ul class="source-list">
+          <li><strong><a href="https://developer.android.com/develop/ui/compose/system/icon_design_adaptive">Adaptive icons</a></strong><span>Design adaptive icons; size all layers; add the icon to an app.</span><small>Last updated 2026-06-16 UTC</small></li>
+          <li><strong><a href="https://developer.android.com/reference/android/graphics/drawable/AdaptiveIconDrawable.html">AdaptiveIconDrawable API reference</a></strong><span>Class overview; MASK_SIZE; getMonochrome.</span><small>Checked 2026-07-18</small></li>
+          <li><strong><a href="https://developer.android.com/distribute/aep/aep-req-theme-app-icons">AEP themed app icons</a></strong><span>Themed app icon requirements.</span><small>Last updated 2026-06-24 UTC</small></li>
+          <li><strong><a href="https://developer.android.com/training/multiscreen/screendensities">Support different pixel densities</a></strong><span>Alternative bitmaps and mipmap directories.</span><small>Last updated 2026-03-05 UTC</small></li>
+          <li><strong><a href="https://developer.android.com/distribute/google-play/resources/icon-design-specifications">Google Play icon design specifications</a></strong><span>Creating assets; attributes; sizing.</span><small>Last updated 2026-06-15 UTC</small></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="apple-sources">
+        <h2 id="apple-sources">Apple</h2>
+        <ul class="source-list">
+          <li><strong><a href="https://developer.apple.com/documentation/xcode/configuring-your-app-icon">Configuring your app icon using an asset catalog</a></strong><span>Any, Dark, Tinted, and App Store delivery.</span><small>Checked 2026-07-18</small></li>
+          <li><strong><a href="https://developer.apple.com/design/human-interface-guidelines/app-icons/">Human Interface Guidelines: App icons</a></strong><span>Layer design, shape, appearances, and specifications.</span><small>Guidance refined 2026-06-08</small></li>
+          <li><strong><a href="https://developer.apple.com/library/archive/documentation/Xcode/Reference/xcode_ref-Asset_Catalog_Format/AppIconType.html">Asset Catalog Format Reference: App Icon Type</a></strong><span>Archived structural reference for Contents.json. Modern selectors still require current Xcode verification.</span><small>Checked 2026-07-18</small></li>
+          <li><strong><a href="https://developer.apple.com/support/xcode">Xcode support</a></strong><span>Latest supported Xcode versions.</span><small>Xcode 26.6 released 2026-06-25</small></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="web-sources">
+        <h2 id="web-sources">Web</h2>
+        <ul class="source-list">
+          <li><strong><a href="https://www.w3.org/TR/2026/WD-appmanifest-20260507/">Web Application Manifest</a></strong><span>Icons and purpose members.</span><small>W3C Working Draft 2026-05-07</small></li>
+          <li><strong><a href="https://www.w3.org/TR/2026/WD-appmanifest-20260507/#icon-masks">Web Application Manifest: Icon masks and safe zone</a></strong><span>Maskable icon safe-zone geometry.</span><small>W3C Working Draft 2026-05-07</small></li>
+          <li><strong><a href="https://www.w3.org/TR/2021/WD-image-resource-20210604/">Image Resource</a></strong><span>Processing an image resource from JSON.</span><small>W3C Working Draft 2021-06-04</small></li>
+          <li><strong><a href="https://web.dev/articles/add-manifest">Add a web app manifest</a></strong><span>Manifest icons and Chromium size guidance.</span><small>Last updated 2024-09-18; checked 2026-07-18</small></li>
+          <li><strong><a href="https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html">Configuring Web Applications</a></strong><span>Archived Safari Web Clip icon guidance.</span><small>Checked 2026-07-18</small></li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Official pages are human-reviewed; versioned fixtures remain the production source of truth until the next audited update.</p>
+      <nav aria-label="Footer links">
+        <a href="/">Workbench</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/notices.html">Notices</a>
+        <a href="/integration.html">Integration</a>
+      </nav>
+    </footer>
+  </body>
+</html>

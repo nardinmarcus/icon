@@ -1,0 +1,250 @@
+import { createHash } from 'node:crypto'
+import { readdir, readFile, stat } from 'node:fs/promises'
+import path from 'node:path'
+
+const root = process.cwd()
+const distRoot = path.join(root, 'dist')
+const pages = [
+  { path: 'privacy.html', heading: 'Privacy', marker: 'Files stay in your browser' },
+  { path: 'notices.html', heading: 'Third-party notices', marker: 'Complete license text' },
+  { path: 'sources.html', heading: 'Specification sources', marker: '2026-07-18' },
+  { path: 'integration.html', heading: 'Integration help', marker: 'manifest-icons.fragment.json' },
+]
+
+async function mustRead(relativePath) {
+  try {
+    return await readFile(path.join(distRoot, relativePath), 'utf8')
+  } catch {
+    throw new Error(`Production build is missing ${relativePath}.`)
+  }
+}
+
+async function verifyVersionedFile(relativePath, expected) {
+  const bytes = await readFile(path.join(root, relativePath))
+  const sha256 = createHash('sha256').update(bytes).digest('hex')
+  if (bytes.byteLength !== expected.byteLength || sha256 !== expected.sha256) {
+    throw new Error(`${relativePath} does not match its versioned byte length and SHA-256.`)
+  }
+  return bytes
+}
+
+for (const page of pages) {
+  const html = await mustRead(page.path)
+  for (const required of [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<meta name="viewport"',
+    '<link rel="stylesheet" href="/public-info.css">',
+    `<h1>${page.heading}</h1>`,
+    page.marker,
+  ]) {
+    if (!html.includes(required)) throw new Error(`${page.path} is missing ${required}.`)
+  }
+  if (/<script\b/i.test(html) || /<(?:form|iframe|object|embed)\b/i.test(html)) {
+    throw new Error(`${page.path} contains an unnecessary active or embedded element.`)
+  }
+  for (const match of html.matchAll(/href="(\/[^"]+)"/g)) {
+    const target = match[1].replace(/^\//, '') || 'index.html'
+    if (/^(?:https?:)?\/\//.test(match[1]) || match[1].startsWith('/#')) continue
+    await stat(path.join(distRoot, target)).catch(() => {
+      throw new Error(`${page.path} links to missing local target ${match[1]}.`)
+    })
+  }
+}
+
+const packageLock = JSON.parse(await readFile(path.join(root, 'package-lock.json'), 'utf8'))
+const packageMetadata = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
+const updateMetadata = JSON.parse(await mustRead('update.json'))
+if (
+  Object.keys(updateMetadata).sort().join(',') !== 'severity,version'
+  || updateMetadata.version !== packageMetadata.version
+  || updateMetadata.severity !== 'normal'
+) {
+  throw new Error('update.json must contain only the current package version and normal severity.')
+}
+const notices = await mustRead('third-party-notices.txt')
+const expectedPackages = [
+  'react',
+  'react-dom',
+  'scheduler',
+  'zod',
+  'fflate',
+  'opentype.js',
+  'pathkit-wasm',
+  'idb',
+  'workbox-core',
+  'workbox-routing',
+  'workbox-cacheable-response',
+  'workbox-expiration',
+  'workbox-strategies',
+  'workbox-precaching',
+  'workbox-window',
+  'vite-plugin-pwa',
+]
+for (const packageName of expectedPackages) {
+  const version = packageLock.packages?.[`node_modules/${packageName}`]?.version
+  if (!version || !notices.includes(`PACKAGE: ${packageName} ${version}`)) {
+    throw new Error(`Public notice is missing locked package ${packageName}.`)
+  }
+}
+if (!notices.includes('PACKAGE: pathkit-wasm 1.0.0\nROLE: Skia PathOps filled-region bounds\nLICENSE: BSD-3-Clause')) {
+  throw new Error('Public notice must identify PathKit 1.0.0 and its BSD-3-Clause license.')
+}
+
+const noticesHtml = await mustRead('notices.html')
+for (const [label, packageName] of [
+  ['React / React DOM', 'react'],
+  ['Scheduler', 'scheduler'],
+  ['Zod', 'zod'],
+  ['fflate', 'fflate'],
+  ['opentype.js', 'opentype.js'],
+  ['PathKit', 'pathkit-wasm'],
+  ['idb', 'idb'],
+  ['Workbox modules', 'workbox-core'],
+  ['vite-plugin-pwa', 'vite-plugin-pwa'],
+]) {
+  const version = packageLock.packages?.[`node_modules/${packageName}`]?.version
+  if (!noticesHtml.includes(`<td>${label}</td><td>${version}</td>`)) {
+    throw new Error(`Readable notice table is missing ${label} ${version}.`)
+  }
+}
+if (!noticesHtml.includes('<td>PathKit</td><td>1.0.0</td><td>Skia PathOps filled-region bounds</td><td>BSD-3-Clause</td>')) {
+  throw new Error('Readable notice table must identify the shipped PathKit role and BSD-3-Clause license.')
+}
+
+const fontRegistry = JSON.parse(await readFile(
+  path.join(root, 'fixtures', 'source-text', 'font-registry.v1.json'),
+  'utf8',
+))
+for (const font of fontRegistry.fonts) {
+  if (!notices.includes(font.family)) throw new Error(`Public notice is missing font ${font.family}.`)
+  const licensePath = path.join('fixtures', 'source-text', font.license.licensePath)
+  const licenseBytes = await verifyVersionedFile(licensePath, font.license)
+  if (!notices.includes(licenseBytes.toString('utf8').trim())) {
+    throw new Error(`Public notice does not reproduce ${font.license.licensePath}.`)
+  }
+}
+const fontNoticeBytes = await verifyVersionedFile(
+  path.join('fixtures', 'source-text', fontRegistry.notice.path),
+  fontRegistry.notice,
+)
+if (!notices.includes(fontNoticeBytes.toString('utf8').trim())) {
+  throw new Error('Public notice does not reproduce the built-in font notice.')
+}
+
+const sourceExampleRegistry = JSON.parse(await readFile(
+  path.join(root, 'fixtures', 'source-examples', 'source-examples.v1.json'),
+  'utf8',
+))
+const sourceExampleNotice = await verifyVersionedFile(
+  path.join('fixtures', 'source-examples', sourceExampleRegistry.licenseNotice.path),
+  sourceExampleRegistry.licenseNotice,
+)
+if (!notices.includes(sourceExampleNotice.toString('utf8').trim())) {
+  throw new Error('Public notice does not reproduce the source-example notice.')
+}
+for (const sampleName of ['Orbit', 'Spark', 'Brackets']) {
+  if (!notices.includes(sampleName)) throw new Error(`Public notice is missing source example ${sampleName}.`)
+}
+
+const integrationContract = JSON.parse(await readFile(
+  path.join(root, 'fixtures', 'public-info', 'integration-copy.v1.json'),
+  'utf8',
+))
+const integrationHtml = await mustRead('integration.html')
+const integrationText = integrationHtml
+  .replace(/<[^>]+>/g, ' ')
+  .replaceAll('&amp;', '&')
+  .replaceAll('&quot;', '"')
+  .replace(/\s+/g, ' ')
+for (const [platform, phrases] of Object.entries(integrationContract.platforms)) {
+  for (const phrase of phrases) {
+    if (!integrationText.includes(phrase)) {
+      throw new Error(`Integration page is missing ${platform} contract phrase: ${phrase}`)
+    }
+  }
+}
+
+const sourcesHtml = await mustRead('sources.html')
+for (const fixturePath of [
+  'fixtures/platform-specs/android-launcher.v1.json',
+  'fixtures/platform-specs/ios-appicon.v1.json',
+  'fixtures/platform-specs/web-pwa-icons.v1.json',
+]) {
+  const fixture = JSON.parse(await readFile(path.join(root, fixturePath), 'utf8'))
+  if (!sourcesHtml.includes(fixture.checkedAt)) {
+    throw new Error(`Specification page is missing ${fixturePath} checkedAt.`)
+  }
+  for (const source of fixture.sources) {
+    if (!sourcesHtml.includes(source.sourceUrl)) {
+      throw new Error(`Specification page is missing ${source.sourceId}.`)
+    }
+  }
+}
+
+const headers = await mustRead('_headers')
+for (const directive of [
+  "Content-Security-Policy: default-src 'self'",
+  'X-Content-Type-Options: nosniff',
+  'Referrer-Policy: no-referrer',
+  "frame-ancestors 'none'",
+  'Permissions-Policy:',
+]) {
+  if (!headers.includes(directive)) throw new Error(`Cloudflare Pages headers are missing ${directive}.`)
+}
+if (!headers.includes('/update.json\n  Cache-Control: no-store')) {
+  throw new Error('Cloudflare Pages headers must prevent update metadata caching.')
+}
+if (!headers.includes("script-src 'self' 'wasm-unsafe-eval'")) {
+  throw new Error('Cloudflare Pages CSP must allow same-origin WebAssembly compilation.')
+}
+
+const serviceWorker = await mustRead('sw.js')
+if (serviceWorker.includes('update.json')) {
+  throw new Error('Service Worker must not precache or runtime-cache update.json.')
+}
+for (const publicPath of pages.map((page) => page.path).concat(['public-info.css', 'third-party-notices.txt'])) {
+  if (!serviceWorker.includes(`url:"${publicPath}"`)) {
+    throw new Error(`Service Worker precache is missing ${publicPath}.`)
+  }
+}
+
+const distWasmPaths = (await readdir(distRoot, { recursive: true }))
+  .filter((relativePath) => relativePath.endsWith('.wasm'))
+  .sort()
+if (distWasmPaths.length !== 1 || !path.basename(distWasmPaths[0]).startsWith('pathkit-')) {
+  throw new Error(`Production build must contain exactly one fingerprinted PathKit WASM; found ${distWasmPaths.join(', ') || 'none'}.`)
+}
+const pathKitPackage = packageLock.packages?.['node_modules/pathkit-wasm']
+if (!pathKitPackage || pathKitPackage.version !== '1.0.0') {
+  throw new Error('pathkit-wasm must remain locked to 1.0.0.')
+}
+const sourcePathKitWasm = await readFile(path.join(root, 'node_modules', 'pathkit-wasm', 'bin', 'pathkit.wasm'))
+const distPathKitWasm = await readFile(path.join(distRoot, distWasmPaths[0]))
+const sourcePathKitSha256 = createHash('sha256').update(sourcePathKitWasm).digest('hex')
+const distPathKitSha256 = createHash('sha256').update(distPathKitWasm).digest('hex')
+if (
+  distPathKitWasm.byteLength !== sourcePathKitWasm.byteLength
+  || distPathKitSha256 !== sourcePathKitSha256
+) {
+  throw new Error('Production PathKit WASM does not match the locked installed package bytes.')
+}
+const pathKitWasmUrl = distWasmPaths[0].split(path.sep).join('/')
+if (!serviceWorker.includes(`url:"${pathKitWasmUrl}"`)) {
+  throw new Error(`Service Worker precache is missing ${pathKitWasmUrl}.`)
+}
+
+console.log(JSON.stringify({
+  status: 'passed',
+  pages: pages.map((page) => `/${page.path}`),
+  packages: expectedPackages.length,
+  fonts: fontRegistry.fonts.length,
+  sourceExamples: 3,
+  pathKitWasm: {
+    url: `/${pathKitWasmUrl}`,
+    bytes: distPathKitWasm.byteLength,
+    sha256: distPathKitSha256,
+    precached: true,
+  },
+  cloudflareHeaders: 'present in production artifact; online enforcement still requires deployment',
+}, null, 2))

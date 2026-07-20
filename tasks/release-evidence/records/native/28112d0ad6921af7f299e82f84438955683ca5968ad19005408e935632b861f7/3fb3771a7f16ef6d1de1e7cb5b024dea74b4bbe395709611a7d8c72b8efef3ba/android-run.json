@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-28112d0ad6921af7f299e82f84438955683ca5968ad19005408e935632b861f7",
+  "input": {
+    "kind": "product-export",
+    "profile": "mvp",
+    "zip": ".tmp/toolchains/generated/path-only.zip",
+    "zipSha256": "b0a679a93cab84582fce305ae83955299289f16891e1c399a20c8d73bf81a41e"
+  },
+  "status": "unavailable",
+  "checkedAt": "2026-07-19T16:37:51.593Z",
+  "phase": "probe",
+  "missing": [
+    "JDK 17",
+    "ANDROID_HOME"
+  ],
+  "message": "Android toolchain unavailable: JDK 17, ANDROID_HOME."
+}

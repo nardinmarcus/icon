@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 3,
+  "measuredAt": "2026-07-20T04:07:09.739Z",
+  "releaseCandidateId": "sha256-dd8eaa1438ed0144eec23758774b5c1cd5a221b53c2292462637b3a20c27d123",
+  "source": "production build; browser-native markers; fresh contexts; no Service Worker controller or cached navigation",
+  "sourceSnapshot": {
+    "gitHead": null,
+    "digest": "sha256-8c38b6fc5d5f6d818d8383e21d44585b2259503c4ea906b30234ea76d63066ef",
+    "fileCount": 288
+  },
+  "environment": {
+    "os": "darwin 25.5.0",
+    "architecture": "arm64",
+    "cpu": "Apple M1 Pro",
+    "logicalCpuCount": 10,
+    "memoryGiB": 16,
+    "node": "v22.22.3",
+    "browser": "Chromium 149.0.7827.55",
+    "headless": true,
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "fixture": "tests/e2e/fixtures/path-only.svg"
+  },
+  "coldShell": {
+    "samples": [213.7, 124.1, 115.6, 108.3, 112.6, 113.9, 112.1, 110.4, 112.6, 118.8],
+    "medianMs": 112.6,
+    "p95Ms": 213.7,
+    "maxMs": 213.7
+  },
+  "pathOnlyImport": {
+    "samples": [41.7, 30.5, 32.1, 35.2, 31.3, 32, 53.6, 32.1, 35.3, 27.6],
+    "medianMs": 32.1,
+    "p95Ms": 53.6,
+    "maxMs": 53.6
+  },
+  "previewResponse": {
+    "samples": [7, 3.6, 5.1, 10, 8.7, 16.7, 16.8, 20.2, 5.6, 5.5, 10.7, 7.3, 9.4, 14.3, 10.9, 14.4, 11.5, 10.3, 11.4, 8.6, 2.8, 6.1, 10.3, 18.9, 7.6, 6.7, 14.3, 6.1, 7.5, 13.6, 5.5, 16.6, 8.9, 14.6, 10.7, 10.2, 9.5, 8.2, 10.8, 7.8, 2.9, 6.3, 8.4, 9.9, 9.3, 11.3, 9.2, 9.2, 9.7, 21.2],
+    "medianMs": 9.4,
+    "p95Ms": 18.9,
+    "maxMs": 21.2
+  },
+  "defaultExport": {
+    "samples": [345, 339, 339.3, 339.9, 334.3, 388.5, 355.5, 342.4, 341.4, 354.2, 348.9, 349.1, 344.1, 348, 345.2, 345.7, 343.9, 342.3, 355.3, 345.8, 347.8, 345.3, 435.3, 340.4, 335.2, 345.4, 346.4, 340, 359.2, 362.2, 389.9, 345.1, 349.5, 359.1, 357.7, 354.9, 350.3, 359, 348.6, 348, 358.8, 347.5, 348.9, 352.4, 357.4, 349.1, 345.7, 358.2, 362.3, 363.6],
+    "medianMs": 348,
+    "p95Ms": 388.5,
+    "maxMs": 435.3
+  },
+  "budgets": {
+    "previewP95Ms": 300,
+    "defaultExportP95Ms": 3000
+  }
+}

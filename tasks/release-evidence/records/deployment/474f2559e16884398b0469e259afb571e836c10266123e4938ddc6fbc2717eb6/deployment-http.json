@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "checkedAt": "2026-07-20T04:25:11.051Z",
+  "candidateId": "sha256-474f2559e16884398b0469e259afb571e836c10266123e4938ddc6fbc2717eb6",
+  "origin": "https://icon.namooca.com",
+  "message": "/ is missing its release marker."
+}

@@ -1,0 +1,18 @@
+# iOS toolchain evidence
+
+`preflight.mjs` validates the versioned fixture, closed artifact set, exact `Contents.json` selectors,
+PNG structure/CRC/semantics, and minimum Xcode project wiring without claiming a native build. Its
+delivery validator is shared with generated product input; the fixed fixture alone adds the project
+and scheme checks plus an opaque-Any sample invariant.
+
+`run.mjs` records the selected developer directory and requires the exact fixture baseline before running unsigned generic-device and simulator builds. Evidence is written below `.tmp/toolchains/ios/` and is intentionally excluded from Git.
+
+`npm run toolchain:ios:generated` is the development entry point. For a release candidate, use `npm run release:native:ios -- --candidate-id sha256-…`. The release wrapper verifies the repository candidate before and after product ZIP generation and after the native run; `run.mjs` independently verifies it before and after Xcode work. Every `run.json`, including a missing-Xcode `unavailable` result, records `candidateId` and the exact input ZIP SHA-256. Candidate drift is an integrity failure and exit 1.
+
+After both candidate-bound native release commands finish, run `npm run release:evidence:native`. It cross-validates the iOS run with its materialized input, structural preflight, selected environment, fixture/contract identity, closed artifact set, and ZIP hash. Every outcome persists the five validated control records; an authoritative pass additionally requires and copies the hashed device/simulator build logs, compiled `Assets.car`, `Info.plist`, assetutil output, and product inspection into persistent release evidence. An iOS `unavailable` record remains partial; only successful builds plus this complete compiled-product attachment set can promote the Xcode-owned requirement.
+
+The generated iOS runners first build the production app and download a real MVP ZIP, then explicitly
+verify the Doctor profile, committed fixture identity, and the conditionally closed Any-only, Dark-only,
+Tinted-only, or Any/Dark/Tinted artifact set. The materialized appearance context is passed into the shared structural
+preflight before replacing the disposable project's AppIcon set or probing Xcode. Product Any alpha
+remains `xcode-validated`; enabled Dark must contain transparency and enabled Tinted must be grayscale.

@@ -1,0 +1,1810 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import path from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { unzipSync } from 'fflate'
+import { decodeCanonicalRgbaPng } from '../../src/export/png'
+
+const packageVersion = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version
+
+type StaticTestServer = Readonly<{
+  origin: string
+  close: () => Promise<void>
+}>
+
+const activeStaticServers = new Set<StaticTestServer>()
+
+async function startStaticTestServer(): Promise<StaticTestServer> {
+  const distRoot = path.join(process.cwd(), 'dist')
+  const mediaTypes: Readonly<Record<string, string>> = {
+    '.css': 'text/css; charset=utf-8',
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.png': 'image/png',
+    '.svg': 'image/svg+xml',
+    '.ttf': 'font/ttf',
+    '.wasm': 'application/wasm',
+    '.webmanifest': 'application/manifest+json',
+  }
+  const server = createServer(async (request, response) => {
+    try {
+      const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname)
+      const relativePath = pathname === '/' ? 'index.html' : pathname.slice(1)
+      const normalized = path.normalize(relativePath)
+      if (path.isAbsolute(normalized) || normalized === '..' || normalized.startsWith(`..${path.sep}`)) {
+        response.writeHead(400).end()
+        return
+      }
+      const bytes = await readFile(path.join(distRoot, normalized))
+      response.writeHead(200, {
+        'Cache-Control': 'no-cache',
+        'Connection': 'close',
+        'Content-Length': bytes.byteLength,
+        'Content-Type': mediaTypes[path.extname(normalized)] ?? 'application/octet-stream',
+        'Content-Security-Policy': "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        ...(normalized === 'sw.js' ? { 'Service-Worker-Allowed': '/' } : {}),
+      })
+      response.end(bytes)
+    } catch {
+      response.writeHead(404, { 'Connection': 'close' }).end()
+    }
+  })
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const address = server.address() as AddressInfo
+  let closed = false
+  const instance: StaticTestServer = {
+    origin: `http://127.0.0.1:${address.port}`,
+    async close() {
+      if (closed) return
+      closed = true
+      activeStaticServers.delete(instance)
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => error ? reject(error) : resolve())
+        server.closeAllConnections()
+      })
+    },
+  }
+  activeStaticServers.add(instance)
+  return instance
+}
+
+test.afterEach(async () => {
+  await Promise.all([...activeStaticServers].map((server) => server.close()))
+})
+
+async function downloadBytes(download: import('@playwright/test').Download): Promise<Buffer> {
+  const stream = await download.createReadStream()
+  if (!stream) throw new Error('Download stream is unavailable.')
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks)
+}
+
+async function seedCriticalUpdate(page: Page, targetVersion: string): Promise<void> {
+  await page.evaluate(async ({ blockedAppVersion, targetVersion: target }) => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('icon-update-policy', 1)
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('policy')) request.result.createObjectStore('policy')
+      }
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const database = request.result
+        const transaction = database.transaction('policy', 'readwrite')
+        transaction.objectStore('policy').put({
+          schemaVersion: 1,
+          blockedAppVersion,
+          targetVersion: target,
+          severity: 'critical',
+          discoveredAt: Date.now(),
+        }, 'critical-update')
+        transaction.oncomplete = () => {
+          database.close()
+          resolve()
+        }
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      }
+    })
+  }, { blockedAppVersion: packageVersion, targetVersion })
+}
+
+async function reviewWarnings(page: Page, expectedCount: number): Promise<void> {
+  const reviewButtons = page.getByRole('button', { name: /^Review warning:/ })
+  await expect(reviewButtons).toHaveCount(expectedCount)
+  for (let index = 0; index < expectedCount; index += 1) {
+    await reviewButtons.first().click()
+  }
+  const continueButton = page.getByRole('button', { name: 'Continue & Download' })
+  await expect(continueButton).toBeEnabled()
+  await continueButton.click()
+}
+
+function exactColorBounds(
+  rgba: Uint8ClampedArray,
+  width: number,
+  color: readonly [number, number, number, number],
+): Readonly<{ minX: number; minY: number; maxX: number; maxY: number }> {
+  let minX = width
+  let minY = rgba.length / 4 / width
+  let maxX = -1
+  let maxY = -1
+  for (let index = 0; index < rgba.length; index += 4) {
+    if (
+      rgba[index] !== color[0]
+      || rgba[index + 1] !== color[1]
+      || rgba[index + 2] !== color[2]
+      || rgba[index + 3] !== color[3]
+    ) continue
+    const pixel = index / 4
+    const x = pixel % width
+    const y = Math.floor(pixel / width)
+    minX = Math.min(minX, x)
+    minY = Math.min(minY, y)
+    maxX = Math.max(maxX, x)
+    maxY = Math.max(maxY, y)
+  }
+  if (maxX < minX || maxY < minY) throw new Error('Expected color was not rendered.')
+  return { minX, minY, maxX, maxY }
+}
+
+function pixelAt(
+  rgba: Uint8ClampedArray,
+  width: number,
+  x: number,
+  y: number,
+): readonly [number, number, number, number] {
+  const offset = (y * width + x) * 4
+  return [rgba[offset], rgba[offset + 1], rgba[offset + 2], rgba[offset + 3]]
+}
+
+function artifactEntryHashes(entries: Readonly<Record<string, Uint8Array>>): Readonly<Record<string, string>> {
+  return Object.fromEntries(Object.entries(entries)
+    .filter(([relativePath]) => relativePath !== 'icon-doctor.json')
+    .map(([relativePath, bytes]) => [relativePath, createHash('sha256').update(bytes).digest('hex')]))
+}
+
+async function waitForControlledOfflineShell(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) throw new Error('Service Worker is unavailable.')
+    await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_resolve, reject) => {
+        window.setTimeout(() => reject(new Error('Service Worker registration timed out.')), 10_000)
+      }),
+    ])
+  })
+  if (!await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) {
+    await page.reload({ waitUntil: 'domcontentloaded' })
+  }
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
+}
+
+async function cachedRequestPaths(page: Page): Promise<Readonly<Record<string, readonly string[]>>> {
+  return page.evaluate(async () => {
+    const result: Record<string, string[]> = {}
+    for (const name of await caches.keys()) {
+      const requests = await (await caches.open(name)).keys()
+      result[name] = requests.map((request) => new URL(request.url).pathname).sort()
+    }
+    return result
+  })
+}
+
+async function importPathOnlySource(page: Page): Promise<void> {
+  await page.getByLabel('Choose source image').setInputFiles(
+    path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
+  )
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
+  await expect(page.getByLabel('Foreground scale')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+}
+
+test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }) => {
+  const consoleErrors: string[] = []
+  const failedRequests: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  page.on('requestfailed', (request) => failedRequests.push(request.url()))
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+  const downloadButton = page.getByRole('button', { name: 'Download ZIP' })
+  await expect(downloadButton).toBeDisabled()
+
+  await importPathOnlySource(page)
+  await expect(page.getByRole('status')).toContainText('Ready to export')
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+  await expect(downloadButton).toBeEnabled()
+
+  const downloadPromise = page.waitForEvent('download')
+  await downloadButton.click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('path-only.zip')
+  const entries = unzipSync(await downloadBytes(download))
+
+  expect(Object.keys(entries).sort()).toEqual([
+    'android/README.md',
+    'android/play_store_512.png',
+    'android/res/drawable/ic_launcher_background.xml',
+    'android/res/drawable/ic_launcher_foreground.xml',
+    'android/res/drawable/ic_launcher_monochrome.xml',
+    'android/res/mipmap-anydpi-v26/ic_launcher.xml',
+    'android/res/mipmap-anydpi-v26/ic_launcher_round.xml',
+    'android/res/mipmap-hdpi/ic_launcher.png',
+    'android/res/mipmap-hdpi/ic_launcher_round.png',
+    'android/res/mipmap-mdpi/ic_launcher.png',
+    'android/res/mipmap-mdpi/ic_launcher_round.png',
+    'android/res/mipmap-xhdpi/ic_launcher.png',
+    'android/res/mipmap-xhdpi/ic_launcher_round.png',
+    'android/res/mipmap-xxhdpi/ic_launcher.png',
+    'android/res/mipmap-xxhdpi/ic_launcher_round.png',
+    'android/res/mipmap-xxxhdpi/ic_launcher.png',
+    'android/res/mipmap-xxxhdpi/ic_launcher_round.png',
+    'icon-doctor.json',
+    'ios/Assets.xcassets/AppIcon.appiconset/AppIcon-Any-1024.png',
+    'ios/Assets.xcassets/AppIcon.appiconset/Contents.json',
+    'ios/README.md',
+    'web/README.md',
+    'web/apple-touch-icon.png',
+    'web/favicon.ico',
+    'web/icon-192-maskable.png',
+    'web/icon-192.png',
+    'web/icon-512-maskable.png',
+    'web/icon-512.png',
+    'web/manifest-icons.fragment.json',
+  ])
+
+  expect(Object.keys(entries).some((entry) => /Dark|Tinted/.test(entry))).toBe(false)
+  const androidDensities = [
+    ['mdpi', 48],
+    ['hdpi', 72],
+    ['xhdpi', 96],
+    ['xxhdpi', 144],
+    ['xxxhdpi', 192],
+  ] as const
+  for (const [density, size] of androidDensities) {
+    expect(decodeCanonicalRgbaPng(entries[`android/res/mipmap-${density}/ic_launcher.png`]))
+      .toMatchObject({ width: size, height: size })
+    expect(decodeCanonicalRgbaPng(entries[`android/res/mipmap-${density}/ic_launcher_round.png`]))
+      .toMatchObject({ width: size, height: size })
+  }
+  const defaultLegacy = decodeCanonicalRgbaPng(entries['android/res/mipmap-mdpi/ic_launcher.png'])
+  const defaultRound = decodeCanonicalRgbaPng(entries['android/res/mipmap-mdpi/ic_launcher_round.png'])
+  expect(pixelAt(defaultLegacy.rgba, defaultLegacy.width, 0, 0)[3]).toBe(255)
+  expect(pixelAt(defaultRound.rgba, defaultRound.width, 0, 0)[3]).toBe(0)
+  expect(decodeCanonicalRgbaPng(entries['android/play_store_512.png']))
+    .toMatchObject({ width: 512, height: 512 })
+  const roundAdaptiveXml = new TextDecoder().decode(entries['android/res/mipmap-anydpi-v26/ic_launcher_round.xml'])
+  expect(roundAdaptiveXml).toContain('@drawable/ic_launcher_background')
+  expect(roundAdaptiveXml).toContain('@drawable/ic_launcher_foreground')
+  expect(roundAdaptiveXml).toContain('@drawable/ic_launcher_monochrome')
+  const fragment = JSON.parse(new TextDecoder().decode(entries['web/manifest-icons.fragment.json'])) as {
+    icons: Array<{ src: string }>
+  }
+  expect(fragment.icons).toHaveLength(4)
+  for (const icon of fragment.icons) expect(entries[`web/${icon.src}`]).toBeDefined()
+
+  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+    status: string
+    resolvedScopes: Array<{ target: string; scope: string; delivery: string; shape?: string }>
+    artifacts: Array<{ target: string; path: string; byteLength: number; sha256: string }>
+  }
+  expect(report.status).toBe('passed')
+  expect(report.artifacts).toHaveLength(28)
+  expect(report.resolvedScopes.filter(({ target }) => target === 'android')).toEqual([
+    expect.objectContaining({ scope: 'adaptive', delivery: 'mvp' }),
+    expect.objectContaining({ scope: 'monochrome', delivery: 'mvp' }),
+    expect.objectContaining({ scope: 'legacy', delivery: 'mvp', shape: 'square' }),
+    expect.objectContaining({ scope: 'play-store', delivery: 'mvp' }),
+  ])
+  for (const artifact of report.artifacts) {
+    const bytes = entries[`${artifact.target}/${artifact.path}`]
+    expect(bytes.byteLength).toBe(artifact.byteLength)
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(artifact.sha256)
+  }
+  await expect(page.getByRole('status')).toContainText('28 verified artifacts')
+  await expect(page.getByText('Last export passed')).toBeVisible()
+  expect(consoleErrors).toEqual([])
+  expect(failedRequests).toEqual([])
+})
+
+test('uses one bundled Sample as an ordinary, self-contained project source', async ({ page }) => {
+  await page.goto('/')
+  const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
+  const examplesTab = page.getByRole('tab', { name: 'Examples', exact: true })
+  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
+  await examplesTab.click()
+  await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText('Sample', { exact: true })).toHaveCount(3)
+
+  const orbit = page.getByRole('radio', { name: /Orbit/ })
+  await page.locator('label').filter({ has: orbit }).click()
+  await expect(orbit).toBeChecked()
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Sample')
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('CC0-1.0')
+  await expect(page.getByText('Source · Sample Orbit · CC0-1.0')).toBeVisible()
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+
+  const sampleExportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const sampleEntries = unzipSync(await downloadBytes(await sampleExportPromise))
+  const sampleReport = JSON.parse(new TextDecoder().decode(sampleEntries['icon-doctor.json'])) as {
+    schemaVersion: number
+    project: { sourceOrigin: Record<string, unknown> }
+    artifacts: unknown[]
+  }
+  expect(sampleReport.schemaVersion).toBe(7)
+  expect(sampleReport.artifacts).toHaveLength(28)
+  expect(sampleReport.project.sourceOrigin).toMatchObject({
+    kind: 'sample',
+    sampleId: 'orbit',
+    sampleName: 'Orbit',
+    registryId: 'source-examples',
+    registryVersion: '1.0.0',
+    license: 'CC0-1.0',
+  })
+  expect(Object.keys(sampleEntries).some((entry) => entry.includes('source-examples'))).toBe(false)
+
+  await imageTab.click()
+  await page.getByLabel('Choose source image').setInputFiles(
+    path.join(process.cwd(), 'fixtures/source-examples/assets/orbit.svg'),
+  )
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Upload')
+
+  const uploadExportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const uploadEntries = unzipSync(await downloadBytes(await uploadExportPromise))
+  const uploadReport = JSON.parse(new TextDecoder().decode(uploadEntries['icon-doctor.json'])) as {
+    project: { sourceOrigin: Record<string, unknown> }
+  }
+  expect(uploadReport.project.sourceOrigin).toEqual({ kind: 'upload' })
+  expect(artifactEntryHashes(uploadEntries)).toEqual(artifactEntryHashes(sampleEntries))
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
+  await expect(orbit).toBeChecked()
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await page.reload()
+  await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
+  await expect(orbit).toBeChecked()
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const savedBytes = await downloadBytes(await savePromise)
+  const savedEntries = unzipSync(savedBytes)
+  expect(Object.keys(savedEntries).sort()).toEqual(['assets/source.svg', 'project.json'])
+  const savedDocument = JSON.parse(new TextDecoder().decode(savedEntries['project.json'])) as {
+    schemaVersion: number
+    sourceOrigin: Record<string, unknown>
+  }
+  expect(savedDocument.schemaVersion).toBe(8)
+  expect(savedDocument.sourceOrigin).toMatchObject({
+    kind: 'sample',
+    sampleId: 'orbit',
+    registryId: 'source-examples',
+    license: 'CC0-1.0',
+  })
+
+  const spark = page.getByRole('radio', { name: /Spark/ })
+  await page.locator('label').filter({ has: spark }).click()
+  await expect(spark).toBeChecked()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'Orbit.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: savedBytes,
+  })
+  await expect(orbit).toBeChecked()
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
+})
+
+test('compiles one bundled font into a self-contained Text source and bitmap-only platform output', async ({ page }) => {
+  const fontRequests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('.ttf')) fontRequests.push(request.url())
+  })
+
+  await page.goto('/')
+  const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
+  const textTab = page.getByRole('tab', { name: 'Text', exact: true })
+  const examplesTab = page.getByRole('tab', { name: 'Examples', exact: true })
+  await imageTab.focus()
+  await imageTab.press('End')
+  await expect(examplesTab).toBeFocused()
+  await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
+  await examplesTab.press('ArrowRight')
+  await expect(imageTab).toBeFocused()
+  await imageTab.press('ArrowLeft')
+  await expect(examplesTab).toBeFocused()
+  await examplesTab.press('Home')
+  await expect(imageTab).toBeFocused()
+  await imageTab.press('ArrowRight')
+  await expect(textTab).toBeFocused()
+  await expect(textTab).toHaveAttribute('aria-selected', 'true')
+  const fontSelect = page.getByRole('combobox', { name: 'Font' })
+  await expect(fontSelect.locator('option')).toHaveCount(12)
+  await fontSelect.selectOption('press-start-2p')
+  const textInput = page.getByRole('textbox', { name: 'Text' })
+  await textInput.fill('ICON 42')
+  await expect(page.getByText('Coverage complete · 7 characters')).toBeVisible()
+  await expect.poll(() => fontRequests.length).toBe(1)
+  expect(new URL(fontRequests[0]).origin).toBe(new URL(page.url()).origin)
+
+  await page.getByRole('button', { name: 'Use Text' }).click()
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Text')
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON 42')
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Press Start 2P')
+  await expect(page.getByText(/Source · Text “ICON 42” · Press Start 2P/)).toBeVisible()
+
+  await textInput.fill('ICON 43')
+  await expect(page.getByText('Coverage complete · 7 characters')).toBeVisible()
+  await expect(page.getByText('Draft not applied · Apply before Save or Download.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save Project' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Update Text' }).click()
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON 43')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(textInput).toHaveValue('ICON 42')
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(textInput).toHaveValue('ICON 43')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(textInput).toHaveValue('ICON 42')
+  expect(fontRequests).toHaveLength(1)
+
+  const textExportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const textEntries = unzipSync(await downloadBytes(await textExportPromise))
+  const textReport = JSON.parse(new TextDecoder().decode(textEntries['icon-doctor.json'])) as {
+    schemaVersion: number
+    project: {
+      schemaVersion: number
+      sourceOrigin: Record<string, unknown>
+      sourceSha256: string
+      text: {
+        intent: { text: string; font: { id: string; version: string; fingerprint: string } }
+        compilation: { registryId: string; rendererId: string }
+        canonicalAssetSha256: string
+      }
+    }
+    vectorEligibility: Record<string, string>
+    artifacts: unknown[]
+  }
+  expect(textReport.schemaVersion).toBe(7)
+  expect(textReport.project).toMatchObject({
+    schemaVersion: 8,
+    sourceOrigin: { kind: 'text' },
+    text: {
+      intent: { text: 'ICON 42', font: { id: 'press-start-2p', version: '3.000' } },
+      compilation: { registryId: 'source-text-fonts', rendererId: 'source-text-renderer' },
+    },
+  })
+  expect(textReport.project.text.intent.font.fingerprint).toMatch(/^[a-f0-9]{64}$/)
+  expect(textReport.project.text.canonicalAssetSha256).toBe(textReport.project.sourceSha256)
+  expect(textReport.vectorEligibility).toEqual({
+    foreground: 'ineligible:text-source',
+    background: 'eligible',
+    monochrome: 'ineligible:text-source',
+  })
+  expect(textReport.artifacts).toHaveLength(36)
+  expect(Object.keys(textEntries)).toHaveLength(37)
+  expect(Object.keys(textEntries).some((entry) => /\.ttf$|source-text-fonts/.test(entry))).toBe(false)
+  expect(textEntries['android/res/mipmap-mdpi/ic_launcher_foreground.png']).toBeDefined()
+  expect(textEntries['android/res/mipmap-mdpi/ic_launcher_monochrome.png']).toBeDefined()
+  expect(textEntries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
+  expect(textEntries['android/res/drawable/ic_launcher_monochrome.xml']).toBeUndefined()
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const savedBytes = await downloadBytes(await savePromise)
+  const savedEntries = unzipSync(savedBytes)
+  expect(Object.keys(savedEntries).sort()).toEqual(['assets/source.png', 'project.json'])
+  const savedDocument = JSON.parse(new TextDecoder().decode(savedEntries['project.json'])) as {
+    schemaVersion: number
+    sourceOrigin: Record<string, unknown>
+    source: {
+      kind: string
+      intent: { text: string; font: { id: string; fingerprint: string } }
+      compilation: { registryId: string; rendererId: string }
+      asset: { path: string; sha256: string }
+      sha256: string
+    }
+  }
+  expect(savedDocument).toMatchObject({
+    schemaVersion: 8,
+    sourceOrigin: { kind: 'text' },
+    source: {
+      kind: 'text',
+      intent: { text: 'ICON 42', font: { id: 'press-start-2p' } },
+      compilation: { registryId: 'source-text-fonts', rendererId: 'source-text-renderer' },
+      asset: { path: 'assets/source.png' },
+    },
+  })
+  expect(savedDocument.source.intent.font.fingerprint).toMatch(/^[a-f0-9]{64}$/)
+  expect(savedDocument.source.sha256).toBe(savedDocument.source.asset.sha256)
+
+  await page.getByRole('tab', { name: 'Image', exact: true }).click()
+  await page.getByLabel('Choose source image').setInputFiles({
+    name: 'text-canonical.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(savedEntries['assets/source.png']),
+  })
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Upload')
+  const uploadExportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const uploadEntries = unzipSync(await downloadBytes(await uploadExportPromise))
+  const comparableHashes = (entries: Readonly<Record<string, Uint8Array>>) => Object.fromEntries(
+    Object.entries(entries)
+      .filter(([relativePath]) => relativePath !== 'icon-doctor.json' && !relativePath.endsWith('/README.md'))
+      .map(([relativePath, bytes]) => [relativePath, createHash('sha256').update(bytes).digest('hex')]),
+  )
+  expect(comparableHashes(uploadEntries)).toEqual(comparableHashes(textEntries))
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(textTab).toHaveAttribute('aria-selected', 'true')
+  await expect(textInput).toHaveValue('ICON 42')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  const compiledFontRequestCount = fontRequests.length
+  await page.reload()
+  await expect(textTab).toHaveAttribute('aria-selected', 'true')
+  await expect(textInput).toHaveValue('ICON 42')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+  expect(fontRequests).toHaveLength(compiledFontRequestCount)
+
+  await page.getByRole('tab', { name: 'Examples', exact: true }).click()
+  const spark = page.getByRole('radio', { name: /Spark/ })
+  await page.locator('label').filter({ has: spark }).click()
+  await expect(spark).toBeChecked()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'ICON-42.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: savedBytes,
+  })
+  await expect(textTab).toHaveAttribute('aria-selected', 'true')
+  await expect(textInput).toHaveValue('ICON 42')
+  expect(fontRequests).toHaveLength(compiledFontRequestCount)
+
+  await textInput.fill('中')
+  await expect(page.getByRole('alert')).toContainText('1–12 ASCII characters')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await textInput.fill('ICON 42')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+  expect(fontRequests).toHaveLength(compiledFontRequestCount)
+})
+
+test('saves and reopens the authoritative .icon-project container', async ({ page, browser }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await expect(page.getByRole('button', { name: 'Save Project' })).toBeEnabled()
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const saved = await savePromise
+  expect(saved.suggestedFilename()).toBe('path-only.icon-project')
+  const bytes = await downloadBytes(saved)
+  expect(Object.keys(unzipSync(bytes)).sort()).toEqual(['assets/source.svg', 'project.json'])
+
+  const cleanContext = await browser.newContext()
+  try {
+    const cleanPage = await cleanContext.newPage()
+    await cleanPage.goto(page.url())
+    await expect(cleanPage.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+    await cleanPage.getByLabel('Open Project').setInputFiles({
+      name: 'path-only.icon-project',
+      mimeType: 'application/vnd.icon-project+zip',
+      buffer: bytes,
+    })
+    await expect(cleanPage.getByRole('status')).toContainText('ready to export')
+    await expect(cleanPage.getByLabel('Rendered icon preview')).toBeVisible()
+    await expect(cleanPage.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+  } finally {
+    await cleanContext.close()
+  }
+})
+
+test('imports, exports, saves, and reopens a full safe SVG through the internal scene renderer', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Choose source image').setInputFiles(path.join(process.cwd(), 'tests/e2e/fixtures/full-safe.svg'))
+
+  await expect(page.getByText('full-safe · 12 SVG elements · sRGB work copy')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('safe SVG uses raster platform fallback')
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const exportEntries = unzipSync(await downloadBytes(await exportPromise))
+  expect(Object.keys(exportEntries).filter((entry) => entry.startsWith('android/'))).toHaveLength(25)
+  expect(exportEntries['android/res/mipmap-mdpi/ic_launcher_foreground.png']).toBeDefined()
+  const report = JSON.parse(new TextDecoder().decode(exportEntries['icon-doctor.json'])) as {
+    artifacts: unknown[]
+    vectorEligibility: Record<string, string>
+  }
+  expect(report.artifacts).toHaveLength(36)
+  expect(report.vectorEligibility).toEqual({
+    foreground: 'ineligible:raster-source',
+    background: 'eligible',
+    monochrome: 'ineligible:raster-source',
+  })
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const saved = await savePromise
+  expect(saved.suggestedFilename()).toBe('full-safe.icon-project')
+  const projectBytes = await downloadBytes(saved)
+  expect(Object.keys(unzipSync(projectBytes)).sort()).toEqual([
+    'assets/source.render.png',
+    'assets/source.svg',
+    'project.json',
+  ])
+  const projectEntries = unzipSync(projectBytes)
+  const workCopy = decodeCanonicalRgbaPng(projectEntries['assets/source.render.png'])
+  const pixel = (x: number, y: number) => [...workCopy.rgba.slice((y * workCopy.width + x) * 4, (y * workCopy.width + x) * 4 + 4)]
+  expect(workCopy).toMatchObject({ width: 64, height: 64 })
+  expect(pixel(0, 0)[3]).toBe(0)
+  const left = pixel(8, 32)
+  const right = pixel(56, 32)
+  expect(left[3]).toBeGreaterThan(200)
+  expect(right[3]).toBeGreaterThan(200)
+  expect(right[0]).toBeGreaterThan(left[0])
+
+  await page.reload()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'full-safe.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(page.getByText('full-safe · 12 SVG elements · sRGB work copy')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('ready to export')
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+})
+
+test('restores the current project from a non-authoritative IndexedDB snapshot', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+})
+
+test('clears the current project and its automatic recovery snapshot together', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  page.once('dialog', async (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Clear Project' }).click()
+  await expect(page.getByRole('status')).toContainText('Project cleared')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await expect(page.getByLabel('Rendered icon preview')).toHaveCount(0)
+
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('Choose a source image')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await expect(page.getByLabel('Rendered icon preview')).toHaveCount(0)
+})
+
+test('discards a damaged IndexedDB recovery snapshot without creating a project', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('icon-recovery', 1)
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const database = request.result
+        const transaction = database.transaction('snapshots', 'readwrite')
+        const store = transaction.objectStore('snapshots')
+        const get = store.get('current-project')
+        get.onerror = () => reject(get.error)
+        get.onsuccess = () => {
+          store.put({ ...get.result, bytes: new Uint8Array([1, 2, 3]) })
+        }
+        transaction.oncomplete = () => {
+          database.close()
+          resolve()
+        }
+        transaction.onerror = () => reject(transaction.error)
+      }
+    })
+  })
+
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('damaged recovery snapshot was discarded')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await expect(page.getByLabel('Rendered icon preview')).toHaveCount(0)
+})
+
+test('rejects an unsafe SVG without replacing the current valid project', async ({ page }) => {
+  await page.goto('/')
+  const input = page.locator('input[accept^=".svg"]')
+  await importPathOnlySource(page)
+  await expect(page.getByText('path-only · 1 paths')).toBeVisible()
+
+  const unsafe = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>')
+  await input.setInputFiles({ name: 'unsafe.svg', mimeType: 'image/svg+xml', buffer: unsafe })
+  await expect(page.getByRole('alert')).toContainText('outside the safe SVG subset')
+  await expect(page.getByText('path-only · 1 paths')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+})
+
+test('normalizes PNG, JPEG, and static WebP before exporting raster-safe platform artifacts', async ({ page }) => {
+  await page.goto('/')
+  const input = page.getByLabel('Choose source image')
+  const formats = [
+    { extension: 'png', mediaType: 'image/png', width: 16, height: 12 },
+    { extension: 'jpg', mediaType: 'image/jpeg', width: 16, height: 12 },
+    { extension: 'webp', mediaType: 'image/webp', width: 1, height: 1 },
+  ]
+  let pngBytes: Buffer | undefined
+  for (const format of formats) {
+    const encoded = format.mediaType === 'image/webp'
+      ? Array.from(Buffer.from('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA', 'base64'))
+      : await page.evaluate(async (mediaType) => {
+          const canvas = document.createElement('canvas')
+          canvas.width = 16
+          canvas.height = 12
+          const context = canvas.getContext('2d')
+          if (!context) throw new Error('Canvas unavailable in browser fixture.')
+          context.fillStyle = '#0b6bd3'
+          context.fillRect(0, 0, 16, 12)
+          context.fillStyle = '#ffffff'
+          context.fillRect(4, 2, 8, 8)
+          const blob = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob((value) => value ? resolve(value) : reject(new Error(`Unable to encode ${mediaType}.`)), mediaType)
+          })
+          if (blob.type !== mediaType) throw new Error(`Browser encoded ${blob.type} instead of ${mediaType}.`)
+          return Array.from(new Uint8Array(await blob.arrayBuffer()))
+        }, format.mediaType)
+    const buffer = Buffer.from(encoded)
+    if (format.mediaType === 'image/png') pngBytes = buffer
+    await input.setInputFiles({
+      name: `browser-${format.extension}.${format.extension}`,
+      mimeType: format.mediaType,
+      buffer,
+    })
+    await expect(page.getByText(`browser-${format.extension} · ${format.width}×${format.height} sRGB`)).toBeVisible()
+    await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+  }
+
+  if (!pngBytes) throw new Error('PNG browser fixture is missing.')
+  await input.setInputFiles({ name: 'effect-raster.png', mimeType: 'image/png', buffer: pngBytes })
+  await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await reviewWarnings(page, 2)
+  const entries = unzipSync(await downloadBytes(await downloadPromise))
+  const androidPaths = Object.keys(entries).filter((entry) => entry.startsWith('android/'))
+  expect(androidPaths).toHaveLength(25)
+  expect(entries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
+  expect(entries['android/res/mipmap-mdpi/ic_launcher_foreground.png']).toBeDefined()
+  expect(entries['android/res/mipmap-mdpi/ic_launcher_monochrome.png']).toBeDefined()
+  const adaptiveXml = new TextDecoder().decode(entries['android/res/mipmap-anydpi-v26/ic_launcher.xml'])
+  expect(adaptiveXml).toContain('@mipmap/ic_launcher_foreground')
+  expect(adaptiveXml).toContain('@mipmap/ic_launcher_monochrome')
+  expect(adaptiveXml).toContain('@drawable/ic_launcher_background')
+  const foreground = decodeCanonicalRgbaPng(entries['android/res/mipmap-mdpi/ic_launcher_foreground.png'])
+  const monochrome = decodeCanonicalRgbaPng(entries['android/res/mipmap-mdpi/ic_launcher_monochrome.png'])
+  expect(pixelAt(foreground.rgba, foreground.width, 54, 78)[3]).toBeGreaterThan(0)
+  expect(pixelAt(monochrome.rgba, monochrome.width, 54, 78)[3]).toBe(0)
+
+  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+    status: string
+    issues: Array<{ severity: string; ruleId: string; confirmation?: { acknowledged: boolean } }>
+    artifacts: unknown[]
+    vectorEligibility: Record<string, string>
+    effectRendering: { foreground: string; androidForeground: string; monochrome: string }
+  }
+  expect(report.status).toBe('passed-with-warnings')
+  expect(report.issues
+    .filter(({ severity }) => severity === 'warning')
+    .map(({ ruleId, confirmation }) => ({ ruleId, acknowledged: confirmation?.acknowledged })))
+    .toEqual([
+      { ruleId: 'android.play.icon.no-outer-shadow', acknowledged: true },
+      { ruleId: 'web.maskable.safe-zone', acknowledged: true },
+    ])
+  expect(report.artifacts).toHaveLength(36)
+  expect(report.vectorEligibility).toEqual({
+    foreground: 'ineligible:raster-source',
+    background: 'eligible',
+    monochrome: 'ineligible:raster-source',
+  })
+  expect(report.effectRendering).toMatchObject({
+    foreground: 'drop-shadow',
+    androidForeground: 'drop-shadow',
+    monochrome: 'none',
+  })
+})
+
+test('coalesces a foreground scale gesture and preserves the edited intent in a project file', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const scale = page.getByLabel('Foreground scale')
+
+  await scale.dispatchEvent('pointerdown')
+  await scale.fill('0.8')
+  await scale.fill('0.9')
+  await scale.dispatchEvent('pointerup')
+  await expect(page.getByText('90%', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('73%', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(page.getByText('90%', { exact: true })).toBeVisible()
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const bytes = await downloadBytes(await savePromise)
+  await page.reload()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'path-only.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: bytes,
+  })
+  await expect(page.getByText('90%', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+})
+
+test('edits one solid background through preview, history, recovery, project, and platform outputs', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const picker = page.getByLabel('Background color')
+
+  await picker.fill('#ff0000')
+  await expect(page.getByLabel('Background hex value')).toHaveValue('#ff0000')
+  await expect.poll(() => page.getByLabel('Rendered icon preview').evaluate((canvas) => {
+    const context = (canvas as HTMLCanvasElement).getContext('2d')
+    return context ? [...context.getImageData(0, 0, 1, 1).data] : []
+  })).toEqual([255, 0, 0, 255])
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(picker).toHaveValue('#0b6bd3')
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(picker).toHaveValue('#ff0000')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 30_000 })
+
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await expect(picker).toHaveValue('#ff0000')
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const projectBytes = await downloadBytes(await savePromise)
+  await picker.fill('#0000ff')
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'path-only.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(picker).toHaveValue('#ff0000')
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  expect(new TextDecoder().decode(entries['android/res/drawable/ic_launcher_background.xml'])).toContain('#FFFF0000')
+  const webIcon = decodeCanonicalRgbaPng(entries['web/icon-192.png'])
+  expect([...webIcon.rgba.slice(0, 4)]).toEqual([255, 0, 0, 255])
+  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+    artifacts: Array<{ target: string; path: string; sha256: string }>
+  }
+  const background = report.artifacts.find((artifact) => artifact.path === 'res/drawable/ic_launcher_background.xml')
+  expect(background?.target).toBe('android')
+  expect(background?.sha256).toBe(createHash('sha256').update(entries['android/res/drawable/ic_launcher_background.xml']).digest('hex'))
+})
+
+test('persists normalized position and padding through RenderPlan platform outputs', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const positionX = page.getByLabel('Position X')
+  const padding = page.getByLabel('Padding')
+
+  await positionX.fill('0.25')
+  await padding.fill('0.1')
+  await expect(page.getByText('+25%', { exact: true })).toBeVisible()
+  await expect(page.getByText('10%', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(padding).toHaveValue('0')
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(padding).toHaveValue('0.1')
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const projectBytes = await downloadBytes(await savePromise)
+  const projectEntries = unzipSync(projectBytes)
+  const projectDocument = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
+    schemaVersion: number
+    recipe: { foreground: { positionX: number; positionY: number; padding: number; trim: boolean } }
+  }
+  expect(projectDocument.schemaVersion).toBe(8)
+  expect(projectDocument.recipe.foreground).toMatchObject({ positionX: 0.25, positionY: 0, padding: 0.1, trim: false })
+
+  await page.reload()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'path-only.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(positionX).toHaveValue('0.25')
+  await expect(padding).toHaveValue('0.1')
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  const vector = new TextDecoder().decode(entries['android/res/drawable/ic_launcher_foreground.xml'])
+  expect(vector).toContain('<clip-path android:pathData="M0,0H100V100H0Z" />')
+  const numberAttribute = (name: string) => Number(new RegExp(`android:${name}="([^"]+)"`).exec(vector)?.[1])
+  expect(numberAttribute('scaleX')).toBeCloseTo(0.384)
+  expect(numberAttribute('translateX')).toBeCloseTo(43.05)
+  expect(numberAttribute('translateY')).toBeCloseTo(34.8)
+
+  const web = decodeCanonicalRgbaPng(entries['web/icon-192.png'])
+  const bounds = exactColorBounds(web.rgba, web.width, [255, 255, 255, 255])
+  expect((bounds.minX + bounds.maxX + 1) / 2).toBeCloseTo(120, 5)
+  expect(bounds.maxX - bounds.minX + 1).toBeGreaterThanOrEqual(84)
+  expect(bounds.maxX - bounds.minX + 1).toBeLessThanOrEqual(92)
+})
+
+test('trims transparent raster edges from the canonical alpha work copy', async ({ page }) => {
+  await page.goto('/')
+  const encoded = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 20
+    canvas.height = 20
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Canvas unavailable in browser fixture.')
+    context.clearRect(0, 0, 20, 20)
+    context.fillStyle = '#ffffff'
+    context.fillRect(5, 2, 10, 16)
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Unable to encode PNG fixture.')), 'image/png')
+    })
+    return Array.from(new Uint8Array(await blob.arrayBuffer()))
+  })
+  await page.getByLabel('Choose source image').setInputFiles({
+    name: 'transparent.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(encoded),
+  })
+
+  const trim = page.getByLabel('Trim transparent edges')
+  await expect(trim).toBeEnabled()
+  await trim.check()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(trim).not.toBeChecked()
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(trim).toBeChecked()
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const projectBytes = await downloadBytes(await savePromise)
+  await page.reload()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'transparent.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(trim).toBeChecked()
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  expect(entries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
+  const web = decodeCanonicalRgbaPng(entries['web/icon-192.png'])
+  const savedDocument = JSON.parse(new TextDecoder().decode(unzipSync(projectBytes)['project.json'])) as {
+    recipe: { background: { kind: 'solid'; color: { red: number; green: number; blue: number; alpha: number } } }
+  }
+  const white = [255, 255, 255, 255]
+  const background = savedDocument.recipe.background.color
+  const blue = [background.red, background.green, background.blue, background.alpha]
+  for (const [x, y] of [[96, 96], [60, 96], [132, 96], [96, 36], [96, 156]]) {
+    expect(pixelAt(web.rgba, web.width, x, y)).toEqual(white)
+  }
+  for (const [x, y] of [[0, 0], [191, 0], [0, 191], [191, 191]]) {
+    expect(pixelAt(web.rgba, web.width, x, y)).toEqual(blue)
+  }
+  for (const [x, y] of [[48, 96], [144, 96], [96, 18], [96, 174]]) {
+    const outside = pixelAt(web.rgba, web.width, x, y)
+    const backgroundDistance = outside.slice(0, 3)
+      .reduce((total, channel, index) => total + Math.abs(channel - blue[index]), 0)
+    const foregroundDistance = outside.slice(0, 3)
+      .reduce((total, channel, index) => total + Math.abs(channel - white[index]), 0)
+    expect(outside[3]).toBe(255)
+    expect(backgroundDistance).toBeLessThan(foregroundDistance)
+  }
+})
+
+test('trims path-only SVG from canonical filled bounds through recovery, project, and platform outputs', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const trim = page.getByLabel('Trim transparent edges')
+  await expect(trim).toBeEnabled()
+  await expect(page.getByText('Fit from canonical Skia filled-region bounds.')).toBeVisible()
+  await trim.check()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(trim).not.toBeChecked()
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(trim).toBeChecked()
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await expect(trim).toBeChecked()
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const projectBytes = await downloadBytes(await savePromise)
+  const projectDocumentText = new TextDecoder().decode(unzipSync(projectBytes)['project.json'])
+  const projectDocument = JSON.parse(projectDocumentText) as {
+    recipe: { foreground: { trim: boolean } }
+  }
+  expect(projectDocument.recipe.foreground.trim).toBe(true)
+  expect(projectDocumentText).not.toContain('filledBounds')
+
+  await trim.uncheck()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'path-only.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(trim).toBeChecked()
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  const vector = new TextDecoder().decode(entries['android/res/drawable/ic_launcher_foreground.xml'])
+  const numberAttribute = (name: string) => Number(new RegExp(`android:${name}="([^"]+)"`).exec(vector)?.[1])
+  expect(numberAttribute('scaleX')).toBeCloseTo(0.6)
+  expect(numberAttribute('scaleY')).toBeCloseTo(0.6)
+  expect(numberAttribute('translateX')).toBeCloseTo(24)
+  expect(numberAttribute('translateY')).toBeCloseTo(24)
+
+  const web = decodeCanonicalRgbaPng(entries['web/icon-192.png'])
+  const bounds = exactColorBounds(web.rgba, web.width, [255, 255, 255, 255])
+  expect((bounds.minX + bounds.maxX + 1) / 2).toBeCloseTo(96, 5)
+  expect(bounds.maxX - bounds.minX + 1).toBeGreaterThanOrEqual(138)
+  expect(bounds.maxX - bounds.minX + 1).toBeLessThanOrEqual(142)
+})
+
+test('intersects and clips path-only Trim to the root SVG viewport', async ({ page }) => {
+  await page.goto('/')
+  const source = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="#fff" d="M-100 25H25V75H-100Z"/></svg>'
+  await page.getByLabel('Choose source image').setInputFiles({
+    name: 'clipped.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(source),
+  })
+  await expect(page.getByText('clipped · 1 paths')).toBeVisible()
+  const trim = page.getByLabel('Trim transparent edges')
+  await expect(trim).toBeEnabled()
+  await trim.check()
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  const vector = new TextDecoder().decode(entries['android/res/drawable/ic_launcher_foreground.xml'])
+  expect(vector).toContain('<clip-path android:pathData="M0,0H100V100H0Z" />')
+  const numberAttribute = (name: string) => Number(new RegExp(`android:${name}="([^"]+)"`).exec(vector)?.[1])
+  expect(numberAttribute('scaleX')).toBeCloseTo(0.96)
+  expect(numberAttribute('translateX')).toBeCloseTo(42)
+  expect(numberAttribute('translateY')).toBeCloseTo(6)
+
+  const web = decodeCanonicalRgbaPng(entries['web/icon-192.png'])
+  const bounds = exactColorBounds(web.rgba, web.width, [255, 255, 255, 255])
+  expect(bounds.minX).toBeGreaterThan(50)
+  expect(bounds.maxX).toBeLessThan(142)
+  expect(bounds.maxX - bounds.minX + 1).toBeLessThan(80)
+  expect(bounds.maxY - bounds.minY + 1).toBeGreaterThan(130)
+})
+
+test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await page.getByRole('button', { name: 'Linear' }).click()
+  await page.getByLabel('Gradient start color').fill('#ff0000')
+  await page.getByLabel('Gradient end color').fill('#0000ff')
+  await page.getByLabel('Angle').fill('0')
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByLabel('Gradient end color')).toHaveValue('#0b6bd3')
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(page.getByLabel('Gradient end color')).toHaveValue('#0000ff')
+  await expect.poll(() => page.getByLabel('Rendered icon preview').evaluate((canvas) => {
+    const context = (canvas as HTMLCanvasElement).getContext('2d')
+    if (!context) return false
+    const left = [...context.getImageData(0, 256, 1, 1).data]
+    const right = [...context.getImageData(511, 256, 1, 1).data]
+    return left[0] > 250 && left[2] < 5 && left[3] === 255
+      && right[0] < 5 && right[2] > 250 && right[3] === 255
+  })).toBe(true)
+
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await expect(page.getByLabel('Gradient start color')).toHaveValue('#ff0000')
+  await expect(page.getByLabel('Gradient end color')).toHaveValue('#0000ff')
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const projectBytes = await downloadBytes(await savePromise)
+  const projectDocument = JSON.parse(new TextDecoder().decode(unzipSync(projectBytes)['project.json'])) as {
+    schemaVersion: number
+    recipe: { background: unknown }
+  }
+  expect(projectDocument.schemaVersion).toBe(8)
+  expect(projectDocument.recipe.background).toEqual({
+    kind: 'linear-gradient',
+    startColor: { red: 255, green: 0, blue: 0, alpha: 255 },
+    endColor: { red: 0, green: 0, blue: 255, alpha: 255 },
+    angleDegrees: 0,
+  })
+
+  await page.getByRole('button', { name: 'Solid' }).click()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'path-only.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(page.getByLabel('Gradient start color')).toHaveValue('#ff0000')
+  await expect(page.getByLabel('Gradient end color')).toHaveValue('#0000ff')
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  const android = new TextDecoder().decode(entries['android/res/drawable/ic_launcher_background.xml'])
+  expect(android).toContain('xmlns:aapt="http://schemas.android.com/aapt"')
+  expect(android).toContain('android:startX="0"')
+  expect(android).toContain('android:startY="54"')
+  expect(android).toContain('android:endX="108"')
+  expect(android).toContain('android:endY="54"')
+  expect(android).toContain('android:startColor="#FFFF0000"')
+  expect(android).toContain('android:endColor="#FF0000FF"')
+
+  const web = decodeCanonicalRgbaPng(entries['web/icon-192.png'])
+  const left = pixelAt(web.rgba, web.width, 0, 0)
+  const right = pixelAt(web.rgba, web.width, 191, 0)
+  expect(left[0]).toBeGreaterThan(250)
+  expect(left[2]).toBeLessThan(5)
+  expect(right[0]).toBeLessThan(5)
+  expect(right[2]).toBeGreaterThan(250)
+})
+
+test('embeds, positions, restores, and delivers one normalized background image', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const encoded = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 4
+    canvas.height = 2
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Canvas unavailable in browser fixture.')
+    context.fillStyle = '#ff0000'
+    context.fillRect(0, 0, 2, 2)
+    context.fillStyle = '#00ff00'
+    context.fillRect(2, 0, 2, 2)
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Unable to encode PNG fixture.')), 'image/png')
+    })
+    return Array.from(new Uint8Array(await blob.arrayBuffer()))
+  })
+
+  const chooserPromise = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Image', exact: true }).click()
+  const chooser = await chooserPromise
+  await chooser.setFiles({ name: 'wide-background.png', mimeType: 'image/png', buffer: Buffer.from(encoded) })
+  await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Image', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByLabel('Background hex value')).toBeVisible()
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Contain' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('button', { name: 'Cover' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(page.getByRole('button', { name: 'Contain' })).toHaveAttribute('aria-pressed', 'true')
+
+  const positionY = page.getByLabel('Position Y').last()
+  await positionY.dispatchEvent('pointerdown')
+  await positionY.fill('0.5')
+  await positionY.fill('1')
+  await positionY.dispatchEvent('pointerup')
+  await expect(positionY).toHaveValue('1')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  await page.getByLabel('Choose background image').setInputFiles({
+    name: 'not-an-image.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg/>'),
+  })
+  await expect(page.getByRole('alert')).toContainText('PNG, JPEG, or WebP')
+  await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Contain' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Position Y').last()).toHaveValue('1')
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const projectBytes = await downloadBytes(await savePromise)
+  const projectEntries = unzipSync(projectBytes)
+  expect(Object.keys(projectEntries).sort()).toEqual(['assets/background.png', 'assets/source.svg', 'project.json'])
+  const projectDocument = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
+    schemaVersion: number
+    recipe: { background: Record<string, unknown> }
+  }
+  expect(projectDocument.schemaVersion).toBe(8)
+  expect(projectDocument.recipe.background).toMatchObject({
+    kind: 'image',
+    fit: 'contain',
+    positionX: 0,
+    positionY: 1,
+    image: { asset: { path: 'assets/background.png', mediaType: 'image/png' } },
+  })
+
+  await page.getByRole('button', { name: 'Solid' }).click()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'background.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Position Y').last()).toHaveValue('1')
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await reviewWarnings(page, 2)
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  expect(entries['android/res/drawable/ic_launcher_background.xml']).toBeUndefined()
+  for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+    expect(entries[`android/res/mipmap-${density}/ic_launcher_background.png`]).toBeDefined()
+  }
+  const adaptive = new TextDecoder().decode(entries['android/res/mipmap-anydpi-v26/ic_launcher.xml'])
+  expect(adaptive).toContain('@mipmap/ic_launcher_background')
+  const androidBackground = decodeCanonicalRgbaPng(entries['android/res/mipmap-mdpi/ic_launcher_background.png'])
+  expect(pixelAt(androidBackground.rgba, androidBackground.width, 10, 10)[3]).toBe(0)
+  expect(pixelAt(androidBackground.rgba, androidBackground.width, 10, 90)).toEqual([255, 0, 0, 255])
+  expect(pixelAt(androidBackground.rgba, androidBackground.width, 98, 90)).toEqual([0, 255, 0, 255])
+
+  const web = decodeCanonicalRgbaPng(entries['web/icon-192.png'])
+  expect(pixelAt(web.rgba, web.width, 10, 10)[3]).toBe(0)
+  expect(pixelAt(web.rgba, web.width, 10, 150)).toEqual([255, 0, 0, 255])
+  expect(pixelAt(web.rgba, web.width, 181, 150)).toEqual([0, 255, 0, 255])
+  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+    status: string
+    issues: Array<{ severity: string; confirmation?: { acknowledged: boolean } }>
+    artifacts: unknown[]
+    vectorEligibility: Record<string, string>
+  }
+  expect(report.status).toBe('passed-with-warnings')
+  expect(report.issues.filter(({ severity }) => severity === 'warning')).toEqual([
+    expect.objectContaining({ confirmation: expect.objectContaining({ acknowledged: true }) }),
+    expect.objectContaining({ confirmation: expect.objectContaining({ acknowledged: true }) }),
+  ])
+  expect(report.artifacts).toHaveLength(32)
+  expect(report.vectorEligibility).toEqual({
+    foreground: 'eligible',
+    background: 'ineligible:background-image',
+    monochrome: 'eligible',
+  })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  for (const button of [
+    page.getByRole('button', { name: 'Image', exact: true }),
+    page.getByRole('button', { name: 'Replace', exact: true }),
+    page.getByRole('button', { name: 'Contain', exact: true }),
+  ]) {
+    await expect.poll(async () => (await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  }
+})
+
+test('renders, persists, and delivers deterministic foreground effects without changing monochrome', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const effectGroup = page.getByRole('group', { name: 'Effect' })
+  await expect(effectGroup.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+
+  await effectGroup.getByText('Drop Shadow', { exact: true }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(effectGroup.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(effectGroup.getByRole('radio', { name: 'Drop Shadow', exact: true })).toBeChecked()
+
+  let monochromeHash: string | undefined
+  for (const effect of ['Drop Shadow', 'Cast Shadow', 'Score'] as const) {
+    const expectedWarningRuleIds = effect === 'Drop Shadow'
+      ? ['android.play.icon.no-outer-shadow']
+      : effect === 'Cast Shadow'
+        ? ['android.play.icon.no-outer-shadow', 'web.maskable.safe-zone']
+        : []
+    await effectGroup.getByText(effect, { exact: true }).click()
+    await expect(effectGroup.getByRole('radio', { name: effect, exact: true })).toBeChecked()
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    if (expectedWarningRuleIds.length > 0) await reviewWarnings(page, expectedWarningRuleIds.length)
+    const entries = unzipSync(await downloadBytes(await downloadPromise))
+    const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+      status: string
+      issues: Array<{ severity: string; ruleId: string; confirmation?: { acknowledged: boolean } }>
+      artifacts: unknown[]
+      vectorEligibility: Record<string, string>
+      effectRendering: { foreground: string; androidForeground: string; monochrome: string; monochromePolicy: string }
+      renderingFixtures: Array<{ id: string; version: string; hash: string }>
+    }
+    const intent = effect === 'Drop Shadow' ? 'drop-shadow' : effect === 'Cast Shadow' ? 'cast-shadow' : 'score'
+    expect(report.status).toBe(expectedWarningRuleIds.length === 0 ? 'passed' : 'passed-with-warnings')
+    const warnings = report.issues.filter(({ severity }) => severity === 'warning')
+    expect(warnings.map((issue) => issue.ruleId)).toEqual(expectedWarningRuleIds)
+    expect(warnings.every((issue) => issue.confirmation?.acknowledged === true)).toBe(true)
+    expect(report.artifacts).toHaveLength(32)
+    expect(report.vectorEligibility).toMatchObject({
+      foreground: 'ineligible:foreground-effect',
+      background: 'eligible',
+      monochrome: 'eligible',
+    })
+    expect(report.effectRendering).toEqual({
+      foreground: intent,
+      androidForeground: intent,
+      monochrome: 'none',
+      monochromePolicy: 'shared-effects-excluded',
+    })
+    expect(report.renderingFixtures).toEqual([
+      expect.objectContaining({ id: 'foreground-effects', version: '1.0.0' }),
+    ])
+    expect(entries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
+    expect(entries['android/res/mipmap-mdpi/ic_launcher_foreground.png']).toBeDefined()
+    expect(entries['android/res/drawable/ic_launcher_monochrome.xml']).toBeDefined()
+    const adaptive = new TextDecoder().decode(entries['android/res/mipmap-anydpi-v26/ic_launcher.xml'])
+    expect(adaptive).toContain('@mipmap/ic_launcher_foreground')
+    expect(adaptive).toContain('@drawable/ic_launcher_monochrome')
+
+    const monochrome = entries['android/res/drawable/ic_launcher_monochrome.xml']
+    const currentMonochromeHash = createHash('sha256').update(monochrome).digest('hex')
+    monochromeHash ??= currentMonochromeHash
+    expect(currentMonochromeHash).toBe(monochromeHash)
+
+    const foreground = decodeCanonicalRgbaPng(entries['android/res/mipmap-mdpi/ic_launcher_foreground.png'])
+    if (effect === 'Drop Shadow') {
+      expect(pixelAt(foreground.rgba, foreground.width, 54, 78)[3]).toBeGreaterThan(0)
+      expect(pixelAt(foreground.rgba, foreground.width, 54, 25)[3]).toBe(0)
+    } else if (effect === 'Cast Shadow') {
+      expect(pixelAt(foreground.rgba, foreground.width, 80, 80)[3]).toBeGreaterThan(0)
+      expect(pixelAt(foreground.rgba, foreground.width, 54, 25)[3]).toBe(0)
+    } else {
+      const score = pixelAt(foreground.rgba, foreground.width, 39, 54)
+      const unchanged = pixelAt(foreground.rgba, foreground.width, 39, 48)
+      expect(score[3]).toBe(255)
+      expect(score[0]).toBeLessThan(230)
+      expect(unchanged).toEqual([255, 255, 255, 255])
+    }
+  }
+
+  await expect(page.getByText('Last export passed')).toBeVisible()
+  await expect(page.getByText('Effect intent · Score · Monochrome excluded')).toBeVisible()
+  await effectGroup.getByText('Cast Shadow', { exact: true }).click()
+  await effectGroup.getByText('Score', { exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await page.reload()
+  await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const projectBytes = await downloadBytes(await savePromise)
+  const projectEntries = unzipSync(projectBytes)
+  const document = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
+    schemaVersion: number
+    recipe: { foreground: { effect: string } }
+    renderingBaselines: Array<{ fixtureId: string; fixtureVersion: string }>
+  }
+  expect(document.schemaVersion).toBe(8)
+  expect(document.recipe.foreground.effect).toBe('score')
+  expect(document.renderingBaselines).toEqual([
+    expect.objectContaining({ fixtureId: 'foreground-effects', fixtureVersion: '1.0.0' }),
+  ])
+
+  await page.getByRole('group', { name: 'Effect' }).getByText('None', { exact: true }).click()
+  await expect(page.getByText('Ready to validate')).toBeVisible()
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'effect.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
+})
+
+test('cancels an ExportAttempt while a warning is awaiting review', async ({ page }) => {
+  let downloads = 0
+  page.on('download', () => { downloads += 1 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
+
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Cancel Export' }).click()
+
+  await expect(page.getByRole('status')).toContainText('Export cancelled')
+  await expect(page.getByText('Ready to validate')).toBeVisible()
+  expect(downloads).toBe(0)
+})
+
+test('keeps target lifecycle session state separate from sparse project overrides', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+
+  const androidPreview = page.getByRole('button', { name: 'Preview Android' })
+  const iosPreview = page.getByRole('button', { name: 'Preview iOS' })
+  const androidEnabled = page.getByRole('checkbox', { name: 'Include Android in Preview and Download' })
+  await expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Android diagnostic')).toHaveText('Ready')
+  await expect(page.getByLabel('Android overrides')).toHaveText('Shared')
+
+  await androidEnabled.uncheck()
+  await expect(iosPreview).toHaveAttribute('aria-pressed', 'true')
+  await expect(iosPreview).toBeFocused()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(androidEnabled).toBeChecked()
+  await expect(iosPreview).toHaveAttribute('aria-pressed', 'true')
+
+  await androidPreview.click()
+  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await expect(page.getByLabel('Android Adaptive scale override status')).toHaveText('Inherited')
+  await page.getByLabel('Foreground scale').fill('0.9')
+  await expect(page.getByLabel('Android overrides')).toHaveText('Custom · 1')
+  await expect(page.getByLabel('Android Adaptive scale override status')).toHaveText('Custom')
+
+  await page.getByRole('button', { name: 'Reset Android Adaptive to shared' }).click()
+  await expect(page.getByLabel('Android overrides')).toHaveText('Shared')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByLabel('Android overrides')).toHaveText('Custom · 1')
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+    artifacts: unknown[]
+    resolvedScopes: Array<{ target: string; scope: string; overrideFields: string[] }>
+  }
+  expect(report.artifacts).toHaveLength(28)
+  expect(report.resolvedScopes.find(({ target, scope }) => target === 'android' && scope === 'adaptive'))
+    .toMatchObject({ overrideFields: ['android.recipe.foreground.scale'] })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('button', { name: 'Customize Android' })).toHaveCount(0)
+  await expect(page.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  const targetHitAreas = await page.locator('[data-workbench-section="targets"] button, [data-workbench-section="targets"] label')
+    .evaluateAll((controls) => controls.map((control) => {
+      const bounds = control.getBoundingClientRect()
+      return { width: bounds.width, height: bounds.height }
+    }))
+  expect(targetHitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
+})
+
+test('enables and delivers explicit iOS Dark and Tinted appearance variants', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await page.getByRole('button', { name: 'Customize iOS' }).click()
+  const scopes = page.getByRole('group', { name: 'iOS override scope' })
+
+  await scopes.getByRole('button', { name: 'Dark' }).click()
+  await expect(page.getByText('Preview · iOS / Dark')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enable iOS Dark appearance' })).toBeVisible()
+  await page.getByRole('button', { name: 'Enable iOS Dark appearance' }).click()
+  await expect(page.getByRole('alert')).toContainText('Dark appearance requires a transparent background')
+  await page.getByRole('button', { name: 'Use transparent background' }).click()
+  await expect(page.getByText('Dark appearance background transparency is explicit in this scope.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('alert')).toContainText('Dark appearance requires a transparent background')
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(page.getByText('Dark appearance background transparency is explicit in this scope.')).toBeVisible()
+
+  await scopes.getByRole('button', { name: 'Tinted' }).click()
+  await page.getByRole('button', { name: 'Enable iOS Tinted appearance' }).click()
+  await page.getByLabel('Foreground scale').fill('0.83')
+  await page.getByRole('button', { name: 'Disable iOS Tinted appearance' }).click()
+  await expect(page.getByText('Not delivered · iOS / Tinted is disabled')).toBeVisible()
+  await expect(page.getByLabel('Foreground scale')).toHaveValue('0.83')
+  await page.getByRole('button', { name: 'Enable iOS Tinted appearance' }).click()
+
+  const savePromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const projectEntries = unzipSync(await downloadBytes(await savePromise))
+  const saved = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
+    overrides: {
+      ios: {
+        appearances: {
+          dark: { enabled: boolean; recipe: { background: { color: { alpha: number } } } }
+          tinted: { enabled: boolean; recipe: { foreground: { scale: number } } }
+        }
+      }
+    }
+  }
+  expect(saved.overrides.ios.appearances.dark).toMatchObject({
+    enabled: true,
+    recipe: { background: { kind: 'solid', color: { alpha: 0 } } },
+  })
+  expect(saved.overrides.ios.appearances.tinted).toMatchObject({
+    enabled: true,
+    recipe: { foreground: { scale: 0.83 } },
+  })
+
+  const exportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  const dark = decodeCanonicalRgbaPng(entries['ios/Assets.xcassets/AppIcon.appiconset/AppIcon-Dark-1024.png'])
+  const tinted = decodeCanonicalRgbaPng(entries['ios/Assets.xcassets/AppIcon.appiconset/AppIcon-Tinted-1024.png'])
+  expect(Array.from({ length: dark.rgba.length / 4 }, (_, index) => dark.rgba[index * 4 + 3])
+    .some((alpha) => alpha < 255)).toBe(true)
+  expect(Array.from({ length: dark.rgba.length / 4 }, (_, index) => dark.rgba[index * 4 + 3])
+    .some((alpha) => alpha > 0)).toBe(true)
+  expect(Array.from({ length: tinted.rgba.length / 4 }, (_, index) => {
+    const offset = index * 4
+    return tinted.rgba[offset] === tinted.rgba[offset + 1]
+      && tinted.rgba[offset] === tinted.rgba[offset + 2]
+  }).every(Boolean)).toBe(true)
+
+  const contents = JSON.parse(new TextDecoder().decode(
+    entries['ios/Assets.xcassets/AppIcon.appiconset/Contents.json'],
+  )) as { images: Array<{ filename: string; appearances?: Array<{ appearance: string; value: string }> }> }
+  expect(contents.images).toEqual([
+    expect.objectContaining({ filename: 'AppIcon-Any-1024.png' }),
+    expect.objectContaining({
+      filename: 'AppIcon-Dark-1024.png',
+      appearances: [{ appearance: 'luminosity', value: 'dark' }],
+    }),
+    expect.objectContaining({
+      filename: 'AppIcon-Tinted-1024.png',
+      appearances: [{ appearance: 'luminosity', value: 'tinted' }],
+    }),
+  ])
+
+  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+    fixtures: Array<{ target: string; profile: string }>
+    artifacts: Array<{ target: string }>
+    resolvedScopes: Array<{ target: string; scope: string; delivery: string; enabled?: boolean }>
+  }
+  expect(report.fixtures.find(({ target }) => target === 'ios')?.profile).toBe('mvp')
+  expect(report.artifacts).toHaveLength(30)
+  expect(report.artifacts.filter(({ target }) => target === 'ios')).toHaveLength(5)
+  expect(report.resolvedScopes.filter(({ target }) => target === 'ios')).toEqual([
+    expect.objectContaining({ scope: 'any', delivery: 'mvp' }),
+    expect.objectContaining({ scope: 'dark', delivery: 'mvp', enabled: true }),
+    expect.objectContaining({ scope: 'tinted', delivery: 'mvp', enabled: true }),
+  ])
+  await expect(page.getByRole('status')).toContainText('30 verified artifacts')
+})
+
+test('keeps the mobile workflow DOM order aligned with its fixed export rail', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+
+  const sectionOrder = await page.locator('[data-workbench-section]').evaluateAll((sections) => (
+    sections.map((section) => section.getAttribute('data-workbench-section'))
+  ))
+  expect(sectionOrder).toEqual(['intro', 'targets', 'preview', 'source', 'foreground', 'background', 'doctor'])
+
+  const positions = await Promise.all(['targets', 'preview', 'source', 'foreground', 'background', 'doctor'].map(async (name) => {
+    const box = await page.locator(`[data-workbench-section="${name}"]`).boundingBox()
+    return box?.y ?? Number.POSITIVE_INFINITY
+  }))
+  expect(positions).toEqual([...positions].sort((left, right) => left - right))
+
+  const rail = page.getByLabel('Export actions')
+  await expect(rail).toBeVisible()
+  expect(await rail.evaluate((element) => getComputedStyle(element).position)).toBe('fixed')
+  const railBox = await rail.boundingBox()
+  expect(Math.round((railBox?.y ?? 0) + (railBox?.height ?? 0))).toBe(844)
+  await expect(rail.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+  const effectLabels = page.getByRole('group', { name: 'Effect' }).locator('label')
+  await expect(effectLabels).toHaveCount(4)
+  for (let index = 0; index < 4; index += 1) {
+    await expect.poll(async () => (await effectLabels.nth(index).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  }
+  const firstEffect = await effectLabels.nth(0).boundingBox()
+  const thirdEffect = await effectLabels.nth(2).boundingBox()
+  expect(thirdEffect?.y ?? 0).toBeGreaterThan(firstEffect?.y ?? Number.POSITIVE_INFINITY)
+
+  await page.getByRole('tab', { name: 'Text', exact: true }).click()
+  const textInput = page.getByRole('textbox', { name: 'Text' })
+  const fontSelect = page.getByRole('combobox', { name: 'Font' })
+  const useText = page.getByRole('button', { name: 'Use Text' })
+  for (const control of [textInput, fontSelect, useText]) {
+    await expect.poll(async () => (await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  }
+  expect(await textInput.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')
+  expect(await fontSelect.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+
+  await page.setViewportSize({ width: 360, height: 640 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+  const compactPreview = await page.getByLabel('Rendered icon preview').boundingBox()
+  expect(compactPreview?.width ?? 0).toBeGreaterThanOrEqual(180)
+  const compactRail = await rail.boundingBox()
+  expect(Math.round((compactRail?.y ?? 0) + (compactRail?.height ?? 0))).toBe(640)
+})
+
+test('reloads the recovered workbench offline and exports the default three targets', async ({ page, context }) => {
+  test.slow()
+  const consoleErrors: string[] = []
+  const failedRequests: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  page.on('requestfailed', (request) => failedRequests.push(`${request.url()} · ${request.failure()?.errorText ?? 'unknown'}`))
+  const staticServer = await startStaticTestServer()
+  await page.goto(staticServer.origin)
+  await importPathOnlySource(page)
+  await expect(page.getByRole('status')).toContainText('Ready to export')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 5_000 })
+  await waitForControlledOfflineShell(page)
+  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+
+  const onlineCaches = await cachedRequestPaths(page)
+  expect(Object.values(onlineCaches).flat().some((requestPath) => requestPath.endsWith('.ttf'))).toBe(false)
+
+  await context.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
+  })
+  await staticServer.close()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const offlinePage = page
+  await expect(offlinePage.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+  await expect(offlinePage.getByRole('region', { name: 'Network status' })).toContainText('Offline')
+  await expect(
+    offlinePage.getByRole('status'),
+    `console errors: ${consoleErrors.join(' | ') || 'none'}; failed requests: ${failedRequests.join(' | ') || 'none'}`,
+  ).toContainText('Restored recovery snapshot')
+  await expect(offlinePage.getByLabel('Current source')).toContainText('path-only')
+  const offlineTrim = offlinePage.getByLabel('Trim transparent edges')
+  await expect(offlineTrim).toBeEnabled()
+  await offlineTrim.check()
+
+  const downloadPromise = offlinePage.waitForEvent('download')
+  await offlinePage.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await downloadPromise))
+  expect(Object.keys(entries)).toEqual(expect.arrayContaining([
+    'android/README.md',
+    'ios/README.md',
+    'web/README.md',
+    'icon-doctor.json',
+  ]))
+  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+    appVersion: string
+    status: string
+    resolvedScopes: Array<{ target: string }>
+    renderingFixtures: Array<{ id: string; version: string; hash: string }>
+    fixtures: Array<{
+      target: string
+      spec: { id: string; version: string; hash: string }
+      contract: { id: string; version: string; hash: string }
+    }>
+  }
+  expect(report.appVersion).toBe(packageVersion)
+  expect(report.status).toBe('passed')
+  expect([...new Set(report.resolvedScopes.map(({ target }) => target))]).toEqual(['android', 'ios', 'web'])
+  expect(report.renderingFixtures).not.toHaveLength(0)
+  expect(report.renderingFixtures.every((fixture) => /^sha256-[a-f0-9]{64}$/.test(fixture.hash))).toBe(true)
+  expect(report.fixtures.map(({ target }) => target)).toEqual(['android', 'ios', 'web'])
+  expect(report.fixtures.every(({ spec, contract }) => (
+    /^sha256-[a-f0-9]{64}$/.test(spec.hash) && /^sha256-[a-f0-9]{64}$/.test(contract.hash)
+  ))).toBe(true)
+  const offlineVector = new TextDecoder().decode(entries['android/res/drawable/ic_launcher_foreground.xml'])
+  expect(offlineVector).toContain('android:scaleX="0.6"')
+})
+
+test('keeps a known critical update blocked after an offline reload and project clear', async ({ page, context }) => {
+  test.slow()
+  const staticServer = await startStaticTestServer()
+  await page.goto(staticServer.origin)
+  await importPathOnlySource(page)
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 5_000 })
+  await waitForControlledOfflineShell(page)
+  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await seedCriticalUpdate(page, '9.0.0')
+
+  await context.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
+  })
+  await staticServer.close()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+
+  await expect(page.getByRole('alert', { name: 'Critical update required' })).toContainText('Version 9.0.0 or later')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Save Project' })).toBeEnabled()
+  await expect(page.getByLabel('Open Project')).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Later' })).toHaveCount(0)
+
+  page.once('dialog', async (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Clear Project' }).click()
+  await expect(page.getByRole('status')).toContainText('Project cleared')
+  const storedTarget = await page.evaluate(async () => new Promise<string | undefined>((resolve, reject) => {
+    const request = indexedDB.open('icon-update-policy', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const database = request.result
+      const transaction = database.transaction('policy', 'readonly')
+      const get = transaction.objectStore('policy').get('critical-update')
+      get.onsuccess = () => resolve((get.result as { targetVersion?: string } | undefined)?.targetVersion)
+      get.onerror = () => reject(get.error)
+      transaction.oncomplete = () => database.close()
+    }
+  }))
+  expect(storedTarget).toBe('9.0.0')
+})
+
+test('edits with one verified cached font and exports while offline', async ({ page, context }) => {
+  test.slow()
+  const staticServer = await startStaticTestServer()
+  await page.goto(staticServer.origin)
+  await waitForControlledOfflineShell(page)
+  await page.getByRole('tab', { name: 'Text', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Font' }).selectOption('press-start-2p')
+  await page.getByRole('textbox', { name: 'Text' }).fill('ICON 42')
+  await expect(page.getByText('Coverage complete · 7 characters')).toBeVisible()
+  await page.getByRole('button', { name: 'Use Text' }).click()
+  await expect(page.getByLabel('Current source')).toContainText('ICON 42')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 5_000 })
+
+  const onlineCaches = await cachedRequestPaths(page)
+  const fontCache = Object.entries(onlineCaches).find(([name]) => name === 'icon-font-assets-v1')
+  expect(fontCache?.[1].filter((requestPath) => requestPath.endsWith('.ttf'))).toHaveLength(1)
+  expect(fontCache?.[1][0]).toMatch(/press-start-2p.*\.ttf$/)
+  const precacheFontPaths = Object.entries(onlineCaches)
+    .filter(([name]) => name !== 'icon-font-assets-v1')
+    .flatMap(([, requestPaths]) => requestPaths)
+    .filter((requestPath) => requestPath.endsWith('.ttf'))
+  expect(precacheFontPaths).toEqual([])
+
+  await context.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
+  })
+  await staticServer.close()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const offlinePage = page
+  await expect(offlinePage.getByRole('status')).toContainText('Restored recovery snapshot')
+  await offlinePage.getByRole('tab', { name: 'Text', exact: true }).click()
+  const fontSelect = offlinePage.getByRole('combobox', { name: 'Font' })
+  await expect(fontSelect.locator('option[value="press-start-2p"]')).toContainText('Cached')
+  await expect(fontSelect.locator('option[value="abeezee"]')).toContainText('Unavailable offline')
+
+  await offlinePage.getByRole('textbox', { name: 'Text' }).fill('ICON 43')
+  await expect(offlinePage.getByText('Coverage complete · 7 characters · font cached offline')).toBeVisible()
+  await offlinePage.getByRole('button', { name: 'Update Text' }).click()
+  await expect(offlinePage.getByLabel('Current source')).toContainText('ICON 43')
+
+  const downloadPromise = offlinePage.waitForEvent('download')
+  await offlinePage.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await downloadPromise))
+  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+    status: string
+    project: { text?: { intent: { text: string; font: { id: string } } } }
+    resolvedScopes: Array<{ target: string }>
+  }
+  expect(report.status).toBe('passed')
+  expect(report.project.text?.intent).toMatchObject({ text: 'ICON 43', font: { id: 'press-start-2p' } })
+  expect([...new Set(report.resolvedScopes.map(({ target }) => target))]).toEqual(['android', 'ios', 'web'])
+})

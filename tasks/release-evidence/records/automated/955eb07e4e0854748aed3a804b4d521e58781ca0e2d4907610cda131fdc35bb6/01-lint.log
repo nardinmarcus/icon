@@ -1,0 +1,10 @@
+$ npm run lint
+startedAt=2026-07-20T02:37:05.828Z
+
+> icon@0.1.0 lint
+> eslint .
+
+
+finishedAt=2026-07-20T02:37:11.179Z
+exitCode=0
+signal=

@@ -1,0 +1,118 @@
+:root {
+  color-scheme: light dark;
+
+  --color-canvas: #f4f4f2;
+  --color-surface: #ffffff;
+  --color-surface-raised: #fafaf8;
+  --color-surface-sunken: #e9eae7;
+  --color-surface-frosted: rgb(255 255 255 / 95%);
+  --color-surface-frosted-supported: rgb(255 255 255 / 88%);
+  --color-ink: #20221f;
+  --color-text: rgb(32 34 31 / 88%);
+  --color-text-secondary: rgb(32 34 31 / 64%);
+  --color-text-tertiary: rgb(32 34 31 / 46%);
+  --color-hairline: rgb(32 34 31 / 12%);
+  --color-hairline-strong: rgb(32 34 31 / 22%);
+  --color-action: #0b6bd3;
+  --color-action-fill: #0b6bd3;
+  --color-action-hover: #075ebb;
+  --color-action-soft: rgb(11 107 211 / 8%);
+  --color-success: #23833a;
+  --color-warning: #a74b00;
+  --color-error: #d70015;
+  --color-info: #0b6bd3;
+
+  --font-ui: -apple-system, blinkmacsystemfont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --font-display: -apple-system, blinkmacsystemfont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --font-mono: "SF Mono", "Cascadia Code", "Cascadia Mono", ui-monospace, monospace;
+  --font-cjk: -apple-system, blinkmacsystemfont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+
+  --type-display: 32px;
+  --type-title: 22px;
+  --type-heading: 17px;
+  --type-body-lg: 17px;
+  --type-body: 15px;
+  --type-control: 14px;
+  --type-caption: 12px;
+  --type-micro: 11px;
+
+  --radius-none: 0;
+  --radius-utility: 8px;
+  --radius-control: 11px;
+  --radius-container: 18px;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --layer-base: 0;
+  --layer-panel: 1;
+  --layer-sticky: 20;
+  --layer-popover: 30;
+  --layer-toast: 40;
+  --layer-modal: 50;
+
+  --motion-press: 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-color: 150ms ease;
+  --motion-popover: 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-panel: 200ms cubic-bezier(0.77, 0, 0.175, 1);
+  --motion-toast-in: 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-toast-out: 140ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  --shadow-product: rgb(32 34 31 / 20%) 0 16px 38px -8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-canvas: #171816;
+    --color-surface: #20211f;
+    --color-surface-raised: #2b2d29;
+    --color-surface-sunken: #11120f;
+    --color-surface-frosted: rgb(32 33 31 / 95%);
+    --color-surface-frosted-supported: rgb(32 33 31 / 88%);
+    --color-ink: rgb(255 255 255 / 92%);
+    --color-text: rgb(255 255 255 / 85%);
+    --color-text-secondary: rgb(255 255 255 / 62%);
+    --color-text-tertiary: rgb(255 255 255 / 46%);
+    --color-hairline: rgb(255 255 255 / 14%);
+    --color-hairline-strong: rgb(255 255 255 / 24%);
+    --color-action: #58a9ff;
+    --color-action-fill: #0b6bd3;
+    --color-action-hover: #58a9ff;
+    --color-action-soft: rgb(88 169 255 / 16%);
+    --color-success: #30d158;
+    --color-warning: #ff9f0a;
+    --color-error: #ff8a84;
+    --color-info: #58a9ff;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --type-display: 28px;
+    --type-title: 20px;
+    --type-body: 16px;
+    --type-control: 16px;
+    --type-caption: 13px;
+    --type-micro: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press: 0ms;
+    --motion-color: 100ms linear;
+    --motion-popover: 0ms;
+    --motion-panel: 0ms;
+    --motion-toast-in: 0ms;
+    --motion-toast-out: 0ms;
+  }
+}

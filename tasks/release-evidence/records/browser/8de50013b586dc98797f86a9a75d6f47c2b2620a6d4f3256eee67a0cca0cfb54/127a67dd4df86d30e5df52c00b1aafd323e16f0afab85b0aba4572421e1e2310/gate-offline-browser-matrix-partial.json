@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "requirementId": "offline-browser-matrix",
+  "status": "passed",
+  "observedAt": "2026-07-20T16:11:27.084Z",
+  "method": "Candidate-bound real-browser online, Save/Open, atomic export, and offline export matrix",
+  "environment": {
+    "os": "darwin 25.5.0",
+    "architecture": "arm64",
+    "node": "v22.22.3",
+    "rows": [
+      {
+        "family": "chrome",
+        "version": "150.0.7871.128",
+        "executableSha256": "sha256-4ce5a25b215f906ebadf2c305a72563f3757c8198c1db90bfced70ad639aa11a",
+        "driverSha256": null
+      },
+      {
+        "family": "chrome",
+        "version": "151.0.7922.34",
+        "executableSha256": "sha256-a596b1cfc6353e987fcec8d71a23a28cd6a9e7a6b4e20b908e4c4fcffe51158e",
+        "driverSha256": null
+      },
+      {
+        "family": "edge",
+        "version": "149.0.4022.98",
+        "executableSha256": "sha256-e7da6f1bf1824324bcdd44ad75f87fc40d02bd848a10b5020bd52518133648af",
+        "driverSha256": null
+      },
+      {
+        "family": "edge",
+        "version": "150.0.4078.83",
+        "executableSha256": "sha256-263ff0ca8c48b06e70574e4923e16760e21d2a8347b0af97736d093fedc0c808",
+        "driverSha256": null
+      },
+      {
+        "family": "firefox",
+        "version": "151.0.4",
+        "executableSha256": "sha256-100892dd135a0c4c1820aa791a1dd69cb4cf264e5b7910289e18582525184772",
+        "driverSha256": "sha256-3b06fe82aee69e7bd30ddf4d7a5303295cfc451417540105d94571c825a2519b"
+      },
+      {
+        "family": "firefox",
+        "version": "152.0.6",
+        "executableSha256": "sha256-8489f35e3b2ee8b7ca8aaa34ae0762d3faa884ccef8cbeecfad0cae213b7c0e7",
+        "driverSha256": "sha256-3b06fe82aee69e7bd30ddf4d7a5303295cfc451417540105d94571c825a2519b"
+      },
+      {
+        "family": "safari",
+        "version": "26.5.2",
+        "executableSha256": "sha256-1d781f86a8b2d348230894a827af2a2b7cd7b890f14a78fe7f21d0dec1788116",
+        "driverSha256": "sha256-e2e7835d38b24955760d0810730523cc72a57b03887c4da8fbd9556d8b4ddbc4"
+      }
+    ]
+  },
+  "commands": [
+    "Run the candidate-bound browser command that produced .tmp/browser-matrix/chrome-151.0.7922.34/run.json",
+    "Run the candidate-bound browser command that produced .tmp/browser-matrix/chrome-150.0.7871.128/run.json",
+    "Run the candidate-bound browser command that produced .tmp/browser-matrix/edge-150.0.4078.83/run.json",
+    "Run the candidate-bound browser command that produced .tmp/browser-matrix/edge-149.0.4022.98/run.json",
+    "Run the candidate-bound browser command that produced .tmp/browser-matrix/firefox-152.0.6/run.json",
+    "Run the candidate-bound browser command that produced .tmp/browser-matrix/firefox-151.0.4/run.json",
+    "Run the candidate-bound browser command that produced .tmp/browser-matrix/safari-26.5.2/run.json",
+    "npm run release:evidence:browser"
+  ],
+  "assertions": [
+    "chrome 150.0.7871.128 passed its complete candidate-bound real-browser row.",
+    "chrome 151.0.7922.34 passed its complete candidate-bound real-browser row.",
+    "edge 149.0.4022.98 passed its complete candidate-bound real-browser row.",
+    "edge 150.0.4078.83 passed its complete candidate-bound real-browser row.",
+    "firefox 151.0.4 passed its complete candidate-bound real-browser row.",
+    "firefox 152.0.6 passed its complete candidate-bound real-browser row.",
+    "safari 26.5.2 passed its complete candidate-bound real-browser row.",
+    "All required desktop rows, including real Safari 26.5.2, passed; real iOS Safari remains the unsupported physical-device authority."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/chrome-150.0.7871.128-run.json",
+      "bytes": 977,
+      "sha256": "sha256-7aa9cc38eeca3d3bb5ed6513f6260a749e51b53abc89920197f12aa1a1e85b76"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/chrome-150.0.7871.128-playwright-report.json",
+      "bytes": 45873,
+      "sha256": "sha256-b34d00b72ba8bd7aec42e4c943f9152418c7f8e523771bd95bfc45f6c13c763f"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/chrome-151.0.7922.34-run.json",
+      "bytes": 1066,
+      "sha256": "sha256-c5934fea628139d6c2b2c1467500b583ada365ca0534144898408a2257b492be"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/chrome-151.0.7922.34-playwright-report.json",
+      "bytes": 45793,
+      "sha256": "sha256-2603cb7b2695c11ecab706b400f6a081d790ece0cd38e73c1ec5894a6361b406"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/edge-149.0.4022.98-run.json",
+      "bytes": 1057,
+      "sha256": "sha256-c3b7aab79edbe6bdd58e6f249b1711a7db5e9a3f7eb8863914d523e1198653eb"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/edge-149.0.4022.98-playwright-report.json",
+      "bytes": 45681,
+      "sha256": "sha256-c1c0b541128d8ebde3adc9dcee8ce1c17897ac997213cb158978eb04649e5643"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/edge-150.0.4078.83-run.json",
+      "bytes": 1059,
+      "sha256": "sha256-cb603b194c7681e06cc3e5c2175a81edd014e4f06c3dd2a2918ba8d134dac58b"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/edge-150.0.4078.83-playwright-report.json",
+      "bytes": 45689,
+      "sha256": "sha256-49471faeb66345f69a00051f6b8219cf808b577f58deacb485a437600b134250"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/firefox-151.0.4-run.json",
+      "bytes": 1955,
+      "sha256": "sha256-fcd7c5e5591a44740323c1b2dec9fb69b6a320ba709ef8070105751abcb7efc5"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/firefox-151.0.4-offline.png",
+      "bytes": 374937,
+      "sha256": "sha256-0dd24286322eec90ae98741836ca02256f60c6cc23d0cc5dfeb1766bd5f6132e"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/firefox-152.0.6-run.json",
+      "bytes": 1955,
+      "sha256": "sha256-948dba92137ac30247fbb212f5036ba04d871a0fa986cb6816ea074cb845c4df"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/firefox-152.0.6-offline.png",
+      "bytes": 297707,
+      "sha256": "sha256-868d5c1abeca90e4ac6b494701344cf04f1ed1c434581c409376adc8ca921846"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/safari-26.5.2-run.json",
+      "bytes": 1943,
+      "sha256": "sha256-9caa5166c253c125158616c5130c803eb349b268e0693eee915c6767e75c7f47"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/safari-26.5.2-offline.png",
+      "bytes": 202736,
+      "sha256": "sha256-91a2c219796a9b69c75537017591f298aef73ef65f884dce2a1d7dd916e012c7"
+    }
+  ]
+}

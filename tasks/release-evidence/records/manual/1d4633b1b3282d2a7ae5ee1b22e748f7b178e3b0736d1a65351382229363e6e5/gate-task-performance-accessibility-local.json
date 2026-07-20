@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-1d4633b1b3282d2a7ae5ee1b22e748f7b178e3b0736d1a65351382229363e6e5",
+  "requirementId": "task-performance-accessibility",
+  "status": "passed",
+  "observedAt": "2026-07-18T21:12:47.155Z",
+  "method": "Candidate-bound development-machine performance and automated accessibility regression",
+  "environment": {
+    "os": "darwin 25.5.0",
+    "architecture": "arm64",
+    "cpu": "Apple M1 Pro",
+    "logicalCpuCount": 10,
+    "memoryGiB": 16,
+    "node": "v22.22.3",
+    "performanceBrowser": "Chromium 149.0.7827.55",
+    "viewport": "1440x900",
+    "headless": true,
+    "hardwareAuthority": "development machine only"
+  },
+  "commands": [
+    "ICON_RELEASE_CANDIDATE_ID=sha256-1d4633b1b3282d2a7ae5ee1b22e748f7b178e3b0736d1a65351382229363e6e5 npm run test:performance",
+    "npm run release:evidence:auto"
+  ],
+  "assertions": [
+    "The verified candidate and performance source snapshot remained unchanged across all samples.",
+    "Preview response P95 was 13.5 ms against a 300 ms budget; default three-target export P95 was 368.5 ms against a 3000 ms budget.",
+    "Initial JavaScript was 235.92 KiB at gzip level 9 against a 350 KiB budget, and every sampled ZIP passed the 28-artifact and 29-entry contract.",
+    "The automated Chromium, Firefox, and WebKit accessibility matrix passed 36 of 36 scenarios as part of the 114-test zero-retry browser run.",
+    "This is partial evidence only: the target-year mainstream laptop, five-to-ten-person task observation, human screen readers, real mobile, and 200 percent zoom or forced-colors sessions remain required."
+  ],
+  "artifacts": []
+}

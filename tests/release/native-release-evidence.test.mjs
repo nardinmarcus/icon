@@ -1,0 +1,385 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { recordNativeReleaseEvidence } from '../../scripts/record-native-release-evidence.mjs'
+import { writeReleaseCandidate } from '../../scripts/release-candidate.mjs'
+import {
+  MVP_EVIDENCE_RELATIVE_PATH,
+  MVP_REQUIREMENTS,
+  verifyMvpEvidence,
+} from '../../scripts/verify-mvp-evidence.mjs'
+
+function sha256(bytes) {
+  return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+}
+
+async function writeJson(file, value) {
+  await mkdir(path.dirname(file), { recursive: true })
+  await writeFile(file, `${JSON.stringify(value, null, 2)}\n`)
+}
+
+function jsonBytes(value) {
+  return Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
+}
+
+async function writeBytes(file, bytes) {
+  await mkdir(path.dirname(file), { recursive: true })
+  await writeFile(file, bytes)
+}
+
+function requirementEntry(requirement) {
+  const blocked = ['native-projects-all-platforms', 'android-artifact-contract', 'ios-xcode', 'shared-rendering'].includes(requirement.id)
+  return {
+    id: requirement.id,
+    planText: requirement.planText,
+    status: blocked ? 'blocked' : 'pending',
+    commands: [`verify ${requirement.id}`],
+    requiredEnvironment: ['candidate-bound test environment'],
+    evidence: [],
+    blockers: blocked ? [`${requirement.id} authority is unavailable.`] : [],
+    note: blocked ? 'The authoritative environment is unavailable.' : 'Evidence has not been recorded.',
+  }
+}
+
+async function writePassedRecord(repositoryRoot, candidateId, requirementId) {
+  const relativePath = `tasks/release-evidence/records/automated/gate-${requirementId}.json`
+  const absolutePath = path.join(repositoryRoot, ...relativePath.split('/'))
+  const record = {
+    schemaVersion: 1,
+    candidateId,
+    requirementId,
+    status: 'passed',
+    observedAt: '2026-07-19T00:00:01.000Z',
+    method: 'Candidate-bound test authority',
+    environment: { runner: 'node:test' },
+    commands: [`verify ${requirementId}`],
+    assertions: ['The current-candidate regression contract passed.'],
+    artifacts: [],
+  }
+  const bytes = Buffer.from(`${JSON.stringify(record, null, 2)}\n`)
+  await mkdir(path.dirname(absolutePath), { recursive: true })
+  await writeFile(absolutePath, bytes)
+  return { path: relativePath, bytes: bytes.length, sha256: sha256(bytes), candidateId }
+}
+
+async function createRepository() {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-native-evidence-'))
+  const initialized = spawnSync('git', ['init', '--quiet'], { cwd: repositoryRoot, encoding: 'utf8' })
+  if (initialized.status !== 0) throw new Error(initialized.stderr)
+  await mkdir(path.join(repositoryRoot, 'src'), { recursive: true })
+  await mkdir(path.join(repositoryRoot, 'tasks', 'release-evidence'), { recursive: true })
+  await writeFile(path.join(repositoryRoot, '.gitignore'), '.tmp/\n')
+  await writeFile(path.join(repositoryRoot, 'src', 'app.js'), 'export const value = 1\n')
+  await writeFile(path.join(repositoryRoot, 'PLAN.md'), [
+    '### 17.1 公共 MVP',
+    '',
+    ...MVP_REQUIREMENTS.map((requirement) => `- [ ] ${requirement.planText}`),
+    '',
+    '### 17.2 后续里程碑',
+    '',
+  ].join('\n'))
+  const candidate = await writeReleaseCandidate(repositoryRoot, '2026-07-19T00:00:00.000Z')
+  const requirements = MVP_REQUIREMENTS.map(requirementEntry)
+  for (const requirementId of ['web-minimal-pwa', 'shared-rendering']) {
+    const requirement = requirements.find((entry) => entry.id === requirementId)
+    requirement.evidence = [await writePassedRecord(repositoryRoot, candidate.candidateId, requirementId)]
+    if (requirementId === 'web-minimal-pwa') {
+      requirement.status = 'passed'
+      requirement.blockers = []
+      requirement.note = 'Web consumer authority passed.'
+    }
+  }
+  const manifest = {
+    schemaVersion: 1,
+    candidateId: candidate.candidateId,
+    planSection: 'PLAN.md#17.1',
+    generatedAt: candidate.generatedAt,
+    overallStatus: 'incomplete',
+    requirements,
+  }
+  await writeJson(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')), manifest)
+  return { repositoryRoot, candidate }
+}
+
+function rawHash(value) {
+  return createHash('sha256').update(value).digest('hex')
+}
+
+async function writeNativeEvidence(repositoryRoot, candidateId, target, status) {
+  const isAndroid = target === 'android'
+  const count = isAndroid ? 17 : 3
+  const checkedAt = isAndroid ? '2026-07-19T00:01:00.000Z' : '2026-07-19T00:02:00.000Z'
+  const zipSha256 = rawHash(`${target}-zip`)
+  const androidApkBytes = Buffer.from('authoritative-android-apk')
+  const iosEvidenceBytes = {
+    assetsCar: Buffer.from('compiled-assets-car'),
+    infoPlist: Buffer.from('compiled-info-plist'),
+    deviceBuildLog: Buffer.from('device build passed\n'),
+    simulatorBuildLog: Buffer.from('simulator build passed\n'),
+    assetutilInfo: jsonBytes([{ Name: 'AppIcon', Appearance: 'Any' }]),
+  }
+  const iosEvidenceHashes = {
+    ...Object.fromEntries(Object.entries(iosEvidenceBytes).map(([key, bytes]) => [key, rawHash(bytes)])),
+    deviceResultBundle: { sha256: rawHash('device-result-bundle'), files: 1 },
+    simulatorResultBundle: { sha256: rawHash('simulator-result-bundle'), files: 1 },
+  }
+  const input = {
+    kind: 'product-export',
+    profile: 'mvp',
+    zip: '.tmp/toolchains/generated/path-only.zip',
+    zipSha256,
+  }
+  const files = Array.from({ length: count }, (_, index) => ({
+    path: `artifact-${index}.bin`,
+    byteLength: index + 1,
+    sha256: rawHash(`${target}-${index}`),
+  }))
+  const run = {
+    schemaVersion: 1,
+    candidateId,
+    input,
+    status,
+    checkedAt,
+    ...(status === 'passed' && isAndroid
+      ? {
+          phase: 'launcher',
+          build: { status: 'passed', apkSha256: rawHash(androidApkBytes) },
+          runtime: {
+            status: 'passed',
+            phase: 'launcher',
+            candidateZipSha256: zipSha256,
+            rasterComparison: { status: 'exact-match' },
+            launcher: { verified: true, resources: { normal: true, round: true, monochrome: true } },
+          },
+        }
+      : {}),
+    ...(status === 'passed' && !isAndroid
+      ? {
+          deviceBuildExitCode: 0,
+          simulatorBuildExitCode: 0,
+          assetsCarPresent: true,
+          appIconName: 'AppIcon',
+          unsupportedAppearanceRenditions: 0,
+          expectedAppearances: ['any'],
+          verifiedAppearances: ['any'],
+          evidenceHashes: iosEvidenceHashes,
+        }
+      : {}),
+    ...(status === 'unavailable'
+      ? {
+          phase: 'probe',
+          missing: isAndroid ? ['JDK 17'] : undefined,
+          message: isAndroid ? 'Android toolchain unavailable: JDK 17.' : 'Full Xcode is unavailable.',
+        }
+      : {}),
+  }
+  const materialized = {
+    status: 'passed',
+    doctorStatus: 'passed',
+    warnings: [],
+    target,
+    profile: 'mvp',
+    resolutionContext: { targetEnabled: true },
+    sourceZip: input.zip,
+    sourceZipSha256: zipSha256,
+    exportedAt: checkedAt,
+    files,
+  }
+  const structural = {
+    status: 'structural-preflight-passed',
+    checkedAt,
+    input: { kind: 'artifact-directory', profile: 'mvp' },
+    spec: {
+      fixtureId: `${target}-spec`,
+      fixtureVersion: '1.0.0',
+      fixtureHash: `sha256-${rawHash(`${target}-spec`)}`,
+    },
+    contract: {
+      fixtureId: `${target}-artifacts`,
+      fixtureVersion: '1.0.0',
+      fixtureHash: `sha256-${rawHash(`${target}-contract`)}`,
+    },
+    files: files.map((file) => ({ path: file.path, bytes: file.byteLength, sha256: file.sha256 })),
+  }
+  const environment = {
+    candidateId,
+    input,
+    ...(isAndroid ? { androidHome: null } : { selectedDeveloperDir: '/Library/Developer/CommandLineTools' }),
+  }
+  const base = path.join(repositoryRoot, '.tmp', 'toolchains', target)
+  await writeJson(path.join(base, 'run.json'), run)
+  await writeJson(
+    isAndroid ? path.join(base, 'generated-input', '.materialized.json') : path.join(base, 'materialized-input.json'),
+    materialized,
+  )
+  await writeJson(path.join(base, 'structural-preflight.json'), structural)
+  await writeJson(path.join(base, 'environment.json'), environment)
+  await writeJson(path.join(base, 'commands.json'), [{ command: 'node', args: [`${target}/run.mjs`] }])
+  if (status !== 'passed') return
+
+  if (isAndroid) {
+    const buildFiles = new Map([
+      ['project-input-manifest.json', jsonBytes([{ path: 'app/src/main/res/drawable/icon.xml', sha256: rawHash('icon') }])],
+      ['app-debug.apk', androidApkBytes],
+      ['gradle-version.log', Buffer.from('Gradle 9.5.0\n')],
+      ['gradle.log', Buffer.from('BUILD SUCCESSFUL\n')],
+      ['aapt2-badging.txt', Buffer.from('package: dev.icon.toolchain\n')],
+      ['aapt2-resources.txt', Buffer.from('mipmap/ic_launcher\n')],
+      ['aapt2-manifest.txt', Buffer.from('android:icon android:roundIcon\n')],
+      ['apk-files.txt', Buffer.from('AndroidManifest.xml\nresources.arsc\n')],
+    ])
+    for (const [name, bytes] of buildFiles) await writeBytes(path.join(base, name), bytes)
+    await writeJson(path.join(base, 'artifact-manifest.json'), [...buildFiles].map(([name, bytes]) => ({
+      path: name,
+      sha256: rawHash(bytes),
+    })))
+
+    const runtimeFiles = new Map([
+      ['canonical-reference-manifest.json', jsonBytes({ candidateZipSha256: zipSha256 })],
+      ['emulator-properties.json', jsonBytes({ serial: 'emulator-5554', sdkFull: '37.0' })],
+      ['launcher-resources.json', jsonBytes(run.runtime.launcher.resources)],
+      ['launcher-screenshot.png', Buffer.from('validated-launcher-png')],
+      ['launcher-window.xml', Buffer.from('<hierarchy>launcher resources</hierarchy>\n')],
+      ['raster-comparison.json', jsonBytes(run.runtime.rasterComparison)],
+      ['runtime-commands.json', jsonBytes([{ command: 'adb', args: ['devices'] }])],
+    ])
+    for (const layer of ['background', 'foreground', 'monochrome']) {
+      runtimeFiles.set(`render-${layer}.rgba`, Buffer.from(`${layer}-rgba`))
+      runtimeFiles.set(`render-${layer}.png`, Buffer.from(`${layer}-png`))
+      runtimeFiles.set(`render-${layer}.json`, jsonBytes({ layer, drawableClass: 'VectorDrawable' }))
+    }
+    for (const [name, bytes] of runtimeFiles) await writeBytes(path.join(base, name), bytes)
+    await writeJson(path.join(base, 'runtime.json'), run.runtime)
+    await writeJson(path.join(base, 'runtime-artifact-manifest.json'), [...runtimeFiles]
+      .map(([name, bytes]) => ({ path: name, byteLength: bytes.byteLength, sha256: rawHash(bytes) }))
+      .sort((left, right) => left.path.localeCompare(right.path)))
+    return
+  }
+
+  const iosPaths = {
+    assetsCar: 'DerivedData-device/Build/Products/Release-iphoneos/IconToolchain.app/Assets.car',
+    infoPlist: 'DerivedData-device/Build/Products/Release-iphoneos/IconToolchain.app/Info.plist',
+    deviceBuildLog: 'device-build.log',
+    simulatorBuildLog: 'simulator-build.log',
+    assetutilInfo: 'assetutil-info.json',
+  }
+  for (const [key, relativePath] of Object.entries(iosPaths)) {
+    await writeBytes(path.join(base, relativePath), iosEvidenceBytes[key])
+  }
+  await writeJson(path.join(base, 'product-inspection.json'), {
+    assetsCarPresent: true,
+    appIconName: run.appIconName,
+    expectedAppearances: run.expectedAppearances,
+    verifiedAppearances: run.verifiedAppearances,
+    evidenceHashes: run.evidenceHashes,
+  })
+}
+
+function requirement(manifest, id) {
+  return manifest.requirements.find((entry) => entry.id === id)
+}
+
+async function readManifest(repositoryRoot) {
+  return JSON.parse(await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')), 'utf8'))
+}
+
+test('unavailable native runs persist partial records without closing authority gates', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'android', 'unavailable')
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'ios', 'unavailable')
+
+  const result = await recordNativeReleaseEvidence(repositoryRoot)
+  assert.deepEqual(result.outcomes, { android: 'unavailable', ios: 'unavailable' })
+  const manifest = await readManifest(repositoryRoot)
+  for (const id of ['native-projects-all-platforms', 'android-artifact-contract', 'ios-xcode', 'shared-rendering']) {
+    assert.equal(requirement(manifest, id).status, 'blocked')
+    assert.ok(requirement(manifest, id).evidence.some((reference) => reference.path.includes('/records/native/')))
+  }
+  const androidReference = requirement(manifest, 'android-artifact-contract').evidence[0]
+  const androidRecord = JSON.parse(await readFile(path.join(repositoryRoot, ...androidReference.path.split('/')), 'utf8'))
+  assert.equal(androidRecord.environment.nativeOutcome, 'unavailable')
+  assert.match(androidRecord.assertions.at(-1), /partial record/)
+  assert.equal(androidRecord.artifacts.length, 5)
+  assert.ok(androidRecord.artifacts.every((artifact) => artifact.path.includes('/records/native/')))
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('authoritative native runs promote only the requirements whose complete evidence exists', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'android', 'passed')
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'ios', 'passed')
+
+  await recordNativeReleaseEvidence(repositoryRoot)
+  const manifest = await readManifest(repositoryRoot)
+  for (const id of ['native-projects-all-platforms', 'android-artifact-contract', 'ios-xcode', 'shared-rendering']) {
+    assert.equal(requirement(manifest, id).status, 'passed')
+    assert.deepEqual(requirement(manifest, id).blockers, [])
+  }
+  const androidRecord = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...requirement(manifest, 'android-artifact-contract').evidence[0].path.split('/')),
+    'utf8',
+  ))
+  const iosRecord = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...requirement(manifest, 'ios-xcode').evidence[0].path.split('/')),
+    'utf8',
+  ))
+  assert.ok(androidRecord.artifacts.some((artifact) => artifact.path.endsWith('/android-app-debug.apk')))
+  assert.ok(androidRecord.artifacts.some((artifact) => artifact.path.endsWith('/android-launcher-screenshot.png')))
+  assert.ok(androidRecord.artifacts.some((artifact) => artifact.path.endsWith('/android-raster-comparison.json')))
+  assert.ok(iosRecord.artifacts.some((artifact) => artifact.path.endsWith('/ios-Assets.car')))
+  assert.ok(iosRecord.artifacts.some((artifact) => artifact.path.endsWith('/ios-assetutil-info.json')))
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('candidate mismatch, contradictory file hashes, and manifest concurrency fail before promotion', async (context) => {
+  const first = await createRepository()
+  context.after(() => rm(first.repositoryRoot, { recursive: true, force: true }))
+  await writeNativeEvidence(first.repositoryRoot, `sha256-${'f'.repeat(64)}`, 'android', 'unavailable')
+  await writeNativeEvidence(first.repositoryRoot, first.candidate.candidateId, 'ios', 'unavailable')
+  const firstManifest = await readFile(path.join(first.repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')))
+  await assert.rejects(recordNativeReleaseEvidence(first.repositoryRoot), /eligible candidate-bound MVP outcome/)
+  assert.deepEqual(await readFile(path.join(first.repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))), firstManifest)
+
+  const second = await createRepository()
+  context.after(() => rm(second.repositoryRoot, { recursive: true, force: true }))
+  await writeNativeEvidence(second.repositoryRoot, second.candidate.candidateId, 'android', 'unavailable')
+  await writeNativeEvidence(second.repositoryRoot, second.candidate.candidateId, 'ios', 'unavailable')
+  const structuralPath = path.join(second.repositoryRoot, '.tmp/toolchains/android/structural-preflight.json')
+  const structural = JSON.parse(await readFile(structuralPath, 'utf8'))
+  structural.files[0].sha256 = rawHash('contradiction')
+  await writeJson(structuralPath, structural)
+  await assert.rejects(recordNativeReleaseEvidence(second.repositoryRoot), /differs from the materialized product artifacts/)
+
+  const third = await createRepository()
+  context.after(() => rm(third.repositoryRoot, { recursive: true, force: true }))
+  await writeNativeEvidence(third.repositoryRoot, third.candidate.candidateId, 'android', 'unavailable')
+  await writeNativeEvidence(third.repositoryRoot, third.candidate.candidateId, 'ios', 'unavailable')
+  const manifestPath = path.join(third.repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))
+  await assert.rejects(
+    recordNativeReleaseEvidence(third.repositoryRoot, {
+      beforeManifestCommit: async () => writeFile(manifestPath, `${await readFile(manifestPath, 'utf8')} `),
+    }),
+    /manifest changed/,
+  )
+
+  const fourth = await createRepository()
+  context.after(() => rm(fourth.repositoryRoot, { recursive: true, force: true }))
+  await writeNativeEvidence(fourth.repositoryRoot, fourth.candidate.candidateId, 'android', 'passed')
+  await writeNativeEvidence(fourth.repositoryRoot, fourth.candidate.candidateId, 'ios', 'passed')
+  const fourthManifest = await readFile(path.join(fourth.repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')))
+  await writeFile(
+    path.join(fourth.repositoryRoot, '.tmp/toolchains/android/launcher-screenshot.png'),
+    'tampered screenshot',
+  )
+  await assert.rejects(recordNativeReleaseEvidence(fourth.repositoryRoot), /runtime artifact hash differs/)
+  assert.deepEqual(
+    await readFile(path.join(fourth.repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))),
+    fourthManifest,
+  )
+})

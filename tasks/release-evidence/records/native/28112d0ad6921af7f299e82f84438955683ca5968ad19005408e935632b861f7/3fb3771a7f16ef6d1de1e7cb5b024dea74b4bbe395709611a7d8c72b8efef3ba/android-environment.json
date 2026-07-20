@@ -1,0 +1,30 @@
+{
+  "javaHome": null,
+  "javaProbe": {
+    "exitCode": 1,
+    "output": "The operation couldn’t be completed. Unable to locate a Java Runtime.\nPlease visit http://www.java.com for information on installing Java.",
+    "major": null
+  },
+  "androidHome": null,
+  "androidSdkRoot": null,
+  "candidateId": "sha256-28112d0ad6921af7f299e82f84438955683ca5968ad19005408e935632b861f7",
+  "required": {
+    "compileSdk": "37.0",
+    "buildTools": "36.0.0",
+    "aapt2": null,
+    "androidJar": null,
+    "adb": null,
+    "emulator": null,
+    "canonicalSidecar": "/Users/dapeng/projects/icon/.tmp/toolchains/generated/path-only.android-canonical-rgba"
+  },
+  "input": {
+    "kind": "product-export",
+    "profile": "mvp",
+    "zip": ".tmp/toolchains/generated/path-only.zip",
+    "zipSha256": "b0a679a93cab84582fce305ae83955299289f16891e1c399a20c8d73bf81a41e"
+  },
+  "missing": [
+    "JDK 17",
+    "ANDROID_HOME"
+  ]
+}

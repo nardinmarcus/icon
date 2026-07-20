@@ -1,0 +1,10 @@
+{
+  "name": "Icon Toolchain Sample",
+  "short_name": "Icon Sample",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F4F2",
+  "theme_color": "#0B6BD3"
+}
+

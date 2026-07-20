@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073",
+  "requirementId": "offline-browser-matrix",
+  "status": "passed",
+  "observedAt": "2026-07-19T12:50:46.161Z",
+  "method": "Installed Chrome production-build regression matrix",
+  "environment": {
+    "os": "darwin 25.5.0",
+    "architecture": "arm64",
+    "node": "v22.22.3",
+    "browser": "Google Chrome 150.0.7871.128",
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "originClass": "localhost production preview",
+    "headless": true,
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "caffeinate -dimsu npm run release:browser:real -- --browser chrome --candidate-id sha256-7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073"
+  ],
+  "assertions": [
+    "The installed Chrome 150 suite passed all 38 accessibility, delivery, recovery, offline, and export scenarios with one worker and zero retries.",
+    "The runner verified the repository candidate before the build and again after the browser suite.",
+    "This is partial evidence only: it does not establish the previous Chrome stable release, a public HTTPS origin, Edge, Firefox, Safari, or iOS Safari."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/manual/7b2da0fb932a3e3242c1f1a327bf893a88f30a7ac3a633d6472cd5d784919073/chrome-run.json",
+      "bytes": 845,
+      "sha256": "sha256-dd3fc0db60f416a9e88c69c520e28b9cbc8de30012e073c9d8cde4c933eb35fc"
+    }
+  ]
+}

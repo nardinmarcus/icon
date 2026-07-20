@@ -1,0 +1,226 @@
+import androidArtifactsData from '../../../fixtures/artifact-contracts/android-mvp.v1.json'
+import iosArtifactsData from '../../../fixtures/artifact-contracts/ios-mvp.v1.json'
+import webArtifactsData from '../../../fixtures/artifact-contracts/web-mvp.v1.json'
+import androidSpecData from '../../../fixtures/platform-specs/android-launcher.v1.json'
+import iosSpecData from '../../../fixtures/platform-specs/ios-appicon.v1.json'
+import webSpecData from '../../../fixtures/platform-specs/web-pwa-icons.v1.json'
+import {
+  artifactContractDocumentSchema,
+  platformSpecDocumentSchema,
+  type ArtifactDefinition,
+  type ArtifactContractDocument,
+  type ArtifactResolutionContext,
+  type FixtureIntegrityResult,
+  type Platform,
+  type PlatformFixtureBundle,
+  type PlatformSpecDocument,
+} from './schema'
+
+type FixtureDocument = PlatformSpecDocument | ArtifactContractDocument
+
+export function assertFixtureBundleInvariants(
+  spec: PlatformSpecDocument,
+  artifacts: ArtifactContractDocument,
+): void {
+  const mvpProfile = artifacts.deliveryProfiles.mvp
+  if (!mvpProfile) throw new Error(`Missing ${spec.platform} MVP delivery profile.`)
+  const mvpArtifactIds = new Set(mvpProfile.artifactIds)
+  for (const rule of spec.rules) {
+    if (rule.enforcement === 'validator') continue
+    const connected = artifacts.artifacts.some((artifact) => (
+      mvpArtifactIds.has(artifact.artifactId) && artifact.sourceRuleIds.includes(rule.ruleId)
+    ))
+    if (!connected) {
+      throw new Error(`Unbound ${spec.platform} MVP diagnostic rule: ${rule.ruleId}.`)
+    }
+  }
+
+  if (spec.platform === 'android') {
+    for (const artifactId of ['android-legacy-launcher', 'android-round-launcher']) {
+      const artifact = artifacts.artifacts.find((candidate) => candidate.artifactId === artifactId)
+      const expected = spec.spec.legacy.densities.map((density) => ({
+        variantId: density.qualifier,
+        widthPx: spec.spec.legacy.baseSizeDp * density.scale,
+        heightPx: spec.spec.legacy.baseSizeDp * density.scale,
+      }))
+      const actual = artifact?.variants?.map(({ variantId, widthPx, heightPx }) => ({ variantId, widthPx, heightPx }))
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+        throw new Error(`Android density contract drift: ${artifactId}.`)
+      }
+    }
+
+    for (const artifact of artifacts.artifacts.filter((candidate) => candidate.kind === 'vector-xml')) {
+      const viewport = artifact.vectorViewport
+      if (
+        !viewport ||
+        viewport.widthDp !== spec.spec.adaptive.layerCanvasDp ||
+        viewport.heightDp !== spec.spec.adaptive.layerCanvasDp ||
+        viewport.viewportWidth !== spec.spec.adaptive.layerCanvasDp ||
+        viewport.viewportHeight !== spec.spec.adaptive.layerCanvasDp
+      ) {
+        throw new Error(`Android vector viewport drift: ${artifact.artifactId}.`)
+      }
+    }
+  }
+
+  if (spec.platform === 'ios') {
+    for (const appearance of spec.spec.assetCatalog.appearances) {
+      const artifact = artifacts.artifacts.find((candidate) => candidate.appearance === appearance.appearance)
+      if (
+        !artifact ||
+        artifact.widthPx !== spec.spec.assetCatalog.masterWidthPx ||
+        artifact.heightPx !== spec.spec.assetCatalog.masterHeightPx ||
+        artifact.alphaPolicy !== appearance.alphaPolicy ||
+        artifact.colorPolicy !== appearance.colorPolicy ||
+        (appearance.appearance === 'any'
+          ? artifact.requiredWhen.kind !== 'target-enabled'
+          : artifact.requiredWhen.kind !== 'appearance-enabled' ||
+            artifact.requiredWhen.appearance !== appearance.appearance)
+      ) {
+        throw new Error(`iOS appearance contract drift: ${appearance.appearance}.`)
+      }
+    }
+  }
+
+  if (spec.platform === 'web') {
+    for (const icon of spec.spec.manifestFragment.icons) {
+      const artifact = artifacts.artifacts.find((candidate) => candidate.pathTemplate === icon.src)
+      const match = /^(\d+)x(\d+)$/.exec(icon.sizes)
+      const expectedPurpose = artifact?.artifactId.includes('maskable') ? 'maskable' : 'any'
+      if (
+        !artifact ||
+        artifact.kind !== 'raster' ||
+        !match ||
+        artifact.widthPx !== Number(match[1]) ||
+        artifact.heightPx !== Number(match[2]) ||
+        artifact.mediaType !== icon.type ||
+        expectedPurpose !== icon.purpose
+      ) {
+        throw new Error(`Web manifest contract drift: ${icon.src}.`)
+      }
+    }
+  }
+}
+
+function conditionMatches(artifact: ArtifactDefinition, context: ArtifactResolutionContext): boolean {
+  if (!context.targetEnabled) return false
+  const condition = artifact.requiredWhen
+  if (condition.kind === 'target-enabled') return true
+  if (condition.kind === 'vector-eligibility') {
+    return context.vectorEligibility?.[condition.layer] === condition.equals
+  }
+  return context.enabledAppearances?.includes(condition.appearance) ?? false
+}
+
+function deepFreeze<T>(value: T): Readonly<T> {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    for (const child of Object.values(value)) {
+      deepFreeze(child)
+    }
+  }
+
+  return value
+}
+
+function canonicalize(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value)
+  }
+
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalize).join(',')}]`
+  }
+
+  const object = value as Record<string, unknown>
+  const keys = Object.keys(object).sort()
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalize(object[key])}`).join(',')}}`
+}
+
+async function calculateFixtureHash(document: FixtureDocument): Promise<string> {
+  const content = Object.fromEntries(Object.entries(document).filter(([key]) => key !== 'fixtureHash'))
+  const bytes = new TextEncoder().encode(canonicalize(content))
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `sha256-${hex}`
+}
+
+const specs = [androidSpecData, iosSpecData, webSpecData].map((data) =>
+  deepFreeze(platformSpecDocumentSchema.parse(data)),
+)
+
+const artifactContracts = [androidArtifactsData, iosArtifactsData, webArtifactsData].map((data) =>
+  deepFreeze(artifactContractDocumentSchema.parse(data)),
+)
+
+const bundles = deepFreeze(specs.map((spec) => {
+  const artifacts = artifactContracts.find((candidate) => candidate.platform === spec.platform)
+
+  if (!artifacts) {
+    throw new Error(`Missing artifact contract for ${spec.platform}.`)
+  }
+
+  assertFixtureBundleInvariants(spec, artifacts)
+
+  return deepFreeze({ platform: spec.platform, spec, artifacts })
+}))
+
+const bundleByPlatform = new Map(bundles.map((bundle) => [bundle.platform, bundle]))
+
+export const fixtureCatalog = deepFreeze({
+  get(platform: Platform): PlatformFixtureBundle {
+    const bundle = bundleByPlatform.get(platform)
+
+    if (!bundle) {
+      throw new Error(`Unknown platform fixture: ${platform}.`)
+    }
+
+    return bundle
+  },
+
+  list(): readonly PlatformFixtureBundle[] {
+    return bundles
+  },
+
+  resolveArtifacts(
+    platform: Platform,
+    profileId: string,
+    context: ArtifactResolutionContext,
+  ): readonly ArtifactDefinition[] {
+    const bundle = bundleByPlatform.get(platform)
+    if (!bundle) throw new Error(`Unknown platform fixture: ${platform}.`)
+    const profile = bundle.artifacts.deliveryProfiles[profileId]
+    if (!profile) throw new Error(`Unknown ${platform} delivery profile: ${profileId}.`)
+
+    const profileIds = new Set(profile.artifactIds)
+    const resolved = bundle.artifacts.artifacts.filter(
+      (artifact) => profileIds.has(artifact.artifactId) && conditionMatches(artifact, context),
+    )
+    const resolvedIds = new Set(resolved.map((artifact) => artifact.artifactId))
+    const providedIds = new Set(resolved.flatMap((artifact) => artifact.provides ?? []))
+    for (const artifact of resolved) {
+      for (const reference of artifact.references ?? []) {
+        if (!resolvedIds.has(reference) && !providedIds.has(reference)) {
+          throw new Error(`Unresolved ${platform} artifact reference: ${artifact.artifactId} -> ${reference}.`)
+        }
+      }
+    }
+    return deepFreeze([...resolved])
+  },
+
+  async verifyIntegrity(): Promise<readonly FixtureIntegrityResult[]> {
+    const documents: readonly FixtureDocument[] = [...specs, ...artifactContracts]
+
+    return Promise.all(
+      documents.map(async (document) => {
+        const actualHash = await calculateFixtureHash(document)
+        return deepFreeze({
+          fixtureId: document.fixtureId,
+          expectedHash: document.fixtureHash,
+          actualHash,
+          valid: actualHash === document.fixtureHash,
+        })
+      }),
+    )
+  },
+})

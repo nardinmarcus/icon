@@ -1,0 +1,166 @@
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { isIP } from 'node:net'
+import { mkdir, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { expect, test, type Download, type Page } from '@playwright/test'
+import { unzipSync } from 'fflate'
+
+const candidatePattern = /^sha256-[0-9a-f]{64}$/
+const candidateId = process.env.ICON_RELEASE_CANDIDATE_ID ?? ''
+const configuredOrigin = process.env.ICON_DEPLOYED_ORIGIN ?? ''
+const evidencePath = path.join(process.cwd(), '.tmp/deployment/browser-readback.json')
+const fixturePath = path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg')
+
+function verifyCandidateIdentity(): void {
+  const verification = spawnSync(
+    process.execPath,
+    ['scripts/release-candidate.mjs', 'verify'],
+    { cwd: process.cwd(), encoding: 'utf8' },
+  )
+  if (verification.status !== 0) {
+    throw new Error(`Release candidate verification failed: ${verification.stderr.trim()}`)
+  }
+  const result = JSON.parse(verification.stdout) as { candidateId?: string }
+  if (result.candidateId !== candidateId) {
+    throw new Error('Deployment browser candidate ID does not match the current verified release candidate.')
+  }
+}
+
+function sha256(bytes: Uint8Array): string {
+  return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+}
+
+async function downloadBytes(download: Download): Promise<Buffer> {
+  const stream = await download.createReadStream()
+  if (!stream) throw new Error('Deployment download stream is unavailable.')
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks)
+}
+
+function assertDefaultZip(bytes: Buffer): Readonly<{ sha256: string; artifacts: number; entries: number }> {
+  const entries = unzipSync(bytes)
+  const reportBytes = entries['icon-doctor.json']
+  if (!reportBytes) throw new Error('Deployed download is missing icon-doctor.json.')
+  const report = JSON.parse(new TextDecoder().decode(reportBytes)) as {
+    status?: string
+    artifacts?: readonly unknown[]
+  }
+  if (report.status !== 'passed' || report.artifacts?.length !== 28 || Object.keys(entries).length !== 29) {
+    throw new Error('Deployed download does not match the default three-target artifact contract.')
+  }
+  return { sha256: sha256(bytes), artifacts: report.artifacts.length, entries: Object.keys(entries).length }
+}
+
+async function downloadDefault(page: Page): Promise<Readonly<{ sha256: string; artifacts: number; entries: number }>> {
+  const pending = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const download = await pending
+  const result = assertDefaultZip(await downloadBytes(download))
+  await download.delete()
+  return result
+}
+
+test('production origin survives a controlled offline reload and exports the default three-target ZIP', async ({
+  browser,
+  browserName,
+  context,
+  page,
+}) => {
+  test.slow()
+  await mkdir(path.dirname(evidencePath), { recursive: true })
+  await writeFile(evidencePath, `${JSON.stringify({
+    schemaVersion: 1,
+    status: 'running',
+    startedAt: new Date().toISOString(),
+    candidateId: candidateId || null,
+    origin: configuredOrigin || null,
+  }, null, 2)}\n`)
+
+  let offlineEnabled = false
+  try {
+    if (!candidatePattern.test(candidateId)) throw new Error('ICON_RELEASE_CANDIDATE_ID must identify the exact release candidate.')
+    verifyCandidateIdentity()
+    const origin = new URL(configuredOrigin)
+    const hostname = origin.hostname.startsWith('[') && origin.hostname.endsWith(']')
+      ? origin.hostname.slice(1, -1)
+      : origin.hostname
+    if (
+      origin.protocol !== 'https:'
+      || origin.username
+      || origin.password
+      || origin.port
+      || origin.pathname !== '/'
+      || origin.search
+      || origin.hash
+      || origin.hostname === 'localhost'
+      || origin.hostname.endsWith('.localhost')
+      || origin.hostname.endsWith('.local')
+      || isIP(hostname) !== 0
+    ) {
+      throw new Error('ICON_DEPLOYED_ORIGIN must be the exact HTTPS origin.')
+    }
+
+    const response = await page.goto('/', { waitUntil: 'domcontentloaded' })
+    expect(response?.status()).toBe(200)
+    await expect(page.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+    await page.evaluate(async () => {
+      if (!('serviceWorker' in navigator)) throw new Error('Service Worker is unavailable at the deployed origin.')
+      await navigator.serviceWorker.ready
+    })
+    if (!await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) {
+      await page.reload({ waitUntil: 'domcontentloaded' })
+    }
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+
+    await page.getByLabel('Choose source image').setInputFiles(fixturePath)
+    await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
+    await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    await page.getByLabel('Foreground scale').fill('0.81')
+    const onlineZip = await downloadDefault(page)
+    await page.waitForTimeout(900)
+
+    await context.setOffline(true)
+    offlineEnabled = true
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
+    await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    await page.getByLabel('Foreground scale').fill('0.82')
+    const offlineZip = await downloadDefault(page)
+
+    verifyCandidateIdentity()
+
+    const evidence = {
+      schemaVersion: 1,
+      status: 'passed',
+      checkedAt: new Date().toISOString(),
+      candidateId,
+      origin: origin.origin,
+      browser: {
+        engine: browserName,
+        version: browser.version(),
+        userAgent: await page.evaluate(() => navigator.userAgent),
+      },
+      serviceWorkerControlled: await page.evaluate(() => Boolean(navigator.serviceWorker.controller)),
+      onlineZip,
+      offlineZip,
+      boundary: 'Browser deployment smoke; real Safari/iOS Safari and the full two-version support matrix remain separate gates.',
+    }
+    await writeFile(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`)
+  } catch (error) {
+    await writeFile(evidencePath, `${JSON.stringify({
+      schemaVersion: 1,
+      status: 'failed',
+      checkedAt: new Date().toISOString(),
+      candidateId: candidateId || null,
+      origin: configuredOrigin || null,
+      browser: { engine: browserName, version: browser.version() },
+      message: error instanceof Error ? error.message : 'Deployment browser readback failed.',
+    }, null, 2)}\n`)
+    throw error
+  } finally {
+    if (offlineEnabled) await context.setOffline(false)
+  }
+})

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-3fbe6543cde7c0a781ad4d1056944c6bd382c74d8639887af8106b5c84d4f0fb",
+  "requirementId": "android-artifact-contract",
+  "status": "passed",
+  "observedAt": "2026-07-18T22:02:37.345Z",
+  "method": "Candidate-bound android materialization and structural preflight",
+  "environment": {
+    "target": "android",
+    "nativeOutcome": "unavailable",
+    "phase": "probe",
+    "input": {
+      "kind": "product-export",
+      "profile": "mvp",
+      "zip": ".tmp/toolchains/generated/path-only.zip",
+      "zipSha256": "80b7e737f8d2e697af4fad7b5c665980a8f6163eb4e7537c8780a78b78d96a00"
+    },
+    "materialization": {
+      "doctorStatus": "passed",
+      "exportedAt": "2026-07-18T22:02:34.951Z",
+      "files": 17,
+      "warnings": 0
+    },
+    "structuralPreflight": {
+      "checkedAt": "2026-07-18T22:02:37.215Z",
+      "fixtureId": "android-launcher-spec",
+      "fixtureVersion": "1.1.2",
+      "fixtureHash": "sha256-3dbcce3d755c2740ede6269a23d28ed26fa8b8ef19dfaffacd17ef7d4e3ce809",
+      "contractId": "android-mvp-artifacts",
+      "contractVersion": "1.1.2",
+      "contractHash": "sha256-b3739dfc82cf1916f28be714cf023dcb36c89ea70e42fb6fdc0618626dd631d0",
+      "files": 17
+    },
+    "toolchain": {
+      "missing": [
+        "JDK 17",
+        "ANDROID_HOME"
+      ],
+      "build": null,
+      "runtime": null
+    }
+  },
+  "commands": [
+    "npm run release:native:android -- --candidate-id sha256-3fbe6543cde7c0a781ad4d1056944c6bd382c74d8639887af8106b5c84d4f0fb",
+    "npm run release:evidence:native"
+  ],
+  "assertions": [
+    "The exact release candidate produced a Doctor-passed android MVP ZIP with 17 closed artifacts.",
+    "The committed android fixture and artifact contract matched every materialized file by path, byte length, and SHA-256.",
+    "The overall android native outcome remains unavailable; this partial record does not establish the missing authoritative toolchain stages."
+  ],
+  "artifacts": []
+}

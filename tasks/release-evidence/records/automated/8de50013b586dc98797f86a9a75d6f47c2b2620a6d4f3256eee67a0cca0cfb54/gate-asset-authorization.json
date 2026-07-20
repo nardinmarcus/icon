@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "requirementId": "asset-authorization",
+  "status": "passed",
+  "observedAt": "2026-07-20T14:55:27.957Z",
+  "method": "Versioned asset registries, notice hashes, production public-release verification, and dependency audit",
+  "environment": {
+    "os": "darwin arm64",
+    "node": "v22.22.3",
+    "packageVersion": "0.1.0",
+    "vitest": "4.1.10",
+    "playwright": "1.61.1",
+    "vite": "8.1.5",
+    "ci": true,
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm test",
+    "npm run build",
+    "npm run verify:public-release",
+    "npm audit --audit-level=low"
+  ],
+  "assertions": [
+    "Bundled samples, fonts, license texts, package notices, and production public information matched their versioned integrity contracts.",
+    "The low-severity dependency audit completed successfully."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/run.json",
+      "bytes": 5110,
+      "sha256": "sha256-b7256b379684e720b5b7d838e27bc2a15abcfa84dbe5af0fc83345b884b9c6d3"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/03-unit.log",
+      "bytes": 12260,
+      "sha256": "sha256-e9bb79acf05643fd4ec95bb6192424ed7c1de8c5f7a7ab0737afdf04899730b2"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/04-build.log",
+      "bytes": 3471,
+      "sha256": "sha256-0fd7f5cd5abf32267f032796c86fea846a4e36e62e7de81822b26c3fa82be7ee"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/05-public-release.log",
+      "bytes": 683,
+      "sha256": "sha256-83dd0ca778c64037ebc4fb1e8b4205d76f444b662680dad362ced6871fbfd3ad"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/09-dependency-audit.log",
+      "bytes": 145,
+      "sha256": "sha256-2a8a661002e3ff6340208be17a0130f638a7718ca91138ca532de215c9f4de5b"
+    }
+  ]
+}

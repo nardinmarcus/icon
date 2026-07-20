@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "foreground-effects",
+  "fixtureVersion": "1.0.0",
+  "fixtureHash": "sha256-26ed2fce38e53012c40e0c8ee741dba54ac6093b06853162e6bf1ab29133309b",
+  "checkedAt": "2026-07-18",
+  "colorSpace": "srgb",
+  "maxWorkspacePixels": 1048576,
+  "channelModel": "8-bit-straight-rgba",
+  "rounding": "nearest-byte",
+  "effects": {
+    "dropShadow": {
+      "kernel": "separable-box-zero-pad",
+      "composite": "shadow-under-source-over-premultiplied-math",
+      "offsetXRatio": 0.025,
+      "offsetYRatio": 0.05,
+      "blurRadiusRatio": 0.035,
+      "color": { "red": 0, "green": 0, "blue": 0, "alpha": 72 }
+    },
+    "castShadow": {
+      "direction": "down-right",
+      "aggregation": "bounded-diagonal-max",
+      "falloff": "none",
+      "composite": "shadow-under-source-over-premultiplied-math",
+      "lengthRatio": 0.18,
+      "color": { "red": 0, "green": 0, "blue": 0, "alpha": 56 }
+    },
+    "score": {
+      "centerRule": "half-open-alpha-bounds-floor",
+      "blend": "straight-rgb-preserve-alpha",
+      "bandThicknessRatio": 0.018,
+      "highlightColor": { "red": 255, "green": 255, "blue": 255, "alpha": 52 },
+      "shadowColor": { "red": 0, "green": 0, "blue": 0, "alpha": 64 }
+    }
+  }
+}

@@ -1,0 +1,945 @@
+# PLAN v2 收口任务
+
+- [x] 审计 PLAN v1.1 与已确认产品决策的冲突
+- [x] 将产品定位、MVP 边界和后续承诺改写为单一事实源
+- [x] 将 Android、iOS、Web 输出契约和 Icon Doctor 门禁写清
+- [x] 固化项目文件、迁移、离线、更新和隐私合同
+- [x] 将实施阶段改为可运行的纵向切片
+- [x] 核对浏览器、性能、无障碍和真实工具链验收
+- [x] 执行全文冲突搜索并记录审查结果
+
+## DESIGN 方向收口
+
+- [x] 从 PLAN v2.0 提取功能契约与设计边界
+- [x] 固化设计拨杆：视觉冒险度 5、动效强度 4、信息密度 7
+- [x] 用户明确指定 Apple 参考，终止多方向选择流程
+- [x] 读取 DESIGN-apple.md，并将展示型 DNA 改写为工具型工作台规则
+- [x] 生成根目录 DESIGN.md
+- [x] 校验 DESIGN.md 与 PLAN.md 的产品合同一致
+
+## Review
+
+- PLAN 已升级为 v2.0，并明确旧访谈记录和运行时缓存不能覆盖本文。
+- 三路独立审计已覆盖已确认的 1–88 项决策；已撤回的第 89 题未作为产品合同写入。
+- 已移除或否定旧稿中的 URL 分享、Play Store Banner、字体静默回退、SVG 剥离修复、目标级浏览器降级和固定工期。
+- 已核对 SceneTree/RenderPlan、VectorDrawable backend、原子 ExportAttempt、fixture 所有权和真实浏览器证据边界。
+- PLAN / DESIGN 收口时目录尚未初始化 Git，且当时没有开始产品实现；工程边界已在后续 Slice 0 / Step 1 建立。
+
+## DESIGN Review
+
+- DESIGN.md 已按 9 个标准部分落地：视觉主题、色板、排版、组件、布局、层级、Do/Don't、响应式和 Motion。
+- Apple DNA 被改写为项目自有的 Compiler Blue、暖中性色和校准展台；未复制 Apple 品牌素材或整套营销表达。
+- 已核对 MVP English、系统明暗主题、桌面两列、移动顺序、三目标、Icon Doctor、原子 Download、离线恢复和未来 AI 边界。
+- 主按钮白字对 Compiler Blue 为 5.18:1；暗色动作链接为 6.57:1；暗色 Warning、Success、Error 均不低于 7:1。
+- 未保留中途生成的未选方向预览；项目根目录只新增正式 DESIGN.md。
+
+## Slice 0 / Step 1：工程骨架
+
+- [x] 初始化本地 Git 边界与 npm 工程
+- [x] 建立 React、TypeScript、Vite、ESLint、Vitest 与 Playwright 基线
+- [x] 从 DESIGN.md 落地基础 CSS Variables 与最小应用壳
+- [x] 建立第三方依赖许可证台账
+- [x] 通过 lint、单元测试、生产构建与空白 E2E
+
+### Slice 0 / Step 1 Review
+
+- 本地基线：Node 22.22.3、npm 10.9.8、React 19.2.7、TypeScript 6.0.3、Vite 8.1.5、Vitest 4.1.10、Playwright 1.61.1。
+- `npm run lint` 通过；`npm run test` 为 1/1 通过；`npm run build` 生成生产 bundle。
+- `npm run test:e2e` 在 Chromium、Firefox、WebKit 三个项目中为 3/3 通过。
+- 1440 × 900、390 × 844 的 Light 真实渲染与 1440 × 900 Dark 真实渲染已检查；200% zoom 没有横向溢出。
+- 已逐个核对直接依赖许可证；`npm audit --audit-level=moderate` 为 0 vulnerabilities。
+- 骨架明确声明本切片不执行图标处理，没有用未实现的 Upload / Download 控件伪装后续能力。
+- 下一工作项是 Slice 0 / Step 2：建立 Android、iOS、Web fixture 与来源记录。
+
+## Slice 0 / Step 2：平台 fixture
+
+- [x] 定义版本化平台规范与产物合同 schema
+- [x] 建立统一 fixture interface，调用方不得复制平台常量
+- [x] 固化 Android 官方来源、规范规则与最小产物合同
+- [x] 固化 iOS 官方来源、规范规则与最小产物合同
+- [x] 固化 Web 官方来源、规范规则与最小产物合同
+- [x] 建立 fixture hash 完整性与结构测试
+- [x] 验证 UI 与平台 adapter 没有重复尺寸常量
+
+### Slice 0 / Step 2 Review
+
+- 三个平台规范与产物合同均为 v1.0.0，官方来源核对日期为 2026-07-18。
+- Android 规范 / 合同 hash：`43c63034…bd126` / `9b6d2a7b…ea099`。
+- iOS 规范 / 合同 hash：`f51ddd3d…92aef` / `d48d63c8…fd3ac`。
+- Web 规范 / 合同 hash：`a799fcb4…202ef` / `fa5d4bf9…a5ffb`。
+- `fixtureCatalog` 是唯一生产读取 interface；schema 会阻断重复 rule ID、未知 source ID 与非法结构。
+- iOS `Contents.json` 现代 appearance selector 保持 `candidate-needs-xcode`，未用静态文档冒充 Xcode 验证。
+- `npm run test` 为 7/7 通过；hash 重新计算全部一致；生产源码中未发现 catalog 外的重复平台尺寸常量。
+
+## Slice 0 / Step 3：最小工具链工程
+
+- [x] 建立 Android 最小工程、构建脚本与证据目录
+- [x] 建立 iOS 最小工程、构建脚本与证据目录
+- [x] 建立 Web 最小 PWA、验证脚本与证据目录
+- [ ] 用版本化 project-owned clean-room sample 运行三平台权威脚本
+
+### Slice 0 / Step 3 Review
+
+- Web 固定项目完成真实 merge、生产构建，并在 Chromium、Firefox、WebKit 中 3/3 加载和解码全部运行时文件。
+- Android 固定项目覆盖 17 个 Legacy、round、Adaptive VectorDrawable、monochrome 与 Play 图标产物；结构预检会真实解码 PNG、解析 XML 并校验 Gradle/AGP pin。
+- iOS 固定 SwiftUI 工程覆盖 Any、Dark、Tinted；结构预检会解码 PNG、检查 selector、Xcode 对象图与 shared scheme。
+- 当前机器只有 Xcode Command Line Tools，没有完整 Xcode/`actool`；也没有 JDK 或 Android SDK。两个权威命令均以 exit 2 和 `status: unavailable` 留证，没有冒充原生构建成功。
+- Android 权威路径已固定 JDK 17、AGP 9.3.0、Gradle 9.5.0、API 37.0、Build Tools 36.0.0，并在未来运行时执行 AAPT2 资源、合并 Manifest、framework raster 与 Launcher Activity 断言。
+- iOS 权威路径固定 Xcode 26.6 (17F113) 与 iOS 26.5 SDK，并在未来运行时检查 Asset Catalog warning、`Assets.car` rendition、`CFBundleIconName` 和关键证据 hash。
+- Step 3 的工程与结构边界已完成；三平台真实脚本闭环仍等待具备 JDK/Android SDK 与完整 Xcode 的执行环境。
+
+## Slice 1：第一条真实交付链
+
+- [x] 建立安全 path-only SVG 导入与规范化场景
+- [x] 建立共享默认配方与三平台 adapter
+- [x] 建立显式 TargetRecipeResolver / SceneBuilder / RenderPlan 权威语义（RenderPlan 在 Slice 3B 完成，TargetRecipeResolver 在 Slice 3G 关闭）
+- [x] 生成 Android、iOS、Web 最小合同产物
+- [x] 建立产物 validator、不可变 ExportAttempt 与原子 ZIP
+- [x] 将导入、预览、Doctor 与 Download 接入工作台
+- [x] 通过单元、失败注入、生产构建与三浏览器 E2E
+
+### Slice 1 验证计划
+
+1. SVG 安全边界 → verify：允许的 path-only fixture 可规范化，脚本、外链、CSS、text、image、动画和非法尺寸全部被拒绝且不覆盖当前有效素材。
+2. 共享渲染链 → verify：同一不可变 snapshot 派生 Android、iOS、Web render jobs，平台尺寸只来自 `fixtureCatalog`。
+3. 原子交付 → verify：全部产物逐一验证后才创建 ZIP；任一 render、encode、validate、package 失败或取消都不返回部分下载物。
+4. 浏览器闭环 → verify：三浏览器真实导入固定 SVG、预览、生成并检查 ZIP，控制台与请求无阻断错误。
+
+### Slice 1 Review
+
+- path-only SVG importer 对脚本、事件、CSS、外链、嵌入图片、文本、分组、变换、描边、DTD、非法 path 参数和超限尺寸执行整文件拒绝；导入失败不会替换当前项目。
+- 同一不可变 ProjectDocument snapshot 派生 Android、iOS、Web staging artifacts；Slice 1 profile 固定生成 14 个平台产物，根级 Doctor 报告后形成 15 个 ZIP 条目。
+- 导出在 render、validate、report、package、最终解包验证任一阶段失败或取消时均不返回 ZIP；成功路径会复核路径集合、CRC、字节长度与 SHA-256。
+- `npm run lint`、`npm run typecheck`、47/47 Vitest、生产构建全部通过；`npm run test:e2e` 在 Chromium、Firefox、WebKit 为 12/12 通过，覆盖下载解包、项目往返、IndexedDB 恢复与危险 SVG 原子拒绝。
+- Web 固定工程的真实 merge/build/decode 仍为 3/3 通过；Android 17 个与 iOS 5 个固定产物结构预检通过。
+- Slice 1 的浏览器实现与结构证据已完成；PLAN 要求的 Android 最小工程权威构建仍受本机缺少 JDK/Android SDK 阻断，因此不将整个 Slice 1 标记为公共 MVP 完成。
+- Web 消费工程已改为读取生产构建在 Chromium 中真实下载的 ZIP：6 个 Slice 1 Web 产物来自产品导出，favicon/touch 仍明确标记为固定 full-contract fixture，合并后在三浏览器 3/3 通过。
+- Android/iOS runner 已接入同一产品 ZIP materializer，并分别将 5/3 个 Doctor-verified 产物装入一次性原生工程；本机在输入留证后分别因缺 JDK 17/Android SDK、完整 Xcode 而 exit 2。
+- 只读审查发现的 SVG namespace/processing-instruction 绕过、latest-wins 导入竞态、Android shared scale 漂移、fixture 自声明 hash、错误上下文与 Cancel UI 均已修复并加入回归守卫。
+
+## Slice 2：安全输入与项目往返
+
+- [x] 建立 PNG、JPEG、静态 WebP 与完整安全 SVG 输入边界
+- [x] 生成方向修正、sRGB、去元数据的规范化 raster 工作副本
+- [x] 定义 `.icon-project` v1 schema、稳定序列化与 asset embedding
+- [x] 实现 Save/Open、首版 schema v1 与未来 schema 只读恢复
+- [x] 实现 IndexedDB 恢复快照与内存降级
+- [x] 实现会话内 Undo/Redo 与连续拖动历史合并
+- [x] 通过恶意输入、损坏缓存、项目往返与三浏览器 E2E
+
+### Slice 2 验证计划
+
+1. Raster/SVG 安全边界 → verify：MIME、扩展名、签名、真实解码、帧数、尺寸、像素和 SVG 白名单同时满足才替换当前素材。
+2. 正式项目往返 → verify：保存后重新打开恢复同一用户意图与规范化素材，稳定 JSON 与 asset hash 一致，未知高版本只读且不能覆盖保存。
+3. 恢复边界 → verify：IndexedDB 仅保存可丢弃快照；损坏或不可用时保留内存项目并明确降级，不覆盖 `.icon-project` 事实源。
+4. 历史边界 → verify：配方与稀疏覆盖可 Undo/Redo，连续拖动只形成一个历史项，UI 偏好不进入历史。
+
+### Slice 2 Progress Review
+
+- `.icon-project` 使用稳定键序 `project.json` + `assets/source.svg`，Save 返回前通过公开 Open 路径完整往返；asset、notice、ZIP entry set 与 fixture baseline 均校验。
+- 当前首个公开 schema 为 v1；未知当前字段严格拒绝，更高 schema 只读显示摘要并允许提取安全 `assets/`，不能编辑或覆盖保存。
+- IndexedDB 恢复保存正式容器字节及外层 SHA-256；损坏记录被丢弃，数据库不可用时显式降级为会话内内存，UI 持续声明项目文件才是长期事实源。
+- Undo/Redo 核心保存不可变 ProjectDocument；连续手势从 begin 到 end 合并为一个历史项，返回起点不产生空历史。
+- PNG/JPEG/WebP 现在执行扩展名、MIME、签名、容器尺寸、CRC/segment/chunk、APNG/WebP 动画与真实解码双层验证；方向修正后由 sRGB Canvas 重编码为无元数据 RGBA PNG。
+- Raster source 已进入共享预览、`.icon-project` 与三平台导出；Android 明确记录 vector-ineligible，并输出 foreground/monochrome 各 5 个 density PNG，三浏览器均验证 22 个 Doctor 产物。
+- 完整安全 SVG v1 使用元素、父子结构、属性值与 typed reference 四维白名单；禁用 CSS、外链、模板 href、隐式/objectBoundingBox clip/mask、luminance mask 与宽松颜色/变换值，任何不支持内容整文件拒绝。
+- 安全 SVG 由 immutable typed scene 和内部 Canvas backend 渲染，不使用 SVG Image/createImageBitmap 或浏览器固有尺寸；规范化阶段物化确定性整数 viewport，三浏览器关键像素一致。
+- `.icon-project` 对安全 SVG 同时保存 canonical `assets/source.svg` 与 canonical sRGB `assets/source.render.png`；正式 Save/Open 往返、未来 schema 只读和 recovery cache 边界已贯通。
+- 前景 Scale 已接入真实 Session history；连续拖动合并成一个 Undo，Redo 恢复终值，新导入、Open 与 recovery 均重置历史边界。
+- 内部 SVG renderer 的 clip child union、椭圆圆角、effect depth/count/offscreen pixel 总预算均有回归；共享 path parser 现在拒绝非法逗号、负 arc 半径和超量 token，v1 另行拒绝退化渐变、gradient/mask transform、clip fill-rule、小数 viewport 与超过 4MP 的基础工作副本。
+- `npm run lint`、`npm run typecheck`、108/108 Vitest、生产构建全部通过；`npm run test:e2e` 在 Chromium、Firefox、WebKit 为 24/24，通过完整 SVG、raster、项目往返、损坏 IndexedDB、历史与原子导出。
+- Web 真实产品 ZIP 消费工程维持 3/3；Android 17 个、iOS 5 个固定产物结构预检通过。产品 ZIP 已分别物化 5/3 个原生产物，权威构建仍因本机缺 JDK 17/Android SDK 与完整 Xcode 而明确 exit 2。
+
+## Slice 3A：Shared Image Recipe v1
+
+- [x] 将 Foreground Scale 从 Source 拆成独立共享配方面板
+- [x] 建立 Solid Background 颜色、Hex 和固定 Alpha 100% 编辑
+- [x] 将 Background 纳入 Undo/Redo，并贯通 Preview、recovery、Save/Open 与三平台导出
+- [x] 按 DESIGN.md 修正移动端 DOM 与视觉顺序：Targets → Preview → Properties → Doctor
+- [x] 通过 Light/Dark、390×844、768×1024、1440×900 和 200% zoom 真实视觉验收
+- [x] 通过 lint、typecheck、全量单测、生产构建、三浏览器 E2E 和产物门禁
+
+### Slice 3A 验证计划
+
+1. 共享配方编辑 → verify：颜色与 Scale 立即改变共享预览，Undo/Redo 边界正确。
+2. 持久化与交付 → verify：recovery 与 `.icon-project` 恢复相同用户意图，Android 背景 XML 和 Web PNG 使用相同颜色。
+3. 响应式布局 → verify：移动端 DOM/键盘顺序与可见顺序一致，桌面仍为 Inspector + Preview/Doctor 两列。
+4. 回归门禁 → verify：三浏览器全链路通过，fixture hash 和已有平台合同不变。
+
+### Slice 3A Review
+
+- Foreground 与 Background 已成为独立 Shared Recipe 面板；Solid Background 使用可见 swatch、可键盘编辑 Hex 和明确 Alpha 100% 边界。
+- Background 单次编辑进入会话历史，与 Scale 一样贯通预览、IndexedDB 恢复、正式 `.icon-project` 和平台导出；E2E 直接核对 Android XML 与 Web PNG 像素。
+- 小于 900px 时使用真实响应式 DOM 顺序，不依赖 CSS `order`；Targets 与 Preview 先于 Source/Foreground/Background，Download 是包含 safe-area padding 的独立固定 rail。
+- 360×640、390×844、768×1024、1440×900、Light/Dark 与 200% 等效 CSS 视口均无水平溢出；360px 视口图标预览保持至少 180px。
+- `npm run lint`、`npm run typecheck`、109/109 Vitest 和生产构建通过；JS gzip 122.04KB。全量 Playwright 为 30/30，新增 360px 断言后的响应式用例再在三浏览器 3/3 通过。
+- `npm audit --audit-level=moderate` 为 0 vulnerabilities；六个 fixture hash 未变；Web 真实产品 ZIP 消费工程为 3/3，Android 17 个与 iOS 5 个固定产物结构预检通过。
+- 本切片没有改动 adapter、fixture 或原生工程合同；Android/iOS 权威构建仍受本机缺 JDK 17/Android SDK 与完整 Xcode 阻断，不声称原生构建通过。
+
+## Slice 3B：RenderPlan authority 与 recipe schema v2
+
+- [x] 定义不持久化的有序 RenderPlan/SceneTree，由 ProjectDocument 与 target job 唯一派生
+- [x] 让 Canvas raster backend 只消费 RenderPlan，不再直接解释 recipe 几何
+- [x] 让 Android VectorDrawable backend 消费同一 foreground transform 与 background layer
+- [x] 用纯函数测试和 adapter 回归证明默认产物像素/结构不变
+- [x] 定义 `.icon-project` schema v2 及 v1→v2 迁移，不将 RenderPlan 写入项目文件
+- [x] 在 v2 共享 recipe 上实现 Position X/Y 与 Padding 语义
+- [x] 基于 canonical RGBA alpha bounds 为 raster / safe SVG 开放显式 Trim
+- [x] 为 path-only SVG 建立 canonical filled-region bounds 后开放 Trim
+
+### Slice 3B 验证计划
+
+1. 单一几何权威 → verify：固定 recipe 只生成一份 scale/translate，Canvas 与 VectorDrawable 不再各自计算。
+2. 零行为回归 → verify：Slice 3A 默认项目的预览关键像素、Android XML 几何和三平台产物合同不变。
+3. 迁移边界 → verify：v1 文件打开后确定性迁移为 v2，v2 稳定往返，更高 schema 仍只读。
+4. 新几何语义 → verify：Position/Padding/Trim 在 Preview、raster 产物和 eligible VectorDrawable 中一致，并可 Undo/Redo、Save/Open 与 recovery。
+
+### Slice 3B.1 Progress Review
+
+- `createRenderPlan` 是纯派生 SceneBuilder，输出有序 solid/source layers、viewport、clip、monochrome role 与唯一 affine transform；不进入 ProjectDocument。
+- Canvas 的底层 `renderPlanPixels` 只消费 RenderPlan；原有 Preview、foreground PNG 和完整 PNG API 仅作为解析 target job 的薄封装。
+- Android VectorDrawable 不再自行解释 `foregroundScale` 或重算居中，group scale/translate 与 background color 直接来自 RenderPlan layer。
+- 重构前后的生产导出中，除带时间的 `icon-doctor.json` 外 14 个产物的 SHA-256 全部一致；fixture hash 与 artifact contract 未改。
+- `npm run lint`、`npm run typecheck`、14/14 test files 与 114/114 Vitest 通过；生产 JS gzip 122.47KB；三浏览器全量 E2E 为 30/30，Web 产品 ZIP 消费工程为 3/3。
+- 下一子步仍是 schema v2 + v1 migration + framing contract；当前 Preview 仍是共享 Home Screen 上下文，还没有 active target job，不声称 Android Adaptive 像素等价预览。
+
+### Slice 3B.2 / 3B.3 Progress Review
+
+- 内部 ProjectDocument 与新保存文件已统一为 schema v2；Foreground 意图槽位固定保存 `scale/positionX/positionY/padding/trim`，RenderPlan 仍不持久化。
+- v1 打开时确定性迁移为 `positionX=0`、`positionY=0`、`padding=0`、`trim=false`；往返后只写 v2，schema 3 及以上继续只读资产提取。
+- Position 以 target content box 半宽/半高的归一化位移表达，Padding 以 content box 双边 inset 比例表达；Canvas 与 VectorDrawable 消费同一最终 transform。
+- 工作台已开放 Scale、Position X/Y 和 Padding，连续手势合并历史，并贯通 Undo/Redo、recovery、Save/Open、Preview 和三平台导出。
+- 当时 Trim 字段在 v2 中已显式为 `false`，但 schema 尚不接受 `true`；raster alpha bounds 后续已完成，path-only canonical geometry 门禁由 Slice 5G 关闭，没有使用浏览器抗锯齿扫描冒充权威 Trim。
+- 新 framing E2E 在三浏览器核对 v2 项目字段、Android group scale/translate 和 Web PNG 白色几何边界；全量为 33/33。
+- `npm run lint`、`npm run typecheck`、14/14 test files 与 117/117 Vitest 通过；生产 JS gzip 122.95KB，`npm audit` 为 0，六个 fixture hash 未变。
+- Web 产品 ZIP 消费工程为 3/3；默认导出的 14 个非报告产物相对 3B 前 hash 全部不变。Android/iOS 当前产品 ZIP 分别物化 5/3 个 Doctor-verified 产物后，仍因缺 JDK 17/Android SDK 与完整 Xcode 26.6 明确 exit 2。
+
+### Slice 3B.4a Progress Review
+
+- raster 与 safe SVG 在规范化 RGBA work copy 建立时只扫描一次 `alpha > 0`，保存不持久化的 half-open `alphaBounds`；Preview/导出期间 RenderPlan 只读取该派生边界。
+- Foreground 已为 eligible raster/safe SVG 开放 Trim，并贯通 Undo/Redo、recovery、schema v2 Save/Open、Preview 与 raster 平台产物；全透明来源在 backend 分配画布前明确失败。
+- 该阶段 path-only SVG 的 Trim 保持禁用并显示原因；Slice 5G 后已由锁定 PathKit 建立曲线/圆弧 extrema 与填充规则可见区域权威，仍不使用浏览器抗锯齿像素冒充几何真相。
+- `npm run lint`、`npm run typecheck`、15/15 test files 与 122/122 Vitest 通过；生产 JS gzip 123.40KB，三浏览器全量 E2E 为 36/36。
+- `npm audit` 为 0，六个 fixture hash 未变，Web 产品 ZIP 消费工程为 3/3；默认导出的 14 个非报告产物相对 3B 前 hash 仍全部不变。
+- 本子步未改变 native adapter 或默认 path-only 产品产物；最近一次 Android/iOS 产品 ZIP 已分别物化 5/3 个 Doctor-verified 产物，原生权威构建仍受缺 JDK 17/Android SDK 与完整 Xcode 26.6 阻断。
+
+## Slice 3C：Background recipes
+
+- [x] 将 Solid / Linear Gradient 建模为共享背景意图，并建立 schema v3 与 v1/v2→v3 迁移
+- [x] 由 RenderPlan 唯一派生线性渐变端点，让 Canvas 与 Android XML backend 消费同一语义
+- [x] 在 Background 面板实现 Solid / Linear 切换、双端颜色与角度编辑，并接入历史与恢复
+- [x] 贯通 Preview、Save/Open、三平台导出、Doctor 与默认产物零回归
+- [x] 建立 Background Image 的规范化资产、cover/contain、position 与项目 embedding
+
+### Slice 3C.2 验证计划
+
+1. 资产与 schema 边界 → verify：Background Image 复用安全 raster importer，只保存 canonical sRGB PNG；schema v4 稳定往返且 v1/v2/v3 确定迁移，随后由 schema v5/v6 确定迁移，schema 7 及以上只读。
+2. 单一布局语义 → verify：cover/contain 与归一化 position 只生成一组 RenderPlan image transform，Preview、Web/iOS 合成与 Android background PNG 不再各自计算。
+3. 用户意图链 → verify：本地图片、fit 与 position 可 Undo/Redo，并通过 recovery 与正式 Save/Open 恢复；失败或竞态导入不覆盖当前有效背景。
+4. 平台交付 → verify：图片背景使 Android background 明确 vector-ineligible 并输出五密度 PNG，Adaptive XML 自动引用 `@mipmap`；Doctor、validator 与 README 一致。
+5. 质量门禁 → verify：lint、typecheck、unit、build、三浏览器全量 E2E、视觉尺寸、audit、fixture hash、默认 14 个非报告产物 hash 与 Web 产品消费工程全部通过。
+
+### Slice 3C.2 Progress Review
+
+- schema v4 将 Background Image 建模为 canonical raster asset + `cover | contain` + 归一化 X/Y position；v1/v2/v3 确定迁移，v4 稳定往返并由当前 schema v5/v6 继续确定迁移，schema 7 及以上只读提取。
+- Background Image 复用安全 raster importer，只持久化规范化 sRGB PNG。历史快照共享不可变 source/background 资产；正式 Save 保留完整 Open 回读，recovery 写缓存时避免重复解码，读取仍走同一严格校验。
+- RenderPlan 唯一计算 object-position transform；Canvas 使用目标尺寸、预乘 alpha 的确定性双线性重采样，不再为每个 Preview/variant 建立原图尺寸 canvas。Preview、Web/iOS raster 与 Android background PNG 因而消费同一语义。
+- UI 的 Image、Replace、Cover/Contain 与 X/Y position 已贯通手势历史、Undo/Redo、失败/竞态保护、recovery、正式 Save/Open 和三平台导出；390px 控件保持 44px 触控目标且页面无水平溢出。
+- 图片背景使 Android background 独立标记为 `ineligible:background-image`，输出五密度 PNG，Adaptive XML 引用 `@mipmap`；adapter、Doctor、validator、README 和原生消费 runner 全部由同一 eligibility 推导。
+- Icon Doctor 在当前项目未验证时保持中性，只有同一不可变快照的完整导出通过后显示 Passed；失败显示 Error，取消或配方变化不沿用旧结果。
+- `npm run lint`、`npm run typecheck`、16/16 test files 与 134/134 Vitest 通过；生产 JS gzip 127.68KB，三浏览器全量 E2E 为 42/42，Web 产品消费工程为 3/3，`npm audit` 为 0。
+- Android artifact contract 按条件 background raster 升至 v1.1.0，另外五个 fixture 保持既有合同；默认 14 个非报告产物相对修前基线 `changed=[]`。
+- 默认 Android、图片背景 Android、iOS 产品 ZIP 分别物化 5/9/3 个 Doctor-verified 产物；Android 17 项、iOS 5 项固定结构预检通过。权威原生构建仍只受本机缺 JDK 17/Android SDK 与完整 Xcode 26.6 阻断。
+
+## Slice 3D：Foreground effects
+
+- [x] 将 None / Drop Shadow / Cast Shadow / Score 建模为共享、无自由参数的确定性效果意图，并建立 schema v5 与 v1–v4 迁移
+- [x] 建立版本化 effect rendering fixture，由 RenderPlan 唯一携带效果语义，RasterBackend 不读取 ProjectDocument
+- [x] 保证彩色 foreground 应用效果，而 Android monochrome 明确忽略效果并在 Doctor 中可追溯
+- [x] 将 Effect 控件接入历史、recovery、Save/Open、Preview 与三平台原子导出
+- [x] 以关键像素、默认产物零回归、三浏览器 E2E 和真实消费工具链关闭门禁
+
+### Slice 3D 验证计划
+
+1. 模型与迁移 → verify：schema v5 只保存四值 effect intent；v1–v4 确定迁移为 None，v5 稳定往返并由 schema v6 确定迁移，schema 7 及以上只读。
+2. 单一渲染权威 → verify：固定 effect fixture 产生一组 RenderPlan 参数；Preview、Web/iOS、Android 彩色 foreground raster 不各自重算，None 字节保持不变。
+3. 效果边界 → verify：Drop Shadow、Cast Shadow 与 Score 都由 foreground alpha/可见范围派生；不裁掉已有非透明像素，Score 无虚构 UI 参数，monochrome 排除全部效果。
+4. 用户意图链 → verify：四态 Effect 切换为一个可 Undo/Redo 的共享编辑，并通过 recovery 与正式 Save/Open 恢复；失败不产生 partial ZIP。
+5. 质量门禁 → verify：lint、typecheck、unit、build、三浏览器全量 E2E、audit、fixture hash、默认 14 个非报告产物 hash 与 Web/原生消费关口通过。
+
+### Slice 3D Progress Review
+
+- schema v5 只保存四值 effect intent；v1–v4 确定迁移为 None，v5 稳定往返并由 schema v6 确定迁移，schema 7 及以上只读。项目 baseline 与 Doctor 同时记录 effect fixture 版本和 hash。
+- 版本化 `foreground-effects` fixture 唯一解析 Drop Shadow、Cast Shadow 与 Score 的比例、颜色、混合和工作区上限；RenderPlan 携带目标像素参数，RasterBackend 不读取 ProjectDocument。
+- Drop Shadow 使用零填充可分离 box blur，Cast Shadow 使用有界对角滑动最大值，Score 仅在 foreground alpha 内修改 RGB 并保持 alpha；None 保留原直接渲染路径。
+- effect 工作区在任何主 canvas 分配前预检；彩色 foreground 应用效果，monochrome 总是 effect-free。Android 可输出 foreground 五密度 PNG + monochrome VectorDrawable 的 mixed 资源组合。
+- Android validator 对 foreground/monochrome raster 精确重渲染，并分别将 foreground/monochrome VectorDrawable 与对应 RenderPlan 的规范序列化结果逐字节核对；mixed monochrome XML 篡改会阻断导出。
+- 四态原生 radio 控件已贯通单步 Undo/Redo、recovery、正式 Save/Open、Preview、三平台原子导出和 Doctor intent；移动端为 2×2 且每项至少 44px。
+- `npm run lint`、`npm run typecheck`、18/18 test files 与 151/151 Vitest 通过；生产 JS gzip 130.78KB，独占 preview server 的三浏览器全量 E2E 为 45/45，`npm audit` 为 0。
+- 七个 fixture hash 一致；Chromium canonical 环境把默认 None 的 14 个非报告产物 hash 固化为持续门禁，当前全部匹配；Web 产品消费工程为 3/3。
+- foreground-effect Android 产品 ZIP 已物化 9 个 Doctor-verified 产物；原生构建仍仅受本机缺 JDK 17 与 `ANDROID_HOME` 阻断，不作为本切片代码失败。
+
+## Slice 3E：Source Examples
+
+- [x] 建立小型、原创、版本化的内置矢量 Sample registry，明确身份与授权边界
+- [x] 让 Sample 复用安全 path-only SVG importer 与既有 ProjectDocument source，不引入第二套 Scene/RenderPlan
+- [x] 在 Source 区建立 Image / Examples 模式与可访问选择流程，并接入历史、recovery、Save/Open
+- [x] 贯通 Preview、三平台导出、Doctor 与默认项目零回归
+- [x] 以 registry 完整性、关键交互、三浏览器 E2E 与产品消费工具链关闭门禁
+
+### Slice 3E 验证计划
+
+1. 素材边界 → verify：每个 Sample 都有稳定 id、显示名、原创来源声明与规范 SVG；registry 拒绝重复 id、危险语义和声明 hash 漂移。
+2. 单一输入权威 → verify：选择 Sample 必须经过现有安全 importer 并生成普通 path-only source；Preview、项目文件和各平台 adapter 不按 Sample 建立特例。
+3. 用户意图链 → verify：Image / Examples 切换和 Sample 选择可通过单步 Undo/Redo、recovery 与正式 Save/Open 恢复，项目仍保留 Sample 身份。
+4. 交互边界 → verify：键盘可完成模式与 Sample 选择，移动端无水平溢出，Sample 标识不与用户上传资产混淆。
+5. 质量门禁 → verify：lint、typecheck、unit、build、三浏览器全量 E2E、audit、fixture hash、默认 14 产物 hash 与 Web/原生消费证据通过。
+
+### Slice 3E Progress Review
+
+- ProjectDocument 已升至 schema v6，以 `upload | sample` 来源联合保存 source 身份；v1–v5 确定迁移为 upload，v6 稳定往返，schema v7 及以上只读提取。替换 source 保留配方和目标设置，并统一进入历史。
+- 三个原创 Sample 以 CC0-1.0 发布，registry 固定 id、显示名、原始/规范化 SHA-256、license、asset importer 与 NOTICE 完整性；当前 registry hash 为 `sha256-4dc44422533880368f97b7832fca2a18661b306ce02fff3ddf7db48afc7ec9a9`。
+- Sample 选择只通过既有安全 path-only SVG importer 产生普通 canonical source；Preview、RenderPlan 与 Android/iOS/Web adapter 不读取 Sample registry。项目文件嵌入规范化资产，即使历史 registry 漂移仍可编辑，并由 drift 报告追溯。
+- Source 区已建立 Image / Examples 可访问 tabs、方向键/Home/End roving focus、Sample radio cards 和明确来源 badge；选择、上传替换、Undo/Redo、recovery 与正式 Save/Open 的身份均保持一致。
+- Doctor report 已升至 schema v3 并记录 source provenance；当前 registry 身份会在导出前严格核验，历史 registry 则使用项目内嵌资产且不阻断。Sample 与上传同一 SVG 的 14 个非报告产物 hash 在 Chromium、Firefox、WebKit 中完全一致。
+- `npm run lint`、`npm run typecheck`、19/19 test files 与 169/169 Vitest 通过；生产 CSS/JS gzip 分别为 4.95KB/135.83KB，独占 preview server 的三浏览器全量 E2E 为 48/48，`npm audit` 为 0。
+- 八份 JSON fixture 文档全部通过 hash 校验；Web Source Example 产品消费工程为 3/3，并核验 8 个 Web 产物。Android/iOS Source Example 产品 ZIP 分别物化 5/3 个 Doctor-verified 产物；权威原生构建仍仅受本机缺 JDK 17/Android SDK 与完整 Xcode 26.6 阻断。
+
+## Slice 3F：Source Text
+
+- [x] 冻结 12 款内置字体的版本化 registry、许可证、文件 hash 与精确字形覆盖 fixture，禁止系统字体回退
+- [x] 建立 Text source 意图、schema v7 与 v1–v6 确定迁移，同时让项目嵌入可长期还原的确定性渲染资产
+- [x] 建立唯一的文本 cmap / metrics / outline 编译边界并生成 canonical bitmap，使 Preview 与三平台输出消费同一 source asset
+- [x] 在 Source 区实现 Text tab、短文本与字体选择、缺字/字体加载错误，并接入历史、recovery、Save/Open
+- [x] 贯通 Doctor、原子导出、默认产物零回归、三浏览器 E2E 与产品消费工具链
+
+### Slice 3F 验证计划
+
+1. 字体与许可证边界 → verify：每款字体固定 family/style/version/license/source URL/file SHA-256；构建时验证 NOTICE、registry 与字体字节；每会话每款字体最多发起一次同源静态资产读取，不请求第三方/跨域字体，干净 Text 项目不重新读取字体。当前字体的 Service Worker 预缓存与未缓存状态提示归入 Slice 5 离线门禁。
+2. 字符覆盖 → verify：长度、Unicode 范围、组合字符和不支持字符由版本化 fixture 判定；所选字体缺字、字体未加载或 shaping 失败时不显示回退假预览并阻断导出。
+3. 单一编译权威 → verify：同一 Text intent 只生成一份 canonical source；Preview、Web/iOS raster 与 Android bitmap 不各自调用系统文本渲染，Text/Monogram 永不进入 VectorDrawable 资格。
+4. 用户意图链 → verify：Text tab、内容与字体选择可按语义 Undo/Redo，并通过 recovery 与正式 Save/Open 恢复；切换 Image/Examples/Text 不丢失共享配方或目标覆盖。
+5. 质量门禁 → verify：lint、typecheck、unit、build、三浏览器全量 E2E、audit、fixture hash、默认 14 个非报告产物 hash 与 Web/原生消费证据全部通过。
+
+### Slice 3F Architecture Review
+
+- 模型采用 Text intent + 内嵌 canonical bitmap：字体、cmap、advance、kerning 与 outline 只在 `source-text` compiler 中解释；RenderPlan 先解析为普通 raster source，RasterBackend 与三平台 adapter 不感知字体。
+- ProjectDocument 计划升至 schema v7；v1–v6 确定迁移，v7 稳定往返，schema v8 及以上只读。Text 打开只校验内嵌 PNG，不重新编译；当前 registry 漂移不破坏长期还原，再次编辑时才要求原始 font fingerprint 匹配。
+- Text v1 限定 NFC 后 1–12 个 U+0020–U+007E 标量，拒绝首尾空格与复杂脚本。12 款静态字体来自固定 Google Fonts repository commit，全部逐文件锁定 OFL-1.1、byteLength、SHA-256、内部名称与 style。
+- 编译器禁用 `FontFace`、CSS/system font、Canvas `fillText` / `measureText`；OpenType.js 只逐 code point 使用 cmap、advance、kerning 与 glyph outline，避开不在 v1 合同内的复杂脚本 shaping。
+- UI 使用 Image / Text / Examples 三个真 tabs。Text 输入与字体选择先停留在草稿，显式 Apply 成功后一次性替换 Source 并形成一条 Undo；失败、竞态或缺字不修改项目、history 或 recovery。
+- Android foreground 与 monochrome 对 Text 固定报告 `ineligible:text-source` 并输出 bitmap；即使 compiler 内部产生 outline，也不得升级为 VectorDrawable。
+
+### Slice 3F Progress Review
+
+- 12 款静态 TTF 与原始 OFL-1.1 文本已固定到 Google Fonts commit `389b770410cc0b7c21c85673bfa2077420fe7f65`；registry、coverage、renderer、NOTICE、字体与许可证的 byteLength/SHA-256 均由 `fixtures:hash` 验证，`opentype.js` 固定为 2.0.0。
+- Text v1 只接受 NFC 后 1–12 个 U+0020–U+007E 标量且拒绝首尾空格；compiler 逐 code point 使用 cmap、advance、kerning 与 glyph outline，生成唯一 1024×1024 sRGB canonical PNG。每会话同一字体 load 会复用，失败会清除缓存以允许重试，无系统、CSS、Canvas text 或远程 fallback。
+- ProjectDocument 已升至 schema v7，Doctor report 升至 v4；v1–v6 确定迁移、v8+ 只读。Text 项目只嵌入 `assets/source.png` 与 intent/provenance，打开、恢复、Undo/Redo 和导出干净项目均不重新读取字体。
+- 项目 create/replace 与异步 Save/Export ownership boundary 会复制 TypedArray；高频 history snapshot 继续共享只读 payload，避免手势每帧复制。Text 项目打开会在 trust boundary 拒绝完全透明 canonical raster。
+- Source 已形成 Image / Text / Examples 三个可访问 tabs；Text 草稿、字体、明确 Apply、dirty Save/Download gate、失败原子性与 Text→Text Undo/Redo 已在真实浏览器覆盖。Firefox compositionend/final input 不再重复编译；WebKit 原生字体 select 在移动端保持 44px 点击高度与 16px 字号。
+- Text 与上传同一 canonical PNG 的全部非报告、非 README 平台产物 hash 相同；Text 输出为 22 个 Doctor-verified artifacts / 23 个 ZIP entries，Android foreground/monochrome 固定 bitmap 且不生成对应 VectorDrawable。
+- `lint`、`typecheck`、23 files / 221 Vitest、生产构建、51/51 Chromium/Firefox/WebKit E2E、全部 fixture hash 与 `npm audit --audit-level=moderate` 均通过；生产 CSS/JS gzip 分别为 5.24KB/217.56KB，仍低于 350KB 初始 JS 目标。
+- Web 产品消费工程验证 8 个产物并在三浏览器 3/3 通过；Android/iOS 产品 ZIP 分别物化 13/3 个 Doctor-verified 产物。Android 权威构建仅受缺 JDK 17/Android SDK 阻断，iOS 仅受当前未选择完整 Xcode 26.6 阻断。
+
+## Slice 3G：Target Overrides
+
+- [x] 建立 schema v8、严格 sparse override 联合与 v1–v7 → 空 overrides 的确定迁移；v9+ 保持只读提取
+- [x] 建立唯一 TargetRecipeResolver，固定 shared → target → appearance/subconfig 解析顺序，并让 RenderPlan 只消费完整 resolved recipe
+- [x] 接通当前真实产物：Android base/monochrome、iOS Any、Web regular/maskable；Legacy、Play Store、Dark/Tinted 在 Slice 4 前保持 dormant / Preview only
+- [x] 贯通 override Background Image 的固定 project asset path、hash/PNG trust boundary、snapshot/isolate ownership、Save/Open 与 recovery
+- [x] 将 Target rail 升级为独立 active/enabled/diagnostic/override 状态，并实现桌面 Customize、Reset to shared/target、Undo/Redo 与 <900px 只读保留摘要
+- [x] 将 override provenance 与 resolved scope 纳入 Doctor、三浏览器差分 E2E 和 Web/Android/iOS 产品消费 runner
+
+### Slice 3G Review
+
+- ProjectDocument 已升至 schema v8；平台严格联合限制 monochrome、maskable/Play Store、Legacy shape 与 iOS appearance 节点。v1–v7 打开后确定迁移为 `overrides: {}`，v9+ 只读提取。
+- 唯一 TargetRecipeResolver 固定执行 shared → target → appearance/subconfig；RenderPlan 的输入面已收窄为 source + 完整 SharedRecipe，不接触 platform ID 或 sparse override。
+- Android Adaptive/monochrome、iOS Any、Web regular/maskable 已消费 resolver；差分测试证明 monochrome 只改自身 VectorDrawable、maskable 只改两张 maskable PNG、iOS target override 只改 Any PNG，Legacy/Play Store/Dark/Tinted 保持 Slice 1 字节不变。
+- 8 个允许 Background Image 的 override scope 使用固定 ZIP 路径；schema、entry set、canonical PNG/hash/dimension trust boundary、snapshot/isolate、Save/Open 与 recovery 非别名回归均已通过。Monochrome 不允许 background，因此没有对应 asset path。
+- Doctor report 已升至 v5，记录 target resolved scopes、字段级 override provenance、Slice 1 / Preview-only delivery 状态与 Android resolved effect/vector eligibility。
+- Target rail 将 active、enabled、diagnostic 与 override 状态分离；选择或打开 Customize 不创建覆盖，首次字段编辑才写入 sparse patch。Reset scope/target、enable/disable 与 Undo/Redo 均保持项目/会话边界，至少一个 target 必须启用。
+- Preview、adapter、validator 与 Doctor 都先显式调用 TargetRecipeResolver。完整 ProjectDocument 不再能凭 TypeScript 结构兼容直接进入 renderer；只有 `createRenderProject` 创建的 branded resolved input 才能渲染。
+- 桌面 1440/1000 可完整编辑；768/390/360 显示只读保留摘要。额外覆盖 600/599/480 响应式断点后，根页面无横向溢出、目标卡片无重叠，最小点击区不低于 44px。
+- `target-overrides` 产品场景从生产 UI 分别编辑 Android Adaptive/monochrome、iOS Any、Web maskable，Doctor v5 精确验证 5 个 delivered scopes、字段 provenance 与 5/3/6 平台产物分布。Web 消费工程三浏览器 3/3 通过；Android/iOS 分别物化 5/3 个 Doctor-verified 产物后，仅因本机缺 JDK 17/Android SDK、完整 Xcode 26.6 而明确 exit 2。
+- `lint`、`typecheck`、26 files / 244 Vitest、生产构建、54/54 Chromium/Firefox/WebKit E2E、fixture hash 与 `npm audit --audit-level=moderate` 全部通过；生产 CSS/JS gzip 为 5.70KB/223.30KB，默认 14 个非报告产物 hash 零回归。
+
+### Slice 3G 验证计划
+
+1. schema 与 ownership → verify：v1–v7 迁移为 `overrides: {}`，v8 稳定往返；每个 override image 使用固定安全路径并验证 canonical PNG/hash，异步 Save/Export 隔离其 TypedArray，history 手势不重复复制。
+2. 单一解析权威 → verify：无覆盖严格等于 shared；target patch 传播到其当前产物，appearance/subconfig 只改变自身；Foreground 按字段合并，Background 整体替换；adapter、Preview 与 validator 消费同一个 resolved recipe。
+3. 平台隔离 → verify：Android monochrome patch 只改变 monochrome 且保持 effect-free，Web maskable patch 只改变两张 maskable PNG，iOS base patch 只改变 Any；dormant Legacy/Play/Dark/Tinted 不得意外增加 Slice 1 文件。
+4. 用户意图链 → verify：选择 target 不创建覆盖；显式 Customize 才创建 sparse 字段；Reset to shared/target 与 enable/disable 都是单步 Undo，Disable 保留覆盖，至少一个 target enabled。
+5. 响应式与可访问性 → verify：1440/1000 视口可完整编辑，768/390/360 只读保留 summary 且无横向溢出；键盘、焦点、读屏能区分 active/enabled/diagnostic/override/preview-only。
+6. 质量门禁 → verify：lint、typecheck、unit、build、三浏览器全量 E2E、audit、fixture hash、默认产物零回归和 target-overrides 三平台产品消费证据全部通过。
+
+### Slice 3G Architecture Review
+
+- `ProjectDocument.overrides` 按 Android/iOS/Web 严格分组。每个 target 有 base `recipe` patch；Android subconfigs 为 monochrome/legacy/playStore，iOS appearances 为 dark/tinted，Web subconfig 为 maskable。Target enablement 继续只由 `enabledTargets` 管理，不在 override 中复制第二份状态。
+- 通用 `RecipeOverride` 只包含可选 Foreground 字段与可选完整 Background 联合。Monochrome 使用不含 effect/background 的专用 foreground patch；maskable/Play Store 使用 scale、position、background 专用 patch；Dark/Tinted 的 alpha/grayscale 是 fixture output policy，不作为用户 recipe 字段。
+- Optional appearance node 保存 `enabled` 与 recipe patch，以便关闭 appearance 时保留定制。Reset scope 删除当前 node/patch；Reset target 删除整个 target override；两者都不修改 shared recipe 或其他 target。
+- 新 `TargetRecipeResolver` 接受严格 scope union，输出完整 `SharedRecipe`。RenderPlan、Canvas、VectorDrawable 与 validator 不分支读取 sparse patch；平台 safe-zone ratio、mask、尺寸与 output policy 仍由 adapter 解释 fixture。
+- v8 保存 override background images 到 scope 对应的固定 `assets/overrides/.../background.png`，禁止动态路径。`snapshotProject` 复制 override 容器但共享只读 asset payload；`isolateProject` 深复制所有 override raster。
+- 当前 adapter 仍使用 Slice 1 profile：3G 只让已有 Android Adaptive/monochrome、iOS Any、Web regular/maskable 消费覆盖。Slice 4 切换 `mvp` profile 后才让 Legacy/round/Play Store 与 Dark/Tinted 成为正式产物，并以真实 AAPT2/Xcode 证据关闭门禁。
+
+## Slice 4A：Web 完整产物合同
+
+- [x] 建立单一的逐平台当前 delivery profile 映射，让 adapter、validator 与 Doctor 不再各自硬编码 `slice1`
+- [x] 将 Web 切换到 `mvp` profile，生成 16/32 双帧 `favicon.ico` 与 180px `apple-touch-icon.png`
+- [x] 让 validator 对 ICO 帧目录、PNG payload 与 resolved Web recipe 做字节级验证，并保持 regular/maskable scope 隔离
+- [x] 将 Doctor 升级为新 schema，准确报告 Android/iOS Slice 1、Web MVP 与 preview-only scopes
+- [x] 更新生产 E2E、默认产物基线与 Web 产品消费工程，使 favicon/touch 不再来自固定补丁 fixture
+- [x] 通过 lint、typecheck、unit、build、54 项三浏览器 E2E、audit、fixture hash 与 Web 三浏览器消费门禁
+
+### Slice 4A 验证计划
+
+1. profile 单一事实源 → verify：每个 adapter node、validator 期望集合与 Doctor fixture profile 都读取同一 target profile；混合推进期不得用 Web MVP 冒充 Android/iOS 已完成。
+2. ICO/Touch 语义 → verify：ICO 恰含 16/32 两个 PNG frame，目录尺寸与 payload 一致且每帧等于 Web regular resolved RenderPlan；touch icon 为 180×180 同一 regular recipe。
+3. 覆盖隔离 → verify：Web base patch 改变 favicon、touch 与全部继承 base 的 regular/maskable raster；maskable patch 仍只改变两张 maskable PNG。
+4. 产品消费 → verify：生产 ZIP 的 8 个 Web 产物全部经 Doctor hash 验证后进入最小 PWA，三浏览器加载 favicon、touch 与 manifest 四图，不再混入固定完整合同资产。
+5. 零回归 → verify：Android/iOS 当前 artifact set 与 deterministic bytes 不变，原生 runner 继续先物化产品产物再明确报告环境阻断。
+
+### Slice 4A Review
+
+- `deliveryProfileFor(target)` 是 adapter、validator 与 Doctor 的单一当前 profile 来源；混合推进状态明确为 Android/iOS `slice1`、Web `mvp`，Doctor report 升至 schema v6。
+- Web adapter 从 regular resolved recipe 生成 16/32 两个 canonical PNG frame 并封装确定性 ICO，同时生成 180×180 touch PNG；maskable 仍只使用独立 maskable resolved recipe。
+- Validator 解码 ICO 目录与每个完整 PNG payload，再与同一 regular RenderPlan 重新编码的期望字节比较；有效但像素错误的 ICO 会以 `web.favicon-render` 阻断。
+- 默认生产 ZIP 现在是 16 个 artifacts / 17 entries；Android 5 与 iOS 3 个既有 deterministic artifacts hash 不变，既有 Web regular/maskable/manifest hash 也不变。新增 favicon/touch 分别为 `0e787055…07d12` / `99c166d2…70fcc`。
+- `target-overrides` 场景精确验证 Android/iOS/Web 的 5/3/8 产物分布与 Web `mvp` scope provenance。Web 消费工程的 8 个文件全部标记为 `product-export`，Chromium/Firefox/WebKit 3/3 通过，不再混入固定 favicon/touch。
+- `lint`、`typecheck`、27 files / 247 Vitest、生产构建与 54/54 主应用三浏览器 E2E 通过；CSS/JS gzip 为 5.70KB/224.04KB，仍低于 350KB JS 目标。`npm audit` 为 0，fixture hash 未变。
+- Android/iOS runner 使用当前混合 profile ZIP 后仍分别物化 5/3 个 Doctor-verified 产物，再因缺 JDK 17/Android SDK 与完整 Xcode 26.6 明确 exit 2；没有把环境阻断写成成功。
+
+## Slice 4B.0：Android MVP 证据准备
+
+- [x] 让产品 ZIP materializer 显式核对预期 delivery profile、fixture 身份与闭合 artifact set
+- [x] 让 Android runner 分别处理 Slice 1 / MVP 的 Manifest、round resources 与 Play Store PNG
+- [x] 将 Android 结构预检改为可复用输入验证器，并支持 adaptive layer 的 VectorDrawable / raster 混合引用
+- [x] 为 Android MVP 的 all-vector、mixed 与 all-raster 条件解析建立精确产物数量回归
+- [x] 通过 unit、lint、typecheck、结构预检与正反向产品 ZIP 验证
+
+### Slice 4B.0 验证计划
+
+1. profile 真实性 → verify：materializer 必须收到调用方声明的 profile，并逐项核对 Doctor fixture profile、spec/contract ID、version、hash 与目标 artifact 闭合集；错误 profile、缺项、增项或元数据漂移均拒绝。
+2. 双 profile runner → verify：Slice 1 产品输入移除 `roundIcon` 且不要求 round/Play；MVP 输入保留并检查 `roundIcon`、五密度 round resources、round adaptive XML 与 512px Play PNG。
+3. 混合 layer 结构 → verify：结构预检从实际输入判断 background/foreground/monochrome 各自使用 `drawable` VectorDrawable 还是 `mipmap` raster，并要求 adaptive XML 引用相同资源类型。
+4. 条件数量 → verify：Android MVP all-vector 为 17 个文件节点，单层 raster 为 21 个，三层 raster 为 29 个；Slice 1 仍保持现有闭合集。
+5. 边界不扩张 → verify：本子步不切换 Android 生产 delivery profile，不生成 Legacy squircle，也不把缺失的 JDK/SDK 权威构建写成通过。
+
+### Slice 4B.0 Review
+
+- materializer 现在要求调用方独立声明预期 profile，并用提交内 fixture 重新解析条件产物；Doctor schema/profile、spec/contract ID/version/hash、resolved scope、metadata、ZIP entry set 与逐文件 byteLength/SHA-256 任一不一致都会在清空输出目录前拒绝。
+- ZIP 解包复用生产 `unpackZip` 的大小、重复路径、路径安全、CRC 与解压边界；输出只允许写入 `.tmp/toolchains/` 的非根真实后代，避免把内部消费脚本变成任意目录递归删除入口。
+- Android 结构预检可接受固定 fixture 或物化产品目录与显式 profile；它从实际文件确定三层各自的 `drawable` / `mipmap` 表示，要求闭合文件集合，并从 parsed XML tree 验证真实 namespace、VectorDrawable path、Adaptive children 与 Manifest application 属性，不接受注释中的伪引用。
+- Android runner 先把资源装入一次性工程并完成 profile-specific Manifest：Slice 1 必须移除且验证不存在 `roundIcon`；MVP 必须保留并验证 round legacy、round adaptive、Manifest 引用与 Play 512 PNG。固定 all-vector MVP 17 文件和自洽未来 Doctor ZIP 已通过；当前 mixed foreground raster 产品输入 9 文件也通过结构预检。
+- Android MVP 条件解析精确守卫 all-vector 17、单层 raster 21、全 raster 29 个文件节点；materializer/structure CLI 的 11 项回归覆盖正确 Slice 1、未来 MVP、错误 profile、fixture drift、缺项、增项、iOS delivery 矛盾、输出 containment、symlink anchor、XML 注释绕过与错误 round Manifest。
+- iOS 当前产品 runner 继续只接受 `slice1`，并将 materialization 证据命名为 `materialized-input.json`，不再冒充结构预检；Android/iOS 都先清除旧 evidence 并写入 running，再拒绝错误 profile，避免保留陈旧 passed。Dark/Tinted 的可复用结构 verifier 已在 Slice 4C.0 补齐，但生产 profile 仍须等待真实交付与 Xcode 证据后才能切换。
+- `lint`、`typecheck`、28 files / 259 Vitest 与生产 build 通过；fixture hash 未变。Android 默认与 foreground-effect runner 都在产品物化和结构预检通过后，因本机缺 JDK 17 / Android SDK 明确 exit 2；iOS 默认在 3 文件物化后因只有 Command Line Tools 明确 exit 2；Web 产品消费仍为三浏览器 3/3。
+- 本子步没有切换 Android/iOS 生产 profile，也没有新增下载文件。下一真实 Android 交付切片必须先冻结默认 Legacy shape 与 squircle 确定性几何；切 profile 时还必须让 Doctor 在无 override 时也报告 delivered Legacy / Play Store scope。
+
+## Slice 4C.0：iOS AppIconset 结构证据准备
+
+- [x] 从固定 Xcode fixture 中提取可复用 AppIconset 结构验证器
+- [x] 让固定完整 fixture 与产品 Slice 1 输入共享精确文件集、selector 与 PNG 语义验证
+- [x] 在 iOS 产品 runner 的 Xcode 环境探测前生成独立 structural preflight 证据
+- [x] 增加额外文件、selector 漂移、PNG 损坏与 appearance 语义的反向回归
+- [x] 通过 lint、typecheck、unit、fixture preflight 与产品 iOS runner 验证
+
+### Slice 4C.0 验证计划
+
+1. 单一结构语义 → verify：固定 MVP fixture 与产品 Slice 1 输入由同一验证核心按声明 profile/appearance 解析合同，不维护两套文件和 PNG 规则。
+2. 文件闭包 → verify：实际 AppIconset 与根 README 必须精确等于解析后的 artifact set；缺项、增项、symlink、空文件或目录冒充均拒绝。
+3. selector 闭包 → verify：`Contents.json` 的 version、filename、idiom、platform、size 与 luminosity appearance 必须逐项精确对应已交付 PNG，不能引用未交付 Dark/Tinted 或留下孤立图片。
+4. PNG 语义 → verify：共享 PNG inspector 验证 CRC/chunk/decode、1024×1024、sRGB 与可见像素；Dark 要有透明像素，Tinted 要为 grayscale；产品 Any 不擅自增加 opaque 限制。
+5. 证据边界 → verify：产品输入在 Xcode probe 前写出 structural preflight；本子步仍只接受 `slice1`，且不得把结构预检或 Command Line Tools 阻断写成 Xcode/actool 通过。
+
+### Slice 4C.0 Review
+
+- `verifyIosAppIconDelivery` 现在按提交内 iOS fixture、声明 profile 与 enabled appearances 解析唯一 artifact set；固定 MVP fixture 与产品 Slice 1 输入共享同一文件、selector 和 PNG 验证核心。
+- 验证器遍历真实输入树并精确核对文件与目录闭包；缺项、增项、空文件、特殊文件或任意层 symlink 均拒绝。固定 Xcode 工程只通过显式四文件 allowlist 进入闭包，README 仍是合同产物。
+- `Contents.json` 只接受闭合的 `images` / `info` 结构、非空 author、version 1，以及与已交付 PNG 一一对应的 filename、idiom、platform、size 和 luminosity selector；未知、重复或 preview-only 引用不能绕过。
+- iOS PNG 改为复用共享 inspector 的 CRC、chunk 顺序、IDAT、解压与 scanline 检查，同时保留合同要求的显式 sRGB chunk、1024×1024 和可见像素。Dark 必须含透明像素、Tinted 必须 grayscale；产品 Any 只记录 alpha 并继续交给 Xcode 判定，固定样例的不透明要求没有泄漏到产品合同。
+- 产品 runner 顺序已固定为 Doctor materialize → structural preflight → 替换一次性 AppIconset → Xcode probe；`materialized-input.json` 与 `structural-preflight.json` 保持独立，失败前会删除旧结构成功证据。单文件证据删写也先经过 canonical、非 symlink 的 `.tmp/toolchains` 路径守卫。
+- 新增 8 项正反向回归，覆盖 Slice 1 正常输入、透明 Any、额外 Dark、selector 漂移、PNG CRC 损坏、opaque Dark、colored Tinted 与 symlink evidence redirect。全量为 29 files / 267 Vitest，lint、typecheck、fixture hash 与生产 build 通过。
+- 真实默认产品 ZIP 已物化并结构验证 3 个 iOS Slice 1 产物，随后因本机仅有 Command Line Tools 明确以 `unavailable / probe / exit 2` 停止；没有切换 iOS 生产 profile，也没有把结构证据写成 actool/Xcode 通过。
+
+## Slice 4D：Native Delivery 深 Module 与 Android MVP
+
+- [x] 建立单一 `TargetDeliveryPlan` Module，集中 profile、fixture context、artifact definitions、scope 与 resolved recipe
+- [x] 让 exporter、三个平台 Adapter、validator 与 Doctor 消费同一 plan，删除各自重算的交付语义
+- [x] 用当前 Android/iOS Slice 1 与 Web MVP 回归证明等价迁移，默认非报告产物 hash 不变
+- [x] 在版本化 Android fixture 中冻结 Legacy 默认 Square 及 Squircle 确定性几何
+- [x] 实现 Android Legacy/round/Play Store 渲染、语义验证与集成 README
+- [x] 开放 Android Legacy shape 与 Play Store 高级 Customize scope，保持 Undo/Redo 与项目往返
+- [x] 切换 Android 生产 profile 为 MVP，Doctor 无 override 时仍报告四个 delivered scopes
+- [x] 通过 lint、typecheck、unit、build、fixture hash、Android 结构 runner 与产品物化验证
+
+### Slice 4D 验证计划
+
+1. 单一交付事实源 → verify：一个 target plan 唯一决定 profile、fixture、resolution context、artifact 闭包与 scope delivery；Adapter、validator、Doctor 不再单独调用 `deliveryProfileFor()` 或重建 conditions。
+2. 等价迁移 → verify：切换 Android profile 前，默认项目的 Android/iOS/Web 非报告产物路径、字节与 SHA-256 不变；只允许 Doctor 的 renderer/provenance 版本按计划变化。
+3. Android shape 语义 → verify：Legacy 默认 Square，显式 Squircle 消费 fixture 几何，round 五密度固定 Circle；Play Store 512px 保持完整方形，不预裁 mask，不增加外阴影。
+4. Android 产物闭包 → verify：all-vector 17、单层 raster 21、三层 raster 29 个文件节点；Legacy/round 变体顺序与 density fixture 一致，adaptive round XML 与 Manifest 引用闭合。
+5. UI 意图与发布边界 → verify：Advanced Customize 能创建/编辑/重置 Legacy 与 Play Store；当前机器若缺 JDK/SDK，runner 必须在产品物化与结构通过后以 `unavailable` 停止，不写成真实 AAPT2/Launcher 通过。
+
+### Slice 4D Review
+
+- `TargetDeliveryPlan` 已成为 profile、fixture context、artifact definitions、scope delivery、resolved recipe 与 override provenance 的单一纯函数边界；Exporter、Adapter、validator 和 Icon Doctor 消费同一 plan。切换 Android profile 前的等价回归证明当时 16 个非报告产物路径与 SHA-256 均未改变。
+- Android spec 为 v1.1.0，artifact contract 为 v1.1.1；Legacy/round artifact provenance 显式关联正式 shape geometry 规则。Legacy 默认 Square；显式 Squircle 使用 fixture exponent 4 与固定 4×4 coverage；round 五密度固定 Circle；Play Store 生成完整 512×512 方形 PNG。默认 all-vector Android MVP 闭包为 17 个产物，条件回归继续守卫单层 raster 21 与三层 raster 29。
+- Android Advanced Customize 已交付 Adaptive、Monochrome、Legacy、Play Store 四个 scope。切换 scope 不创建意图；Legacy shape/recipe 与 Play Store background/scale/position 保持稀疏覆盖，Reset、Undo/Redo、recovery 与正式项目往返沿用既有 ProjectDocument/history 边界。
+- 当前全量门禁为 32 files / 287 Vitest、Chromium/Firefox/WebKit 54/54 E2E；lint、typecheck、production build、fixture hash、`npm audit` 均通过。新建 Chromium 生产 ZIP 包含 28 个 Doctor-verified 产物，其中 Android 17、iOS 3、Web 8；target override 生产场景也通过。
+- Android 产品 ZIP 已物化 17 个 MVP 产物并通过结构预检。权威 runner 随后仅因本机缺 JDK 17 与 `ANDROID_HOME` 明确以 exit 2 / `unavailable` 停止，没有将结构证据冒充 AAPT2、Gradle 或 Launcher 通过。
+- 下一交付子步是 iOS Any/Dark/Tinted：只在用户显式启用 appearance 时增加 Dark/Tinted PNG 与 selector，并继续把完整 Xcode/`actool` 结果作为独立发布门禁。
+
+## Slice 4E：iOS Any / Dark / Tinted MVP
+
+- [x] 冻结版本化 iOS appearance rendering 语义：Dark validate-only transparency；Tinted final-composite grayscale 与 alpha preserve
+- [x] 建立 Preview、iOS Adapter 与 validator 共用的 appearance renderer 和动态 Contents serializer
+- [x] 实现 Any-only、Dark-only、Tinted-only 与双 appearance 的条件 artifact 闭包及精确反向验证
+- [x] 开放 iOS Any / Dark / Tinted Advanced Customize、显式 Enable/Disable 与 Dark 透明背景动作
+- [x] 保持选择 scope 不创建意图；编辑自动启用，Disable 保留 recipe，Reset 删除 node，全部接入 Undo/Redo 与项目往返
+- [x] 切换 iOS 生产 profile 为 MVP，并更新 Doctor、生产 E2E、materializer 与生成型 Xcode runner
+- [x] 通过 lint、typecheck、unit、build、fixture hash、三浏览器 E2E、iOS 产品物化与结构预检
+
+### Slice 4E 验证计划
+
+1. 像素单一语义 → verify：Any/Dark 原样消费 resolved recipe；Tinted 在最终 composite 上按 fixture 的 54/183/19 整数 sRGB luma 灰度化并保留 alpha；Preview、Adapter、validator 不各自实现变换。
+2. Dark 显式意图 → verify：Enable 不静默改像素；全不透明 Dark 被 `ios.appicon.dark-has-transparency` 阻断；“Use transparent background”形成可 Undo 的 appearance background override。
+3. 条件闭包 → verify：无节点或 disabled 节点为 3 个 iOS 产物；Dark-only / Tinted-only 各 4 个；二者 enabled 为 5 个，Contents selector 与 PNG 一一闭合。
+4. 覆盖与生命周期 → verify：选择 scope 不建 node；编辑自动 enabled；Disable 保留 recipe 但不输出；Reset 删除 scope；Dark/Tinted patch 只改变自身，iOS base patch 传播到所有继承 appearance。
+5. 证据边界 → verify：产品 ZIP 先经 Doctor materialize 与共享 structural preflight；本机只有 Command Line Tools 时随后 exit 2 / unavailable，不声称 Xcode 26.6、actool、Assets.car 或 device/simulator build 通过。
+
+### Slice 4E Review
+
+- iOS spec 已冻结为 v1.1.1 / `sha256-093a8af5c60cd92a837c083b8a3e2f56efe90800e814820680d89a0012c916a4`，artifact contract 为 v1.0.1 / `sha256-4b76c42e7b2be8e2e4bc1ae4db6a440a7460cfb32c9b0e1a04d072c14d64bf63`。Preview、Adapter 与 validator 共用同一 appearance renderer；Tinted 使用 54/183/19、除数 256 的 nearest integer luma 并保留 alpha。
+- Any / Dark / Tinted Advanced Customize 已贯通显式 Enable/Disable、编辑自动启用、Dark transparent background、Reset、Undo/Redo、recovery 与正式项目往返；选择 scope 不创建意图，Disable 保留 recipe 但不交付。
+- 当前 iOS MVP 闭包为 Any-only 3、Dark-only 4、Tinted-only 4、双 appearance 5 个产物。四个生产生成场景均通过 Doctor、materializer 与共享 structural preflight，Contents selector、像素语义与报告 scope 一一闭合。
+- 审计补齐了精确 `sourceRuleIds` / fixture provenance、独立 visible-pixels 规则、单 appearance 生产闭包、失败生成证据清理，以及 `Assets.car` 对 Any 与每个 enabled appearance 的逐项 rendition 验证；未知 appearance metadata 不能冒充 Any。
+- 当前全量门禁为 35 files / 318 Vitest、Chromium/Firefox/WebKit 57/57 E2E；lint、typecheck、production build、fixture hash 与 `npm audit` 通过。正式 Save/Open E2E 使用全新浏览器上下文，明确隔离非权威 IndexedDB recovery。
+- 真实双 appearance 产品 ZIP 已物化并结构验证 5 个 iOS MVP 产物；权威 runner 随后因本机只有 Command Line Tools 明确以 exit 2 / unavailable 停止。没有将 structural preflight 写成 Xcode 26.6、`actool`、`Assets.car` 或 device/simulator build 通过。
+
+## Slice 4F：Icon Doctor 分级、确认与原子 ExportAttempt
+
+- [x] 冻结版本化 `DoctorIssue`、severity 与 warning confirmation key；确认只绑定当前 `recipe hash + target + fixture hash + rule ID` 的 ExportAttempt
+- [x] 从当前 fixture 的 `enforcement: doctor | integration-doc` 派生 Error / Warning / Info，并只评估不可变项目快照与同次 staging artifact graph
+- [x] 在同一 ExportAttempt 中加入 warning review seam：Error 阻断、Warning 未确认暂停、显式确认后继续、Info 不要求确认；任何项目、目标或 fixture 变化都不复用确认
+- [x] 将 Doctor UI 改为真实 Summary / target-rule Group / Item / Fix-or-Review action，并让 Copy diagnostics 排除素材、配方和其他项目数据
+- [x] 保留现有真实 render / validate / report / package / verify 进度、AbortSignal 与原子 staging；为后目标失败、warning 拒绝、各阶段取消和 cleanup 失败补充注入式反向测试
+- [x] 通过 lint、typecheck、unit、build、fixture hash、三浏览器 E2E、audit 与生成型产品消费验证
+
+### Slice 4F 验证计划
+
+1. 诊断事实源 → verify：issue 的 severity、target、rule ID、source details、影响对象与 next action 都从当前版本 fixture 和实际 artifact graph 派生，报告不接受 runtime cache 或 UI 重算。
+2. 确认生命周期 → verify：未确认 Warning 在同一不可变 ExportAttempt 内暂停；确认键只对该 snapshot/target/fixture/rule 有效，编辑、目标变化、取消、失败或新尝试后失效；Info 永不要求确认。
+3. 原子状态机 → verify：现有阶段、Cancel 与 staging ownership 保持单一；Error、拒绝 Warning、后目标失败、encode/package/verify/cleanup 失败和每阶段取消均不产生 ZIP 或 Passed 证据。
+4. UI 与隐私 → verify：Doctor 持久显示三类计数、按 target/rule 分组与明确动作；未验证、失败、取消、过期 Passed 可区分；复制诊断只包含版本、规则、状态和 artifact metadata。
+5. 回归边界 → verify：默认三目标输出只有报告在新增诊断字段后发生合同内变化；所有平台 artifact 路径、字节、SHA-256 与当前 Slice 4E 基线保持不变。
+
+### Slice 4F Review
+
+- `DoctorIssue` schema v1 与 Doctor report v7 已成为导出诊断事实源。Warning confirmation 会重新计算当前 target resolved scopes 的 recipe hash，并绑定 target、当前 fixture hash 与 rule ID；report validator 同时强制 canonical `issueId = target:ruleId`、逻辑身份唯一和同次 key，别名重复或伪造 key 均拒绝。
+- Error / Warning / Info 从当前 fixture rule、实际 staging graph 与 immutable `TargetDeliveryPlan` 派生。Web maskable safe-zone 读取 resolved foreground 的真实 alpha 并逐像素核对 fixture 圆形安全区，不再用轴向配方近似；validator Error 会携带规则来源、appliesTo、fixture 身份和闭包内 affected artifact。
+- UI 已区分 validating、reviewing、passed、passed-with-warnings、failed 与 cancelled；按 target 分组显示规则与来源，失败保留真实 phase，只把对应 target 标为 Error。卸载会取消 warning resolver、abort 当前 attempt，并阻止迟到下载；Doctor 操作按钮均不小于 44px。
+- Copy diagnostics 只输出诊断 schema、状态、计数、规则、公开来源与 artifact metadata；通用异常文本、素材、配方、source hash、recipe hash 和 confirmation key 不进入剪贴板。
+- 全量门禁为 37 files / 338 Vitest、Chromium/Firefox/WebKit 60/60 E2E；lint、typecheck、production build、fixture hash 与 `npm audit` 通过。两轮独立终审均无剩余 P1/P2。
+- default、background-image、target-overrides 与 iOS appearance 生产 ZIP 均经共享 report validator 验证。Web 三个产品输入各为 3/3；Android 物化/结构验证 17/21/17 个产物后仅因缺 JDK 17/Android SDK 停在 unavailable；iOS 六个输入物化/结构验证 3/3/3/4/4/5 个产物后仅因未选完整 Xcode 26.6 停在 unavailable。
+- Android spec 随 outer-shadow 修复升至 v1.1.2，hash 为 `sha256-3dbcce3d755c2740ede6269a23d28ed26fa8b8ef19dfaffacd17ef7d4e3ce809`；其修复动作指向真实继承 Effect 的 Android / Adaptive scope。
+
+## Slice 5A：基础离线与安全更新交接
+
+- [x] 接入 prompt-style Service Worker；只在用户明确同意且恢复检查点回读成功后激活新版本，不使用可能丢失编辑状态的自动更新
+- [x] 预缓存 app shell，使用独立同源字体 runtime cache；不把约 1.4 MiB 字体全部塞进初始 precache
+- [x] 建立 Online / Offline / Offline ready / Update available 状态，离线时标注尚未缓存的候选字体
+- [x] 更新交接期间冻结编辑；当前项目先写入并回读验证 recovery checkpoint，失败时保留旧版本并要求保存 `.icon-project`
+- [x] 在 Chromium、Firefox、WebKit 验证首次在线加载后断网重载、默认三目标导出、已缓存 Text 字体编辑与恢复
+- [x] 通过 lint、typecheck、unit、build、Service Worker/manifest 检查、全量 E2E、audit 与现有产品消费回归
+
+### Slice 5A 验证计划
+
+1. App shell → verify：生产构建生成 manifest 与 Service Worker；首次在线 ready 后三浏览器断网重载仍能打开完整工作台。
+2. 字体边界 → verify：构建 precache 不含 TTF；在线成功使用的字体进入同源 runtime cache，离线候选列表明确区分 cached / unavailable。
+3. 更新安全 → verify：`onNeedRefresh` 只显示提示；Apply update 先冻结编辑、保存并回读 recovery，成功才调用 SW activation，任一步失败都不 reload 且要求正式项目保存。
+4. 离线能力 → verify：缓存 app shell 与当前字体后，离线重载能编辑 Text 并完成默认 Android/iOS/Web 原子 ZIP。
+5. 回归边界 → verify：现有 60 项三浏览器流程、Doctor 报告、平台产物字节、fixture hash 与产品消费工程不因 Service Worker 接入改变。
+
+### Slice 5A Review
+
+- 生产构建使用 prompt-style Service Worker；发现新版本只提示，用户明确执行后才进入更新交接。可编辑项目必须先完成 IndexedDB 持久写入、事务完成、精确记录回读、容器 hash 与可编辑项目深度一致验证，memory fallback 不得批准 reload。
+- app shell precache 固定为 5 项、892.91 KiB，不含任何 TTF；12 款同源字体只有在完整 SHA-256、metadata 与 cmap 校验通过后才进入独立 `icon-font-assets-v1` runtime cache。离线字体列表准确标注 Cached / Unavailable，未缓存字体不可误选。
+- UI 已覆盖 Online、Offline、Offline ready、Update available、Reload required 与 registration failure。更新期间包括 reset 在内的编辑动作全部冻结；checkpoint、激活或接管失败会保留当前版本和 Undo/Redo 历史，并要求先保存 `.icon-project`。
+- Chromium、Firefox、WebKit 都在生产构建首次在线受控后关闭测试自有源站，再从 Service Worker 重载；默认 Android/iOS/Web ZIP、恢复项目、已缓存 Text 字体编辑与离线 ZIP 均通过。完整 E2E 以 1 worker、0 retry 通过 66/66；三个曾受异步导入边界影响的 WebKit 场景额外连续通过 18/18。
+- 全量门禁为 39 files / 363 Vitest；lint、typecheck、production build、manifest/SW 结构、fixture hash 与 `npm audit` 通过。生产主 JS gzip 237.84 KiB；仍保留 Vite 的单 chunk 大于 500 KiB 非阻断警告，后续性能切片用实测决定是否拆分。
+- Web 生成型最小 PWA 为 3/3；Android 产品 ZIP 物化并结构验证 17 个 MVP 产物后因缺 JDK 17/Android SDK 明确 exit 2；iOS 产品 ZIP 物化并结构验证 3 个 MVP 产物后因仅有 Command Line Tools、缺完整 Xcode 26.6 明确 exit 2。未把结构预检冒充权威原生构建。
+
+## Slice 5B：桌面/移动可访问性与性能证据
+
+- [x] 冻结桌面与移动自动化验收矩阵、性能预算、键盘路径和 screen-reader smoke 断言，不把观察式 3 分钟用户任务混入自动化结论
+- [x] 为关键工作流补齐可重复的 WCAG 2.2 AA 自动检查、语义名称、焦点可见性、错误关联与键盘操作证据
+- [x] 在 1440×900、768×1024、390×844 与 360×640 验证 DOM 顺序、固定导出 rail、44px 触控目标、无水平溢出和更新/离线状态可达
+- [x] 对 production build 记录冷启动、导入、预览编辑与默认三目标导出的可复现实测，并按冻结预算给出本机 Passed；目标年份主流笔记本仍需外部实测
+- [x] 通过 lint、typecheck、unit、build、三浏览器 E2E、audit 与产品消费回归；单列需要真实用户或原生工具链的外部证据
+
+### Slice 5B 验证计划
+
+1. 可访问性边界 → verify：自动扫描不出现 serious/critical 问题；所有关键动作有可访问名称、键盘路径、可见焦点、状态/错误关系与合理 DOM 顺序，自动检查不冒充完整人工审计。
+2. 响应式边界 → verify：四个冻结视口均保持 44px hit area、无横向滚动、预览和固定 rail 可用；移动端 DOM 顺序与视觉顺序一致。
+3. 性能事实源 → verify：只测 production build 和真实浏览器，区分初始 shell、延迟字体与导出成本；记录设备、浏览器、样例、运行次数与分位数，不从开发模式或 runtime cache 推断。
+4. 用户任务边界 → verify：自动化只证明功能与性能预算；桌面 3 分钟任务必须另由 5–10 人观察式测试记录，不以脚本耗时替代。
+5. 回归边界 → verify：可访问性标记、性能测量 seam 与必要拆包不得改变 ProjectDocument、RenderPlan、Doctor 或平台 artifact 合同。
+
+### Slice 5B Review
+
+- `tasks/slice5b-acceptance-matrix.md` 冻结四档视口、键盘/辅助技术 smoke、响应式断言与性能预算；自动化明确不冒充真人读屏、5–10 人观察式三分钟任务或原生工具链证据。
+- axe 按 WCAG 2.0/2.1 A/AA 与 WCAG 2.2 AA 标签覆盖空白、导入、深色、错误和离线状态；Chromium、Firefox、WebKit 各 11 项，共 33/33 零违规。Canvas、Doctor heading、target 状态描述、错误关联、live region、断点焦点恢复与导出完成/取消焦点均有回归。
+- 1440×900、768×1024、390×844 与 360×640 均验证 44px 关键触控面、移动端至少 16px 表单文字、页面无横向溢出、内部 target rail 滚动、固定 Download rail 与至少 180px 的紧凑预览。
+- Light success token 已从不足 4.5:1 的 `#248a3d` 调整为 `#23833a`，选中态 soft action 背景降至 8%；自动扫描与关键 computed-style 断言共同守卫正常文本和交互状态。
+- 性能只读取 app-owned native event/render/export measure，不用 Playwright 协议或轮询耗时冒充产品时间；production source digest 在整轮运行前后必须一致，每个默认 ZIP 均解包验证三目标、Doctor Passed、28 个产物与 29 个 ZIP entry。
+- 最终代码门禁为 lint、typecheck、39 files / 363 Vitest、production build、三浏览器 99/99 E2E（1 worker、0 retry）、`npm audit` 0 vulnerabilities、六个平台/产物 fixture hash 不变；Web 生成型最小 PWA 为 3/3。
+- Android 产品 ZIP 已物化并结构验证 17 个 MVP 产物，随后只因缺 JDK 17/Android SDK exit 2；iOS 产品 ZIP 已物化并结构验证 3 个 MVP 产物，随后只因未选择完整 Xcode 26.6 exit 2。真人 VoiceOver/NVDA/JAWS、5–10 人任务观察与目标年份主流笔记本性能仍是公共发布外部门禁。
+
+### Slice 3C.1 验证计划
+
+1. schema 演进 → verify：v1/v2 背景迁移为 solid，v3 Solid/Linear 稳定往返并由 v4–v6 确定迁移，schema 7 及以上只读。
+2. 单一渲染语义 → verify：固定角度只产生一组 RenderPlan gradient endpoints，Canvas 与 Android XML 不重算角度。
+3. 用户意图链 → verify：类型、两端颜色和角度可 Undo/Redo，并通过 recovery 与正式 Save/Open 恢复。
+4. 平台交付 → verify：三浏览器核对 Web/iOS 渐变像素和 Android 渐变 XML；默认 Solid 的 14 个非报告产物 hash 不变。
+5. 质量门禁 → verify：lint、typecheck、unit、build、全量 E2E、audit、fixture hash 与 Web 产品消费工程全部通过。
+
+### Slice 3C.1 Progress Review
+
+- `SharedRecipe.background` 已成为 `solid | linear-gradient` 意图联合；schema v3 保存模式、两端 sRGB 颜色和 0–359° 角度，v1/v2 都确定迁移为 solid，v4–v6 继续确定迁移，schema 7 及以上只读提取。
+- RenderPlan 以 0° 左→右、90° 上→下的约定唯一派生覆盖 viewport 的 gradient endpoints；Canvas 与 Android serializer 直接消费该坐标，不各自重算角度。
+- Android 背景保持既有 VectorDrawable artifact 与 `@drawable` 引用，gradient 使用 API 24+ inline complex color；Adaptive Icon 仅在 API 26+ 引用，默认 Solid XML 字节不变。
+- Background 面板的 Solid/Linear、Start/End 和 Angle 已贯通 Preview、手势历史、Undo/Redo、IndexedDB recovery、正式 Save/Open、Doctor 与三平台原子导出；1440px 与 390px 真实渲染无水平溢出。
+- `npm run lint`、`npm run typecheck`、16/16 test files 与 127/127 Vitest 通过；生产 JS gzip 124.98KB，三浏览器全量 E2E 为 39/39，Web 产品消费工程为 3/3。
+- `npm audit` 为 0，六个 fixture hash 未变，默认 Solid 的 14 个非报告产物相对 3B 前 hash 仍全部不变。
+- Android/iOS 产品 runner 已重新串行执行并分别物化 5/3 个 Doctor-verified 默认产物；原生权威构建仍受缺 JDK 17/Android SDK 与完整 Xcode 26.6 阻断。Linear Gradient 的真实 AAPT2/Xcode 候选证据仍待具备对应工具链的环境补齐。
+
+## Slice 5C：公开说明面与部署门禁
+
+- [x] 从工作台提供隐私、第三方 notices、规范来源和集成帮助的稳定公开入口
+- [x] 由锁文件、已安装许可证和版本化素材 registry 确定性生成完整第三方 notice 文本
+- [x] 在构建时验证公开页面、内部链接、官方来源、许可证版本和 Cloudflare Pages 安全 headers
+- [x] 补齐 footer 与公开页面的桌面/移动、键盘和自动可访问性回归
+- [x] 记录 Cloudflare Pages 当前项目事实；未确定公开品牌和项目名时不创建外部项目
+
+### Slice 5C 验证计划
+
+1. 公开入口 → verify：`/privacy.html`、`/notices.html`、`/sources.html`、`/integration.html` 均进入 production build，工作台 footer 可用键盘访问且链接名称清楚。
+2. notice 事实源 → verify：公开清单覆盖实际 runtime、生成型 Workbox 模块、12 款内置字体和 3 个原创示例；版本或许可证文件漂移会使验证失败。
+3. 规范与集成 → verify：公开规范 URL 与三个版本化 platform fixture 一致；Android、iOS、Web 指引与下载 ZIP 内 README 合同一致。
+4. 部署边界 → verify：`_headers` 进入 production build 并提供 CSP、禁止 framing、MIME sniffing 和不必要浏览器能力；本机预览只能证明产物，不能冒充 Cloudflare 线上生效。
+5. 外部写入 → verify：Cloudflare 账号已只读核对现有 Pages 项目；新建项目、命名和正式发布必须在公开品牌/项目名明确后执行。
+
+### Slice 5C Review
+
+- 工作台 footer 与四个公开静态页已进入 production build；构建会先确定性生成 `third-party-notices.txt`，再验证页面、内部链接、15 个包、12 款字体、3 个示例、fixture 来源、集成文案、Service Worker precache 与 `_headers`。
+- `npm run build` 当前通过，生产 JS gzip 239.82 KiB；公开信息页桌面/移动与 axe 回归已在 Chromium、Firefox、WebKit 通过 36/36。
+- Cloudflare 账号内现有 Pages 项目没有本项目；`Icon` 仍是内部代号，公开品牌/项目名未定，因此没有创建项目或把本地产物冒充线上安全 header 证据。
+
+## Slice 5D：正式保存边界与恢复清理
+
+- [x] 以正式 Open/Save 为 clean baseline；新建、恢复和后续编辑均准确派生 unsaved 状态
+- [x] 未保存项目、Text 草稿或未提交颜色草稿离页时触发 `beforeunload`，clean 项目不触发
+- [x] Clear Project 先删除 IndexedDB/内存 recovery，再原子清空当前项目与只读状态；失败时保留项目
+- [x] 用户已选择 Source tab 或编辑 Text 草稿时，迟到 recovery 只恢复项目，不覆盖用户会话状态
+- [x] 通过 lint、typecheck、App unit 与浏览器 smoke，不改变 Save/Open/Undo/导出合同
+
+### Slice 5D 验证计划
+
+1. Dirty baseline → verify：Open 后 clean，首次修改后 dirty，Save 成功后 clean；recovery restore 明确仍需正式 Save。
+2. 离页边界 → verify：dirty 项目和未应用草稿取消 `beforeunload`；空白或正式保存后不取消。
+3. Clear 原子性 → verify：用户取消不动作；recovery delete 成功才清 UI；delete 失败时项目、Download 与错误说明仍在。
+4. 初始化竞态 → verify：延迟 recovery 返回前切换 Examples，项目照常恢复且 Examples 保持选中。
+
+### Slice 5D Review
+
+- 正式 Open/Save 建立 clean baseline；编辑、Redo、recovery restore 与自动恢复写入保持 dirty，Undo 回基线恢复 clean。项目、Text 草稿和未提交颜色草稿都纳入 `beforeunload`。
+- Clear 在等待删除前同步抑制并使旧 autosave epoch 失效；recovery 先删持久主库、后删内存回退。取消、删除失败保留项目，成功后 UI 与重载状态均为空。
+- recovery 初始化分别保护 Source tab 与 Text draft generation；健康但为空的 IndexedDB 不再被误报为持久恢复不可用。
+- `npm run lint`、`npm run typecheck`、App/recovery 61/61 定向单测和 Chromium/Firefox/WebKit Save/Open + Clear 6/6 生产 smoke 通过；一次 WebKit synthetic click 未进入 handler，独立 2/2 与同组零重试复验 6/6 均未复现，未做猜测性产品补丁。
+
+## Slice 5E：关键更新持久导出阻断
+
+- [x] 将 package semver 注入生产代码，并让 PWA policy 与 Doctor report 共用同一 `APP_VERSION`
+- [x] 严格读取仅含 `version` / `severity` 的 `/update.json`，使用 `no-store` 且不进入 Service Worker cache
+- [x] 用独立 IndexedDB 持久保存 critical 记录；离线重载、多标签页和常规 metadata 均不能清除旧阻断
+- [x] `hydrating` 与 `blocked` 双门控 Download；发现 critical 时中止进行中的 ExportAttempt，最终下载前再次核 gate
+- [x] critical Error banner 不提供 Later；Save、Open、Clear 与只读素材提取保持可用
+- [x] `Offline ready` 使用稳定的 app-bar phase，避免异步成功 banner 在 WebKit 点击期间推动工作区
+- [x] 通过 policy/provider/App unit、production build、三浏览器离线持久阻断和既有离线导出回归
+
+### Slice 5E 验证计划
+
+1. 版本事实源 → verify：package 为稳定 semver；构建常量与 `icon-doctor.json.appVersion` 完全一致，既有 fixture 身份继续留痕。
+2. metadata 边界 → verify：只接受两个精确字段；fetch 使用 `cache: no-store`；`update.json` 不出现在 SW precache，normal 或网络失败不清旧 critical。
+3. 持久状态 → verify：known critical 先成功写入再公布；写入/读取损坏时本会话 fail-closed；只有 `currentVersion >= targetVersion` 的新 runtime 才解除。
+4. UI 与原子导出 → verify：按钮和 handler 都拒绝；进行中的 exporter 收到 abort，warning review 取消，最终 `triggerDownload` 前仍检查最新 policy。
+5. 离线与多标签 → verify：BroadcastChannel 使已打开标签同步阻断；关闭服务器后的三浏览器重载仍显示 persistent Error banner 且不能 Download。
+
+### Slice 5E Review
+
+- `package.json` 的 `0.1.0` 由 Vite 注入为唯一 `APP_VERSION`，Doctor report 与 strict `/update.json` policy 共用该值；公开构建同时验证 exact metadata、`no-store` 与 SW precache 排除。
+- critical 记录独立持久化到 `icon-update-policy` IndexedDB，并在读取损坏、写入失败、离线重载、常规 metadata 和跨标签同步下维持 fail-closed；只有满足目标版本的新 runtime 才解除。
+- Download 在 hydration、按钮、handler、进行中 ExportAttempt 和最终下载交接五处共用当前 policy gate；critical banner 无 Later，Save/Open/Clear/只读提取仍可用。
+- WebKit 失败 trace 证明迟到的 `Offline ready` banner 在坐标计算与 pointer dispatch 之间推动 Save 按钮；成功提示已移入固定 app-bar phase，定向路径连续 24/24 通过。
+- `npm test` 41 files / 402 tests、lint、typecheck、production build/public release verify、三浏览器 E2E 108/108（单 worker、零重试）、233.33 KiB gzip budget 与 `npm audit` 0 vulnerabilities 全部通过。
+
+## Slice 5F：Canonical golden render gate
+
+- [x] 冻结 canonical macOS/Chromium/Playwright/viewport/DPR/light/sRGB 环境与 path-only source hash
+- [x] 将默认三平台非报告 artifact SHA 从普通浏览器 smoke 收口到独立 golden manifest
+- [x] 以零通道容差证明 512px Preview RGBA 与 `web/icon-512.png` 完全一致
+- [x] 普通三浏览器 E2E 只保留结构、几何、关键像素与工作流断言；不得在非 canonical 环境重写 golden
+- [x] 明确 VectorDrawable 参考栅格仍等待真实 Android 工具链，不用浏览器/JS oracle 代替
+
+### Slice 5F 验证计划
+
+1. 环境事实 → verify：OS release/build、架构、Playwright 与 bundled Chromium exact version、1280×720、DPR 1、Light、sRGB 任一漂移都使 dedicated gate 失败。
+2. 像素同一性 → verify：等待两次 compositing frame 后读取 Preview backing RGBA；与 512px 导出分别计算 SHA-256，并在 `maxChannelDelta = 0` 下完全相等。
+3. 产物稳定性 → verify：排除带时间字段的 `icon-doctor.json`，其余 28 个默认产物逐一匹配 versioned manifest。
+4. 权威边界 → verify：Chromium golden 不解释 VectorDrawable；XML reference raster 和 Launcher 结果只由 Android runner 关闭。
+
+### Slice 5F Review
+
+- `canonical-render.v1.json` 固定 macOS 26.5.2 / build 25F84、arm64、Playwright 1.61.1、Chromium 149.0.7827.55、1280×720、DPR 1、Light、sRGB 与 raw source SHA；dedicated test 会在任何环境漂移时先失败。
+- Golden test 等待两次 animation frame 后读取 Preview backing pixels；Slice 5G 加入根 `viewBox` 显式裁剪后，Preview 与 `web/icon-512.png` 的 RGBA SHA-256 均为 `b41c1cf42f8aafbb00a044cf9f4c00e255b9f07c758decec6e092a46193c6cea`，零通道容差闭合。
+- 默认三平台 28 个确定性非报告产物 hash 已移入 versioned manifest；带时间字段的 Doctor report 只验证 Passed 与 project schema，不进入字节 golden。普通 E2E 继续覆盖跨浏览器结构、几何、关键像素和工作流。
+- `npm run test:golden` 完整执行 production build/public release verify 与 canonical Playwright 1/1；lint、typecheck、233.33 KiB gzip budget 和 `npm audit` 0 vulnerabilities 通过。VectorDrawable reference raster 仍明确等待 Android framework/Skia runner。
+
+## Slice 5G：path-only SVG canonical filled-region Trim
+
+- [x] 精确锁定 Skia PathKit，并为 path-only importer 增加受预算保护的 canonical filled-region bounds
+- [x] 先按 fill rule Simplify，再用 float32 dyadic exact predicate 排除零面积 contour，逐 contour 求 tight bounds 后 union
+- [x] 将派生 `filledBounds` 贯通 RenderPlan、Trim UI、Undo/Redo、Save/Open 与 recovery，不写入 project schema
+- [x] 将 lazy WASM 纳入 PWA precache、CSP、发布校验与 BSD-3-Clause notices
+- [x] 通过 PathOps、RenderPlan、App、三浏览器在线/离线、golden、budget、audit 回归，并保持 Android reference raster 为外部门禁
+
+### Slice 5G 验证计划
+
+1. 几何事实 → verify：曲线/圆弧 extrema、隐式闭合、evenodd/nonzero、自交、重合取消、透明 path、多 path union 均由真实 PathKit 计算。
+2. 零面积边界 → verify：斜向 open line、折返 spike 与远处空 contour 不贡献 bounds；open triangle 与锁定 Skia scalar/PathOps 可表达的薄非共线 contour 保留，不承诺超出该 kernel 精度的任意实数几何。
+3. 复杂度与失败原子性 → verify：输入 geometry operation 总数受限；loader、parse、Simplify、命令或非有限 bounds 失败时整次导入失败且不回退 viewBox。
+4. 单一渲染语义 → verify：Trim 后 Preview、raster 产物与 eligible VectorDrawable 共用同一 RenderPlan transform；Canvas 与 VectorDrawable 都显式应用根 `viewBox` clip，相关 canonical golden 只在同次生产 ZIP 核准后更新。
+5. 持久与离线 → verify：`filledBounds` 不落盘，Open/recovery 从 canonical SVG 重建；关闭服务器后 lazy JS/WASM 仍可恢复、Trim 与导出。
+6. 公开交付 → verify：WASM 使用正确 MIME、被 SW precache，CSP 只增加 `wasm-unsafe-eval`，生成 notices 复现锁定包的完整 BSD-3-Clause 文本。
+
+### Slice 5G Review
+
+- `pathkit-wasm` 精确锁定为 1.0.0 / BSD-3-Clause。path-only importer 先按各 path 的 fill rule Simplify，再与 canonical 根 `viewBox` 做 PathOps intersection；透明 paint 和 exact float32 零面积 contour 不进入逐 contour tight-bounds union。输入预算为每 path 256、整份 SVG 512 个 geometry operations，Simplify 后每 path 8192 个命令。
+- 根 `viewBox` 的 left/top/right/bottom 与非 Trim bounds 由同一 float32 运算顺序派生；退化视口在 importer 原子拒绝。PathKit clip、Canvas framing/clip 与 VectorDrawable clip 共用该事实，微小 `1e-10` 视口、大 fractional origin、Trim no-op 和科学计数法 Android pathData 均有回归。刚好 256 operations 的高交叉星形在本机定向实测 143.54ms，并作为无硬件耗时阈值的长期正确性用例保留。
+- `filledBounds` 只在 import/Open/recovery 重建，不进入 schema。Replace/Open 遇到空 filled region 且任一共享或隐藏 target 仍有 Trim intent 时原子失败并保留旧项目；PathKit loader 失败可重试，几何失败不会伪装成 safe-SVG fallback。
+- PathKit WASM 为 324,290 bytes，SHA-256 `1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34`；生产校验确认唯一 hashed WASM、正确 URL、Service Worker precache、`wasm-unsafe-eval` CSP 与 16 包 notices。
+- 最终门禁：43 files / 427 Vitest、lint、typecheck、production build/public verify、Chromium/Firefox/WebKit 114/114（单 worker、零重试）、canonical golden 1/1、performance 1/1、初始 JS 235.92 KiB / 350 KiB、`npm audit --audit-level=low` 0 vulnerabilities。性能实测 path-only import P95 59.5ms、preview P95 13.3ms、默认三目标导出 P95 371.6ms。
+- 产品 ZIP 的 Web 消费工程 3/3 通过；Android 17 个 MVP 产物与 iOS 3 个 MVP 产物均 materialize 并通过 structural preflight。Android runner 随后因缺 JDK 17 / Android SDK、iOS runner 因仅有 Command Line Tools 而明确 exit 2；VectorDrawable reference raster、AAPT2/Launcher 与 Xcode/actool 仍是外部门禁，没有被浏览器证据冒充关闭。
+
+## Slice 5H：公共 MVP 发布证据闭环
+
+- [x] 补齐 Android framework/Skia reference raster、Emulator 启动与 Launcher 证据 harness
+- [x] 建立不依赖 Git commit 的不可变 release-candidate 内容身份，并让各门禁证据绑定同一 candidate
+- [x] 建立机器可校验的公共 MVP evidence manifest，区分 passed、blocked、pending 与 unsupported
+- [x] 固化真实浏览器、人工无障碍、5–10 人任务观察和目标硬件性能的执行协议与证据字段
+- [x] 补齐 Cloudflare Pages 部署后 HTTP headers、WASM MIME、Service Worker 离线与真实 ZIP 下载回读脚本
+- [x] 更新当前源码对应的性能基线，修正文档中把 Android runner 写成已有 raster/Launcher gate 的陈旧表述
+- [x] 运行 lint、typecheck、unit、production build、三浏览器、golden、performance、audit 与可用工具链回归
+
+### Slice 5H 验证计划
+
+1. Candidate identity → verify：候选 manifest 逐文件记录路径、字节数与 SHA-256；重新计算完全一致，证据文档自身不会改变候选身份。
+2. Android authority → verify：同一产品候选的 canonical layer RGBA 与 Android framework 输出记录尺寸、hash、最大通道差和差异像素；APK、Emulator、Activity/Launcher 分阶段留证，任一缺失都不能得到总 `passed`。
+3. Evidence semantics → verify：每个 §17.1 未完成项映射到精确命令、环境和持久证据；自动化结果不冒充真人、真实 Safari/iOS Safari、Xcode 或目标硬件结果。
+4. Deployment readback → verify：只接受正式 HTTPS origin；线上逐页核对安全 headers、更新 metadata、WASM MIME/bytes、Service Worker 控制后的断网重载与默认三目标 ZIP。
+5. Release regression → verify：候选生成前后源码身份稳定；完整自动门禁零重试通过，所有仍未关闭的门槛继续显式保持未完成。
+
+### Slice 5H Review
+
+- release candidate 以 Git 可见、非忽略文件的路径、字节数和 SHA-256 建立内容身份；evidence manifest 严格映射 PLAN §17.1 的 14 项，运行时缓存与候选后报告不能成为证据事实源。
+- 自动证据 runner 串行执行 lint、typecheck、427 项 Vitest、production build/public verify、三引擎零重试、Web 生成型消费工程、canonical golden 与低等级 dependency audit；它最多关闭 7 项，Android、Xcode、真实浏览器、真人与线上门槛不会被自动化越权关闭。
+- Android runner 已锁定 JDK 17、AGP 9.3.0、Gradle 9.5.0、API 37.0 与 Build Tools 36.0.0；默认产品 ZIP 生成 candidate-bound 三层 RGBA sidecar，未来在 API 37.0 AVD 内经 `Drawable.draw(Canvas)` 做逐像素比较，再安装并启动真实 `MAIN/LAUNCHER` Activity。本机仍因缺 JDK 17、Android SDK/AVD 明确 exit 2；Activity 证据不声称 OEM Launcher 网格效果。
+- 部署 readback 只接受精确公共 HTTPS origin，校验四个公开页、安全 headers、`update.json`、fingerprinted entry、PathKit WASM MIME/bytes 与 Service Worker precache；独立浏览器 gate 再验证 controller、断网重载和线上默认三目标 ZIP。当前没有获准的公开品牌、Pages 项目或 production origin，因此没有外部写入。
+- 真实浏览器、VoiceOver/NVDA/JAWS、5–10 人观察式任务与目标硬件协议均已固定。安装的 Chrome 150.0.7871.128 真实执行先暴露了固定 preview port 与跨版本抗锯齿边界 RGB 两处测试假设；改为同页 origin 与“稳定内部/背景像素 + 边界颜色主导”后，相关路径连续 6/6、全量 38/38 零重试通过。该单版本记录仍不能关闭 Safari/iOS Safari、另一稳定版或真人门槛。
+- 候选前回归为 lint、typecheck、43 files / 427 Vitest、production build/public verify、Chromium/Firefox/WebKit 114/114（1 worker、0 retry）、Web 生成型工程 3/3、golden 1/1、performance 1/1、初始 JS 235.92 KiB / 350 KiB 与 audit 0 vulnerabilities。首次 WebKit 离线恢复失败的根因是 controller-acquiring reload 尚未完成依赖缓存 WASM 的 recovery 就关闭源站；等待真实恢复状态后相关路径连续 6/6、随后全量 114/114。
+- Android/iOS 产品 ZIP 分别物化并结构验证 17/3 个 Doctor-verified 产物；Android 因缺 JDK/SDK、iOS 因仅选择 Command Line Tools 均保持 `unavailable`。公共 MVP 状态以 candidate-bound evidence manifest 为准，不以本 Review 或 `.tmp` 输出推断。
+
+## Slice 5I：原生发布证据候选绑定
+
+- [x] 为 Android/iOS 发布运行器增加显式 release-candidate ID，并拒绝缺失、非法或不匹配的候选
+- [x] 在产品 ZIP 生成前、原生运行前和运行结束后重复校验仓库候选，任何漂移均使命令失败
+- [x] 在 Android/iOS `run.json` 中记录 release candidate 与精确输入 ZIP SHA-256，包括 `unavailable` 结果
+- [x] 增加候选绑定单元测试、发布命令与证据文档，并重跑可用原生路径及候选完整性检查
+
+### Slice 5I 验证计划
+
+1. 候选入口 → verify：普通开发工具链仍可运行；`release:native:*` 必须收到合法 SHA-256 candidate ID，且与当前候选完全一致。
+2. 运行边界 → verify：生成产品 ZIP 前、生成后/原生运行前、原生运行结束后均重新计算候选；源码在任一阶段漂移时 exit 1。
+3. 证据身份 → verify：Android/iOS 每一种最终状态都带 `candidateId`、输入类型、profile、ZIP 相对路径与 ZIP SHA-256；运行时缓存仍不作为发布事实源。
+4. 回归 → verify：候选绑定测试、release tests、lint、typecheck 通过；本机 Android/iOS 缺失环境继续诚实返回 exit 2，而不是误报 pass。
+
+### Slice 5I Review
+
+- 新的 `release:native:android` / `release:native:ios` 要求显式 SHA-256 candidate ID；缺少 ID 或传入另一个格式正确但不匹配的 ID 均在产品构建前 exit 1。普通 `toolchain:*:generated` 保持开发入口，证据明确记录 `candidateId: null`。
+- 包装器在产品 ZIP 生成前、生成后/原生消费前、子运行结束后校验候选；Android/iOS 子运行器又独立执行 preflight 与写最终结果前的 postflight。候选漂移优先覆盖原本的 pass/unavailable，记录 `candidate-integrity` 并 exit 1。
+- Android 与 iOS 开发、发布入口都完成真实产品物化；`run.json` 在 exit 2 的结果中分别记录 17/3 个 Doctor-verified 产物所来自的精确 ZIP SHA-256。Android 仍明确缺 JDK 17/`ANDROID_HOME`，iOS 仍明确只有 Command Line Tools；没有越权安装 SDK 或声称原生 pass。
+- 候选绑定单测 2/2、完整 release Node tests 28/28、lint 与 typecheck 通过；正确候选在两次原生 unavailable 后继续通过完整性复核，错误候选在 preflight 被拒绝。`.tmp` 结果仅用于核查，尚未被提升为持久发布证据。
+- 首次为新候选重建自动证据时，旧 Chrome 部分记录暴露出 manifest 初始化只清理自动门禁的跨候选缺口；根因已收口到 `prepareManifestForRun()`，现在统一移除全部旧候选引用、降级失去证据的 passed 状态并刷新 command candidate ID。新增回归在修复前稳定报旧候选绑定错误，修复后通过。
+
+## Slice 5J：原生运行持久证据提升
+
+- [x] 将 candidate-bound Android/iOS `run.json`、materialization、structural preflight 与 environment 交叉校验为持久 release record
+- [x] unavailable 运行只附加部分 passed record 并保持门禁 blocked；failed、跨候选或证据互相矛盾时拒绝写 manifest
+- [x] Android/iOS 权威 passed 时分别关闭平台门禁；两者与当前 Web 证据齐全时才关闭三平台组合门禁
+- [x] Android reference raster passed 与当前 bitmap/cross-browser 证据齐全时才关闭 shared-rendering
+- [x] 增加原子写入、候选复核、错误归属与状态提升回归，并提供最终候选证据重建入口
+
+### Slice 5J 验证计划
+
+1. 输入事实 → verify：run、materialized、structural、environment 的 candidate ID、target、MVP profile、ZIP SHA、fixture/contract 与闭合集合互相一致。
+2. 部分证据 → verify：本机 Android/iOS unavailable 可生成哈希持久记录，但 4 个原生相关 requirement 不得变成 passed。
+3. 权威提升 → verify：只有 target run 总状态 passed 才关闭对应平台；combined 另需另一个原生 target 与当前 Web passed；shared rendering 另需当前自动 golden/cross-browser record。
+4. 失败原子性 → verify：failed/incompatible、旧候选、错 target、错 hash、manifest 并发变化均不能写入新的 requirement 状态。
+5. 发布复核 → verify：严格 evidence verifier 校验 record bytes、owner、candidate 和附件；候选源码在记录前后保持不变。
+
+### Slice 5J Review
+
+- `release:evidence:native` 只接受当前候选的 Android/iOS `passed` 或 `unavailable` 结果，并把 run、materialization、structural preflight、environment 与 commands 的候选、target、MVP profile、ZIP、fixture/contract 和逐文件身份闭合后，写入 `records/native/<candidate>/<run>/`；manifest 提交前后均重验候选。
+- 四份持久记录分别归属 Android artifact contract、iOS/Xcode、三平台组合与 shared rendering。`unavailable` 记录自身的窄断言为 passed，但 requirement 保持 blocked；单平台、组合与 shared gate 均只按各自完整权威集合提升，不用部分事实冒充发布通过。
+- failed/incompatible、旧候选、错 target、错 ZIP/hash、文件集合冲突与 manifest 并发变化在提交前失败；记录目录使用 run 内容 hash，manifest 使用原始字节比较与原子替换，最终 verifier 失败会回滚 manifest。
+- 定向回归 3/3、完整 release Node tests 32/32、lint 与 typecheck 通过。最终候选上的真实 unavailable/passed 结果及公共 MVP 状态仍只以候选绑定 evidence manifest 为准。
+
+## Slice 5K：原生权威附件持久化
+
+- [x] unavailable 记录持久保存 run、materialization、structural preflight、environment 与 commands 五份已交叉校验控制事实
+- [x] Android authoritative passed 必须验证并保存 APK、build/AAPT2 日志、runtime manifest、Launcher 截图与三层 framework raster 证据
+- [x] iOS authoritative passed 必须验证并保存 device/simulator build 日志、`Assets.car`、`Info.plist`、assetutil 与 product inspection
+- [x] 缺失、错 hash、重复路径或不完整的权威附件必须在 manifest 提升前失败
+- [x] 提供最终候选、移交包与全部候选绑定证据的重建入口及严格完成审计规则
+
+### Slice 5K 验证计划
+
+1. 部分证据 → verify：本机 unavailable 仍可记录，但每个平台 record 必须有 5 个可由 verifier 重新哈希的控制附件。
+2. Android 权威附件 → verify：passed fixture 缺少 APK、runtime manifest、Launcher screenshot 或 raster 任一项时拒绝；完整集合被复制到候选专属持久目录。
+3. iOS 权威附件 → verify：passed fixture 的编译产物和日志逐项匹配 `evidenceHashes`；缺失或替换字节时拒绝。
+4. 失败原子性 → verify：附件验证失败不得改变 manifest；候选与 manifest 并发保护保持生效。
+5. 发布复核 → verify：release tests、lint、typecheck、候选冷解包验证、宽松与严格 evidence verifier 全部符合预期。
+
+### Slice 5K Review
+
+- 根因是 native target record 固定写入空 `artifacts`，而 authoritative 测试只伪造 passed 摘要；因此旧实现可以在 APK、Launcher/raster、Xcode logs 与 compiled assets 全部缺失时提升门禁。新增回归在旧实现上稳定以 `0 !== 5` 和缺少 APK 失败。
+- unavailable 现在为每个平台持久保存 run、materialization、structural、environment 与 commands 五份原始控制记录；record 与 verifier 都重新校验这些持久字节，不再只保留派生摘要。
+- Android passed 逐项验证 build manifest、APK hash、AAPT2/build logs、runtime manifest 的闭合集合、字节数与 SHA-256，并复制全部 runtime 附件；iOS passed 逐项对照 `evidenceHashes` 保存 build logs、`Assets.car`、`Info.plist`、assetutil 与 product inspection。
+- 篡改 Launcher screenshot 会在 manifest 提升前失败且 manifest 原字节不变。定向回归 3/3、完整 release Node tests 32/32、lint 与 typecheck 通过；生产 sibling sweep 未发现第二个空附件记录器。
+
+## Slice 5L：最终候选证据重建与移交
+
+- [x] 对三小时跨引擎随机超时做运行时根因审计，并用电源日志证明合盖睡眠边界
+- [x] 在防睡眠、单 worker、零重试条件下复验 Firefox/WebKit 与完整自动证据
+- [x] 为当前候选重建 Android/iOS unavailable 记录及每端五份持久控制附件
+- [x] 为当前候选记录已安装 Chrome 矩阵与开发机性能的可重哈希部分证据
+- [x] 生成当前候选的闭合集合移交 ZIP，并在全新目录冷解包复核
+- [x] 运行 release、candidate、宽松/严格 evidence 与 owner 完整性终审
+
+### Slice 5L 验证计划
+
+1. 睡眠根因 → verify：自动运行时间窗口与 `pmset` 的 Clamshell Sleep/DarkWake 精确重合；受影响 Firefox/WebKit 76/76 独立复跑通过。
+2. 自动证据 → verify：lint、typecheck、427 Vitest、114 E2E、Web 3/3、golden 1/1 与 audit 均由同一候选运行记录覆盖。
+3. 部分证据 → verify：Android/iOS 各 5 个附件、Chrome 38/38 与性能原始样本均在持久目录中，manifest owner 保持诚实的 blocked/unsupported。
+4. 移交闭包 → verify：ZIP 只含候选 manifest 声明的文件和 manifest 自身；全新解包后候选 ID、文件集合、逐文件字节与 ZIP hash 全部一致。
+5. 完成语义 → verify：宽松 verifier 应为 7/6/0/1；严格 verifier 应因真实外部门槛 exit 2，而不是把 incomplete 误报为完成。
+
+### Slice 5L Review
+
+- 首次正式自动证据运行在 06:22 合盖后进入深度睡眠，09:24 DarkWake 恰与 3 小时运行结束及 12 个随机跨引擎 timeout 重合；未修改产品超时或添加重试。防睡眠条件下 Firefox/WebKit 76/76 在 2.8 分钟通过，完整三引擎 114/114 在 3.7 分钟通过。
+- 当前候选自动证据恢复为 7 passed / 6 blocked / 0 pending / 1 unsupported；Android/iOS 结构预检通过后分别因缺 JDK 17/Android SDK 与完整 Xcode 26.6 返回 exit 2，并各持久附加 5 份控制记录。
+- 真实 Chrome 150.0.7871.128 为 38/38；开发机性能为 preview P95 13.5 ms、default export P95 358.3 ms、初始 JS 235.92 KiB。两项均只作为当前候选部分证据，不关闭剩余浏览器、真人或目标硬件门槛。
+- `tasks/todo.md` 与 `tasks/lessons.md` 属于候选闭包；本轮必要更新使旧候选按设计失效。最终移交必须在这些文档冻结后生成继任候选并重建全部候选绑定证据。
+- 手工装配继任候选时发现 command 刷新只覆盖 `--candidate-id`，遗漏性能入口的 `ICON_RELEASE_CANDIDATE_ID=`；新增回归在旧实现稳定保留旧 SHA，扩展精确 matcher 后定向 4/4、lint、typecheck 通过。
+
+## Slice 5M：Android API 37.0 权威运行闭环
+
+- [x] 在项目忽略目录安装并验签 JDK 17、Android Command-line Tools、Platform 37.0、Build Tools 36.0.0、platform-tools、稳定 Emulator 与 ARM64 API 37.0 system image
+- [x] 创建并启动唯一 `icon-api37` AVD，核对 `sdk_full=37.0`、ARM64、boot complete 与真实 Emulator 身份
+- [x] 修复 Android 17 AVD 名称属性迁移，并保留旧镜像兼容回退与单元回归
+- [x] 用真实 140MB Gradle 下载基线修正过短 bootstrap timeout，保留固定 URL 与 SHA-256 校验
+- [x] 完成开发入口的 Gradle/AGP、AAPT2、APK、三层 framework raster 零差异与 MAIN/LAUNCHER Activity 验证
+- [x] 生成继任候选并执行 candidate-bound Android release、iOS unavailable 与 native evidence promotion
+- [x] 重建自动/真实浏览器/性能证据、移交 ZIP 与最终 owner 审计
+
+### Slice 5M 验证计划
+
+1. 环境来源 → verify：所有下载字节匹配 Adoptium 或 Android 官方仓库摘要，SDK Manager 识别精确 API 37.0 闭包。
+2. 属性兼容 → verify：API 37 使用 `ro.boot.qemu.avd_name`，旧环境可回退 `ro.kernel.qemu.avd_name`；空值仍拒绝。
+3. 原生权威 → verify：同一产品 ZIP 经 Gradle/AAPT2 构建，三层 Android framework RGBA 与 canonical sidecar 均为零通道差异，再安装并启动真实 Launcher Activity。
+4. 候选证据 → verify：最终 Android `passed` 及 iOS `unavailable` 均绑定继任候选，持久附件由 evidence verifier 重新哈希后再提升 owner 状态。
+
+### Slice 5M Progress Review
+
+- Adoptium JDK 17.0.19 与 Android 官方组件全部在 `.tmp/local-toolchains` 验签使用，没有修改系统 Java、Homebrew 所有权或候选闭包。API 37.0 AVD 以 `emulator-5554` 完成启动，Android 17 build fingerprint、ARM64 ABI、`sdk_full=37.0` 与两个 boot-complete 属性均已实测。
+- 首次运行证明 Android 17 把 AVD 身份写入 `ro.boot.qemu.avd_name=icon-api37`，旧 `ro.kernel.qemu.avd_name` 为空。runner 现集中解析新键并回退旧键；定向回归 8/8、lint、typecheck 通过，生产 sibling sweep 的判断与最终证据均消费同一解析结果。
+- 固定 Gradle 9.5.0 ZIP 实测为 140,319,124 bytes、17.66 秒且 SHA-256 与 pin 一致；原 10 秒预算必然中止健康下载，现提升为有限的 120 秒并由结构回归冻结，URL 与哈希门禁未改变。
+- 开发入口已真实通过 AGP 9.3.0 / Gradle 9.5.0 / JDK 17 / Platform 37.0 / Build Tools 36.0.0；APK SHA-256 为 `3979f0bd84e77459ed99782dcd0ca717ae99a8532140883ad50b03a8bf74b14c`。background、foreground、monochrome 的 Android `Drawable.draw(Canvas)` RGBA 均与 canonical sidecar 精确一致，`maxChannelDelta=0`、`differingPixels=0`，Launcher Activity 的 normal/round/themed monochrome 资源、截图、进程与标记全部通过。
+- 探针候选 `sha256-955eb07e…c35bb6` 的 candidate-bound Android 权威运行通过，iOS 因只有 Command Line Tools 诚实返回 `unavailable`；持久 native recorder 重新哈希控制记录、APK、构建日志、Launcher 截图与三层 raster 后，把 owner 状态从 7/6/0/1 提升为 9 passed / 4 blocked / 0 pending / 1 unsupported。
+- 自动证据必须先于原生运行：release 回归会合法复用 `.tmp/toolchains/android/structural-preflight.json`，因此最终顺序固定为 automatic → Android/iOS → native recorder，避免把可覆盖运行缓存误当发布事实源。
+- 同一探针候选的 Chrome 150.0.7871.128 为 38/38；开发机性能为 preview P95 16.1 ms、default export P95 360.8 ms、初始 JS 235.92 KiB。移交 ZIP 含 288 个闭合条目，SHA-256 为 `2eae475a1e4ab60daa840d78bca29f29d0dc0d7a3605393a9bf891efeafc4472`，在全新 Git 目录冷解包后仍验证为同一 287 文件候选。
+- 宽松 evidence verifier 为 9/4/0/1；严格 verifier 按预期 exit 2。剩余四个 blocked owner 分别受完整 Xcode、三平台组合、真人/目标硬件无障碍性能和公共品牌/HTTPS 授权约束，offline browser matrix 仍因缺真实 Safari/iOS Safari 等完整环境为 unsupported；这些外部门槛没有被局部证据冒充通过。
+- 从 Android 已通过的探针候选旋转到文档冻结候选时，自动 finalizer 首次覆盖了 `shared-rendering: passed → pending → blocked` 的真实状态转换，并暴露 blocked 状态遗漏显式 blocker。修复后 partial automated record 同时重建 Android authority blocker；跨候选回归现在直接从旧 passed shared record 起步，防止该发布路径再次失效。
+
+## Slice 5N：Cloudflare Pages 正式域名发布
+
+- [x] 核对当前 Cloudflare 账号、`namooca.com` zone、`icon` Pages 项目与 `icon.namooca.com` DNS 冲突
+- [x] 从冻结候选确定性构建 `dist`，并在上传前后复核候选 ID 不变
+- [x] 创建 `icon` Pages 项目，将 `main` 生产部署上传并绑定 `icon.namooca.com`
+- [x] 等待 Pages 自定义域、DNS 与 TLS 进入 active 状态
+- [x] 运行候选绑定的 HTTP/headers/bytes 与真实 Chrome Service Worker 离线导出回读
+- [x] 持久化 deployment records，更新 public-information owner 并复跑 evidence verifier
+
+### Slice 5N 验证计划
+
+1. 变更前事实 → verify：Cloudflare 权威 API 返回当前账号中的 active zone，目标 Pages 项目和目标 DNS 均无冲突。
+2. 上传身份 → verify：上传前后 `release:candidate:verify` 均为同一候选，Pages production deployment 对应实际 `dist`。
+3. 域名闭环 → verify：Pages domain API、DNS record 与公共 HTTPS readback 均指向 `icon.namooca.com`，TLS 可用且无跨 origin/path 重定向。
+4. 线上行为 → verify：公开页、安全 headers、update metadata、fingerprinted assets、PathKit WASM 和 Service Worker precache 全部通过；真实 Chrome 在线及断网恢复后均可导出默认三目标 ZIP。
+5. 发布证据 → verify：持久 deployment record 的 candidate、origin、浏览器版本和 hash 可由严格 verifier 重算，运行时缓存不作为事实源。
+
+### Slice 5N Review
+
+- Cloudflare 账号中的 `namooca.com` zone 为 active；创建的 Pages project 为 `icon`（project ID `fb53b94a-a02e-41a9-ad85-eb0054f77242`，平台子域 `icon-ai0.pages.dev`），生产分支为 `main`。自定义域 `icon.namooca.com` 的 verification、HTTP validation 与 Google certificate 均为 active。
+- 目标 DNS 原先不存在；Pages domain 绑定后补齐唯一 proxied CNAME `icon.namooca.com → icon-ai0.pages.dev`（record ID `1e02eb225bf884954f9dbbb14c013155`，TTL auto）。公开 HTTPS 返回 200、HSTS、CSP、Permissions-Policy、Referrer-Policy 与 nosniff。
+- 首次 HTTP readback 揭示 verifier 在 raw React shell 中查找运行时 heading；线上与本地 `index.html` 的 SHA-256 和 743 bytes 完全一致，heading 只在 fingerprinted entry bundle。修复后门禁沿 shell → entry bundle 验证产品身份，并加入 entry 缺标记的负例。
+- 第二次 readback 证明 Pages 按官方规则把 `page.html` 308 到 canonical `/page`；四个页面一致。门禁改为直接请求无扩展名 canonical 路径，仍拒绝跨 origin/path drift。定向 deployment tests 3/3、完整 release tests 33/33、lint 与 production build 通过。
+- 候选绑定的 HTTP readback 覆盖首页、四个公开页、`update.json`、fingerprinted JS、唯一 PathKit WASM 的 MIME/bytes/hash 与 Service Worker precache；真实 Chrome 150.0.7871.128 在正式 origin 上由 Service Worker 控制，在线和断网恢复后分别生成 29-entry、28-artifact 默认三目标 ZIP。
+- 最终 automatic evidence 在两次连续 `.icon-project` 保存跨过 ZIP DOS 两秒时间边界时稳定暴露 4 处 mtime 字节差异；唯一生产 `zipSync` 封装原先沿用当前时间。共享 `packageZip` 现固定 entry mtime，主动跨 4 秒的回归与完整 project round-trip 定向验证为 24/24，生产 sibling sweep 未发现第二个直接打包入口。
+- `.tmp` 浏览器结果已提升到 `records/deployment/<candidate>/`，与 HTTP record 一起由 `public-information` owner 引用。候选可见文档在本 review 后冻结；最终候选只重建同一已验证部署/证据序列，旧候选记录不跨 ID 复用。
+
+## Slice 5O：剩余公共 MVP 环境门禁
+
+- [x] 完成真实 Safari 当前稳定版的 Save/Open、离线与原子导出行
+- [x] 建立并试跑 Chrome、Edge、Firefox 最新两个稳定版的真实浏览器行；最终候选仍须重建候选绑定记录
+- [x] 将完整 Xcode 26.6 明确移出 Web MVP 必需范围；iOS Any/Dark/Tinted 权威门禁继续保持 blocked
+- [ ] 重新冻结候选并重建自动、原生、部署与浏览器持久证据
+- [x] 保持真人读屏、5–10 人观察和目标硬件项目为独立人工门禁
+
+### Slice 5O 验证计划
+
+1. 浏览器身份 → verify：每行记录官方稳定通道、四段版本、真实可执行文件与零重试结果，不以 Playwright bundled engine 冒充公开浏览器。
+2. 浏览器工作流 → verify：每行覆盖默认三目标 Save/Open、Service Worker 控制、源站不可达后的恢复与原子 ZIP 闭合集合。
+3. Safari 边界 → verify：系统 Safari 由原生 WebDriver 或可审计的真实 GUI 路径执行；仅开启设置或 WebKit 回归不能记为 passed。
+4. iOS 权威 → verify：完整 Xcode 的 `xcodebuild`、`actool`、`assetutil`、device/simulator build 与编译产物附件全部闭合。
+5. 候选与证据 → verify：所有源码/文档冻结后生成新 candidate；任何旧 candidate 记录不得跨 ID 复用。
+
+### Slice 5O Progress
+
+- 系统 Safari 26.5.2 与 `/usr/bin/safaridriver` 存在；Remote Automation 现已由系统状态启用，原生 WebDriver 成功创建 Safari 26.5.2/macOS 26.5.2 会话，不再受登录鉴权阻断。
+- Safari 设置探针最初把零窗口和动态页签标题当成稳定窗口身份，分别触发 `-1719` 与 `-10000`；现已用窗口存在性、实际标题与 AX 容器逐层定位根因，未修改产品代码或伪造浏览器证据。
+- Safari 首个真实产品 ZIP 已完整写入默认 Downloads；两次 60 秒假失败来自运行器边界而非产品。独立原生探针证明 75,961-byte ZIP 在 WebDriver 会话存活时先进入 `.download` 包，并于 81,461 ms 正常最终化。运行器现仅把 Safari 边界提高到 120 秒，Firefox 仍为 60 秒，并有定向回归锁定该不对称合同。
+- Safari 的 `.icon-project` 首次下载与同会话第二次 ZIP 下载均已由独立探针完成；确定性根因是每次下载后 WebDriver 文档会从 `visible` 留在 `hidden`。重新选择当前 window handle 可立即恢复 `visible` 并让下一次真实下载成功，正式运行器现于三个下载边界统一恢复窗口，并以单测锁定 Safari/Firefox 的不对称行为。
+- 真实 Safari 26.5.2 已在预验证候选 `sha256-a91eb364…426af3` 完整通过：schema v8 Save/Open、取消导出不产生文件、Service Worker 接管、关闭源站后的离线恢复均成立；在线 ZIP 为 75,961 bytes、离线 ZIP 为 89,904 bytes，二者各含 29 entries / 28 artifacts，候选运行前后身份一致。该记录证明正式修复，但最终候选仍须按相同流程重跑并提升为持久证据。
+- Firefox 152.0.6 与 151.0.4 的真实 W3C WebDriver 探针均完成默认三目标导出、schema v8 Save/Open、取消无文件、Service Worker 接管、关闭源站后的离线恢复与再次导出。最初的 controller 缺失不是注册、scope 或 precache 失败，而是 Firefox WebDriver `refresh()` 导航语义；改为同 URL 普通导航后闭环通过，并已加入禁止回归到 refresh 的定向测试。
+- Chrome for Testing 151.0.7922.34、Chrome 150.0.7871.128、Edge 150.0.4078.83 与 Edge 149.0.4022.98 的真实浏览器探针各为 38/38、单 worker、零重试；Firefox 152.0.6/151.0.4 的 W3C 行也已闭环。Edge 单行约 8.2 分钟但所有场景仍低于既有 120 秒边界，未放宽产品或通用测试超时。
+- 最终候选重建时 Edge 149 在完整顺序中两次于同一恢复状态断言超过默认 5 秒，单项隔离 1/1 通过，失败 trace 又证明约 10 秒后 `Recovery snapshot saved` 与持久化数据均到达。该步骤没有定义 5 秒性能 SLO，测试现仅为这一异步完成点使用 30 秒有界等待；700ms 产品 debounce、120 秒用例上限与其他浏览器边界均未改变，继任候选必须重新执行完整 38 项零重试行。
+- 浏览器运行目录现绑定 family 与四段版本；Playwright 路径会重新解析 reporter stats 并绑定浏览器可执行文件 hash，W3C 路径会绑定 browser/driver hash 与在线、离线、Save/Open、取消断言。`.tmp` 结果只作为待验证输入，正式 recorder 会在当前候选复核后复制到候选专属持久目录。
+- Xcode 只负责关闭 iOS 原生 Asset Catalog 与三平台组合门禁，不是公开 Web 应用运行、导出或 Cloudflare 部署的依赖。当前按 Web MVP 范围不恢复 Xcode 下载；最终候选仍会运行 iOS unavailable 路径并持久记录 blocked 原因。
+- Safari 完整候选行仍须在新边界下重跑；iOS Xcode authority、真人读屏、5–10 人观察与目标硬件性能不会被桌面浏览器或 Web 部署证据冒充关闭。
+
+### Slice 5O Review
+
+- 本 Slice 的发布范围冻结为可正式使用的 Web MVP：自动门禁、Android API 37.0 authority、Chrome/Edge/Firefox 各两个稳定版与 `icon.namooca.com` 生产回读都必须在同一最终候选上重建；Xcode 不再作为本轮 Web 上线的阻断项。
+- Safari Remote Automation 已可用，下载最终化与连续下载窗口恢复边界均已用真实会话测量并修复；当前稳定版已在预验证候选完整通过，最终候选仍须重跑并持久化。iOS authority 因未选择完整 Xcode 保持 blocked，人工/目标硬件门禁的最终状态只以候选绑定 evidence manifest 为准。
+- 候选可见计划与 lesson 在本 Review 后冻结；最终运行结果写入候选外的持久 release evidence，避免仅为同步运行数字而旋转已经验证的候选身份。

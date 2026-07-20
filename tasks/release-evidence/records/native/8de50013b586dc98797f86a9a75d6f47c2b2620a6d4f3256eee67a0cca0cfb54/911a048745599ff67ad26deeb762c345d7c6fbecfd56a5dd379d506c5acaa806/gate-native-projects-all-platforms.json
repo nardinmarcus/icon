@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "requirementId": "native-projects-all-platforms",
+  "status": "passed",
+  "observedAt": "2026-07-20T15:05:17.154Z",
+  "method": "Candidate-bound Android and iOS structural project integration",
+  "environment": {
+    "android": {
+      "status": "passed",
+      "zipSha256": "edd30932b96dc8f68bb274b59023d5ead1d306902d0b0ad115c7889156d54548"
+    },
+    "ios": {
+      "status": "unavailable",
+      "zipSha256": "3a2ea95baa9db8b33eaadcdea4ea05162c915b3f1c0370fe3768e567e52278f9"
+    },
+    "web": {
+      "status": "passed",
+      "records": 1
+    }
+  },
+  "commands": [
+    "npm run release:native:android -- --candidate-id sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+    "npm run release:native:ios -- --candidate-id sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+    "npm run release:evidence:native"
+  ],
+  "assertions": [
+    "The Android and iOS records consume the same verified repository candidate and independently bind their exact generated ZIP bytes.",
+    "This is partial integration evidence; every unavailable native target remains a blocker for the combined requirement."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/native/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/911a048745599ff67ad26deeb762c345d7c6fbecfd56a5dd379d506c5acaa806/gate-android-artifact-contract.json",
+      "bytes": 19701,
+      "sha256": "sha256-cb2384ed4cac62bd1f89fc4ff06a305c0801cf2188c7ef4aea6bf2b2e8e93d2f"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/911a048745599ff67ad26deeb762c345d7c6fbecfd56a5dd379d506c5acaa806/gate-ios-xcode.json",
+      "bytes": 3574,
+      "sha256": "sha256-4a2061f5f55a439fa49234176681d6662fc9f77627ec4ebea6bc9bf14a4cadf7"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-web-minimal-pwa.json",
+      "bytes": 1263,
+      "sha256": "sha256-7b6123568f787737b9587f164f8261f0a5c61f13f8bbad5717574a8c615f47d3"
+    }
+  ]
+}

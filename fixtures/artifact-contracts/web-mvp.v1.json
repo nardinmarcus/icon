@@ -1,0 +1,144 @@
+{
+  "documentType": "artifact-contract",
+  "fixtureId": "web-mvp-artifacts",
+  "fixtureVersion": "1.0.0",
+  "platform": "web",
+  "checkedAt": "2026-07-18",
+  "supersedes": [],
+  "deliveryProfiles": {
+    "slice1": {
+      "artifactIds": [
+        "web-icon-192",
+        "web-icon-512",
+        "web-icon-192-maskable",
+        "web-icon-512-maskable",
+        "web-manifest-icons-fragment",
+        "web-integration-readme"
+      ]
+    },
+    "mvp": {
+      "artifactIds": [
+        "web-favicon",
+        "web-apple-touch-icon",
+        "web-icon-192",
+        "web-icon-512",
+        "web-icon-192-maskable",
+        "web-icon-512-maskable",
+        "web-manifest-icons-fragment",
+        "web-integration-readme"
+      ]
+    }
+  },
+  "fixtureHash": "sha256-fa5d4bf9648bea89e7afc0e1e18fdc253c851dd841c8e9baf5667aedda3a5ffb",
+  "artifacts": [
+    {
+      "artifactId": "web-favicon",
+      "kind": "ico",
+      "pathTemplate": "favicon.ico",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/x-icon",
+      "format": "ico",
+      "frames": [
+        { "widthPx": 16, "heightPx": 16 },
+        { "widthPx": 32, "heightPx": 32 }
+      ],
+      "sourceRuleIds": ["web.artifact.favicon.frames"]
+    },
+    {
+      "artifactId": "web-apple-touch-icon",
+      "kind": "raster",
+      "pathTemplate": "apple-touch-icon.png",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "widthPx": 180,
+      "heightPx": 180,
+      "sourceRuleIds": ["web.artifact.apple-touch.size"]
+    },
+    {
+      "artifactId": "web-icon-192",
+      "kind": "raster",
+      "pathTemplate": "icon-192.png",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "widthPx": 192,
+      "heightPx": 192,
+      "sourceRuleIds": ["web.pwa.regular.sizes", "web.manifest.image-resource", "web.manifest.purpose"]
+    },
+    {
+      "artifactId": "web-icon-512",
+      "kind": "raster",
+      "pathTemplate": "icon-512.png",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "widthPx": 512,
+      "heightPx": 512,
+      "sourceRuleIds": ["web.pwa.regular.sizes", "web.manifest.image-resource", "web.manifest.purpose"]
+    },
+    {
+      "artifactId": "web-icon-192-maskable",
+      "kind": "raster",
+      "pathTemplate": "icon-192-maskable.png",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "widthPx": 192,
+      "heightPx": 192,
+      "sourceRuleIds": [
+        "web.pwa.maskable.sizes",
+        "web.manifest.image-resource",
+        "web.manifest.purpose",
+        "web.maskable.safe-zone",
+        "web.maskable.transparency"
+      ]
+    },
+    {
+      "artifactId": "web-icon-512-maskable",
+      "kind": "raster",
+      "pathTemplate": "icon-512-maskable.png",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "alphaPolicy": "allowed",
+      "widthPx": 512,
+      "heightPx": 512,
+      "sourceRuleIds": [
+        "web.pwa.maskable.sizes",
+        "web.manifest.image-resource",
+        "web.manifest.purpose",
+        "web.maskable.safe-zone",
+        "web.maskable.transparency"
+      ]
+    },
+    {
+      "artifactId": "web-manifest-icons-fragment",
+      "kind": "json",
+      "pathTemplate": "manifest-icons.fragment.json",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "application/json",
+      "format": "json",
+      "references": ["web-icon-192", "web-icon-512", "web-icon-192-maskable", "web-icon-512-maskable"],
+      "sourceRuleIds": ["web.manifest.image-resource", "web.manifest.purpose", "web.integration.partial-manifest"]
+    },
+    {
+      "artifactId": "web-integration-readme",
+      "kind": "markdown",
+      "pathTemplate": "README.md",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "text/markdown",
+      "format": "markdown",
+      "sourceRuleIds": ["web.integration.partial-manifest"]
+    }
+  ]
+}

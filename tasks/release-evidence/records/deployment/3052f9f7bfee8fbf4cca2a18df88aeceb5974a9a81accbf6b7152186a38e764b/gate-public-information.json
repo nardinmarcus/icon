@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b",
+  "requirementId": "public-information",
+  "status": "passed",
+  "observedAt": "2026-07-20T06:34:24Z",
+  "method": "Cloudflare Pages control-plane audit, public HTTPS byte readback, and real Chrome online/offline export",
+  "environment": {
+    "os": "darwin 25.5.0",
+    "architecture": "arm64",
+    "node": "v22.22.3",
+    "browser": "Google Chrome 150.0.7871.128",
+    "hosting": "Cloudflare Pages",
+    "project": "icon",
+    "productionBranch": "main",
+    "origin": "https://icon.namooca.com",
+    "domainStatus": "active",
+    "canonicalDeployment": "ace54419-c69a-4c04-bffe-288aa35ec297",
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm run build",
+    "wrangler pages deploy dist --project-name icon --branch main --commit-message \"Icon MVP candidate sha256-3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b\" --commit-dirty=true",
+    "npm run release:deployment:http -- --origin https://icon.namooca.com --candidate-id sha256-3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b --output tasks/release-evidence/records/deployment/3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b/deployment-http.json",
+    "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser"
+  ],
+  "assertions": [
+    "Cloudflare reports the icon Pages project, main production branch, candidate-tagged canonical deployment, active custom domain, active HTTP validation, Google certificate authority, and one proxied CNAME to icon-ai0.pages.dev.",
+    "The public HTTPS readback verified 11 root, public-information, update, Service Worker, fingerprinted JavaScript, and PathKit WASM resources with the required security headers and exact candidate dependency bytes.",
+    "The four public information pages resolve at their canonical extensionless Cloudflare Pages paths without origin or path drift.",
+    "Installed Chrome was Service Worker controlled and produced a 29-entry, 28-artifact default Android, iOS, and Web ZIP both online and after a controlled offline reload.",
+    "Both deployment gates verified the repository release candidate before and after their runtime observations."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/deployment/3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b/cloudflare-state.json",
+      "bytes": 1225,
+      "sha256": "sha256-97b26578dbf36f8078f97ea5ad9975ea531a2822ae25e067585d65fb7283c96b"
+    },
+    {
+      "path": "tasks/release-evidence/records/deployment/3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b/deployment-http.json",
+      "bytes": 10093,
+      "sha256": "sha256-e945ee75e68381245c3a78db47ec54e3afcc70e2df4c3f83944aaa72627f38ab"
+    },
+    {
+      "path": "tasks/release-evidence/records/deployment/3052f9f7bfee8fbf4cca2a18df88aeceb5974a9a81accbf6b7152186a38e764b/deployment-browser-chrome.json",
+      "bytes": 901,
+      "sha256": "sha256-6c4efaeaaa26c61a84d534392ffc154ebbbd97f619974b8c451a5c511cbf049c"
+    }
+  ]
+}

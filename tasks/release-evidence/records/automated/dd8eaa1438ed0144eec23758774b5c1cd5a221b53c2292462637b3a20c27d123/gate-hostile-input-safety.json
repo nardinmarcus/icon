@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-dd8eaa1438ed0144eec23758774b5c1cd5a221b53c2292462637b3a20c27d123",
+  "requirementId": "hostile-input-safety",
+  "status": "passed",
+  "observedAt": "2026-07-20T03:43:22.843Z",
+  "method": "Hostile SVG/raster/project unit regressions and production browser validation flows",
+  "environment": {
+    "os": "darwin arm64",
+    "node": "v22.22.3",
+    "packageVersion": "0.1.0",
+    "vitest": "4.1.10",
+    "playwright": "1.61.1",
+    "vite": "8.1.5",
+    "ci": true,
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm test",
+    "npm run test:e2e -- --workers=1 --retries=0"
+  ],
+  "assertions": [
+    "Dangerous SVG and damaged, multi-frame, oversized, or invalid raster/project inputs passed atomic rejection regressions."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/automated/dd8eaa1438ed0144eec23758774b5c1cd5a221b53c2292462637b3a20c27d123/run.json",
+      "bytes": 5112,
+      "sha256": "sha256-215e0f5fb18fa216bc3deed31dd60ef646429a814de38f75d783164ec00352b4"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/dd8eaa1438ed0144eec23758774b5c1cd5a221b53c2292462637b3a20c27d123/03-unit.log",
+      "bytes": 12260,
+      "sha256": "sha256-dba7052b2a274db9f4ea65639d976cce2ed9a2e81378ee6c76bdffd2c39030c4"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/dd8eaa1438ed0144eec23758774b5c1cd5a221b53c2292462637b3a20c27d123/06-e2e-three-engine.log",
+      "bytes": 4548,
+      "sha256": "sha256-4ba29d5cfe05f08c59e356064e90eb5d3a5f3e84589cbe061a0bdea29cbab801"
+    }
+  ]
+}
