@@ -3,7 +3,7 @@
   "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903",
   "requirementId": "public-information",
   "status": "passed",
-  "observedAt": "2026-07-20T18:23:05.586Z",
+  "observedAt": "2026-07-20T18:56:27.427Z",
   "method": "Live Cloudflare Pages control-plane query, public HTTPS byte readback, and installed Chrome online/offline export",
   "environment": {
     "os": "darwin 25.5.0",

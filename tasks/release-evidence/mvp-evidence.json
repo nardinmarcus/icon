@@ -327,7 +327,7 @@
         {
           "path": "tasks/release-evidence/records/deployment/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-public-information.json",
           "bytes": 3179,
-          "sha256": "sha256-74ae6e13257dfe1b62fea2b11c8bdfccdc3eb093bd7259a8686e7aa2d79b712e",
+          "sha256": "sha256-97f0ef9188e3039707d6088d370b4b9b544ef3ace6b8f0a676fd35575bee458c",
           "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
