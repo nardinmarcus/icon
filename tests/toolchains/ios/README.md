@@ -7,6 +7,12 @@ and scheme checks plus an opaque-Any sample invariant.
 
 `run.mjs` records the selected developer directory and requires the exact fixture baseline before running unsigned generic-device and simulator builds. Evidence is written below `.tmp/toolchains/ios/` and is intentionally excluded from Git.
 
+After candidate-bound product materialization and structural preflight pass, the runner records verified
+first-launch incompleteness, an older-than-required CoreSimulator, or a missing required destination as
+`unavailable`, including the exact phase, Xcode/CoreSimulator/SDK versions, destination, exit code, and
+native diagnostic. Unknown errors and build, asset-catalog, inspection, schema, or product failures remain
+`failed`.
+
 `npm run toolchain:ios:generated` is the development entry point. For a release candidate, use `npm run release:native:ios -- --candidate-id sha256-…`. The release wrapper verifies the repository candidate before and after product ZIP generation and after the native run; `run.mjs` independently verifies it before and after Xcode work. Every `run.json`, including a missing-Xcode `unavailable` result, records `candidateId` and the exact input ZIP SHA-256. Candidate drift is an integrity failure and exit 1.
 
 After both candidate-bound native release commands finish, run `npm run release:evidence:native`. It cross-validates the iOS run with its materialized input, structural preflight, selected environment, fixture/contract identity, closed artifact set, and ZIP hash. Every outcome persists the five validated control records; an authoritative pass additionally requires and copies the hashed device/simulator build logs, compiled `Assets.car`, `Info.plist`, assetutil output, and product inspection into persistent release evidence. An iOS `unavailable` record remains partial; only successful builds plus this complete compiled-product attachment set can promote the Xcode-owned requirement.

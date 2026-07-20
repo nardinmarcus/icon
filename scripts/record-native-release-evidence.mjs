@@ -12,6 +12,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { loadFixtureCatalog } from '../tests/toolchains/fixture-catalog.mjs'
+import { classifyExternalXcodeIncapability } from '../tests/toolchains/ios/xcode-external-capability.mjs'
 import { verifyReleaseCandidate } from './release-candidate.mjs'
 import {
   MVP_EVIDENCE_RELATIVE_PATH,
@@ -177,7 +178,11 @@ function validateIosReleaseContext(materialized, structural, fixtureCatalog) {
   if (new Set(expectedPaths).size !== expectedPaths.length) {
     throw new Error('The committed iOS fixture resolves duplicate release artifact paths.')
   }
-  return { enabledAppearances, expectedPaths: expectedPaths.sort() }
+  return {
+    enabledAppearances,
+    expectedPaths: expectedPaths.sort(),
+    toolchainBaseline: fixtures.spec.spec.toolchainBaseline,
+  }
 }
 
 function validateFileSet(materialized, structural, definition, target, expectedPaths) {
@@ -257,6 +262,86 @@ function validateAuthoritativeOutcome(target, run, enabledAppearances) {
     throw new Error('iOS passed evidence lacks the authoritative builds or compiled AppIcon inspection.')
   }
   return true
+}
+
+function hasCommandArgument(args, flag, value) {
+  const flagIndex = args.indexOf(flag)
+  return flagIndex >= 0 && args[flagIndex + 1] === value
+}
+
+function validateIosUnavailableOutcome(run, environment, commands, toolchainBaseline) {
+  if (run.status !== 'unavailable') return
+  if (run.phase === 'probe') {
+    const missingFullXcode = (
+      run.message === 'Full Xcode 26.6 is required; only Command Line Tools are selected.'
+      && typeof environment.selectedDeveloperDir === 'string'
+      && environment.selectedDeveloperDir.endsWith('/CommandLineTools')
+    )
+    const incompleteProbe = (
+      run.message === 'The selected developer directory does not provide the complete iOS toolchain.'
+      && Object.values(assertObject(environment.probes, 'iOS Xcode probes')).some((probe) => probe?.exitCode !== 0)
+    )
+    if (missingFullXcode || incompleteProbe) return
+    throw new Error('iOS unavailable probe evidence is not a verified Xcode capability outcome.')
+  }
+
+  const externalCapability = assertObject(run.externalCapability, 'iOS external Xcode capability')
+  assertExactKeys(
+    externalCapability,
+    ['classification', 'destination', 'exitCode', 'message', 'phase', 'tool', 'versions'],
+    'iOS external Xcode capability',
+  )
+  assertExactKeys(
+    externalCapability.versions,
+    ['coreSimulatorInstalled', 'coreSimulatorRequired', 'sdk', 'xcode', 'xcodeBuild'],
+    'iOS external Xcode capability versions',
+  )
+  const verified = classifyExternalXcodeIncapability({
+    candidateId: run.candidateId,
+    materializationPassed: true,
+    structuralPreflightPassed: true,
+    phase: externalCapability.phase,
+    destination: externalCapability.destination,
+    xcodeVersion: externalCapability.versions.xcode,
+    xcodeBuild: externalCapability.versions.xcodeBuild,
+    sdkVersion: externalCapability.versions.sdk,
+    exitCode: externalCapability.exitCode,
+    message: externalCapability.message,
+    productFailure: false,
+  })
+  const probes = assertObject(environment.probes, 'iOS Xcode probes')
+  const xcodebuildProbe = assertObject(probes.xcodebuild, 'iOS xcodebuild probe')
+  const sdkProbeName = externalCapability.phase === 'simulator-build' ? 'iphonesimulatorSdk' : 'iphoneosSdk'
+  const sdkProbe = assertObject(probes[sdkProbeName], `iOS ${sdkProbeName} probe`)
+  const versionMatch = /^Xcode (.+)\nBuild version (.+)$/m.exec(xcodebuildProbe.stdout?.trim())
+  const expectedSdk = toolchainBaseline.sdkVersion.replace(/^iOS /, '')
+  const expectedCommandSdk = externalCapability.phase === 'simulator-build' ? 'iphonesimulator' : 'iphoneos'
+  const expectedOperation = externalCapability.phase === 'show-build-settings' ? '-showBuildSettings' : 'build'
+  const matchingCommands = commands.filter((entry) => (
+    entry?.command === 'xcodebuild'
+    && Array.isArray(entry.args)
+    && hasCommandArgument(entry.args, '-sdk', expectedCommandSdk)
+    && hasCommandArgument(entry.args, '-destination', externalCapability.destination)
+    && entry.args.includes(expectedOperation)
+    && entry.exitCode === externalCapability.exitCode
+  ))
+  if (
+    !verified
+    || !isDeepStrictEqual(verified, externalCapability)
+    || run.phase !== externalCapability.phase
+    || run.message !== externalCapability.message
+    || xcodebuildProbe.exitCode !== 0
+    || sdkProbe.exitCode !== 0
+    || versionMatch?.[1] !== externalCapability.versions.xcode
+    || versionMatch?.[2] !== externalCapability.versions.xcodeBuild
+    || sdkProbe.stdout?.trim() !== externalCapability.versions.sdk
+    || externalCapability.versions.xcode !== toolchainBaseline.xcodeVersion
+    || externalCapability.versions.xcodeBuild !== toolchainBaseline.xcodeBuild
+    || externalCapability.versions.sdk !== expectedSdk
+    || matchingCommands.length !== 1
+  ) {
+    throw new Error('iOS unavailable evidence is not a verified external Xcode capability outcome.')
+  }
 }
 
 function artifactSource(filename, source) {
@@ -455,6 +540,9 @@ async function loadTargetEvidence(repositoryRoot, candidateId, target, fixtureCa
   const expectedPaths = iosReleaseContext?.expectedPaths
   const enabledAppearances = iosReleaseContext?.enabledAppearances ?? []
   validateFileSet(materialized, structural, definition, target, expectedPaths)
+  if (target === 'ios') {
+    validateIosUnavailableOutcome(run, environment, sources.commands.value, iosReleaseContext.toolchainBaseline)
+  }
   const authoritative = validateAuthoritativeOutcome(target, run, enabledAppearances)
   const artifacts = Object.entries(sources).map(([name, source]) => (
     artifactSource(`${target}-${name}.json`, source)
@@ -575,6 +663,7 @@ function targetRecord(evidence, candidateId, artifacts) {
             selectedDeveloperDir: environment.selectedDeveloperDir ?? null,
             xcodeVersion: run.xcodeVersion ?? null,
             iphoneosSdk: run.iphoneosSdk ?? null,
+            externalCapability: run.externalCapability ?? null,
           },
     },
     commands: [releaseCommand, recordCommand],

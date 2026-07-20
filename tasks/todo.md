@@ -1117,3 +1117,41 @@
 - `npm run lint`, `npm run typecheck`, 22/22 targeted runner/recorder tests, 428/428 Vitest, 71/71 `npm run test:release`, and `npm run build` passed.
 - Final Standards review: 0 hard violations and 0 baseline smells. Final Spec review: 0 missing/partial, 0 scope creep, and 0 incorrect implementations.
 - Final diff is limited to the runner, two release-test files, and the required task/lesson ledgers; PLAN, product UI, candidate manifests, durable evidence, recorder production code, deployment, and Issue state are unchanged.
+
+## GitHub Issue #14：严格分类外部 Xcode capability unavailable
+
+- [x] 以 runner 定向测试留存 first-launch incomplete、CoreSimulator 版本过旧、required destination 缺失仍被 generic failed 的 red
+- [x] 只在 candidate-bound materialization 与 structural preflight 已通过后分类三种外部 Xcode incapability
+- [x] 保持未知错误及 build、asset compilation、inspection、schema、bytes/hash、product failure 为 failed
+- [x] 让 native recorder 严格复核 eligible iOS unavailable，并在 Android passed 时只提升 Android authority
+- [x] 拒绝 generic failed、stale candidate、altered artifacts 与 malformed unavailable 声明
+- [x] 运行 targeted green、lint、typecheck、相关 release tests、`npm run test:release` 与 build
+- [x] 以最新 `origin/main` / `be1ecb499650563a0c13379cee050c92b5337398` 为 fixed point 完成 Standards / Spec 双轴 review，0 findings 后提交
+
+### Issue #14 验证计划
+
+1. Runner 分类边界 → verify：三种已验证外部 incapability 产生 candidate-bound `unavailable`，并保存精确 phase、tool、Xcode/CoreSimulator/SDK version、destination 与原始 message；缺 candidate 或前置 pass 时不分类。
+2. Fail-closed 边界 → verify：未知 `xcodebuild` 错误与真实 compile/actool/asset-catalog/build/inspection 失败继续为 `failed`，不能因模糊关键词降级。
+3. Recorder promotion → verify：Android API 37.0 `passed` + eligible iOS `unavailable` 时 Android requirement 为 `passed`，iOS 与 native composite 保持 `blocked` 且 blocker 等于持久化外部原因。
+4. 输入完整性 → verify：failed、malformed external classification、旧 candidate identity、materialized/structural/hash 变化均在 manifest promotion 前拒绝。
+5. 禁止范围 → verify：不安装/初始化 Xcode，不创建/旋转 candidate，不运行 native evidence writer，不修改真实 durable evidence、产品 UI 或 PLAN，不部署。
+
+### Issue #14 Progress Review
+
+- fixed point 为 `origin/main` / `2410484c242217e00ba1c581e2523867a8c408b7`；开工前 fetch 后 `HEAD = origin/main` 且 worktree clean，分支为 `codex/issue-14-xcode-unavailable`。
+- TDD red 在依赖安装后稳定表现为 classifier module 缺失、recorder 未持久化外部能力证据，并继续接受缺失/篡改 unavailable 声明；实现后当前 targeted runner/recorder 为 30/30。
+- 新纯分类器只接受 candidate + materialization passed + structural preflight passed，并严格绑定 phase 对应的固定 destination、非零退出、Xcode/SDK 版本与三种诊断；CoreSimulator 还要求 installed version 数值小于 required version。
+- iOS runner 在 `actool` / asset-catalog product failure 之后才考虑 external unavailable；未知 `xcodebuild`、Swift compile、inspection、schema、bytes/hash 与 product failure 的既有 failed 路径保持不变。
+- Recorder 对新 iOS unavailable 重新运行同一分类并要求完整结构、phase、message 一致，还把 Xcode/SDK 版本与 committed fixture baseline、同次成功 probe、失败命令的 sdk/destination/operation 交叉绑定；Android passed + iOS eligible unavailable 时 Android owner 提升，iOS 与三平台 composite 保持 blocked，精确 native message 成为 blocker。
+- Standards 首轮唯一 P3 重复状态封装已收敛为单一 unavailable helper；Spec 首轮唯一 P1 已以混合 Swift/link/unknown failure 的 red 证明整段日志模糊扫描会误降级，现改为三类完整行级 fatal diagnostic，任何真实或未知 failure/error 混入均保持 failed。
+- Spec 第二轮唯一 P1 已以“把 simulator unavailable 篡改为先前成功的 device phase”留存 red；runner 现为每条命令保存 exitCode，recorder 只接受唯一且 operation/sdk/destination/nonzero exitCode 全部一致的失败命令，不能借用同次 run 的成功 phase。
+- Commander 通知 #13 合入后，已 fetch 并确认 `origin/main = be1ecb499650563a0c13379cee050c92b5337398`；#14 单提交完成 rebase，冲突仅发生在 append-only ledger 尾部，完整保留 #13 todo/lessons 后再追加本 Issue 内容。
+- rebase 后验证通过：targeted runner/recorder 30/30，iOS materializer/preflight/adapter/appearance/contents 33/33，Vitest 44 files / 428 tests，`npm run test:release` 67 个顶层 / 85 tests，lint、typecheck 与 production build/public-release verifier。
+- 本 Issue 未运行 Xcode 初始化/安装、candidate create、native release/evidence writer 或 deployment；PLAN、产品 UI、fixture、`tasks/release-evidence/` 与所有 durable candidate/evidence bytes 未修改。
+
+### Issue #14 Final Review
+
+- `/code-review` 以最新 `origin/main` / `be1ecb499650563a0c13379cee050c92b5337398` 为 fixed point 复核 post-rebase 唯一 task commit，且确认 `HEAD^` 精确等于该 base、#13 append-only ledger 完整保留。
+- Standards 轴为 0 findings：hard violations 0、judgement-call smells 0；runner command result schema、唯一失败命令绑定、测试与任务 lessons 均无可操作问题。
+- Spec 轴为 0 findings：missing/partial 0、scope creep 0、incorrect implementation 0；三类外部 unavailable、真实/未知 failure fail-closed、Android 独立提升、iOS/native blocked 及 malformed/stale/altered 拒绝全部闭合。
+- 最终 diff 严格为 9 个 #14 文件；PLAN、产品 UI/源码、fixtures、candidate manifest、durable evidence 与 deployment 均未改动。

@@ -10,6 +10,7 @@ import {
 } from '../release-candidate-binding.mjs'
 import { resetToolchainOutput } from '../safe-output-root.mjs'
 import { inspectAppIconRenditions } from './verify-assetutil-appicon.mjs'
+import { classifyExternalXcodeIncapability } from './xcode-external-capability.mjs'
 
 const root = process.cwd()
 const evidenceRoot = path.join(root, '.tmp/toolchains/ios')
@@ -24,15 +25,18 @@ const scheme = 'IconToolchain'
 const commands = []
 let candidateId = null
 let productZipSha256 = null
+let materializationPassed = false
+let structuralPreflightPassed = false
 
 function execute(command, args, options = {}) {
-  commands.push({ command, args })
-  return spawnSync(command, args, {
+  const result = spawnSync(command, args, {
     cwd: root,
     encoding: 'utf8',
     env: options.env ?? process.env,
     maxBuffer: 64 * 1024 * 1024,
   })
+  commands.push({ command, args, exitCode: result.status })
+  return result
 }
 
 function inputEvidence() {
@@ -174,6 +178,8 @@ if (productExport) {
   await rm(appIconSet, { recursive: true, force: true })
   await cp(path.join(generatedRoot, 'Assets.xcassets/AppIcon.appiconset'), appIconSet, { recursive: true })
   await copyFile(path.join(generatedRoot, '.materialized.json'), path.join(evidenceRoot, 'materialized-input.json'))
+  materializationPassed = true
+  structuralPreflightPassed = true
 } else {
   const preflight = execute(process.execPath, ['tests/toolchains/ios/preflight.mjs'])
   process.stdout.write(preflight.stdout ?? '')
@@ -184,6 +190,15 @@ if (productExport) {
 }
 
 const { spec, artifacts: contract } = await loadFixtureBundle(root, 'ios')
+async function finishExternalXcodeUnavailable(externalCapability) {
+  await finish('unavailable', {
+    phase: externalCapability.phase,
+    fixtureHash: spec.fixtureHash,
+    artifactContractHash: contract.fixtureHash,
+    externalCapability,
+    message: externalCapability.message,
+  }, 2)
+}
 const selectedDeveloperDir = process.env.DEVELOPER_DIR || execute('xcode-select', ['-p']).stdout?.trim()
 const environment = {
   selectedDeveloperDir: selectedDeveloperDir || null,
@@ -287,7 +302,24 @@ const showSettings = execute(
 )
 await writeFile(path.join(evidenceRoot, 'show-build-settings.json'), showSettings.stdout || '{}\n')
 if (showSettings.status !== 0) {
-  await writeFile(path.join(evidenceRoot, 'show-build-settings.log'), `${showSettings.stdout}${showSettings.stderr}`)
+  const message = `${showSettings.stdout ?? ''}${showSettings.stderr ?? ''}`.trim()
+  await writeFile(path.join(evidenceRoot, 'show-build-settings.log'), `${message}\n`)
+  const externalCapability = classifyExternalXcodeIncapability({
+    candidateId,
+    materializationPassed,
+    structuralPreflightPassed,
+    phase: 'show-build-settings',
+    destination: 'generic/platform=iOS',
+    xcodeVersion: actual.xcodeVersion,
+    xcodeBuild: actual.xcodeBuild,
+    sdkVersion: actual.iphoneosSdk,
+    exitCode: showSettings.status ?? 1,
+    message,
+    productFailure: false,
+  })
+  if (externalCapability) {
+    await finishExternalXcodeUnavailable(externalCapability)
+  }
   await finish('failed', { phase: 'show-build-settings', message: 'xcodebuild could not resolve the fixture project.' }, 1)
 }
 
@@ -341,7 +373,31 @@ for (const build of buildMatrix) {
   const assetCatalogWarning = /(?:warning:.*(?:actool|asset catalog|app icon|Assets\.xcassets)|(?:actool|asset catalog|app icon|Assets\.xcassets).*warning:)/i.test(
     log,
   )
-  if (result.status !== 0 || log.includes('com.apple.actool.errors') || assetCatalogWarning) {
+  const productFailure = log.includes('com.apple.actool.errors') || assetCatalogWarning
+  if (productFailure) {
+    await finish(
+      'failed',
+      { phase: `${build.id}-build`, exitCode: result.status, message: `The ${build.id} Xcode build failed.` },
+      result.status ?? 1,
+    )
+  }
+  if (result.status !== 0) {
+    const externalCapability = classifyExternalXcodeIncapability({
+      candidateId,
+      materializationPassed,
+      structuralPreflightPassed,
+      phase: `${build.id}-build`,
+      destination: build.destination,
+      xcodeVersion: actual.xcodeVersion,
+      xcodeBuild: actual.xcodeBuild,
+      sdkVersion: build.id === 'device' ? actual.iphoneosSdk : actual.iphonesimulatorSdk,
+      exitCode: result.status ?? 1,
+      message: log.trim(),
+      productFailure: false,
+    })
+    if (externalCapability) {
+      await finishExternalXcodeUnavailable(externalCapability)
+    }
     await finish(
       'failed',
       { phase: `${build.id}-build`, exitCode: result.status, message: `The ${build.id} Xcode build failed.` },

@@ -14,7 +14,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:release": "node --test tests/release/*.test.mjs tests/deployment/*.test.mjs tests/toolchains/android/runtime-evidence.test.mjs tests/toolchains/fixture-catalog-runtime.test.mjs tests/toolchains/release-candidate-binding.test.mjs",
+    "test:release": "node --test tests/release/*.test.mjs tests/deployment/*.test.mjs tests/toolchains/android/runtime-evidence.test.mjs tests/toolchains/fixture-catalog-runtime.test.mjs tests/toolchains/ios/xcode-external-capability.test.mjs tests/toolchains/release-candidate-binding.test.mjs",
     "test:watch": "vitest",
     "test:e2e": "npm run build && playwright test",
     "test:a11y": "npm run build && playwright test tests/e2e/accessibility.spec.ts",
