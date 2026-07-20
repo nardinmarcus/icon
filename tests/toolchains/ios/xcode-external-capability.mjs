@@ -20,10 +20,11 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function containsProductFailure(message) {
-  const unexpectedFailure = message.split('\n').some((line) => (
+function containsProductFailure(message, allowedFailureLineIndex = null) {
+  const unexpectedFailure = message.split('\n').some((line, index) => (
     /\b(?:failed|failure)\b/i.test(line)
     && !/^\s*\*\* BUILD FAILED \*\*\s*$/i.test(line)
+    && index !== allowedFailureLineIndex
   ))
   return (
     /^(?:SwiftCompile|CompileSwift|SwiftEmitModule|CompileC|CompileAssetCatalog|Ld|CodeSign)\b/im.test(message)
@@ -34,38 +35,59 @@ function containsProductFailure(message) {
 }
 
 function classificationFor(message, sdkVersion) {
-  if (containsProductFailure(message)) return null
-  const xcodeErrorLines = message.split('\n').filter((line) => /^xcodebuild: error:/i.test(line.trim()))
+  const lines = message.split('\n')
+  const xcodeErrorLines = lines.filter((line) => /^xcodebuild: error:/i.test(line.trim()))
   const sdkPattern = escapeRegex(sdkVersion)
-  const unexpectedError = message.split('\n').some((line) => (
+  const unexpectedError = lines.some((line) => (
     /(?:^|\s)(?:fatal )?error:/i.test(line)
     && !/^xcodebuild: error:/i.test(line.trim())
     && !new RegExp(`error:\\s*iOS\\s+${sdkPattern}\\s+is\\s+(?:not installed|unavailable)\\b`, 'i').test(line)
   ))
   if (xcodeErrorLines.length !== 1 || unexpectedError) return null
 
+  let matched = null
+  let allowedFailureLineIndex = null
   if (/^xcodebuild: error: Xcode first launch is incomplete; run (?:sudo )?xcodebuild -runFirstLaunch\.?$/im.test(message)) {
-    return { classification: 'xcode-first-launch-incomplete', coreSimulator: null }
+    matched = { classification: 'xcode-first-launch-incomplete', coreSimulator: null }
   }
 
-  const coreSimulatorMatch = message.match(
+  const coreSimulatorMatch = matched ? null : message.match(
     /^xcodebuild: error: CoreSimulator (\d+(?:\.\d+)+) is (?:too old; Xcode requires CoreSimulator|older than required CoreSimulator) (\d+(?:\.\d+)+)\.?$/im,
   )
   if (coreSimulatorMatch && compareVersions(coreSimulatorMatch[1], coreSimulatorMatch[2]) < 0) {
-    return {
+    matched = {
       classification: 'coresimulator-version-too-old',
       coreSimulator: { installed: coreSimulatorMatch[1], required: coreSimulatorMatch[2] },
     }
   }
 
-  if (
+  const destinationUnavailable = (
     /^xcodebuild: error: Unable to find a destination matching the provided destination specifier:\s*$/im.test(message)
     && /^\s*Ineligible destinations(?: for [^\n]+)?:?.*$/im.test(message)
     && new RegExp(`\\biOS\\s+${sdkPattern}\\s+is\\s+(?:not installed|unavailable)\\b`, 'i').test(message)
-  ) {
-    return { classification: 'required-destination-unavailable', coreSimulator: null }
+  )
+  if (!matched && destinationUnavailable) {
+    const failureReasonMatches = lines.flatMap((line, index) => {
+      const match = /^\s*Failure Reason:\s*CoreSimulator (\d+(?:\.\d+)+) is (?:too old; Xcode requires CoreSimulator|older than required CoreSimulator) (\d+(?:\.\d+)+)\.?\s*$/i.exec(line)
+      return match ? [{ index, installed: match[1], required: match[2] }] : []
+    })
+    if (
+      failureReasonMatches.length === 1
+      && compareVersions(failureReasonMatches[0].installed, failureReasonMatches[0].required) < 0
+    ) {
+      const failureReason = failureReasonMatches[0]
+      matched = {
+        classification: 'coresimulator-version-too-old',
+        coreSimulator: { installed: failureReason.installed, required: failureReason.required },
+      }
+      allowedFailureLineIndex = failureReason.index
+    } else {
+      matched = { classification: 'required-destination-unavailable', coreSimulator: null }
+    }
   }
-  return null
+
+  if (!matched || containsProductFailure(message, allowedFailureLineIndex)) return null
+  return matched
 }
 
 export function classifyExternalXcodeIncapability({
@@ -117,5 +139,22 @@ export function classifyExternalXcodeIncapability({
     destination,
     exitCode,
     message,
+  })
+}
+
+export function classifyExternalXcodeRunnerOutcome({ fixtureHash, artifactContractHash, ...input }) {
+  if (!candidatePattern.test(fixtureHash ?? '') || !candidatePattern.test(artifactContractHash ?? '')) return null
+  const externalCapability = classifyExternalXcodeIncapability(input)
+  if (!externalCapability) return null
+  return Object.freeze({
+    status: 'unavailable',
+    exitCode: 2,
+    details: Object.freeze({
+      phase: externalCapability.phase,
+      fixtureHash,
+      artifactContractHash,
+      externalCapability,
+      message: externalCapability.message,
+    }),
   })
 }

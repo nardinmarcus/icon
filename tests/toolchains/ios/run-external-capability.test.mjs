@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { xcodeDvtExternalCapabilityMessage } from './xcode-dvt-external-capability.fixture.mjs'
+import { classifyExternalXcodeRunnerOutcome } from './xcode-external-capability.mjs'
+
+const candidateId = `sha256-${'a'.repeat(64)}`
+const fixtureHash = `sha256-${'b'.repeat(64)}`
+const artifactContractHash = `sha256-${'c'.repeat(64)}`
+
+function classify(message, overrides = {}) {
+  return classifyExternalXcodeRunnerOutcome({
+    candidateId,
+    materializationPassed: true,
+    structuralPreflightPassed: true,
+    phase: 'show-build-settings',
+    destination: 'generic/platform=iOS',
+    xcodeVersion: '26.6',
+    xcodeBuild: '17F113',
+    sdkVersion: '26.5',
+    exitCode: 70,
+    message,
+    productFailure: false,
+    fixtureHash,
+    artifactContractHash,
+    ...overrides,
+  })
+}
+
+test('runner creates an unavailable outcome from the exact sanitized DVT envelope', () => {
+  const outcome = classify(xcodeDvtExternalCapabilityMessage)
+
+  assert.equal(outcome.status, 'unavailable')
+  assert.equal(outcome.exitCode, 2)
+  assert.equal(outcome.details.phase, 'show-build-settings')
+  assert.equal(outcome.details.fixtureHash, fixtureHash)
+  assert.equal(outcome.details.artifactContractHash, artifactContractHash)
+  assert.equal(outcome.details.message, xcodeDvtExternalCapabilityMessage)
+  assert.equal(outcome.details.externalCapability.message, xcodeDvtExternalCapabilityMessage)
+  assert.deepEqual(outcome.details.externalCapability.versions, {
+    xcode: '26.6',
+    xcodeBuild: '17F113',
+    sdk: '26.5',
+    coreSimulatorInstalled: '1051.50.0',
+    coreSimulatorRequired: '1051.55.0',
+  })
+})
+
+test('runner keeps mixed DVT and product failures outside unavailable', () => {
+  assert.equal(classify([
+    xcodeDvtExternalCapabilityMessage,
+    'SwiftCompile failed for destination generic/platform=iOS.',
+  ].join('\n')), null)
+})

@@ -10,7 +10,7 @@ import {
 } from '../release-candidate-binding.mjs'
 import { resetToolchainOutput } from '../safe-output-root.mjs'
 import { inspectAppIconRenditions } from './verify-assetutil-appicon.mjs'
-import { classifyExternalXcodeIncapability } from './xcode-external-capability.mjs'
+import { classifyExternalXcodeRunnerOutcome } from './xcode-external-capability.mjs'
 
 const root = process.cwd()
 const evidenceRoot = path.join(root, '.tmp/toolchains/ios')
@@ -190,14 +190,8 @@ if (productExport) {
 }
 
 const { spec, artifacts: contract } = await loadFixtureBundle(root, 'ios')
-async function finishExternalXcodeUnavailable(externalCapability) {
-  await finish('unavailable', {
-    phase: externalCapability.phase,
-    fixtureHash: spec.fixtureHash,
-    artifactContractHash: contract.fixtureHash,
-    externalCapability,
-    message: externalCapability.message,
-  }, 2)
+async function finishExternalXcodeUnavailable(outcome) {
+  await finish(outcome.status, outcome.details, outcome.exitCode)
 }
 const selectedDeveloperDir = process.env.DEVELOPER_DIR || execute('xcode-select', ['-p']).stdout?.trim()
 const environment = {
@@ -304,7 +298,7 @@ await writeFile(path.join(evidenceRoot, 'show-build-settings.json'), showSetting
 if (showSettings.status !== 0) {
   const message = `${showSettings.stdout ?? ''}${showSettings.stderr ?? ''}`.trim()
   await writeFile(path.join(evidenceRoot, 'show-build-settings.log'), `${message}\n`)
-  const externalCapability = classifyExternalXcodeIncapability({
+  const externalOutcome = classifyExternalXcodeRunnerOutcome({
     candidateId,
     materializationPassed,
     structuralPreflightPassed,
@@ -316,9 +310,11 @@ if (showSettings.status !== 0) {
     exitCode: showSettings.status ?? 1,
     message,
     productFailure: false,
+    fixtureHash: spec.fixtureHash,
+    artifactContractHash: contract.fixtureHash,
   })
-  if (externalCapability) {
-    await finishExternalXcodeUnavailable(externalCapability)
+  if (externalOutcome) {
+    await finishExternalXcodeUnavailable(externalOutcome)
   }
   await finish('failed', { phase: 'show-build-settings', message: 'xcodebuild could not resolve the fixture project.' }, 1)
 }
@@ -382,7 +378,7 @@ for (const build of buildMatrix) {
     )
   }
   if (result.status !== 0) {
-    const externalCapability = classifyExternalXcodeIncapability({
+    const externalOutcome = classifyExternalXcodeRunnerOutcome({
       candidateId,
       materializationPassed,
       structuralPreflightPassed,
@@ -394,9 +390,11 @@ for (const build of buildMatrix) {
       exitCode: result.status ?? 1,
       message: log.trim(),
       productFailure: false,
+      fixtureHash: spec.fixtureHash,
+      artifactContractHash: contract.fixtureHash,
     })
-    if (externalCapability) {
-      await finishExternalXcodeUnavailable(externalCapability)
+    if (externalOutcome) {
+      await finishExternalXcodeUnavailable(externalOutcome)
     }
     await finish(
       'failed',

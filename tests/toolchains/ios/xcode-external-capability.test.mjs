@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { xcodeDvtExternalCapabilityMessage } from './xcode-dvt-external-capability.fixture.mjs'
 import { classifyExternalXcodeIncapability } from './xcode-external-capability.mjs'
 
 const candidateId = `sha256-${'a'.repeat(64)}`
@@ -76,6 +77,81 @@ test('requires candidate-bound materialization and structural preflight before c
   assert.equal(classify(message, { candidateId: null }), null)
   assert.equal(classify(message, { materializationPassed: false }), null)
   assert.equal(classify(message, { structuralPreflightPassed: false }), null)
+})
+
+test('classifies the sanitized Xcode DVT failure envelope without changing its raw message', () => {
+  assert.deepEqual(classify(xcodeDvtExternalCapabilityMessage), {
+    classification: 'coresimulator-version-too-old',
+    phase: 'show-build-settings',
+    tool: 'xcodebuild',
+    versions: {
+      xcode: '26.6',
+      xcodeBuild: '17F113',
+      sdk: '26.5',
+      coreSimulatorInstalled: '1051.50.0',
+      coreSimulatorRequired: '1051.55.0',
+    },
+    destination: 'generic/platform=iOS',
+    exitCode: 70,
+    message: xcodeDvtExternalCapabilityMessage,
+  })
+})
+
+test('rejects incomplete or mismatched DVT failure envelopes', async (context) => {
+  const cases = [
+    {
+      name: 'Failure Reason alone',
+      message: 'Failure Reason: CoreSimulator 1051.50.0 is older than required CoreSimulator 1051.55.0.',
+    },
+    {
+      name: 'wrong installed version relationship',
+      message: xcodeDvtExternalCapabilityMessage.replaceAll('1051.50.0', '1051.55.0'),
+    },
+    {
+      name: 'wrong required SDK',
+      message: xcodeDvtExternalCapabilityMessage.replace('iOS 26.5 is not installed', 'iOS 26.4 is not installed'),
+    },
+    {
+      name: 'wrong destination',
+      message: xcodeDvtExternalCapabilityMessage,
+      overrides: { destination: 'generic/platform=iOS Simulator' },
+    },
+    {
+      name: 'zero exit',
+      message: xcodeDvtExternalCapabilityMessage,
+      overrides: { exitCode: 0 },
+    },
+    {
+      name: 'materialization prerequisite missing',
+      message: xcodeDvtExternalCapabilityMessage,
+      overrides: { materializationPassed: false },
+    },
+    {
+      name: 'structural prerequisite missing',
+      message: xcodeDvtExternalCapabilityMessage,
+      overrides: { structuralPreflightPassed: false },
+    },
+  ]
+
+  for (const fixture of cases) {
+    await context.test(fixture.name, () => {
+      assert.equal(classify(fixture.message, fixture.overrides), null)
+    })
+  }
+})
+
+test('rejects DVT envelopes mixed with genuine product failures', async (context) => {
+  for (const failure of [
+    'SwiftCompile failed for destination generic/platform=iOS.',
+    'CompileC /tmp/IconToolchain.o /tmp/IconToolchain.m normal arm64\nclang: error: compilation failed',
+    'Ld /tmp/IconToolchain.app/IconToolchain normal\nclang: error: linker command failed with exit code 1',
+    'CompileAssetCatalog failed for destination generic/platform=iOS.',
+    'com.apple.actool.errors: AppIcon compilation failed.',
+  ]) {
+    await context.test(failure.split('\n').at(-1), () => {
+      assert.equal(classify(`${xcodeDvtExternalCapabilityMessage}\n${failure}`), null)
+    })
+  }
 })
 
 test('keeps unknown and genuine build or asset failures outside unavailable', () => {

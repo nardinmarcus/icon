@@ -1186,3 +1186,35 @@
 - `/code-review` 以 `dd411d9c29abec44b2e3d262f91fdccb5c8440e9` 为 fixed point 审查 pre-commit working-tree diff。Standards 首轮唯一 hard finding 是 correction lesson 未覆盖第三种 transport；补充 `tasks/lessons.md` 后复审为 0 hard / 0 judgement-call findings。
 - Spec 轴为 0 findings：canonical Cloudflare candidate、现有 CLI/env transport、current-manifest closure、prose/noncanonical/ambiguous/history 隔离、临时 fixture 与禁止范围全部闭合。
 - 最终 diff 只包含同步逻辑、自动证据回归、#16 任务账本与 review 要求的单条 correction lesson；PLAN、产品 UI、candidate manifests、durable evidence、历史 records 与 deployment 均未修改。
+
+## GitHub Issue #15：识别真实 Xcode DVT failure envelope
+
+- [x] 以 sanitized real-envelope fixture 留存 classifier、runner outcome 与 recorder 的 targeted red
+- [x] 仅在完整且精确的 DVT external-incapability envelope 内豁免对应 `Failure Reason:` metadata
+- [x] 保持 Swift/Clang/link/actool/asset/product failure、mixed failure 与 unknown/malformed envelope 为 failed
+- [x] 保留 raw message、phase、tool、versions、destination、nonzero exit，并维持 recorder tamper revalidation
+- [x] 覆盖 wrong version/destination/exit/prerequisite 与 Failure Reason alone 的 regressions
+- [x] 运行相关 iOS/release tests、lint、typecheck、`npm test`、`npm run test:release` 与 build
+- [x] 以最终 fixed point 完成 Standards / Spec 双轴审查，0 findings 后提交
+
+### Issue #15 验证计划
+
+1. TDD red → verify：完整的 sanitized Xcode 26.6 DVT envelope 在 candidate、materialization、structural 均通过时仍因 `Failure Reason:` 被旧 broad product-failure scan 拒绝；runner outcome 与 recorder promotion 同步失败。
+2. 精确 envelope → verify：只有同时包含受支持的 destination-unavailable 诊断、CoreSimulator installed/required 版本关系及精确 DVT `Failure Reason:` metadata 时才产生 eligible unavailable。
+3. Fail-closed 产品边界 → verify：孤立/畸形 metadata、wrong version/destination/exit/prerequisite，以及混入 SwiftCompile、Clang、link、actool、asset 或其他 product failure 的日志仍返回 failed/null。
+4. Runner/recorder 绑定 → verify：runner 保存 exact raw message、phase/tool/version/destination/nonzero exit；recorder 重跑分类并拒绝 message、command、version、destination、phase 或 exit tamper。
+5. 禁止范围 → verify：不运行/创建 candidate，不生成/修改 durable evidence，不部署、不初始化/安装 Xcode，不修改 PLAN、产品 UI 或 #16 candidate synchronization。
+
+### Issue #15 Progress Review
+
+- 原独立实现 Session 在完成补丁与定向验证后发生 executor system error；Commander 将其 8 文件精确保存为单一 WIP commit，再 rebase 到最新 `origin/main` / `22f3f0187717ceb4f336b7946128eeb59081cf40`。唯一冲突是 append-only `tasks/todo.md`，完整保留 #16 记录后追加本 Issue。
+- 分类器先确认完整 destination-unavailable envelope，再只对白名单中的唯一 CoreSimulator `Failure Reason:` 行按行号豁免 broad product-failure scan；孤立 metadata、版本关系错误、SDK/destination/exit/prerequisite 不符、未知错误及混入 Swift/Clang/link/actool/asset failure 均保持 fail-closed。
+- runner 的纯结果封装复用同一个严格分类器，保留 exact raw message、phase、fixture hashes、tool/version/destination/nonzero exit；native recorder 继续重跑分类并交叉验证 command、probe、candidate 和持久化字段。
+- Commander 独立复核后，targeted classifier/runner/recorder 为 50/50；lint、typecheck、44 files / 428 Vitest、完整 `npm run test:release` 73 个顶层 / 106 tests，以及 production build/public-release verifier 全部通过。
+- 本 Issue 未运行 Xcode、candidate create、native/browser/deployment recorder 或部署；candidate manifest SHA-256 仍为 `8e7dc6dc6a29855bb4e93b144633878ec05e3c29117b819e8f021b14a6f9a6d6`，MVP evidence manifest SHA-256 仍为 `d97131ebcbcaf43e0a0088598718297011099c32e9cfcc2014028beed7bc3630`。
+
+### Issue #15 Final Review
+
+- Standards 轴以最新 `origin/main` 为 fixed point：0 hard violations、0 judgement-call smells；实现只增加精确 envelope 解析、runner seam、recorder regressions 与必要账本，没有重复状态路径或宽泛关键词降级。
+- Spec 轴为 0 findings：missing/partial 0、scope creep 0、incorrect implementation 0；真实 DVT envelope、全部前置绑定、raw diagnostic/command tamper、mixed product failure 与禁止范围均闭合。
+- 最终 diff 只包含 #15 的分类器/runner、三个测试文件、fixture、测试入口与任务/lesson 账本；PLAN、产品 UI/源码、fixtures、candidate manifests、durable evidence、deployment 与 #16 同步逻辑均未修改。

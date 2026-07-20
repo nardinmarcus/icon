@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { xcodeDvtExternalCapabilityMessage } from '../toolchains/ios/xcode-dvt-external-capability.fixture.mjs'
 import { recordNativeReleaseEvidence } from '../../scripts/record-native-release-evidence.mjs'
 import { writeReleaseCandidate } from '../../scripts/release-candidate.mjs'
 import {
@@ -127,7 +128,7 @@ const iosAppearancePaths = Object.freeze({
 })
 
 function iosExternalCapability(overrides = {}) {
-  const message = 'xcodebuild: error: CoreSimulator 1051.50.0 is older than required CoreSimulator 1051.55.0.'
+  const message = xcodeDvtExternalCapabilityMessage
   return {
     classification: 'coresimulator-version-too-old',
     phase: 'show-build-settings',
@@ -431,6 +432,30 @@ test('generic failed and malformed iOS unavailable outcomes are rejected before 
     { name: 'generic failed', mutate({ run }) { run.status = 'failed'; delete run.externalCapability } },
     { name: 'missing external classification', mutate({ run }) { delete run.externalCapability } },
     { name: 'mutated external message', mutate({ run }) { run.externalCapability.message = 'Unverified Xcode failure.' } },
+    {
+      name: 'mixed Swift product failure',
+      mutate({ run }) {
+        const message = `${run.message}\nSwiftCompile failed for destination generic/platform=iOS.`
+        run.message = message
+        run.externalCapability.message = message
+      },
+    },
+    {
+      name: 'invalid CoreSimulator version relationship',
+      mutate({ run }) {
+        const message = run.message.replaceAll('1051.50.0', '1051.55.0')
+        run.message = message
+        run.externalCapability.message = message
+        run.externalCapability.versions.coreSimulatorInstalled = '1051.55.0'
+      },
+    },
+    {
+      name: 'zero external exit code',
+      mutate({ run, commands }) {
+        run.externalCapability.exitCode = 0
+        commands[0].exitCode = 0
+      },
+    },
     {
       name: 'mismatched Xcode probe version',
       mutate({ environment }) { environment.probes.xcodebuild.stdout = 'Xcode 26.5\nBuild version 17F113' },
