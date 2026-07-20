@@ -1,0 +1,27 @@
+[
+  {
+    "command": "/Users/dapeng/.hermes/node/bin/node",
+    "args": [
+      "tests/toolchains/materialize-product-export.mjs",
+      "ios",
+      "/Users/dapeng/.codex/worktrees/a46d/icon/.tmp/toolchains/generated/path-only.zip",
+      "/Users/dapeng/.codex/worktrees/a46d/icon/.tmp/toolchains/ios/generated-input",
+      "mvp"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/.hermes/node/bin/node",
+    "args": [
+      "tests/toolchains/ios/preflight.mjs",
+      "/Users/dapeng/.codex/worktrees/a46d/icon/.tmp/toolchains/ios/generated-input",
+      "mvp",
+      ""
+    ]
+  },
+  {
+    "command": "xcode-select",
+    "args": [
+      "-p"
+    ]
+  }
+]

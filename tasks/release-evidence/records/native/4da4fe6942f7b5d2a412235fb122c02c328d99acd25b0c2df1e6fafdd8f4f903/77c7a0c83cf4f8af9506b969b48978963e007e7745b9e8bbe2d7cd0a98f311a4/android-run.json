@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903",
+  "input": {
+    "kind": "product-export",
+    "profile": "mvp",
+    "zip": ".tmp/toolchains/generated/path-only.zip",
+    "zipSha256": "7a32fcc9998ee40338099ac090c47987e82898557b16eab2427dbacd441bc444"
+  },
+  "status": "passed",
+  "checkedAt": "2026-07-20T18:20:52.611Z",
+  "phase": "launcher",
+  "build": {
+    "status": "passed",
+    "agp": "9.3.0",
+    "gradle": "9.5.0",
+    "jdk": "17",
+    "compileSdk": "37.0",
+    "buildTools": "36.0.0",
+    "apkSha256": "9b8bf83e12d6c6094fbfed8e81fea9935c5d6347632e5e18b6f3694127aeec46"
+  },
+  "runtime": {
+    "status": "passed",
+    "phase": "launcher",
+    "checkedAt": "2026-07-20T18:20:52.479Z",
+    "message": "Android API 37.0 framework raster, exact RGBA comparison, install, and MAIN/LAUNCHER Activity resource presentation passed.",
+    "serial": "emulator-5554",
+    "sdkFull": "37.0",
+    "avdName": "icon-api37",
+    "candidateZipSha256": "7a32fcc9998ee40338099ac090c47987e82898557b16eab2427dbacd441bc444",
+    "rasterComparison": {
+      "status": "exact-match",
+      "renderAuthority": "Android framework Drawable.draw(Canvas) / Skia",
+      "referenceAuthority": "renderPlanPixels",
+      "tolerance": {
+        "maxChannelDelta": 0,
+        "differingPixels": 0
+      },
+      "layers": {
+        "background": {
+          "width": 108,
+          "height": 108,
+          "expectedSha256": "b900929aa488e1df82c2a9afc37cedb02237fbab3fa25403544e9d9244ec5ad1",
+          "actualSha256": "b900929aa488e1df82c2a9afc37cedb02237fbab3fa25403544e9d9244ec5ad1",
+          "maxChannelDelta": 0,
+          "differingPixels": 0,
+          "exact": true,
+          "resourceType": "drawable",
+          "drawableClass": "android.graphics.drawable.VectorDrawable",
+          "pngSha256": "88a5a02461d4b18bfce8a105083c04529fcaee3db5a682f09857186bb4babdf9"
+        },
+        "foreground": {
+          "width": 108,
+          "height": 108,
+          "expectedSha256": "d6904c163ffb46e79cea28b4c525c368cb650ab6a6300cae744796f7f5654549",
+          "actualSha256": "d6904c163ffb46e79cea28b4c525c368cb650ab6a6300cae744796f7f5654549",
+          "maxChannelDelta": 0,
+          "differingPixels": 0,
+          "exact": true,
+          "resourceType": "drawable",
+          "drawableClass": "android.graphics.drawable.VectorDrawable",
+          "pngSha256": "dd32679cf8a82e32e1343edff86ce70f88e23f8062ea534ac44ec970547650a8"
+        },
+        "monochrome": {
+          "width": 108,
+          "height": 108,
+          "expectedSha256": "ae7461d7857c194e89d933d00e99bcf072cafcba6fa9b7e79803d6a118469326",
+          "actualSha256": "ae7461d7857c194e89d933d00e99bcf072cafcba6fa9b7e79803d6a118469326",
+          "maxChannelDelta": 0,
+          "differingPixels": 0,
+          "exact": true,
+          "resourceType": "drawable",
+          "drawableClass": "android.graphics.drawable.VectorDrawable",
+          "pngSha256": "8b7296c8152279703e1271bb41c67844271e848ca7ddd9f19e694458e0a4c700"
+        }
+      }
+    },
+    "launcher": {
+      "package": "dev.icon.toolchain",
+      "activity": "dev.icon.toolchain/.MainActivity",
+      "marker": "ICON_ANDROID_LAUNCHER_READY",
+      "resources": {
+        "status": "presented",
+        "normalMarker": "ICON_ANDROID_NORMAL_READY",
+        "normalClass": "android.graphics.drawable.AdaptiveIconDrawable",
+        "roundMarker": "ICON_ANDROID_ROUND_READY",
+        "roundClass": "android.graphics.drawable.AdaptiveIconDrawable",
+        "monochromeMarker": "ICON_ANDROID_MONOCHROME_READY",
+        "monochromeClass": "android.graphics.drawable.VectorDrawable",
+        "monochromeTint": "#FF6750A4"
+      },
+      "verified": true
+    }
+  },
+  "note": "Passed requires Gradle/AAPT2, API 37.0 Android framework layer rasterization, exact candidate-bound RGBA comparison, APK install, and framework-rendered normal/round/themed resources in a visible MAIN/LAUNCHER Activity; it does not claim an OEM launcher-grid mask.",
+  "message": "Android authoritative toolchain, framework raster, and Launcher verification passed."
+}

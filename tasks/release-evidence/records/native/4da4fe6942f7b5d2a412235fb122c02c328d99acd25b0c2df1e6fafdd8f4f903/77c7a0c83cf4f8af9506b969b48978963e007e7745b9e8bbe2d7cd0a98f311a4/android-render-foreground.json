@@ -1,0 +1,9 @@
+{
+  "status": "rendered",
+  "layer": "foreground",
+  "resourceType": "drawable",
+  "drawableClass": "android.graphics.drawable.VectorDrawable",
+  "width": 108,
+  "height": 108,
+  "rgbaByteLength": 46656
+}

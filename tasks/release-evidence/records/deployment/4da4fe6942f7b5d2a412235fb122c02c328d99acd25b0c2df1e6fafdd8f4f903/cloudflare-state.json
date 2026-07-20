@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-07-20T18:56:27.427Z",
+  "accountId": "4f16b53a560765de8773b667ead62bd8",
+  "project": {
+    "name": "icon",
+    "subdomain": "icon-ai0.pages.dev",
+    "productionBranch": "main",
+    "deploymentMode": "direct-upload",
+    "domains": [
+      "icon-ai0.pages.dev",
+      "icon.namooca.com"
+    ]
+  },
+  "canonicalDeployment": {
+    "id": "3c961091-e1cf-436d-ad27-bf874eb014cd",
+    "url": "https://3c961091.icon-ai0.pages.dev",
+    "environment": "production",
+    "status": "success"
+  },
+  "deploymentInvocation": {
+    "commitMessage": "Release candidate sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903",
+    "uploadedFiles": 29
+  },
+  "customDomain": {
+    "name": "icon.namooca.com",
+    "listedByPagesProject": true,
+    "publicHttpsReadback": "passed"
+  },
+  "provenance": "Live Wrangler project and production deployment queries plus candidate-bound public HTTPS readback.",
+  "boundary": "The existing custom-domain and DNS binding was retained; this deployment did not recreate or mutate DNS."
+}

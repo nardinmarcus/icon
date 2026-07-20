@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
+  "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903",
   "planSection": "PLAN.md#17.1",
-  "generatedAt": "2026-07-20T16:33:48.836Z",
+  "generatedAt": "2026-07-20T18:08:23.861Z",
   "overallStatus": "incomplete",
   "requirements": [
     {
@@ -22,10 +22,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/native/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/911a048745599ff67ad26deeb762c345d7c6fbecfd56a5dd379d506c5acaa806/gate-native-projects-all-platforms.json",
+          "path": "tasks/release-evidence/records/native/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/77c7a0c83cf4f8af9506b969b48978963e007e7745b9e8bbe2d7cd0a98f311a4/gate-native-projects-all-platforms.json",
           "bytes": 2239,
-          "sha256": "sha256-604130b485d091169333ac9d0a3f43feeb517e51e23b1b9bea648df135e4f3fb",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-66031c368001b77e10f303195acb93ef8cb0efc2838c8229b72386d8cd7c75b0",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [
@@ -46,10 +46,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-atomic-download.json",
+          "path": "tasks/release-evidence/records/automated/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-atomic-download.json",
           "bytes": 1665,
-          "sha256": "sha256-15e811d002c184584b409dea48f8e4a6e8d2388c12447dc7ab3362c0c7926361",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-490cd4c9d2b95e7de4d73e256e5cfe69e928271a454ce38c91557e3eadcda299",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],
@@ -71,10 +71,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/native/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/911a048745599ff67ad26deeb762c345d7c6fbecfd56a5dd379d506c5acaa806/gate-android-artifact-contract.json",
+          "path": "tasks/release-evidence/records/native/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/77c7a0c83cf4f8af9506b969b48978963e007e7745b9e8bbe2d7cd0a98f311a4/gate-android-artifact-contract.json",
           "bytes": 19701,
-          "sha256": "sha256-cb2384ed4cac62bd1f89fc4ff06a305c0801cf2188c7ef4aea6bf2b2e8e93d2f",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-52e7be04fbfe2f1bf820bfd6d0b0c720a52b2c9b40d01801af20d6f556fcd1b1",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],
@@ -96,10 +96,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/native/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/911a048745599ff67ad26deeb762c345d7c6fbecfd56a5dd379d506c5acaa806/gate-ios-xcode.json",
+          "path": "tasks/release-evidence/records/native/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/77c7a0c83cf4f8af9506b969b48978963e007e7745b9e8bbe2d7cd0a98f311a4/gate-ios-xcode.json",
           "bytes": 3574,
-          "sha256": "sha256-4a2061f5f55a439fa49234176681d6662fc9f77627ec4ebea6bc9bf14a4cadf7",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-1e3d2b01c5db202ecac214724b469ba69d48caddd62b2e040b35fa87899fc492",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [
@@ -119,10 +119,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-web-minimal-pwa.json",
+          "path": "tasks/release-evidence/records/automated/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-web-minimal-pwa.json",
           "bytes": 1263,
-          "sha256": "sha256-7b6123568f787737b9587f164f8261f0a5c61f13f8bbad5717574a8c615f47d3",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-be900eebc595a84469beb70244dd0560d5f3d2c52c07719d4657796c6e550eec",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],
@@ -141,10 +141,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-icon-doctor.json",
+          "path": "tasks/release-evidence/records/automated/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-icon-doctor.json",
           "bytes": 1862,
-          "sha256": "sha256-ca36984468f9228a3f6ccf39ba02ab500ca29b05b4ce43a656eef51c26a567c0",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-f5801f0b7b6c4cb238d8be2629ea2ca4e9e1ed655c191f92b9e96fef1d457e67",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],
@@ -164,10 +164,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-project-roundtrip.json",
+          "path": "tasks/release-evidence/records/automated/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-project-roundtrip.json",
           "bytes": 1562,
-          "sha256": "sha256-a393adde72ac79345ec171678da62aaf4e0708f2acabedfa355ec5e3179cf336",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-4003571463911d40897ed471eedd3e06ef3868d7488e6fdaacb6504a7636e55a",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],
@@ -190,16 +190,16 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-shared-rendering.json",
+          "path": "tasks/release-evidence/records/automated/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-shared-rendering.json",
           "bytes": 1729,
-          "sha256": "sha256-b4ba5bfa29302116c91b04b6be45c55f81dad497be4eecb02a69f97880c24b75",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-14313a78770b545ddbed7b6e772b1d1d83585ea1922121d695ab9c0faa6b96e6",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         },
         {
-          "path": "tasks/release-evidence/records/native/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/911a048745599ff67ad26deeb762c345d7c6fbecfd56a5dd379d506c5acaa806/gate-shared-rendering-native.json",
+          "path": "tasks/release-evidence/records/native/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/77c7a0c83cf4f8af9506b969b48978963e007e7745b9e8bbe2d7cd0a98f311a4/gate-shared-rendering-native.json",
           "bytes": 1635,
-          "sha256": "sha256-463a19add17f20fb7647c7e0eed49af3d8948f1913b9cb5aa8d06af55038a241",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-23164066781137d00348dbeefcd6292c2ec9bbdc23abb578afa118b106e4afdc",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],
@@ -211,8 +211,11 @@
       "status": "unsupported",
       "commands": [
         "npm run test:e2e -- --workers=1 --retries=0",
-        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
-        "npm run release:evidence:browser"
+        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
+        "npm run release:evidence:browser",
+        "curl -sS -f -L https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=40&offset=0",
+        "curl -sS -f -L https://edgeupdates.microsoft.com/api/products?view=enterprise",
+        "curl -sS -f -L https://product-details.mozilla.org/1.0/firefox_versions.json"
       ],
       "requiredEnvironment": [
         "Real Safari on supported macOS",
@@ -221,29 +224,29 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/127a67dd4df86d30e5df52c00b1aafd323e16f0afab85b0aba4572421e1e2310/gate-offline-browser-matrix-partial.json",
-          "bytes": 8480,
-          "sha256": "sha256-e335c6b4ad3de7b7f0be31659b65bfebe33a5cfc1a89e9ab7a21c689d89a9d38",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "path": "tasks/release-evidence/records/browser/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/bf2c477b78fc7078afb4603074ac02d31e76adfe5bb848d161c37c146df58d72/gate-offline-browser-matrix-partial.json",
+          "bytes": 8498,
+          "sha256": "sha256-a3b3263b542247d9485fc21d7b30a4d0efd1ae9f3ac076325a595c2f8d641658",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         },
         {
-          "path": "tasks/release-evidence/records/browser/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/release-catalog-541846e967d6e29dea92a9b83b2e353585b47b60e114c41ac4f788eaf086c034/gate-offline-browser-release-freshness.json",
+          "path": "tasks/release-evidence/records/browser/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/release-catalog-106a0db88bb6fe40562e71db06070ef6ed57fb5eafeafd884bff76e6c6f9f553/gate-offline-browser-release-freshness.json",
           "bytes": 3423,
-          "sha256": "sha256-9a5dec73c35b20597600988d1c83e9669bc060db2a32a8e5abf9740c89a270e4",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-a6a82e7f4b3dc6591340cd33602fef7bd383dbb0786568769f1c3e0303a0f038",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [
-        "Real iOS Safari authority still requires a supported physical iPhone or iPad."
+        "The complete current release matrix still requires real iOS Safari authority on a supported physical device."
       ],
-      "note": "Seven current-candidate desktop rows and the current official desktop release catalog passed; physical iOS Safari remains unsupported in this environment."
+      "note": "Candidate-bound desktop rows and official release freshness passed for Chrome 151/150, Edge 150/149, Firefox 152/151, and Safari 26.5.2; physical iOS Safari remains open."
     },
     {
       "id": "task-performance-accessibility",
       "planText": "桌面 3 分钟任务、性能、移动功能和 WCAG 2.2 AA 有证据。",
       "status": "blocked",
       "commands": [
-        "ICON_RELEASE_CANDIDATE_ID=sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54 npm run test:performance -- --workers=1 --retries=0",
+        "ICON_RELEASE_CANDIDATE_ID=sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903 npm run test:performance -- --workers=1 --retries=0",
         "npm run test:a11y -- --workers=1 --retries=0"
       ],
       "requiredEnvironment": [
@@ -252,18 +255,11 @@
         "Human VoiceOver, NVDA, and JAWS sessions",
         "Real mobile and 200% zoom, reduced-motion, and forced-colors checks"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/manual/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-task-performance-accessibility-local.json",
-          "bytes": 2660,
-          "sha256": "sha256-73c6088a63117eb23db4c77dfee67f7107d256f38ed58d2e13c1041e51d16349",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
-        }
-      ],
+      "evidence": [],
       "blockers": [
         "The required five-to-ten first-time-user observation, human VoiceOver, NVDA, and JAWS sessions, target-year mainstream-laptop run, real-mobile session, 200 percent zoom, reduced-motion, and forced-colors checks have not been completed."
       ],
-      "note": "Current-candidate automated performance and accessibility evidence passed; the listed human and target-hardware requirements remain blocked."
+      "note": "Previous-candidate partial evidence was cleared; the listed current environment blockers still apply."
     },
     {
       "id": "local-only-privacy",
@@ -279,10 +275,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-local-only-privacy.json",
+          "path": "tasks/release-evidence/records/automated/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-local-only-privacy.json",
           "bytes": 2210,
-          "sha256": "sha256-d3abf2357c4ec131a4002407bafd8809fff4c3cd66e071d3b11cc99e7863c587",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-9bcc279877fff80f24c32dc51e724a1117ea06b3f0db4bfa66e3ce31daa05f8e",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],
@@ -302,10 +298,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-hostile-input-safety.json",
+          "path": "tasks/release-evidence/records/automated/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-hostile-input-safety.json",
           "bytes": 1599,
-          "sha256": "sha256-1b07a11cec8ddc48b3d4fd78941511b91123a98985f4e1c985e09f80d13ce17b",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-d7b8e914c1d47ba4cc5989e0400e5c0f1c58402224facdc96949ccd4aea1f307",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],
@@ -317,9 +313,9 @@
       "status": "passed",
       "commands": [
         "npm run build",
-        "wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message \"Release candidate sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54\"",
-        "npm run release:deployment:http -- --origin https://icon.namooca.com --candidate-id sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54",
-        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
+        "wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message \"Release candidate sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903\"",
+        "npm run release:deployment:http -- --origin https://icon.namooca.com --candidate-id sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903",
+        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
         "wrangler pages deployment list --project-name icon --environment production --json",
         "wrangler pages project list --json"
       ],
@@ -329,14 +325,14 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/deployment/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-public-information.json",
+          "path": "tasks/release-evidence/records/deployment/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-public-information.json",
           "bytes": 3179,
-          "sha256": "sha256-d7a54ee5a3cb7078b64fc0f410b365ecb267e461d5a1b42aa2bd304d46e90cf3",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-74ae6e13257dfe1b62fea2b11c8bdfccdc3eb093bd7259a8686e7aa2d79b712e",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],
-      "note": "Candidate-bound deployment and public HTTPS evidence passed at https://icon.namooca.com."
+      "note": "Candidate-bound Cloudflare Pages control-plane, public HTTPS, and installed-browser readbacks passed."
     },
     {
       "id": "asset-authorization",
@@ -351,10 +347,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54/gate-asset-authorization.json",
+          "path": "tasks/release-evidence/records/automated/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/gate-asset-authorization.json",
           "bytes": 2266,
-          "sha256": "sha256-f94f33a0ba7083b0df96ea0b300bcf9b8a1ce14a613b36690f92a2d75c43e18d",
-          "candidateId": "sha256-8de50013b586dc98797f86a9a75d6f47c2b2620a6d4f3256eee67a0cca0cfb54"
+          "sha256": "sha256-af6b8b9ec7f127535433d9c96758f473dc6e549815277cde2118f8c03ad9d78d",
+          "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903"
         }
       ],
       "blockers": [],

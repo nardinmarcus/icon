@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903",
+  "requirementId": "public-information",
+  "status": "passed",
+  "observedAt": "2026-07-20T18:23:05.586Z",
+  "method": "Live Cloudflare Pages control-plane query, public HTTPS byte readback, and installed Chrome online/offline export",
+  "environment": {
+    "os": "darwin 25.5.0",
+    "architecture": "arm64",
+    "node": "v22.22.3",
+    "browser": "Google Chrome 150.0.7871.128",
+    "hosting": "Cloudflare Pages",
+    "project": "icon",
+    "productionBranch": "main",
+    "origin": "https://icon.namooca.com",
+    "canonicalDeployment": "3c961091-e1cf-436d-ad27-bf874eb014cd",
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm run build",
+    "wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message \"Release candidate sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903\"",
+    "npm run release:deployment:http -- --origin https://icon.namooca.com --candidate-id sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903",
+    "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
+    "wrangler pages deployment list --project-name icon --environment production --json",
+    "wrangler pages project list --json"
+  ],
+  "assertions": [
+    "Cloudflare Pages reported deployment 3c961091-e1cf-436d-ad27-bf874eb014cd as the newest production deployment on branch main and listed icon.namooca.com on project icon.",
+    "The public HTTPS readback verified 11 root, public-information, update, Service Worker, fingerprinted JavaScript, and PathKit WASM resources with required security headers and exact dependency bytes.",
+    "All public information pages resolve at their canonical extensionless Cloudflare Pages paths without origin or path drift.",
+    "Installed Chrome 150.0.7871.128 was Service Worker controlled and produced a 29-entry, 28-artifact default Android, iOS, and Web ZIP both online and after a controlled offline reload.",
+    "Both deployment gates verified the frozen repository release candidate before and after their runtime observations."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/deployment/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/cloudflare-state.json",
+      "bytes": 1073,
+      "sha256": "sha256-1613428830520320bf2f03d61f630a697a8a602223ec2864e2bd3dcf09eff0bb"
+    },
+    {
+      "path": "tasks/release-evidence/records/deployment/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/deployment-http.json",
+      "bytes": 10093,
+      "sha256": "sha256-a5b5abbb6d367d224418d77e86c8313232f615896cce086331845e461bbbccc3"
+    },
+    {
+      "path": "tasks/release-evidence/records/deployment/4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903/deployment-browser-chrome.json",
+      "bytes": 901,
+      "sha256": "sha256-f1f6fb1815e3a419ad821fd7ffb0fcdc479d420ef222f6c650e7394e3a9eeece"
+    }
+  ]
+}

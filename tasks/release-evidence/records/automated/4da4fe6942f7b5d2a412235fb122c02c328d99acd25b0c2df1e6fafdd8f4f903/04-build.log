@@ -1,0 +1,77 @@
+$ npm run build
+startedAt=2026-07-20T18:10:24.043Z
+
+> icon@0.1.0 build
+> npm run prepare:public-release && tsc -b && vite build && npm run verify:public-release
+
+
+> icon@0.1.0 prepare:public-release
+> node scripts/generate-public-notices.mjs
+
+vite v8.1.5 building client environment for production...
+[2Ktransforming...[plugin rolldown:vite-resolve] Module "path" has been externalized for browser compatibility, imported by "/Users/dapeng/.codex/worktrees/a46d/icon/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "/Users/dapeng/.codex/worktrees/a46d/icon/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 206 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                             0.23 kB
+dist/index.html                                       0.75 kB │ gzip:   0.40 kB
+dist/assets/unifrakturcook-bold-DCcVtruz.ttf         42.68 kB
+dist/assets/righteous-regular-Bb80xR-s.ttf           43.10 kB
+dist/assets/abeezee-regular-DPa0IToU.ttf             46.01 kB
+dist/assets/dm-serif-display-regular-CVKzmwbz.ttf    76.58 kB
+dist/assets/space-mono-regular-DFDYVJRE.ttf          99.35 kB
+dist/assets/crimson-text-regular-BCzjjqmc.ttf       107.20 kB
+dist/assets/saira-stencil-one-regular-CU77QEwx.ttf  109.94 kB
+dist/assets/press-start-2p-regular-2BZhbCiP.ttf     118.20 kB
+dist/assets/bungee-regular-BbhcPAtb.ttf             118.99 kB
+dist/assets/rubik-mono-one-regular-B_hV5WxP.ttf     141.08 kB
+dist/assets/anton-regular-DDTWnLuj.ttf              170.81 kB
+dist/assets/pathkit-TvCMI01v.wasm                   324.29 kB │ gzip: 138.03 kB
+dist/assets/pacifico-regular-CxeUuf1v.ttf           329.38 kB
+dist/assets/index-B9DQBwfh.css                       39.47 kB │ gzip:   6.58 kB
+dist/assets/pathkit-YgGYQQVe.js                       0.05 kB │ gzip:   0.07 kB
+dist/assets/workbox-window.prod.es5-Bd17z0YL.js       5.65 kB │ gzip:   2.20 kB
+dist/assets/pathkit-C91volVs.js                      32.56 kB │ gzip:  11.33 kB
+dist/assets/index-BOYEN6Ol.js                       891.39 kB │ gzip: 244.25 kB
+
+✓ built in 790ms
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+PWA v1.3.0
+mode      generateSW
+precache  14 entries (1370.44 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-271d3e69.js
+
+> icon@0.1.0 verify:public-release
+> node scripts/verify-public-release.mjs
+
+{
+  "status": "passed",
+  "pages": [
+    "/privacy.html",
+    "/notices.html",
+    "/sources.html",
+    "/integration.html"
+  ],
+  "packages": 16,
+  "fonts": 12,
+  "sourceExamples": 3,
+  "pathKitWasm": {
+    "url": "/assets/pathkit-TvCMI01v.wasm",
+    "bytes": 324290,
+    "sha256": "1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+    "precached": true
+  },
+  "cloudflareHeaders": "present in production artifact; online enforcement still requires deployment"
+}
+
+finishedAt=2026-07-20T18:10:31.529Z
+exitCode=0
+signal=

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "candidateZipSha256": "7a32fcc9998ee40338099ac090c47987e82898557b16eab2427dbacd441bc444",
+  "scenario": "default",
+  "reference": {
+    "authority": "renderPlanPixels",
+    "source": "tests/e2e/fixtures/path-only.svg",
+    "sourceSha256": "4b5d9bd5dac549be03faca2289190acd2d63d047c4b7401cf54531a4a89e283f",
+    "fixtureId": "android-launcher-spec",
+    "fixtureVersion": "1.1.2",
+    "fixtureHash": "sha256-3dbcce3d755c2740ede6269a23d28ed26fa8b8ef19dfaffacd17ef7d4e3ce809",
+    "vectorEligibility": {
+      "background": "eligible",
+      "foreground": "eligible",
+      "monochrome": "eligible"
+    },
+    "environment": {
+      "browserEngine": "chromium",
+      "browserVersion": "149.0.7827.55",
+      "colorSpace": "srgb",
+      "deviceScaleFactor": 1
+    }
+  },
+  "layers": {
+    "background": {
+      "file": "background.rgba",
+      "width": 108,
+      "height": 108,
+      "byteLength": 46656,
+      "sha256": "b900929aa488e1df82c2a9afc37cedb02237fbab3fa25403544e9d9244ec5ad1"
+    },
+    "foreground": {
+      "file": "foreground.rgba",
+      "width": 108,
+      "height": 108,
+      "byteLength": 46656,
+      "sha256": "d6904c163ffb46e79cea28b4c525c368cb650ab6a6300cae744796f7f5654549"
+    },
+    "monochrome": {
+      "file": "monochrome.rgba",
+      "width": 108,
+      "height": 108,
+      "byteLength": 46656,
+      "sha256": "ae7461d7857c194e89d933d00e99bcf072cafcba6fa9b7e79803d6a118469326"
+    }
+  }
+}
