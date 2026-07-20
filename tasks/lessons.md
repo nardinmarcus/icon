@@ -158,3 +158,5 @@
 - 同一 E2E 文件重复出现相同断言时，补丁必须包含目标用例独有的前后动作，并在写入后枚举所有新增参数落点；只匹配断言文本会把时序修复静默放进无关场景。
 - 内部 `mvp` delivery profile 只表示某个平台的产物闭包，不等于产品获得 public MVP 认证。公开文案必须继续称 Web technical preview / limited release，直到同一冻结候选关闭 PLAN 的三平台、完整浏览器、真人和目标硬件门禁。
 - 当 release-status 文案按设计同时出现在页头、metadata 和边界说明时，E2E 应通过唯一的语义 owner（例如页头品牌链接）定位，不要用会匹配全部诚实副本的宽泛文本查询。
+- Markdown contract tests that look for backtick-delimited field names should use direct string inclusion; embedding escaped backticks inside a template-literal regular expression can make the test fail at parse time before it exercises the contract.
+- A full-history review-agent fork inherits the parent agent type; omit an explicit `agent_type` when spawning it, or the review fails before the subagent starts.

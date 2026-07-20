@@ -974,3 +974,43 @@
 - `/code-review` 以开工 fixed point `origin/main` / `c9d5c0217771b95e8357949cf4444a8c53db1113` 为基准完成双轴审查：Standards 轴 0 findings，Spec 轴 0 findings。
 - 最终 diff 只协调 PLAN、candidate-visible Web/public wording、发布合同 verifier、对应测试与任务账本；历史 `tasks/release-evidence/` 无改动，也没有创建 successor candidate、复用证据或部署。
 - 当前 Git 可见源码已由任务提交冻结；它只支持 Web technical preview / limited release，公共 MVP 仍须由后续同一 successor candidate 关闭全部开放门禁后才能宣称完成。
+
+## GitHub Issue #12：首位用户研究 page-open 计时合同
+
+- [x] 以 focused release contract test 证明现有协议错误地从首次产品交互开始计时，并保留 red 输出
+- [x] 将 canonical manual protocol 的起点收口为 production page open，终点收口为有效默认 Android/iOS/Web 原子 ZIP 保存完成
+- [x] 固化空白起始态、统一标准素材、任务开始后不 coaching、abandonment、intervention 与 unassisted success 口径
+- [x] 固化可匿名复算的原始记录字段、5–10 人样本与仅使用 unassisted successful attempts 的 `median <= 180s`
+- [x] 运行 targeted green、lint、typecheck、relevant/full release tests、`npm run test:release` 与 build
+- [x] 以 `b7c71b36657962587086e215bcef373bbed90bdb` 为 fixed point 完成 Standards / Spec 双轴 review，修复 findings 后提交并确认 clean worktree
+
+### Issue #12 验证计划
+
+1. 计时边界 → verify：focused Node contract test 在旧协议的 `first product interaction` 口径上先失败，修订后只接受 page open 到有效默认三目标原子 ZIP 保存完成。
+2. 研究执行口径 → verify：协议明确生产桌面空白 workbench、`tests/e2e/fixtures/path-only.svg`、任务开始后零 coaching，以及 abandonment / intervention / unassisted success 的互斥计算规则。
+3. 可复算与隐私 → verify：每条匿名记录保存 UTC start/end、raw seconds、complete/abandon、interventions、wrong turns、blocking defects 与 final ZIP SHA-256/validity；明确禁止身份、联系方式和设备标识。
+4. 范围边界 → verify：不运行 participant session，不改产品行为、PLAN、durable #2 evidence、candidate manifest 或 deployment；协议/测试变化使旧 candidate stale 属预期。
+5. 回归与复核 → verify：定向与全量 release 门禁、lint、typecheck、build 通过；双轴 review 分别为 Standards 与 Issue #12 Spec 查漏。
+
+### Issue #12 Progress Review
+
+- fixed point 与分支分别为 `b7c71b36657962587086e215bcef373bbed90bdb`、`codex/issue-12-page-open-protocol`；开工时 `HEAD = origin/main` 且 worktree clean。
+- focused TDD red 已保留如下；失败明确显示 canonical protocol 仍从首次产品交互计时，而不是 page open：
+
+  ```text
+  not ok 1 - the first-user study contract runs from page open through a valid default atomic ZIP
+  error: The input did not match /Start the timer when the observer opens the production page/i.
+  actual: Record start at the first product interaction and stop when a valid ZIP is saved.
+  ```
+
+- 同一 focused test 修订后为 1/1；协议现明确 production page open 起计、不得等待 load/render/first interaction，只有操作系统完成保存且事后验证为 Doctor passed、28 artifacts / 29 entries 的默认 Android/iOS/Web 原子 ZIP 才承认终点。
+- 协议固定 clean desktop empty workbench、`tests/e2e/fixtures/path-only.svg`、任务前逐字 script、timed page open 后零 coaching，以及 abandonment / intervention / unassisted success 定义。原始 attempt schema 可由 UTC start/end 重算 raw seconds，并保存 outcome、interventions、wrong turns、blocking defects 与 final ZIP hash/validity；禁止参与者身份、联系方式和设备标识。
+- targeted relevant release tests 6/6、完整 `tests/release/*.test.mjs` 31/31、lint、typecheck、44 files / 428 Vitest、`npm run test:release` 46/46 与 production build/public-release verify 全部通过。全新 worktree 首次 full release 因缺 `node_modules` 报 `ERR_MODULE_NOT_FOUND: fflate`；按 lockfile `npm ci` 后原命令干净重跑通过。
+- `release:candidate:verify` 按预期 exit 1，并准确报告新增 contract test 与 protocol/ledger/lesson 变化；没有运行 candidate create、没有修改 manifest 或 durable evidence。没有运行 participant session、改产品行为、改 PLAN、部署或关闭 Issue。
+
+### Issue #12 Final Review
+
+- `/code-review` 以 fixed point `b7c71b36657962587086e215bcef373bbed90bdb` 的三点 diff 与任务 commit list 为共同输入完成双轴审查。
+- Standards 轴为 0 findings：hard violations 0，judgement-call smells 0；协议、focused oracle、任务台账与纠错 lesson 的同步均可追溯到 Issue #12 / TDD / 仓库执行协议。
+- Spec 轴为 0 findings：缺失或部分实现 0、scope creep 0、表面实现但实际错误 0；Issue #12、Issue #6 与 PLAN §3.2 的 page-open、有效默认原子 ZIP、匿名可复算记录与禁止范围全部闭合。
+- 最终 diff 只包含 canonical manual protocol、focused release contract test、本 Issue 任务账本与执行中两条纠错 lesson；PLAN、产品代码、candidate manifest、durable #2 evidence 与 participant records 均未改动。

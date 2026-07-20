@@ -7,9 +7,11 @@ This protocol turns the remaining human and real-environment MVP gates into repe
 Every run records:
 
 - `candidateId`, candidate manifest SHA-256, app version, production bundle SHA-256, and default product ZIP SHA-256;
-- UTC start/end time, operator or pseudonymous participant ID, machine/device model, OS build, browser or assistive-technology exact version, viewport, DPR, color scheme, and network state;
+- UTC start/end time and the environment details required by the relevant gate; operator and machine/device details apply only to the real-browser, accessibility, and target-hardware runs that need them;
 - one of `passed`, `failed`, `blocked`, or `not-run`; failed step, observable result, and artifact paths;
 - screenshots, screen recordings, exported ZIPs, logs, and notes only when they contain no source asset or personal information that the participant did not consent to retain.
+
+Five-to-ten-person study attempts use the anonymous raw-record schema below instead of operator, participant, or device identity fields from another gate.
 
 A changed candidate, unrecorded exact version, retry that hides the first failure, or evidence stored only in `.tmp` invalidates a pass. Runtime caches are never the source of truth.
 
@@ -52,13 +54,38 @@ Pass requires logical reading and focus order, understandable names/state/error 
 
 ## Five-to-ten-person task observation
 
-Recruit 5–10 participants who did not implement the product. Use pseudonymous IDs and obtain consent for any recording. Do not coach after the task starts.
+Recruit 5–10 real first-time target users who did not implement the product. Every participant uses the same exact candidate, production desktop origin, task script, starting state, standard source asset, and success definition. Do not create placeholder attempts or use a product walkthrough as a participant result.
 
-Standard task: “Starting from the empty workbench, use the supplied SVG, make the foreground slightly smaller, keep Android/iOS/Web, inspect any Doctor result, and download assets ready for the three platforms.”
+Before each timed attempt, prepare a clean desktop browser profile with no project, recovery data, or source loaded. Keep the default Android, iOS, and Web targets enabled, and supply `tests/e2e/fixtures/path-only.svg` without preloading it. The production page must not already be open. Read this task verbatim before the participant declares they are ready:
 
-Record start at the first product interaction and stop when a valid ZIP is saved. For each participant record success/failure, duration, wrong turns, questions, warning comprehension, and whether the fixed Download action or mobile target rail caused confusion. Record interventions separately; an intervened attempt is not an unassisted success.
+> “Starting from the empty workbench, use the supplied SVG, make the foreground slightly smaller, keep Android/iOS/Web, inspect any Doctor result, and download assets ready for the three platforms.”
 
-Pass requires at least five completed observations, every participant able to finish without a blocking defect, and median unassisted successful duration at or below three minutes. Findings may trigger a new candidate; if so, repeat the affected observations against that candidate.
+The task starts at the timed page open. Start the timer when the observer opens the production page; do not wait for page load, the empty workbench to render, or the first product interaction. Do not coach after the timed page open. Questions may be answered before that boundary; after it, any task-specific answer, UI direction, suggested action, or observer action is an intervention.
+
+Stop the timer only after the operating system has finalized the downloaded file and that file is confirmed to be a valid default Android, iOS, and Web atomic ZIP: Doctor passed, all three default targets are present, all 28 artifacts validate, and the ZIP contains 29 entries. Record the file-finalization instant as the end time after validity is confirmed. A Try a sample result, single-target export, partial or invalid ZIP, browser download still in progress, or click on Download does not stop the timer.
+
+Use these outcome definitions consistently:
+
+- **Abandonment**: the participant ends the attempt without a qualifying ZIP. Record the instant they stop as the end time; the 180-second threshold is not itself an abandonment cutoff.
+- **Intervention**: any task-specific answer, UI direction, suggested action, or action performed by the observer after the timed page open. Record every intervention separately; an intervened completion may be complete but is not unassisted.
+- **Unassisted success**: the participant completes the task with no interventions and a final ZIP whose validity is `valid`. Invalid, abandoned, or intervened attempts are never included in the unassisted-success median.
+
+Persist one anonymous raw record per attempt. The cohort-level record binds the shared candidate and environment; each attempt contains:
+
+- `attemptId`: a study-local random label that cannot be linked back to a person;
+- `startUtc` and `endUtc`: ISO 8601 UTC timestamps for the page-open and completion-or-abandonment boundaries;
+- `rawSeconds`: `(endUtc - startUtc) / 1000` without threshold rounding;
+- `outcome`: exactly `complete` or `abandonment`;
+- `interventions`: an ordered array of timestamped intervention descriptions, empty when none occurred;
+- `wrongTurns`: an ordered array of timestamped actions that did not advance the task or had to be reversed;
+- `blockingDefects`: an ordered array of product defects that prevented the qualifying result, empty when none occurred;
+- `observedConfusion`, questions, warning comprehension, and any confusion involving the fixed Download action or target rail;
+- `finalZipSha256`: the saved ZIP's SHA-256, or `null` when no final ZIP was produced;
+- `finalZipValidity`: exactly `valid`, `invalid`, or `not-produced`, with the validator result attached for produced files.
+
+These records must not contain participant names, pseudonyms linked to recruitment records, contact details, account identifiers, recordings without consent, or device identifiers such as serial numbers, hostnames, or advertising IDs. Do not retain participant identity or contact data in a separate lookup that can re-identify `attemptId`.
+
+The study gate requires 5–10 attempts from 5–10 real first-time target users against one unchanged candidate. Derive the median from `rawSeconds` of unassisted successful attempts only, preserving the sorted input values and calculation; for an even count, use the arithmetic mean of the two middle values. Pass requires at least five unassisted successful attempts, every participant to complete without a blocking defect, and the median to be no more than 180 seconds. Abandoned, invalid, and intervened attempts remain in the raw cohort record even though they are excluded from the median. Findings that prompt any product or candidate-visible change invalidate the candidate and require the affected study to restart against a successor candidate.
 
 ## Target-hardware performance
 
