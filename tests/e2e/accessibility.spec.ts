@@ -192,6 +192,8 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
 test('keeps public information reachable and accessible on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
+  await expect(page.getByText('Web technical preview')).toBeVisible()
+  await expect(page.getByText(/Public MVP certification remains incomplete/)).toBeVisible()
 
   const footer = page.getByRole('contentinfo', { name: 'Public information' })
   await footer.scrollIntoViewIfNeeded()
@@ -216,6 +218,7 @@ test('keeps public information reachable and accessible on mobile', async ({ pag
   ]) {
     await page.goto(publicPage.path)
     await expect(page.getByRole('heading', { name: publicPage.heading, level: 1 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Icon Web technical preview' })).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
     await expectNoWcagViolations(page, publicPage.path)
   }

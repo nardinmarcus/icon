@@ -11,7 +11,7 @@
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="/">Icon <span>Local workbench</span></a>
+      <a class="brand" href="/">Icon <span>Web technical preview</span></a>
       <nav aria-label="Public information">
         <a href="/privacy.html">Privacy</a>
         <a href="/notices.html">Notices</a>
@@ -27,12 +27,12 @@
         <p class="lede">Download validates one immutable project snapshot and produces a single atomic ZIP. Each platform folder includes its own README; use the root Doctor report to confirm exactly what was validated.</p>
         <dl class="metadata">
           <div>
-            <dt>MVP targets</dt>
+            <dt>Output targets</dt>
             <dd>Android · iOS · Web</dd>
           </div>
           <div>
-            <dt>Delivery rule</dt>
-            <dd>All enabled targets or none</dd>
+            <dt>Release status</dt>
+            <dd>Web technical preview · limited release</dd>
           </div>
         </dl>
       </header>
@@ -52,7 +52,7 @@
         <article class="platform">
           <span class="scope-label">Android</span>
           <h3>Copy the <code>res</code> directory into the Android app module</h3>
-          <p>Set <code>android:icon</code> to <code>@mipmap/ic_launcher</code> and <code>android:roundIcon</code> to <code>@mipmap/ic_launcher_round</code>. The MVP includes Legacy and round density PNGs plus adaptive foreground, background, and monochrome resources. Eligible layers use VectorDrawable; other layers use density PNGs.</p>
+          <p>Set <code>android:icon</code> to <code>@mipmap/ic_launcher</code> and <code>android:roundIcon</code> to <code>@mipmap/ic_launcher_round</code>. The Android output profile includes Legacy and round density PNGs plus adaptive foreground, background, and monochrome resources. Eligible layers use VectorDrawable; other layers use density PNGs.</p>
           <p>Upload <code>play_store_512.png</code> separately as the Google Play listing icon. It is a full square without a precomputed system mask or outer shadow.</p>
         </article>
         <article class="platform">
@@ -76,7 +76,7 @@
           <li>Return to the workbench and regenerate the entire ZIP if the source or recipe changes; do not mix files from different runs.</li>
         </ul>
         <div class="callout">
-          <p>A successful browser-side structural check is not a substitute for Android or Xcode compilation. The public MVP gate stays open until both native projects build in their authoritative toolchains.</p>
+          <p>A successful browser-side structural check is not a substitute for Android or Xcode compilation. The live site remains a Web technical preview and limited release. Public MVP certification remains incomplete until Android, iOS, Web, the full browser matrix including physical iOS Safari, human accessibility and user-task sessions, and target-hardware gates pass together under PLAN.</p>
         </div>
       </section>
     </main>

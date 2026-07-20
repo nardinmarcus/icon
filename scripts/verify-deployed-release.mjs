@@ -10,6 +10,8 @@ const root = process.cwd()
 const MAX_RESPONSE_BYTES = 12 * 1024 * 1024
 const candidatePattern = /^sha256-[0-9a-f]{64}$/
 const workbenchMarker = 'Build one icon for three platforms'
+const releaseStatusMarker = 'Web technical preview'
+const releaseBoundaryMarker = 'Public MVP certification remains incomplete'
 const publicPages = Object.freeze([
   ['/', null],
   ['/privacy', 'Files stay in your browser'],
@@ -154,6 +156,9 @@ export async function collectDeploymentEvidence({
     if (marker !== null && !textOf(resource).includes(marker)) {
       throw new Error(`${pathname} is missing its release marker.`)
     }
+    if (!textOf(resource).includes(releaseStatusMarker)) {
+      throw new Error(`${pathname} is missing its Web technical preview status.`)
+    }
     resources.set(pathname, record(resource))
   }
 
@@ -183,8 +188,8 @@ export async function collectDeploymentEvidence({
     throw new Error('Production HTML application script is not the fingerprinted entry asset.')
   }
   const entry = await checkedFetch(fetchImpl, origin, entryPath)
-  if (!textOf(entry).includes(workbenchMarker)) {
-    throw new Error(`${entryPath} is missing the workbench release marker.`)
+  if (!textOf(entry).includes(workbenchMarker) || !textOf(entry).includes(releaseBoundaryMarker)) {
+    throw new Error(`${entryPath} is missing the workbench release-boundary marker.`)
   }
   resources.set(entryPath, record(entry))
 

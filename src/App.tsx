@@ -2170,9 +2170,9 @@ export function App({
 
   const intro = (
     <div className={styles.intro} data-workbench-section="intro">
-      <p className={styles.eyebrow}>Local icon compiler</p>
+      <p className={styles.eyebrow}>Web technical preview</p>
       <h1 id="workbench-title">Build one icon for three platforms</h1>
-      <p>Import PNG, JPEG, static WebP, or a safe SVG, or compile short text with 12 built-in fonts. Rendering, validation, and ZIP packaging stay in this browser.</p>
+      <p>Import PNG, JPEG, static WebP, or a safe SVG, or compile short text with 12 built-in fonts. Rendering, validation, and ZIP packaging stay in this browser. This live Web service is a limited release. Public MVP certification remains incomplete while Xcode, physical iOS Safari, human accessibility and user-task sessions, and target-hardware gates remain open.</p>
       <div
         className={styles.projectActions}
         aria-label="Project actions"

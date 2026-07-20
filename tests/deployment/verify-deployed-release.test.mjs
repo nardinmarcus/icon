@@ -29,14 +29,14 @@ function response(url, body, headers = {}) {
 function fixture(overrides = {}) {
   const origin = 'https://icons.example.com'
   const bodies = {
-    '/': '<!doctype html><div id="root"></div><script type="module" src="/assets/index-Ab1.js"></script>',
-    '/privacy': '<h1>Privacy</h1><p>Files stay in your browser</p>',
-    '/notices': '<h1>Third-party notices</h1><p>Complete license text</p>',
-    '/sources': '<h1>Specification sources</h1>',
-    '/integration': '<h1>Integration help</h1>',
+    '/': '<!doctype html><meta content="Web technical preview"><div id="root"></div><script type="module" src="/assets/index-Ab1.js"></script>',
+    '/privacy': '<h1>Privacy</h1><p>Web technical preview</p><p>Files stay in your browser</p>',
+    '/notices': '<h1>Third-party notices</h1><p>Web technical preview</p><p>Complete license text</p>',
+    '/sources': '<h1>Specification sources</h1><p>Web technical preview</p>',
+    '/integration': '<h1>Integration help</h1><p>Web technical preview</p>',
     '/update.json': JSON.stringify({ severity: 'normal', version: '0.1.0' }),
     '/sw.js': 'precacheAndRoute([{url:"assets/pathkit-X1.wasm",revision:"abc"}])',
-    '/assets/index-Ab1.js': 'const heading="Build one icon for three platforms"; const chunks=["pathkit-A1.js","pathkit-B1.js"]',
+    '/assets/index-Ab1.js': 'const heading="Build one icon for three platforms"; const status="Public MVP certification remains incomplete"; const chunks=["pathkit-A1.js","pathkit-B1.js"]',
     '/assets/pathkit-A1.js': 'export const wasm="/assets/pathkit-X1.wasm"',
     '/assets/pathkit-B1.js': 'export const packageName="pathkit.wasm"',
     '/assets/pathkit-X1.wasm': wasm,
@@ -104,6 +104,7 @@ test('rejects stale metadata, incorrect WASM MIME or bytes, missing app identity
     fixture({ headers: { '/assets/pathkit-X1.wasm': { 'content-type': 'application/octet-stream' } } }),
     fixture({ bodies: { '/assets/pathkit-X1.wasm': Buffer.from([1, 2, 3]) } }),
     fixture({ bodies: { '/assets/index-Ab1.js': 'const chunks=["pathkit-A1.js","pathkit-B1.js"]' } }),
+    fixture({ bodies: { '/privacy': '<h1>Privacy</h1><p>Files stay in your browser</p>' } }),
     fixture({ bodies: { '/sw.js': 'precacheAndRoute([])' } }),
   ]
   for (const current of cases) {

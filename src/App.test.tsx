@@ -194,6 +194,8 @@ describe('App', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+    expect(screen.getByText('Web technical preview')).toBeVisible()
+    expect(screen.getByText(/Public MVP certification remains incomplete while Xcode, physical iOS Safari, human accessibility and user-task sessions, and target-hardware gates remain open/)).toBeVisible()
     const publicInformation = screen.getByRole('contentinfo', { name: 'Public information' })
     expect(within(publicInformation).getByText(/Source files, rendering, validation, and ZIP packaging stay in this browser/)).toBeVisible()
     expect(within(publicInformation).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy.html')

@@ -10,6 +10,8 @@ const pages = [
   { path: 'sources.html', heading: 'Specification sources', marker: '2026-07-18' },
   { path: 'integration.html', heading: 'Integration help', marker: 'manifest-icons.fragment.json' },
 ]
+const releaseStatusLabel = 'Web technical preview'
+const releaseBoundaryMarker = 'Public MVP certification remains incomplete'
 
 async function mustRead(relativePath) {
   try {
@@ -37,6 +39,7 @@ for (const page of pages) {
     '<link rel="stylesheet" href="/public-info.css">',
     `<h1>${page.heading}</h1>`,
     page.marker,
+    releaseStatusLabel,
   ]) {
     if (!html.includes(required)) throw new Error(`${page.path} is missing ${required}.`)
   }
@@ -49,6 +52,73 @@ for (const page of pages) {
     await stat(path.join(distRoot, target)).catch(() => {
       throw new Error(`${page.path} links to missing local target ${match[1]}.`)
     })
+  }
+}
+
+const plan = await readFile(path.join(root, 'PLAN.md'), 'utf8')
+for (const contract of [
+  '| MVP 完整性 | Android、iOS、Web 必须一起达到公共 MVP；单平台只能称技术预览 |',
+  '只有 Slice 0–5 全部通过，才能称公共 MVP。',
+  '当前线上 Web 仅为 **Web technical preview / limited release**',
+]) {
+  if (!plan.includes(contract)) throw new Error(`PLAN.md is missing the frozen release contract: ${contract}`)
+}
+const definitionOfDone = plan.match(/### 17\.1 公共 MVP\s*\n([\s\S]*?)\n### 17\.2 /)?.[1]
+if (!definitionOfDone) throw new Error('PLAN.md must contain bounded public MVP Definition of Done status.')
+const checklist = [...definitionOfDone.matchAll(/^- \[([ x])\] (.+)$/gm)]
+const stillOpen = [
+  'Android、iOS、Web 同时通过资产合同与真实项目验证。',
+  'iOS Any 及显式启用的 Dark/Tinted 通过当前 Xcode。',
+  '支持矩阵中的全部浏览器可完整离线导出默认三目标。',
+  '桌面 3 分钟任务、性能、移动功能和 WCAG 2.2 AA 有证据。',
+]
+if (
+  checklist.length !== 14
+  || checklist.filter(([, status]) => status === 'x').length !== 10
+  || JSON.stringify(checklist.filter(([, status]) => status === ' ').map(([, , text]) => text)) !== JSON.stringify(stillOpen)
+  || !definitionOfDone.includes('不代表当前 Git 可见源码已获得 candidate-bound 认证')
+) {
+  throw new Error('PLAN.md public MVP Definition of Done is not reconciled to durable historical evidence and current blockers.')
+}
+
+const taskLedger = await readFile(path.join(root, 'tasks', 'todo.md'), 'utf8')
+if (taskLedger.includes('可正式使用的 Web MVP')) {
+  throw new Error('Task ledger must not describe the current Web deployment as a completed Web MVP.')
+}
+for (const marker of [
+  'Web technical preview / limited release',
+  '旧候选与 runtime cache 都不作为当前源码证明',
+]) {
+  if (!taskLedger.includes(marker)) throw new Error(`Task ledger is missing release-status marker: ${marker}`)
+}
+
+const shellHtml = await mustRead('index.html')
+if (!shellHtml.includes(releaseStatusLabel)) {
+  throw new Error('Production workbench metadata must identify the Web technical preview.')
+}
+const entryMatch = shellHtml.match(/<script[^>]+src="\/(assets\/[^"?]+\.js)"/)
+if (!entryMatch) throw new Error('Production workbench is missing its fingerprinted entry bundle.')
+const entryBundle = await mustRead(entryMatch[1])
+for (const marker of [
+  releaseStatusLabel,
+  'limited release',
+  releaseBoundaryMarker,
+  'Xcode',
+  'physical iOS Safari',
+  'human',
+  'target-hardware',
+]) {
+  if (!entryBundle.includes(marker)) throw new Error(`Production workbench is missing release-boundary marker: ${marker}`)
+}
+
+const privacyHtml = await mustRead('privacy.html')
+if (privacyHtml.includes('Public MVP workbench') || !privacyHtml.includes(releaseBoundaryMarker)) {
+  throw new Error('Privacy page must distinguish the live Web preview from completed public MVP certification.')
+}
+const integrationStatusHtml = await mustRead('integration.html')
+for (const marker of [releaseBoundaryMarker, 'physical iOS Safari', 'human', 'target-hardware']) {
+  if (!integrationStatusHtml.includes(marker)) {
+    throw new Error(`Integration page is missing public MVP boundary marker: ${marker}`)
   }
 }
 

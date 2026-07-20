@@ -912,7 +912,7 @@
 
 - [x] 完成真实 Safari 当前稳定版的 Save/Open、离线与原子导出行
 - [x] 建立并试跑 Chrome、Edge、Firefox 最新两个稳定版的真实浏览器行；最终候选仍须重建候选绑定记录
-- [x] 将完整 Xcode 26.6 明确移出 Web MVP 必需范围；iOS Any/Dark/Tinted 权威门禁继续保持 blocked
+- [x] 将完整 Xcode 26.6 明确移出 Web technical preview / limited release 的线上可用门禁；iOS Any/Dark/Tinted 公共 MVP 权威门禁继续保持 blocked
 - [ ] 重新冻结候选并重建自动、原生、部署与浏览器持久证据
 - [x] 保持真人读屏、5–10 人观察和目标硬件项目为独立人工门禁
 
@@ -935,11 +935,42 @@
 - Chrome for Testing 151.0.7922.34、Chrome 150.0.7871.128、Edge 150.0.4078.83 与 Edge 149.0.4022.98 的真实浏览器探针各为 38/38、单 worker、零重试；Firefox 152.0.6/151.0.4 的 W3C 行也已闭环。Edge 单行约 8.2 分钟但所有场景仍低于既有 120 秒边界，未放宽产品或通用测试超时。
 - 最终候选重建时 Edge 149 在完整顺序中两次于同一恢复状态断言超过默认 5 秒，单项隔离 1/1 通过，失败 trace 又证明约 10 秒后 `Recovery snapshot saved` 与持久化数据均到达。该步骤没有定义 5 秒性能 SLO，测试现仅为这一异步完成点使用 30 秒有界等待；700ms 产品 debounce、120 秒用例上限与其他浏览器边界均未改变，继任候选必须重新执行完整 38 项零重试行。
 - 浏览器运行目录现绑定 family 与四段版本；Playwright 路径会重新解析 reporter stats 并绑定浏览器可执行文件 hash，W3C 路径会绑定 browser/driver hash 与在线、离线、Save/Open、取消断言。`.tmp` 结果只作为待验证输入，正式 recorder 会在当前候选复核后复制到候选专属持久目录。
-- Xcode 只负责关闭 iOS 原生 Asset Catalog 与三平台组合门禁，不是公开 Web 应用运行、导出或 Cloudflare 部署的依赖。当前按 Web MVP 范围不恢复 Xcode 下载；最终候选仍会运行 iOS unavailable 路径并持久记录 blocked 原因。
+- Xcode 只负责关闭 iOS 原生 Asset Catalog 与三平台组合门禁，不是 Web technical preview / limited release 运行、导出或 Cloudflare 部署的依赖。当前不恢复 Xcode 下载；successor candidate 仍须运行 iOS unavailable 路径并持久记录公共 MVP 的 blocked 原因。
 - Safari 完整候选行仍须在新边界下重跑；iOS Xcode authority、真人读屏、5–10 人观察与目标硬件性能不会被桌面浏览器或 Web 部署证据冒充关闭。
 
 ### Slice 5O Review
 
-- 本 Slice 的发布范围冻结为可正式使用的 Web MVP：自动门禁、Android API 37.0 authority、Chrome/Edge/Firefox 各两个稳定版与 `icon.namooca.com` 生产回读都必须在同一最终候选上重建；Xcode 不再作为本轮 Web 上线的阻断项。
-- Safari Remote Automation 已可用，下载最终化与连续下载窗口恢复边界均已用真实会话测量并修复；当前稳定版已在预验证候选完整通过，最终候选仍须重跑并持久化。iOS authority 因未选择完整 Xcode 保持 blocked，人工/目标硬件门禁的最终状态只以候选绑定 evidence manifest 为准。
-- 候选可见计划与 lesson 在本 Review 后冻结；最终运行结果写入候选外的持久 release evidence，避免仅为同步运行数字而旋转已经验证的候选身份。
+- 本 Slice 的线上范围只支持称为 Web technical preview / limited release：自动门禁、Android API 37.0 authority、桌面真实浏览器与 `icon.namooca.com` 生产回读曾在候选绑定流程中通过，但不能绕过 PLAN 的三平台共同公共 MVP 合同。
+- Safari Remote Automation 已可用，下载最终化与连续下载窗口恢复边界均已用真实会话测量并修复；桌面 Safari 曾在候选流程中通过。实体 iOS Safari、iOS Xcode authority、人工与目标硬件门禁仍未关闭。
+- 当时计划冻结候选可见文档后再重建最终证据；随后新增的 Git 可见治理文件使 stored candidate 失效。旧候选与其持久记录只保留为历史审计材料，不能证明当前源码，successor candidate 仍未创建。
+
+## GitHub Issue #1：协调发布状态并冻结候选可见源码
+
+- [x] 保持 PLAN 为唯一公共 MVP 发布合同，并协调 §17.1 已完成与仍阻断状态
+- [x] 将当前线上 Web 统一表述为 Web technical preview / limited release，不暗示 public MVP 已认证
+- [x] 让 public-release 构建门禁自动拒绝弱化 PLAN 或误写公开发布状态
+- [x] 通过定向检查、完整回归与双轴 code review
+- [x] 在不创建 successor candidate、不生成或复用发布证据、不部署的前提下提交并冻结 Git 可见源码
+
+### Issue #1 验证计划
+
+1. PLAN 合同与 DoD 状态 → verify：三平台共同通过才可称公共 MVP 的硬合同保持原文；已完成能力只按持久记录协调，旧候选与 runtime cache 都不作为当前源码证明。
+2. 公开 wording → verify：工作台与四个 public info 页面明确显示 Web technical preview / limited release，并列出 Xcode、实体 iOS Safari、真人任务与目标硬件仍属于 public MVP 开放门禁。
+3. 自动保护 seam → verify：先让 production public-release verifier 对现有误导性 wording 失败，再用最小文案修改恢复通过。
+4. 源码冻结 → verify：不运行 candidate/evidence/deployment 写入命令；以任务 commit 和 clean `git status` 交接给后续 successor candidate 流程。
+
+### Issue #1 Progress Review
+
+- 开工 fixed point 为 `origin/main` / `c9d5c0217771b95e8357949cf4444a8c53db1113`；实时 GitHub Issue #1 正文是唯一 ticket 范围。
+- 旧 `sha256-8de50013…0cfb54` manifest 的 16 个持久引用经只读复核，历史状态为 10 passed / 3 blocked / 1 unsupported；stored candidate 在本任务前已因新增 `AGENTS.md` 与 `docs/agents/*` 漂移，因此这些记录不构成当前源码证明。
+- PLAN 的三平台共同公共 MVP 硬合同保持原文；§17.1 补记历史已闭合的 Android、shared rendering 与 public information，仍开放三平台组合、iOS/Xcode、实体 iOS Safari、真人任务/无障碍和目标硬件门禁。
+- TDD red：加入 wording/status verifier 后，`npm run build` 在 `privacy.html is missing Web technical preview` 处按预期失败。Green：同一命令随后通过 public pages、PLAN/DoD、workbench bundle、notice、WASM 与 Service Worker 检查。
+- 定向验证：App 52/52、deployment readback 3/3、移动 public-info Chromium 1/1；首次 E2E locator 因诚实文案多匹配而失败，收窄到唯一页头语义 owner 后 1/1 通过，未修改产品行为。
+- 完整验证：lint、typecheck、44 files / 428 Vitest、45 release Node tests、production build/public-release、Chromium/Firefox/WebKit 114/114（1 worker、0 retry）与 `npm audit --audit-level=low` 0 vulnerabilities 全部通过。
+- 本 Issue 未运行 `release:candidate`、`release:evidence:*`、native release 或 deployment 写入命令；successor candidate、候选绑定证据重建与部署均留给后续流程。
+
+### Issue #1 Final Review
+
+- `/code-review` 以开工 fixed point `origin/main` / `c9d5c0217771b95e8357949cf4444a8c53db1113` 为基准完成双轴审查：Standards 轴 0 findings，Spec 轴 0 findings。
+- 最终 diff 只协调 PLAN、candidate-visible Web/public wording、发布合同 verifier、对应测试与任务账本；历史 `tasks/release-evidence/` 无改动，也没有创建 successor candidate、复用证据或部署。
+- 当前 Git 可见源码已由任务提交冻结；它只支持 Web technical preview / limited release，公共 MVP 仍须由后续同一 successor candidate 关闭全部开放门禁后才能宣称完成。

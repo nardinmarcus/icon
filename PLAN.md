@@ -2,7 +2,7 @@
 
 > 日期：2026-07-19  
 > 版本：v2.0（grilling 决策收口版）  
-> 状态：需求与发布合同已冻结；三条产品交付链、Icon Doctor、离线/安全更新、公开说明产物、正式保存恢复、critical 导出阻断、canonical bitmap golden、path-only canonical filled-region Trim、候选内容身份与发布证据 harness 已完成；公共 MVP 仍等待 Android/iOS 权威原生执行与 VectorDrawable 参考栅格、真实 Safari/iOS Safari、真人读屏、5–10 人任务观察、目标年份主流笔记本实测及线上发布验证  
+> 状态：需求与发布合同已冻结；当前线上 Web 仅为 **Web technical preview / limited release**。最近一份持久候选记录了 10 项通过、3 项阻断与 1 项环境不支持，但该候选已与当前 Git 可见源码漂移，只能作为历史审计记录，不能证明当前源码或公共 MVP。公共 MVP 仍等待同一冻结 successor candidate 的全量重建，并关闭 Xcode、实体 iOS Safari、真人读屏与 5–10 人任务观察、目标年份主流笔记本及真实移动设备等开放门禁。
 > 项目目录：`/Users/dapeng/projects/icon`  
 > 内部代号：`Icon`，不作为最终公开品牌
 
@@ -612,19 +612,21 @@ Android runner 已包含 API 37.0 Gradle/AAPT2、候选 ZIP 绑定的 canonical 
 
 ### 17.1 公共 MVP
 
+以下勾选记录最近一份持久候选中已经闭合的能力门禁，不代表当前 Git 可见源码已获得 candidate-bound 认证。当前候选身份已经失效；runtime cache、旧候选和线上可访问性均不能补足这一证明。只有 successor candidate 在同一冻结源码上重建全部证据，并让本节 14 项同时通过，才可把当前 Web technical preview / limited release 改称公共 MVP。
+
 - [ ] Android、iOS、Web 同时通过资产合同与真实项目验证。
 - [x] Download 对全部启用目标保持原子性，取消和错误不留下部分 ZIP。
-- [ ] Android foreground/background/monochrome、round、XML、VectorDrawable 和 Play Store 子配置闭环通过。
+- [x] Android foreground/background/monochrome、round、XML、VectorDrawable 和 Play Store 子配置闭环通过。
 - [ ] iOS Any 及显式启用的 Dark/Tinted 通过当前 Xcode。
 - [x] Web regular/maskable/ICO 和 manifest fragment 通过最小 PWA。
 - [x] Icon Doctor 的 Error/Warning/Info 分级、确认记录和根级报告正确。
 - [x] `.icon-project` 完整往返、全历史迁移和未来 schema 只读恢复通过。
-- [ ] Bitmap 预览/导出共用 RenderPlan 与 RasterBackend；VectorDrawable 共享 RenderPlan 语义并通过参考栅格化；canonical 黄金图与跨浏览器结构测试通过。
+- [x] Bitmap 预览/导出共用 RenderPlan 与 RasterBackend；VectorDrawable 共享 RenderPlan 语义并通过参考栅格化；canonical 黄金图与跨浏览器结构测试通过。
 - [ ] 支持矩阵中的全部浏览器可完整离线导出默认三目标。
 - [ ] 桌面 3 分钟任务、性能、移动功能和 WCAG 2.2 AA 有证据。
 - [x] 文件不离开浏览器，无生产分析和自动错误上报。
 - [x] 危险 SVG、多帧/损坏/超限 raster 不会破坏当前项目。
-- [ ] notices、隐私说明、规范来源和集成帮助公开可查。
+- [x] notices、隐私说明、规范来源和集成帮助公开可查。
 - [x] 不包含参考产品品牌、文案、代码或未授权素材。
 
 ### 17.2 后续里程碑
