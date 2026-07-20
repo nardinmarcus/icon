@@ -1051,3 +1051,43 @@
 - `/code-review` 以 `origin/main` / `0a7fbf9c69694d996aa284d8bf295ca27d5f7065` 为 fixed point 复核最终 rebased 三点 diff：Standards 轴 0 findings（hard violations 0、judgement-call smells 0），Spec 轴 0 findings（missing/partial、scope creep、语义错误均为 0）。
 - Standards 确认首轮第二事实源 finding 已关闭：recorder 经完整性校验的 fixture catalog 读取 appearance spec、用 `resolveArtifacts('ios', 'mvp', context)` 推导路径并核对 fixture/contract ID、version、hash；测试中的路径字面量保留为独立 oracle。
 - Spec 确认 exact five-file closure、Android/Any-only 隔离、candidate/manifest 禁止范围与非持久 Xcode fail-closed 行为均符合 Issue #9；rebase 只在 main 的完整 #12 账本后追加本节，没有改写 #12。
+
+## GitHub Issue #11：实体 iOS Safari 一等发布证据
+
+- [x] 以回归测试留存当前 `ios-safari` 被错误路由到桌面 WebDriver loader 的 TDD red
+- [x] 为实体 iPhone/iPad Safari 定义独立、严格、脱敏的 runtime/evidence schema
+- [x] 验证候选、canonical production origin、时间、设备/系统/Safari 身份与完整在线/离线/取消工作流
+- [x] 验证所有保留 artifact 的安全 runtime path、字节数、SHA-256 与闭合集合
+- [x] 拒绝 missing/extra/duplicate/unsafe/wrong-hash/wrong-origin/wrong-candidate/incomplete workflow 与桌面 WebDriver 冒充
+- [x] 保持 Chrome、Edge、Firefox、desktop Safari recorder/runner 行为不变，并明确 W3C runner 不接受 `ios-safari`
+- [x] 更新实体 iOS Safari 手工执行协议，不记录 UDID、序列号、账户、个人数据、源素材或源文件名
+- [x] 通过定向 red/green、lint、typecheck、相关 release tests、`npm run test:release` 与 build
+- [x] 以最终 `origin/main` 固定点完成 Standards / Spec 双轴审查并提交
+
+### Issue #11 验证计划
+
+1. 错误路由 red → verify：物理 iOS fixture 在旧实现中因缺桌面 executable/driver hash 被拒绝，或加入这些字段后被错误当作 WebDriver 行接受。
+2. 独立 schema → verify：`ios-safari` 只接受 `runtime.kind = physical-ios-safari`，设备字段只含脱敏类别/型号，且拒绝桌面 WebDriver 字段和个人标识字段。
+3. 工作流闭包 → verify：精确绑定当前 candidate、`https://icon.namooca.com`、checked-at、OS build、Safari version、Service Worker、Save/Open、online/offline 29-entry/28-artifact ZIP、真实断源恢复及 cancel 无残留。
+4. Artifact 边界 → verify：只接受 candidate-excluded `.tmp/browser-matrix/` 普通文件；精确闭合集、唯一路径、声明 bytes/hash 与重新读取字节完全一致。
+5. Promotion 原子性 → verify：任何输入或 manifest 并发错误都发生在 durable manifest 变更前；成功路径只持久化脱敏 run 及 ZIP/Doctor/artifact 派生身份，不复制任何原始 payload。
+6. 回归边界 → verify：现有 Chromium 与 desktop WebDriver fixture 保持通过，runner 支持集合仍严格为 Firefox/desktop Safari；不创建实体设备结果、不旋转候选、不修改已有 release evidence。
+
+### Issue #11 Progress Review
+
+- TDD red 已留存：旧 recorder 把 `ios-safari` 送入 desktop WebDriver loader，物理设备 fixture 因而在 `ios-safari 26.0 run lacks the closed WebDriver artifact contract.` 处失败。
+- Green 将实体 iOS Safari 分离为 `physical-ios-safari` 手工真机 runtime；严格拒绝未知字段、桌面 WebDriver 冒充、身份/时间/origin/candidate/workflow 漂移，以及 artifact 路径、闭合集、字节或 hash 不一致。
+- 成功提升只保留脱敏 run；source alias、Save/Open 项目、online/offline ZIP、Doctor free text 与全部产品 payload 都仅作重新读取并验 hash 的暂存输入，统一标记 `retained:false`。
+- 实体设备只导入 byte-exact `icon-validation.svg` 通用别名；recorder 从 committed clean-room fixture 实时读取权威 bytes/hash，并要求暂存项目及两个 transient Doctor report 的 name、schema、source origin 与 normalized source SHA 同时闭合，拒绝任意替换素材。
+- 两个 transient `icon-doctor.json` 在 promotion 时逐层验证完整 production `DoctorReport` 闭合 shape，而非只信 `project` 子树；durable summary 只保留各自 Doctor SHA-256，不保留任何 free text。
+- Review P1 已关闭：Doctor 颜色使用真实 0–255 通道；暂存项目复用 production strict v8 schema 并精确匹配从 committed fixture 派生的 canonical normalized SVG bytes/hash；两个 transient ZIP 还必须 byte-exact 匹配 repository canonical wire encoding，拒绝 comments、extra fields、trailing bytes 与替代压缩载荷。
+- Retained-payload P1 以更小的架构关闭：不再试图用黑名单证明 product bytes 无任意 PII；online/offline ZIP 只在 promotion 时完整验证，durable 目录仅含 sanitized run，其中保存原 ZIP bytes/hash/counts、Doctor hash 和 28 项 path/bytes/hash manifest，原始 ZIP/Doctor/artifact payload 一律不复制。
+- 定向 release tests 14/14、最终 rebase 后完整 release tests 54 个顶层 / 63 tests、lint、typecheck、44 files / 428 Vitest 与 production build/public-release 全部通过。
+- 本 Issue 未创建实体设备 run，未运行 candidate/evidence/deployment 写入流程，未旋转候选，也未修改既有 `tasks/release-evidence/`。
+
+### Issue #11 Final Review
+
+- `/code-review` 以最终 `origin/main` / `b487c8adb519ba37c4647e98c7ac619b85a1cb01` 为 fixed point 复核完整三点 diff。
+- Standards 轴为 0 findings：hard violations 0、judgement-call smells 0；首轮发现的 stale transient `sourceBytes` 返回值已删除，定向 14/14 与 lint 复验通过。
+- Spec 轴为 0 findings：missing/partial 0、scope creep 0、语义错误 0；实体 Safari 独立 schema、完整 fail-closed promotion、transient payload 验证与 sanitized derived identity 持久化边界全部闭合。
+- 最终 diff 仅含 Issue #11 的 7 个文件；#9/#12 内容保留，PLAN、native recorder、产品 UI、candidate manifest 与既有 durable evidence 均未修改。

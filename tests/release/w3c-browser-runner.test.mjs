@@ -146,3 +146,10 @@ test('does not use WebDriver Refresh for Service Worker lifecycle checks', async
   const source = await readFile(new URL('../../scripts/run-w3c-browser.mjs', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /navigate\(\)\.refresh\(/)
 })
+
+test('keeps physical iOS Safari outside the desktop WebDriver runner', async () => {
+  const source = await readFile(new URL('../../scripts/run-w3c-browser.mjs', import.meta.url), 'utf8')
+  assert.match(source, /supportedDesktopFamilies = new Set\(\['firefox', 'safari'\]\)/)
+  assert.doesNotMatch(source, /supportedDesktopFamilies = new Set\([^\n]*ios-safari/)
+  assert.match(source, /physical iOS Safari uses the manual evidence protocol/)
+})

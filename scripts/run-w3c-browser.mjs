@@ -13,7 +13,7 @@ import { verifyReleaseCandidate } from './release-candidate.mjs'
 const { Builder, By } = selenium
 const root = process.cwd()
 const candidatePattern = /^sha256-[0-9a-f]{64}$/
-const supportedFamilies = new Set(['firefox', 'safari'])
+const supportedDesktopFamilies = new Set(['firefox', 'safari'])
 
 function downloadTimeoutForFamily(family) {
   return family === 'safari' ? 120_000 : 60_000
@@ -300,7 +300,9 @@ async function createDriver(family, executable, driverExecutable, downloadRoot) 
 
 async function main() {
   const family = option('--browser')
-  if (!supportedFamilies.has(family)) throw new Error('--browser must be firefox or safari.')
+  if (!supportedDesktopFamilies.has(family)) {
+    throw new Error('--browser must be desktop firefox or safari; physical iOS Safari uses the manual evidence protocol.')
+  }
   const candidateId = option('--candidate-id') ?? process.env.ICON_RELEASE_CANDIDATE_ID
   if (!candidatePattern.test(candidateId ?? '')) throw new Error('A sha256 release candidate ID is required.')
   const candidate = await verifyReleaseCandidate(root)

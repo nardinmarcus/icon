@@ -11,6 +11,10 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { unzipSync, zipSync } from 'fflate'
+import { XMLParser } from 'fast-xml-parser'
+import { createServer as createViteServer } from 'vite'
+import { z } from 'zod'
 import { summarizePlaywrightReport } from './real-browser-report.mjs'
 import { verifyReleaseCandidate } from './release-candidate.mjs'
 import {
@@ -22,15 +26,422 @@ import {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const candidatePattern = /^sha256-([0-9a-f]{64})$/
 const hashPattern = /^sha256-[0-9a-f]{64}$/
+const artifactHashPattern = /^[0-9a-f]{64}$/
 const versionPattern = /^\d+(?:\.\d+){1,3}$/
 const runtimePrefix = '.tmp/browser-matrix/'
 const persistentPrefix = 'tasks/release-evidence/records/browser/'
 const recordCommand = 'npm run release:evidence:browser'
 const chromiumFamilies = new Set(['chrome', 'edge'])
-const webdriverFamilies = new Set(['firefox', 'safari', 'ios-safari'])
+const webdriverFamilies = new Set(['firefox', 'safari'])
+const physicalIosFamily = 'ios-safari'
+const physicalIosRuntimeKind = 'physical-ios-safari'
+const canonicalProductionOrigin = 'https://icon.namooca.com'
+const physicalIosSourceFixturePath = 'tests/e2e/fixtures/path-only.svg'
+const physicalIosImportFilename = 'icon-validation.svg'
+const physicalIosImportName = 'icon-validation'
+const maxZipBytes = 512 * 1024 * 1024
+const maxZipEntries = 64
+const maxZipEntryBytes = 256 * 1024 * 1024
+const maxZipInflatedBytes = 512 * 1024 * 1024
+const defaultProductArtifactPaths = [
+  'android/README.md',
+  'android/play_store_512.png',
+  'android/res/drawable/ic_launcher_background.xml',
+  'android/res/drawable/ic_launcher_foreground.xml',
+  'android/res/drawable/ic_launcher_monochrome.xml',
+  'android/res/mipmap-anydpi-v26/ic_launcher.xml',
+  'android/res/mipmap-anydpi-v26/ic_launcher_round.xml',
+  'android/res/mipmap-hdpi/ic_launcher.png',
+  'android/res/mipmap-hdpi/ic_launcher_round.png',
+  'android/res/mipmap-mdpi/ic_launcher.png',
+  'android/res/mipmap-mdpi/ic_launcher_round.png',
+  'android/res/mipmap-xhdpi/ic_launcher.png',
+  'android/res/mipmap-xhdpi/ic_launcher_round.png',
+  'android/res/mipmap-xxhdpi/ic_launcher.png',
+  'android/res/mipmap-xxhdpi/ic_launcher_round.png',
+  'android/res/mipmap-xxxhdpi/ic_launcher.png',
+  'android/res/mipmap-xxxhdpi/ic_launcher_round.png',
+  'ios/Assets.xcassets/AppIcon.appiconset/AppIcon-Any-1024.png',
+  'ios/Assets.xcassets/AppIcon.appiconset/Contents.json',
+  'ios/README.md',
+  'web/README.md',
+  'web/apple-touch-icon.png',
+  'web/favicon.ico',
+  'web/icon-192-maskable.png',
+  'web/icon-192.png',
+  'web/icon-512-maskable.png',
+  'web/icon-512.png',
+  'web/manifest-icons.fragment.json',
+].sort()
+const iphoneRetailModelPattern = /^iPhone (?:SE \([1-9](?:st|nd|rd|th) generation\)|(?:[1-9]|[1-9][0-9])(?:e| (?:mini|Plus|Pro|Pro Max|Air))?)$/
+const ipadRetailModelPattern = /^iPad(?: (?:mini|Air|Pro))?(?: (?:11|12\.9|13)-inch)? (?:\([1-9][0-9]?(?:st|nd|rd|th) generation\)|\((?:A|M)[0-9]{1,2}(?: Pro)?\))$/
 
 function sha256(bytes) {
   return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+}
+
+function sha256Hex(bytes) {
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
+function normalizedColor(value, label) {
+  if (typeof value !== 'string' || !/^#[0-9a-f]{3}(?:[0-9a-f]{3})?(?:[0-9a-f]{2})?$/i.test(value)) {
+    throw new Error(`${label} uses a non-canonical path fill.`)
+  }
+  const digits = value.slice(1).toLowerCase()
+  const expanded = digits.length === 3 ? [...digits].map((digit) => `${digit}${digit}`).join('') : digits
+  return `#${expanded.length === 6 ? `${expanded}ff` : expanded}`
+}
+
+function pathTokens(value, label) {
+  if (typeof value !== 'string') throw new Error(`${label} has no path data.`)
+  const tokenPattern = /[AaCcHhLlMmQqSsTtVvZz]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g
+  const tokens = value.match(tokenPattern) ?? []
+  if (!tokens.length || value.replace(tokenPattern, '').replace(/[\s,]/g, '') !== '') {
+    throw new Error(`${label} has invalid path data.`)
+  }
+  return tokens.map((token) => /^[A-Za-z]$/.test(token) ? token : Number(token))
+}
+
+function canonicalPathOnlySvgBytes(bytes, label) {
+  let text
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch (error) {
+    throw new Error(`${label} is not UTF-8: ${error.message}`)
+  }
+  if (/<!DOCTYPE|<!ENTITY|<\?/i.test(text)) throw new Error(`${label} contains unsupported XML declarations.`)
+  let document
+  try {
+    document = new XMLParser({
+      ignoreAttributes: false,
+      attributeNamePrefix: '',
+      parseAttributeValue: false,
+      processEntities: false,
+      trimValues: true,
+    }).parse(text)
+  } catch (error) {
+    throw new Error(`${label} is not valid path-only SVG: ${error.message}`)
+  }
+  assertExactKeys(document, ['svg'], label)
+  const svg = document.svg
+  assertExactKeys(svg, ['xmlns', 'viewBox', 'path'], `${label} root`)
+  if (svg.xmlns !== 'http://www.w3.org/2000/svg') throw new Error(`${label} has the wrong SVG namespace.`)
+  const viewBox = typeof svg.viewBox === 'string' ? svg.viewBox.trim().split(/[\s,]+/).map(Number) : []
+  if (viewBox.length !== 4 || viewBox.some((value) => !Number.isFinite(value))) {
+    throw new Error(`${label} has an invalid viewBox.`)
+  }
+  const paths = Array.isArray(svg.path) ? svg.path : [svg.path]
+  const normalizedPaths = paths.map((entry, index) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw new Error(`${label} path ${index} is invalid.`)
+      }
+      const allowed = new Set(['d', 'fill', 'fill-rule', 'opacity'])
+      if (Object.keys(entry).some((key) => !allowed.has(key))) {
+        throw new Error(`${label} path ${index} has unsupported fields.`)
+      }
+      const opacity = entry.opacity === undefined ? 1 : Number(entry.opacity)
+      if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) {
+        throw new Error(`${label} path ${index} has invalid opacity.`)
+      }
+      const fillRule = entry['fill-rule'] ?? 'nonzero'
+      if (!['nonzero', 'evenodd'].includes(fillRule)) throw new Error(`${label} path ${index} has invalid fill rule.`)
+      return {
+        d: pathTokens(entry.d, `${label} path ${index}`).join(' '),
+        fill: normalizedColor(entry.fill ?? '#000000', `${label} path ${index}`),
+        fillRule,
+        opacity,
+      }
+  })
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.join(' ')}">${normalizedPaths
+    .map((entry) => `<path d="${entry.d}" fill="${entry.fill}" fill-rule="${entry.fillRule}" opacity="${entry.opacity}"/>`)
+    .join('')}</svg>`)
+}
+
+function inspectZipEntryNames(bytes, label) {
+  if (bytes.byteLength > maxZipBytes) throw new Error(`${label} exceeds the supported ZIP size.`)
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let end = -1
+  for (let offset = bytes.byteLength - 22; offset >= Math.max(0, bytes.byteLength - 65_557); offset -= 1) {
+    if (view.getUint32(offset, true) === 0x06054b50) {
+      end = offset
+      break
+    }
+  }
+  if (end < 0) throw new Error(`${label} has no ZIP end-of-central-directory record.`)
+  const archiveCommentLength = view.getUint16(end + 20, true)
+  if (archiveCommentLength !== 0 || end + 22 !== bytes.byteLength) {
+    throw new Error(`${label} contains a ZIP comment or trailing bytes.`)
+  }
+  if (
+    view.getUint16(end + 4, true) !== 0
+    || view.getUint16(end + 6, true) !== 0
+    || view.getUint16(end + 8, true) !== view.getUint16(end + 10, true)
+  ) {
+    throw new Error(`${label} must be a single-disk ZIP.`)
+  }
+  const count = view.getUint16(end + 10, true)
+  if (count > maxZipEntries) throw new Error(`${label} contains too many ZIP entries.`)
+  const centralSize = view.getUint32(end + 12, true)
+  const centralOffset = view.getUint32(end + 16, true)
+  if (centralOffset + centralSize !== end) throw new Error(`${label} has bytes outside its declared ZIP directory.`)
+  let offset = centralOffset
+  let inflatedBytes = 0
+  const names = []
+  const localRanges = []
+  for (let index = 0; index < count; index += 1) {
+    if (offset + 46 > end || view.getUint32(offset, true) !== 0x02014b50) {
+      throw new Error(`${label} has a malformed ZIP central directory.`)
+    }
+    const entryBytes = view.getUint32(offset + 24, true)
+    inflatedBytes += entryBytes
+    if (entryBytes > maxZipEntryBytes || inflatedBytes > maxZipInflatedBytes) {
+      throw new Error(`${label} expands beyond the supported memory boundary.`)
+    }
+    const nameLength = view.getUint16(offset + 28, true)
+    const extraLength = view.getUint16(offset + 30, true)
+    const commentLength = view.getUint16(offset + 32, true)
+    if (extraLength !== 0 || commentLength !== 0) {
+      throw new Error(`${label} contains ZIP entry metadata outside the retained file payloads.`)
+    }
+    const nextOffset = offset + 46 + nameLength + extraLength + commentLength
+    if (nextOffset > end) throw new Error(`${label} has a truncated ZIP central directory.`)
+    const name = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(offset + 46, offset + 46 + nameLength))
+    const localOffset = view.getUint32(offset + 42, true)
+    if (localOffset + 30 > centralOffset || view.getUint32(localOffset, true) !== 0x04034b50) {
+      throw new Error(`${label} has an invalid ZIP local header.`)
+    }
+    const localFlags = view.getUint16(localOffset + 6, true)
+    const localMethod = view.getUint16(localOffset + 8, true)
+    const localNameLength = view.getUint16(localOffset + 26, true)
+    const localExtraLength = view.getUint16(localOffset + 28, true)
+    const compressedBytes = view.getUint32(offset + 20, true)
+    if (
+      localExtraLength !== 0
+      || localFlags !== view.getUint16(offset + 8, true)
+      || localMethod !== view.getUint16(offset + 10, true)
+      || (localFlags & 0x08) !== 0
+      || view.getUint32(localOffset + 14, true) !== view.getUint32(offset + 16, true)
+      || view.getUint32(localOffset + 18, true) !== compressedBytes
+      || view.getUint32(localOffset + 22, true) !== entryBytes
+      || localNameLength !== nameLength
+      || new TextDecoder('utf-8', { fatal: true }).decode(
+        bytes.subarray(localOffset + 30, localOffset + 30 + localNameLength),
+      ) !== name
+    ) {
+      throw new Error(`${label} local and central ZIP headers differ or contain unsupported metadata.`)
+    }
+    const localEnd = localOffset + 30 + localNameLength + compressedBytes
+    if (localEnd > centralOffset) throw new Error(`${label} has a truncated ZIP entry payload.`)
+    localRanges.push([localOffset, localEnd])
+    names.push(name)
+    offset = nextOffset
+  }
+  if (offset !== end) throw new Error(`${label} has undeclared bytes in its ZIP directory.`)
+  localRanges.sort(([left], [right]) => left - right)
+  let expectedLocalOffset = 0
+  for (const [localOffset, localEnd] of localRanges) {
+    if (localOffset !== expectedLocalOffset) throw new Error(`${label} has bytes outside its declared ZIP entries.`)
+    expectedLocalOffset = localEnd
+  }
+  if (expectedLocalOffset !== centralOffset) throw new Error(`${label} has bytes before its ZIP directory.`)
+  const normalized = new Set()
+  for (const name of names) {
+    const key = name.toLowerCase()
+    if (
+      normalized.has(key)
+      || name.startsWith('/')
+      || name.includes('\\')
+      || name.split('/').some((segment) => !segment || segment === '.' || segment === '..')
+    ) {
+      throw new Error(`${label} contains a duplicate or unsafe ZIP entry: ${name}.`)
+    }
+    normalized.add(key)
+  }
+  return names
+}
+
+function unpackVerifiedZip(bytes, label) {
+  const names = inspectZipEntryNames(bytes, label)
+  let entries
+  try {
+    entries = unzipSync(bytes)
+  } catch (error) {
+    throw new Error(`${label} is not a valid ZIP: ${error.message}`)
+  }
+  if (JSON.stringify(Object.keys(entries).sort()) !== JSON.stringify([...names].sort())) {
+    throw new Error(`${label} ZIP directory differs from its decoded entries.`)
+  }
+  const canonicalBytes = zipSync(entries, { level: 6, mtime: new Date(2000, 0, 1, 0, 0, 0) })
+  if (!Buffer.from(bytes).equals(canonicalBytes)) {
+    throw new Error(`${label} is not the canonical repository ZIP wire format.`)
+  }
+  return entries
+}
+
+function assertExactKeys(value, expectedKeys, label) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`${label} must be an object.`)
+  }
+  const actualKeys = Object.keys(value)
+  const expected = new Set(expectedKeys)
+  const missing = expectedKeys.filter((key) => !Object.hasOwn(value, key))
+  const extra = actualKeys.filter((key) => !expected.has(key))
+  if (missing.length || extra.length) {
+    throw new Error(`${label} fields are not closed (missing: ${missing.join(', ') || 'none'}; extra: ${extra.join(', ') || 'none'}).`)
+  }
+}
+
+function assertUtcTimestamp(value, label) {
+  if (
+    typeof value !== 'string'
+    || !value.endsWith('Z')
+    || Number.isNaN(Date.parse(value))
+    || new Date(value).toISOString() !== value
+  ) {
+    throw new Error(`${label} must be an exact UTC timestamp.`)
+  }
+}
+
+const doctorString = z.string().trim().min(1)
+const doctorHash = z.string().regex(hashPattern)
+const doctorArtifactHash = z.string().regex(artifactHashPattern)
+const doctorTarget = z.enum(['android', 'ios', 'web'])
+const doctorEffect = z.enum(['none', 'drop-shadow', 'cast-shadow', 'score'])
+const doctorColor = z.strictObject({
+  red: z.number().int().min(0).max(255),
+  green: z.number().int().min(0).max(255),
+  blue: z.number().int().min(0).max(255),
+  alpha: z.number().int().min(0).max(255),
+})
+const doctorBackground = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('solid'), color: doctorColor }),
+  z.strictObject({
+    kind: z.literal('linear-gradient'),
+    startColor: doctorColor,
+    endColor: doctorColor,
+    angleDegrees: z.number().finite(),
+  }),
+  z.strictObject({
+    kind: z.literal('image'),
+    assetSha256: doctorArtifactHash,
+    fit: z.enum(['cover', 'contain']),
+    positionX: z.number().finite(),
+    positionY: z.number().finite(),
+  }),
+])
+const doctorForeground = z.strictObject({
+  scale: z.number().finite(),
+  positionX: z.number().finite(),
+  positionY: z.number().finite(),
+  padding: z.number().finite(),
+  trim: z.boolean(),
+  effect: doctorEffect,
+})
+const doctorFixtureIdentity = z.strictObject({
+  id: doctorString,
+  version: doctorString,
+  hash: doctorHash,
+})
+const doctorIssue = z.strictObject({
+  schemaVersion: z.literal(1),
+  issueId: doctorString,
+  severity: z.literal('info'),
+  target: doctorTarget,
+  ruleId: doctorString,
+  classification: z.enum(['deterministic', 'heuristic']),
+  enforcement: z.literal('integration-doc'),
+  title: doctorString,
+  summary: doctorString,
+  appliesTo: z.array(doctorString),
+  affectedArtifacts: z.array(z.strictObject({ artifactId: doctorString, path: doctorString })),
+  sourceDetails: z.array(z.strictObject({
+    sourceId: doctorString,
+    title: doctorString,
+    sourceUrl: doctorString,
+    locator: doctorString,
+    documentVersion: doctorString,
+    checkedAt: doctorString,
+  })),
+  nextAction: doctorString,
+  fixture: doctorFixtureIdentity,
+}).refine((issue) => issue.issueId === `${issue.target}:${issue.ruleId}`, 'Issue ID is not canonical.')
+const doctorReportSchema = z.strictObject({
+  schemaVersion: z.literal(7),
+  exportedAt: doctorString,
+  appVersion: z.string().regex(versionPattern),
+  rendererVersion: z.literal('mvp-raster-vector-v5'),
+  project: z.strictObject({
+    name: doctorString,
+    schemaVersion: z.number().int().positive(),
+    sourceSha256: doctorArtifactHash,
+    sourceOrigin: z.strictObject({ kind: z.literal('upload') }),
+  }),
+  status: z.literal('passed'),
+  issues: z.array(doctorIssue),
+  vectorEligibility: z.strictObject({
+    foreground: z.enum(['eligible', 'ineligible:raster-source', 'ineligible:text-source', 'ineligible:foreground-effect']),
+    background: z.enum(['eligible', 'ineligible:background-image']),
+    monochrome: z.enum(['eligible', 'ineligible:raster-source', 'ineligible:text-source']),
+  }),
+  effectRendering: z.strictObject({
+    foreground: doctorEffect,
+    androidForeground: doctorEffect,
+    monochrome: z.literal('none'),
+    monochromePolicy: z.literal('shared-effects-excluded'),
+  }),
+  resolvedScopes: z.array(z.strictObject({
+    target: doctorTarget,
+    scope: z.enum(['adaptive', 'monochrome', 'legacy', 'play-store', 'any', 'dark', 'tinted', 'regular', 'maskable']),
+    delivery: z.enum(['slice1', 'mvp', 'preview-only']),
+    enabled: z.boolean().optional(),
+    shape: z.enum(['square', 'squircle', 'circle']).optional(),
+    overrideFields: z.array(doctorString),
+    recipe: z.strictObject({ background: doctorBackground, foreground: doctorForeground }),
+  })),
+  renderingFixtures: z.array(doctorFixtureIdentity),
+  fixtures: z.array(z.strictObject({
+    target: doctorTarget,
+    profile: z.enum(['slice1', 'mvp']),
+    spec: doctorFixtureIdentity.extend({ checkedAt: doctorString, sources: z.array(doctorString) }),
+    contract: doctorFixtureIdentity.extend({ checkedAt: doctorString }),
+  })),
+  artifacts: z.array(z.strictObject({
+    target: doctorTarget,
+    path: doctorString,
+    mediaType: doctorString,
+    byteLength: z.number().int().positive(),
+    sha256: doctorArtifactHash,
+    sourceRuleIds: z.array(doctorString),
+  })),
+})
+
+function assertClosedDoctorReport(report, label) {
+  const result = doctorReportSchema.safeParse(report)
+  if (!result.success) {
+    throw new Error(`${label} Doctor report does not match the closed production shape: ${z.prettifyError(result.error)}`)
+  }
+  assertUtcTimestamp(report.exportedAt, `${label} Doctor exportedAt`)
+}
+
+let projectFileV8SchemaPromise
+
+async function loadProjectFileV8Schema() {
+  projectFileV8SchemaPromise ??= (async () => {
+    const server = await createViteServer({
+      root,
+      appType: 'custom',
+      logLevel: 'silent',
+      server: { middlewareMode: true },
+    })
+    try {
+      const { projectFileV8Schema } = await server.ssrLoadModule('/src/project-file/schema.ts')
+      return projectFileV8Schema
+    } finally {
+      await server.close()
+    }
+  })()
+  return projectFileV8SchemaPromise
 }
 
 function assertSafeRuntimePath(relativePath, label) {
@@ -56,6 +467,174 @@ async function readRuntimeFile(repositoryRoot, relativePath, label) {
     throw new Error(`${label} resolves outside the browser matrix runtime directory.`)
   }
   return { bytes: await readFile(resolvedPath), relativePath }
+}
+
+async function readPhysicalIosSourceFixture(repositoryRoot) {
+  const resolvedRoot = await realpath(repositoryRoot)
+  const absolutePath = path.join(resolvedRoot, ...physicalIosSourceFixturePath.split('/'))
+  const stats = await lstat(absolutePath)
+  if (!stats.isFile() || stats.isSymbolicLink()) {
+    throw new Error('The physical iOS Safari source fixture must be a committed regular file.')
+  }
+  const resolvedPath = await realpath(absolutePath)
+  if (resolvedPath !== absolutePath) {
+    throw new Error('The physical iOS Safari source fixture must not resolve through a link.')
+  }
+  return readFile(resolvedPath)
+}
+
+function assertRuntimeArtifactReference(reference, expectedKeys, label) {
+  assertExactKeys(reference, expectedKeys, label)
+  assertSafeRuntimePath(reference.path, `${label}.path`)
+  if (
+    !Number.isSafeInteger(reference.bytes)
+    || reference.bytes <= 0
+    || !hashPattern.test(reference.sha256)
+  ) {
+    throw new Error(`${label} bytes or SHA-256 is invalid.`)
+  }
+}
+
+async function readVerifiedRuntimeArtifact(repositoryRoot, reference, expectedKeys, label) {
+  assertRuntimeArtifactReference(reference, expectedKeys, label)
+  const source = await readRuntimeFile(repositoryRoot, reference.path, label)
+  if (source.bytes.byteLength !== reference.bytes || sha256(source.bytes) !== reference.sha256) {
+    throw new Error(`${label} bytes or SHA-256 differs from the physical-device run.`)
+  }
+  return source
+}
+
+async function inspectDefaultZip(bytes, label, expectedProject) {
+  const entries = unpackVerifiedZip(bytes, label)
+  const reportBytes = entries['icon-doctor.json']
+  if (!reportBytes) throw new Error(`${label} is missing icon-doctor.json.`)
+  let report
+  try {
+    report = JSON.parse(new TextDecoder().decode(reportBytes))
+  } catch (error) {
+    throw new Error(`${label} has invalid icon-doctor.json: ${error.message}`)
+  }
+  assertClosedDoctorReport(report, label)
+  assertExactKeys(
+    report.project,
+    ['name', 'schemaVersion', 'sourceSha256', 'sourceOrigin'],
+    `${label} Doctor project`,
+  )
+  assertExactKeys(report.project.sourceOrigin, ['kind'], `${label} Doctor source origin`)
+  if (
+    report.project.name !== physicalIosImportName
+    || report.project.schemaVersion !== 8
+    || report.project.sourceSha256 !== expectedProject.sourceSha256
+    || report.project.sourceOrigin.kind !== 'upload'
+  ) {
+    throw new Error(`${label} Doctor project does not bind the generic clean-room import.`)
+  }
+  const targets = [...new Set(report.resolvedScopes?.map(({ target }) => target))]
+  const reportArtifacts = report.artifacts
+  if (
+    report.status !== 'passed'
+    || reportArtifacts?.length !== 28
+    || Object.keys(entries).length !== 29
+    || JSON.stringify(targets) !== JSON.stringify(['android', 'ios', 'web'])
+  ) {
+    throw new Error(`${label} does not match the closed default three-target ZIP contract.`)
+  }
+  const artifactPaths = []
+  for (const [index, artifact] of reportArtifacts.entries()) {
+    if (
+      !artifact
+      || typeof artifact !== 'object'
+      || !['android', 'ios', 'web'].includes(artifact.target)
+      || typeof artifact.path !== 'string'
+      || path.posix.isAbsolute(artifact.path)
+      || artifact.path.includes('\\')
+      || artifact.path.split('/').some((segment) => !segment || segment === '.' || segment === '..')
+      || !Number.isSafeInteger(artifact.byteLength)
+      || artifact.byteLength <= 0
+      || !artifactHashPattern.test(artifact.sha256)
+    ) {
+      throw new Error(`${label} report artifact ${index} is invalid.`)
+    }
+    const artifactPath = `${artifact.target}/${artifact.path}`
+    if (artifactPaths.includes(artifactPath)) throw new Error(`${label} report contains duplicate artifact paths.`)
+    artifactPaths.push(artifactPath)
+    const artifactBytes = entries[artifactPath]
+    if (
+      !artifactBytes
+      || artifactBytes.byteLength !== artifact.byteLength
+      || sha256Hex(artifactBytes) !== artifact.sha256
+    ) {
+      throw new Error(`${label} artifact bytes differ from icon-doctor.json.`)
+    }
+  }
+  const expectedPaths = [...artifactPaths, 'icon-doctor.json'].sort()
+  const actualPaths = Object.keys(entries).sort()
+  if (
+    JSON.stringify(artifactPaths.sort()) !== JSON.stringify(defaultProductArtifactPaths)
+    || JSON.stringify(actualPaths) !== JSON.stringify([...defaultProductArtifactPaths, 'icon-doctor.json'].sort())
+    || JSON.stringify(actualPaths) !== JSON.stringify(expectedPaths)
+  ) {
+    throw new Error(`${label} differs from the canonical default Doctor artifact set.`)
+  }
+  return {
+    entries: actualPaths.length,
+    artifactCount: reportArtifacts.length,
+    doctorSha256: sha256(reportBytes),
+    artifactManifest: reportArtifacts.map((artifact) => ({
+      path: `${artifact.target}/${artifact.path}`,
+      bytes: artifact.byteLength,
+      sha256: `sha256-${artifact.sha256}`,
+    })).sort((left, right) => left.path < right.path ? -1 : left.path > right.path ? 1 : 0),
+  }
+}
+
+async function inspectSavedProject(bytes, label, sourceFixtureBytes) {
+  const entries = unpackVerifiedZip(bytes, label)
+  if (JSON.stringify(Object.keys(entries).sort()) !== JSON.stringify(['assets/source.svg', 'project.json'])) {
+    throw new Error(`${label} contains files outside the closed project payload.`)
+  }
+  if (!entries['project.json'] || !entries['assets/source.svg']) {
+    throw new Error(`${label} is missing its closed project payload.`)
+  }
+  let project
+  try {
+    project = JSON.parse(new TextDecoder().decode(entries['project.json']))
+  } catch (error) {
+    throw new Error(`${label} has invalid project.json: ${error.message}`)
+  }
+  const schemaResult = (await loadProjectFileV8Schema()).safeParse(project)
+  if (!schemaResult.success) {
+    throw new Error(`${label} does not match the closed production v8 project schema: ${z.prettifyError(schemaResult.error)}`)
+  }
+  project = schemaResult.data
+  assertExactKeys(project.source, ['kind', 'name', 'originalByteLength', 'asset'], `${label} source`)
+  assertExactKeys(project.source.asset, ['path', 'mediaType', 'byteLength', 'sha256'], `${label} source asset`)
+  assertExactKeys(project.sourceOrigin, ['kind'], `${label} source origin`)
+  const sourceBytes = entries['assets/source.svg']
+  const canonicalSourceBytes = canonicalPathOnlySvgBytes(
+    sourceFixtureBytes,
+    'Committed physical iOS Safari source fixture',
+  )
+  const sourceSha256 = sha256Hex(sourceBytes)
+  const foregroundScale = project.recipe?.foreground?.scale
+  if (
+    project.schemaVersion !== 8
+    || project.name !== physicalIosImportName
+    || project.source?.kind !== 'path-only-svg'
+    || project.source.name !== physicalIosImportName
+    || project.source.originalByteLength !== sourceFixtureBytes.byteLength
+    || project.source.asset.path !== 'assets/source.svg'
+    || project.source.asset.mediaType !== 'image/svg+xml'
+    || project.source.asset.byteLength !== sourceBytes.byteLength
+    || project.source.asset.sha256 !== sourceSha256
+    || project.sourceOrigin.kind !== 'upload'
+    || !Buffer.from(sourceBytes).equals(canonicalSourceBytes)
+    || typeof foregroundScale !== 'number'
+    || !Number.isFinite(foregroundScale)
+  ) {
+    throw new Error(`${label} does not preserve the aliased committed clean-room path-only project.`)
+  }
+  return { schemaVersion: project.schemaVersion, foregroundScale, sourceSha256 }
 }
 
 async function assertExternalFileHash(filePath, expectedHash, label) {
@@ -152,6 +731,282 @@ async function loadWebDriverRun(repositoryRoot, source, run, identity) {
   ]
 }
 
+async function loadPhysicalIosRun(repositoryRoot, source, run, candidateId) {
+  assertExactKeys(run, [
+    'schemaVersion',
+    'status',
+    'candidateId',
+    'startedAt',
+    'checkedAt',
+    'runtime',
+    'browser',
+    'device',
+    'origin',
+    'workflow',
+    'artifacts',
+    'privacy',
+  ], 'Physical iOS Safari run')
+  if (run.schemaVersion !== 1 || run.status !== 'passed' || run.candidateId !== candidateId) {
+    throw new Error('Physical iOS Safari run is not a passed current-candidate record.')
+  }
+  assertUtcTimestamp(run.startedAt, 'Physical iOS Safari startedAt')
+  assertUtcTimestamp(run.checkedAt, 'Physical iOS Safari checkedAt')
+  if (Date.parse(run.startedAt) > Date.parse(run.checkedAt)) {
+    throw new Error('Physical iOS Safari timestamps are out of order.')
+  }
+
+  assertExactKeys(run.runtime, ['kind', 'captureMethod', 'desktopWebDriver'], 'Physical iOS Safari runtime')
+  if (
+    run.runtime.kind !== physicalIosRuntimeKind
+    || run.runtime.captureMethod !== 'manual-on-device'
+    || run.runtime.desktopWebDriver !== false
+  ) {
+    throw new Error('iOS Safari evidence must come from a manual physical-device runtime, never desktop WebDriver.')
+  }
+  assertExactKeys(run.browser, ['family', 'name', 'version'], 'Physical iOS Safari browser')
+  if (
+    run.browser.family !== physicalIosFamily
+    || run.browser.name !== 'Safari'
+    || !versionPattern.test(run.browser.version)
+  ) {
+    throw new Error('Physical iOS Safari browser identity is invalid.')
+  }
+  const expectedRuntimePrefix = `${runtimePrefix}${physicalIosFamily}-${run.browser.version}/`
+  if (source.relativePath !== `${expectedRuntimePrefix}run.json`) {
+    throw new Error(`Physical iOS Safari run must use ${expectedRuntimePrefix}run.json.`)
+  }
+
+  assertExactKeys(run.device, ['class', 'model', 'os'], 'Physical iOS Safari device')
+  assertExactKeys(run.device.os, ['name', 'version', 'build'], 'Physical iOS Safari operating system')
+  const expectedOsName = run.device.class === 'iphone' ? 'iOS' : run.device.class === 'ipad' ? 'iPadOS' : null
+  const retailModelPattern = run.device.class === 'iphone'
+    ? iphoneRetailModelPattern
+    : run.device.class === 'ipad'
+      ? ipadRetailModelPattern
+      : null
+  if (
+    !retailModelPattern
+    || typeof run.device.model !== 'string'
+    || !retailModelPattern.test(run.device.model)
+    || run.device.os.name !== expectedOsName
+    || !versionPattern.test(run.device.os.version)
+    || !/^\d{2,3}[A-Z][0-9A-Za-z]{1,12}$/.test(run.device.os.build)
+  ) {
+    throw new Error('Physical iOS Safari device identity must be a sanitized iPhone/iPad model and OS build.')
+  }
+  if (run.origin !== canonicalProductionOrigin) {
+    throw new Error(`Physical iOS Safari must use the canonical production origin ${canonicalProductionOrigin}.`)
+  }
+
+  assertExactKeys(run.workflow, [
+    'sourceImported',
+    'serviceWorker',
+    'projectSaveOpen',
+    'onlineExport',
+    'offline',
+    'offlineExport',
+    'cancellation',
+  ], 'Physical iOS Safari workflow')
+  assertExactKeys(run.workflow.serviceWorker, [
+    'controlledOnline',
+    'controlledAfterOfflineReload',
+  ], 'Physical iOS Safari Service Worker workflow')
+  assertExactKeys(run.workflow.projectSaveOpen, [
+    'saved',
+    'opened',
+    'restored',
+    'schemaVersion',
+    'foregroundScale',
+    'restoredForegroundScale',
+  ], 'Physical iOS Safari Save/Open workflow')
+  assertExactKeys(run.workflow.onlineExport, ['completed'], 'Physical iOS Safari online export')
+  assertExactKeys(run.workflow.offline, [
+    'originDisconnected',
+    'networkProbeFailed',
+    'reloaded',
+    'recoveredProject',
+    'edited',
+  ], 'Physical iOS Safari offline workflow')
+  assertExactKeys(run.workflow.offlineExport, ['completed'], 'Physical iOS Safari offline export')
+  assertExactKeys(run.workflow.cancellation, [
+    'attempted',
+    'beforeFileCount',
+    'afterFileCount',
+    'byteDelta',
+    'noPartialFile',
+  ], 'Physical iOS Safari cancellation workflow')
+  const requiredTruths = [
+    run.workflow.sourceImported,
+    run.workflow.serviceWorker.controlledOnline,
+    run.workflow.serviceWorker.controlledAfterOfflineReload,
+    run.workflow.projectSaveOpen.saved,
+    run.workflow.projectSaveOpen.opened,
+    run.workflow.projectSaveOpen.restored,
+    run.workflow.onlineExport.completed,
+    run.workflow.offline.originDisconnected,
+    run.workflow.offline.networkProbeFailed,
+    run.workflow.offline.reloaded,
+    run.workflow.offline.recoveredProject,
+    run.workflow.offline.edited,
+    run.workflow.offlineExport.completed,
+    run.workflow.cancellation.attempted,
+    run.workflow.cancellation.noPartialFile,
+  ]
+  if (requiredTruths.some((value) => value !== true)) {
+    throw new Error('Physical iOS Safari workflow is incomplete.')
+  }
+  const cancellation = run.workflow.cancellation
+  if (
+    !Number.isSafeInteger(cancellation.beforeFileCount)
+    || cancellation.beforeFileCount < 0
+    || cancellation.afterFileCount !== cancellation.beforeFileCount
+    || cancellation.byteDelta !== 0
+  ) {
+    throw new Error('Physical iOS Safari cancellation did not prove zero residual files and bytes.')
+  }
+
+  assertExactKeys(run.privacy, [
+    'deviceIdentifiersRetained',
+    'accountDataRetained',
+    'personalDataRetained',
+    'sourceAssetRetained',
+    'sourceFilenameRetained',
+  ], 'Physical iOS Safari privacy boundary')
+  if (Object.values(run.privacy).some((value) => value !== false)) {
+    throw new Error('Physical iOS Safari evidence must not retain personal identifiers, account data, or source material.')
+  }
+
+  assertExactKeys(run.artifacts, ['source', 'project', 'onlineZip', 'offlineZip'], 'Physical iOS Safari artifacts')
+  const expectedArtifactPaths = {
+    source: `${expectedRuntimePrefix}${physicalIosImportFilename}`,
+    project: `${expectedRuntimePrefix}saved.icon-project`,
+    onlineZip: `${expectedRuntimePrefix}online.zip`,
+    offlineZip: `${expectedRuntimePrefix}offline.zip`,
+  }
+  for (const [role, expectedPath] of Object.entries(expectedArtifactPaths)) {
+    if (run.artifacts[role]?.path !== expectedPath) {
+      throw new Error(`Physical iOS Safari ${role} must use the generic privacy-safe runtime path ${expectedPath}.`)
+    }
+  }
+  const references = Object.values(run.artifacts)
+  if (new Set(references.map(({ path: artifactPath }) => artifactPath)).size !== references.length) {
+    throw new Error('Physical iOS Safari artifact paths must be unique.')
+  }
+  const sourceFixtureBytes = await readPhysicalIosSourceFixture(repositoryRoot)
+  const sourceInput = await readVerifiedRuntimeArtifact(
+    repositoryRoot,
+    run.artifacts.source,
+    ['path', 'bytes', 'sha256'],
+    'Physical iOS Safari aliased source',
+  )
+  if (!sourceInput.bytes.equals(sourceFixtureBytes)) {
+    throw new Error('Physical iOS Safari aliased source differs from the committed clean-room fixture bytes.')
+  }
+  const projectSource = await readVerifiedRuntimeArtifact(
+    repositoryRoot,
+    run.artifacts.project,
+    ['path', 'bytes', 'sha256'],
+    'Physical iOS Safari transient project',
+  )
+  const project = await inspectSavedProject(
+    projectSource.bytes,
+    'Physical iOS Safari transient project',
+    sourceFixtureBytes,
+  )
+  const projectWorkflow = run.workflow.projectSaveOpen
+  if (
+    projectWorkflow.schemaVersion !== project.schemaVersion
+    || projectWorkflow.foregroundScale !== project.foregroundScale
+    || projectWorkflow.restoredForegroundScale !== project.foregroundScale
+  ) {
+    throw new Error('Physical iOS Safari Save/Open restoration differs from the verified project bytes.')
+  }
+
+  const zipKeys = ['path', 'bytes', 'sha256', 'entries', 'artifactCount']
+  const onlineSource = await readVerifiedRuntimeArtifact(
+    repositoryRoot,
+    run.artifacts.onlineZip,
+    zipKeys,
+    'Physical iOS Safari online ZIP',
+  )
+  const offlineSource = await readVerifiedRuntimeArtifact(
+    repositoryRoot,
+    run.artifacts.offlineZip,
+    zipKeys,
+    'Physical iOS Safari offline ZIP',
+  )
+  const zipInspections = {}
+  for (const [label, reference, artifact] of [
+    ['online', run.artifacts.onlineZip, onlineSource],
+    ['offline', run.artifacts.offlineZip, offlineSource],
+  ]) {
+    const inspected = await inspectDefaultZip(
+      artifact.bytes,
+      `Physical iOS Safari ${label} ZIP`,
+      project,
+    )
+    if (reference.entries !== inspected.entries || reference.artifactCount !== inspected.artifactCount) {
+      throw new Error(`Physical iOS Safari ${label} ZIP counts differ from the retained bytes.`)
+    }
+    zipInspections[label] = inspected
+  }
+  if (run.artifacts.onlineZip.sha256 === run.artifacts.offlineZip.sha256) {
+    throw new Error('Physical iOS Safari offline edit must produce a distinct verified ZIP.')
+  }
+
+  const version = run.browser.version
+  const persistentRunBytes = Buffer.from(`${JSON.stringify({
+    schemaVersion: 1,
+    evidenceKind: physicalIosRuntimeKind,
+    candidateId: run.candidateId,
+    startedAt: run.startedAt,
+    checkedAt: run.checkedAt,
+    runtime: run.runtime,
+    browser: run.browser,
+    device: run.device,
+    origin: run.origin,
+    workflow: run.workflow,
+    artifacts: {
+      source: {
+        retained: false,
+        bytes: run.artifacts.source.bytes,
+        sha256: run.artifacts.source.sha256,
+      },
+      project: {
+        retained: false,
+        bytes: run.artifacts.project.bytes,
+        sha256: run.artifacts.project.sha256,
+      },
+      onlineZip: {
+        retained: false,
+        bytes: run.artifacts.onlineZip.bytes,
+        sha256: run.artifacts.onlineZip.sha256,
+        entries: run.artifacts.onlineZip.entries,
+        artifactCount: run.artifacts.onlineZip.artifactCount,
+        doctorSha256: zipInspections.online.doctorSha256,
+        artifacts: zipInspections.online.artifactManifest,
+      },
+      offlineZip: {
+        retained: false,
+        bytes: run.artifacts.offlineZip.bytes,
+        sha256: run.artifacts.offlineZip.sha256,
+        entries: run.artifacts.offlineZip.entries,
+        artifactCount: run.artifacts.offlineZip.artifactCount,
+        doctorSha256: zipInspections.offline.doctorSha256,
+        artifacts: zipInspections.offline.artifactManifest,
+      },
+    },
+    privacy: run.privacy,
+  }, null, 2)}\n`)
+  return {
+    family: physicalIosFamily,
+    version,
+    artifacts: [
+      { filename: `${physicalIosFamily}-${version}-run.json`, bytes: persistentRunBytes },
+    ],
+  }
+}
+
 async function loadBrowserRun(repositoryRoot, candidateId, runPath) {
   const source = await readRuntimeFile(repositoryRoot, runPath, 'Browser run')
   let run
@@ -159,6 +1014,10 @@ async function loadBrowserRun(repositoryRoot, candidateId, runPath) {
     run = JSON.parse(source.bytes.toString('utf8'))
   } catch (error) {
     throw new Error(`Browser run is not valid JSON: ${error.message}`)
+  }
+  if (run?.browser?.family === physicalIosFamily) {
+    const physical = await loadPhysicalIosRun(repositoryRoot, source, run, candidateId)
+    return { ...physical, checkedAt: run.checkedAt, run }
   }
   const identity = assertCommonRun(run, candidateId, runPath)
   const artifacts = chromiumFamilies.has(identity.family)
@@ -266,8 +1125,18 @@ export async function recordBrowserReleaseEvidence(
       rows: runs.map(({ family, version, run }) => ({
         family,
         version,
-        executableSha256: run.browser.executableSha256,
-        driverSha256: run.browser.driverSha256 ?? null,
+        ...(family === physicalIosFamily ? {
+          runtimeKind: run.runtime.kind,
+          origin: run.origin,
+          deviceClass: run.device.class,
+          deviceModel: run.device.model,
+          osName: run.device.os.name,
+          osVersion: run.device.os.version,
+          osBuild: run.device.os.build,
+        } : {
+          executableSha256: run.browser.executableSha256,
+          driverSha256: run.browser.driverSha256 ?? null,
+        }),
       })),
     },
     commands: [
@@ -276,7 +1145,7 @@ export async function recordBrowserReleaseEvidence(
     ],
     assertions: [
       ...runs.map(({ family, version }) => `${family} ${version} passed its complete candidate-bound real-browser row.`),
-      'These rows are partial matrix evidence only; missing Safari, iOS Safari, or release-freshness authority remains explicit in the requirement blockers.',
+      'These rows are partial matrix evidence only; every required desktop row, physical iOS Safari row, and release-freshness authority must remain explicit until independently complete.',
     ],
     artifacts,
   }
@@ -304,7 +1173,7 @@ export async function recordBrowserReleaseEvidence(
       recordReference,
     ],
     blockers: [
-      'The complete current release matrix still requires real Safari and real iOS Safari authority plus a current official release catalog for every row.',
+      'The complete current release matrix still requires every desktop row, physical iOS Safari authority, and a current official release catalog.',
     ],
     note: `Candidate-bound partial real-browser rows recorded: ${rowSummary}.`,
   } : entry)

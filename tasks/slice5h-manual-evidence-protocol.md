@@ -40,6 +40,90 @@ The helper verifies the repository candidate before and after the zero-retry sui
 
 For installed Safari, use `npm run release:browser:webdriver -- --browser safari --candidate-id sha256-CANDIDATE`. Safari WebDriver does not configure a download folder: `--download-dir`, when supplied, is only the folder observed by the runner and must already match Safari's configured download location. The default observes `~/Downloads`. Safari receives a 120-second download-finalization boundary because a complete file can remain inside its `.download` package after the network transfer; Firefox retains the 60-second boundary. The runner also reselects Safari's current window and waits for a visible document after each completed download because the WebDriver page can otherwise remain hidden and reject the next user-gesture download.
 
+### Physical iOS Safari
+
+Physical iPhone/iPad Safari is never produced by `release:browser:webdriver`; that command remains desktop Firefox/Safari only. The source of truth is the exact committed bytes of `tests/e2e/fixtures/path-only.svg`, but that repository filename must never be imported on the device. First make a byte-for-byte copy named `icon-validation.svg`, transfer and import only that generic alias, and delete the device copy after the run. Perform the row manually on the supported physical device against the canonical production origin `https://icon.namooca.com`, then place only these generic transient inputs below `.tmp/browser-matrix/ios-safari-VERSION/`:
+
+- `run.json`: the exact closed record described below;
+- `icon-validation.svg`: the byte-exact aliased clean-room fixture, used only to bind the imported source and excluded from durable evidence;
+- `saved.icon-project`: used only to verify the Save/Open round trip and excluded from durable evidence because it embeds the clean-room source;
+- `online.zip` and `offline.zip`: the two default three-target exports used transiently to verify bytes, hashes, the 29-entry set, 28-artifact Doctor set, and three resolved targets; neither ZIP is retained.
+
+The row must use the repository-owned clean-room fixture without recording its filename. Do not add free-text notes, screenshots, recordings, UDIDs, serial numbers, device names, Apple IDs, account/email fields, participant identity, source bytes, or original source filenames. Device identity is limited to the public retail class/model, OS version/build, and Safari version. The recorder accepts only closed retail-model forms such as `iPhone 17 Pro`, `iPhone SE (3rd generation)`, `iPad Air 13-inch (M3)`, or `iPad (10th generation)`; never append a device name, owner, inventory tag, or other annotation. Use an accepted `iPhone …` model with `iOS`, or an accepted `iPad …` model with `iPadOS`.
+
+`run.json` has no optional or extension fields. Its exact shape is:
+
+```json
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "candidateId": "sha256-CANDIDATE",
+  "startedAt": "2026-07-21T00:00:00.000Z",
+  "checkedAt": "2026-07-21T00:12:00.000Z",
+  "runtime": {
+    "kind": "physical-ios-safari",
+    "captureMethod": "manual-on-device",
+    "desktopWebDriver": false
+  },
+  "browser": { "family": "ios-safari", "name": "Safari", "version": "26.0" },
+  "device": {
+    "class": "iphone",
+    "model": "iPhone 17 Pro",
+    "os": { "name": "iOS", "version": "26.0", "build": "23A123" }
+  },
+  "origin": "https://icon.namooca.com",
+  "workflow": {
+    "sourceImported": true,
+    "serviceWorker": { "controlledOnline": true, "controlledAfterOfflineReload": true },
+    "projectSaveOpen": {
+      "saved": true,
+      "opened": true,
+      "restored": true,
+      "schemaVersion": 8,
+      "foregroundScale": 0.7272727272727273,
+      "restoredForegroundScale": 0.7272727272727273
+    },
+    "onlineExport": { "completed": true },
+    "offline": {
+      "originDisconnected": true,
+      "networkProbeFailed": true,
+      "reloaded": true,
+      "recoveredProject": true,
+      "edited": true
+    },
+    "offlineExport": { "completed": true },
+    "cancellation": {
+      "attempted": true,
+      "beforeFileCount": 2,
+      "afterFileCount": 2,
+      "byteDelta": 0,
+      "noPartialFile": true
+    }
+  },
+  "artifacts": {
+    "source": { "path": ".tmp/browser-matrix/ios-safari-26.0/icon-validation.svg", "bytes": 1, "sha256": "sha256-64_HEX" },
+    "project": { "path": ".tmp/browser-matrix/ios-safari-26.0/saved.icon-project", "bytes": 1, "sha256": "sha256-64_HEX" },
+    "onlineZip": { "path": ".tmp/browser-matrix/ios-safari-26.0/online.zip", "bytes": 1, "sha256": "sha256-64_HEX", "entries": 29, "artifactCount": 28 },
+    "offlineZip": { "path": ".tmp/browser-matrix/ios-safari-26.0/offline.zip", "bytes": 1, "sha256": "sha256-64_HEX", "entries": 29, "artifactCount": 28 }
+  },
+  "privacy": {
+    "deviceIdentifiersRetained": false,
+    "accountDataRetained": false,
+    "personalDataRetained": false,
+    "sourceAssetRetained": false,
+    "sourceFilenameRetained": false
+  }
+}
+```
+
+Replace timestamps, sanitized device/browser fields, byte counts, and hashes with observed values; never invent a passed device run. The saved project and both transient Doctor reports must show the generic project/source name `icon-validation`, upload origin, schema v8, and the same normalized source SHA derived from the exact aliased fixture. After all four transient artifacts and `run.json` agree, promote only this row with:
+
+```bash
+npm run release:evidence:browser -- --run .tmp/browser-matrix/ios-safari-VERSION/run.json
+```
+
+Promotion rereads every transient file, verifies candidate and canonical origin, rejects missing/extra fields and duplicate/unsafe paths, and proves the aliased source bytes equal the committed clean-room fixture without trusting a declared hash. It derives the production-normalized SVG bytes from that fixture, requires the saved project to pass the repository's complete strict v8 schema and embed those exact bytes/hash, and requires each complete Doctor report to match the closed production shape and bind the same generic alias, upload origin, schema and normalized source hash. Each transient ZIP must be byte-identical to the repository's canonical wire encoding; Doctor artifacts must also match the exact canonical default 28-path allowlist and their declared bytes/hash. It requires the offline edit to produce a distinct ZIP, then atomically records only a derived path-free sanitized run: original ZIP byte identity and 29/28 counts, Doctor hash, and the canonical artifact path/bytes/hash manifest. The alias, source bytes, saved project, both ZIP payloads, Doctor free text, and product payload bytes are never copied into durable evidence; all four artifacts are marked `retained:false`. Any mismatch fails before the durable manifest changes.
+
 ## Human accessibility
 
 Run the critical task with keyboard only at 100% and 200% zoom, then with reduced motion and the platform's forced-colors/high-contrast mode. Separately run:
