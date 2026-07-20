@@ -239,6 +239,10 @@ test('a refreshed candidate clears stale partial and passed evidence before auto
   offlineMatrix.evidence = [staleReference]
   const performance = manifest.requirements.find((requirement) => requirement.id === 'task-performance-accessibility')
   performance.commands = [`ICON_RELEASE_CANDIDATE_ID=${previousCandidate.candidateId} verify performance`]
+  const publicInformation = manifest.requirements.find((requirement) => requirement.id === 'public-information')
+  publicInformation.commands = [
+    `wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message "Release candidate ${previousCandidate.candidateId}"`,
+  ]
   const nativeProjects = manifest.requirements.find((requirement) => requirement.id === 'native-projects-all-platforms')
   nativeProjects.status = 'passed'
   nativeProjects.blockers = []
@@ -273,6 +277,16 @@ test('a refreshed candidate clears stale partial and passed evidence before auto
     refreshedPerformance.commands,
     [`ICON_RELEASE_CANDIDATE_ID=${candidate.candidateId} verify performance`],
   )
+  const refreshedPublicInformation = refreshed.requirements.find((requirement) => requirement.id === 'public-information')
+  assert.deepEqual(refreshedPublicInformation.commands, [
+    `wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message "Release candidate ${candidate.candidateId}"`,
+  ])
+  assert.equal(
+    [refreshedOffline, refreshedPerformance, refreshedPublicInformation]
+      .flatMap((requirement) => requirement.commands)
+      .some((command) => command.includes(previousCandidate.candidateId)),
+    false,
+  )
   const refreshedNative = refreshed.requirements.find((requirement) => requirement.id === 'native-projects-all-platforms')
   assert.equal(refreshedNative.status, 'pending')
   assert.deepEqual(refreshedNative.evidence, [])
@@ -280,4 +294,48 @@ test('a refreshed candidate clears stale partial and passed evidence before auto
   assert.equal(refreshedShared.status, 'blocked')
   assert.equal(refreshedShared.evidence.length, 1)
   assert.match(refreshedShared.blockers[0], /Android API 37\.0 framework VectorDrawable reference raster/)
+})
+
+test('candidate refresh preserves noncanonical Cloudflare text and unreferenced historical records', async (context) => {
+  const { repositoryRoot, candidate: previousCandidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const manifest = await readManifest(repositoryRoot)
+  const otherCandidateId = `sha256-${'f'.repeat(64)}`
+  const preservedCommands = [
+    `Deployment note mentions ${previousCandidate.candidateId}.`,
+    `wrangler pages deploy preview --project-name icon --commit-message "Release candidate ${previousCandidate.candidateId}"`,
+    `wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message "Release candidate ${previousCandidate.candidateId} and ${otherCandidateId}"`,
+  ]
+  const publicInformation = manifest.requirements.find((requirement) => requirement.id === 'public-information')
+  publicInformation.commands = preservedCommands
+  await writeFile(
+    path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  )
+  const historicalDirectory = path.join(repositoryRoot, 'tasks', 'release-evidence', 'records', 'deployment', 'historical')
+  const historicalPath = path.join(historicalDirectory, 'record.json')
+  const historicalBytes = Buffer.from(`${JSON.stringify({
+    candidateId: previousCandidate.candidateId,
+    command: preservedCommands[0],
+  })}\n`)
+  await mkdir(historicalDirectory, { recursive: true })
+  await writeFile(historicalPath, historicalBytes)
+
+  await writeFile(path.join(repositoryRoot, 'src', 'app.js'), 'export const value = 2\n')
+  const candidate = await writeReleaseCandidate(repositoryRoot, '2026-07-19T01:00:00.000Z')
+  const result = await runAutomatedReleaseEvidence(repositoryRoot, {
+    executeStep: async (step) => ({
+      exitCode: 0,
+      signal: null,
+      output: Buffer.from(`${step.id} passed\n`),
+    }),
+  })
+
+  assert.equal(result.candidateId, candidate.candidateId)
+  const refreshed = await readManifest(repositoryRoot)
+  assert.deepEqual(
+    refreshed.requirements.find((requirement) => requirement.id === 'public-information').commands,
+    preservedCommands,
+  )
+  assert.deepEqual(await readFile(historicalPath), historicalBytes)
 })

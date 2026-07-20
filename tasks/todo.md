@@ -1155,3 +1155,34 @@
 - Standards 轴为 0 findings：hard violations 0、judgement-call smells 0；runner command result schema、唯一失败命令绑定、测试与任务 lessons 均无可操作问题。
 - Spec 轴为 0 findings：missing/partial 0、scope creep 0、incorrect implementation 0；三类外部 unavailable、真实/未知 failure fail-closed、Android 独立提升、iOS/native blocked 及 malformed/stale/altered 拒绝全部闭合。
 - 最终 diff 严格为 9 个 #14 文件；PLAN、产品 UI/源码、fixtures、candidate manifest、durable evidence 与 deployment 均未改动。
+
+## GitHub Issue #16：刷新 Cloudflare 部署命令中的 candidate ID
+
+- [x] 以临时仓库回归留存 canonical Cloudflare Pages `--commit-message` 残留旧 candidate 的 TDD red
+- [x] 只刷新 current manifest 中现有 CLI/env transport 与 canonical Wrangler Pages commit message 的精确 candidate token
+- [x] 保持 unrelated prose、非 canonical/ambiguous Cloudflare 命令、历史 records 与真实 durable evidence 不变
+- [x] 运行 targeted green、相关 release tests、lint、typecheck、`npm test`、`npm run test:release` 与 build
+- [x] 以 `dd411d9c29abec44b2e3d262f91fdccb5c8440e9` 为 fixed point 完成 Standards / Spec 双轴审查，0 findings 后提交
+
+### Issue #16 验证计划
+
+1. Candidate command closure → verify：fresh prepare 后 `--candidate-id`、`ICON_RELEASE_CANDIDATE_ID=` 与 canonical `wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message "Release candidate sha256-..."` 都只引用新 candidate。
+2. Narrow replacement → verify：普通 prose 中的 SHA-256、非 canonical Cloudflare 命令与包含多个 candidate token 的 ambiguous 命令逐字节不变。
+3. Evidence isolation → verify：回归只使用临时 Git repository/fixture；未引用的 historical record bytes 不变，真实 `tasks/release-evidence/` 不被测试或实现写入。
+4. Fail-closed scope → verify：不创建 candidate、不运行 recorder/deployment/native/Xcode，不修改 PLAN、产品 UI、历史 records 或 durable evidence。
+5. Quality gate → verify：targeted/relevant/full release、lint、typecheck、unit 与 build 全部通过；最终三点 diff 只包含 #16 同步逻辑、回归与任务账本。
+
+### Issue #16 Progress Review
+
+- 开工时 detached `HEAD`、fetch 后 `origin/main` 与用户指定 fixed point 均为 `dd411d9c29abec44b2e3d262f91fdccb5c8440e9`；专属分支为 `codex/issue-16-refresh-cloudflare-candidate-id`。
+- TDD red 为 4 pass / 1 fail；唯一失败逐字显示 canonical Cloudflare Pages `--commit-message` 仍引用 previous candidate。实现后 targeted 为 5/5。
+- `refreshCommandCandidate()` 保留原有 `--candidate-id` / `ICON_RELEASE_CANDIDATE_ID=` 同步，再只接受当前 canonical Wrangler Pages 命令的精确前缀、单一 64-hex candidate 与精确结尾；prose、非 canonical 与 multiple-token ambiguous command 原样保留。
+- 回归全部使用 `mkdtemp()` 临时 Git repository；未引用 historical deployment record 以原始 bytes 比较不变。真实 `tasks/release-evidence` 树与两个 manifest 的 SHA-256 前后保持一致。
+- 定向 targeted 5/5、相关 release 16/16、lint、typecheck、44 files / 428 Vitest、完整 `npm run test:release` 68 个顶层 / 86 tests，以及 production build/public-release verifier 全部通过。
+- 本 Issue 未运行 candidate create、automated/native/browser/deployment recorder、Xcode 或部署命令；PLAN、产品 UI 与 durable evidence 未修改。
+
+### Issue #16 Final Review
+
+- `/code-review` 以 `dd411d9c29abec44b2e3d262f91fdccb5c8440e9` 为 fixed point 审查 pre-commit working-tree diff。Standards 首轮唯一 hard finding 是 correction lesson 未覆盖第三种 transport；补充 `tasks/lessons.md` 后复审为 0 hard / 0 judgement-call findings。
+- Spec 轴为 0 findings：canonical Cloudflare candidate、现有 CLI/env transport、current-manifest closure、prose/noncanonical/ambiguous/history 隔离、临时 fixture 与禁止范围全部闭合。
+- 最终 diff 只包含同步逻辑、自动证据回归、#16 任务账本与 review 要求的单条 correction lesson；PLAN、产品 UI、candidate manifests、durable evidence、历史 records 与 deployment 均未修改。

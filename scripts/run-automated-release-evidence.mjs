@@ -117,6 +117,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const recordsPrefix = 'tasks/release-evidence/records/automated/'
 const sha256Pattern = /^sha256-([0-9a-f]{64})$/
 const candidateArgumentPattern = /(--candidate-id(?:=|\s+)|ICON_RELEASE_CANDIDATE_ID=)sha256-[0-9a-f]{64}\b/g
+const cloudflareDeploymentCandidatePrefix = 'wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message "Release candidate '
+const cloudflareDeploymentCandidateSuffix = '"'
 
 function sha256(bytes) {
   return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
@@ -197,6 +199,22 @@ function assertRunnableManifest(manifest, candidateId) {
   }
 }
 
+function refreshCommandCandidate(command, candidateId) {
+  const refreshedArguments = command.replace(candidateArgumentPattern, `$1${candidateId}`)
+  if (
+    !refreshedArguments.startsWith(cloudflareDeploymentCandidatePrefix)
+    || !refreshedArguments.endsWith(cloudflareDeploymentCandidateSuffix)
+  ) {
+    return refreshedArguments
+  }
+  const embeddedCandidate = refreshedArguments.slice(
+    cloudflareDeploymentCandidatePrefix.length,
+    -cloudflareDeploymentCandidateSuffix.length,
+  )
+  if (!sha256Pattern.test(embeddedCandidate)) return refreshedArguments
+  return `${cloudflareDeploymentCandidatePrefix}${candidateId}${cloudflareDeploymentCandidateSuffix}`
+}
+
 function prepareManifestForRun(manifest, candidateId) {
   return {
     ...manifest,
@@ -206,9 +224,7 @@ function prepareManifestForRun(manifest, candidateId) {
       const clearedPreviousCandidate = candidateEvidence.length !== requirement.evidence.length
       const candidateRequirement = {
         ...requirement,
-        commands: requirement.commands.map((command) => (
-          command.replace(candidateArgumentPattern, `$1${candidateId}`)
-        )),
+        commands: requirement.commands.map((command) => refreshCommandCandidate(command, candidateId)),
         evidence: candidateEvidence,
         ...(clearedPreviousCandidate
           ? {
