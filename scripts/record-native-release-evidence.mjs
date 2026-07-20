@@ -11,6 +11,7 @@ import {
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
+import { loadFixtureCatalog } from '../tests/toolchains/fixture-catalog.mjs'
 import { verifyReleaseCandidate } from './release-candidate.mjs'
 import {
   MVP_EVIDENCE_RELATIVE_PATH,
@@ -32,7 +33,6 @@ const definitions = Object.freeze({
   ios: Object.freeze({
     requirementId: 'ios-xcode',
     materializedPath: '.tmp/toolchains/ios/materialized-input.json',
-    expectedFiles: 3,
   }),
 })
 const androidBuildEvidencePaths = Object.freeze([
@@ -135,13 +135,53 @@ async function readCanonicalJson(repositoryRoot, relativePath, label) {
   }
 }
 
-function validateFileSet(materialized, structural, definition, target) {
+function validateIosReleaseContext(materialized, structural, fixtureCatalog) {
+  const context = assertObject(materialized.resolutionContext, 'iOS materialized appearance context')
+  assertExactKeys(context, ['enabledAppearances', 'targetEnabled'], 'iOS materialized appearance context')
+  const structuralInput = assertObject(structural.input, 'iOS structural input')
+  const fixtures = fixtureCatalog.get('ios')
+  const enabledAppearances = fixtures.spec.spec.assetCatalog.appearances
+    .map((appearance) => appearance.appearance)
+    .filter((appearance) => appearance !== 'any')
   if (
-    !Array.isArray(materialized.files)
-    || materialized.files.length !== definition.expectedFiles
-    || !Array.isArray(structural.files)
-    || structural.files.length !== definition.expectedFiles
+    context.targetEnabled !== true
+    || !isDeepStrictEqual(context.enabledAppearances, enabledAppearances)
+    || structuralInput.kind !== 'artifact-directory'
+    || structuralInput.profile !== 'mvp'
+    || structuralInput.requireFixedAnyOpaque !== false
+    || !isDeepStrictEqual(structuralInput.enabledAppearances, context.enabledAppearances)
   ) {
+    throw new Error('iOS native evidence appearance context does not match the full public-MVP release scenario.')
+  }
+  for (const [label, actual, expected] of [
+    ['spec fixture ID', structural.spec?.fixtureId, fixtures.spec.fixtureId],
+    ['spec fixture version', structural.spec?.fixtureVersion, fixtures.spec.fixtureVersion],
+    ['spec fixture hash', structural.spec?.fixtureHash, fixtures.spec.fixtureHash],
+    ['artifact contract ID', structural.contract?.fixtureId, fixtures.artifacts.fixtureId],
+    ['artifact contract version', structural.contract?.fixtureVersion, fixtures.artifacts.fixtureVersion],
+    ['artifact contract hash', structural.contract?.fixtureHash, fixtures.artifacts.fixtureHash],
+  ]) {
+    if (actual !== expected) {
+      throw new Error(`iOS structural ${label} differs from the committed fixture.`)
+    }
+  }
+  const definitions = fixtureCatalog.resolveArtifacts('ios', 'mvp', context)
+  const expectedPaths = definitions.flatMap((definition) => (
+    definition.variants?.length
+      ? definition.variants.map((variant) => variant.path)
+      : [definition.pathTemplate]
+  ))
+  for (const expectedPath of expectedPaths) {
+    assertSafeRelativePath(expectedPath, 'iOS fixture artifact path')
+  }
+  if (new Set(expectedPaths).size !== expectedPaths.length) {
+    throw new Error('The committed iOS fixture resolves duplicate release artifact paths.')
+  }
+  return { enabledAppearances, expectedPaths: expectedPaths.sort() }
+}
+
+function validateFileSet(materialized, structural, definition, target, expectedPaths) {
+  if (!Array.isArray(materialized.files) || !Array.isArray(structural.files)) {
     throw new Error(`${target} native evidence does not contain the expected closed file set.`)
   }
   const materializedByPath = new Map()
@@ -173,9 +213,23 @@ function validateFileSet(materialized, structural, definition, target) {
     }
     structuralPaths.add(file.path)
   }
+  const materializedPaths = [...materializedByPath.keys()].sort()
+  const closedPaths = expectedPaths ?? (
+    materialized.files.length === definition.expectedFiles
+    && structural.files.length === definition.expectedFiles
+      ? materializedPaths
+      : undefined
+  )
+  if (
+    !closedPaths
+    || !isDeepStrictEqual(materializedPaths, closedPaths)
+    || !isDeepStrictEqual([...structuralPaths].sort(), closedPaths)
+  ) {
+    throw new Error(`${target} native evidence does not contain the expected closed file set.`)
+  }
 }
 
-function validateAuthoritativeOutcome(target, run) {
+function validateAuthoritativeOutcome(target, run, enabledAppearances) {
   if (run.status !== 'passed') return false
   if (target === 'android') {
     if (
@@ -197,7 +251,8 @@ function validateAuthoritativeOutcome(target, run) {
     || run.unsupportedAppearanceRenditions !== 0
     || !Array.isArray(run.verifiedAppearances)
     || !Array.isArray(run.expectedAppearances)
-    || run.expectedAppearances.some((appearance) => !run.verifiedAppearances.includes(appearance))
+    || !isDeepStrictEqual(run.expectedAppearances, ['any', ...enabledAppearances])
+    || !isDeepStrictEqual(run.verifiedAppearances, run.expectedAppearances)
   ) {
     throw new Error('iOS passed evidence lacks the authoritative builds or compiled AppIcon inspection.')
   }
@@ -300,7 +355,7 @@ async function loadAndroidAuthoritativeArtifacts(repositoryRoot, run) {
   return artifacts
 }
 
-async function loadIosAuthoritativeArtifacts(repositoryRoot, run) {
+async function loadIosAuthoritativeArtifacts(repositoryRoot, run, materialized, structural) {
   const base = '.tmp/toolchains/ios'
   const inspectionSource = await readCanonicalJson(
     repositoryRoot,
@@ -315,6 +370,8 @@ async function loadIosAuthoritativeArtifacts(repositoryRoot, run) {
     || inspection.appIconName !== run.appIconName
     || !isDeepStrictEqual(inspection.expectedAppearances, run.expectedAppearances)
     || !isDeepStrictEqual(inspection.verifiedAppearances, run.verifiedAppearances)
+    || !isDeepStrictEqual(inspection.materializedFiles, materialized.files)
+    || !isDeepStrictEqual(inspection.structuralFiles, structural.files)
   ) {
     throw new Error('iOS product inspection differs from the passed native run.')
   }
@@ -333,7 +390,7 @@ async function loadIosAuthoritativeArtifacts(repositoryRoot, run) {
   return artifacts
 }
 
-async function loadTargetEvidence(repositoryRoot, candidateId, target) {
+async function loadTargetEvidence(repositoryRoot, candidateId, target, fixtureCatalog) {
   const definition = definitions[target]
   const base = `.tmp/toolchains/${target}`
   const sources = {
@@ -359,6 +416,9 @@ async function loadTargetEvidence(repositoryRoot, candidateId, target) {
     throw new Error(`${target} run evidence is not an eligible candidate-bound MVP outcome.`)
   }
   assertSafeRelativePath(input.zip, `${target} product ZIP`)
+  if (target === 'ios' && input.zip !== '.tmp/toolchains/generated/ios-appearances.zip') {
+    throw new Error('iOS native evidence does not come from the full appearance release scenario.')
+  }
   assertDate(run.checkedAt, `${target} run checkedAt`)
   if (
     materialized.status !== 'passed'
@@ -389,15 +449,20 @@ async function loadTargetEvidence(repositoryRoot, candidateId, target) {
   ) {
     throw new Error(`${target} environment or command evidence belongs to another run.`)
   }
-  validateFileSet(materialized, structural, definition, target)
-  const authoritative = validateAuthoritativeOutcome(target, run)
+  const iosReleaseContext = target === 'ios'
+    ? validateIosReleaseContext(materialized, structural, fixtureCatalog)
+    : undefined
+  const expectedPaths = iosReleaseContext?.expectedPaths
+  const enabledAppearances = iosReleaseContext?.enabledAppearances ?? []
+  validateFileSet(materialized, structural, definition, target, expectedPaths)
+  const authoritative = validateAuthoritativeOutcome(target, run, enabledAppearances)
   const artifacts = Object.entries(sources).map(([name, source]) => (
     artifactSource(`${target}-${name}.json`, source)
   ))
   if (authoritative) {
     artifacts.push(...(target === 'android'
       ? await loadAndroidAuthoritativeArtifacts(repositoryRoot, run)
-      : await loadIosAuthoritativeArtifacts(repositoryRoot, run)))
+      : await loadIosAuthoritativeArtifacts(repositoryRoot, run, materialized, structural)))
   }
   assertUniqueArtifactSources(artifacts, target)
   return { target, definition, sources, run, materialized, structural, environment, authoritative, artifacts }
@@ -539,7 +604,7 @@ function replaceNativeReferences(requirement, reference) {
 
 export async function recordNativeReleaseEvidence(
   repositoryRoot,
-  { beforeManifestCommit = async () => {} } = {},
+  { beforeManifestCommit = async () => {}, fixtureCatalog: providedFixtureCatalog } = {},
 ) {
   const initialResult = await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
   const candidate = await verifyReleaseCandidate(repositoryRoot)
@@ -550,8 +615,9 @@ export async function recordNativeReleaseEvidence(
     throw new Error('Native evidence manifest is not synchronized to the verified release candidate.')
   }
 
-  const android = await loadTargetEvidence(repositoryRoot, candidate.candidateId, 'android')
-  const ios = await loadTargetEvidence(repositoryRoot, candidate.candidateId, 'ios')
+  const fixtureCatalog = providedFixtureCatalog ?? await loadFixtureCatalog(repositoryRoot)
+  const android = await loadTargetEvidence(repositoryRoot, candidate.candidateId, 'android', fixtureCatalog)
+  const ios = await loadTargetEvidence(repositoryRoot, candidate.candidateId, 'ios', fixtureCatalog)
   const candidateHash = candidatePattern.exec(candidate.candidateId)?.[1]
   if (!candidateHash) throw new Error('Native evidence requires a valid release candidate ID.')
   const runHash = createHash('sha256')

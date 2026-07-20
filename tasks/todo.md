@@ -1014,3 +1014,40 @@
 - Standards 轴为 0 findings：hard violations 0，judgement-call smells 0；协议、focused oracle、任务台账与纠错 lesson 的同步均可追溯到 Issue #12 / TDD / 仓库执行协议。
 - Spec 轴为 0 findings：缺失或部分实现 0、scope creep 0、表面实现但实际错误 0；Issue #12、Issue #6 与 PLAN §3.2 的 page-open、有效默认原子 ZIP、匿名可复算记录与禁止范围全部闭合。
 - 最终 diff 只包含 canonical manual protocol、focused release contract test、本 Issue 任务账本与执行中两条纠错 lesson；PLAN、产品代码、candidate manifest、durable #2 evidence 与 participant records 均未改动。
+
+## GitHub Issue #9：将完整 iOS appearance 闭包接入原生发布记录器
+
+- [x] 固定 `b7c71b36657962587086e215bcef373bbed90bdb` 为审查起点，并保持 Issue #9 独立分支与 clean scope
+- [x] 先增加 release recorder 失败回归，保存五文件 promotion 与 malformed 3/4/extra/duplicate/unsafe/hash/context mismatch 的 red 证据
+- [x] 让 `release:native:ios` 明确运行 `ios-appearances` public-MVP 场景
+- [x] 让 recorder 从严格 materialized iOS appearance context 推导 exact closed file set，同时保持 Android 与 Any-only 开发场景不变
+- [x] 更新必要的 release/toolchain fixture、测试与文档合同，不创建候选或修改 `tasks/release-evidence/` 持久证据
+- [x] 运行 targeted green、lint、typecheck、相关 toolchain/release tests、`npm run test:release` 与 `npm run build`
+- [x] 证明旧候选 verifier 按设计因 candidate-visible 源码变化失败，不修改旧 manifest
+- [x] rebase 到 `origin/main` / `0a7fbf9c69694d996aa284d8bf295ca27d5f7065` 后完成 Standards / Spec 双轴审查，修复 findings 并确认 clean status
+
+### Issue #9 验证计划
+
+1. Release 场景 → verify：`release:native:ios` 的唯一命令明确选择 `ios-appearances`，普通 `toolchain:ios:generated` 仍保留 Any-only 默认场景。
+2. Exact closure → verify：recorder 只接受 materialization context 声明的 enabled appearances 与同次 structural evidence 推导出的精确路径、字节数和 SHA-256 集合；缺失、额外、重复、危险路径、错误 hash 或 context/file-set 矛盾均在 manifest promotion 前失败。
+3. 平台隔离 → verify：Android 固定 17 文件证据行为不变；iOS Any-only 开发 materializer/runtime 仍可运行，但不能冒充本票指定的双 appearance release provenance。
+4. 发布身份 → verify：不运行 candidate create、native release promotion 或 evidence writer；旧 stored candidate 只读 verifier 因 Git 可见改动报告 stale。
+5. 质量门禁 → verify：定向 Node/toolchain 测试、lint、typecheck、完整 release tests 与 production build 全部通过，最终三点 diff 无 Standards / Spec findings。
+
+### Issue #9 Progress Review
+
+- TDD red 在旧实现上稳定为 1 pass / 3 fail：完整五文件的 unavailable 与 authoritative promotion 都被 `expectedFiles: 3` 拒绝，release command 仍错误指向 `ios default`。扩展反例还证明自洽三文件 context 可被旧 recorder promotion。
+- `release:native:ios` 现在唯一选择 `ios-appearances`；`toolchain:ios:generated` 仍保留默认 Any-only 开发路径。
+- Recorder 严格要求 materialized context 为 `targetEnabled + [dark, tinted]`，structural input 与其一致，再由已验证的 committed iOS fixture catalog 解析精确五文件闭包；两份 evidence 分别拒绝 fixture 身份漂移、缺失、额外、同数量路径替换、重复、危险路径与 hash 矛盾。
+- Authoritative passed 另要求 run 的 expected/verified appearances 精确等于 Any/Dark/Tinted，并把 product inspection 的 materialized/structural file references 原样交叉绑定到本次 receipts。Android 17 文件闭包与 native authority 逻辑未改。
+- Targeted release test 为 16/16；iOS materializer/preflight/adapter/appearance/contents 为 33/33；完整 Vitest 为 44 files / 428 tests；完整 release Node tests 为 49 个顶层测试、含子测试 58 项。lint、typecheck、diff check 与 production build/public verifier 均通过。
+- 使用显式 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` 串行重跑后，`toolchain:ios:appearances` 生成、materialize 并结构验证 5 个产物，`toolchain:ios:generated` 继续生成并验证 3 个 Any-only 产物；Xcode 26.6、actool 26.6、assetutil 975.00 与 SDK 探针均通过，但两者都在 `show-build-settings` 因 CoreSimulator 1051.50.0 低于 1051.55.0、generic iOS destination 报 iOS 26.5 未安装而 fail-closed。未改全局 Xcode selection、未运行 first-launch，也未调用 durable recorder。
+- Standards 首轮指出 recorder 不应复制 fixture 所拥有的 appearance/path 常量；现已改为从 fixture API 推导 exact closure，并新增 fixture identity fail-closed 校验。Spec 首轮 0 findings；最终双轴 review 将在 rebase 到最新 `origin/main` 后刷新。
+- 旧 candidate verifier 在最终 main + Issue #9 源码上按设计 exit 1，报告 #12 的 manual protocol/test 与本票 package/recorder/test/ledger drift；前后 candidate manifest 和 MVP manifest SHA-256 完全一致，没有修改旧 manifest。
+- 本票没有更新 iOS fixture、产品 renderer/UI 或 `tasks/release-evidence/` durable evidence；最终双轴 review 已在 rebased 三点 diff 上完成。
+
+### Issue #9 Final Review
+
+- `/code-review` 以 `origin/main` / `0a7fbf9c69694d996aa284d8bf295ca27d5f7065` 为 fixed point 复核最终 rebased 三点 diff：Standards 轴 0 findings（hard violations 0、judgement-call smells 0），Spec 轴 0 findings（missing/partial、scope creep、语义错误均为 0）。
+- Standards 确认首轮第二事实源 finding 已关闭：recorder 经完整性校验的 fixture catalog 读取 appearance spec、用 `resolveArtifacts('ios', 'mvp', context)` 推导路径并核对 fixture/contract ID、version、hash；测试中的路径字面量保留为独立 oracle。
+- Spec 确认 exact five-file closure、Android/Any-only 隔离、candidate/manifest 禁止范围与非持久 Xcode fail-closed 行为均符合 Issue #9；rebase 只在 main 的完整 #12 账本后追加本节，没有改写 #12。

@@ -160,3 +160,4 @@
 - 当 release-status 文案按设计同时出现在页头、metadata 和边界说明时，E2E 应通过唯一的语义 owner（例如页头品牌链接）定位，不要用会匹配全部诚实副本的宽泛文本查询。
 - Markdown contract tests that look for backtick-delimited field names should use direct string inclusion; embedding escaped backticks inside a template-literal regular expression can make the test fail at parse time before it exercises the contract.
 - A full-history review-agent fork inherits the parent agent type; omit an explicit `agent_type` when spawning it, or the review fails before the subagent starts.
+- Generated native toolchain checks share the fixed Vite preview port 4317 and must run serially; parallel execution can make one valid scenario fail before materialization with `Port 4317 is already in use`.

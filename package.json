@@ -33,7 +33,7 @@
     "release:browser:real": "node scripts/run-real-browser.mjs",
     "release:browser:webdriver": "node scripts/run-w3c-browser.mjs",
     "release:native:android": "node tests/toolchains/run-generated-native.mjs android default --require-candidate",
-    "release:native:ios": "node tests/toolchains/run-generated-native.mjs ios default --require-candidate",
+    "release:native:ios": "node tests/toolchains/run-generated-native.mjs ios ios-appearances --require-candidate",
     "toolchain:android": "node tests/toolchains/android/run.mjs",
     "toolchain:android:generated": "node tests/toolchains/run-generated-native.mjs android",
     "toolchain:android:background-image": "node tests/toolchains/run-generated-native.mjs android background-image",
