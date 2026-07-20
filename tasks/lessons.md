@@ -169,3 +169,4 @@
 - Semantic source equivalence is weaker than release provenance. Derive production-normalized bytes from the committed fixture and require the saved artifact and its hash to match byte-for-byte through the complete production schema.
 - A blacklist cannot prove arbitrary product payloads contain no personal data. When payload retention is not required, validate transient bytes fully and persist only closed derived identities instead of copying the originals.
 - After shrinking a data flow, remove values that are no longer consumed from helper return objects; transient data should not outlive the validation step that needs it.
+- Keep exactly one live implementation Session per GitHub Issue. Before creating one, search recent and active Sessions by issue number and archive stale duplicates; reuse a Session only for follow-up work on that same Issue, and create a fresh Session for every different Issue.
