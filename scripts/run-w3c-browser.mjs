@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { access, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import process from 'node:process'
@@ -43,6 +43,30 @@ async function sha256File(filePath) {
   return sha256(await readFile(filePath))
 }
 
+async function resolveRegularFileIdentity(filePath, label) {
+  if (typeof filePath !== 'string' || !path.isAbsolute(filePath)) {
+    throw new Error(`${label} path must be absolute.`)
+  }
+  let executable
+  try {
+    executable = await realpath(filePath)
+  } catch (error) {
+    throw new Error(`${label} must resolve to a regular file.`, { cause: error })
+  }
+  const metadata = await lstat(executable)
+  if (!metadata.isFile() || metadata.isSymbolicLink()) {
+    throw new Error(`${label} must resolve to a regular file.`)
+  }
+  return { executable, sha256: await sha256File(executable) }
+}
+
+async function verifyRegularFileIdentity(identity, label) {
+  const current = await resolveRegularFileIdentity(identity.executable, label)
+  if (current.executable !== identity.executable || current.sha256 !== identity.sha256) {
+    throw new Error(`${label} changed after identity capture.`)
+  }
+}
+
 function execute(command, args) {
   return spawnSync(command, args, {
     cwd: root,
@@ -50,6 +74,13 @@ function execute(command, args) {
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 64 * 1024 * 1024,
   })
+}
+
+function buildProductionForWebDriver() {
+  const build = execute('npm', ['run', 'build'])
+  process.stdout.write(build.stdout)
+  process.stderr.write(build.stderr)
+  if (build.status !== 0) throw new Error('Production build failed before WebDriver testing.')
 }
 
 function parseVersion(output, family) {
@@ -288,14 +319,33 @@ async function createDriver(family, executable, driverExecutable, downloadRoot) 
       .setPreference('browser.download.manager.showWhenStarting', false)
       .setPreference('browser.helperApps.neverAsk.saveToDisk', 'application/zip,application/octet-stream,application/vnd.icon-project+zip')
       .setPreference('pdfjs.disabled', true)
-    return new Builder()
+    const driver = await new Builder()
       .forBrowser('firefox')
       .setFirefoxOptions(options)
       .setFirefoxService(new firefox.ServiceBuilder(driverExecutable))
       .build()
+    return { driver, close: () => driver.quit() }
   }
   const options = new safari.Options().enableLogging()
-  return new Builder().forBrowser('safari').setSafariOptions(options).build()
+  const service = new safari.ServiceBuilder(driverExecutable).build()
+  try {
+    const serviceUrl = await service.start()
+    const driver = await new Builder()
+      .usingServer(serviceUrl)
+      .forBrowser('safari')
+      .setSafariOptions(options)
+      .build()
+    return {
+      driver,
+      async close() {
+        await driver.quit().catch(() => {})
+        await service.kill().catch(() => {})
+      },
+    }
+  } catch (error) {
+    await service.kill().catch(() => {})
+    throw error
+  }
 }
 
 async function main() {
@@ -309,17 +359,28 @@ async function main() {
   if (candidate.candidateId !== candidateId) throw new Error('WebDriver candidate ID does not match the current release candidate.')
 
   const executable = family === 'firefox' ? path.resolve(option('--executable') ?? '') : '/Applications/Safari.app/Contents/MacOS/Safari'
-  const driverExecutable = family === 'firefox' ? path.resolve(option('--driver') ?? '') : '/usr/bin/safaridriver'
+  let safariDriverIdentity = null
+  let driverExecutable = family === 'firefox' ? path.resolve(option('--driver') ?? '') : undefined
   if (family === 'firefox' && (!option('--executable') || !option('--driver'))) {
     throw new Error('Firefox requires --executable and --driver.')
   }
-  await Promise.all([access(executable), access(driverExecutable)])
+  await access(executable)
 
-  const versionCommand = family === 'firefox' ? executable : driverExecutable
-  const versionProbe = execute(versionCommand, ['--version'])
-  const versionOutput = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
-  if (versionProbe.status !== 0) throw new Error(`${family} version probe failed.`)
-  const probedVersion = parseVersion(versionOutput, family)
+  let versionOutput
+  let probedVersion
+  if (family === 'firefox') {
+    await access(driverExecutable)
+    const versionProbe = execute(executable, ['--version'])
+    versionOutput = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
+    if (versionProbe.status !== 0) throw new Error('firefox version probe failed.')
+    probedVersion = parseVersion(versionOutput, family)
+  } else {
+    const infoPlist = path.join(path.dirname(path.dirname(executable)), 'Info.plist')
+    const versionProbe = execute('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', infoPlist])
+    versionOutput = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
+    if (versionProbe.status !== 0) throw new Error('safari bundle version probe failed.')
+    probedVersion = parseVersion(versionOutput, family)
+  }
 
   const runRoot = path.join(root, '.tmp', 'browser-matrix', `${family}-${probedVersion}`)
   const downloadRoot = family === 'firefox'
@@ -330,25 +391,56 @@ async function main() {
   await mkdir(downloadRoot, { recursive: true })
   await mkdir(runRoot, { recursive: true })
   const runPath = path.join(runRoot, 'run.json')
+  const startedAt = new Date().toISOString()
   await writeFile(runPath, `${JSON.stringify({
     schemaVersion: 1,
     status: 'running',
-    startedAt: new Date().toISOString(),
+    startedAt,
     candidateId,
-    browser: { family, versionOutput, executable, driverExecutable },
+    browser: {
+      family,
+      versionOutput,
+      executable,
+      ...(driverExecutable ? { driverExecutable } : {}),
+    },
   }, null, 2)}\n`)
 
-  const build = execute('npm', ['run', 'build'])
-  process.stdout.write(build.stdout)
-  process.stderr.write(build.stderr)
-  if (build.status !== 0) throw new Error('Production build failed before WebDriver testing.')
+  if (family === 'firefox') buildProductionForWebDriver()
 
   let server
   let driver
+  let driverSession
   let failure
   try {
+    if (family === 'safari') {
+      safariDriverIdentity = await resolveRegularFileIdentity('/usr/bin/safaridriver', 'Safari driver')
+      driverExecutable = safariDriverIdentity.executable
+      const versionProbe = execute(driverExecutable, ['--version'])
+      versionOutput = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
+      if (versionProbe.status !== 0) throw new Error('safari version probe failed.')
+      if (parseVersion(versionOutput, family) !== probedVersion) {
+        throw new Error('Safari bundle and resolved driver versions differ.')
+      }
+      await writeFile(runPath, `${JSON.stringify({
+        schemaVersion: 1,
+        status: 'running',
+        startedAt,
+        candidateId,
+        browser: {
+          family,
+          versionOutput,
+          executable,
+          driverExecutable,
+          driverSha256: safariDriverIdentity.sha256,
+        },
+      }, null, 2)}\n`)
+    }
+
+    if (family === 'safari') buildProductionForWebDriver()
+
     server = await startStaticServer()
-    driver = await createDriver(family, executable, driverExecutable, downloadRoot)
+    driverSession = await createDriver(family, executable, driverExecutable, downloadRoot)
+    driver = driverSession.driver
     await driver.manage().setTimeouts({ implicit: 0, pageLoad: 30_000, script: 30_000 })
     if (family === 'safari') await driver.manage().window().setRect({ width: 1280, height: 900 })
     const capabilities = await driver.getCapabilities()
@@ -423,6 +515,7 @@ async function main() {
 
     const verifiedAfter = await verifyReleaseCandidate(root)
     if (verifiedAfter.candidateId !== candidateId) throw new Error('Release candidate changed during WebDriver testing.')
+    if (safariDriverIdentity) await verifyRegularFileIdentity(safariDriverIdentity, 'Safari driver')
     const screenshotPath = path.join(runRoot, 'offline.png')
     await writeFile(screenshotPath, Buffer.from(await driver.takeScreenshot(), 'base64'))
 
@@ -438,7 +531,7 @@ async function main() {
         executable,
         executableSha256: await sha256File(executable),
         driverExecutable,
-        driverSha256: await sha256File(driverExecutable),
+        driverSha256: safariDriverIdentity?.sha256 ?? await sha256File(driverExecutable),
         userAgent: await driver.executeScript('return navigator.userAgent'),
       },
       origin: server.origin,
@@ -468,13 +561,19 @@ async function main() {
       status: 'failed',
       checkedAt: new Date().toISOString(),
       candidateId,
-      browser: { family, versionOutput, executable, driverExecutable },
+      browser: {
+        family,
+        versionOutput,
+        executable,
+        ...(driverExecutable ? { driverExecutable } : {}),
+        ...(safariDriverIdentity ? { driverSha256: safariDriverIdentity.sha256 } : {}),
+      },
       message: error instanceof Error ? error.message : 'WebDriver browser matrix failed.',
       runtime,
       ...(failureScreenshotPath ? { screenshot: path.relative(root, failureScreenshotPath) } : {}),
     }, null, 2)}\n`)
   } finally {
-    if (driver) await driver.quit().catch(() => {})
+    if (driverSession) await driverSession.close().catch(() => {})
     if (server && !server.closed) await server.close().catch(() => {})
   }
   if (failure) throw failure
@@ -489,6 +588,8 @@ export {
   assertProject,
   downloadTimeoutForFamily,
   parseVersion,
+  resolveRegularFileIdentity,
   restoreBrowserWindowAfterDownload,
+  verifyRegularFileIdentity,
   waitForServiceWorkerControl,
 }

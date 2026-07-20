@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstat, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -487,6 +487,72 @@ test('persists validated browser rows as partial candidate-bound evidence', asyn
   assert.equal(record.artifacts.length, 4)
   assert.match(record.assertions.at(-1), /partial matrix evidence/)
   await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('promotes a fresh Safari run bound to a resolved regular driver without editing run.json', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const safari = await writeWebDriverRun(repositoryRoot, candidate.candidateId, 'safari', '26.5.2')
+
+  const result = await recordBrowserReleaseEvidence(repositoryRoot, [safari.runPath])
+
+  assert.deepEqual(result.rows, ['safari-26.5.2'])
+  const manifest = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')),
+    'utf8',
+  ))
+  const requirement = manifest.requirements.find((entry) => entry.id === 'offline-browser-matrix')
+  const record = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...requirement.evidence[0].path.split('/')),
+    'utf8',
+  ))
+  assert.deepEqual(record.environment.rows, [{
+    family: 'safari',
+    version: '26.5.2',
+    executableSha256: sha256(Buffer.from('safari-26.5.2-executable')),
+    driverSha256: sha256(Buffer.from('safari-driver')),
+  }])
+})
+
+test('rejects symlink, non-file, broken, and changed WebDriver identities before promotion', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const manifestPath = path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))
+  const initialManifest = await readFile(manifestPath)
+  const cases = [
+    ['symlink', async (run) => {
+      const link = `${run.browser.driverExecutable}-link`
+      await symlink(run.browser.driverExecutable, link)
+      run.browser.driverExecutable = link
+    }, /must be a regular file/],
+    ['non-file', async (run) => {
+      const directory = `${run.browser.driverExecutable}-directory`
+      await mkdir(directory)
+      run.browser.driverExecutable = directory
+    }, /must be a regular file/],
+    ['broken', async (run) => {
+      const link = `${run.browser.driverExecutable}-broken`
+      await symlink(`${run.browser.driverExecutable}-missing`, link)
+      run.browser.driverExecutable = link
+    }, /must be a regular file/],
+    ['changed bytes', async (run) => {
+      await writeFile(run.browser.driverExecutable, 'changed-after-run')
+    }, /hash changed after the browser run/],
+  ]
+
+  for (const [label, mutate, expected] of cases) {
+    const safari = await writeWebDriverRun(repositoryRoot, candidate.candidateId, 'safari', '26.5.2')
+    const runPath = path.join(repositoryRoot, ...safari.runPath.split('/'))
+    const run = JSON.parse(await readFile(runPath, 'utf8'))
+    await mutate(run)
+    await writeJson(runPath, run)
+    await assert.rejects(
+      recordBrowserReleaseEvidence(repositoryRoot, [safari.runPath]),
+      expected,
+      label,
+    )
+    assert.deepEqual(await readFile(manifestPath), initialManifest, label)
+  }
 })
 
 test('promotes a physical iOS Safari run without desktop WebDriver identity', async (context) => {

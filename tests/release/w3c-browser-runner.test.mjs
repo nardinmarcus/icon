@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
 import { strToU8, zipSync } from 'fflate'
 import {
@@ -7,9 +10,15 @@ import {
   assertProject,
   downloadTimeoutForFamily,
   parseVersion,
+  resolveRegularFileIdentity,
   restoreBrowserWindowAfterDownload,
+  verifyRegularFileIdentity,
   waitForServiceWorkerControl,
 } from '../../scripts/run-w3c-browser.mjs'
+
+function sha256(bytes) {
+  return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+}
 
 function defaultZip(overrides = {}) {
   const artifacts = Array.from({ length: 28 }, (_value, index) => ({ artifactId: `artifact-${index}` }))
@@ -36,6 +45,54 @@ test('parses stable Firefox and Safari release versions', () => {
 test('gives Safari package finalization its measured timeout without weakening Firefox', () => {
   assert.equal(downloadTimeoutForFamily('safari'), 120_000)
   assert.equal(downloadTimeoutForFamily('firefox'), 60_000)
+})
+
+test('binds a symlinked Safari system driver to its resolved regular file identity', async (context) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'icon-safaridriver-'))
+  context.after(() => rm(directory, { recursive: true, force: true }))
+  const target = path.join(directory, 'resolved', 'safaridriver')
+  const systemDriver = path.join(directory, 'usr-bin-safaridriver')
+  const bytes = Buffer.from('resolved-safaridriver')
+  await mkdir(path.dirname(target), { recursive: true })
+  await writeFile(target, bytes)
+  await symlink(target, systemDriver)
+
+  const identity = await resolveRegularFileIdentity(systemDriver, 'Safari driver')
+
+  assert.deepEqual(identity, {
+    executable: await realpath(target),
+    sha256: sha256(bytes),
+  })
+  await verifyRegularFileIdentity(identity, 'Safari driver')
+})
+
+test('rejects broken and non-file Safari driver targets before a run', async (context) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'icon-safaridriver-invalid-'))
+  context.after(() => rm(directory, { recursive: true, force: true }))
+  const broken = path.join(directory, 'broken')
+  const nonFile = path.join(directory, 'directory')
+  await symlink(path.join(directory, 'missing'), broken)
+  await mkdir(nonFile)
+
+  await assert.rejects(resolveRegularFileIdentity(broken, 'Safari driver'))
+  await assert.rejects(
+    resolveRegularFileIdentity(nonFile, 'Safari driver'),
+    /must resolve to a regular file/,
+  )
+})
+
+test('rejects Safari driver bytes changed after identity capture', async (context) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'icon-safaridriver-changed-'))
+  context.after(() => rm(directory, { recursive: true, force: true }))
+  const target = path.join(directory, 'safaridriver')
+  await writeFile(target, 'before')
+  const identity = await resolveRegularFileIdentity(target, 'Safari driver')
+  await writeFile(target, 'after')
+
+  await assert.rejects(
+    verifyRegularFileIdentity(identity, 'Safari driver'),
+    /changed after identity capture/,
+  )
 })
 
 test('reactivates Safari after a completed download without touching Firefox', async () => {
@@ -152,4 +209,37 @@ test('keeps physical iOS Safari outside the desktop WebDriver runner', async () 
   assert.match(source, /supportedDesktopFamilies = new Set\(\['firefox', 'safari'\]\)/)
   assert.doesNotMatch(source, /supportedDesktopFamilies = new Set\([^\n]*ios-safari/)
   assert.match(source, /physical iOS Safari uses the manual evidence protocol/)
+})
+
+test('starts Safari WebDriver from the exact resolved driver identity', async () => {
+  const source = await readFile(new URL('../../scripts/run-w3c-browser.mjs', import.meta.url), 'utf8')
+  assert.match(source, /new safari\.ServiceBuilder\(driverExecutable\)/)
+  assert.doesNotMatch(source, /new safari\.ServiceBuilder\(\)\.build\(\)/)
+})
+
+test('replaces stale Safari success before resolved driver validation can fail', async () => {
+  const source = await readFile(new URL('../../scripts/run-w3c-browser.mjs', import.meta.url), 'utf8')
+  const runningWrite = source.indexOf("status: 'running'", source.indexOf('async function main()'))
+  const driverResolution = source.indexOf(
+    "await resolveRegularFileIdentity('/usr/bin/safaridriver', 'Safari driver')",
+    source.indexOf('async function main()'),
+  )
+
+  assert.notEqual(runningWrite, -1)
+  assert.notEqual(driverResolution, -1)
+  assert.ok(runningWrite < driverResolution, 'running state must replace stale success before driver validation')
+})
+
+test('keeps the Firefox build failure boundary outside the Safari state machine', async () => {
+  const source = await readFile(new URL('../../scripts/run-w3c-browser.mjs', import.meta.url), 'utf8')
+  const main = source.slice(source.indexOf('async function main()'))
+  const firefoxBuild = main.indexOf("if (family === 'firefox') buildProductionForWebDriver()")
+  const failureRecordingTry = main.indexOf('try {', firefoxBuild)
+  const safariBuild = main.indexOf("if (family === 'safari') buildProductionForWebDriver()", failureRecordingTry)
+
+  assert.notEqual(firefoxBuild, -1)
+  assert.notEqual(failureRecordingTry, -1)
+  assert.notEqual(safariBuild, -1)
+  assert.ok(firefoxBuild < failureRecordingTry)
+  assert.ok(failureRecordingTry < safariBuild)
 })

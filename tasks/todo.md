@@ -1091,3 +1091,29 @@
 - Standards 轴为 0 findings：hard violations 0、judgement-call smells 0；首轮发现的 stale transient `sourceBytes` 返回值已删除，定向 14/14 与 lint 复验通过。
 - Spec 轴为 0 findings：missing/partial 0、scope creep 0、语义错误 0；实体 Safari 独立 schema、完整 fail-closed promotion、transient payload 验证与 sanitized derived identity 持久化边界全部闭合。
 - 最终 diff 仅含 Issue #11 的 7 个文件；#9/#12 内容保留，PLAN、native recorder、产品 UI、candidate manifest 与既有 durable evidence 均未修改。
+
+## Issue #13: Safari WebDriver resolved driver identity
+
+- [x] Resolve the desktop Safari system driver to an absolute regular file before the run.
+- [x] Bind the Safari WebDriver service and run identity to that exact resolved path and SHA-256.
+- [x] Keep browser evidence promotion fail-closed for symlinks, non-files, broken links, and changed bytes.
+- [x] Prove a fresh Safari run promotes without manual `run.json` edits while Firefox, Chromium-family, and physical iOS paths remain unchanged.
+- [x] Run targeted RED/GREEN, lint, typecheck, release tests, `npm run test:release`, and build.
+- [x] Complete Standards/Spec review with zero findings, then commit without candidate/evidence mutation.
+
+### Issue #13 verification plan
+
+1. System symlink resolution → verify: a symlinked Safari entry records the resolved absolute regular-file path and exact SHA-256.
+2. Fail-closed identity → verify: broken links, non-file targets, symlink identities, and changed target bytes are rejected.
+3. Runtime binding → verify: the Safari service receives the same resolved path stored in the run identity and the identity is rechecked after the browser workflow.
+4. Promotion and isolation → verify: an unedited fresh Safari run promotes; Firefox, Chrome/Edge, and physical iOS evidence contracts retain their existing behavior.
+
+### Issue #13 Review
+
+- TDD RED first proved the missing resolved-file identity seam, then separately proved stale-result ordering and Firefox failure-boundary preservation before each fix.
+- The live system entry resolves to `/System/Volumes/Preboot/Cryptexes/App/usr/bin/safaridriver`, a 101552-byte regular file with SHA-256 `e2e7835d38b24955760d0810730523cc72a57b03887c4da8fbd9556d8b4ddbc4`.
+- Safari now writes the versioned running state first, resolves and hashes the regular driver, starts `safari.ServiceBuilder` from that exact path, and rechecks the identity before recording passed.
+- The recorder remains unchanged and fail-closed; regressions cover symlink, broken/non-file targets, changed bytes, exact path/hash binding, and fresh Safari promotion without editing `run.json`.
+- `npm run lint`, `npm run typecheck`, 22/22 targeted runner/recorder tests, 428/428 Vitest, 71/71 `npm run test:release`, and `npm run build` passed.
+- Final Standards review: 0 hard violations and 0 baseline smells. Final Spec review: 0 missing/partial, 0 scope creep, and 0 incorrect implementations.
+- Final diff is limited to the runner, two release-test files, and the required task/lesson ledgers; PLAN, product UI, candidate manifests, durable evidence, recorder production code, deployment, and Issue state are unchanged.
