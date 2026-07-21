@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { xcodeDvtActoolExternalCapabilityMessage } from './xcode-dvt-actool-external-capability.fixture.mjs'
 import { xcodeDvtExternalCapabilityMessage } from './xcode-dvt-external-capability.fixture.mjs'
 import { classifyExternalXcodeRunnerOutcome } from './xcode-external-capability.mjs'
 
@@ -17,6 +18,9 @@ function classify(message, overrides = {}) {
     xcodeVersion: '26.6',
     xcodeBuild: '17F113',
     sdkVersion: '26.5',
+    expectedXcodeVersion: '26.6',
+    expectedXcodeBuild: '17F113',
+    expectedSdkVersion: '26.5',
     exitCode: 70,
     message,
     productFailure: false,
@@ -43,6 +47,31 @@ test('runner creates an unavailable outcome from the exact sanitized DVT envelop
     coreSimulatorInstalled: '1051.50.0',
     coreSimulatorRequired: '1051.55.0',
   })
+})
+
+test('runner lets only the complete device-build DVT envelope pass the broad actool guard', () => {
+  const outcome = classify(xcodeDvtActoolExternalCapabilityMessage, {
+    materializedFileCount: 5,
+    phase: 'device-build',
+    exitCode: 65,
+    productFailure: true,
+  })
+
+  assert.equal(outcome.status, 'unavailable')
+  assert.equal(outcome.exitCode, 2)
+  assert.equal(outcome.details.phase, 'device-build')
+  assert.equal(outcome.details.message, xcodeDvtActoolExternalCapabilityMessage)
+  assert.equal(outcome.details.externalCapability.message, xcodeDvtActoolExternalCapabilityMessage)
+})
+
+test('runner keeps malformed or mixed actool outcomes failed', () => {
+  assert.equal(classify(`${xcodeDvtActoolExternalCapabilityMessage}\nAssets.xcassets: warning: AppIcon is malformed.`, {
+    materializedFileCount: 5,
+    phase: 'device-build',
+    exitCode: 65,
+    productFailure: true,
+  }), null)
+  assert.equal(classify(xcodeDvtExternalCapabilityMessage, { productFailure: true }), null)
 })
 
 test('runner keeps mixed DVT and product failures outside unavailable', () => {

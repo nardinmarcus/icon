@@ -269,7 +269,14 @@ function hasCommandArgument(args, flag, value) {
   return flagIndex >= 0 && args[flagIndex + 1] === value
 }
 
-function validateIosUnavailableOutcome(run, environment, commands, toolchainBaseline) {
+function validateIosUnavailableOutcome(
+  repositoryRoot,
+  run,
+  environment,
+  commands,
+  toolchainBaseline,
+  materializedFileCount,
+) {
   if (run.status !== 'unavailable') return
   if (run.phase === 'probe') {
     const missingFullXcode = (
@@ -299,12 +306,16 @@ function validateIosUnavailableOutcome(run, environment, commands, toolchainBase
   const verified = classifyExternalXcodeIncapability({
     candidateId: run.candidateId,
     materializationPassed: true,
+    materializedFileCount,
     structuralPreflightPassed: true,
     phase: externalCapability.phase,
     destination: externalCapability.destination,
     xcodeVersion: externalCapability.versions.xcode,
     xcodeBuild: externalCapability.versions.xcodeBuild,
     sdkVersion: externalCapability.versions.sdk,
+    expectedXcodeVersion: toolchainBaseline.xcodeVersion,
+    expectedXcodeBuild: toolchainBaseline.xcodeBuild,
+    expectedSdkVersion: toolchainBaseline.sdkVersion.replace(/^iOS /, ''),
     exitCode: externalCapability.exitCode,
     message: externalCapability.message,
     productFailure: false,
@@ -317,6 +328,20 @@ function validateIosUnavailableOutcome(run, environment, commands, toolchainBase
   const expectedSdk = toolchainBaseline.sdkVersion.replace(/^iOS /, '')
   const expectedCommandSdk = externalCapability.phase === 'simulator-build' ? 'iphonesimulator' : 'iphoneos'
   const expectedOperation = externalCapability.phase === 'show-build-settings' ? '-showBuildSettings' : 'build'
+  const expectedDeviceBuildArgs = [
+    '-project', path.join(repositoryRoot, '.tmp/toolchains/ios/project/IconToolchain.xcodeproj'),
+    '-scheme', 'IconToolchain',
+    '-configuration', 'Release',
+    '-sdk', 'iphoneos',
+    '-destination', 'generic/platform=iOS',
+    '-derivedDataPath', path.join(repositoryRoot, '.tmp/toolchains/ios/DerivedData-device'),
+    '-resultBundlePath', path.join(repositoryRoot, '.tmp/toolchains/ios/device-build.xcresult'),
+    'CODE_SIGNING_ALLOWED=NO',
+    'CODE_SIGNING_REQUIRED=NO',
+    'COMPILER_INDEX_STORE_ENABLE=NO',
+    'clean',
+    'build',
+  ]
   const matchingCommands = commands.filter((entry) => (
     entry?.command === 'xcodebuild'
     && Array.isArray(entry.args)
@@ -324,6 +349,10 @@ function validateIosUnavailableOutcome(run, environment, commands, toolchainBase
     && hasCommandArgument(entry.args, '-destination', externalCapability.destination)
     && entry.args.includes(expectedOperation)
     && entry.exitCode === externalCapability.exitCode
+    && (
+      externalCapability.phase !== 'device-build'
+      || isDeepStrictEqual(entry.args, expectedDeviceBuildArgs)
+    )
   ))
   if (
     !verified
@@ -541,7 +570,14 @@ async function loadTargetEvidence(repositoryRoot, candidateId, target, fixtureCa
   const enabledAppearances = iosReleaseContext?.enabledAppearances ?? []
   validateFileSet(materialized, structural, definition, target, expectedPaths)
   if (target === 'ios') {
-    validateIosUnavailableOutcome(run, environment, sources.commands.value, iosReleaseContext.toolchainBaseline)
+    validateIosUnavailableOutcome(
+      repositoryRoot,
+      run,
+      environment,
+      sources.commands.value,
+      iosReleaseContext.toolchainBaseline,
+      materialized.files.length,
+    )
   }
   const authoritative = validateAuthoritativeOutcome(target, run, enabledAppearances)
   const artifacts = Object.entries(sources).map(([name, source]) => (

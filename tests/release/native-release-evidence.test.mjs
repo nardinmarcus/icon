@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { xcodeDvtActoolExternalCapabilityMessage } from '../toolchains/ios/xcode-dvt-actool-external-capability.fixture.mjs'
 import { xcodeDvtExternalCapabilityMessage } from '../toolchains/ios/xcode-dvt-external-capability.fixture.mjs'
 import { recordNativeReleaseEvidence } from '../../scripts/record-native-release-evidence.mjs'
 import { writeReleaseCandidate } from '../../scripts/release-candidate.mjs'
@@ -147,16 +148,36 @@ function iosExternalCapability(overrides = {}) {
   }
 }
 
+function iosActoolExternalCapability(overrides = {}) {
+  return {
+    classification: 'coresimulator-version-too-old',
+    phase: 'device-build',
+    tool: 'xcodebuild',
+    versions: {
+      xcode: '26.6',
+      xcodeBuild: '17F113',
+      sdk: '26.5',
+      coreSimulatorInstalled: '1051.50.0',
+      coreSimulatorRequired: '1051.55.0',
+    },
+    destination: 'generic/platform=iOS',
+    exitCode: 65,
+    message: xcodeDvtActoolExternalCapabilityMessage,
+    ...overrides,
+  }
+}
+
 async function writeNativeEvidence(
   repositoryRoot,
   candidateId,
   target,
   status,
-  { enabledAppearances = [] } = {},
+  { enabledAppearances = [], externalCapability } = {},
 ) {
   const isAndroid = target === 'android'
   const iosFixtures = isAndroid ? undefined : fixtureCatalog.get('ios')
   const checkedAt = isAndroid ? '2026-07-19T00:01:00.000Z' : '2026-07-19T00:02:00.000Z'
+  const unavailableCapability = isAndroid ? undefined : (externalCapability ?? iosExternalCapability())
   const zipSha256 = rawHash(`${target}-zip`)
   const androidApkBytes = Buffer.from('authoritative-android-apk')
   const iosEvidenceBytes = {
@@ -229,10 +250,10 @@ async function writeNativeEvidence(
       : {}),
     ...(status === 'unavailable'
       ? {
-          phase: isAndroid ? 'probe' : iosExternalCapability().phase,
+          phase: isAndroid ? 'probe' : unavailableCapability.phase,
           missing: isAndroid ? ['JDK 17'] : undefined,
-          message: isAndroid ? 'Android toolchain unavailable: JDK 17.' : iosExternalCapability().message,
-          ...(!isAndroid ? { externalCapability: iosExternalCapability() } : {}),
+          message: isAndroid ? 'Android toolchain unavailable: JDK 17.' : unavailableCapability.message,
+          ...(!isAndroid ? { externalCapability: unavailableCapability } : {}),
         }
       : {}),
   }
@@ -309,8 +330,30 @@ async function writeNativeEvidence(
     ? [{ command: 'node', args: [`${target}/run.mjs`] }]
     : [{
         command: 'xcodebuild',
-        args: ['-sdk', 'iphoneos', '-destination', 'generic/platform=iOS', '-showBuildSettings', '-json'],
-        exitCode: 70,
+        args: unavailableCapability.phase === 'device-build'
+          ? [
+              '-project', path.join(repositoryRoot, '.tmp/toolchains/ios/project/IconToolchain.xcodeproj'),
+              '-scheme', 'IconToolchain',
+              '-configuration', 'Release',
+              '-sdk', 'iphoneos',
+              '-destination', 'generic/platform=iOS',
+              '-derivedDataPath', path.join(repositoryRoot, '.tmp/toolchains/ios/DerivedData-device'),
+              '-resultBundlePath', path.join(repositoryRoot, '.tmp/toolchains/ios/device-build.xcresult'),
+              'CODE_SIGNING_ALLOWED=NO',
+              'CODE_SIGNING_REQUIRED=NO',
+              'COMPILER_INDEX_STORE_ENABLE=NO',
+              'clean',
+              'build',
+            ]
+          : [
+              '-sdk',
+              unavailableCapability.phase === 'simulator-build' ? 'iphonesimulator' : 'iphoneos',
+              '-destination',
+              unavailableCapability.destination,
+              unavailableCapability.phase === 'show-build-settings' ? '-showBuildSettings' : 'build',
+              ...(unavailableCapability.phase === 'show-build-settings' ? ['-json'] : []),
+            ],
+        exitCode: unavailableCapability.exitCode,
       }])
   if (status !== 'passed') return
 
@@ -408,6 +451,111 @@ test('unavailable native runs persist partial records without closing authority 
   assert.equal(iosRecord.environment.materialization.files, 5)
   assert.deepEqual(iosRecord.environment.toolchain.externalCapability, iosExternalCapability())
   await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('device-build DVT actool unavailability preserves the exact candidate-bound diagnostic', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'android', 'passed')
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'ios', 'unavailable', {
+    enabledAppearances: ['dark', 'tinted'],
+    externalCapability: iosActoolExternalCapability(),
+  })
+
+  const result = await recordEvidence(repositoryRoot)
+  assert.deepEqual(result.outcomes, { android: 'passed', ios: 'unavailable' })
+  const manifest = await readManifest(repositoryRoot)
+  const iosRequirement = requirement(manifest, 'ios-xcode')
+  assert.equal(iosRequirement.status, 'blocked')
+  assert.deepEqual(iosRequirement.blockers, [xcodeDvtActoolExternalCapabilityMessage])
+  const iosRecord = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...iosRequirement.evidence[0].path.split('/')),
+    'utf8',
+  ))
+  assert.equal(iosRecord.environment.materialization.files, 5)
+  assert.deepEqual(iosRecord.environment.toolchain.externalCapability, iosActoolExternalCapability())
+})
+
+test('device-build DVT actool recorder rejects raw, probe, command, candidate, and version tampering', async (context) => {
+  const fixtures = [
+    {
+      name: 'mixed raw diagnostic',
+      mutate({ run }) {
+        const message = `${run.message}\nAssets.xcassets: warning: AppIcon is malformed.`
+        run.message = message
+        run.externalCapability.message = message
+      },
+    },
+    {
+      name: 'probe SDK mismatch',
+      mutate({ environment }) { environment.probes.iphoneosSdk.stdout = '26.4' },
+    },
+    {
+      name: 'failed command exit mismatch',
+      mutate({ commands }) { commands[0].exitCode = 70 },
+    },
+    {
+      name: 'failed command project mismatch',
+      mutate({ commands }) { commands[0].args[1] = '/private/tmp/other/IconToolchain.xcodeproj' },
+    },
+    {
+      name: 'failed command scheme mismatch',
+      mutate({ commands }) { commands[0].args[3] = 'OtherToolchain' },
+    },
+    {
+      name: 'failed command configuration mismatch',
+      mutate({ commands }) { commands[0].args[5] = 'Debug' },
+    },
+    {
+      name: 'failed command derived data mismatch',
+      mutate({ commands }) { commands[0].args[11] = '/private/tmp/other/DerivedData-device' },
+    },
+    {
+      name: 'failed command result bundle mismatch',
+      mutate({ commands }) { commands[0].args[13] = '/private/tmp/other/device-build.xcresult' },
+    },
+    {
+      name: 'failed command signing flags missing',
+      mutate({ commands }) { commands[0].args.splice(14, 2) },
+    },
+    {
+      name: 'failed command clean missing',
+      mutate({ commands }) { commands[0].args.splice(-2, 1) },
+    },
+    {
+      name: 'candidate mismatch',
+      mutate({ run }) { run.candidateId = `sha256-${'f'.repeat(64)}` },
+    },
+    {
+      name: 'version record mismatch',
+      mutate({ run }) { run.externalCapability.versions.coreSimulatorInstalled = '1051.55.0' },
+    },
+  ]
+
+  for (const fixture of fixtures) {
+    await context.test(fixture.name, async (caseContext) => {
+      const { repositoryRoot, candidate } = await createRepository()
+      caseContext.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+      await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'android', 'passed')
+      await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'ios', 'unavailable', {
+        enabledAppearances: ['dark', 'tinted'],
+        externalCapability: iosActoolExternalCapability(),
+      })
+      const base = path.join(repositoryRoot, '.tmp/toolchains/ios')
+      const runPath = path.join(base, 'run.json')
+      const environmentPath = path.join(base, 'environment.json')
+      const commandsPath = path.join(base, 'commands.json')
+      const run = JSON.parse(await readFile(runPath, 'utf8'))
+      const environment = JSON.parse(await readFile(environmentPath, 'utf8'))
+      const commands = JSON.parse(await readFile(commandsPath, 'utf8'))
+      fixture.mutate({ run, environment, commands })
+      await writeJson(runPath, run)
+      await writeJson(environmentPath, environment)
+      await writeJson(commandsPath, commands)
+
+      await assert.rejects(recordEvidence(repositoryRoot), /eligible candidate-bound MVP outcome|external Xcode capability/)
+    })
+  }
 })
 
 test('passed Android authority is promoted while eligible iOS external unavailability stays blocked', async (context) => {

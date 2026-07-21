@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { xcodeDvtActoolExternalCapabilityMessage } from './xcode-dvt-actool-external-capability.fixture.mjs'
 import { xcodeDvtExternalCapabilityMessage } from './xcode-dvt-external-capability.fixture.mjs'
 import { classifyExternalXcodeIncapability } from './xcode-external-capability.mjs'
 
@@ -15,6 +16,9 @@ function classify(message, overrides = {}) {
     xcodeVersion: '26.6',
     xcodeBuild: '17F113',
     sdkVersion: '26.5',
+    expectedXcodeVersion: '26.6',
+    expectedXcodeBuild: '17F113',
+    expectedSdkVersion: '26.5',
     exitCode: 70,
     message,
     productFailure: false,
@@ -95,6 +99,171 @@ test('classifies the sanitized Xcode DVT failure envelope without changing its r
     exitCode: 70,
     message: xcodeDvtExternalCapabilityMessage,
   })
+})
+
+test('classifies the complete device-build DVT actool envelope without changing its raw message', () => {
+  assert.deepEqual(classify(xcodeDvtActoolExternalCapabilityMessage, {
+    materializedFileCount: 5,
+    phase: 'device-build',
+    exitCode: 65,
+    productFailure: true,
+  }), {
+    classification: 'coresimulator-version-too-old',
+    phase: 'device-build',
+    tool: 'xcodebuild',
+    versions: {
+      xcode: '26.6',
+      xcodeBuild: '17F113',
+      sdk: '26.5',
+      coreSimulatorInstalled: '1051.50.0',
+      coreSimulatorRequired: '1051.55.0',
+    },
+    destination: 'generic/platform=iOS',
+    exitCode: 65,
+    message: xcodeDvtActoolExternalCapabilityMessage,
+  })
+})
+
+test('rejects incomplete or mismatched device-build DVT actool envelopes', async (context) => {
+  const cases = [
+    {
+      name: 'missing actool error marker',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace('/* com.apple.actool.errors */\n', ''),
+    },
+    {
+      name: 'missing DVT presenter',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace('DVTErrorPresenter: Unable to load simulator devices.', 'DVTErrorPresenter: Simulator warning.'),
+    },
+    {
+      name: 'non-empty supported runtimes',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace('supportedRuntimes=[]', 'supportedRuntimes=[iOS 26.5]'),
+    },
+    {
+      name: 'missing simulator-disabled closure',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace('Simulator device support disabled.', 'Simulator device support degraded.'),
+    },
+    {
+      name: 'wrong failed command closure',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace('\tCompileAssetCatalogVariant thinned', '\tSwiftCompile normal arm64'),
+    },
+    {
+      name: 'spliced failed command app path',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace(
+        '\tCompileAssetCatalogVariant thinned /private/tmp/icon-toolchain/DerivedData-device/Build/Products/Release-iphoneos/IconToolchain.app',
+        '\tCompileAssetCatalogVariant thinned /private/tmp/other/IconToolchain.app',
+      ),
+    },
+    {
+      name: 'spliced opening and failed app paths',
+      message: xcodeDvtActoolExternalCapabilityMessage.replaceAll(
+        '/private/tmp/icon-toolchain/DerivedData-device/Build/Products/Release-iphoneos/IconToolchain.app',
+        '/private/tmp/other/DerivedData-device/Build/Products/Release-iphoneos/IconToolchain.app',
+      ),
+    },
+    {
+      name: 'spliced project working directory',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace(
+        '    cd /private/tmp/icon-toolchain/project',
+        '    cd /private/tmp/other',
+      ),
+    },
+    {
+      name: 'spliced actool input path',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace(
+        '/usr/bin/actool /private/tmp/icon-toolchain/project/IconToolchain/Assets.xcassets',
+        '/usr/bin/actool /private/tmp/other/IconToolchain/Assets.xcassets',
+      ),
+    },
+    {
+      name: 'spliced actool error path',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace(
+        '\n/private/tmp/icon-toolchain/project/IconToolchain/Assets.xcassets: error:',
+        '\n/private/tmp/other/IconToolchain/Assets.xcassets: error:',
+      ),
+    },
+    {
+      name: 'spliced actool result path',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace(
+        '/private/tmp/icon-toolchain/DerivedData-device/Build/Intermediates.noindex/IconToolchain.build/Release-iphoneos/IconToolchain.build/assetcatalog_output/thinned/AppIcon60x60@2x.png',
+        '/private/tmp/other/assetcatalog_output/thinned/AppIcon60x60@2x.png',
+      ),
+    },
+    {
+      name: 'additional compilation result outside the evidence root',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace(
+        '/* com.apple.actool.compilation-results */',
+        '/* com.apple.actool.compilation-results */\n/private/tmp/unrelated/outside.txt',
+      ),
+    },
+    {
+      name: 'traversal-shaped compilation result outside the actool output',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace(
+        'AppIcon60x60@2x.png',
+        '../../outside.txt',
+      ),
+    },
+    {
+      name: 'DVT presenter block embedded in compilation results',
+      message: xcodeDvtActoolExternalCapabilityMessage.replace(
+        '\n\n2026-01-01 00:00:00.000 xcodebuild[100:200] DVTErrorPresenter: Unable to load simulator devices.',
+        '\n2026-01-01 00:00:00.000 xcodebuild[100:200] DVTErrorPresenter: Unable to load simulator devices.',
+      ),
+    },
+    {
+      name: 'invalid CoreSimulator version relationship',
+      message: xcodeDvtActoolExternalCapabilityMessage.replaceAll('1051.50.0', '1051.55.0'),
+    },
+    { name: 'wrong Xcode', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { xcodeVersion: '26.5' } },
+    { name: 'wrong Xcode build', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { xcodeBuild: '17F112' } },
+    { name: 'wrong SDK', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { sdkVersion: '26.4' } },
+    { name: 'wrong expected Xcode', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { expectedXcodeVersion: '26.5' } },
+    { name: 'wrong expected Xcode build', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { expectedXcodeBuild: '17F112' } },
+    { name: 'wrong expected SDK', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { expectedSdkVersion: '26.4' } },
+    { name: 'wrong destination', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { destination: 'generic/platform=iOS Simulator' } },
+    { name: 'wrong phase', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { phase: 'simulator-build' } },
+    { name: 'wrong exit', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { exitCode: 70 } },
+    { name: 'wrong materialized file count', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { materializedFileCount: 4 } },
+    { name: 'missing materialization', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { materializationPassed: false } },
+    { name: 'missing structural preflight', message: xcodeDvtActoolExternalCapabilityMessage, overrides: { structuralPreflightPassed: false } },
+  ]
+
+  for (const fixture of cases) {
+    await context.test(fixture.name, () => {
+      assert.equal(classify(fixture.message, {
+        materializedFileCount: 5,
+        phase: 'device-build',
+        exitCode: 65,
+        productFailure: true,
+        ...fixture.overrides,
+      }), null)
+    })
+  }
+})
+
+test('rejects genuine or mixed product failures in the device-build DVT actool envelope', async (context) => {
+  for (const failure of [
+    'Assets.xcassets: warning: AppIcon has an unassigned child.',
+    'Assets.xcassets: error: AppIcon contains an invalid rendition.',
+    'com.apple.actool.errors: AppIcon compilation failed.',
+    'SwiftCompile failed for destination generic/platform=iOS.',
+    'CompileC /private/tmp/IconToolchain.o /private/tmp/IconToolchain.m normal arm64\nclang: error: compilation failed',
+    'Ld /private/tmp/IconToolchain.app/IconToolchain normal\nclang: error: linker command failed with exit code 1',
+    'Undefined symbols for architecture arm64:',
+    'error: Unknown build failure.',
+  ]) {
+    await context.test(failure.split('\n').at(-1), () => {
+      const mixedMessage = xcodeDvtActoolExternalCapabilityMessage.replace(
+        '\n2026-01-01 00:00:00.000 xcodebuild[100:200] DVTErrorPresenter:',
+        `\n${failure}\n2026-01-01 00:00:00.000 xcodebuild[100:200] DVTErrorPresenter:`,
+      )
+      assert.equal(classify(mixedMessage, {
+        materializedFileCount: 5,
+        phase: 'device-build',
+        exitCode: 65,
+        productFailure: true,
+      }), null)
+    })
+  }
 })
 
 test('rejects incomplete or mismatched DVT failure envelopes', async (context) => {

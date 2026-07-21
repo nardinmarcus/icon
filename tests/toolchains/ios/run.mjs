@@ -26,6 +26,7 @@ const commands = []
 let candidateId = null
 let productZipSha256 = null
 let materializationPassed = false
+let materializedFileCount = null
 let structuralPreflightPassed = false
 
 function execute(command, args, options = {}) {
@@ -151,6 +152,7 @@ if (productExport) {
     await finish('failed', { phase: 'generated-input', message: 'iOS product export materialization failed.' }, materialize.status ?? 1)
   }
   const materialized = JSON.parse(await readFile(path.join(generatedRoot, '.materialized.json'), 'utf8'))
+  materializedFileCount = Array.isArray(materialized.files) ? materialized.files.length : null
   const enabledAppearances = materialized.resolutionContext?.enabledAppearances
   if (
     !Array.isArray(enabledAppearances)
@@ -301,12 +303,16 @@ if (showSettings.status !== 0) {
   const externalOutcome = classifyExternalXcodeRunnerOutcome({
     candidateId,
     materializationPassed,
+    materializedFileCount,
     structuralPreflightPassed,
     phase: 'show-build-settings',
     destination: 'generic/platform=iOS',
     xcodeVersion: actual.xcodeVersion,
     xcodeBuild: actual.xcodeBuild,
     sdkVersion: actual.iphoneosSdk,
+    expectedXcodeVersion: expected.xcodeVersion,
+    expectedXcodeBuild: expected.xcodeBuild,
+    expectedSdkVersion: expected.iphoneosSdk,
     exitCode: showSettings.status ?? 1,
     message,
     productFailure: false,
@@ -370,6 +376,30 @@ for (const build of buildMatrix) {
     log,
   )
   const productFailure = log.includes('com.apple.actool.errors') || assetCatalogWarning
+  if (result.status !== 0) {
+    const externalOutcome = classifyExternalXcodeRunnerOutcome({
+      candidateId,
+      materializationPassed,
+      materializedFileCount,
+      structuralPreflightPassed,
+      phase: `${build.id}-build`,
+      destination: build.destination,
+      xcodeVersion: actual.xcodeVersion,
+      xcodeBuild: actual.xcodeBuild,
+      sdkVersion: build.id === 'device' ? actual.iphoneosSdk : actual.iphonesimulatorSdk,
+      expectedXcodeVersion: expected.xcodeVersion,
+      expectedXcodeBuild: expected.xcodeBuild,
+      expectedSdkVersion: build.id === 'device' ? expected.iphoneosSdk : expected.iphonesimulatorSdk,
+      exitCode: result.status ?? 1,
+      message: log.trim(),
+      productFailure,
+      fixtureHash: spec.fixtureHash,
+      artifactContractHash: contract.fixtureHash,
+    })
+    if (externalOutcome) {
+      await finishExternalXcodeUnavailable(externalOutcome)
+    }
+  }
   if (productFailure) {
     await finish(
       'failed',
@@ -378,24 +408,6 @@ for (const build of buildMatrix) {
     )
   }
   if (result.status !== 0) {
-    const externalOutcome = classifyExternalXcodeRunnerOutcome({
-      candidateId,
-      materializationPassed,
-      structuralPreflightPassed,
-      phase: `${build.id}-build`,
-      destination: build.destination,
-      xcodeVersion: actual.xcodeVersion,
-      xcodeBuild: actual.xcodeBuild,
-      sdkVersion: build.id === 'device' ? actual.iphoneosSdk : actual.iphonesimulatorSdk,
-      exitCode: result.status ?? 1,
-      message: log.trim(),
-      productFailure: false,
-      fixtureHash: spec.fixtureHash,
-      artifactContractHash: contract.fixtureHash,
-    })
-    if (externalOutcome) {
-      await finishExternalXcodeUnavailable(externalOutcome)
-    }
     await finish(
       'failed',
       { phase: `${build.id}-build`, exitCode: result.status, message: `The ${build.id} Xcode build failed.` },
