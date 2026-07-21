@@ -8,11 +8,13 @@ import { strToU8, zipSync } from 'fflate'
 import {
   assertDefaultZip,
   assertProject,
+  downloadSnapshot,
   downloadTimeoutForFamily,
   parseVersion,
   resolveRegularFileIdentity,
   restoreBrowserWindowAfterDownload,
   verifyRegularFileIdentity,
+  waitForNewDownload,
   waitForServiceWorkerControl,
 } from '../../scripts/run-w3c-browser.mjs'
 
@@ -35,6 +37,152 @@ function defaultZip(overrides = {}) {
   entries['icon-doctor.json'] = strToU8(JSON.stringify(report))
   return zipSync(entries, { mtime: new Date(2000, 0, 1) })
 }
+
+function fileEntry(name) {
+  return { name, isFile: () => true }
+}
+
+function missingFileError() {
+  return Object.assign(new Error('download disappeared'), { code: 'ENOENT' })
+}
+
+function pollingRuntime(entries, statResults) {
+  let now = 0
+  const waits = []
+  return {
+    waits,
+    readdir: async () => entries,
+    stat: async () => {
+      const result = statResults.shift()
+      if (result instanceof Error) throw result
+      if (!result) throw new Error('Unexpected stat call.')
+      return result
+    },
+    now: () => now,
+    wait: async (duration) => {
+      waits.push(duration)
+      now += duration
+    },
+  }
+}
+
+test('keeps stable snapshot identities when an enumerated download transiently disappears', async () => {
+  let finalized = false
+  const runtime = {
+    readdir: async () => [fileEntry('stable.zip'), fileEntry('path-only.icon-project')],
+    stat: async (filePath) => {
+      if (path.basename(filePath) === 'path-only.icon-project' && !finalized) throw missingFileError()
+      return path.basename(filePath) === 'stable.zip'
+        ? { size: 75_961, mtimeMs: 1_234 }
+        : { size: 1_213, mtimeMs: 5_678 }
+    },
+  }
+
+  assert.deepEqual([...await downloadSnapshot('/downloads', runtime)], [
+    ['stable.zip', '75961:1234'],
+  ])
+
+  finalized = true
+  assert.deepEqual([...await downloadSnapshot('/downloads', runtime)], [
+    ['stable.zip', '75961:1234'],
+    ['path-only.icon-project', '1213:5678'],
+  ])
+})
+
+test('continues bounded polling after ENOENT at initial download metadata capture', async () => {
+  const metadata = { size: 1_213, mtimeMs: 5_678 }
+  const runtime = pollingRuntime(
+    [fileEntry('path-only.icon-project')],
+    [missingFileError(), metadata, metadata],
+  )
+
+  assert.equal(
+    await waitForNewDownload('/downloads', new Map(), ['.icon-project'], 1_000, runtime),
+    '/downloads/path-only.icon-project',
+  )
+  assert.deepEqual(runtime.waits, [100, 250])
+})
+
+test('continues bounded polling after ENOENT at settled download metadata capture', async () => {
+  const metadata = { size: 1_213, mtimeMs: 5_678 }
+  const runtime = pollingRuntime(
+    [fileEntry('path-only.icon-project')],
+    [metadata, missingFileError(), metadata, metadata],
+  )
+
+  assert.equal(
+    await waitForNewDownload('/downloads', new Map(), ['.icon-project'], 1_000, runtime),
+    '/downloads/path-only.icon-project',
+  )
+  assert.deepEqual(runtime.waits, [250, 100, 250])
+})
+
+test('fails closed on non-ENOENT metadata errors at every download stat boundary', async () => {
+  const permissionError = () => Object.assign(new Error('permission denied'), { code: 'EACCES' })
+  const entry = fileEntry('path-only.icon-project')
+
+  await assert.rejects(
+    downloadSnapshot('/downloads', {
+      readdir: async () => [entry],
+      stat: async () => { throw permissionError() },
+    }),
+    { code: 'EACCES' },
+  )
+
+  await assert.rejects(
+    waitForNewDownload('/downloads', new Map(), ['.icon-project'], 1_000, pollingRuntime(
+      [entry],
+      [permissionError()],
+    )),
+    { code: 'EACCES' },
+  )
+
+  await assert.rejects(
+    waitForNewDownload('/downloads', new Map(), ['.icon-project'], 1_000, pollingRuntime(
+      [entry],
+      [{ size: 1_213, mtimeMs: 5_678 }, permissionError()],
+    )),
+    { code: 'EACCES' },
+  )
+})
+
+test('keeps zero-byte, unchanged, and partial downloads inside the bounded timeout', async () => {
+  const cases = [
+    {
+      name: 'zero-byte',
+      before: new Map(),
+      entry: fileEntry('path-only.icon-project'),
+      metadata: { size: 0, mtimeMs: 5_678 },
+    },
+    {
+      name: 'unchanged',
+      before: new Map([['path-only.icon-project', '1213:5678']]),
+      entry: fileEntry('path-only.icon-project'),
+      metadata: { size: 1_213, mtimeMs: 5_678 },
+    },
+    {
+      name: 'partial',
+      before: new Map(),
+      entry: fileEntry('path-only.icon-project.part'),
+      metadata: { size: 1_213, mtimeMs: 5_678 },
+    },
+  ]
+
+  for (const scenario of cases) {
+    let now = 0
+    const runtime = {
+      readdir: async () => [scenario.entry],
+      stat: async () => scenario.metadata,
+      now: () => now,
+      wait: async (duration) => { now += duration },
+    }
+    await assert.rejects(
+      waitForNewDownload('/downloads', scenario.before, ['.icon-project'], 200, runtime),
+      { message: 'Browser download did not finish within 200ms.' },
+      scenario.name,
+    )
+  }
+})
 
 test('parses stable Firefox and Safari release versions', () => {
   assert.equal(parseVersion('Mozilla Firefox 152.0.6', 'firefox'), '152.0.6')

@@ -186,30 +186,49 @@ async function startStaticServer() {
   }
 }
 
-async function downloadSnapshot(downloadRoot) {
-  const entries = await readdir(downloadRoot, { withFileTypes: true })
-  return new Map(await Promise.all(entries.filter((entry) => entry.isFile()).map(async (entry) => {
-    const filePath = path.join(downloadRoot, entry.name)
-    const metadata = await stat(filePath)
-    return [entry.name, `${metadata.size}:${metadata.mtimeMs}`]
-  })))
+async function readDownloadMetadata(filePath, statFile) {
+  try {
+    return await statFile(filePath)
+  } catch (error) {
+    if (error?.code === 'ENOENT') return null
+    throw error
+  }
 }
 
-async function waitForNewDownload(downloadRoot, before, extensions, timeout = 60_000) {
-  const deadline = Date.now() + timeout
-  while (Date.now() < deadline) {
-    const entries = await readdir(downloadRoot, { withFileTypes: true })
+async function downloadSnapshot(downloadRoot, runtime = {}) {
+  const readDirectory = runtime.readdir ?? readdir
+  const statFile = runtime.stat ?? stat
+  const entries = await readDirectory(downloadRoot, { withFileTypes: true })
+  const snapshots = await Promise.all(entries.filter((entry) => entry.isFile()).map(async (entry) => {
+    const filePath = path.join(downloadRoot, entry.name)
+    const metadata = await readDownloadMetadata(filePath, statFile)
+    if (!metadata) return null
+    return [entry.name, `${metadata.size}:${metadata.mtimeMs}`]
+  }))
+  return new Map(snapshots.filter((snapshot) => snapshot !== null))
+}
+
+async function waitForNewDownload(downloadRoot, before, extensions, timeout = 60_000, runtime = {}) {
+  const readDirectory = runtime.readdir ?? readdir
+  const statFile = runtime.stat ?? stat
+  const now = runtime.now ?? Date.now
+  const wait = runtime.wait ?? ((duration) => new Promise((resolve) => setTimeout(resolve, duration)))
+  const deadline = now() + timeout
+  while (now() < deadline) {
+    const entries = await readDirectory(downloadRoot, { withFileTypes: true })
     for (const entry of entries) {
       if (!entry.isFile() || entry.name.endsWith('.part')) continue
       if (!extensions.some((extension) => entry.name.endsWith(extension))) continue
       const filePath = path.join(downloadRoot, entry.name)
-      const metadata = await stat(filePath)
+      const metadata = await readDownloadMetadata(filePath, statFile)
+      if (!metadata) continue
       if (before.get(entry.name) === `${metadata.size}:${metadata.mtimeMs}` || metadata.size === 0) continue
-      await new Promise((resolve) => setTimeout(resolve, 250))
-      const settled = await stat(filePath)
+      await wait(250)
+      const settled = await readDownloadMetadata(filePath, statFile)
+      if (!settled) continue
       if (settled.size === metadata.size) return filePath
     }
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await wait(100)
   }
   throw new Error(`Browser download did not finish within ${timeout}ms.`)
 }
@@ -586,10 +605,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
 export {
   assertDefaultZip,
   assertProject,
+  downloadSnapshot,
   downloadTimeoutForFamily,
   parseVersion,
   resolveRegularFileIdentity,
   restoreBrowserWindowAfterDownload,
   verifyRegularFileIdentity,
+  waitForNewDownload,
   waitForServiceWorkerControl,
 }
