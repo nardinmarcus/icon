@@ -342,6 +342,12 @@ function validateIosUnavailableOutcome(
     'clean',
     'build',
   ]
+  const rawDeviceBuildInvocationMatches = (
+    !externalCapability.message.startsWith('Command line invocation:\n')
+    || externalCapability.message.split('\n')[1] === (
+      `    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild ${expectedDeviceBuildArgs.join(' ')}`
+    )
+  )
   const matchingCommands = commands.filter((entry) => (
     entry?.command === 'xcodebuild'
     && Array.isArray(entry.args)
@@ -367,6 +373,7 @@ function validateIosUnavailableOutcome(
     || externalCapability.versions.xcode !== toolchainBaseline.xcodeVersion
     || externalCapability.versions.xcodeBuild !== toolchainBaseline.xcodeBuild
     || externalCapability.versions.sdk !== expectedSdk
+    || !rawDeviceBuildInvocationMatches
     || matchingCommands.length !== 1
   ) {
     throw new Error('iOS unavailable evidence is not a verified external Xcode capability outcome.')

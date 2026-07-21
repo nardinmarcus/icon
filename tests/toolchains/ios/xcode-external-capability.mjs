@@ -10,6 +10,10 @@ const dvtActoolEnvelope = Object.freeze({
   exitCode: 65,
   materializedFileCount: 5,
 })
+const dvtDestinationEnvelope = Object.freeze({
+  exitCode: 70,
+  materializedFileCount: 5,
+})
 
 function compareVersions(left, right) {
   const leftParts = left.split('.').map(Number)
@@ -39,6 +43,54 @@ function containsProductFailure(message, allowedFailureLineIndexes = new Set()) 
     || /^Command .+ failed with a nonzero exit code\.?$/im.test(message)
     || unexpectedFailure
   )
+}
+
+function hasExactXcodeDiagnosticSuffix(line, suffix) {
+  const prefix = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} xcodebuild\[\d+:\d+\] {1,2}/.exec(line)
+  return prefix !== null && line.slice(prefix[0].length) === suffix
+}
+
+function parseDvtCoreSimulatorPrelude(lines) {
+  const presenterIndexes = lines.flatMap((line, index) => (
+    hasExactXcodeDiagnosticSuffix(line, 'DVTErrorPresenter: Unable to load simulator devices.')
+      ? [index]
+      : []
+  ))
+  if (presenterIndexes.length !== 1) return null
+  const presenterIndex = presenterIndexes[0]
+  const expectedPrefix = [
+    'Domain: DVTCoreSimulatorAdditionsErrorDomain',
+    'Code: 3',
+    'Failure Reason: The version of the CoreSimulator framework installed on this Mac is out-of-date and not supported by this version of Xcode.',
+    "Recovery Suggestion: Please ensure that you have installed all available updates to your Mac's software, and that you are running the most recent version of Xcode supported by macOS.",
+    '--',
+  ]
+  if (expectedPrefix.some((line, offset) => lines[presenterIndex + offset + 1] !== line)) return null
+
+  const versionLineIndex = presenterIndex + expectedPrefix.length + 1
+  const versionMatch = /^CoreSimulator is out of date\. Current version \((\d+(?:\.\d+)+)\) is older than build version \((\d+(?:\.\d+)+)\)\.$/.exec(lines[versionLineIndex] ?? '')
+  if (!versionMatch || compareVersions(versionMatch[1], versionMatch[2]) >= 0) return null
+  if (
+    lines[versionLineIndex + 1] !== 'Domain: DVTCoreSimulatorAdditionsErrorDomain'
+    || lines[versionLineIndex + 2] !== 'Code: 3'
+    || lines[versionLineIndex + 3] !== '--'
+    || lines[versionLineIndex + 4] !== ''
+  ) {
+    return null
+  }
+
+  const [installed, required] = versionMatch.slice(1)
+  const simulatorIndex = versionLineIndex + 5
+  const simulatorSuffix = `iOSSimulator: [SimServiceContext sharedServiceContextForDeveloperDir:error:] returned nil (Error Domain=DVTCoreSimulatorAdditionsErrorDomain Code=3 "CoreSimulator is out of date. Current version (${installed}) is older than build version (${required})." UserInfo={NSLocalizedDescription=CoreSimulator is out of date. Current version (${installed}) is older than build version (${required}).}). Simulator device support disabled.`
+  if (!hasExactXcodeDiagnosticSuffix(lines[simulatorIndex] ?? '', simulatorSuffix)) return null
+
+  return {
+    presenterIndex,
+    simulatorIndex,
+    installed,
+    required,
+    failureReasonLineIndex: presenterIndex + 3,
+  }
 }
 
 function classifyDvtActoolEnvelope(message) {
@@ -116,36 +168,9 @@ function classifyDvtActoolEnvelope(message) {
     return null
   }
 
-  const presenterIndexes = lines.flatMap((line, index) => (
-    line.endsWith('DVTErrorPresenter: Unable to load simulator devices.') ? [index] : []
-  ))
-  if (presenterIndexes.length !== 1) return null
-  const presenterIndex = presenterIndexes[0]
-  const expectedDvtPrefix = [
-    'Domain: DVTCoreSimulatorAdditionsErrorDomain',
-    'Code: 3',
-    'Failure Reason: The version of the CoreSimulator framework installed on this Mac is out-of-date and not supported by this version of Xcode.',
-    "Recovery Suggestion: Please ensure that you have installed all available updates to your Mac's software, and that you are running the most recent version of Xcode supported by macOS.",
-    '--',
-  ]
-  if (expectedDvtPrefix.some((line, offset) => lines[presenterIndex + offset + 1] !== line)) return null
-
-  const versionLineIndex = presenterIndex + expectedDvtPrefix.length + 1
-  const versionMatch = /^CoreSimulator is out of date\. Current version \((\d+(?:\.\d+)+)\) is older than build version \((\d+(?:\.\d+)+)\)\.$/.exec(lines[versionLineIndex] ?? '')
-  if (!versionMatch || compareVersions(versionMatch[1], versionMatch[2]) >= 0) return null
-  if (
-    lines[versionLineIndex + 1] !== 'Domain: DVTCoreSimulatorAdditionsErrorDomain'
-    || lines[versionLineIndex + 2] !== 'Code: 3'
-    || lines[versionLineIndex + 3] !== '--'
-    || lines[versionLineIndex + 4] !== ''
-  ) {
-    return null
-  }
-
-  const [installed, required] = versionMatch.slice(1)
-  const simulatorIndex = versionLineIndex + 5
-  const simulatorSuffix = `iOSSimulator: [SimServiceContext sharedServiceContextForDeveloperDir:error:] returned nil (Error Domain=DVTCoreSimulatorAdditionsErrorDomain Code=3 "CoreSimulator is out of date. Current version (${installed}) is older than build version (${required})." UserInfo={NSLocalizedDescription=CoreSimulator is out of date. Current version (${installed}) is older than build version (${required}).}). Simulator device support disabled.`
-  if (!lines[simulatorIndex]?.endsWith(simulatorSuffix)) return null
+  const dvtPrelude = parseDvtCoreSimulatorPrelude(lines)
+  if (!dvtPrelude) return null
+  const { simulatorIndex, installed, required, failureReasonLineIndex } = dvtPrelude
   if (lines[simulatorIndex + 1] !== '** BUILD FAILED **') return null
 
   let closureIndex = simulatorIndex + 2
@@ -160,7 +185,7 @@ function classifyDvtActoolEnvelope(message) {
     return null
   }
 
-  const allowedFailureLineIndexes = new Set([presenterIndex + 3, closureIndex])
+  const allowedFailureLineIndexes = new Set([failureReasonLineIndex, closureIndex])
   const unexpectedError = lines.some((line, index) => (
     /(?:^|\s)(?:fatal )?error:/i.test(line)
     && index !== actoolErrorIndex
@@ -174,13 +199,105 @@ function classifyDvtActoolEnvelope(message) {
     classification: 'coresimulator-version-too-old',
     coreSimulator: { installed, required },
     permitsActoolProductFailure: true,
-    requiresDvtActoolBaseline: true,
+    strictBaseline: dvtActoolEnvelope,
+  }
+}
+
+function matchesDvtDestinationInvocationPrelude(lines, sdkVersion) {
+  const invocationPattern = /^    \/Applications\/Xcode\.app\/Contents\/Developer\/usr\/bin\/xcodebuild -project (\/\S+\/project\/IconToolchain\.xcodeproj) -scheme IconToolchain -configuration Release -sdk iphoneos -destination generic\/platform=iOS -derivedDataPath (\/\S+\/DerivedData-device) -resultBundlePath (\/\S+\/device-build\.xcresult) CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO clean build$/
+  const invocationMatch = invocationPattern.exec(lines[1] ?? '')
+  if (!invocationMatch) return false
+  const [projectPath, derivedDataPath, resultBundlePath] = invocationMatch.slice(1)
+  const projectSuffix = '/project/IconToolchain.xcodeproj'
+  const evidenceRoot = projectPath.slice(0, -projectSuffix.length)
+  if (
+    evidenceRoot.length <= 1
+    || evidenceRoot.includes('\\')
+    || path.posix.normalize(projectPath) !== projectPath
+    || path.posix.normalize(derivedDataPath) !== derivedDataPath
+    || path.posix.normalize(resultBundlePath) !== resultBundlePath
+    || derivedDataPath !== `${evidenceRoot}/DerivedData-device`
+    || resultBundlePath !== `${evidenceRoot}/device-build.xcresult`
+  ) {
+    return false
+  }
+
+  const expectedPrelude = [
+    'Command line invocation:',
+    lines[1],
+    '',
+    'Build settings from command line:',
+    '    CODE_SIGNING_ALLOWED = NO',
+    '    CODE_SIGNING_REQUIRED = NO',
+    '    COMPILER_INDEX_STORE_ENABLE = NO',
+    `    SDKROOT = iphoneos${sdkVersion}`,
+    '',
+    'Writing result bundle at path:',
+    `\t${resultBundlePath}`,
+    '',
+  ]
+  return expectedPrelude.every((line, index) => lines[index] === line)
+}
+
+function matchesDvtDestinationClosure(lines, sdkVersion) {
+  const closure = lines.slice(-5)
+  return (
+    closure[0] === 'xcodebuild: error: Unable to find a destination matching the provided destination specifier:'
+    && closure[1] === '\t\t{ generic:1, platform:iOS }'
+    && closure[2] === ''
+    && closure[3] === '\tIneligible destinations for the "IconToolchain" scheme:'
+    && closure[4] === `\t\t{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device, error:iOS ${sdkVersion} is not installed. Please download and install the platform from Xcode > Settings > Components. }`
+  )
+}
+
+function isDvtDestinationEnvelopeFamily(message, sdkVersion) {
+  const lines = message.split('\n')
+  return (
+    matchesDvtDestinationInvocationPrelude(lines, sdkVersion)
+    && matchesDvtDestinationClosure(lines, sdkVersion)
+  )
+}
+
+function classifyDvtDestinationEnvelope(message, sdkVersion) {
+  const lines = message.split('\n')
+  if (
+    lines.length !== 29
+    || !matchesDvtDestinationInvocationPrelude(lines, sdkVersion)
+    || !matchesDvtDestinationClosure(lines, sdkVersion)
+  ) {
+    return null
+  }
+
+  const dvtPrelude = parseDvtCoreSimulatorPrelude(lines)
+  if (!dvtPrelude || dvtPrelude.presenterIndex !== 12 || dvtPrelude.simulatorIndex !== 23) return null
+  if (
+    containsProductFailure(message, new Set([dvtPrelude.failureReasonLineIndex]))
+  ) {
+    return null
+  }
+
+  return {
+    classification: 'coresimulator-version-too-old',
+    coreSimulator: {
+      installed: dvtPrelude.installed,
+      required: dvtPrelude.required,
+    },
+    strictBaseline: dvtDestinationEnvelope,
   }
 }
 
 function classificationFor(message, sdkVersion) {
   const dvtActool = classifyDvtActoolEnvelope(message)
   if (dvtActool) return dvtActool
+  const dvtDestination = classifyDvtDestinationEnvelope(message, sdkVersion)
+  if (dvtDestination) return dvtDestination
+  if (
+    isDvtDestinationEnvelopeFamily(message, sdkVersion)
+    || message.includes('DVTCoreSimulatorAdditionsErrorDomain')
+    || message.includes('DVTErrorPresenter: Unable to load simulator devices.')
+  ) {
+    return null
+  }
 
   const lines = message.split('\n')
   const xcodeErrorLines = lines.filter((line) => /^xcodebuild: error:/i.test(line.trim()))
@@ -280,15 +397,15 @@ export function classifyExternalXcodeIncapability({
   if (!matched) return null
   if (productFailure && matched.permitsActoolProductFailure !== true) return null
   if (
-    matched.requiresDvtActoolBaseline === true
+    matched.strictBaseline
     && (
       phase !== 'device-build'
       || destination !== phaseDestinations['device-build']
       || xcodeVersion !== expectedXcodeVersion
       || xcodeBuild !== expectedXcodeBuild
       || sdkVersion !== expectedSdkVersion
-      || exitCode !== dvtActoolEnvelope.exitCode
-      || materializedFileCount !== dvtActoolEnvelope.materializedFileCount
+      || exitCode !== matched.strictBaseline.exitCode
+      || materializedFileCount !== matched.strictBaseline.materializedFileCount
     )
   ) {
     return null

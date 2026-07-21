@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { xcodeDvtActoolExternalCapabilityMessage } from './xcode-dvt-actool-external-capability.fixture.mjs'
+import { xcodeDvtDestinationExternalCapabilityMessage } from './xcode-dvt-destination-external-capability.fixture.mjs'
 import { xcodeDvtExternalCapabilityMessage } from './xcode-dvt-external-capability.fixture.mjs'
 import { classifyExternalXcodeRunnerOutcome } from './xcode-external-capability.mjs'
 
@@ -62,6 +63,20 @@ test('runner lets only the complete device-build DVT envelope pass the broad act
   assert.equal(outcome.details.phase, 'device-build')
   assert.equal(outcome.details.message, xcodeDvtActoolExternalCapabilityMessage)
   assert.equal(outcome.details.externalCapability.message, xcodeDvtActoolExternalCapabilityMessage)
+})
+
+test('runner preserves the exact no-actool device-build DVT destination outcome before generic failure handling', () => {
+  const outcome = classify(xcodeDvtDestinationExternalCapabilityMessage, {
+    materializedFileCount: 5,
+    phase: 'device-build',
+    exitCode: 70,
+  })
+
+  assert.equal(outcome.status, 'unavailable')
+  assert.equal(outcome.exitCode, 2)
+  assert.equal(outcome.details.phase, 'device-build')
+  assert.equal(outcome.details.message, xcodeDvtDestinationExternalCapabilityMessage)
+  assert.equal(outcome.details.externalCapability.message, xcodeDvtDestinationExternalCapabilityMessage)
 })
 
 test('runner keeps malformed or mixed actool outcomes failed', () => {
