@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-21T03:08:21.000Z",
+  "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
+  "accountId": "4f16b53a560765de8773b667ead62bd8",
+  "project": {
+    "name": "icon",
+    "productionBranch": "main",
+    "pagesDomain": "icon-ai0.pages.dev",
+    "customDomain": "icon.namooca.com"
+  },
+  "deployment": {
+    "id": "8e38ddb2-565c-4d14-a3c1-ac5dd4ea4cc1",
+    "environment": "Production",
+    "branch": "main",
+    "source": "90ca5ac",
+    "url": "https://8e38ddb2.icon-ai0.pages.dev",
+    "candidateCommitMessage": "Release candidate sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+  },
+  "canonicalOrigin": "https://icon.namooca.com",
+  "assertions": [
+    "Wrangler reported this deployment first in the production deployment list after the candidate-bound upload.",
+    "The Pages project lists icon-ai0.pages.dev and icon.namooca.com as project domains.",
+    "The deployment ID is distinct from every earlier Issue #10 attempt."
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
+  "input": {
+    "kind": "product-export",
+    "profile": "mvp",
+    "zip": ".tmp/toolchains/generated/ios-appearances.zip",
+    "zipSha256": "c6074c0b17b7231e1a30a0a6ac42bc7b7c729e1c0809031e84bd1bd1bd7cc44a"
+  },
+  "status": "unavailable",
+  "checkedAt": "2026-07-21T03:04:55.274Z",
+  "phase": "device-build",
+  "fixtureHash": "sha256-d594a103cb86753adfd2e031bc95f64418d1c2b637a2704451436ac78c97c7b8",
+  "artifactContractHash": "sha256-4b76c42e7b2be8e2e4bc1ae4db6a440a7460cfb32c9b0e1a04d072c14d64bf63",
+  "externalCapability": {
+    "classification": "coresimulator-version-too-old",
+    "phase": "device-build",
+    "tool": "xcodebuild",
+    "versions": {
+      "xcode": "26.6",
+      "xcodeBuild": "17F113",
+      "sdk": "26.5",
+      "coreSimulatorInstalled": "1051.50.0",
+      "coreSimulatorRequired": "1051.55.0"
+    },
+    "destination": "generic/platform=iOS",
+    "exitCode": 70,
+    "message": "Command line invocation:\n    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/project/IconToolchain.xcodeproj -scheme IconToolchain -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/DerivedData-device -resultBundlePath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO clean build\n\nBuild settings from command line:\n    CODE_SIGNING_ALLOWED = NO\n    CODE_SIGNING_REQUIRED = NO\n    COMPILER_INDEX_STORE_ENABLE = NO\n    SDKROOT = iphoneos26.5\n\nWriting result bundle at path:\n\t/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  DVTErrorPresenter: Unable to load simulator devices.\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\nFailure Reason: The version of the CoreSimulator framework installed on this Mac is out-of-date and not supported by this version of Xcode.\nRecovery Suggestion: Please ensure that you have installed all available updates to your Mac's software, and that you are running the most recent version of Xcode supported by macOS.\n--\nCoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\n--\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  iOSSimulator: [SimServiceContext sharedServiceContextForDeveloperDir:error:] returned nil (Error Domain=DVTCoreSimulatorAdditionsErrorDomain Code=3 \"CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\" UserInfo={NSLocalizedDescription=CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).}). Simulator device support disabled.\nxcodebuild: error: Unable to find a destination matching the provided destination specifier:\n\t\t{ generic:1, platform:iOS }\n\n\tIneligible destinations for the \"IconToolchain\" scheme:\n\t\t{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device, error:iOS 26.5 is not installed. Please download and install the platform from Xcode > Settings > Components. }"
+  },
+  "message": "Command line invocation:\n    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/project/IconToolchain.xcodeproj -scheme IconToolchain -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/DerivedData-device -resultBundlePath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO clean build\n\nBuild settings from command line:\n    CODE_SIGNING_ALLOWED = NO\n    CODE_SIGNING_REQUIRED = NO\n    COMPILER_INDEX_STORE_ENABLE = NO\n    SDKROOT = iphoneos26.5\n\nWriting result bundle at path:\n\t/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  DVTErrorPresenter: Unable to load simulator devices.\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\nFailure Reason: The version of the CoreSimulator framework installed on this Mac is out-of-date and not supported by this version of Xcode.\nRecovery Suggestion: Please ensure that you have installed all available updates to your Mac's software, and that you are running the most recent version of Xcode supported by macOS.\n--\nCoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\n--\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  iOSSimulator: [SimServiceContext sharedServiceContextForDeveloperDir:error:] returned nil (Error Domain=DVTCoreSimulatorAdditionsErrorDomain Code=3 \"CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\" UserInfo={NSLocalizedDescription=CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).}). Simulator device support disabled.\nxcodebuild: error: Unable to find a destination matching the provided destination specifier:\n\t\t{ generic:1, platform:iOS }\n\n\tIneligible destinations for the \"IconToolchain\" scheme:\n\t\t{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device, error:iOS 26.5 is not installed. Please download and install the platform from Xcode > Settings > Components. }"
+}

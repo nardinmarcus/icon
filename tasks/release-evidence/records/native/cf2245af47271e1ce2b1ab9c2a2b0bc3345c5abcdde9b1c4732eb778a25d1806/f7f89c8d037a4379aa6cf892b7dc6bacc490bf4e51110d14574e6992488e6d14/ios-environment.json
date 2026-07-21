@@ -1,0 +1,43 @@
+{
+  "selectedDeveloperDir": "/Applications/Xcode.app/Contents/Developer",
+  "requestedDeveloperDir": null,
+  "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
+  "probes": {
+    "xcodebuild": {
+      "exitCode": 0,
+      "stdout": "Xcode 26.6\nBuild version 17F113",
+      "stderr": ""
+    },
+    "actool": {
+      "exitCode": 0,
+      "stdout": "/Applications/Xcode.app/Contents/Developer/usr/bin/actool",
+      "stderr": ""
+    },
+    "assetutil": {
+      "exitCode": 0,
+      "stdout": "/usr/bin/assetutil",
+      "stderr": ""
+    },
+    "iphoneosSdk": {
+      "exitCode": 0,
+      "stdout": "26.5",
+      "stderr": ""
+    },
+    "iphonesimulatorSdk": {
+      "exitCode": 0,
+      "stdout": "26.5",
+      "stderr": ""
+    },
+    "sdks": {
+      "exitCode": 0,
+      "stdout": "DriverKit SDKs:\n\tDriverKit 25.5                \t-sdk driverkit25.5\n\niOS SDKs:\n\tiOS 26.5                      \t-sdk iphoneos26.5\n\niOS Simulator SDKs:\n\tSimulator - iOS 26.5          \t-sdk iphonesimulator26.5\n\nmacOS SDKs:\n\tmacOS 26.5                    \t-sdk macosx26.5\n\tmacOS 26.5                    \t-sdk macosx26.5\n\ntvOS SDKs:\n\ttvOS 26.5                     \t-sdk appletvos26.5\n\ntvOS Simulator SDKs:\n\tSimulator - tvOS 26.5         \t-sdk appletvsimulator26.5\n\nvisionOS SDKs:\n\tvisionOS 26.5                 \t-sdk xros26.5\n\nvisionOS Simulator SDKs:\n\tSimulator - visionOS 26.5     \t-sdk xrsimulator26.5\n\nwatchOS SDKs:\n\twatchOS 26.5                  \t-sdk watchos26.5\n\nwatchOS Simulator SDKs:\n\tSimulator - watchOS 26.5      \t-sdk watchsimulator26.5",
+      "stderr": ""
+    }
+  },
+  "input": {
+    "kind": "product-export",
+    "profile": "mvp",
+    "zip": ".tmp/toolchains/generated/ios-appearances.zip",
+    "zipSha256": "c6074c0b17b7231e1a30a0a6ac42bc7b7c729e1c0809031e84bd1bd1bd7cc44a"
+  }
+}

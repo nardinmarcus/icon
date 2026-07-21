@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
+  "requirementId": "public-information",
+  "status": "passed",
+  "observedAt": "2026-07-21T03:08:21.000Z",
+  "method": "Candidate-bound Cloudflare Pages production deployment with canonical HTTP byte/header and real Chrome online/offline readback",
+  "environment": {
+    "provider": "Cloudflare Pages",
+    "project": "icon",
+    "deploymentId": "8e38ddb2-565c-4d14-a3c1-ac5dd4ea4cc1",
+    "origin": "https://icon.namooca.com",
+    "browser": "Google Chrome 150.0.7871.129"
+  },
+  "commands": [
+    "npm run build",
+    "wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message \"Release candidate sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806\"",
+    "npm run release:deployment:http -- --origin https://icon.namooca.com --candidate-id sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806 --output tasks/release-evidence/records/deployment/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/deployment-http.json",
+    "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
+    "wrangler pages deployment list --project-name icon --environment production --json",
+    "wrangler pages project list"
+  ],
+  "assertions": [
+    "Cloudflare created a new production deployment for source 90ca5ac with the exact candidate in the deployment commit message.",
+    "The canonical origin, workbench, four public pages, update metadata, entry assets, Service Worker, security headers, and PathKit WASM MIME, bytes, and hash passed fresh HTTP readback.",
+    "Real Chrome was Service Worker controlled and produced fresh online and closed-network offline ZIPs with 29 entries and 28 product artifacts each.",
+    "Candidate verification passed before and after the deployment and browser readback stages."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/deployment/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/cloudflare-state.json",
+      "bytes": 1062,
+      "sha256": "sha256-e966857304af2475573fcc80e106c8a990242e7b222821c1960681c9ca4fbc96"
+    },
+    {
+      "path": "tasks/release-evidence/records/deployment/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/deployment-http.json",
+      "bytes": 10093,
+      "sha256": "sha256-41577ab341eb9b1fd588b1848f196090d2e165578a0643645b17dca6aa8552cb"
+    },
+    {
+      "path": "tasks/release-evidence/records/deployment/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/deployment-browser-chrome.json",
+      "bytes": 901,
+      "sha256": "sha256-9169b8b93a570e9cbc74270bc35c5cc6f9a5a4aa1ede6107792ac97e860768a5"
+    }
+  ]
+}

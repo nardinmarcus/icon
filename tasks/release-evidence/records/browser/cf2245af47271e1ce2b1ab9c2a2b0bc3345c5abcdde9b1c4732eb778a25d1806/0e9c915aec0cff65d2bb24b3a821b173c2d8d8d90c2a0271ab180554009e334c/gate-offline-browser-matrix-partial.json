@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
+  "requirementId": "offline-browser-matrix",
+  "status": "passed",
+  "observedAt": "2026-07-21T03:14:28.453Z",
+  "method": "Candidate-bound real-browser online, Save/Open, atomic export, and offline export matrix",
+  "environment": {
+    "os": "darwin 25.5.0",
+    "architecture": "arm64",
+    "node": "v22.22.3",
+    "rows": [
+      {
+        "family": "chrome",
+        "version": "150.0.7871.129",
+        "executableSha256": "sha256-cae4e80362c81da067c83c7ad6d87c87942a4d63b1b9da3d934195d9eba3c913",
+        "driverSha256": null
+      },
+      {
+        "family": "chrome",
+        "version": "151.0.7922.34",
+        "executableSha256": "sha256-a596b1cfc6353e987fcec8d71a23a28cd6a9e7a6b4e20b908e4c4fcffe51158e",
+        "driverSha256": null
+      }
+    ]
+  },
+  "commands": [
+    "Run the candidate-bound browser command that produced .tmp/browser-matrix/chrome-151.0.7922.34/run.json",
+    "Run the candidate-bound browser command that produced .tmp/browser-matrix/chrome-150.0.7871.129/run.json",
+    "npm run release:evidence:browser"
+  ],
+  "assertions": [
+    "chrome 150.0.7871.129 passed its complete candidate-bound real-browser row.",
+    "chrome 151.0.7922.34 passed its complete candidate-bound real-browser row.",
+    "These rows are partial matrix evidence only; every required desktop row, physical iOS Safari row, and release-freshness authority must remain explicit until independently complete."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/browser/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/0e9c915aec0cff65d2bb24b3a821b173c2d8d8d90c2a0271ab180554009e334c/chrome-150.0.7871.129-run.json",
+      "bytes": 976,
+      "sha256": "sha256-47abd7c3d91accee5fa5925a6910493115ca2643f272094b730beffb6d2ccdf7"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/0e9c915aec0cff65d2bb24b3a821b173c2d8d8d90c2a0271ab180554009e334c/chrome-150.0.7871.129-playwright-report.json",
+      "bytes": 46099,
+      "sha256": "sha256-5178d9fe3e57586afb1e9ceff74842f80ee376f22b63548483a2994da38ad6bd"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/0e9c915aec0cff65d2bb24b3a821b173c2d8d8d90c2a0271ab180554009e334c/chrome-151.0.7922.34-run.json",
+      "bytes": 1066,
+      "sha256": "sha256-81464b532bb735d850668808f24a5e210355a38dc15ff7b6b7eb0894dc00bb72"
+    },
+    {
+      "path": "tasks/release-evidence/records/browser/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/0e9c915aec0cff65d2bb24b3a821b173c2d8d8d90c2a0271ab180554009e334c/chrome-151.0.7922.34-playwright-report.json",
+      "bytes": 46021,
+      "sha256": "sha256-7ff8b200c0fc87b600c04b4b06499b3c6d9bc32fed888c5aee29a4c3ebe5bd4b"
+    }
+  ]
+}

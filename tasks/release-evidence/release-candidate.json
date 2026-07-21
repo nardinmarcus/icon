@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "identityFormat": "icon-release-candidate/v1",
   "hashAlgorithm": "sha256",
-  "candidateId": "sha256-4da4fe6942f7b5d2a412235fb122c02c328d99acd25b0c2df1e6fafdd8f4f903",
-  "generatedAt": "2026-07-20T18:08:23.861Z",
-  "fileCount": 298,
-  "totalBytes": 3913697,
+  "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
+  "generatedAt": "2026-07-21T02:54:14.783Z",
+  "fileCount": 305,
+  "totalBytes": 4139658,
   "exclusions": {
     "ignoredByGit": true,
     "exactPaths": [
@@ -464,8 +464,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 5214,
-      "sha256": "sha256-40f211de9af449b2f18562790814bac796cca836ac8a1696988eb79048e22c2a"
+      "bytes": 5332,
+      "sha256": "sha256-d98da3bf8302eb9bc439d126355864f2e82de53fb66a79831fe26dcb30f211df"
     },
     {
       "path": "playwright.config.ts",
@@ -544,13 +544,13 @@
     },
     {
       "path": "scripts/record-browser-release-evidence.mjs",
-      "bytes": 15169,
-      "sha256": "sha256-373dc42b1bab88fbab4459f17124d22e22780f9c0c56bdd7eb868ad2f092f892"
+      "bytes": 50811,
+      "sha256": "sha256-62fe33bf27363cb26777aa37a5755e778de0b977241164f9c92c84ccc7fc4785"
     },
     {
       "path": "scripts/record-native-release-evidence.mjs",
-      "bytes": 31758,
-      "sha256": "sha256-e4f139d10a1eee3471b12c91089c1aff991abbef8bf2e5f7d559bc9f97c1071a"
+      "bytes": 41260,
+      "sha256": "sha256-1792a0e96dabe62177c67102ef9166b74aa8e20445b005df47164cac6ec2df56"
     },
     {
       "path": "scripts/release-candidate.mjs",
@@ -559,8 +559,8 @@
     },
     {
       "path": "scripts/run-automated-release-evidence.mjs",
-      "bytes": 21991,
-      "sha256": "sha256-038b197fa937084f2c8967c0fd0ed683df9fb63a6656b12b886932a79e102ef4"
+      "bytes": 22837,
+      "sha256": "sha256-ce411b6ff400895b79988647877b82c661474aa3d1a1ba67176abac1e0b3d5cf"
     },
     {
       "path": "scripts/run-real-browser.mjs",
@@ -569,8 +569,8 @@
     },
     {
       "path": "scripts/run-w3c-browser.mjs",
-      "bytes": 21674,
-      "sha256": "sha256-0845880014628f001467646d49b82113793ef659bbbc395f61ac09c9fc2b969e"
+      "bytes": 25927,
+      "sha256": "sha256-f146b1abcc21ca440bbeab6ce06f94ac16beaa89c2ba2b39f1e82a42260004fa"
     },
     {
       "path": "scripts/verify-build-budget.mjs",
@@ -1174,8 +1174,8 @@
     },
     {
       "path": "tasks/lessons.md",
-      "bytes": 38446,
-      "sha256": "sha256-7426d41117ef4e269ca2a5c92cb9d21bf8e197e44a4f93063141c149ef6af325"
+      "bytes": 43147,
+      "sha256": "sha256-9cc9b6e2832a3f192f6a1469b12cd017e58870914962b89364e16e97ef2f5627"
     },
     {
       "path": "tasks/slice5b-acceptance-matrix.md",
@@ -1189,13 +1189,13 @@
     },
     {
       "path": "tasks/slice5h-manual-evidence-protocol.md",
-      "bytes": 6627,
-      "sha256": "sha256-4ae5e7d88fd18e5691d69269d88f10c9bc333516862c49786ed8963312058b97"
+      "bytes": 16418,
+      "sha256": "sha256-f8f8bf7f40ef6e79aa290517959a6fe79b331d2a082c4691608577f41363c6be"
     },
     {
       "path": "tasks/todo.md",
-      "bytes": 121995,
-      "sha256": "sha256-41a7fc8b1c9010f9513f5f31c016d1f867c2bac5d9d53ada82aa7da3220b3f0e"
+      "bytes": 153780,
+      "sha256": "sha256-9d50c7afada5989751c140f755bba8d8be04cd33c28540f050bf5f4c3aee6076"
     },
     {
       "path": "tests/deployment/deployed-browser.spec.ts",
@@ -1249,13 +1249,18 @@
     },
     {
       "path": "tests/release/automated-release-evidence.test.mjs",
-      "bytes": 11887,
-      "sha256": "sha256-af8a74775556d53482aaca07cf76608dc98d197dfc9e6c411f4651500463ed23"
+      "bytes": 15043,
+      "sha256": "sha256-9e790d88180f0680cde0e4d4c8e826c2e43f6f4bc53d68b76c64872cace2225d"
     },
     {
       "path": "tests/release/browser-release-evidence.test.mjs",
-      "bytes": 8537,
-      "sha256": "sha256-229ea5039511bb547dcad1818f545aac2f3412099328a14961cc3d497e033de0"
+      "bytes": 42741,
+      "sha256": "sha256-d1a226b75be56fda9a6df487f75e5755328000ab57233a4f052f7a7b1ba9a55e"
+    },
+    {
+      "path": "tests/release/manual-evidence-protocol.test.mjs",
+      "bytes": 1862,
+      "sha256": "sha256-ceb1fa40256cb12ae78e1568b753f2b18a61165ee7a402ad967eabb6af5b8036"
     },
     {
       "path": "tests/release/mvp-evidence.test.mjs",
@@ -1264,8 +1269,8 @@
     },
     {
       "path": "tests/release/native-release-evidence.test.mjs",
-      "bytes": 18109,
-      "sha256": "sha256-dd3732350089c6496625a7480a7c1ffba9dc11b80b5bdae08a39eff254d0ec8c"
+      "bytes": 45946,
+      "sha256": "sha256-3354c7e669fb20352c24bb705f057208f6c10cee2d32b1c4414a10a3f5f9d46e"
     },
     {
       "path": "tests/release/real-browser-runner.test.mjs",
@@ -1279,8 +1284,8 @@
     },
     {
       "path": "tests/release/w3c-browser-runner.test.mjs",
-      "bytes": 4741,
-      "sha256": "sha256-c455faebe20168d117f287c0b012af7b5f005f7a69a58aa921b5594629707f04"
+      "bytes": 13719,
+      "sha256": "sha256-89ab54be3293cb288d174336c535bc94cf32420870572e9403a96995726eae25"
     },
     {
       "path": "tests/toolchains/android/README.md",
@@ -1384,8 +1389,8 @@
     },
     {
       "path": "tests/toolchains/ios/README.md",
-      "bytes": 2360,
-      "sha256": "sha256-20db24fa92e3a91db658669c97a2f20cb98c761ea977892c01d204203c094473"
+      "bytes": 2791,
+      "sha256": "sha256-81d0728a621be24755822c8cf74fdcd3f0c3b5fd5fb4cbeef83a66e83ebe35cb"
     },
     {
       "path": "tests/toolchains/ios/preflight.mjs",
@@ -1393,9 +1398,14 @@
       "sha256": "sha256-2135e0060d542734cf1148b48f44534dbb04645d580198e20010a2ad55e8a435"
     },
     {
+      "path": "tests/toolchains/ios/run-external-capability.test.mjs",
+      "bytes": 3847,
+      "sha256": "sha256-493719cf98c5b2887d855ba7961fbcd70d0950b6479e2b7289cd2b8270bad31b"
+    },
+    {
       "path": "tests/toolchains/ios/run.mjs",
-      "bytes": 17107,
-      "sha256": "sha256-70bab52171a3f811a1513c014c8b05436f9e18c10ebb8da478d284c91f0cdf39"
+      "bytes": 19576,
+      "sha256": "sha256-3cb38dff55491045ff042c0bab879a8a3d63b84b3c5b84e7b6dfbcbd952c30cf"
     },
     {
       "path": "tests/toolchains/ios/verify-appicon-delivery.mjs",
@@ -1406,6 +1416,31 @@
       "path": "tests/toolchains/ios/verify-assetutil-appicon.mjs",
       "bytes": 3187,
       "sha256": "sha256-8df45c0fa9f3d889118bc6584d8f4af176145b41d844eaa4f57497e693b52d85"
+    },
+    {
+      "path": "tests/toolchains/ios/xcode-dvt-actool-external-capability.fixture.mjs",
+      "bytes": 2828,
+      "sha256": "sha256-d8d1037fc51182e9efc9f2aba6081ecb1cc3277d14973a3a54a09eb2622ba375"
+    },
+    {
+      "path": "tests/toolchains/ios/xcode-dvt-destination-external-capability.fixture.mjs",
+      "bytes": 2432,
+      "sha256": "sha256-d788b743f6bcba83700a4be9e6c260b9647eb4eff59df45b7db0a01b367843d0"
+    },
+    {
+      "path": "tests/toolchains/ios/xcode-dvt-external-capability.fixture.mjs",
+      "bytes": 589,
+      "sha256": "sha256-4d5582369d04689cf53aa4f1bbb1a04702e27f984daa854a4f9dcd814854e4fc"
+    },
+    {
+      "path": "tests/toolchains/ios/xcode-external-capability.mjs",
+      "bytes": 18065,
+      "sha256": "sha256-7628992d3e28510725cfaa855abe5567877a1db720d12935465bf597d822dbfe"
+    },
+    {
+      "path": "tests/toolchains/ios/xcode-external-capability.test.mjs",
+      "bytes": 22625,
+      "sha256": "sha256-1808d0725b615b2cbfc38c69a3124ea57d46b38aaf34696b2755f838013524b4"
     },
     {
       "path": "tests/toolchains/materialize-product-export.mjs",

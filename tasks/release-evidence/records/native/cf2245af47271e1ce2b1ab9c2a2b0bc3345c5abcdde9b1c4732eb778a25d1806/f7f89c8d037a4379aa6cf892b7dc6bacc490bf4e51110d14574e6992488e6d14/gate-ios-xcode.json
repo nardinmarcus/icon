@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
+  "requirementId": "ios-xcode",
+  "status": "passed",
+  "observedAt": "2026-07-21T03:04:55.274Z",
+  "method": "Candidate-bound ios materialization and structural preflight",
+  "environment": {
+    "target": "ios",
+    "nativeOutcome": "unavailable",
+    "phase": "device-build",
+    "input": {
+      "kind": "product-export",
+      "profile": "mvp",
+      "zip": ".tmp/toolchains/generated/ios-appearances.zip",
+      "zipSha256": "c6074c0b17b7231e1a30a0a6ac42bc7b7c729e1c0809031e84bd1bd1bd7cc44a"
+    },
+    "materialization": {
+      "doctorStatus": "passed",
+      "exportedAt": "2026-07-21T03:04:50.111Z",
+      "files": 5,
+      "warnings": 0
+    },
+    "structuralPreflight": {
+      "checkedAt": "2026-07-21T03:04:51.347Z",
+      "fixtureId": "ios-appicon-spec",
+      "fixtureVersion": "1.1.2",
+      "fixtureHash": "sha256-d594a103cb86753adfd2e031bc95f64418d1c2b637a2704451436ac78c97c7b8",
+      "contractId": "ios-mvp-artifacts",
+      "contractVersion": "1.0.1",
+      "contractHash": "sha256-4b76c42e7b2be8e2e4bc1ae4db6a440a7460cfb32c9b0e1a04d072c14d64bf63",
+      "files": 5
+    },
+    "toolchain": {
+      "selectedDeveloperDir": "/Applications/Xcode.app/Contents/Developer",
+      "xcodeVersion": null,
+      "iphoneosSdk": null,
+      "externalCapability": {
+        "classification": "coresimulator-version-too-old",
+        "phase": "device-build",
+        "tool": "xcodebuild",
+        "versions": {
+          "xcode": "26.6",
+          "xcodeBuild": "17F113",
+          "sdk": "26.5",
+          "coreSimulatorInstalled": "1051.50.0",
+          "coreSimulatorRequired": "1051.55.0"
+        },
+        "destination": "generic/platform=iOS",
+        "exitCode": 70,
+        "message": "Command line invocation:\n    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/project/IconToolchain.xcodeproj -scheme IconToolchain -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/DerivedData-device -resultBundlePath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO clean build\n\nBuild settings from command line:\n    CODE_SIGNING_ALLOWED = NO\n    CODE_SIGNING_REQUIRED = NO\n    COMPILER_INDEX_STORE_ENABLE = NO\n    SDKROOT = iphoneos26.5\n\nWriting result bundle at path:\n\t/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  DVTErrorPresenter: Unable to load simulator devices.\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\nFailure Reason: The version of the CoreSimulator framework installed on this Mac is out-of-date and not supported by this version of Xcode.\nRecovery Suggestion: Please ensure that you have installed all available updates to your Mac's software, and that you are running the most recent version of Xcode supported by macOS.\n--\nCoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\n--\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  iOSSimulator: [SimServiceContext sharedServiceContextForDeveloperDir:error:] returned nil (Error Domain=DVTCoreSimulatorAdditionsErrorDomain Code=3 \"CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\" UserInfo={NSLocalizedDescription=CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).}). Simulator device support disabled.\nxcodebuild: error: Unable to find a destination matching the provided destination specifier:\n\t\t{ generic:1, platform:iOS }\n\n\tIneligible destinations for the \"IconToolchain\" scheme:\n\t\t{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device, error:iOS 26.5 is not installed. Please download and install the platform from Xcode > Settings > Components. }"
+      }
+    }
+  },
+  "commands": [
+    "npm run release:native:ios -- --candidate-id sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
+    "npm run release:evidence:native"
+  ],
+  "assertions": [
+    "The exact release candidate produced a Doctor-passed ios MVP ZIP with 5 closed artifacts.",
+    "The committed ios fixture and artifact contract matched every materialized file by path, byte length, and SHA-256.",
+    "The overall ios native outcome remains unavailable; this partial record does not establish the missing authoritative toolchain stages."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/native/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/f7f89c8d037a4379aa6cf892b7dc6bacc490bf4e51110d14574e6992488e6d14/ios-run.json",
+      "bytes": 5873,
+      "sha256": "sha256-4f99787f02184f051950b239e55d0c4086bc807694fae2d4a6c7331d8ae7e551"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/f7f89c8d037a4379aa6cf892b7dc6bacc490bf4e51110d14574e6992488e6d14/ios-materialized.json",
+      "bytes": 1371,
+      "sha256": "sha256-64d19ea6773c4403cd1fcd9c4ad250c6e19b76bb93aaafea9d7bf3314e6ffd63"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/f7f89c8d037a4379aa6cf892b7dc6bacc490bf4e51110d14574e6992488e6d14/ios-structural.json",
+      "bytes": 3599,
+      "sha256": "sha256-0df4b9483a5eb7ae187ab56b2dbe777aa5c4d835d9d260161fcd9ad237f7e717"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/f7f89c8d037a4379aa6cf892b7dc6bacc490bf4e51110d14574e6992488e6d14/ios-environment.json",
+      "bytes": 1861,
+      "sha256": "sha256-3a015ea98cbc45d187322a5c9a719233211f883ef8e9f224bc15dd34a6ef81be"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/f7f89c8d037a4379aa6cf892b7dc6bacc490bf4e51110d14574e6992488e6d14/ios-commands.json",
+      "bytes": 2572,
+      "sha256": "sha256-d26864b6346d288843828a199aff8375c6510fc55377a993eae05366c60b057c"
+    }
+  ]
+}

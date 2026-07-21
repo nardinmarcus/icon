@@ -1,0 +1,93 @@
+[
+  {
+    "command": "/Users/dapeng/.hermes/node/bin/node",
+    "args": [
+      "tests/toolchains/materialize-product-export.mjs",
+      "android",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/generated/path-only.zip",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/generated-input",
+      "mvp"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/.hermes/node/bin/node",
+    "args": [
+      "tests/toolchains/android/verify-structure.mjs",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/generated-input",
+      "mvp",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/project/app/src/main/AndroidManifest.xml",
+      "require-launcher-harness"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/jdk/jdk-17.0.19+10/Contents/Home/bin/java",
+    "args": [
+      "-version"
+    ]
+  },
+  {
+    "command": "/usr/bin/unzip",
+    "args": [
+      "-q",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/gradle-9.5.0-bin.zip",
+      "-d",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/gradle-home"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/gradle-home/gradle-9.5.0/bin/gradle",
+    "args": [
+      "--version"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/gradle-home/gradle-9.5.0/bin/gradle",
+    "args": [
+      "--no-daemon",
+      "--stacktrace",
+      "--warning-mode=all",
+      "clean",
+      ":app:assembleDebug",
+      ":app:lintDebug"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/build-tools/36.0.0/aapt2",
+    "args": [
+      "dump",
+      "badging",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/project/app/build/outputs/apk/debug/app-debug.apk"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/build-tools/36.0.0/aapt2",
+    "args": [
+      "dump",
+      "resources",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/project/app/build/outputs/apk/debug/app-debug.apk"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/build-tools/36.0.0/aapt2",
+    "args": [
+      "dump",
+      "xmltree",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/project/app/build/outputs/apk/debug/app-debug.apk",
+      "--file",
+      "AndroidManifest.xml"
+    ]
+  },
+  {
+    "command": "/usr/bin/unzip",
+    "args": [
+      "-Z1",
+      "/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/android/project/app/build/outputs/apk/debug/app-debug.apk"
+    ]
+  },
+  {
+    "command": "/Users/dapeng/.hermes/node/bin/node",
+    "args": [
+      "tests/toolchains/android/runtime.mjs"
+    ]
+  }
+]
