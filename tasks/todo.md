@@ -1696,3 +1696,40 @@
 
 - Standards：0 hard documented-standard violations，0 judgement-call baseline smells；任务账本与 lesson 直接对应 #38，并符合仓库 plan / track / verify / learn 流程。
 - Spec：0 missing/partial requirements，0 scope creep，0 incorrect implementations；两条精确 Edge 库存、官方身份、签名与布局、系统策略授权、冷启动、真实会话和 #20 隔离均闭合。
+
+## GitHub Issue #43：分离 Edge Tart transport 的控制通道与 binary stdin
+
+- [x] 独立复现 #42 的 `/bin/zsh -s` 与 archive stdin 冲突及未处理 `EPIPE` RED
+- [x] 用固定 `zsh -c` argv 控制程序和 guest `/bin/cat` 独占 stdin 的最小 adapter 让 focused tests GREEN
+- [x] 严格拒绝 VM/run/version/path/metadata 注入、遍历、换行、NUL 与任意 shell fragment
+- [x] 将 EPIPE、spawn/SSH、signal、stderr 与 archive failure 收敛为单一结构化非零结果
+- [x] 失败和成功均按 primary → guest cleanup → host cleanup 的确定顺序完成有界清理
+- [x] 运行 focused、lint、typecheck、完整比例测试与 Standards/Spec 双轴独立审查
+- [x] 用精确 OCI digest 创建唯一 disposable Tart VM，证明 injected failure cleanup 与一次 hidden upload/extract 完整性
+- [x] 重验 #38 host inventory postflight 不变，记录 stdin/EPIPE 与 Commander prompt delimiter lessons
+- [x] 提交并推送 focused branch；不合并、不关闭 #43
+
+### Issue #43 验证计划
+
+1. RED/GREEN transport seam → verify：旧形态在 regression 中明确暴露 `/bin/zsh -s`/binary stdin 冲突；新命令仅以 argv 传固定控制程序，child stdin 只到 guest `/bin/cat`。
+2. Fail-closed lifecycle → verify：listeners 在首个 pipe/write 前就绪；EPIPE、spawn、SSH exit、signal、stderr、source/archive error 全部返回结构化 nonzero，且 primary error 不被 cleanup 覆盖。
+3. Boundary validation → verify：仅允许两条 Edge version、固定 guest hidden root、精确 archive metadata 与安全 VM/run name；拒绝 option、traversal、newline/NUL、repo/candidate/evidence 和 caller-supplied shell。
+4. Cleanup transaction → verify：无论 primary/guest cleanup/host cleanup 如何组合都按确定顺序尝试并聚合；成功路径也清除 guest staging 与 host archive。
+5. Real VM → verify：fresh exact-digest guest 中 injected failure 后 staging/final/actual Edge LS 均空；随后唯一 hidden upload/extract 逐字节 SHA、1169 members、zero stderr、no `.app` final、Edge LS empty。
+6. Isolation → verify：#38 两套 host sources 的 hash/flags/signatures前后不变；不触碰 #39/#41/#42、host LS、candidate/evidence/deployment/production。
+
+### Issue #43 Progress Review
+
+- #42 的 600-byte terminal stack 与 incomplete adapter 共同证明根因：远端 `zsh -s` 和 gzip 共用 stdin，且首个 pipe 前没有 `child.stdin` error owner。focused RED 从 missing seam 开始，最终 10/10 GREEN 覆盖固定 `zsh -c`、严格 request/SSH/path 绑定、host symlink/O_NOFOLLOW、EPIPE/SSH exit/signal/stderr/archive read、异常 phase、确定清理聚合与成功清理；同一 suite 从仓库外 cwd 也为 10/10。
+- 最终 authority VM `icon-issue43-edge-authority-sequoia-20260722T233936Z` 来自精确 `cc94d6e…9408e`，guest 为 admin/arm64/macOS 15.6；唯一 accepted archive 来自 #38 canonical `uchg` Edge 150 authority path。任务结束后 VM 已 stop/delete，未改其他 VM。
+- 注入失败返回 structured `SSH_EXIT` / exit 97，primary 唯一且 guest/host cleanup 均 passed；独立 postcheck 为 staging/final absent、actual Edge LS 0。另在 guest 预置 run-root symlink 时 adapter structured nonzero fail-closed，escape target 保持 empty，随后有界移除。
+- 最终 hidden transaction 上传 416,929,462 bytes / SHA-256 `54164f8e44b78cf37707d949607e8c25f743a6a87065958ec850016028963f49`，archive/extracted 都为 1169 entries，stderr 空，双清理 passed；未 finalize/register/launch/version/install browser tooling。
+- 两套 #38 host inventories postflight 仍为 1169 entries、9 relative symlinks、0 non-`uchg`，四个 executable/framework SHA 与 preflight 相同，deep/strict、CDHash、Microsoft Team `UBF8T346G9` 不变；host LS、candidate/evidence/deploy/production 未触碰。
+- Standards 首轮复审指出 hardcoded checkout、host lexical-only path 与 guest symlink-ancestor 三个 P1；现已改为 module-bound repository root、host `lstat`/`realpath`/owner/mode closure、archive `O_NOFOLLOW`，以及 guest 固定祖先逐级 real-directory/non-symlink 与 run/staging exclusive `mkdir`。对应 focused 和 fresh authority VM negatives 均 GREEN。
+- 最终串行门禁通过：focused 10/10（仓库 cwd 与仓库外 cwd 各一次）、lint、typecheck、Vitest 44 files / 428 tests、release 173 top-level / 420 total、production build/public verifier、audit 0 vulnerabilities 与 `git diff --check`。
+
+### Issue #43 Final Review
+
+- Spec final-diff 复审：0 actionable findings；全部 acceptance、runtime/cleanup、canonical #38 authority/postflight 与禁止范围闭合，无 scope creep 或 incorrect behavior。
+- Standards 独立复审：首轮 3 个 P1 已全部修复；final-diff 复审为 0 actionable findings，并确认 negatives 与 portable checkout handling 闭合。
+- 最终范围仅含 Edge Tart transport adapter、focused regression tests 与必要 todo/lesson 账本；没有创建或修改 candidate/evidence/deployment，没有改 host LaunchServices，也没有合并或关闭 #43。
