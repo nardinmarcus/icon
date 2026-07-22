@@ -371,7 +371,7 @@ describe('artifact graph validation', () => {
     const nodes = await renderIos(project)
 
     await expect(validate(project, nodes)).resolves.toBeUndefined()
-  })
+  }, 10_000)
 
   it('rejects an exact enabled Dark render that has no transparency', async () => {
     const project = await iosProject({ dark: { enabled: true } })

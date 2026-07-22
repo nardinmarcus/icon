@@ -1298,3 +1298,34 @@
 - Mobile returns to normal document flow below 900px, keeps the fixed Download rail, preserves workflow order, and retains reachable release information without horizontal overflow.
 - Verification passed: lint, typecheck, 44 files / 428 Vitest tests, production build/public-release verifier, 12/12 focused accessibility tests, 26/26 Chromium delivery tests, and 114/114 three-browser Playwright tests.
 - Production handoff exposed one stale Hero marker in the HTTP/deployment, W3C-browser, and performance gates. Those consumers now bind the stable `Icon workbench` heading before the successor candidate is refrozen; the failed first readback remains separate from production acceptance.
+
+## GitHub Issue #23：给 iOS artifact integration test 增加有界超时
+
+- [x] 以候选 `466468…` 的持久失败记录确认 RED，不制造额外负载或修改失败证据
+- [x] 只给精确 iOS Any / Dark / Tinted acceptance case 增加 10 秒 per-test timeout
+- [x] 保持全部 appearance、selector、byte-equality 与 artifact validation 断言不变
+- [x] 严格串行重复 focused test，并完成 lint、typecheck、44-file Vitest、release suite 与 production build/public verifier
+- [x] 完成 Standards / Spec 双轴审查
+- [x] 完成单一 focused commit 与 clean-worktree 检查
+
+### Issue #23 验证计划
+
+1. 持久 RED → verify：`466468…/03-unit.log` 证明 44-file run 中唯一失败为该 case 在 5,385ms 超过继承的 5,000ms；427/428 断言通过，失败记录只读不变。
+2. 最小超时边界 → verify：只在 `src/diagnostics/validate-artifacts.test.ts` 的目标 `it()` 末尾指定 `10_000`；不修改 Vitest 全局配置、其他测试或 assertion body。
+3. 时序稳定性 → verify：目标 focused test 严格串行重复通过，然后只运行一次完整 `npm test`，得到 44 files / 428 tests。
+4. 质量门禁 → verify：lint、typecheck、完整 release suite、production build/public verifier 与 Standards/Spec review 全部通过。
+5. 禁止范围 → verify：不创建、修改、提升或部署任何 candidate/evidence，不触碰 Issue #20 的失败 worktree。
+
+### Issue #23 Progress Review
+
+- 持久 RED 来自 Issue #20 失败 worktree：`03-unit.log` 精确记录目标 test 在 5,385ms 超过 inherited 5,000ms，完整结果为 43/44 files、427/428 tests；其 SHA-256 仍为记录内绑定的 `3eaf2652…c97b04`，本 Issue 未写入该目录。
+- 目标 `it()` 的 assertion body 字节不变，只增加 `10_000` per-test timeout；其值相对已观测 focused worst 2,163ms 约 4.6 倍、相对 contended failure 约 1.86 倍，没有放宽全局 Vitest 或其他 case。
+- 精确 focused case 严格串行 5/5，通过的 test-body durations 为 1.09s、1.22s、1.13s、1.07s、0.995s；随后唯一一次完整 `npm test` 为 44 files / 428 tests，25.07s wall time。
+- `npm ci` 为 541 packages / 0 vulnerabilities；lint、typecheck、`npm run test:release` 92 top-level / 222 total、production build 与 public-release verifier 全部通过。
+- sibling sweep 证明其余 iOS validator cases 每次只启用单 appearance；唯一既有 20 秒 timeout 属于独立 product-export CLI integration case，均安全保留不动。
+- Standards review：0 hard findings、0 judgement-call smells。Spec review：0 missing/partial、0 scope creep、0 incorrect implementation。
+
+### Issue #23 Final Review
+
+- 最终实现 diff 仅为目标 test call 的一个 timeout 参数；没有产品实现、fixture、assertion、Vitest global config 或 candidate/evidence 改动。
+- 10 秒是基于 focused/full-suite 实测的单用例有界预算；失败记录继续作为不可变审计输入，Issue #20 后续仍必须冻结全新 candidate 并从头重建证据。
