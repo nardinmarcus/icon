@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -32,6 +33,15 @@ const chromeBody = JSON.stringify({
     { name: 'chrome/platforms/mac/channels/stable/versions/150.0.7871.181', version: '150.0.7871.181' },
   ],
 })
+
+const chromeTokenChurnBodyA = readFileSync(new URL(
+  './fixtures/chrome-version-history-token-a.json',
+  import.meta.url,
+))
+const chromeTokenChurnBodyB = readFileSync(new URL(
+  './fixtures/chrome-version-history-token-b.json',
+  import.meta.url,
+))
 
 const edgeBody = JSON.stringify([
   {
@@ -153,6 +163,92 @@ test('builds a canonical auditable plan with exact source and matrix identity', 
   assert.notEqual(changedHistory.planId, first.planId)
 })
 
+test('keeps semantic plan identity stable across exact Chrome opaque-token churn while retaining each raw snapshot', () => {
+  const first = buildOfficialBrowserReleasePlan(officialInputs({ chrome: chromeTokenChurnBodyA }))
+  const second = buildOfficialBrowserReleasePlan(officialInputs({ chrome: chromeTokenChurnBodyB }))
+  const firstChrome = first.sources[0]
+  const secondChrome = second.sources[0]
+  const firstPayload = JSON.parse(chromeTokenChurnBodyA.toString('utf8'))
+  const secondPayload = JSON.parse(chromeTokenChurnBodyB.toString('utf8'))
+
+  assert.equal(firstPayload.nextPageToken, '468482685')
+  assert.equal(secondPayload.nextPageToken, '1106669117')
+  assert.deepEqual(firstPayload.versions, secondPayload.versions)
+  assert.deepEqual(parseChromeReleaseAuthority(chromeTokenChurnBodyA), parseChromeReleaseAuthority(chromeTokenChurnBodyB))
+  assert.equal(firstChrome.sha256, 'sha256-788f0a88b45b38941261763954573e0d60eff1eb1915195a4c59f52dd32bc075')
+  assert.equal(secondChrome.sha256, 'sha256-2db2bbda0613a54ce42e3776eef48f385bfa70b768d5087163aeb57deac6c400')
+  assert.notEqual(firstChrome.bodyBase64, secondChrome.bodyBase64)
+  assert.equal(firstChrome.bytes, 24929)
+  assert.equal(secondChrome.bytes, 24930)
+  assert.deepEqual(Buffer.from(firstChrome.bodyBase64, 'base64'), chromeTokenChurnBodyA)
+  assert.deepEqual(Buffer.from(secondChrome.bodyBase64, 'base64'), chromeTokenChurnBodyB)
+  assert.equal(first.planId, second.planId)
+  assert.equal(first.identityFormat, 'icon-browser-release-plan/v2')
+})
+
+test('treats exact Chrome opaque-token churn as fresh against the stored semantic plan', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-token-freshness-'))
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const stored = buildOfficialBrowserReleasePlan(officialInputs({ chrome: chromeTokenChurnBodyA }))
+  const official = buildOfficialBrowserReleasePlan(officialInputs({
+    chrome: chromeTokenChurnBodyB,
+    retrievedAt: '2026-07-22T00:05:00.000Z',
+  }))
+  await writeBrowserReleasePlan(repositoryRoot, stored)
+
+  const result = await verifyBrowserReleasePlanFreshness(repositoryRoot, {
+    resolveOfficialPlan: async () => official,
+  })
+
+  assert.equal(result.plan.planId, result.official.planId)
+  assert.notEqual(result.plan.sources[0].sha256, result.official.sources[0].sha256)
+})
+
+test('rotates semantic plan identity for a real Chrome catalog-entry change outside the derived matrix', () => {
+  const first = buildOfficialBrowserReleasePlan(officialInputs({ chrome: chromeTokenChurnBodyA }))
+  const changedBody = Buffer.from(chromeTokenChurnBodyB.toString('utf8')
+    .replaceAll('150.0.7871.181', '150.0.7871.180'))
+  const changed = buildOfficialBrowserReleasePlan(officialInputs({ chrome: changedBody }))
+
+  assert.deepEqual(changed.matrix, first.matrix)
+  assert.notEqual(changed.planId, first.planId)
+})
+
+test('fails freshness closed when the derived Chrome current and previous matrix advances', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-chrome-advance-'))
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const stored = buildOfficialBrowserReleasePlan(officialInputs({ chrome: chromeTokenChurnBodyA }))
+  const advancedBody = Buffer.from(chromeTokenChurnBodyB.toString('utf8')
+    .replaceAll('151.0.7922.34', '152.0.8000.1'))
+  const advanced = buildOfficialBrowserReleasePlan(officialInputs({ chrome: advancedBody }))
+  await writeBrowserReleasePlan(repositoryRoot, stored)
+
+  assert.notEqual(advanced.planId, stored.planId)
+  await assert.rejects(
+    verifyBrowserReleasePlanFreshness(repositoryRoot, { resolveOfficialPlan: async () => advanced }),
+    /official browser matrix advanced.*chrome current 152\.0\.8000\.1/i,
+  )
+})
+
+test('rejects a validly rehashed Chrome catalog tamper that retains a stale semantic plan ID', () => {
+  const plan = buildOfficialBrowserReleasePlan(officialInputs({ chrome: chromeTokenChurnBodyA }))
+  const changedBody = Buffer.from(chromeTokenChurnBodyA.toString('utf8')
+    .replaceAll('150.0.7871.181', '150.0.7871.180'))
+  plan.sources[0] = {
+    ...plan.sources[0],
+    bytes: changedBody.byteLength,
+    sha256: `sha256-${createHash('sha256').update(changedBody).digest('hex')}`,
+    bodyBase64: changedBody.toString('base64'),
+  }
+
+  assert.throws(
+    () => createBrowserReleaseRunBinding(plan, 'chrome', '151.0.7922.34', {
+      preflightCheckedAt: retrievedAt,
+    }),
+    /plan ID does not match its canonical sources and matrix/,
+  )
+})
+
 test('fails before invocation when the official matrix has advanced', () => {
   const current = buildOfficialBrowserReleasePlan(officialInputs())
   const stale = structuredClone(current)
@@ -175,6 +271,42 @@ test('fails closed on incomplete, duplicate, extra, and malformed authority', ()
     () => parseChromeReleaseAuthority(Buffer.from(JSON.stringify({ versions: [{ name: 'wrong', version: '151.0' }] }))),
     /Chrome authority/,
   )
+  for (const [authority, expected] of [
+    [{ versions: 'not-an-array' }, /stable macOS releases/],
+    [{ versions: [
+      { name: 'chrome/platforms/mac/channels/stable/versions/151.0.1.1', version: '151.0.1.1' },
+    ] }, /stable macOS releases/],
+    [{ versions: [
+      { name: 'chrome/platforms/mac/channels/stable/versions/151.0.1.1', version: '151.0.1.1' },
+      { name: 'chrome/platforms/mac/channels/stable/versions/151.0.1.1', version: '151.0.1.1' },
+    ] }, /duplicate release versions/],
+    [{ versions: [
+      { name: 'chrome/platforms/mac/channels/stable/versions/151.0.1.2', version: '151.0.1.2' },
+      { name: 'chrome/platforms/mac/channels/stable/versions/151.0.1.1', version: '151.0.1.1' },
+    ] }, /two distinct stable release majors/],
+    [{ versions: [
+      { name: 'chrome/platforms/mac/channels/stable/versions/151.0.1.1', version: '151.0.1.1', extra: true },
+      { name: 'chrome/platforms/mac/channels/stable/versions/150.0.1.1', version: '150.0.1.1' },
+    ] }, /unexpected or missing fields/],
+    [{ versions: [
+      { name: 'chrome/platforms/win/channels/stable/versions/151.0.1.1', version: '151.0.1.1' },
+      { name: 'chrome/platforms/mac/channels/stable/versions/150.0.1.1', version: '150.0.1.1' },
+    ] }, /release identity is invalid/],
+    [{ versions: [
+      { name: 'chrome/platforms/mac/channels/stable/versions/151.0.1.1', version: '151.0.1.1' },
+      { name: 'chrome/platforms/mac/channels/stable/versions/150.0.1.1', version: '150.0.1.1' },
+    ], extra: true }, /unexpected or missing fields/],
+    [{ versions: [
+      { name: 'chrome/platforms/mac/channels/stable/versions/151.0.1.1', version: '151.0.1.1' },
+      { name: 'chrome/platforms/mac/channels/stable/versions/150.0.1.1', version: '150.0.1.1' },
+    ], nextPageToken: '' }, /non-empty opaque string/],
+    [{ versions: [
+      { name: 'chrome/platforms/mac/channels/stable/versions/151.0.1.1', version: '151.0.1.1' },
+      { name: 'chrome/platforms/mac/channels/stable/versions/150.0.1.1', version: '150.0.1.1' },
+    ], nextPageToken: 123 }, /non-empty opaque string/],
+  ]) {
+    assert.throws(() => parseChromeReleaseAuthority(Buffer.from(JSON.stringify(authority))), expected)
+  }
   assert.throws(
     () => parseEdgeReleaseAuthority(Buffer.from(JSON.stringify([{ Product: 'Stable', Releases: [] }]))),
     /two distinct stable Edge releases/,

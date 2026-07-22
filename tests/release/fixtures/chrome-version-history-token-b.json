@@ -1,0 +1,805 @@
+{
+  "versions": [
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/151.0.7922.34",
+      "version": "151.0.7922.34"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.182",
+      "version": "150.0.7871.182"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.181",
+      "version": "150.0.7871.181"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.130",
+      "version": "150.0.7871.130"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.129",
+      "version": "150.0.7871.129"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.128",
+      "version": "150.0.7871.128"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.127",
+      "version": "150.0.7871.127"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.126",
+      "version": "150.0.7871.126"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.125",
+      "version": "150.0.7871.125"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.124",
+      "version": "150.0.7871.124"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.116",
+      "version": "150.0.7871.116"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.115",
+      "version": "150.0.7871.115"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.114",
+      "version": "150.0.7871.114"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.102",
+      "version": "150.0.7871.102"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.101",
+      "version": "150.0.7871.101"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.100",
+      "version": "150.0.7871.100"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.49",
+      "version": "150.0.7871.49"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.47",
+      "version": "150.0.7871.47"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.46",
+      "version": "150.0.7871.46"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/150.0.7871.24",
+      "version": "150.0.7871.24"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.201",
+      "version": "149.0.7827.201"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.200",
+      "version": "149.0.7827.200"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.199",
+      "version": "149.0.7827.199"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.198",
+      "version": "149.0.7827.198"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.197",
+      "version": "149.0.7827.197"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.196",
+      "version": "149.0.7827.196"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.158",
+      "version": "149.0.7827.158"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.157",
+      "version": "149.0.7827.157"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.156",
+      "version": "149.0.7827.156"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.155",
+      "version": "149.0.7827.155"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.116",
+      "version": "149.0.7827.116"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.115",
+      "version": "149.0.7827.115"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.114",
+      "version": "149.0.7827.114"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.104",
+      "version": "149.0.7827.104"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.103",
+      "version": "149.0.7827.103"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.102",
+      "version": "149.0.7827.102"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.55",
+      "version": "149.0.7827.55"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.54",
+      "version": "149.0.7827.54"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.53",
+      "version": "149.0.7827.53"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/149.0.7827.29",
+      "version": "149.0.7827.29"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.217",
+      "version": "148.0.7778.217"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.216",
+      "version": "148.0.7778.216"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.215",
+      "version": "148.0.7778.215"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.181",
+      "version": "148.0.7778.181"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.180",
+      "version": "148.0.7778.180"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.179",
+      "version": "148.0.7778.179"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.178",
+      "version": "148.0.7778.178"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.169",
+      "version": "148.0.7778.169"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.168",
+      "version": "148.0.7778.168"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.167",
+      "version": "148.0.7778.167"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.98",
+      "version": "148.0.7778.98"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.97",
+      "version": "148.0.7778.97"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.96",
+      "version": "148.0.7778.96"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/148.0.7778.56",
+      "version": "148.0.7778.56"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.139",
+      "version": "147.0.7727.139"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.138",
+      "version": "147.0.7727.138"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.137",
+      "version": "147.0.7727.137"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.119",
+      "version": "147.0.7727.119"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.118",
+      "version": "147.0.7727.118"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.117",
+      "version": "147.0.7727.117"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.116",
+      "version": "147.0.7727.116"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.103",
+      "version": "147.0.7727.103"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.102",
+      "version": "147.0.7727.102"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.101",
+      "version": "147.0.7727.101"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.57",
+      "version": "147.0.7727.57"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.56",
+      "version": "147.0.7727.56"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.55",
+      "version": "147.0.7727.55"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.50",
+      "version": "147.0.7727.50"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.49",
+      "version": "147.0.7727.49"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/147.0.7727.24",
+      "version": "147.0.7727.24"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.180",
+      "version": "146.0.7680.180"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.179",
+      "version": "146.0.7680.179"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.178",
+      "version": "146.0.7680.178"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.177",
+      "version": "146.0.7680.177"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.167",
+      "version": "146.0.7680.167"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.166",
+      "version": "146.0.7680.166"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.165",
+      "version": "146.0.7680.165"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.164",
+      "version": "146.0.7680.164"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.155",
+      "version": "146.0.7680.155"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.154",
+      "version": "146.0.7680.154"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.153",
+      "version": "146.0.7680.153"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.81",
+      "version": "146.0.7680.81"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.80",
+      "version": "146.0.7680.80"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.76",
+      "version": "146.0.7680.76"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.75",
+      "version": "146.0.7680.75"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.72",
+      "version": "146.0.7680.72"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.71",
+      "version": "146.0.7680.71"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.66",
+      "version": "146.0.7680.66"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.65",
+      "version": "146.0.7680.65"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/146.0.7680.31",
+      "version": "146.0.7680.31"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.162",
+      "version": "145.0.7632.162"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.161",
+      "version": "145.0.7632.161"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.160",
+      "version": "145.0.7632.160"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.159",
+      "version": "145.0.7632.159"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.119",
+      "version": "145.0.7632.119"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.118",
+      "version": "145.0.7632.118"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.117",
+      "version": "145.0.7632.117"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.116",
+      "version": "145.0.7632.116"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.111",
+      "version": "145.0.7632.111"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.110",
+      "version": "145.0.7632.110"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.109",
+      "version": "145.0.7632.109"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.77",
+      "version": "145.0.7632.77"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.76",
+      "version": "145.0.7632.76"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.75",
+      "version": "145.0.7632.75"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.68",
+      "version": "145.0.7632.68"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.46",
+      "version": "145.0.7632.46"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.45",
+      "version": "145.0.7632.45"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/145.0.7632.26",
+      "version": "145.0.7632.26"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.135",
+      "version": "144.0.7559.135"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.134",
+      "version": "144.0.7559.134"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.133",
+      "version": "144.0.7559.133"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.132",
+      "version": "144.0.7559.132"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.112",
+      "version": "144.0.7559.112"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.111",
+      "version": "144.0.7559.111"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.110",
+      "version": "144.0.7559.110"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.109",
+      "version": "144.0.7559.109"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.98",
+      "version": "144.0.7559.98"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.97",
+      "version": "144.0.7559.97"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.96",
+      "version": "144.0.7559.96"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.61",
+      "version": "144.0.7559.61"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.60",
+      "version": "144.0.7559.60"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/144.0.7559.59",
+      "version": "144.0.7559.59"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.194",
+      "version": "143.0.7499.194"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.193",
+      "version": "143.0.7499.193"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.192",
+      "version": "143.0.7499.192"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.171",
+      "version": "143.0.7499.171"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.170",
+      "version": "143.0.7499.170"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.169",
+      "version": "143.0.7499.169"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.148",
+      "version": "143.0.7499.148"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.147",
+      "version": "143.0.7499.147"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.146",
+      "version": "143.0.7499.146"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.111",
+      "version": "143.0.7499.111"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.110",
+      "version": "143.0.7499.110"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.109",
+      "version": "143.0.7499.109"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.42",
+      "version": "143.0.7499.42"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.41",
+      "version": "143.0.7499.41"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/143.0.7499.40",
+      "version": "143.0.7499.40"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/142.0.7444.177",
+      "version": "142.0.7444.177"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/142.0.7444.176",
+      "version": "142.0.7444.176"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/142.0.7444.162",
+      "version": "142.0.7444.162"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/142.0.7444.135",
+      "version": "142.0.7444.135"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/142.0.7444.134",
+      "version": "142.0.7444.134"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/142.0.7444.60",
+      "version": "142.0.7444.60"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/142.0.7444.53",
+      "version": "142.0.7444.53"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.124",
+      "version": "141.0.7390.124"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.123",
+      "version": "141.0.7390.123"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.122",
+      "version": "141.0.7390.122"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.109",
+      "version": "141.0.7390.109"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.108",
+      "version": "141.0.7390.108"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.107",
+      "version": "141.0.7390.107"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.78",
+      "version": "141.0.7390.78"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.77",
+      "version": "141.0.7390.77"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.76",
+      "version": "141.0.7390.76"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.67",
+      "version": "141.0.7390.67"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.66",
+      "version": "141.0.7390.66"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.65",
+      "version": "141.0.7390.65"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.56",
+      "version": "141.0.7390.56"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.55",
+      "version": "141.0.7390.55"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.54",
+      "version": "141.0.7390.54"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/141.0.7390.37",
+      "version": "141.0.7390.37"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.215",
+      "version": "140.0.7339.215"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.214",
+      "version": "140.0.7339.214"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.213",
+      "version": "140.0.7339.213"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.210",
+      "version": "140.0.7339.210"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.209",
+      "version": "140.0.7339.209"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.208",
+      "version": "140.0.7339.208"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.207",
+      "version": "140.0.7339.207"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.187",
+      "version": "140.0.7339.187"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.186",
+      "version": "140.0.7339.186"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.185",
+      "version": "140.0.7339.185"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.134",
+      "version": "140.0.7339.134"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.133",
+      "version": "140.0.7339.133"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.132",
+      "version": "140.0.7339.132"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.82",
+      "version": "140.0.7339.82"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.81",
+      "version": "140.0.7339.81"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.80",
+      "version": "140.0.7339.80"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/140.0.7339.41",
+      "version": "140.0.7339.41"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.157",
+      "version": "139.0.7258.157"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.156",
+      "version": "139.0.7258.156"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.155",
+      "version": "139.0.7258.155"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.154",
+      "version": "139.0.7258.154"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.140",
+      "version": "139.0.7258.140"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.139",
+      "version": "139.0.7258.139"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.138",
+      "version": "139.0.7258.138"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.129",
+      "version": "139.0.7258.129"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.128",
+      "version": "139.0.7258.128"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.127",
+      "version": "139.0.7258.127"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.68",
+      "version": "139.0.7258.68"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.67",
+      "version": "139.0.7258.67"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/139.0.7258.66",
+      "version": "139.0.7258.66"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.185",
+      "version": "138.0.7204.185"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.184",
+      "version": "138.0.7204.184"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.183",
+      "version": "138.0.7204.183"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.170",
+      "version": "138.0.7204.170"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.169",
+      "version": "138.0.7204.169"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.168",
+      "version": "138.0.7204.168"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.159",
+      "version": "138.0.7204.159"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.158",
+      "version": "138.0.7204.158"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.157",
+      "version": "138.0.7204.157"
+    },
+    {
+      "name": "chrome/platforms/mac/channels/stable/versions/138.0.7204.102",
+      "version": "138.0.7204.102"
+    }
+  ],
+  "nextPageToken": "1106669117"
+}

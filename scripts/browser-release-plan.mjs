@@ -8,7 +8,9 @@ import { isIP } from 'node:net'
 import { JSDOM, VirtualConsole } from 'jsdom'
 
 export const BROWSER_RELEASE_PLAN_RELATIVE_PATH = 'tasks/release-evidence/browser-release-plan.json'
-export const BROWSER_RELEASE_PLAN_IDENTITY_FORMAT = 'icon-browser-release-plan/v1'
+export const BROWSER_RELEASE_PLAN_IDENTITY_FORMAT = 'icon-browser-release-plan/v2'
+
+const CHROME_RELEASE_CATALOG_IDENTITY_FORMAT = 'icon-chrome-release-catalog/v1'
 
 export const OFFICIAL_BROWSER_RELEASE_SOURCES = Object.freeze({
   chrome: Object.freeze({
@@ -131,21 +133,35 @@ function selectCurrentAndPrevious(family, versions) {
   ]
 }
 
-export function parseChromeReleaseAuthority(bytes) {
+function parseChromeReleaseCatalog(bytes) {
   const authority = parseJson(bytes, 'Chrome authority')
   exactKeys(authority, ['versions'], new Set(['versions', 'nextPageToken']), 'Chrome authority')
+  if (
+    Object.hasOwn(authority, 'nextPageToken')
+    && (
+      typeof authority.nextPageToken !== 'string'
+      || authority.nextPageToken.length === 0
+    )
+  ) throw new Error('Chrome authority nextPageToken must be a non-empty opaque string.')
   if (!Array.isArray(authority.versions) || authority.versions.length < 2) {
     throw new Error('Chrome authority must contain stable macOS releases.')
   }
-  const versions = authority.versions.map((entry) => {
+  const entries = authority.versions.map((entry) => {
     exactKeys(entry, ['name', 'version'], new Set(['name', 'version']), 'Chrome authority release')
     if (entry.name !== `chrome/platforms/mac/channels/stable/versions/${entry.version}`) {
       throw new Error('Chrome authority release identity is invalid.')
     }
     versionParts(entry.version)
-    return entry.version
+    return { name: entry.name, version: entry.version }
   })
-  return selectCurrentAndPrevious('chrome', versions)
+  return {
+    entries,
+    matrix: selectCurrentAndPrevious('chrome', entries.map(({ version }) => version)),
+  }
+}
+
+export function parseChromeReleaseAuthority(bytes) {
+  return parseChromeReleaseCatalog(bytes).matrix
 }
 
 export function parseEdgeReleaseAuthority(bytes) {
@@ -300,7 +316,18 @@ function assertMatrix(matrix) {
 function planIdentityBytes(sources, matrix) {
   return Buffer.from(`${JSON.stringify({
     identityFormat: BROWSER_RELEASE_PLAN_IDENTITY_FORMAT,
-    sources: sources.map(({ id, location, sha256: digest }) => [id, location, digest]),
+    sources: sources.map((source) => {
+      if (source.id !== OFFICIAL_BROWSER_RELEASE_SOURCES.chrome.id) {
+        return [source.id, source.location, 'raw-sha256/v1', source.sha256]
+      }
+      const body = Buffer.from(source.bodyBase64, 'base64')
+      const catalog = parseChromeReleaseCatalog(body)
+      const semanticBytes = Buffer.from(`${JSON.stringify({
+        identityFormat: CHROME_RELEASE_CATALOG_IDENTITY_FORMAT,
+        versions: catalog.entries.map(({ name, version }) => [name, version]),
+      })}\n`)
+      return [source.id, source.location, CHROME_RELEASE_CATALOG_IDENTITY_FORMAT, sha256(semanticBytes)]
+    }),
     matrix: matrix.map(({ family, rank, version }) => [family, rank, version]),
   })}\n`)
 }

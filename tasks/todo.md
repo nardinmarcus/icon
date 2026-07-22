@@ -1521,3 +1521,39 @@
 - Standards 第五次最终复审：0 hard violations、0 judgement-call smells。复审发现并关闭 candidate/manifest split rollback 风险；candidate writer 现在只在 live candidate 仍等于本次写入字节时恢复原 candidate，并由确定性 source-drift/lock-wait 回归证明 candidate 与 manifest 同时恢复。仓库级锁目录同步更名为 `.tmp/mvp-evidence-locks`，不再带 browser-only 误导。
 - Spec 第五次最终复审：0 missing、0 partial、0 incorrect、0 scope creep；官方 8-row authority、Firefox 153/152、probe 前 stale failure、candidate v2 plan binding、postflight freshness、禁止旧证据复用与禁止创建/部署候选均闭合。
 - 最终 diff 不含 `PLAN.md`、产品代码、browser plan、candidate、MVP evidence、deployment 或 handoff artifact 变更；只包含 Issue #28 release preflight/transaction 实现、focused tests、协议与任务账本。
+
+## GitHub Issue #29：稳定 Chrome opaque pagination token 下的浏览器计划身份
+
+- [x] 用两份 exact raw Chrome authority payload 留存 token-only churn 的 focused RED，并证明旧 `planId` / freshness 错误旋转
+- [x] 保留每次 authority 的 exact raw body、bytes、SHA-256 与 Base64 snapshot，读取时继续结构与字节重验
+- [x] 只把 Chrome 稳定版本目录投影为 canonical semantic source identity，使 token-only churn 不旋转 `planId`
+- [x] 证明真实版本目录或派生 current/previous matrix 变化仍旋转身份并让 freshness fail closed
+- [x] 保持 malformed、incomplete、duplicate、extra unsupported 与 ambiguous Chrome authority 全部拒绝
+- [x] 保持 candidate stored-plan bytes/hash/planId、runner pre-authorization、postflight freshness、recorder 与 MVP verifier 绑定不变
+- [x] 严格串行运行 focused GREEN、lint、typecheck、完整 Vitest、release suite、production build/public verifier 与 audit
+- [x] 完成 Standards / Spec 双轴审查、恰好一个 focused commit 与 clean-worktree 检查
+
+### Issue #29 验证计划
+
+1. Token-churn RED → verify：两份真实形状、versions 完全相同且 `nextPageToken` 分别不同的原始 Chrome 响应，在旧实现上得到不同 `planId`，stored-plan freshness 因 snapshot change 失败。
+2. Raw / semantic 双边界 → verify：计划仍逐份保存并重验 raw `bodyBase64`、bytes 与 SHA-256；`planId` 只读取严格 parser 产出的 canonical Chrome version entries，不读取 opaque token。
+3. Real advancement → verify：增加、删除、替换或重排权威 version entries 会改变 semantic identity；current/previous advancement 继续由 matrix comparison fail closed。
+4. Tampering / ambiguity → verify：raw Base64、bytes、hash、semantic identity 或版本 entry 被篡改时读取失败；重复、额外字段、缺失字段与无两代稳定版本继续拒绝。
+5. Integration closure → verify：candidate、runner、postflight、recorder 与 MVP verifier 的既有计划文件 byte/hash/planId 负例全部保持通过，不放宽任何授权或证据边界。
+6. 禁止范围 → verify：不创建、冻结或旋转 candidate，不运行 #20 evidence，不部署，不修改历史 candidate/evidence，不 push、merge 或关闭 #29/#20。
+
+### Issue #29 Progress Review
+
+- Root cause：`planIdentityBytes()` 将 Chrome exact raw SHA-256 直接吸收进 v1 `planId`；同一 200-entry `versions` catalog 的两份 authority response 仅 token 不同，就分别生成 `566698…944e` 与 `860358…f387`，stored-plan freshness 同步误判 snapshot changed。
+- Exact RED fixture 分别为 24,929 / 24,930 bytes，raw SHA-256 `788f0a88…bc075` / `2db2bbda…6c400`，token `468482685` / `1106669117`；完整 200-entry versions projection 精确相同。旧公式 focused 为 0/2，v2 公式为 2/2。
+- Identity format 升级为 `icon-browser-release-plan/v2`：Chrome source tuple 使用 `icon-chrome-release-catalog/v1` domain-separated、完整有序 `[name, version]` tuples 的 canonical SHA-256；其他 authority 继续使用 `raw-sha256/v1`，完整 8-row matrix tuples 继续进入 `planId`。
+- `sources[]` 持久结构不变，仍保存并重验 exact `bodyBase64`、bytes 与 raw SHA-256；candidate 继续绑定 stored plan 的 exact path/bytes/hash/planId。token-only fresh fetch 可共享语义 ID，但 stored plan 任一字节或 raw/semantic 身份篡改仍 fail closed。
+- 新回归覆盖非派生 Chrome catalog entry 变化、派生 current/previous 推进、validly rehashed stale-plan tamper，以及 missing/non-array/too-short/duplicate/extra/unsupported/single-major/invalid-token authority；focused 17/17、下游 candidate/runner/recorder/MVP 81/81。
+- 最终串行门禁通过：lint、typecheck、44 files / 428 Vitest、release suite 154 top-level / 401 total、production build、独立 public verifier、audit 0 vulnerabilities 与 `git diff --check`。
+- 范围仅包含 browser plan semantic identity、exact raw fixtures/tests 与必要 todo/lesson 账本；未写 browser plan，未创建/冻结/旋转 candidate，未运行 #20 evidence，未部署，未修改历史 records。
+
+### Issue #29 Final Review
+
+- Standards：0 hard violations、0 judgement-call smells；完整 raw fixtures 被确认是必要 audit artifact，不构成可消除的 duplicated-code smell。
+- Spec：0 missing、0 partial、0 incorrect、0 scope creep；raw/semantic 双身份、完整 catalog 轮转、matrix advancement、candidate/runner/recorder/MVP fail-closed 与禁止范围全部闭合。
+- 最终只保留一个相对 `af1ee3304588bc27d8cb953f92729db098f444e3` 的 focused commit；worktree clean，不 push、merge 或关闭 #29/#20。
