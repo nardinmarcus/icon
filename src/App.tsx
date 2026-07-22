@@ -805,6 +805,7 @@ export function App({
   const [status, setStatus] = useState('Choose a source image to begin.')
   const [activity, setActivity] = useState<'export' | 'save' | 'open' | 'background' | 'update' | 'clear'>()
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
+  const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [warningReview, setWarningReview] = useState<WarningReviewState>()
   const [activeTarget, setActiveTarget] = useState<Target>('android')
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
@@ -2170,15 +2171,10 @@ export function App({
     </section>
   ) : null
 
-  const intro = (
-    <div className={styles.intro} data-workbench-section="intro">
-      <p className={styles.eyebrow}>Web technical preview</p>
-      <h1 id="workbench-title">Build one icon for three platforms</h1>
-      <p>Import PNG, JPEG, static WebP, or a safe SVG, or compile short text with 12 built-in fonts. Rendering, validation, and ZIP packaging stay in this browser. This live Web service is a limited release. Public MVP certification remains incomplete while Xcode, physical iOS Safari, human accessibility and user-task sessions, and target-hardware gates remain open.</p>
-      <div
-        className={styles.projectActions}
-        aria-label="Project actions"
-      >
+  const projectActions = (
+    <details className={styles.fileMenu}>
+      <summary>File</summary>
+      <div className={styles.fileMenuPanel} aria-label="Project actions">
         <button
           type="button"
           onClick={handleSaveProject}
@@ -2207,27 +2203,26 @@ export function App({
         >
           {activity === 'clear' ? 'Clearing…' : 'Clear Project'}
         </button>
-        <button type="button" onClick={handleUndo} disabled={busy || Boolean(history?.gestureStart) || !history?.past.length}>Undo</button>
-        <button type="button" onClick={handleRedo} disabled={busy || Boolean(history?.gestureStart) || !history?.future.length}>Redo</button>
+        {error?.surface === 'project' ? (
+          <p id="project-action-error" className={styles.error} role="alert">{error.message}</p>
+        ) : null}
       </div>
-      {error?.surface === 'project' ? (
-        <p id="project-action-error" className={styles.error} role="alert">{error.message}</p>
-      ) : null}
-      {readOnlyProject ? (
-        <div className={styles.readOnly} role="region" aria-label="Read-only project">
-          <span><strong>{readOnlyProject.name}</strong> · Schema {readOnlyProject.schemaVersion} is newer than this app.</span>
-          <button
-            type="button"
-            onClick={handleExtractAssets}
-            disabled={busy || Object.keys(readOnlyProject.assets).length === 0}
-            aria-describedby={error?.surface === 'project' && error.projectControl === 'extract' ? 'project-action-error' : undefined}
-          >
-            Extract assets
-          </button>
-        </div>
-      ) : null}
-    </div>
+    </details>
   )
+
+  const readOnlyNotice = readOnlyProject ? (
+    <div className={styles.readOnly} role="region" aria-label="Read-only project">
+      <span><strong>{readOnlyProject.name}</strong> · Schema {readOnlyProject.schemaVersion} is newer than this app.</span>
+      <button
+        type="button"
+        onClick={handleExtractAssets}
+        disabled={busy || Object.keys(readOnlyProject.assets).length === 0}
+        aria-describedby={error?.surface === 'project' && error.projectControl === 'extract' ? 'project-action-error' : undefined}
+      >
+        Extract assets
+      </button>
+    </div>
+  ) : null
 
   const sourcePanel = (
     <div className={styles.panel} data-workbench-section="source">
@@ -3206,35 +3201,54 @@ export function App({
       : targets.find((candidate) => candidate.id === target)?.name ?? target
     return [{ target, label, issues }]
   })
+  const doctorRequiresDetails = error?.surface === 'doctor'
+    || doctorState === 'reviewing'
+    || doctorState === 'passed-with-warnings'
+    || doctorState === 'failed'
+  const doctorDetailsVisible = singleColumnLayout || doctorExpanded || doctorRequiresDetails
 
   const doctorPanel = (
     <section className={styles.doctorPanel} data-workbench-section="doctor" aria-labelledby="icon-doctor-title">
       <div className={styles.doctorSummary}>
         <span className={doctorPresentation.indicator} aria-hidden="true" />
-        <div>
+        <div className={styles.doctorSummaryCopy}>
           <h2 ref={doctorHeadingRef} id="icon-doctor-title" tabIndex={-1}>Icon Doctor</h2>
           <span>{doctorPresentation.label}</span>
         </div>
+        {!singleColumnLayout ? (
+          <button
+            className={styles.doctorDisclosure}
+            type="button"
+            aria-expanded={doctorDetailsVisible}
+            aria-controls="doctor-details"
+            disabled={doctorRequiresDetails}
+            onClick={() => setDoctorExpanded((current) => !current)}
+          >
+            {doctorRequiresDetails ? 'Details open' : doctorExpanded ? 'Hide details' : 'Show details'}
+          </button>
+        ) : null}
       </div>
-      {error?.surface === 'doctor' ? <p id="doctor-error" className={styles.error} role="alert">{error.message}</p> : null}
-      {project ? (
-        <div className={styles.doctorIntents}>
-          <p className={styles.doctorIntent}>
-            Effect intent · {foregroundEffectDefinition(sharedForegroundEffect).label}
-            {' · '}Monochrome {sharedForegroundEffect === 'none' ? 'none' : 'excluded'}
-          </p>
-          <p className={styles.doctorIntent}>
-            Source · {project.source.kind === 'text'
-              ? `Text “${project.source.intent.text}” · ${sourceFontName(project.source.intent.font.id)} ${project.source.intent.font.version}`
-              : project.sourceOrigin.kind === 'sample'
-                ? `Sample ${project.sourceOrigin.sampleName} · ${project.sourceOrigin.license}`
-                : 'Uploaded asset'}
-          </p>
-          {textDraftDirty ? <p className={styles.doctorIntent}>Text draft · Apply before Save or Download</p> : null}
-        </div>
-      ) : null}
-      {doctorState !== 'unvalidated' ? (
-        <div className={styles.doctorResults}>
+      {doctorDetailsVisible ? (
+        <div id="doctor-details" className={styles.doctorDetails}>
+          {error?.surface === 'doctor' ? <p id="doctor-error" className={styles.error} role="alert">{error.message}</p> : null}
+          {project ? (
+            <div className={styles.doctorIntents}>
+              <p className={styles.doctorIntent}>
+                Effect intent · {foregroundEffectDefinition(sharedForegroundEffect).label}
+                {' · '}Monochrome {sharedForegroundEffect === 'none' ? 'none' : 'excluded'}
+              </p>
+              <p className={styles.doctorIntent}>
+                Source · {project.source.kind === 'text'
+                  ? `Text “${project.source.intent.text}” · ${sourceFontName(project.source.intent.font.id)} ${project.source.intent.font.version}`
+                  : project.sourceOrigin.kind === 'sample'
+                    ? `Sample ${project.sourceOrigin.sampleName} · ${project.sourceOrigin.license}`
+                    : 'Uploaded asset'}
+              </p>
+              {textDraftDirty ? <p className={styles.doctorIntent}>Text draft · Apply before Save or Download</p> : null}
+            </div>
+          ) : null}
+          {doctorState !== 'unvalidated' ? (
+            <div className={styles.doctorResults}>
           <div className={styles.doctorCounts} aria-label="Doctor issue counts">
             <span data-severity="error">Error <strong>{doctorIssueCounts.error}</strong></span>
             <span data-severity="warning">Warning <strong>{doctorIssueCounts.warning}</strong></span>
@@ -3319,6 +3333,8 @@ export function App({
               Copy diagnostics
             </button>
           ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
       <p className={styles.status} role="status" aria-live="polite">{status}</p>
@@ -3327,10 +3343,32 @@ export function App({
     </section>
   )
 
+  const publicInformation = (
+    <footer className={styles.publicFooter} aria-label="Public information" role="contentinfo">
+      <div className={styles.publicFooterCopy}>
+        <p>
+          <strong>Web technical preview.</strong>
+          {' '}This live Web service is a limited release. Public MVP certification remains incomplete while Xcode, physical iOS Safari, human accessibility and user-task sessions, and target-hardware gates remain open.
+        </p>
+        <p>
+          <strong>Local by design.</strong>
+          {' '}Source files, rendering, validation, and ZIP packaging stay in this browser. No accounts, analytics, or automatic error reporting.
+        </p>
+      </div>
+      <nav aria-label="Public information links">
+        <a href="/privacy.html">Privacy</a>
+        <a href="/notices.html">Third-party notices</a>
+        <a href="/sources.html">Specification sources</a>
+        <a href="/integration.html">Integration help</a>
+      </nav>
+    </footer>
+  )
+
   return (
     <div className={styles.shell}>
       <header className={styles.appBar}>
         <span className={styles.brand}>Icon</span>
+        <h1 id="workbench-title" className={styles.visuallyHidden}>Icon workbench</h1>
         <span className={styles.phase} aria-live="polite">
           {pwa.offline
             ? 'Offline · local workbench'
@@ -3338,6 +3376,25 @@ export function App({
               ? 'Online · Offline ready'
               : 'Online · Shared recipe'}
         </span>
+        <div className={styles.appActions} aria-label="Workbench actions">
+          {projectActions}
+          <button
+            className={styles.toolbarButton}
+            type="button"
+            onClick={handleUndo}
+            disabled={busy || Boolean(history?.gestureStart) || !history?.past.length}
+          >
+            Undo
+          </button>
+          <button
+            className={styles.toolbarButton}
+            type="button"
+            onClick={handleRedo}
+            disabled={busy || Boolean(history?.gestureStart) || !history?.future.length}
+          >
+            Redo
+          </button>
+        </div>
       </header>
 
       {systemNotice}
@@ -3345,13 +3402,14 @@ export function App({
       <main className={styles.workspace}>
         {singleColumnLayout ? (
           <section className={styles.mobileWorkbench} aria-labelledby="workbench-title">
-            {intro}
+            {readOnlyNotice}
             {targetPanel}
             {previewPanel}
             {sourcePanel}
             {foregroundPanel}
             {backgroundPanel}
             {doctorPanel}
+            {publicInformation}
             <div className={styles.mobileDownloadRail} aria-label="Export actions">
               {downloadButton}
             </div>
@@ -3359,11 +3417,12 @@ export function App({
         ) : (
           <>
             <section className={styles.editor} aria-labelledby="workbench-title">
-              {intro}
+              {readOnlyNotice}
               {sourcePanel}
               {foregroundPanel}
               {backgroundPanel}
               {targetPanel}
+              {publicInformation}
             </section>
             <section className={styles.output} aria-label="Preview and export">
               {previewPanel}
@@ -3372,19 +3431,6 @@ export function App({
           </>
         )}
       </main>
-
-      <footer className={styles.publicFooter} aria-label="Public information">
-        <p>
-          <strong>Local by design.</strong>
-          {' '}Source files, rendering, validation, and ZIP packaging stay in this browser. No accounts, analytics, or automatic error reporting.
-        </p>
-        <nav aria-label="Public information links">
-          <a href="/privacy.html">Privacy</a>
-          <a href="/notices.html">Third-party notices</a>
-          <a href="/sources.html">Specification sources</a>
-          <a href="/integration.html">Integration help</a>
-        </nav>
-      </footer>
     </div>
   )
 }

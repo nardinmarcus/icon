@@ -466,13 +466,17 @@ AI 不进入 MVP。后续启用时遵守：
 1440 × 900 基准布局：
 
 - App bar：52px。
-- Workspace：min-height: calc(100dvh - 52px)，禁止固定 h-screen。
-- 两列 grid：默认 328px Inspector + minmax(0, 1fr) Main。
-- Inspector 可在 288–380px 之间调整；resizer 视觉 1px、命中区 8px。
-- Main 使用两行：minmax(420px, 1fr) Preview + minmax(180px, auto) Doctor。
+- Workspace 占满 App bar 与系统状态条之外的剩余视口，宽度为带安全边距的流体布局，最大
+  1440px；页面 body 不参与桌面工作区滚动。
+- 两列 grid：clamp(400px, 32vw, 500px) Inspector + minmax(0, 1fr) Main；额外宽度优先交给
+  Preview，而不是放大配置控件。
+- Inspector 独立纵向滚动；Main 保持在首屏内，普通配置滚动不得带走 Live Preview。
+- Main 使用两行：minmax(0, 1fr) Preview + auto Doctor。Doctor 默认只显示状态摘要与
+  Download；Error、Warning 或用户操作可展开详情，详情在 Main 内独立滚动。
 - Preview 内部以 icon 为中心，但 toolbar、target rail 和信息采用左对齐。
-- Doctor 高度可调并记为 UI preference，不进入 ProjectDocument 或 Undo history。
-- Main 和 Inspector 各自拥有明确 scroll container；页面 body 不出现双重滚动。
+- Doctor 展开状态是 UI preference，不进入 ProjectDocument 或 Undo history。
+- File 收纳 Save / Open / Clear，Undo / Redo 保留为紧凑顶栏动作。Workbench 不显示营销式
+  Hero；limited-release 与认证说明移到配置区末尾的公共信息 footer。
 
 不增加第三个永久侧栏。Layers、A/B 和高级 target override 在 Main 的临时 panel 或 Inspector
 上下文中出现，保持 PLAN 的两列工作台合同。

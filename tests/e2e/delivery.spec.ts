@@ -17,6 +17,23 @@ type StaticTestServer = Readonly<{
 
 const activeStaticServers = new Set<StaticTestServer>()
 
+async function openFileMenu(page: Page): Promise<void> {
+  const fileMenu = page.locator('details').filter({ has: page.getByText('File', { exact: true }) })
+  if (!(await fileMenu.evaluate((element) => (element as HTMLDetailsElement).open))) {
+    await fileMenu.locator('summary').click()
+  }
+}
+
+async function clickProjectAction(page: Page, name: 'Save Project' | 'Clear Project'): Promise<void> {
+  await openFileMenu(page)
+  await page.getByRole('button', { name }).click()
+}
+
+async function openDoctorDetails(page: Page): Promise<void> {
+  const disclosure = page.getByRole('button', { name: 'Show details' })
+  if (await disclosure.count()) await disclosure.click()
+}
+
 async function startStaticTestServer(): Promise<StaticTestServer> {
   const distRoot = path.join(process.cwd(), 'dist')
   const mediaTypes: Readonly<Record<string, string>> = {
@@ -216,7 +233,7 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
   page.on('requestfailed', (request) => failedRequests.push(request.url()))
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
   const downloadButton = page.getByRole('button', { name: 'Download ZIP' })
   await expect(downloadButton).toBeDisabled()
 
@@ -332,6 +349,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Sample')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('CC0-1.0')
+  await openDoctorDetails(page)
   await expect(page.getByText('Source · Sample Orbit · CC0-1.0')).toBeVisible()
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
 
@@ -379,7 +397,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   await expect(orbit).toBeChecked()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const savedBytes = await downloadBytes(await savePromise)
   const savedEntries = unzipSync(savedBytes)
   expect(Object.keys(savedEntries).sort()).toEqual(['assets/source.svg', 'project.json'])
@@ -443,11 +461,13 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Text')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON 42')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Press Start 2P')
+  await openDoctorDetails(page)
   await expect(page.getByText(/Source · Text “ICON 42” · Press Start 2P/)).toBeVisible()
 
   await textInput.fill('ICON 43')
   await expect(page.getByText('Coverage complete · 7 characters')).toBeVisible()
   await expect(page.getByText('Draft not applied · Apply before Save or Download.')).toBeVisible()
+  await openFileMenu(page)
   await expect(page.getByRole('button', { name: 'Save Project' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   await page.getByRole('button', { name: 'Update Text' }).click()
@@ -503,7 +523,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   expect(textEntries['android/res/drawable/ic_launcher_monochrome.xml']).toBeUndefined()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const savedBytes = await downloadBytes(await savePromise)
   const savedEntries = unzipSync(savedBytes)
   expect(Object.keys(savedEntries).sort()).toEqual(['assets/source.png', 'project.json'])
@@ -584,10 +604,11 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
 test('saves and reopens the authoritative .icon-project container', async ({ page, browser }) => {
   await page.goto('/')
   await importPathOnlySource(page)
+  await openFileMenu(page)
   await expect(page.getByRole('button', { name: 'Save Project' })).toBeEnabled()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const saved = await savePromise
   expect(saved.suggestedFilename()).toBe('path-only.icon-project')
   const bytes = await downloadBytes(saved)
@@ -636,7 +657,7 @@ test('imports, exports, saves, and reopens a full safe SVG through the internal 
   })
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const saved = await savePromise
   expect(saved.suggestedFilename()).toBe('full-safe.icon-project')
   const projectBytes = await downloadBytes(saved)
@@ -684,7 +705,7 @@ test('clears the current project and its automatic recovery snapshot together', 
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
 
   page.once('dialog', async (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Clear Project' }).click()
+  await clickProjectAction(page, 'Clear Project')
   await expect(page.getByRole('status')).toContainText('Project cleared')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   await expect(page.getByLabel('Rendered icon preview')).toHaveCount(0)
@@ -847,7 +868,7 @@ test('coalesces a foreground scale gesture and preserves the edited intent in a 
   await expect(page.getByText('90%', { exact: true })).toBeVisible()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const bytes = await downloadBytes(await savePromise)
   await page.reload()
   await page.getByLabel('Open Project').setInputFiles({
@@ -883,7 +904,7 @@ test('edits one solid background through preview, history, recovery, project, an
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const projectBytes = await downloadBytes(await savePromise)
   await picker.fill('#0000ff')
   await page.getByLabel('Open Project').setInputFiles({
@@ -924,7 +945,7 @@ test('persists normalized position and padding through RenderPlan platform outpu
   await expect(padding).toHaveValue('0.1')
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const projectBytes = await downloadBytes(await savePromise)
   const projectEntries = unzipSync(projectBytes)
   const projectDocument = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
@@ -991,7 +1012,7 @@ test('trims transparent raster edges from the canonical alpha work copy', async 
   await expect(trim).toBeChecked()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const projectBytes = await downloadBytes(await savePromise)
   await page.reload()
   await page.getByLabel('Open Project').setInputFiles({
@@ -1047,7 +1068,7 @@ test('trims path-only SVG from canonical filled bounds through recovery, project
   await expect(trim).toBeChecked()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const projectBytes = await downloadBytes(await savePromise)
   const projectDocumentText = new TextDecoder().decode(unzipSync(projectBytes)['project.json'])
   const projectDocument = JSON.parse(projectDocumentText) as {
@@ -1140,7 +1161,7 @@ test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }
   await expect(page.getByLabel('Gradient end color')).toHaveValue('#0000ff')
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const projectBytes = await downloadBytes(await savePromise)
   const projectDocument = JSON.parse(new TextDecoder().decode(unzipSync(projectBytes)['project.json'])) as {
     schemaVersion: number
@@ -1244,7 +1265,7 @@ test('embeds, positions, restores, and delivers one normalized background image'
   await expect(page.getByLabel('Position Y').last()).toHaveValue('1')
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const projectBytes = await downloadBytes(await savePromise)
   const projectEntries = unzipSync(projectBytes)
   expect(Object.keys(projectEntries).sort()).toEqual(['assets/background.png', 'assets/source.svg', 'project.json'])
@@ -1400,6 +1421,7 @@ test('renders, persists, and delivers deterministic foreground effects without c
   }
 
   await expect(page.getByText('Last export passed')).toBeVisible()
+  await openDoctorDetails(page)
   await expect(page.getByText('Effect intent · Score · Monochrome excluded')).toBeVisible()
   await effectGroup.getByText('Cast Shadow', { exact: true }).click()
   await effectGroup.getByText('Score', { exact: true }).click()
@@ -1408,7 +1430,7 @@ test('renders, persists, and delivers deterministic foreground effects without c
   await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const projectBytes = await downloadBytes(await savePromise)
   const projectEntries = unzipSync(projectBytes)
   const document = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
@@ -1529,7 +1551,7 @@ test('enables and delivers explicit iOS Dark and Tinted appearance variants', as
   await page.getByRole('button', { name: 'Enable iOS Tinted appearance' }).click()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await clickProjectAction(page, 'Save Project')
   const projectEntries = unzipSync(await downloadBytes(await savePromise))
   const saved = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
     overrides: {
@@ -1604,7 +1626,7 @@ test('keeps the mobile workflow DOM order aligned with its fixed export rail', a
   const sectionOrder = await page.locator('[data-workbench-section]').evaluateAll((sections) => (
     sections.map((section) => section.getAttribute('data-workbench-section'))
   ))
-  expect(sectionOrder).toEqual(['intro', 'targets', 'preview', 'source', 'foreground', 'background', 'doctor'])
+  expect(sectionOrder).toEqual(['targets', 'preview', 'source', 'foreground', 'background', 'doctor'])
 
   const positions = await Promise.all(['targets', 'preview', 'source', 'foreground', 'background', 'doctor'].map(async (name) => {
     const box = await page.locator(`[data-workbench-section="${name}"]`).boundingBox()
@@ -1671,7 +1693,7 @@ test('reloads the recovered workbench offline and exports the default three targ
   await staticServer.close()
   await page.reload({ waitUntil: 'domcontentloaded' })
   const offlinePage = page
-  await expect(offlinePage.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+  await expect(offlinePage.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
   await expect(offlinePage.getByRole('region', { name: 'Network status' })).toContainText('Offline')
   await expect(
     offlinePage.getByRole('status'),
@@ -1734,12 +1756,13 @@ test('keeps a known critical update blocked after an offline reload and project 
 
   await expect(page.getByRole('alert', { name: 'Critical update required' })).toContainText('Version 9.0.0 or later')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await openFileMenu(page)
   await expect(page.getByRole('button', { name: 'Save Project' })).toBeEnabled()
   await expect(page.getByLabel('Open Project')).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Later' })).toHaveCount(0)
 
   page.once('dialog', async (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Clear Project' }).click()
+  await clickProjectAction(page, 'Clear Project')
   await expect(page.getByRole('status')).toContainText('Project cleared')
   const storedTarget = await page.evaluate(async () => new Promise<string | undefined>((resolve, reject) => {
     const request = indexedDB.open('icon-update-policy', 1)

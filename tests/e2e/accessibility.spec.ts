@@ -41,7 +41,7 @@ for (const viewport of VIEWPORTS) {
   test(`passes empty and ready accessibility at ${viewport.label} ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     await expectNoWcagViolations(page, `${viewport.label} empty`)
 
     await importPathOnlySource(page)
@@ -72,7 +72,7 @@ for (const viewport of VIEWPORTS) {
       const sectionOrder = await page.locator('[data-workbench-section]').evaluateAll((sections) => (
         sections.map((section) => section.getAttribute('data-workbench-section'))
       ))
-      expect(sectionOrder).toEqual(['intro', 'targets', 'preview', 'source', 'foreground', 'background', 'doctor'])
+      expect(sectionOrder).toEqual(['targets', 'preview', 'source', 'foreground', 'background', 'doctor'])
 
       const positions = await Promise.all(
         ['targets', 'preview', 'source', 'foreground', 'background', 'doctor'].map(async (name) => {
@@ -99,6 +99,34 @@ for (const viewport of VIEWPORTS) {
         expect(await targetRail.evaluate((element) => getComputedStyle(element).overflowX)).toBe('auto')
         expect(await targetRail.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
       }
+    } else {
+      const editor = page.getByRole('region', { name: 'Icon workbench' })
+      const previewPanel = page.locator('[data-workbench-section="preview"]')
+      const previewBefore = await previewPanel.boundingBox()
+
+      expect(await editor.evaluate((element) => getComputedStyle(element).overflowY)).toBe('auto')
+      expect(await editor.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe('hidden')
+      await page.evaluate(() => window.scrollTo(0, 100))
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeInViewport()
+
+      await editor.evaluate((element) => { element.scrollTop = element.scrollHeight })
+      const previewAfter = await previewPanel.boundingBox()
+      expect(Math.round(previewAfter?.y ?? -1)).toBe(Math.round(previewBefore?.y ?? -2))
+      expect(Math.round(previewAfter?.height ?? -1)).toBe(Math.round(previewBefore?.height ?? -2))
+      await expect(previewPanel).toBeInViewport()
+
+      const workspace = await page.locator('main').boundingBox()
+      expect(workspace?.width ?? 0).toBeGreaterThanOrEqual(1400)
+
+      const fileSummary = page.locator('summary').filter({ hasText: 'File' })
+      await fileSummary.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('button', { name: 'Save Project' })).toBeVisible()
+      await expect(page.getByLabel('Open Project')).toBeEnabled()
+      await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
+      expect((await fileSummary.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
 
     if (viewport.width === 360) {
@@ -192,11 +220,11 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
 test('keeps public information reachable and accessible on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await expect(page.getByText('Web technical preview')).toBeVisible()
-  await expect(page.getByText(/Public MVP certification remains incomplete/)).toBeVisible()
 
   const footer = page.getByRole('contentinfo', { name: 'Public information' })
   await footer.scrollIntoViewIfNeeded()
+  await expect(footer).toContainText('Web technical preview.')
+  await expect(footer).toContainText(/Public MVP certification remains incomplete/)
   const links = footer.getByRole('link')
   await expect(links).toHaveCount(4)
   const hitAreas = await links.evaluateAll((entries) => entries.map((entry) => {

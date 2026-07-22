@@ -1272,3 +1272,28 @@
 - Standards 轴：0 hard violations、0 judgement-call smells；最小 guard 复用现有 error surface 联合，没有新增抽象、重复逻辑或跨域改动。
 - Spec 轴：0 missing/partial、0 scope creep、0 incorrect implementation；晚到 preview failure、真实 preview failure、UTF-8 校验、项目原子性与 candidate 禁止范围均闭合。
 - 最终范围为 `src/App.tsx`、`src/App.test.tsx` 与必要的 todo/lesson 账本；提交后以单一 commit 和 clean worktree 作为完成证据。
+
+## Desktop workbench layout optimization
+
+- [x] Compare the current 1440×900 geometry with Icon Kitchen's independent-scroll workbench.
+- [x] Confirm the desktop scroll model, first-screen information hierarchy, and Doctor presentation with the user.
+- [x] Move Save/Open/Clear into File, keep compact Undo/Redo actions, and remove the workbench hero.
+- [x] Make the desktop Inspector independently scroll while Live Preview remains inside the first viewport.
+- [x] Keep Doctor summary and Download persistent; expand Error/Warning details in an internal scroll area.
+- [x] Widen the workbench with a bounded fluid grid and preserve the <900px single-column workflow.
+- [x] Add layout regressions and verify lint, typecheck, unit, build, accessibility, and fixed viewport behavior.
+
+### Verification plan
+
+1. Desktop scroll isolation → verify: at 1440×900 the document does not scroll, the Inspector does, and Preview geometry remains stable after scrolling to the last configuration section.
+2. First-screen hierarchy → verify: no marketing hero precedes Source; File exposes Save/Open/Clear and Undo/Redo remain keyboard-operable in the App bar.
+3. Doctor continuity → verify: summary and Download remain visible, warning/error details expand, and overflow stays inside Doctor without displacing Preview out of view.
+4. Responsive boundary → verify: 768×1024, 390×844, and 360×640 retain ordered single-column content, fixed mobile Download, reachable public information, and no horizontal overflow.
+
+### Review
+
+- At 1440×900 the document stays at `scrollY = 0`; the Inspector reaches `scrollTop = 1020` while Preview remains at the same `y = 72` and `height = 604` before and after scrolling.
+- The first viewport now starts with the compact App bar and workbench. File owns Save/Open/Clear, Undo/Redo remain visible, and the former marketing hero no longer displaces the controls or Preview.
+- Preview is the stable right-side primary surface. Doctor keeps status and Download visible, collapses successful details, and automatically exposes warning/error detail states in a bounded internal scroller.
+- Mobile returns to normal document flow below 900px, keeps the fixed Download rail, preserves workflow order, and retains reachable release information without horizontal overflow.
+- Verification passed: lint, typecheck, 44 files / 428 Vitest tests, production build/public-release verifier, 12/12 focused accessibility tests, 26/26 Chromium delivery tests, and 114/114 three-browser Playwright tests.

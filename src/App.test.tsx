@@ -118,6 +118,11 @@ function beforeUnloadPrevented(): boolean {
   return event.defaultPrevented
 }
 
+function openDoctorDetails(): void {
+  const disclosure = screen.queryByRole('button', { name: 'Show details' })
+  if (disclosure) fireEvent.click(disclosure)
+}
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -193,10 +198,11 @@ describe('App', () => {
   it('renders the workbench with export and project save disabled until a valid source exists', () => {
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
-    expect(screen.getByText('Web technical preview')).toBeVisible()
-    expect(screen.getByText(/Public MVP certification remains incomplete while Xcode, physical iOS Safari, human accessibility and user-task sessions, and target-hardware gates remain open/)).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
+    expect(screen.getByText('File')).toBeVisible()
     const publicInformation = screen.getByRole('contentinfo', { name: 'Public information' })
+    expect(publicInformation).toHaveTextContent('Web technical preview.')
+    expect(publicInformation).toHaveTextContent(/Public MVP certification remains incomplete while Xcode, physical iOS Safari, human accessibility and user-task sessions, and target-hardware gates remain open/)
     expect(within(publicInformation).getByText(/Source files, rendering, validation, and ZIP packaging stay in this browser/)).toBeVisible()
     expect(within(publicInformation).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy.html')
     expect(within(publicInformation).getByRole('link', { name: 'Third-party notices' })).toHaveAttribute('href', '/notices.html')
@@ -940,6 +946,7 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByLabelText('Current source')).toHaveTextContent(/Text.*ICON/))
     expect(screen.getByRole('button', { name: 'Update Text' })).toBeDisabled()
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
+    openDoctorDetails()
     expect(screen.getByText(/Source · Text “ICON”/)).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -1054,6 +1061,7 @@ describe('App', () => {
     await waitFor(() => expect(option).toBeChecked())
     expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`))
     expect(screen.getByLabelText('Current source')).toHaveTextContent('CC0-1.0')
+    openDoctorDetails()
     expect(screen.getByText(`Source · Sample ${sample.name} · CC0-1.0`)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
@@ -1093,6 +1101,7 @@ describe('App', () => {
     expect(screen.getByRole('tab', { name: 'Image' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*uploaded/)
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
+    openDoctorDetails()
     expect(screen.getByText('Source · Uploaded asset')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
@@ -1106,6 +1115,7 @@ describe('App', () => {
     await screen.findByText('replacement · 1 paths')
     expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*replacement/)
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
+    openDoctorDetails()
     expect(screen.getByText('Source · Uploaded asset')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -1506,6 +1516,7 @@ describe('App', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(4)
     expect(none).toBeChecked()
     expect(screen.getByText(/Effects apply to color outputs only/)).toBeVisible()
+    openDoctorDetails()
     expect(screen.getByText('Effect intent · None · Monochrome none')).toBeVisible()
 
     fireEvent.click(dropShadow)

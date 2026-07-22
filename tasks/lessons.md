@@ -1,5 +1,8 @@
 # Lessons
 
+- Moving release-boundary copy must preserve every exact marker enforced by `verify-public-release.mjs`; relocate `Web technical preview`, `limited release`, and certification blockers together instead of paraphrasing only the visible sentence.
+- A flex-column scroll container does not guarantee a viewport-locked workbench: prevent direct panels from shrinking and fix the desktop app root to the viewport, then verify both panel clipping and attempted `window.scrollTo()` in a real browser.
+- Vitest 4 does not accept Jest's `--runInBand`; use the repository's plain `npm test` command or Vitest-native pool options when serialization is actually required.
 - Grilling must stop once product identity, hard contracts, scope boundaries, and release gates are decided. Batch remaining implementation details under documented defaults instead of asking an unbounded series of low-level questions; state the expected remaining question count early and re-evaluate it frequently.
 - When the user supplies a concrete style reference after exploration, treat it as the selected direction. Stop unresolved preview branching and compile the project-level DESIGN.md from that reference plus the frozen product contract.
 - When a structural validator reports a Markdown table mismatch, inspect the exact row and count its cells before explaining the cause; do not infer that punctuation inside a cell caused the mismatch.
@@ -179,3 +182,5 @@
 - Xcode DVT can label verified external-capability metadata as `Failure Reason:` inside an otherwise recognized destination envelope. Exempt only the one exact, version-validated metadata line after the full envelope matches, then run the normal mixed product/error scan over every other line.
 - `apply_patch` defaults to the shared thread working directory, so isolated-session patches must use an absolute target path inside an explicitly writable workspace root; a shell-writable external temp worktree can still fall outside that boundary or send a relative patch to the wrong checkout.
 - Never overlap Vitest processes in the same worktree or verification run. Run test phases serially and confirm the prior process has exited before starting the next, so shared CPU and generated state cannot create false timeout or integrity failures.
+- E2E tests for controls inside native `details` must open the File or Doctor disclosure before querying descendants by accessible role; a closed disclosure correctly removes its descendants from the accessibility tree.
+- Append-only task ledgers can conflict when upstream and local work both add at EOF. Resolve from the originating issue and local task record, preserve both entries in chronological order, and verify merged product code separately instead of choosing one side wholesale.
