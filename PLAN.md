@@ -527,6 +527,14 @@ Android runner 已包含 API 37.0 Gradle/AAPT2、候选 ZIP 绑定的 canonical 
 
 任何平台规范变化必须在同一次变更中更新 fixture、适配器、Doctor、README、测试与真实工具链证据。
 
+### 14.5 发布工作树独占所有权
+
+每个发布工作树在一次候选写窗口内必须恰好有一个 active executor。窗口从首次持久化 browser release plan 或冻结 candidate 两者中先发生的动作开始，持续到 final evidence commit 完成，或 terminal failure cleanup 完成；只有终止动作已经完成、该 executor 拥有的全部命令均已停止且工作树确认 idle，所有权窗口才结束。等待 approval 的 task 仍是 active executor，其 pending 或 running command 仍是 live writer，不能被视为已经让出所有权。
+
+如果 Commander 要代做 approval-gated mutation，或改由 successor executor 继续同一工作树，必须先 interrupt 或 archive 原 task，并确认它 idle 且没有 pending/running command；完成该确认后，Commander 或 successor 才能执行任何写操作。旧 owner 的 stale approval 或 command 不得与 successor executor 共存。
+
+Read-only observer 可以检查文件、状态和日志，但不得运行会修改 candidate、browser release plan、manifest、runtime output、evidence、Git state 或 resource lifecycle 的命令。不同 Issue 必须继续使用不同 task 与 worktree，不得共享同一个候选发布工作树。
+
 ## 15. 纵向实施切片
 
 在第一个切片完成前不承诺 17–23 天或其他日历排期。范围与质量门槛固定；完成切片后根据实测吞吐重新估算。

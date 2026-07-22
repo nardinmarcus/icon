@@ -1627,3 +1627,38 @@
 - Standards 首轮唯一 hard finding 是历史 v2 测试使用了 v3 digest + v2 label 的 malformed hybrid；改为冻结 v2 公式与已知 planId，并新增对应 lesson 后，最终复审为 0 hard / 0 judgement-call findings。
 - Spec 最终复审为 0 missing/partial、0 scope creep、0 incorrect；Firefox stable semantic projection、raw audit、v3 format boundary、freshness、matrix fail-closed、下游 candidate/runner/recorder/MVP 绑定与禁止范围全部闭合。
 - 最终范围严格为 browser-plan 实现与 focused tests、PLAN 合同及必要 todo/lesson 账本；没有 candidate、durable evidence、runner/recorder production、deployment 或产品 UI 改动。
+
+## GitHub Issue #37：发布工作树独占 executor 所有权
+
+- [x] 在 `AGENTS.md` 定义从发布计划持久化/候选冻结到 final evidence commit 或 terminal cleanup 的唯一 active executor
+- [x] 在 `PLAN.md` 同步同一权威 ownership window、审批交接与 stale command 禁止规则
+- [x] 明确 read-only observer 的检查权限与 candidate/plan/manifest/runtime/evidence/Git/resource lifecycle 禁写边界
+- [x] 明确不同 Issue 必须留在不同 task/worktree
+- [x] 在 `tasks/lessons.md` 只追加一次本次 stale approval 覆盖候选的可复用防范规则
+- [x] 运行内部一致性搜索、相关 lint/typecheck/public verifier、完整 Vitest 与 `git diff --check`
+- [x] 以 `origin/main` 为固定点完成 Standards / Spec 独立双轴审查并形成一个 focused commit
+- [x] 保持禁止范围：不创建/旋转/提升 candidate，不运行 native/browser evidence，不部署，不修改 #20 evidence，不 push/close #20/#37
+
+### Issue #37 验证计划
+
+1. Ownership window → verify：AGENTS 与 PLAN 都把窗口起点定义为首次持久化 browser release plan 或 candidate freeze（以先发生者为准），终点只允许 final evidence commit 或 terminal failure cleanup 完成且命令停止。
+2. Approval handoff → verify：等待 approval 的 task 仍是 active owner；Commander 代做 mutation 或指定 successor 前必须 interrupt/archive 原 task，并确认 idle 且无 pending/running command。
+3. Observer / issue isolation → verify：read-only observer 只能检查，不能改变 candidate、plan、manifest、runtime output、evidence、Git state 或 resource lifecycle；不同 Issue 使用不同 task/worktree。
+4. Internal consistency → verify：关键术语搜索在 AGENTS、PLAN、lesson 与本任务记录中语义一致，相关自动检查和完整 Vitest 通过。
+5. Scope → verify：相对 `68534e63566aa0ec6e51a724c12ee33060f0d355` 的 diff 只含 `AGENTS.md`、`PLAN.md`、`tasks/todo.md`、`tasks/lessons.md`，且不包含任何 release artifact 或产品代码。
+
+### Issue #37 Progress Review
+
+- 从 fresh detached worktree 的 exact clean `68534e63566aa0ec6e51a724c12ee33060f0d355` 建立 `codex/issue-37-exclusive-executor`；未再次 fetch，也未使用 sibling worktree。
+- `AGENTS.md` 与 PLAN §14.5 现以同一窗口定义唯一 executor：首次 plan persistence/candidate freeze 中先发生者开始，final evidence commit 或 terminal cleanup 完成且全部 owner command 停止、worktree idle 后结束。
+- Approval-waiting task 仍是 active owner；Commander 代写或切换 successor 前必须 interrupt/archive 原 task，并确认 idle、无 pending/running command，旧 approval/command 不得与 successor 共存。
+- Read-only observer 仅可检查，不能修改 candidate、plan、manifest、runtime output、evidence、Git state 或 resource lifecycle；不同 Issue 必须使用不同 task/worktree。
+- `tasks/lessons.md` 对 stale approval 覆盖 successor candidate 的失败模式恰好新增一条规则；仓库级术语搜索未发现权威合同冲突。
+- 验证通过：`npm run lint`、`npm run typecheck`、`npm run build`（含 public-release verifier）、44 files / 428 Vitest 与 `git diff --check`。Standalone public verifier 首次仅因 fresh worktree 尚无 `dist/privacy.html` 失败，标准 build 生成产物后同一 verifier passed。
+- 当前 diff 仅含 `AGENTS.md`、`PLAN.md`、`tasks/todo.md`、`tasks/lessons.md`；未创建/旋转/提升 candidate，未运行 native/browser evidence，未部署，未修改 #20 evidence 或 Issue 状态。
+
+### Issue #37 Final Review
+
+- Standards 独立审查：0 hard violations、0 judgement-call smells；AGENTS/PLAN 的同义同步是要求的双权威合同更新，不构成 duplication 或 shotgun surgery。
+- Spec 独立审查：0 missing/partial requirements、0 scope creep、0 incorrect implementation；ownership window、approval handoff、stale command、observer 权限、issue/worktree 隔离、单条 lesson 与禁止范围全部闭合。
+- 最终保持一个相对 `origin/main` 的 focused docs/process commit；Commander 负责 merge/push/close，本 task 未 push 或关闭 #20/#37。
