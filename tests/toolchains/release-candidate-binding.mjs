@@ -13,6 +13,13 @@ export function parseReleaseCandidateId(value, { required = false } = {}) {
   return value
 }
 
+export async function resolveReleaseCandidateId(repositoryRoot, value, { required = false } = {}) {
+  const candidateId = parseReleaseCandidateId(value)
+  if (candidateId !== null || !required) return candidateId
+  const candidate = await verifyReleaseCandidate(repositoryRoot)
+  return candidate.candidateId
+}
+
 export async function verifyReleaseCandidateBinding(repositoryRoot, candidateId, phase) {
   if (candidateId === null) return null
   const candidate = await verifyReleaseCandidate(repositoryRoot)

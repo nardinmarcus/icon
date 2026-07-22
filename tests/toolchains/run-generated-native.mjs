@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import process from 'node:process'
 import {
-  parseReleaseCandidateId,
+  resolveReleaseCandidateId,
   verifyReleaseCandidateBinding,
 } from './release-candidate-binding.mjs'
 
@@ -33,7 +33,7 @@ if (!['default', 'background-image', 'foreground-effect', 'ios-dark', 'ios-tinte
 }
 
 const root = process.cwd()
-const candidateId = parseReleaseCandidateId(requestedCandidateId, { required: requireCandidate })
+const candidateId = await resolveReleaseCandidateId(root, requestedCandidateId, { required: requireCandidate })
 const childEnvironment = {
   ...process.env,
   ...(candidateId ? { ICON_RELEASE_CANDIDATE_ID: candidateId } : {}),

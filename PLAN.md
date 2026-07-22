@@ -519,7 +519,7 @@ tasks/
 
 Android runner 已包含 API 37.0 Gradle/AAPT2、候选 ZIP 绑定的 canonical RGBA sidecar、`Drawable.draw(Canvas)` 参考栅格、APK 安装与 `MAIN/LAUNCHER` Activity 证据链。只有全部阶段通过才可记为 `passed`；缺 JDK、SDK、AVD、sidecar 或真实运行结果必须记为 `unavailable`，Activity 内资源呈现也不得冒充 OEM Launcher 网格效果。
 
-候选发布必须通过 `release:native:android` / `release:native:ios` 显式传入 release-candidate ID。运行器在生成产品 ZIP 前、原生消费前和运行结束后重新校验仓库候选，并在每一种最终状态的 `run.json` 中记录 candidate ID 与输入 ZIP SHA-256；源码漂移必须覆盖原本的 pass/unavailable 结果并以完整性失败退出。普通 `toolchain:*` 命令只供开发回归，不能单独成为候选发布证据。
+候选发布必须通过 `release:native:android` / `release:native:ios` 绑定 release-candidate ID。标准入口在调用者没有显式提供 CLI/env ID 时验证并绑定仓库当前 verified candidate；显式输入仍必须与当前 verified candidate 精确匹配。运行器在生成产品 ZIP 前、原生消费前和运行结束后重新校验仓库候选，并在每一种最终状态的 `run.json` 中记录 candidate ID 与输入 ZIP SHA-256；源码漂移必须覆盖原本的 pass/unavailable 结果并以完整性失败退出。普通 `toolchain:*` 命令只供开发回归，不能单独成为候选发布证据。
 
 原生运行结束后必须通过 `release:evidence:native` 将 `.tmp` 事实提升为候选绑定、哈希持久记录。记录器交叉校验 run、materialization、结构预检、环境、命令、闭合集合、fixture/contract 与 ZIP 身份，并在候选和 manifest 均未变化时原子提交。`unavailable` 只能形成部分证据；单平台必须由对应权威 `passed` 关闭，三平台组合另需 Android、iOS 与当前 Web 证据齐全，shared rendering 另需 Android framework reference raster 与当前 bitmap/cross-browser 证据齐全。
 

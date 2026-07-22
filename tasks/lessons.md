@@ -203,3 +203,4 @@
 - Current/previous browser support uses one consistent rank semantic across families. For Safari, parse the primary Apple stable-release table and select the highest exact versions from the two highest distinct majors; an older patch in the current major cannot fill the previous-major row.
 - A Commander checkpoint or user-facing status request is not a completion signal. Report the requested state concisely, then continue the assigned acceptance through verification and handoff unless the Commander explicitly pauses, replaces, or cancels the task.
 - Independent ADB probes that share the fixed server port 5037 must run serially; concurrent daemon startup can create a false environment failure before either probe reaches the Android device.
+- When an issue changes release-entry semantics, update the authoritative PLAN contract together with code, tests, and platform documentation; passing acceptance tests cannot override a contradictory source of truth.

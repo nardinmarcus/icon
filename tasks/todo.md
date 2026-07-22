@@ -1557,3 +1557,39 @@
 - Standards：0 hard violations、0 judgement-call smells；完整 raw fixtures 被确认是必要 audit artifact，不构成可消除的 duplicated-code smell。
 - Spec：0 missing、0 partial、0 incorrect、0 scope creep；raw/semantic 双身份、完整 catalog 轮转、matrix advancement、candidate/runner/recorder/MVP fail-closed 与禁止范围全部闭合。
 - 最终只保留一个相对 `af1ee3304588bc27d8cb953f92729db098f444e3` 的 focused commit；worktree clean，不 push、merge 或关闭 #29/#20。
+
+## GitHub Issue #35：原生发布入口自动绑定当前 verified candidate
+
+- [x] 用真实 CLI seam 的 focused RED 证明 `--require-candidate` 在无显式 ID 时尚未自动绑定当前 verified candidate
+- [x] 让 candidate-required 入口在任何 export/build/device/evidence mutation 前验证并绑定仓库当前候选
+- [x] 保持显式 `--candidate-id`、`ICON_RELEASE_CANDIDATE_ID`、精确 mismatch 拒绝与开发入口可选语义不变
+- [x] 覆盖 missing、invalid、stale、unverifiable candidate 的 fail-closed 与无副作用边界
+- [x] 更新 Android/iOS generated-native README 的标准发布入口说明
+- [x] 串行运行 focused tests、lint、typecheck、完整 Vitest、release suite 与 production build
+- [x] 以 `origin/main` 为固定点完成 Standards / Spec 独立双轴 code review 并关闭 blocker
+- [x] 只提交 #35 必需变更；不创建/旋转/冻结 candidate，不运行 native release，不写 evidence，不部署，不修改/关闭 #20/#35
+
+### Issue #35 验证计划
+
+1. CLI automatic binding → verify：临时 Git 仓库中的有效 candidate 被 `--require-candidate` 自动解析，export stub 与 native stub 收到同一精确 `candidateId`。
+2. Explicit compatibility → verify：CLI/env 显式 ID 仍通过既有格式与 current-candidate 验证，错误 ID 精确 mismatch fail closed。
+3. Failure boundary → verify：missing、invalid、stale、unverifiable repository candidate 均在 generator/native stub 被调用前非零退出，且不产生 export/build/device/evidence marker。
+4. Development boundary → verify：无 `--require-candidate` 且无显式 ID 时继续返回 candidate-optional，不读取仓库 candidate。
+5. Documentation → verify：Android/iOS README 都把无参数标准 release 命令说明为自动验证/绑定，并把显式 CLI/env 说明为可选 override。
+6. 禁止范围 → verify：diff 与命令历史不含 candidate create/rotate、native release、evidence recorder、deployment、Issue close 或 #20 mutation。
+
+### Issue #35 Progress Review
+
+- Root cause RED：真实 `--require-candidate` CLI 在 generator stub 之前以 `A release candidate ID is required.` 退出；缺少的不是 repository candidate，而是 wrapper 没有解析它。
+- `resolveReleaseCandidateId()` 只在 candidate-required 且 CLI/env 均未提供 ID 时调用完整 repository verifier；显式 ID 继续由原 preflight 做 exact-match 验证，开发入口无 ID 时保持 `null` 且不读取 candidate。
+- 真实 CLI fixture 在 candidate 冻结前纳入 generator/native stubs，执行只在 Git-ignored `.tmp` 写 marker。自动、CLI、env、两种 mismatch、missing、invalid、stale、unverifiable 与无 candidate 开发入口共 7 个 focused tests 全部通过。
+- 四类 repository candidate 失败与两种显式 mismatch 都在 ZIP、generator marker 和 native `run.json` marker 前退出，证明 export/build/device/evidence mutation boundary 未越过。
+- Android/iOS README 现以无参数 `npm run release:native:*` 为标准入口，并保留 CLI/env 显式绑定和 exact-match 失败语义。
+- 最终串行门禁通过：lint、typecheck、44 files / 428 Vitest、release suite 159 top-level / 406 total、production build/public verifier 与 `git diff --check`。
+- 本轮未创建、旋转或冻结 candidate，未执行 native release、evidence recorder 或 deployment，未修改/关闭 #20/#35；`tasks/lessons.md` 已在 `origin/main` 含要求的 `gh --body-file` shell-safe Markdown 规则，无需重复追加。
+
+### Issue #35 Final Review
+
+- Standards 首轮发现 PLAN §14.4 仍要求显式 ID，与 #35 自动绑定语义冲突；同步权威合同并重跑受影响门禁后，最终复审为 0 hard violations、0 judgement-call smells。
+- Spec 最终复审为 0 missing/partial、0 scope creep、0 incorrect；自动/显式/失败/无副作用、开发可选、Android/iOS 文档与禁止范围全部闭合。
+- 最终 diff 只包含候选绑定 wrapper/helper、真实 CLI tests、PLAN/Android/iOS 文档以及必要 todo/lesson 账本；不含 candidate、release evidence、native output、deployment 或 Issue #20 变更。
