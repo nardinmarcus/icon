@@ -10,7 +10,10 @@ import {
 } from '../release-candidate-binding.mjs'
 import { resetToolchainOutput } from '../safe-output-root.mjs'
 import { inspectAppIconRenditions } from './verify-assetutil-appicon.mjs'
-import { classifyExternalXcodeRunnerOutcome } from './xcode-external-capability.mjs'
+import {
+  classifyExternalXcodeRunnerOutcome,
+  xcodeShowBuildSettingsCommandArgs,
+} from './xcode-external-capability.mjs'
 
 const root = process.cwd()
 const evidenceRoot = path.join(root, '.tmp/toolchains/ios')
@@ -278,24 +281,8 @@ if (JSON.stringify(actual) !== JSON.stringify(expected)) {
   )
 }
 
-const showSettings = execute(
-  'xcodebuild',
-  [
-    '-project',
-    project,
-    '-scheme',
-    scheme,
-    '-configuration',
-    'Release',
-    '-sdk',
-    'iphoneos',
-    '-destination',
-    'generic/platform=iOS',
-    '-showBuildSettings',
-    '-json',
-  ],
-  { env: xcodeEnv },
-)
+const showBuildSettingsArgs = xcodeShowBuildSettingsCommandArgs(project)
+const showSettings = execute('xcodebuild', showBuildSettingsArgs, { env: xcodeEnv })
 await writeFile(path.join(evidenceRoot, 'show-build-settings.json'), showSettings.stdout || '{}\n')
 if (showSettings.status !== 0) {
   const message = `${showSettings.stdout ?? ''}${showSettings.stderr ?? ''}`.trim()
@@ -310,12 +297,20 @@ if (showSettings.status !== 0) {
     xcodeVersion: actual.xcodeVersion,
     xcodeBuild: actual.xcodeBuild,
     sdkVersion: actual.iphoneosSdk,
+    simulatorSdkVersion: actual.iphonesimulatorSdk,
     expectedXcodeVersion: expected.xcodeVersion,
     expectedXcodeBuild: expected.xcodeBuild,
     expectedSdkVersion: expected.iphoneosSdk,
+    expectedSimulatorSdkVersion: expected.iphonesimulatorSdk,
     exitCode: showSettings.status ?? 1,
     message,
     productFailure: false,
+    commandResult: {
+      command: 'xcodebuild',
+      args: showBuildSettingsArgs,
+      exitCode: showSettings.status,
+    },
+    projectPath: project,
     fixtureHash: spec.fixtureHash,
     artifactContractHash: contract.fixtureHash,
   })

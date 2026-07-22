@@ -7,10 +7,12 @@ const phaseDestinations = Object.freeze({
   'simulator-build': 'generic/platform=iOS Simulator',
 })
 const dvtActoolEnvelope = Object.freeze({
+  phase: 'device-build',
   exitCode: 65,
   materializedFileCount: 5,
 })
 const dvtDestinationEnvelope = Object.freeze({
+  phase: 'device-build',
   exitCode: 70,
   materializedFileCount: 5,
 })
@@ -19,6 +21,16 @@ const noDvtDestinationEnvelope = Object.freeze({
   xcodeVersion: '26.6',
   xcodeBuild: '17F113',
   sdkVersion: '26.5',
+})
+const showBuildSettingsNoDvtEnvelope = Object.freeze({
+  phase: 'show-build-settings',
+  exitCode: 64,
+  materializedFileCount: 5,
+  xcodeVersion: '26.6',
+  xcodeBuild: '17F113',
+  sdkVersion: '26.5',
+  simulatorSdkVersion: '26.5',
+  requiresExactCommand: true,
 })
 
 function compareVersions(left, right) {
@@ -256,6 +268,64 @@ function matchesDvtDestinationClosure(lines, sdkVersion) {
   )
 }
 
+function matchesShowBuildSettingsNoDvtEnvelope(message, sdkVersion) {
+  const lines = message.split('\n')
+  const resultBundlePattern = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} xcodebuild\[\d+:\d+\] Writing error result bundle to \/var\/folders\/[a-z0-9]{2}\/[a-zA-Z0-9_-]+\/T\/ResultBundle_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{4}\.xcresult$/
+  return (
+    lines.length === 6
+    && resultBundlePattern.test(lines[0])
+    && lines[1] === 'xcodebuild: error: Could not configure request to show build settings: Unable to find a destination matching the provided destination specifier:'
+    && lines[2] === '\t\t{ generic:1, platform:iOS }'
+    && lines[3] === ''
+    && lines[4] === '\tIneligible destinations for the "IconToolchain" scheme:'
+    && lines[5] === `\t\t{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device, error:iOS ${sdkVersion} is not installed. Please download and install the platform from Xcode > Settings > Components. }`
+  )
+}
+
+function isStructuredShowBuildSettingsDestinationEnvelopeFamily(message) {
+  const lines = message.split('\n')
+  return (
+    lines.some((line) => line.includes('Could not configure request to show build settings:'))
+    || (
+      lines.some((line) => /Writing error result bundle to .*ResultBundle_.*\.xcresult$/.test(line))
+      && lines.some((line) => line.includes('Unable to find a destination matching the provided destination specifier:'))
+      && lines.some((line) => line.includes('Ineligible destinations for the "IconToolchain" scheme:'))
+    )
+  )
+}
+
+export function xcodeShowBuildSettingsCommandArgs(projectPath) {
+  return Object.freeze([
+    '-project', projectPath,
+    '-scheme', 'IconToolchain',
+    '-configuration', 'Release',
+    '-sdk', 'iphoneos',
+    '-destination', 'generic/platform=iOS',
+    '-showBuildSettings',
+    '-json',
+  ])
+}
+
+function matchesShowBuildSettingsCommand(commandResult, projectPath, exitCode) {
+  if (
+    typeof projectPath !== 'string'
+    || !path.posix.isAbsolute(projectPath)
+    || projectPath.includes('\\')
+    || path.posix.normalize(projectPath) !== projectPath
+    || !projectPath.endsWith('/project/IconToolchain.xcodeproj')
+  ) {
+    return false
+  }
+  const expectedArgs = xcodeShowBuildSettingsCommandArgs(projectPath)
+  return (
+    commandResult?.command === 'xcodebuild'
+    && commandResult.exitCode === exitCode
+    && Array.isArray(commandResult.args)
+    && commandResult.args.length === expectedArgs.length
+    && commandResult.args.every((argument, index) => argument === expectedArgs[index])
+  )
+}
+
 function isStructuredDeviceDestinationEnvelopeFamily(message, sdkVersion) {
   const lines = message.split('\n')
   return (
@@ -314,6 +384,21 @@ function classifyNoDvtDestinationEnvelope(message, sdkVersion) {
   }
 }
 
+function classifyShowBuildSettingsNoDvtEnvelope(message, sdkVersion) {
+  if (
+    sdkVersion !== showBuildSettingsNoDvtEnvelope.sdkVersion
+    || !matchesShowBuildSettingsNoDvtEnvelope(message, sdkVersion)
+    || containsProductFailure(message)
+  ) {
+    return null
+  }
+  return {
+    classification: 'required-destination-unavailable',
+    coreSimulator: null,
+    strictBaseline: showBuildSettingsNoDvtEnvelope,
+  }
+}
+
 function classificationFor(message, sdkVersion) {
   const dvtActool = classifyDvtActoolEnvelope(message)
   if (dvtActool) return dvtActool
@@ -321,8 +406,11 @@ function classificationFor(message, sdkVersion) {
   if (dvtDestination) return dvtDestination
   const noDvtDestination = classifyNoDvtDestinationEnvelope(message, sdkVersion)
   if (noDvtDestination) return noDvtDestination
+  const showBuildSettingsNoDvt = classifyShowBuildSettingsNoDvtEnvelope(message, sdkVersion)
+  if (showBuildSettingsNoDvt) return showBuildSettingsNoDvt
   if (
     isStructuredDeviceDestinationEnvelopeFamily(message, sdkVersion)
+    || isStructuredShowBuildSettingsDestinationEnvelopeFamily(message)
     || message.includes('DVTCoreSimulatorAdditionsErrorDomain')
     || message.includes('DVTErrorPresenter: Unable to load simulator devices.')
   ) {
@@ -396,12 +484,16 @@ export function classifyExternalXcodeIncapability({
   xcodeVersion,
   xcodeBuild,
   sdkVersion,
+  simulatorSdkVersion,
   expectedXcodeVersion,
   expectedXcodeBuild,
   expectedSdkVersion,
+  expectedSimulatorSdkVersion,
   exitCode,
   message,
   productFailure,
+  commandResult,
+  projectPath,
 }) {
   if (
     !candidatePattern.test(candidateId ?? '')
@@ -429,8 +521,8 @@ export function classifyExternalXcodeIncapability({
   if (
     matched.strictBaseline
     && (
-      phase !== 'device-build'
-      || destination !== phaseDestinations['device-build']
+      phase !== matched.strictBaseline.phase
+      || destination !== phaseDestinations[matched.strictBaseline.phase]
       || xcodeVersion !== expectedXcodeVersion
       || xcodeBuild !== expectedXcodeBuild
       || sdkVersion !== expectedSdkVersion
@@ -439,6 +531,17 @@ export function classifyExternalXcodeIncapability({
       || (matched.strictBaseline.sdkVersion && sdkVersion !== matched.strictBaseline.sdkVersion)
       || exitCode !== matched.strictBaseline.exitCode
       || materializedFileCount !== matched.strictBaseline.materializedFileCount
+      || (
+        matched.strictBaseline.simulatorSdkVersion
+        && (
+          simulatorSdkVersion !== matched.strictBaseline.simulatorSdkVersion
+          || simulatorSdkVersion !== expectedSimulatorSdkVersion
+        )
+      )
+      || (
+        matched.strictBaseline.requiresExactCommand
+        && !matchesShowBuildSettingsCommand(commandResult, projectPath, exitCode)
+      )
     )
   ) {
     return null

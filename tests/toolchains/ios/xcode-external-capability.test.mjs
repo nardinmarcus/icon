@@ -5,8 +5,34 @@ import { xcodeDvtDestinationExternalCapabilityMessage } from './xcode-dvt-destin
 import { xcodeDvtExternalCapabilityMessage } from './xcode-dvt-external-capability.fixture.mjs'
 import { classifyExternalXcodeIncapability } from './xcode-external-capability.mjs'
 import { xcodeNoDvtDestinationExternalCapabilityMessage } from './xcode-no-dvt-destination-external-capability.fixture.mjs'
+import { xcodeShowBuildSettingsNoDvtExternalCapabilityMessage } from './xcode-show-build-settings-no-dvt-external-capability.fixture.mjs'
 
 const candidateId = `sha256-${'a'.repeat(64)}`
+const showBuildSettingsProjectPath = '/private/tmp/icon-toolchain/project/IconToolchain.xcodeproj'
+
+function showBuildSettingsOverrides() {
+  return {
+    materializedFileCount: 5,
+    phase: 'show-build-settings',
+    exitCode: 64,
+    simulatorSdkVersion: '26.5',
+    expectedSimulatorSdkVersion: '26.5',
+    commandResult: {
+      command: 'xcodebuild',
+      args: [
+        '-project', showBuildSettingsProjectPath,
+        '-scheme', 'IconToolchain',
+        '-configuration', 'Release',
+        '-sdk', 'iphoneos',
+        '-destination', 'generic/platform=iOS',
+        '-showBuildSettings',
+        '-json',
+      ],
+      exitCode: 64,
+    },
+    projectPath: showBuildSettingsProjectPath,
+  }
+}
 
 function classify(message, overrides = {}) {
   return classifyExternalXcodeIncapability({
@@ -94,6 +120,11 @@ test('preserves generic external-capability classification when an invocation pr
   ].join('\n')
 
   assert.equal(classify(message)?.classification, 'xcode-first-launch-incomplete')
+
+  assert.equal(classify([
+    '2026-01-01 00:00:00.000 xcodebuild[100:200] Writing error result bundle to /var/folders/aa/sanitized0000000000000000000000/T/ResultBundle_2026-01-01_00-00-0000.xcresult',
+    'xcodebuild: error: Xcode first launch is incomplete; run sudo xcodebuild -runFirstLaunch.',
+  ].join('\n'))?.classification, 'xcode-first-launch-incomplete')
 })
 
 test('classifies the sanitized Xcode DVT failure envelope without changing its raw message', () => {
@@ -178,6 +209,115 @@ test('classifies the exact Xcode 26.6 no-DVT missing-platform destination envelo
     destination: 'generic/platform=iOS',
     exitCode: 70,
     message: xcodeNoDvtDestinationExternalCapabilityMessage,
+  })
+})
+
+test('classifies the exact Xcode 26.6 show-build-settings no-DVT missing-platform envelope', () => {
+  assert.deepEqual(classify(xcodeShowBuildSettingsNoDvtExternalCapabilityMessage, {
+    ...showBuildSettingsOverrides(),
+  }), {
+    classification: 'required-destination-unavailable',
+    phase: 'show-build-settings',
+    tool: 'xcodebuild',
+    versions: {
+      xcode: '26.6',
+      xcodeBuild: '17F113',
+      sdk: '26.5',
+      coreSimulatorInstalled: null,
+      coreSimulatorRequired: null,
+    },
+    destination: 'generic/platform=iOS',
+    exitCode: 64,
+    message: xcodeShowBuildSettingsNoDvtExternalCapabilityMessage,
+  })
+})
+
+test('rejects malformed, altered, extended, or mixed show-build-settings no-DVT envelopes', async (context) => {
+  const lines = xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.split('\n')
+  const messages = [
+    ['missing result bundle line', lines.slice(1).join('\n')],
+    ['missing destination closure line', lines.slice(0, -1).join('\n')],
+    ['reordered closure', [lines[0], lines[1], lines[4], lines[3], lines[2], lines[5]].join('\n')],
+    ['extra line', `${xcodeShowBuildSettingsNoDvtExternalCapabilityMessage}\nnote: unrelated output`],
+    ['wrong diagnostic timestamp', xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.replace('2026-01-01 00:00:00.000', 'not-a-timestamp')],
+    ['wrong result bundle root', xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.replace('/var/folders/aa/', '/private/tmp/')],
+    ['traversal-shaped result bundle', xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.replace('/T/ResultBundle_', '/T/../ResultBundle_')],
+    ['wrong result bundle filename', xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.replace('ResultBundle_2026-01-01_00-00-0000.xcresult', 'Other.xcresult')],
+    ['generic fallback shape', xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.replace('Could not configure request to show build settings: ', '')],
+    ['wrong destination specifier', xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.replace('{ generic:1, platform:iOS }', '{ generic:1, platform:iOS Simulator }')],
+    ['wrong scheme closure', xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.replace('"IconToolchain"', '"OtherToolchain"')],
+    ['wrong destination SDK', xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.replace('iOS 26.5 is not installed', 'iOS 26.4 is not installed')],
+    ['Swift compile failure', `${xcodeShowBuildSettingsNoDvtExternalCapabilityMessage}\nSwiftCompile failed for destination generic/platform=iOS.`],
+    ['Clang compile failure', `${xcodeShowBuildSettingsNoDvtExternalCapabilityMessage}\nCompileC /private/tmp/IconToolchain.o /private/tmp/IconToolchain.m normal arm64\nclang: error: compilation failed`],
+    ['link failure', `${xcodeShowBuildSettingsNoDvtExternalCapabilityMessage}\nLd /private/tmp/IconToolchain.app/IconToolchain normal\nclang: error: linker command failed with exit code 1`],
+    ['asset catalog failure', `${xcodeShowBuildSettingsNoDvtExternalCapabilityMessage}\nCompileAssetCatalog failed for destination generic/platform=iOS.`],
+    ['actool failure', `${xcodeShowBuildSettingsNoDvtExternalCapabilityMessage}\ncom.apple.actool.errors: AppIcon compilation failed.`],
+    ['code signing failure', `${xcodeShowBuildSettingsNoDvtExternalCapabilityMessage}\nCodeSign /private/tmp/IconToolchain.app failed.`],
+    ['unknown failure', `${xcodeShowBuildSettingsNoDvtExternalCapabilityMessage}\nerror: Unknown build failure.`],
+  ]
+  for (const [name, message] of messages) {
+    await context.test(name, () => {
+      assert.equal(classify(message, showBuildSettingsOverrides()), null)
+    })
+  }
+
+  const contexts = [
+    ['malformed candidate', { candidateId: 'sha256-not-a-candidate' }],
+    ['missing materialization', { materializationPassed: false }],
+    ['incomplete materialized closure', { materializedFileCount: 4 }],
+    ['missing structural preflight', { structuralPreflightPassed: false }],
+    ['wrong Xcode', { xcodeVersion: '26.5' }],
+    ['wrong Xcode build', { xcodeBuild: '17F112' }],
+    ['wrong iphoneos SDK', { sdkVersion: '26.4' }],
+    ['wrong simulator SDK', { simulatorSdkVersion: '26.4' }],
+    ['wrong expected Xcode', { expectedXcodeVersion: '26.5' }],
+    ['wrong expected Xcode build', { expectedXcodeBuild: '17F112' }],
+    ['wrong expected iphoneos SDK', { expectedSdkVersion: '26.4' }],
+    ['wrong expected simulator SDK', { expectedSimulatorSdkVersion: '26.4' }],
+    ['wrong phase', { phase: 'device-build' }],
+    ['wrong destination', { destination: 'generic/platform=iOS Simulator' }],
+    ['wrong exit', { exitCode: 70 }],
+    ['product failure guard', { productFailure: true }],
+    ['missing command result', { commandResult: undefined }],
+    ['wrong command', { commandResult: { ...showBuildSettingsOverrides().commandResult, command: 'xcrun' } }],
+    ['wrong command exit', { commandResult: { ...showBuildSettingsOverrides().commandResult, exitCode: 70 } }],
+    ['wrong command project', { commandResult: { ...showBuildSettingsOverrides().commandResult, args: showBuildSettingsOverrides().commandResult.args.with(1, '/private/tmp/other/project/IconToolchain.xcodeproj') } }],
+    ['wrong command scheme', { commandResult: { ...showBuildSettingsOverrides().commandResult, args: showBuildSettingsOverrides().commandResult.args.with(3, 'OtherToolchain') } }],
+    ['wrong command configuration', { commandResult: { ...showBuildSettingsOverrides().commandResult, args: showBuildSettingsOverrides().commandResult.args.with(5, 'Debug') } }],
+    ['wrong command SDK', { commandResult: { ...showBuildSettingsOverrides().commandResult, args: showBuildSettingsOverrides().commandResult.args.with(7, 'iphonesimulator') } }],
+    ['wrong command destination', { commandResult: { ...showBuildSettingsOverrides().commandResult, args: showBuildSettingsOverrides().commandResult.args.with(9, 'generic/platform=iOS Simulator') } }],
+    ['wrong command operation', { commandResult: { ...showBuildSettingsOverrides().commandResult, args: showBuildSettingsOverrides().commandResult.args.with(10, 'build') } }],
+    ['missing json argument', { commandResult: { ...showBuildSettingsOverrides().commandResult, args: showBuildSettingsOverrides().commandResult.args.slice(0, -1) } }],
+    ['extra command argument', { commandResult: { ...showBuildSettingsOverrides().commandResult, args: [...showBuildSettingsOverrides().commandResult.args, 'EXTRA=1'] } }],
+    ['wrong project identity', { projectPath: '/private/tmp/other/project/IconToolchain.xcodeproj' }],
+    ['traversal-shaped project identity', { projectPath: '/private/tmp/icon-toolchain/project/../project/IconToolchain.xcodeproj' }],
+  ]
+  for (const [name, override] of contexts) {
+    await context.test(name, () => {
+      assert.equal(classify(xcodeShowBuildSettingsNoDvtExternalCapabilityMessage, {
+        ...showBuildSettingsOverrides(),
+        ...override,
+      }), null)
+    })
+  }
+
+  await context.test('matching but unsupported Xcode baseline', () => {
+    assert.equal(classify(xcodeShowBuildSettingsNoDvtExternalCapabilityMessage, {
+      ...showBuildSettingsOverrides(),
+      xcodeVersion: '26.5',
+      xcodeBuild: '17F112',
+      expectedXcodeVersion: '26.5',
+      expectedXcodeBuild: '17F112',
+    }), null)
+  })
+  await context.test('matching but unsupported SDK baseline', () => {
+    assert.equal(classify(xcodeShowBuildSettingsNoDvtExternalCapabilityMessage.replaceAll('26.5', '26.4'), {
+      ...showBuildSettingsOverrides(),
+      sdkVersion: '26.4',
+      simulatorSdkVersion: '26.4',
+      expectedSdkVersion: '26.4',
+      expectedSimulatorSdkVersion: '26.4',
+    }), null)
   })
 })
 

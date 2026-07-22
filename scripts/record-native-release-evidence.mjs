@@ -12,7 +12,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { loadFixtureCatalog } from '../tests/toolchains/fixture-catalog.mjs'
-import { classifyExternalXcodeIncapability } from '../tests/toolchains/ios/xcode-external-capability.mjs'
+import {
+  classifyExternalXcodeIncapability,
+  xcodeShowBuildSettingsCommandArgs,
+} from '../tests/toolchains/ios/xcode-external-capability.mjs'
 import { verifyReleaseCandidate } from './release-candidate.mjs'
 import {
   MVP_EVIDENCE_RELATIVE_PATH,
@@ -303,6 +306,24 @@ function validateIosUnavailableOutcome(
     ['coreSimulatorInstalled', 'coreSimulatorRequired', 'sdk', 'xcode', 'xcodeBuild'],
     'iOS external Xcode capability versions',
   )
+  const probes = assertObject(environment.probes, 'iOS Xcode probes')
+  const xcodebuildProbe = assertObject(probes.xcodebuild, 'iOS xcodebuild probe')
+  const sdkProbeName = externalCapability.phase === 'simulator-build' ? 'iphonesimulatorSdk' : 'iphoneosSdk'
+  const sdkProbe = assertObject(probes[sdkProbeName], `iOS ${sdkProbeName} probe`)
+  const isShowBuildSettingsNoDvtEnvelope = externalCapability.message.includes(
+    'Could not configure request to show build settings:',
+  )
+  const simulatorSdkProbe = isShowBuildSettingsNoDvtEnvelope
+    ? assertObject(probes.iphonesimulatorSdk, 'iOS iphonesimulatorSdk probe')
+    : null
+  const expectedSdk = toolchainBaseline.sdkVersion.replace(/^iOS /, '')
+  const projectPath = path.join(repositoryRoot, '.tmp/toolchains/ios/project/IconToolchain.xcodeproj')
+  const expectedShowBuildSettingsArgs = xcodeShowBuildSettingsCommandArgs(projectPath)
+  const exactShowBuildSettingsCommands = commands.filter((entry) => (
+    entry?.command === 'xcodebuild'
+    && entry.exitCode === externalCapability.exitCode
+    && isDeepStrictEqual(entry.args, expectedShowBuildSettingsArgs)
+  ))
   const verified = classifyExternalXcodeIncapability({
     candidateId: run.candidateId,
     materializationPassed: true,
@@ -313,23 +334,24 @@ function validateIosUnavailableOutcome(
     xcodeVersion: externalCapability.versions.xcode,
     xcodeBuild: externalCapability.versions.xcodeBuild,
     sdkVersion: externalCapability.versions.sdk,
+    simulatorSdkVersion: simulatorSdkProbe?.stdout?.trim(),
     expectedXcodeVersion: toolchainBaseline.xcodeVersion,
     expectedXcodeBuild: toolchainBaseline.xcodeBuild,
     expectedSdkVersion: toolchainBaseline.sdkVersion.replace(/^iOS /, ''),
+    expectedSimulatorSdkVersion: expectedSdk,
     exitCode: externalCapability.exitCode,
     message: externalCapability.message,
     productFailure: false,
+    commandResult: exactShowBuildSettingsCommands.length === 1
+      ? exactShowBuildSettingsCommands[0]
+      : undefined,
+    projectPath,
   })
-  const probes = assertObject(environment.probes, 'iOS Xcode probes')
-  const xcodebuildProbe = assertObject(probes.xcodebuild, 'iOS xcodebuild probe')
-  const sdkProbeName = externalCapability.phase === 'simulator-build' ? 'iphonesimulatorSdk' : 'iphoneosSdk'
-  const sdkProbe = assertObject(probes[sdkProbeName], `iOS ${sdkProbeName} probe`)
   const versionMatch = /^Xcode (.+)\nBuild version (.+)$/m.exec(xcodebuildProbe.stdout?.trim())
-  const expectedSdk = toolchainBaseline.sdkVersion.replace(/^iOS /, '')
   const expectedCommandSdk = externalCapability.phase === 'simulator-build' ? 'iphonesimulator' : 'iphoneos'
   const expectedOperation = externalCapability.phase === 'show-build-settings' ? '-showBuildSettings' : 'build'
   const expectedDeviceBuildArgs = [
-    '-project', path.join(repositoryRoot, '.tmp/toolchains/ios/project/IconToolchain.xcodeproj'),
+    '-project', projectPath,
     '-scheme', 'IconToolchain',
     '-configuration', 'Release',
     '-sdk', 'iphoneos',
@@ -348,18 +370,20 @@ function validateIosUnavailableOutcome(
       `    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild ${expectedDeviceBuildArgs.join(' ')}`
     )
   )
-  const matchingCommands = commands.filter((entry) => (
-    entry?.command === 'xcodebuild'
-    && Array.isArray(entry.args)
-    && hasCommandArgument(entry.args, '-sdk', expectedCommandSdk)
-    && hasCommandArgument(entry.args, '-destination', externalCapability.destination)
-    && entry.args.includes(expectedOperation)
-    && entry.exitCode === externalCapability.exitCode
-    && (
-      externalCapability.phase !== 'device-build'
-      || isDeepStrictEqual(entry.args, expectedDeviceBuildArgs)
-    )
-  ))
+  const matchingCommands = isShowBuildSettingsNoDvtEnvelope
+    ? exactShowBuildSettingsCommands
+    : commands.filter((entry) => (
+      entry?.command === 'xcodebuild'
+      && Array.isArray(entry.args)
+      && hasCommandArgument(entry.args, '-sdk', expectedCommandSdk)
+      && hasCommandArgument(entry.args, '-destination', externalCapability.destination)
+      && entry.args.includes(expectedOperation)
+      && entry.exitCode === externalCapability.exitCode
+      && (
+        externalCapability.phase !== 'device-build'
+        || isDeepStrictEqual(entry.args, expectedDeviceBuildArgs)
+      )
+    ))
   if (
     !verified
     || !isDeepStrictEqual(verified, externalCapability)
@@ -370,6 +394,10 @@ function validateIosUnavailableOutcome(
     || versionMatch?.[1] !== externalCapability.versions.xcode
     || versionMatch?.[2] !== externalCapability.versions.xcodeBuild
     || sdkProbe.stdout?.trim() !== externalCapability.versions.sdk
+    || (
+      isShowBuildSettingsNoDvtEnvelope
+      && (simulatorSdkProbe.exitCode !== 0 || simulatorSdkProbe.stdout?.trim() !== expectedSdk)
+    )
     || externalCapability.versions.xcode !== toolchainBaseline.xcodeVersion
     || externalCapability.versions.xcodeBuild !== toolchainBaseline.xcodeBuild
     || externalCapability.versions.sdk !== expectedSdk

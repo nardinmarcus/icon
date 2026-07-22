@@ -1416,3 +1416,36 @@
 - Standards 复审：0 hard violations、0 judgement-call smells；structured-device terminal family 覆盖残缺 invocation/settings/closure，函数名与职责一致。
 - Spec 复审：0 missing/partial、0 scope creep、0 implemented-but-wrong；精确 no-DVT envelope、固定版本身份、raw/full-DVT preservation、负向 fail-closed 与禁止范围全部闭合。
 - 最终范围仅包含严格 iOS external-capability classifier、fixture/tests、iOS runner 文档与必要 todo/lesson 账本；未创建/旋转/提升 candidate，未运行 #20 authority/deploy/browser，未 push/merge/关闭 Issue。
+
+## GitHub Issue #26：识别 Xcode 26.6 show-build-settings no-DVT envelope
+
+- [x] 以只读 38b 原始日志构造 sanitized、确定性的 focused RED，精确覆盖 exit 64 与临时 result bundle
+- [x] 最小扩展同一 strict classifier，仅接受完整 show-build-settings envelope 与五文件/candidate/command/path 身份闭包
+- [x] 证明 malformed/reordered/extended、版本/SDK/destination/exit/command/path/closure/candidate 篡改及 mixed product failures 全部 fail closed
+- [x] 保持 Issue #25 device-build no-DVT 与既有 full-DVT 输入输出逐字节不变
+- [x] 让 runner 与 durable recorder 复用同一 classifier，并在 manifest mutation 前拒绝 malformed/cross-phase claims
+- [x] 完成 focused RED/GREEN、lint、typecheck、完整 Vitest/release、production build/public verifier 与 Standards/Spec 双轴审查
+- [x] 完成单一 focused commit、clean worktree；不创建/旋转/rerun/promote/deploy/reuse #20 candidate，不 push/merge/关闭 Issue
+
+### Issue #26 验证计划
+
+1. 精确 RED → verify：sanitized fixture 逐行保留真实 38b 的临时 result-bundle、`Could not configure request to show build settings` destination closure；旧 classifier 在正确 Xcode/SDK/五文件/exit 64 前置下返回 `null`。
+2. 严格完整 envelope → verify：只有 Xcode 26.6 / 17F113、iphoneos 与 iphonesimulator SDK 26.5、`show-build-settings`、`generic/platform=iOS`、唯一精确命令结果、临时 bundle path、五文件 materialized/structural 与 candidate identity 全部闭合时产生 `required-destination-unavailable`。
+3. Terminal fail closed → verify：structured show-build-settings family 的缺行、乱序、额外行、双侧一致漂移、path/command/closure/candidate 篡改，以及 compile/link/actool/asset/catalog/signing/mixed/unknown failure 都保持 `failed`，绝不回落 generic matcher。
+4. 消费者一致性 → verify：runner 保存 raw log 与严格 outcome；recorder 重跑同一 classifier 并交叉验证 probe、两种 SDK、唯一 command、phase/path/exit，在任何 manifest mutation 前拒绝 malformed 或 cross-phase claim。
+5. 回归与范围 → verify：对 Issue #25 no-DVT 与 full-DVT 固定输入做 byte-for-byte 输出快照，同形 blast sweep 后执行全部质量门禁与独立双轴 review；不运行任何 #20 candidate/evidence/authority/deployment 写入命令。
+
+### Issue #26 Progress Review
+
+- Root cause：classifier 只有 17/29 行 device-build 严格家族；38b 六行 show-build-settings 日志以临时 result bundle 开头，`Could not configure request to show build settings` 也不符合 generic destination matcher，因此即使前置身份全部正确仍返回 `null`。
+- Focused RED 为新增精确 fixture 预期 `required-destination-unavailable`、实际 `null`，其余 145 项通过；GREEN 后 classifier/runner/recorder 合计 289/289。
+- 新家族只接受 Xcode 26.6 / 17F113、两种 SDK 26.5、show-build-settings、`generic/platform=iOS`、exit 64、五文件 materialized/structural、候选身份、规范 project path 与唯一 12 参数命令全部一致；raw message 不改写。
+- 负向矩阵覆盖 classifier 50 个 malformed/missing/reordered/extra/mixed/版本/SDK/phase/destination/exit/command/path/closure/candidate 变体，以及 recorder 17 个 cross-phase、probe、command、closure、candidate、version 篡改；recorder 每次拒绝均验证 manifest bytes 未变化。
+- 同形 blast sweep 只发现 iOS runner 与 native durable recorder 两个生产消费者，均复用同一 classifier；Issue #25 device-build no-DVT、full-DVT 与 generic first-launch 固定回归保持原输出。
+- 最终通过 lint、typecheck、44 files / 428 Vitest tests、release suite 109 top-level / 356 total tests、production build/public-release verifier；clean `npm ci` 为 541 packages、0 vulnerabilities。
+
+### Issue #26 Final Review
+
+- Standards 首轮唯一 smell 为精确 12 参数命令在 classifier/runner/recorder 重复；共享 `xcodeShowBuildSettingsCommandArgs()` 并让 recorder 复用唯一 exact-command 集合后复审为 0 hard violations、0 judgement-call smells。
+- Spec 复审为 0 missing/partial、0 scope creep、0 incorrect implementation；严格 terminal family、双 SDK、五文件/candidate/command/path identity、raw preservation 与 #25/full-DVT 边界全部闭合。
+- 最终范围仅含严格 classifier、runner/recorder 接线、sanitized fixture/tests、iOS README 与必要 todo/lesson 账本；未创建、旋转、重跑、提升、部署或复用 #20 candidate/evidence，未 push、merge 或关闭 Issue。
