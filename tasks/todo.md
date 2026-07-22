@@ -1218,3 +1218,29 @@
 - Standards 轴以最新 `origin/main` 为 fixed point：0 hard violations、0 judgement-call smells；实现只增加精确 envelope 解析、runner seam、recorder regressions 与必要账本，没有重复状态路径或宽泛关键词降级。
 - Spec 轴为 0 findings：missing/partial 0、scope creep 0、incorrect implementation 0；真实 DVT envelope、全部前置绑定、raw diagnostic/command tamper、mixed product failure 与禁止范围均闭合。
 - 最终 diff 只包含 #15 的分类器/runner、三个测试文件、fixture、测试入口与任务/lesson 账本；PLAN、产品 UI/源码、fixtures、candidate manifests、durable evidence、deployment 与 #16 同步逻辑均未修改。
+
+## GitHub Issue #21：更新存在漏洞的 fast-uri 传递锁定
+
+- [x] 在精确基线 `28a77eb98c1186dbc0b4b0f16bbdcd1594a359d2` 重现 GHSA-v2hh-gcrm-f6hx HIGH audit failure
+- [x] 只把 `package-lock.json` 的 `fast-uri` version/resolved/integrity 更新到兼容的 3.1.4，保持 `package.json` 不变
+- [x] 以 clean `npm ci`、依赖链与 audit 证明修复，并完成 lint、typecheck、Vitest、release suite 与 build
+- [x] 完成独立 `/code-review`、单一 focused commit 与 clean-worktree 检查
+
+### Issue #21 验证计划与 Review
+
+1. 最小锁文件边界 → verify：三行依赖解析变化，`package.json`、candidate 与 durable evidence 零改动。
+2. 安装与安全闭合 → verify：clean `npm ci` 后依赖链解析为 `vite-plugin-pwa -> workbox-build -> ajv -> fast-uri@3.1.4`，audit 为 0。
+3. 回归边界 → verify：lint、typecheck、44-file Vitest、完整 release suite 与 production build 全部通过。
+4. Review/提交边界 → verify：独立 review 为 0 findings，分支只有一个 focused commit 且 worktree clean。
+
+### Issue #21 Progress Review
+
+- 精确旧基线 audit 以唯一 HIGH GHSA-v2hh-gcrm-f6hx 失败；补丁后 clean `npm ci` 安装 541 / audit 542，`npm ls` 证明 `vite-plugin-pwa@1.3.0 -> workbox-build@7.4.1 -> ajv@8.20.0 -> fast-uri@3.1.4`，独立 `npm audit --audit-level=low` 为 0 vulnerabilities，lockfile 无安装 churn。
+- lint、typecheck、44 files / 428 Vitest、完整 release suite 222/222 与 production build/public-release verifier 全部通过。
+- 当前 diff 只包含 `package-lock.json` 三个解析字段与要求的 todo/lesson 账本；`package.json`、PLAN、产品源码、candidate、runtime cache 与 durable release evidence 均未修改。
+
+### Issue #21 Final Review
+
+- Standards 轴：0 hard violations、0 judgement-call smells；最小三字段锁文件更新内部一致，3.1.4 满足 AJV 的 `^3.0.1`，任务与 lesson 账本符合仓库执行规则。
+- Spec 轴：0 missing/partial、0 scope creep、0 incorrect implementation；未增加 direct dependency、未升级无关 package，全部安全、安装、回归与禁止范围验收闭合。
+- 最终范围仍为 `package-lock.json`、`tasks/todo.md`、`tasks/lessons.md` 三个文件；提交后以 branch 单提交与 clean worktree 作为原子完成证据。
