@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
+  "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5",
   "planSection": "PLAN.md#17.1",
-  "generatedAt": "2026-07-21T02:54:14.783Z",
+  "generatedAt": "2026-07-22T06:10:11.743Z",
   "overallStatus": "incomplete",
   "requirements": [
     {
@@ -20,18 +20,11 @@
         "Full current Xcode with matching iOS SDKs",
         "The same immutable release candidate on all three runs"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/native/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/f7f89c8d037a4379aa6cf892b7dc6bacc490bf4e51110d14574e6992488e6d14/gate-native-projects-all-platforms.json",
-          "bytes": 2239,
-          "sha256": "sha256-aa79e0c140f4c2e28d5c39455db96b5adbd9f61d9cfc5649a6f6c69ad6dfe3af",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
-        }
-      ],
+      "evidence": [],
       "blockers": [
         "Command line invocation:\n    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/project/IconToolchain.xcodeproj -scheme IconToolchain -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/DerivedData-device -resultBundlePath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO clean build\n\nBuild settings from command line:\n    CODE_SIGNING_ALLOWED = NO\n    CODE_SIGNING_REQUIRED = NO\n    COMPILER_INDEX_STORE_ENABLE = NO\n    SDKROOT = iphoneos26.5\n\nWriting result bundle at path:\n\t/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  DVTErrorPresenter: Unable to load simulator devices.\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\nFailure Reason: The version of the CoreSimulator framework installed on this Mac is out-of-date and not supported by this version of Xcode.\nRecovery Suggestion: Please ensure that you have installed all available updates to your Mac's software, and that you are running the most recent version of Xcode supported by macOS.\n--\nCoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\n--\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  iOSSimulator: [SimServiceContext sharedServiceContextForDeveloperDir:error:] returned nil (Error Domain=DVTCoreSimulatorAdditionsErrorDomain Code=3 \"CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\" UserInfo={NSLocalizedDescription=CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).}). Simulator device support disabled.\nxcodebuild: error: Unable to find a destination matching the provided destination specifier:\n\t\t{ generic:1, platform:iOS }\n\n\tIneligible destinations for the \"IconToolchain\" scheme:\n\t\t{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device, error:iOS 26.5 is not installed. Please download and install the platform from Xcode > Settings > Components. }"
       ],
-      "note": "Android and iOS product materialization passed, but unavailable native authority still blocks the combined gate."
+      "note": "Previous-candidate partial evidence was cleared; the listed current environment blockers still apply."
     },
     {
       "id": "atomic-download",
@@ -46,10 +39,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/gate-atomic-download.json",
+          "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/gate-atomic-download.json",
           "bytes": 1665,
-          "sha256": "sha256-70d9b5da5f86fdaab1fc6dba39efad2a7d6aead1d722dbbd9dbf5c911b4ddaf2",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+          "sha256": "sha256-a3b8807d135855663d1d9f6531622c0c63d8837953ec0c6dd85953741e2ea2ee",
+          "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5"
         }
       ],
       "blockers": [],
@@ -58,7 +51,7 @@
     {
       "id": "android-artifact-contract",
       "planText": "Android foreground/background/monochrome、round、XML、VectorDrawable 和 Play Store 子配置闭环通过。",
-      "status": "passed",
+      "status": "pending",
       "commands": [
         "npm run toolchain:android:generated",
         "node tests/toolchains/android/run.mjs",
@@ -69,16 +62,9 @@
         "Android framework or Skia reference raster capture",
         "Emulator Launcher rendering of the generated APK"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/native/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/f7f89c8d037a4379aa6cf892b7dc6bacc490bf4e51110d14574e6992488e6d14/gate-android-artifact-contract.json",
-          "bytes": 19702,
-          "sha256": "sha256-ad02689c29f47059ba404bd44cc5917dc1a898602f6713bad385a9f690020992",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
-        }
-      ],
+      "evidence": [],
       "blockers": [],
-      "note": "The candidate-bound authoritative android native run passed."
+      "note": "Previous-candidate passed evidence was cleared; this requirement is pending current-candidate evidence."
     },
     {
       "id": "ios-xcode",
@@ -94,18 +80,11 @@
         "Required device and simulator SDKs",
         "actool, assetutil, and xcodebuild"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/native/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/f7f89c8d037a4379aa6cf892b7dc6bacc490bf4e51110d14574e6992488e6d14/gate-ios-xcode.json",
-          "bytes": 6480,
-          "sha256": "sha256-3a5917935edce1f571b7afa10ef1823f13f6409c6730c8ee83458a87703ba6c0",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
-        }
-      ],
+      "evidence": [],
       "blockers": [
         "Command line invocation:\n    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/project/IconToolchain.xcodeproj -scheme IconToolchain -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/DerivedData-device -resultBundlePath /Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO clean build\n\nBuild settings from command line:\n    CODE_SIGNING_ALLOWED = NO\n    CODE_SIGNING_REQUIRED = NO\n    COMPILER_INDEX_STORE_ENABLE = NO\n    SDKROOT = iphoneos26.5\n\nWriting result bundle at path:\n\t/Users/dapeng/.codex/worktrees/issue10-final-4/.tmp/toolchains/ios/device-build.xcresult\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  DVTErrorPresenter: Unable to load simulator devices.\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\nFailure Reason: The version of the CoreSimulator framework installed on this Mac is out-of-date and not supported by this version of Xcode.\nRecovery Suggestion: Please ensure that you have installed all available updates to your Mac's software, and that you are running the most recent version of Xcode supported by macOS.\n--\nCoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\nDomain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3\n--\n\n2026-07-21 11:04:54.975 xcodebuild[90118:16013342]  iOSSimulator: [SimServiceContext sharedServiceContextForDeveloperDir:error:] returned nil (Error Domain=DVTCoreSimulatorAdditionsErrorDomain Code=3 \"CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).\" UserInfo={NSLocalizedDescription=CoreSimulator is out of date. Current version (1051.50.0) is older than build version (1051.55.0).}). Simulator device support disabled.\nxcodebuild: error: Unable to find a destination matching the provided destination specifier:\n\t\t{ generic:1, platform:iOS }\n\n\tIneligible destinations for the \"IconToolchain\" scheme:\n\t\t{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device, error:iOS 26.5 is not installed. Please download and install the platform from Xcode > Settings > Components. }"
       ],
-      "note": "Candidate-bound ios materialization and structural preflight passed; the overall native run remains unavailable."
+      "note": "Previous-candidate partial evidence was cleared; the listed current environment blockers still apply."
     },
     {
       "id": "web-minimal-pwa",
@@ -119,10 +98,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/gate-web-minimal-pwa.json",
+          "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/gate-web-minimal-pwa.json",
           "bytes": 1263,
-          "sha256": "sha256-5444693eb5476cf6f87a8f82197eb96c5cc7a2796ed310a6b1ae55dad393e496",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+          "sha256": "sha256-d20287b47a1670ff4281d03506f3f634d281b9bc43c4ffd189f3f05213b47902",
+          "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5"
         }
       ],
       "blockers": [],
@@ -141,10 +120,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/gate-icon-doctor.json",
+          "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/gate-icon-doctor.json",
           "bytes": 1862,
-          "sha256": "sha256-d655f0687c2988bf7e4bfffd20809153b3c911611659fdb1050b41454a27a8f0",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+          "sha256": "sha256-c58017cee5c1760b24ab76e2259adea494cc4a98a32b19faf69b107cf0cd84ec",
+          "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5"
         }
       ],
       "blockers": [],
@@ -164,10 +143,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/gate-project-roundtrip.json",
+          "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/gate-project-roundtrip.json",
           "bytes": 1562,
-          "sha256": "sha256-5354adb8e37ab2697646ad1ebf886d920600403ae9f34abcde51f1a50dc9f312",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+          "sha256": "sha256-8f94cdfef244ca3b7ff557560ca2b2051233906c110229c65617620f1b73a62c",
+          "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5"
         }
       ],
       "blockers": [],
@@ -176,7 +155,7 @@
     {
       "id": "shared-rendering",
       "planText": "Bitmap 预览/导出共用 RenderPlan 与 RasterBackend；VectorDrawable 共享 RenderPlan 语义并通过参考栅格化；canonical 黄金图与跨浏览器结构测试通过。",
-      "status": "passed",
+      "status": "blocked",
       "commands": [
         "npm run test:golden -- --workers=1 --retries=0",
         "npm run test:e2e -- --workers=1 --retries=0",
@@ -190,20 +169,16 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/gate-shared-rendering.json",
+          "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/gate-shared-rendering.json",
           "bytes": 1729,
-          "sha256": "sha256-4dc47b493bf2bdd98a58f4e3a749a2191e52ceadeb32c7bdf62e786a88e60dbe",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
-        },
-        {
-          "path": "tasks/release-evidence/records/native/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/f7f89c8d037a4379aa6cf892b7dc6bacc490bf4e51110d14574e6992488e6d14/gate-shared-rendering-native.json",
-          "bytes": 1635,
-          "sha256": "sha256-3e62bac6f652e2f30e0d6522141f5928b0b174d7ae10c0598d9633b7617ca920",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+          "sha256": "sha256-f1edf7a0c59682369ea3344e5ebede45c357dff08ed00d9f89488d0729b29d63",
+          "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5"
         }
       ],
-      "blockers": [],
-      "note": "Canonical bitmap, cross-browser structure, and Android framework reference raster all passed for this candidate."
+      "blockers": [
+        "Android API 37.0 framework VectorDrawable reference raster evidence has not been recorded for this candidate."
+      ],
+      "note": "Cross-browser structure and the canonical bitmap golden passed; Android framework VectorDrawable reference raster remains blocking."
     },
     {
       "id": "offline-browser-matrix",
@@ -211,7 +186,7 @@
       "status": "unsupported",
       "commands": [
         "npm run test:e2e -- --workers=1 --retries=0",
-        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
+        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
         "npm run release:evidence:browser",
         "curl -sS -f -L https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=40&offset=0",
         "curl -sS -f -L https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json",
@@ -224,31 +199,18 @@
         "Real iOS Safari on a supported physical device",
         "Chromium and Firefox offline export environments"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/browser/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/6bda90805f232c2876c14dc0d93864c5642a5a8f8d6f3f31a53fb631d5815afa/gate-offline-browser-matrix-partial.json",
-          "bytes": 8529,
-          "sha256": "sha256-5116c307ba64e9046b64b03fb69d21eb79b49a771eb4ce34f48916d0a1919845",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
-        },
-        {
-          "path": "tasks/release-evidence/records/browser/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/release-catalog-31a571939408701cca067c01c5281ad8dd41b4d95b98eec75acbf440f2418c52/gate-offline-browser-release-freshness.json",
-          "bytes": 3415,
-          "sha256": "sha256-668416d889034185bccd4b32a1a0116d8d5d27d7ae3a831e433e40842e21865c",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
-        }
-      ],
+      "evidence": [],
       "blockers": [
         "The complete current release matrix still requires real iOS Safari authority on a supported physical iPhone and iPad."
       ],
-      "note": "All seven candidate-bound desktop rows and current official release-catalog freshness passed; only physical iPhone/iPad Safari authority remains external."
+      "note": "Previous-candidate partial evidence was cleared; the listed current environment blockers still apply."
     },
     {
       "id": "task-performance-accessibility",
       "planText": "桌面 3 分钟任务、性能、移动功能和 WCAG 2.2 AA 有证据。",
       "status": "blocked",
       "commands": [
-        "ICON_RELEASE_CANDIDATE_ID=sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806 npm run test:performance -- --workers=1 --retries=0",
+        "ICON_RELEASE_CANDIDATE_ID=sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5 npm run test:performance -- --workers=1 --retries=0",
         "npm run test:a11y -- --workers=1 --retries=0"
       ],
       "requiredEnvironment": [
@@ -277,10 +239,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/gate-local-only-privacy.json",
+          "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/gate-local-only-privacy.json",
           "bytes": 2210,
-          "sha256": "sha256-a322deb965b3954ced5eae16e16b28305311d7ddaab3426639ed9f3c8eea5076",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+          "sha256": "sha256-8d35e5ae83b06105e587a73458123dcec8eb51107c60e7cefc9e456995943e34",
+          "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5"
         }
       ],
       "blockers": [],
@@ -300,10 +262,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/gate-hostile-input-safety.json",
+          "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/gate-hostile-input-safety.json",
           "bytes": 1599,
-          "sha256": "sha256-8deb0a698c451100868d21c8af985c088f008b937cae50ffe94b5a8286d37848",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+          "sha256": "sha256-be094ef5400f1f3074bd304e524e01ee59ffe26a03def7247496976582966197",
+          "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5"
         }
       ],
       "blockers": [],
@@ -315,9 +277,9 @@
       "status": "passed",
       "commands": [
         "npm run build",
-        "wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message \"Release candidate sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806\"",
-        "npm run release:deployment:http -- --origin https://icon.namooca.com --candidate-id sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806",
-        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
+        "wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message \"Release candidate sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5\"",
+        "npm run release:deployment:http -- --origin https://icon.namooca.com --candidate-id sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5",
+        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
         "wrangler pages deployment list --project-name icon --environment production --json",
         "wrangler pages project list"
       ],
@@ -327,10 +289,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/deployment/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/gate-public-information.json",
-          "bytes": 2915,
-          "sha256": "sha256-970f1095f6f453f88eea3bf3d639b48552c464384649f359c61f13682e351b17",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+          "path": "tasks/release-evidence/records/deployment/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/gate-public-information.json",
+          "bytes": 2947,
+          "sha256": "sha256-5201fc771528206539e6b4d569cf633d0852b8718a5824c01b5496de18ee2fb5",
+          "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5"
         }
       ],
       "blockers": [],
@@ -349,10 +311,10 @@
       ],
       "evidence": [
         {
-          "path": "tasks/release-evidence/records/automated/cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806/gate-asset-authorization.json",
+          "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/gate-asset-authorization.json",
           "bytes": 2266,
-          "sha256": "sha256-83eabedb943262e08e82e81c9e26857dbd3c03c6d879d95efa73853d7d11b7da",
-          "candidateId": "sha256-cf2245af47271e1ce2b1ab9c2a2b0bc3345c5abcdde9b1c4732eb778a25d1806"
+          "sha256": "sha256-0e1fb93e19c50f34707dcf8760909276fefa65f8cf85c7e90408476eb28406ab",
+          "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5"
         }
       ],
       "blockers": [],

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5",
+  "requirementId": "icon-doctor",
+  "status": "passed",
+  "observedAt": "2026-07-22T06:15:04.849Z",
+  "method": "Unit, production browser, and generated-consumer Doctor verification",
+  "environment": {
+    "os": "darwin arm64",
+    "node": "v22.22.3",
+    "packageVersion": "0.1.0",
+    "vitest": "4.1.10",
+    "playwright": "1.61.1",
+    "vite": "8.1.5",
+    "ci": true,
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm test",
+    "npm run test:e2e -- --workers=1 --retries=0",
+    "npm run toolchain:web:generated"
+  ],
+  "assertions": [
+    "Doctor severity, confirmation, root report, artifact coverage, and generated-consumer checks passed."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/run.json",
+      "bytes": 5111,
+      "sha256": "sha256-f7bafbed880be039fad6504c8007cea6ab1cb5bec96dbae7280182a9cf6f3b8f"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/03-unit.log",
+      "bytes": 12161,
+      "sha256": "sha256-e06ed3122782c10db63062595f3581c082b31f512f9574405672ff0edf71ed3f"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/06-e2e-three-engine.log",
+      "bytes": 4548,
+      "sha256": "sha256-4ba6ed68c2fe0224bd6e51d2c43f7460dd916024cd63763fa96b58633c234916"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/26af62617ceb3e3b593851e5d9cc8327b7eace635152bc39eb93be837935dfd5/07-web-generated.log",
+      "bytes": 4632,
+      "sha256": "sha256-0b3bd09693b156f6ff1e3f2f955376942f61885cc9280c3f14deb6187858a9a9"
+    }
+  ]
+}
