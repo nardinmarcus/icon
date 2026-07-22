@@ -1244,3 +1244,31 @@
 - Standards 轴：0 hard violations、0 judgement-call smells；最小三字段锁文件更新内部一致，3.1.4 满足 AJV 的 `^3.0.1`，任务与 lesson 账本符合仓库执行规则。
 - Spec 轴：0 missing/partial、0 scope creep、0 incorrect implementation；未增加 direct dependency、未升级无关 package，全部安全、安装、回归与禁止范围验收闭合。
 - 最终范围仍为 `package-lock.json`、`tasks/todo.md`、`tasks/lessons.md` 三个文件；提交后以 branch 单提交与 clean worktree 作为原子完成证据。
+
+## GitHub Issue #22：保持 source validation error 的显示优先级
+
+- [x] 以不依赖 PathKit 冷启动的确定顺序回归测试，证明晚到的 preview failure 会覆盖已显示的 invalid UTF-8 source error
+- [x] 只为 preview error 增加最小优先级保护，同时保留没有 source error 时的真实 preview failure
+- [x] 重复运行 focused App test，并通过 lint、typecheck、完整 Vitest、release suite 与 production build
+- [x] 完成 Standards / Spec 双轴审查；单一 focused commit 与 clean-worktree 由提交后外部状态证明
+
+### Issue #22 验证计划
+
+1. 确定性 RED → verify：从预构建 Text recovery 恢复有效项目，先提交 invalid UTF-8 并确认 source alert，再让 canvas 渲染失败并切换 preview target；旧实现最终错误地显示 preview alert。
+2. 最小优先级边界 → verify：晚到的 preview failure 不能覆盖当前 source error；没有 source error 时同一 preview failure 仍显示其真实 alert。
+3. 原子输入边界 → verify：失败导入后先前有效项目保持不变，UTF-8 断言不放宽，未改其他 error surface 或候选证据。
+4. 回归与审查 → verify：focused test 重复通过，lint、typecheck、44-file Vitest、完整 release suite、production build 与 Standards/Spec review 全部通过。
+
+### Issue #22 Progress Review
+
+- 确定性 RED 使用预构建 Text recovery 避开 PathKit 冷启动：先显示受控 preview error，再提交 invalid UTF-8 并确认 source error，最后切换 Web target 触发更晚的 preview failure；旧实现稳定收到错误的 `Preview could not be rendered in this browser.`。
+- preview effect 的 catch 现在只在当前 error 不是 source surface 时写 preview error；没有 source error 时的受控 preview failure 仍显示，invalid UTF-8 断言与先前有效 Text 项目保持不变。
+- focused regression 连续 10/10；clean `npm ci` 后 source-example catalog 8/8、App 52/52、完整 Vitest 44 files / 428 tests、release suite 92 个顶层 / 222 tests、lint、typecheck 与 production build/public verifier 全部通过。
+- 一次并发启动两个 Vitest 进程且 worktree 尚缺 `pathkit-wasm`，产生 39 项 timeout/integrity 环境假失败；两个进程退出并执行 clean `npm ci` 后，所有相同基线与全量门禁严格串行通过。该失败未计入验收证据，并已记录禁止同 worktree 并行 Vitest 的 lesson。
+- 全仓 sibling sweep 只找到这一处 preview-error writer；没有其他同形低优先级 preview 写点。未创建、提升、部署或复用 candidate/evidence。
+
+### Issue #22 Final Review
+
+- Standards 轴：0 hard violations、0 judgement-call smells；最小 guard 复用现有 error surface 联合，没有新增抽象、重复逻辑或跨域改动。
+- Spec 轴：0 missing/partial、0 scope creep、0 incorrect implementation；晚到 preview failure、真实 preview failure、UTF-8 校验、项目原子性与 candidate 禁止范围均闭合。
+- 最终范围为 `src/App.tsx`、`src/App.test.tsx` 与必要的 todo/lesson 账本；提交后以单一 commit 和 clean worktree 作为完成证据。

@@ -1521,24 +1521,52 @@ describe('App', () => {
   })
 
   it('rejects invalid UTF-8 SVG bytes without replacing the current project', async () => {
+    let previewFails = false
+    vi.stubGlobal('ImageData', class {
+      readonly data: Uint8ClampedArray
+      readonly width: number
+      readonly height: number
+
+      constructor(data: Uint8ClampedArray, width: number, height: number) {
+        this.data = data
+        this.width = width
+        this.height = height
+      }
+    })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({
+      putImageData: () => {
+        if (previewFails) throw new Error('Controlled preview failure.')
+      },
+    }) as never)
+    const source = compiledText('A', sourceTextCatalog.list()[0].id)
+    const project = createDefaultProject(source, { kind: 'text' })
     const recovery = {
-      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
       save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
       clear: vi.fn(async () => {}),
     } as unknown as typeof RecoveryService
     const { container } = render(<App recovery={recovery} />)
     const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
     if (!sourceInput) throw new Error('Source input is missing.')
-    fireEvent.change(sourceInput, {
-      target: { files: [{ name: 'valid.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
-    })
-    await screen.findByText('valid · 1 paths')
+    await screen.findByText(/Restored recovery snapshot/)
+    expect(screen.getByLabelText('Current source')).toHaveTextContent('“A”')
+
+    previewFails = true
+    fireEvent.click(screen.getByRole('button', { name: 'Preview iOS' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Preview could not be rendered')
 
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'invalid.svg', type: 'image/svg+xml', size: 2, arrayBuffer: async () => Uint8Array.from([0xc3, 0x28]).buffer }] },
     })
     expect(await screen.findByRole('alert')).toHaveTextContent('valid UTF-8')
-    expect(screen.getByText('valid · 1 paths')).toBeVisible()
+    expect(screen.getByLabelText('Current source')).toHaveTextContent('“A”')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Web' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('valid UTF-8')
+    expect(screen.getByLabelText('Current source')).toHaveTextContent('“A”')
   })
 
   it('commits a solid background color as one undoable shared recipe edit', async () => {

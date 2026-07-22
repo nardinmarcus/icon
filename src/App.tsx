@@ -1157,7 +1157,9 @@ export function App({
         })
       }
     } catch {
-      setError({ surface: 'preview', message: 'Preview could not be rendered in this browser.' })
+      setError((current) => current?.surface === 'source'
+        ? current
+        : { surface: 'preview', message: 'Preview could not be rendered in this browser.' })
     }
     return () => {
       if (firstFrame !== undefined) window.cancelAnimationFrame(firstFrame)
