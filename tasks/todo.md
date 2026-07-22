@@ -1449,3 +1449,36 @@
 - Standards 首轮唯一 smell 为精确 12 参数命令在 classifier/runner/recorder 重复；共享 `xcodeShowBuildSettingsCommandArgs()` 并让 recorder 复用唯一 exact-command 集合后复审为 0 hard violations、0 judgement-call smells。
 - Spec 复审为 0 missing/partial、0 scope creep、0 incorrect implementation；严格 terminal family、双 SDK、五文件/candidate/command/path identity、raw preservation 与 #25/full-DVT 边界全部闭合。
 - 最终范围仅含严格 classifier、runner/recorder 接线、sanitized fixture/tests、iOS README 与必要 todo/lesson 账本；未创建、旋转、重跑、提升、部署或复用 #20 candidate/evidence，未 push、merge 或关闭 Issue。
+
+## GitHub Issue #27：修复 Firefox Save Project WebDriver 定位
+
+- [x] 以 focused runner test 留存关闭 File disclosure、隐藏/aria-hidden/不可交互同文本按钮抢占全局 locator 的 RED
+- [x] 只在 W3C runner 的 Save Project 路径打开 File，并精确点击唯一可见、启用且不在 aria-hidden/inert 子树中的 project action
+- [x] 保持 Firefox 与桌面 Safari 流程、one-worker、zero-retry、candidate identity、下载/window recovery 与 60s/120s 边界不变
+- [x] 证明真实 interaction failure 继续抛出并由既有 durable failed-run 边界记录
+- [x] 严格串行运行 focused GREEN、lint、typecheck、完整 Vitest、release suite 与 production build/public verifier
+- [x] 完成 Standards / Spec 双轴审查、恰好一个 focused commit 与 clean-worktree 检查
+
+### Issue #27 验证计划
+
+1. 确定性 RED → verify：关闭的 File disclosure 与多个同文本按钮中，旧全局 `findElement(button('Save Project'))` 命中不可交互元素；新增回归在未修复实现上失败。
+2. 窄交互边界 → verify：runner 先打开唯一 File disclosure，再只从其 Project actions 内选择唯一可见、启用且不在 `hidden` / `aria-hidden` / `inert` 子树中的精确文本按钮；不建立通用 locator framework，不改产品 UI。
+3. Fail-closed → verify：无 action、多个合格 action、disclosure 无法打开或最终 click 失败均抛出原始失败，既有 `catch` 继续持久化 candidate-bound `status: failed`。
+4. 跨浏览器回归 → verify：Firefox 与 Safari 共用同一窄 helper；Safari 下载后的 window/visibility recovery、Firefox 60 秒与 Safari 120 秒下载边界逐字保持。
+5. 禁止范围 → verify：不重试、晋升、旋转或 handoff `2a718829…`，不修改 candidate/evidence、产品行为、PLAN、deployment 或 Issue #20 状态。
+
+### Issue #27 Progress Review
+
+- Root cause：W3C runner 用全页面 exact-text XPath 直接点击 `Save Project`，但产品动作属于默认关闭的 File disclosure；Firefox 152.0.6 返回不可交互按钮并抛出 `ElementNotInteractableError`。Playwright 的正确参照一直是先打开 File，再点击 owner 内 action。
+- Clean `npm ci` 安装 541 packages、audit 0；focused RED 在依赖就绪后为 runner 尚无 `clickProjectAction` seam，随后 review corrections 又分别用 `driver.findElement is not a function` 留存 owner-uniqueness RED，并用缺失 durable writer export 留存 failed-run behavior RED。
+- runner 现在要求唯一 File 与唯一 Project actions owner，打开 disclosure 后只接受精确文本、displayed、enabled 且祖先链不含 `hidden` / `aria-hidden=true` / `inert` 的唯一 action；零个、多个、无法打开或 click 本身失败都 fail closed。
+- JSDOM-backed fixture 真正执行祖先遍历，并独立覆盖 hidden、aria-hidden、inert、non-displayed、disabled 与正确 visible action；版本化 failed-run test 回读 `run.json`，验证 `status: failed`、candidate ID、原始 interaction message、browser identity 与 screenshot path。
+- 独立非候选 Firefox 152.0.6 smoke 在首次 ZIP 后确认 File 仍关闭，随后成功保存并解析 schema v8 / 2-entry `.icon-project`；输出只写 `.tmp/issue27-smoke`，未写 browser-matrix 或 durable evidence。
+- 同形 sweep 只有这一处 Save Project 全局 locator；Download/Cancel 是常驻可见动作。Firefox 60 秒、Safari 120 秒、Safari window recovery、candidate verification 与 recorder contract 均未改。
+- 最终验证通过：focused W3C 26/26、相关 browser/recorder 36/36、lint、typecheck、44 files / 428 Vitest、release suite 116 top-level / 363 total tests、production build/public-release verifier。
+
+### Issue #27 Final Review
+
+- Standards 最终复审：0 hard violations、0 judgement-call smells。
+- Spec 最终复审：0 missing/partial、0 scope creep、0 incorrect implementation；首次审查的 owner 唯一性、DOM-backed visibility 与 durable failed-run 三项均由 focused RED/GREEN 关闭，第二次复审的独立 non-displayed 覆盖也已关闭。
+- 最终范围仅含 W3C runner 的窄 Save Project action/writer seam、focused tests 与必要 todo/lesson 账本；产品 UI、PLAN、candidate、evidence、deployment 与 Issue #20 失败记录均未修改。

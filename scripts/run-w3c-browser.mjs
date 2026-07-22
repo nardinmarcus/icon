@@ -304,8 +304,82 @@ async function serviceWorkerDiagnostics(driver) {
   `)
 }
 
+async function writeFailedWebDriverRun(runPath, {
+  candidateId,
+  family,
+  versionOutput,
+  executable,
+  driverExecutable,
+  driverSha256,
+  error,
+  runtime,
+  failureScreenshotPath,
+}) {
+  await writeFile(runPath, `${JSON.stringify({
+    schemaVersion: 1,
+    status: 'failed',
+    checkedAt: new Date().toISOString(),
+    candidateId,
+    browser: {
+      family,
+      versionOutput,
+      executable,
+      ...(driverExecutable ? { driverExecutable } : {}),
+      ...(driverSha256 ? { driverSha256 } : {}),
+    },
+    message: error instanceof Error ? error.message : 'WebDriver browser matrix failed.',
+    runtime,
+    ...(failureScreenshotPath ? { screenshot: path.relative(root, failureScreenshotPath) } : {}),
+  }, null, 2)}\n`)
+}
+
 function button(text) {
   return By.xpath(`//button[normalize-space(.)=${JSON.stringify(text)}]`)
+}
+
+async function clickProjectAction(driver, text) {
+  const fileMenus = await driver.findElements(By.xpath('//details[summary[normalize-space(.)="File"]]'))
+  if (fileMenus.length !== 1) {
+    throw new Error(`Expected exactly one File menu; found ${fileMenus.length}.`)
+  }
+  const [fileMenu] = fileMenus
+  if (await fileMenu.getAttribute('open') === null) {
+    const summary = await fileMenu.findElement(By.css('summary'))
+    await summary.click()
+    await driver.wait(
+      async () => await fileMenu.getAttribute('open') !== null,
+      10_000,
+      'File menu did not open for the project action.',
+    )
+  }
+  const projectActions = await fileMenu.findElements(By.css('[aria-label="Project actions"]'))
+  if (projectActions.length !== 1) {
+    throw new Error(`Expected exactly one Project actions owner; found ${projectActions.length}.`)
+  }
+  const candidates = await projectActions[0].findElements(By.xpath(
+    `.//button[normalize-space(.)=${JSON.stringify(text)}]`,
+  ))
+  const interactable = []
+  for (const candidate of candidates) {
+    if (!await candidate.isDisplayed() || !await candidate.isEnabled()) continue
+    const exposed = await driver.executeScript(`
+      let current = arguments[0];
+      while (current) {
+        if (
+          current.hidden
+          || current.hasAttribute('inert')
+          || current.getAttribute('aria-hidden') === 'true'
+        ) return false;
+        current = current.parentElement;
+      }
+      return true;
+    `, candidate)
+    if (exposed) interactable.push(candidate)
+  }
+  if (interactable.length !== 1) {
+    throw new Error(`Expected exactly one visible interactable ${text} action; found ${interactable.length}.`)
+  }
+  await interactable[0].click()
 }
 
 async function clickEffect(driver, value) {
@@ -480,7 +554,7 @@ async function main() {
     await restoreBrowserWindowAfterDownload(driver, family)
 
     const projectBefore = await downloadSnapshot(downloadRoot)
-    await driver.findElement(button('Save Project')).click()
+    await clickProjectAction(driver, 'Save Project')
     const projectPath = await waitForNewDownload(downloadRoot, projectBefore, ['.icon-project'], downloadTimeout)
     const project = assertProject(await readFile(projectPath))
     await restoreBrowserWindowAfterDownload(driver, family)
@@ -575,22 +649,17 @@ async function main() {
     if (driver && failureScreenshotPath) {
       await writeFile(failureScreenshotPath, Buffer.from(await driver.takeScreenshot(), 'base64')).catch(() => {})
     }
-    await writeFile(runPath, `${JSON.stringify({
-      schemaVersion: 1,
-      status: 'failed',
-      checkedAt: new Date().toISOString(),
+    await writeFailedWebDriverRun(runPath, {
       candidateId,
-      browser: {
-        family,
-        versionOutput,
-        executable,
-        ...(driverExecutable ? { driverExecutable } : {}),
-        ...(safariDriverIdentity ? { driverSha256: safariDriverIdentity.sha256 } : {}),
-      },
-      message: error instanceof Error ? error.message : 'WebDriver browser matrix failed.',
+      family,
+      versionOutput,
+      executable,
+      driverExecutable,
+      driverSha256: safariDriverIdentity?.sha256,
+      error,
       runtime,
-      ...(failureScreenshotPath ? { screenshot: path.relative(root, failureScreenshotPath) } : {}),
-    }, null, 2)}\n`)
+      failureScreenshotPath,
+    })
   } finally {
     if (driverSession) await driverSession.close().catch(() => {})
     if (server && !server.closed) await server.close().catch(() => {})
@@ -605,6 +674,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
 export {
   assertDefaultZip,
   assertProject,
+  clickProjectAction,
   downloadSnapshot,
   downloadTimeoutForFamily,
   parseVersion,
@@ -613,4 +683,5 @@ export {
   verifyRegularFileIdentity,
   waitForNewDownload,
   waitForServiceWorkerControl,
+  writeFailedWebDriverRun,
 }

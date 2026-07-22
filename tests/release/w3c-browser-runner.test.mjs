@@ -5,9 +5,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { strToU8, zipSync } from 'fflate'
+import { JSDOM } from 'jsdom'
 import {
   assertDefaultZip,
   assertProject,
+  clickProjectAction,
   downloadSnapshot,
   downloadTimeoutForFamily,
   parseVersion,
@@ -16,7 +18,109 @@ import {
   verifyRegularFileIdentity,
   waitForNewDownload,
   waitForServiceWorkerControl,
+  writeFailedWebDriverRun,
 } from '../../scripts/run-w3c-browser.mjs'
+
+const fileMenuLocator = {
+  using: 'xpath',
+  value: '//details[summary[normalize-space(.)="File"]]',
+}
+const projectActionsLocator = {
+  using: 'css selector',
+  value: '[aria-label="Project actions"]',
+}
+const saveProjectLocator = {
+  using: 'xpath',
+  value: './/button[normalize-space(.)="Save Project"]',
+}
+
+function assertLocator(actual, expected) {
+  assert.deepEqual({ using: actual.using, value: actual.value }, expected)
+}
+
+function projectActionButton(node, { displayed = true, enabled = true, clickError } = {}) {
+  const calls = []
+  return {
+    calls,
+    node,
+    async isDisplayed() { return displayed },
+    async isEnabled() { return enabled },
+    async click() {
+      calls.push('click')
+      if (clickError) throw clickError
+    },
+  }
+}
+
+function projectActionDriver({
+  buttons,
+  fileMenuCount = 1,
+  projectActionsCount = 1,
+  open = false,
+}) {
+  const calls = []
+  const summary = {
+    async click() {
+      calls.push('open-file')
+      open = true
+    },
+  }
+  const projectActions = {
+    async findElements(locator) {
+      assertLocator(locator, saveProjectLocator)
+      return buttons
+    },
+  }
+  const fileMenu = {
+    async getAttribute(name) {
+      assert.equal(name, 'open')
+      return open ? 'true' : null
+    },
+    async findElement(locator) {
+      assertLocator(locator, { using: 'css selector', value: 'summary' })
+      return summary
+    },
+    async findElements(locator) {
+      assertLocator(locator, projectActionsLocator)
+      return Array.from({ length: projectActionsCount }, () => projectActions)
+    },
+  }
+  return {
+    calls,
+    async findElements(locator) {
+      assertLocator(locator, fileMenuLocator)
+      return Array.from({ length: fileMenuCount }, () => fileMenu)
+    },
+    async executeScript(script, element) {
+      return new Function(script).call(null, element.node)
+    },
+    async wait(predicate) {
+      assert.equal(await predicate(), true)
+    },
+  }
+}
+
+function projectActionFixture() {
+  const dom = new JSDOM(`
+    <div>
+      <div hidden><button id="hidden">Save Project</button></div>
+      <div aria-hidden="true"><button id="aria-hidden">Save Project</button></div>
+      <div inert><button id="inert">Save Project</button></div>
+      <button id="not-displayed">Save Project</button>
+      <button id="disabled" disabled>Save Project</button>
+      <button id="visible">Save Project</button>
+    </div>
+  `)
+  const button = (id, options) => projectActionButton(dom.window.document.getElementById(id), options)
+  return {
+    hidden: button('hidden'),
+    ariaHidden: button('aria-hidden'),
+    inert: button('inert'),
+    notDisplayed: button('not-displayed', { displayed: false }),
+    disabled: button('disabled', { enabled: false }),
+    visible: button('visible'),
+  }
+}
 
 function sha256(bytes) {
   return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
@@ -279,6 +383,123 @@ test('reactivates Safari after a completed download without touching Firefox', a
   calls.length = 0
   await restoreBrowserWindowAfterDownload(driver, 'firefox')
   assert.deepEqual(calls, [])
+})
+
+test('opens File and clicks only the visible interactable Save Project action', async () => {
+  const fixture = projectActionFixture()
+  const driver = projectActionDriver({ buttons: Object.values(fixture) })
+
+  await clickProjectAction(driver, 'Save Project')
+
+  assert.deepEqual(driver.calls, ['open-file'])
+  assert.deepEqual(fixture.hidden.calls, [])
+  assert.deepEqual(fixture.ariaHidden.calls, [])
+  assert.deepEqual(fixture.inert.calls, [])
+  assert.deepEqual(fixture.notDisplayed.calls, [])
+  assert.deepEqual(fixture.disabled.calls, [])
+  assert.deepEqual(fixture.visible.calls, ['click'])
+})
+
+test('does not toggle an already-open File disclosure before Save Project', async () => {
+  const fixture = projectActionFixture()
+  const driver = projectActionDriver({ buttons: [fixture.visible], open: true })
+
+  await clickProjectAction(driver, 'Save Project')
+
+  assert.deepEqual(driver.calls, [])
+  assert.deepEqual(fixture.visible.calls, ['click'])
+})
+
+test('fails closed when File or Project actions has no unique semantic owner', async () => {
+  const fixture = projectActionFixture()
+  await assert.rejects(
+    clickProjectAction(projectActionDriver({ buttons: [fixture.visible], fileMenuCount: 0 }), 'Save Project'),
+    /exactly one File menu/,
+  )
+  await assert.rejects(
+    clickProjectAction(projectActionDriver({ buttons: [fixture.visible], fileMenuCount: 2 }), 'Save Project'),
+    /exactly one File menu/,
+  )
+  await assert.rejects(
+    clickProjectAction(projectActionDriver({ buttons: [fixture.visible], projectActionsCount: 0 }), 'Save Project'),
+    /exactly one Project actions owner/,
+  )
+  await assert.rejects(
+    clickProjectAction(projectActionDriver({ buttons: [fixture.visible], projectActionsCount: 2 }), 'Save Project'),
+    /exactly one Project actions owner/,
+  )
+})
+
+test('fails closed when Save Project has no unique interactable action', async () => {
+  const fixture = projectActionFixture()
+  await assert.rejects(
+    clickProjectAction(projectActionDriver({ buttons: [
+      fixture.notDisplayed,
+      fixture.ariaHidden,
+    ] }), 'Save Project'),
+    /exactly one visible interactable Save Project action/,
+  )
+  await assert.rejects(
+    clickProjectAction(projectActionDriver({ buttons: [fixture.visible, projectActionButton(fixture.visible.node)] }), 'Save Project'),
+    /exactly one visible interactable Save Project action/,
+  )
+})
+
+test('preserves the real Save Project interaction failure', async () => {
+  const interactionFailure = new Error('Element could not be scrolled into view')
+  const fixture = projectActionFixture()
+  const driver = projectActionDriver({
+    buttons: [projectActionButton(fixture.visible.node, { clickError: interactionFailure })],
+  })
+
+  await assert.rejects(clickProjectAction(driver, 'Save Project'), interactionFailure)
+})
+
+test('persists the original Save Project failure in the versioned candidate-bound run', async (context) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'icon-w3c-failed-run-'))
+  context.after(() => rm(directory, { recursive: true, force: true }))
+  const runRoot = path.join(directory, 'firefox-152.0.6')
+  const runPath = path.join(runRoot, 'run.json')
+  const candidateId = `sha256-${'a'.repeat(64)}`
+  const interactionFailure = new Error('Element could not be scrolled into view')
+  await mkdir(runRoot)
+
+  await writeFailedWebDriverRun(runPath, {
+    candidateId,
+    family: 'firefox',
+    versionOutput: 'Mozilla Firefox 152.0.6',
+    executable: '/browsers/firefox-152/firefox',
+    driverExecutable: '/browsers/geckodriver-0.37.0/geckodriver',
+    error: interactionFailure,
+    runtime: { visibilityState: 'visible' },
+    failureScreenshotPath: path.join(runRoot, 'failure.png'),
+  })
+
+  const run = JSON.parse(await readFile(runPath, 'utf8'))
+  assert.equal(path.basename(path.dirname(runPath)), 'firefox-152.0.6')
+  assert.equal(run.status, 'failed')
+  assert.equal(run.candidateId, candidateId)
+  assert.equal(run.message, interactionFailure.message)
+  assert.equal(run.browser.family, 'firefox')
+  assert.equal(run.browser.versionOutput, 'Mozilla Firefox 152.0.6')
+  assert.equal(run.screenshot, path.relative(process.cwd(), path.join(runRoot, 'failure.png')))
+})
+
+test('keeps Save Project interaction inside the durable failed-run state machine', async () => {
+  const source = await readFile(new URL('../../scripts/run-w3c-browser.mjs', import.meta.url), 'utf8')
+  const main = source.slice(source.indexOf('async function main()'))
+  const failureBoundary = main.indexOf('try {')
+  const saveInteraction = main.indexOf("await clickProjectAction(driver, 'Save Project')", failureBoundary)
+  const failureHandler = main.indexOf('} catch (error) {', saveInteraction)
+  const failedRecord = main.indexOf('await writeFailedWebDriverRun(runPath', failureHandler)
+
+  assert.notEqual(failureBoundary, -1)
+  assert.notEqual(saveInteraction, -1)
+  assert.notEqual(failureHandler, -1)
+  assert.notEqual(failedRecord, -1)
+  assert.ok(failureBoundary < saveInteraction)
+  assert.ok(saveInteraction < failureHandler)
+  assert.ok(failureHandler < failedRecord)
 })
 
 test('accepts only the closed default three-target ZIP', () => {
