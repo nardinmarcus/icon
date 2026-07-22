@@ -8,6 +8,7 @@ import test from 'node:test'
 import { xcodeDvtActoolExternalCapabilityMessage } from '../toolchains/ios/xcode-dvt-actool-external-capability.fixture.mjs'
 import { xcodeDvtDestinationExternalCapabilityMessage } from '../toolchains/ios/xcode-dvt-destination-external-capability.fixture.mjs'
 import { xcodeDvtExternalCapabilityMessage } from '../toolchains/ios/xcode-dvt-external-capability.fixture.mjs'
+import { xcodeNoDvtDestinationExternalCapabilityMessage } from '../toolchains/ios/xcode-no-dvt-destination-external-capability.fixture.mjs'
 import { recordNativeReleaseEvidence } from '../../scripts/record-native-release-evidence.mjs'
 import { writeReleaseCandidate } from '../../scripts/release-candidate.mjs'
 import {
@@ -183,6 +184,29 @@ function iosDestinationExternalCapability(repositoryRoot, overrides = {}) {
       sdk: '26.5',
       coreSimulatorInstalled: '1051.50.0',
       coreSimulatorRequired: '1051.55.0',
+    },
+    destination: 'generic/platform=iOS',
+    exitCode: 70,
+    message,
+    ...overrides,
+  }
+}
+
+function iosNoDvtDestinationExternalCapability(repositoryRoot, overrides = {}) {
+  const message = xcodeNoDvtDestinationExternalCapabilityMessage.replaceAll(
+    '/private/tmp/icon-toolchain',
+    path.join(repositoryRoot, '.tmp/toolchains/ios'),
+  )
+  return {
+    classification: 'required-destination-unavailable',
+    phase: 'device-build',
+    tool: 'xcodebuild',
+    versions: {
+      xcode: '26.6',
+      xcodeBuild: '17F113',
+      sdk: '26.5',
+      coreSimulatorInstalled: null,
+      coreSimulatorRequired: null,
     },
     destination: 'generic/platform=iOS',
     exitCode: 70,
@@ -659,6 +683,108 @@ test('no-actool DVT destination recorder rejects raw, probe, command, candidate,
       const manifestBytes = await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')))
 
       await assert.rejects(recordEvidence(repositoryRoot), /eligible candidate-bound MVP outcome|external Xcode capability/)
+      assert.deepEqual(
+        await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))),
+        manifestBytes,
+      )
+    })
+  }
+})
+
+test('no-DVT missing-platform destination unavailability preserves the exact candidate-bound diagnostic', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'android', 'passed')
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'ios', 'unavailable', {
+    enabledAppearances: ['dark', 'tinted'],
+    externalCapability: iosNoDvtDestinationExternalCapability(repositoryRoot),
+  })
+
+  const result = await recordEvidence(repositoryRoot)
+  assert.deepEqual(result.outcomes, { android: 'passed', ios: 'unavailable' })
+  const manifest = await readManifest(repositoryRoot)
+  const iosRequirement = requirement(manifest, 'ios-xcode')
+  assert.equal(iosRequirement.status, 'blocked')
+  assert.deepEqual(iosRequirement.blockers, [iosNoDvtDestinationExternalCapability(repositoryRoot).message])
+  const iosRecord = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...iosRequirement.evidence[0].path.split('/')),
+    'utf8',
+  ))
+  assert.equal(iosRecord.environment.materialization.files, 5)
+  assert.deepEqual(
+    iosRecord.environment.toolchain.externalCapability,
+    iosNoDvtDestinationExternalCapability(repositoryRoot),
+  )
+})
+
+test('no-DVT missing-platform recorder rejects raw, closure, command, candidate, and version tampering', async (context) => {
+  const fixtures = [
+    {
+      name: 'mixed raw diagnostic',
+      mutate({ run }) {
+        const message = `${run.message}\nSwiftCompile failed for destination generic/platform=iOS.`
+        run.message = message
+        run.externalCapability.message = message
+      },
+    },
+    {
+      name: 'raw command root mismatch',
+      mutate({ run, repositoryRoot }) {
+        const expectedRoot = path.join(repositoryRoot, '.tmp/toolchains/ios')
+        const message = run.message.replaceAll(expectedRoot, '/private/tmp/other')
+        run.message = message
+        run.externalCapability.message = message
+      },
+    },
+    { name: 'probe SDK mismatch', mutate({ environment }) { environment.probes.iphoneosSdk.stdout = '26.4' } },
+    { name: 'failed command exit mismatch', mutate({ commands }) { commands[0].exitCode = 65 } },
+    { name: 'failed command project mismatch', mutate({ commands }) { commands[0].args[1] = '/private/tmp/other/IconToolchain.xcodeproj' } },
+    { name: 'failed command destination mismatch', mutate({ commands }) { commands[0].args[9] = 'generic/platform=iOS Simulator' } },
+    { name: 'failed command result bundle mismatch', mutate({ commands }) { commands[0].args[13] = '/private/tmp/other/device-build.xcresult' } },
+    {
+      name: 'incomplete materialized closure',
+      mutate({ materialized, structural }) {
+        materialized.files = materialized.files.filter((file) => !file.path.includes('AppIcon-Tinted'))
+        structural.files = structural.files.filter((file) => !file.path.includes('AppIcon-Tinted'))
+      },
+    },
+    {
+      name: 'materialized hash mismatch',
+      mutate({ structural }) { structural.files[0].sha256 = rawHash('mismatch') },
+    },
+    { name: 'candidate mismatch', mutate({ run }) { run.candidateId = `sha256-${'f'.repeat(64)}` } },
+    { name: 'version record mismatch', mutate({ run }) { run.externalCapability.versions.sdk = '26.4' } },
+  ]
+
+  for (const fixture of fixtures) {
+    await context.test(fixture.name, async (caseContext) => {
+      const { repositoryRoot, candidate } = await createRepository()
+      caseContext.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+      await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'android', 'passed')
+      await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'ios', 'unavailable', {
+        enabledAppearances: ['dark', 'tinted'],
+        externalCapability: iosNoDvtDestinationExternalCapability(repositoryRoot),
+      })
+      const base = path.join(repositoryRoot, '.tmp/toolchains/ios')
+      const runPath = path.join(base, 'run.json')
+      const environmentPath = path.join(base, 'environment.json')
+      const commandsPath = path.join(base, 'commands.json')
+      const materializedPath = path.join(base, 'materialized-input.json')
+      const structuralPath = path.join(base, 'structural-preflight.json')
+      const run = JSON.parse(await readFile(runPath, 'utf8'))
+      const environment = JSON.parse(await readFile(environmentPath, 'utf8'))
+      const commands = JSON.parse(await readFile(commandsPath, 'utf8'))
+      const materialized = JSON.parse(await readFile(materializedPath, 'utf8'))
+      const structural = JSON.parse(await readFile(structuralPath, 'utf8'))
+      fixture.mutate({ run, environment, commands, materialized, structural, repositoryRoot })
+      await writeJson(runPath, run)
+      await writeJson(environmentPath, environment)
+      await writeJson(commandsPath, commands)
+      await writeJson(materializedPath, materialized)
+      await writeJson(structuralPath, structural)
+      const manifestBytes = await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')))
+
+      await assert.rejects(recordEvidence(repositoryRoot), /eligible candidate-bound MVP outcome|external Xcode capability|materialized|structural|closed file set/)
       assert.deepEqual(
         await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))),
         manifestBytes,

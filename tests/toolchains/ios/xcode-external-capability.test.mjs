@@ -4,6 +4,7 @@ import { xcodeDvtActoolExternalCapabilityMessage } from './xcode-dvt-actool-exte
 import { xcodeDvtDestinationExternalCapabilityMessage } from './xcode-dvt-destination-external-capability.fixture.mjs'
 import { xcodeDvtExternalCapabilityMessage } from './xcode-dvt-external-capability.fixture.mjs'
 import { classifyExternalXcodeIncapability } from './xcode-external-capability.mjs'
+import { xcodeNoDvtDestinationExternalCapabilityMessage } from './xcode-no-dvt-destination-external-capability.fixture.mjs'
 
 const candidateId = `sha256-${'a'.repeat(64)}`
 
@@ -158,11 +159,29 @@ test('classifies the complete no-actool device-build DVT destination envelope wi
   })
 })
 
+test('classifies the exact Xcode 26.6 no-DVT missing-platform destination envelope', () => {
+  assert.deepEqual(classify(xcodeNoDvtDestinationExternalCapabilityMessage, {
+    materializedFileCount: 5,
+    phase: 'device-build',
+    exitCode: 70,
+  }), {
+    classification: 'required-destination-unavailable',
+    phase: 'device-build',
+    tool: 'xcodebuild',
+    versions: {
+      xcode: '26.6',
+      xcodeBuild: '17F113',
+      sdk: '26.5',
+      coreSimulatorInstalled: null,
+      coreSimulatorRequired: null,
+    },
+    destination: 'generic/platform=iOS',
+    exitCode: 70,
+    message: xcodeNoDvtDestinationExternalCapabilityMessage,
+  })
+})
+
 test('rejects incomplete, reordered, spliced, or wrong-context DVT destination envelopes', async (context) => {
-  const withoutDvtPrelude = xcodeDvtDestinationExternalCapabilityMessage
-    .split('\n')
-    .filter((_, index) => index < 12 || index > 23)
-    .join('\n')
   const cases = [
     ['missing command prelude', xcodeDvtDestinationExternalCapabilityMessage.replace('Command line invocation:\n', '')],
     ['wrong build configuration', xcodeDvtDestinationExternalCapabilityMessage.replace('-configuration Release', '-configuration Debug')],
@@ -175,7 +194,6 @@ test('rejects incomplete, reordered, spliced, or wrong-context DVT destination e
     ['wrong SDKROOT', xcodeDvtDestinationExternalCapabilityMessage.replace('SDKROOT = iphoneos26.5', 'SDKROOT = iphoneos26.4')],
     ['reordered DVT domain and code', xcodeDvtDestinationExternalCapabilityMessage.replace('Domain: DVTCoreSimulatorAdditionsErrorDomain\nCode: 3', 'Code: 3\nDomain: DVTCoreSimulatorAdditionsErrorDomain')],
     ['duplicated DVT presenter', xcodeDvtDestinationExternalCapabilityMessage.replace('Domain: DVTCoreSimulatorAdditionsErrorDomain', 'DVTErrorPresenter: Unable to load simulator devices.\nDomain: DVTCoreSimulatorAdditionsErrorDomain')],
-    ['missing complete DVT prelude', withoutDvtPrelude],
     ['arbitrary DVT presenter prefix', xcodeDvtDestinationExternalCapabilityMessage.replace('2026-01-01 00:00:00.000 xcodebuild[100:200]  DVTErrorPresenter:', 'arbitrary-prefix DVTErrorPresenter:')],
     ['invalid CoreSimulator version relationship', xcodeDvtDestinationExternalCapabilityMessage.replaceAll('1051.50.0', '1051.55.0')],
     ['spliced iOSSimulator version pair', xcodeDvtDestinationExternalCapabilityMessage.replace('returned nil (Error Domain=', 'returned nil (Current version (1.0) is older than build version (2.0). Error Domain=')],
@@ -222,13 +240,94 @@ test('rejects incomplete, reordered, spliced, or wrong-context DVT destination e
     })
   }
 
-  assert.equal(classify(withoutDvtPrelude, {
-    materializedFileCount: 0,
-    xcodeVersion: '26.5',
-    xcodeBuild: '17F112',
-    phase: 'device-build',
-    exitCode: 65,
-  }), null)
+})
+
+test('rejects incomplete, altered, or product-failure no-DVT destination envelopes', async (context) => {
+  const noDvtLines = xcodeNoDvtDestinationExternalCapabilityMessage.split('\n')
+  const cases = [
+    ['missing command prelude', xcodeNoDvtDestinationExternalCapabilityMessage.replace('Command line invocation:\n', '')],
+    ['missing invocation', noDvtLines.filter((_, index) => index !== 1).join('\n')],
+    ['missing settings header', xcodeNoDvtDestinationExternalCapabilityMessage.replace('Build settings from command line:\n', '')],
+    ['altered settings header', xcodeNoDvtDestinationExternalCapabilityMessage.replace('Build settings from command line:', 'Build settings:')],
+    ['closure only', noDvtLines.slice(-5).join('\n')],
+    ['wrong build configuration', xcodeNoDvtDestinationExternalCapabilityMessage.replace('-configuration Release', '-configuration Debug')],
+    ['wrong command SDK', xcodeNoDvtDestinationExternalCapabilityMessage.replace('-sdk iphoneos', '-sdk iphonesimulator')],
+    ['wrong command destination', xcodeNoDvtDestinationExternalCapabilityMessage.replace('-destination generic/platform=iOS', '-destination generic/platform=iOS Simulator')],
+    ['wrong scheme', xcodeNoDvtDestinationExternalCapabilityMessage.replace('-scheme IconToolchain', '-scheme OtherToolchain')],
+    ['spliced derived data path', xcodeNoDvtDestinationExternalCapabilityMessage.replace('/private/tmp/icon-toolchain/DerivedData-device', '/private/tmp/other/DerivedData-device')],
+    ['traversal-shaped project path', xcodeNoDvtDestinationExternalCapabilityMessage.replace('/private/tmp/icon-toolchain/project/IconToolchain.xcodeproj', '/private/tmp/icon-toolchain/project/../other/IconToolchain.xcodeproj')],
+    ['wrong result bundle path', xcodeNoDvtDestinationExternalCapabilityMessage.replaceAll('/private/tmp/icon-toolchain/device-build.xcresult', '/private/tmp/other/device-build.xcresult')],
+    ['wrong SDKROOT', xcodeNoDvtDestinationExternalCapabilityMessage.replace('SDKROOT = iphoneos26.5', 'SDKROOT = iphoneos26.4')],
+    ['missing result-bundle line', xcodeNoDvtDestinationExternalCapabilityMessage.replace('Writing result bundle at path:\n', '')],
+    ['wrong destination specifier', xcodeNoDvtDestinationExternalCapabilityMessage.replace('{ generic:1, platform:iOS }', '{ generic:1, platform:iOS Simulator }')],
+    ['wrong ineligible scheme', xcodeNoDvtDestinationExternalCapabilityMessage.replace('for the "IconToolchain" scheme:', 'for the "OtherToolchain" scheme:')],
+    ['wrong required SDK', xcodeNoDvtDestinationExternalCapabilityMessage.replace('iOS 26.5 is not installed', 'iOS 26.4 is not installed')],
+    ['incomplete closure', xcodeNoDvtDestinationExternalCapabilityMessage.replace('\n\tIneligible destinations for the "IconToolchain" scheme:', '')],
+    ['unknown extra error', `${xcodeNoDvtDestinationExternalCapabilityMessage}\nerror: Unknown build failure.`],
+    ['Swift compile failure', `${xcodeNoDvtDestinationExternalCapabilityMessage}\nSwiftCompile failed for destination generic/platform=iOS.`],
+    ['Clang compile failure', `${xcodeNoDvtDestinationExternalCapabilityMessage}\nCompileC /private/tmp/IconToolchain.o /private/tmp/IconToolchain.m normal arm64\nclang: error: compilation failed`],
+    ['link failure', `${xcodeNoDvtDestinationExternalCapabilityMessage}\nLd /private/tmp/IconToolchain.app/IconToolchain normal\nclang: error: linker command failed with exit code 1`],
+    ['asset-catalog failure', `${xcodeNoDvtDestinationExternalCapabilityMessage}\nCompileAssetCatalog failed for destination generic/platform=iOS.`],
+    ['actool failure', `${xcodeNoDvtDestinationExternalCapabilityMessage}\ncom.apple.actool.errors: AppIcon compilation failed.`],
+    ['code-signing failure', `${xcodeNoDvtDestinationExternalCapabilityMessage}\nCodeSign /private/tmp/IconToolchain.app failed.`],
+  ]
+
+  for (const [name, message] of cases) {
+    await context.test(name, () => {
+      assert.equal(classify(message, {
+        materializedFileCount: 5,
+        phase: 'device-build',
+        exitCode: 70,
+      }), null)
+    })
+  }
+
+  for (const [name, overrides] of [
+    ['wrong Xcode', { xcodeVersion: '26.5' }],
+    ['wrong Xcode build', { xcodeBuild: '17F112' }],
+    ['wrong SDK', { sdkVersion: '26.4' }],
+    ['wrong expected Xcode', { expectedXcodeVersion: '26.5' }],
+    ['wrong expected Xcode build', { expectedXcodeBuild: '17F112' }],
+    ['wrong expected SDK', { expectedSdkVersion: '26.4' }],
+    ['wrong phase', { phase: 'show-build-settings' }],
+    ['wrong destination', { destination: 'generic/platform=iOS Simulator' }],
+    ['wrong exit', { exitCode: 65 }],
+    ['wrong file count', { materializedFileCount: 4 }],
+    ['missing materialization', { materializationPassed: false }],
+    ['missing structural preflight', { structuralPreflightPassed: false }],
+    ['product failure guard', { productFailure: true }],
+  ]) {
+    await context.test(name, () => {
+      assert.equal(classify(xcodeNoDvtDestinationExternalCapabilityMessage, {
+        materializedFileCount: 5,
+        phase: 'device-build',
+        exitCode: 70,
+        ...overrides,
+      }), null)
+    })
+  }
+
+  await context.test('matching but unsupported Xcode baseline', () => {
+    assert.equal(classify(xcodeNoDvtDestinationExternalCapabilityMessage, {
+      materializedFileCount: 5,
+      phase: 'device-build',
+      exitCode: 70,
+      xcodeVersion: '26.5',
+      xcodeBuild: '17F112',
+      expectedXcodeVersion: '26.5',
+      expectedXcodeBuild: '17F112',
+    }), null)
+  })
+
+  await context.test('matching but unsupported SDK baseline', () => {
+    assert.equal(classify(xcodeNoDvtDestinationExternalCapabilityMessage.replaceAll('26.5', '26.4'), {
+      materializedFileCount: 5,
+      phase: 'device-build',
+      exitCode: 70,
+      sdkVersion: '26.4',
+      expectedSdkVersion: '26.4',
+    }), null)
+  })
 })
 
 test('rejects genuine or mixed product failures in the DVT destination envelope', async (context) => {

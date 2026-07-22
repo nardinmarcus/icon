@@ -14,6 +14,12 @@ const dvtDestinationEnvelope = Object.freeze({
   exitCode: 70,
   materializedFileCount: 5,
 })
+const noDvtDestinationEnvelope = Object.freeze({
+  ...dvtDestinationEnvelope,
+  xcodeVersion: '26.6',
+  xcodeBuild: '17F113',
+  sdkVersion: '26.5',
+})
 
 function compareVersions(left, right) {
   const leftParts = left.split('.').map(Number)
@@ -250,11 +256,15 @@ function matchesDvtDestinationClosure(lines, sdkVersion) {
   )
 }
 
-function isDvtDestinationEnvelopeFamily(message, sdkVersion) {
+function isStructuredDeviceDestinationEnvelopeFamily(message, sdkVersion) {
   const lines = message.split('\n')
   return (
-    matchesDvtDestinationInvocationPrelude(lines, sdkVersion)
-    && matchesDvtDestinationClosure(lines, sdkVersion)
+    matchesDvtDestinationClosure(lines, sdkVersion)
+    || (
+      lines.some((line) => /^\s+\/Applications\/Xcode\.app\/Contents\/Developer\/usr\/bin\/xcodebuild\b/.test(line))
+      && lines.includes('Build settings from command line:')
+      && lines.some((line) => line === 'xcodebuild: error: Unable to find a destination matching the provided destination specifier:')
+    )
   )
 }
 
@@ -286,13 +296,33 @@ function classifyDvtDestinationEnvelope(message, sdkVersion) {
   }
 }
 
+function classifyNoDvtDestinationEnvelope(message, sdkVersion) {
+  const lines = message.split('\n')
+  if (
+    sdkVersion !== noDvtDestinationEnvelope.sdkVersion
+    || lines.length !== 17
+    || !matchesDvtDestinationInvocationPrelude(lines, sdkVersion)
+    || !matchesDvtDestinationClosure(lines, sdkVersion)
+  ) {
+    return null
+  }
+
+  return {
+    classification: 'required-destination-unavailable',
+    coreSimulator: null,
+    strictBaseline: noDvtDestinationEnvelope,
+  }
+}
+
 function classificationFor(message, sdkVersion) {
   const dvtActool = classifyDvtActoolEnvelope(message)
   if (dvtActool) return dvtActool
   const dvtDestination = classifyDvtDestinationEnvelope(message, sdkVersion)
   if (dvtDestination) return dvtDestination
+  const noDvtDestination = classifyNoDvtDestinationEnvelope(message, sdkVersion)
+  if (noDvtDestination) return noDvtDestination
   if (
-    isDvtDestinationEnvelopeFamily(message, sdkVersion)
+    isStructuredDeviceDestinationEnvelopeFamily(message, sdkVersion)
     || message.includes('DVTCoreSimulatorAdditionsErrorDomain')
     || message.includes('DVTErrorPresenter: Unable to load simulator devices.')
   ) {
@@ -404,6 +434,9 @@ export function classifyExternalXcodeIncapability({
       || xcodeVersion !== expectedXcodeVersion
       || xcodeBuild !== expectedXcodeBuild
       || sdkVersion !== expectedSdkVersion
+      || (matched.strictBaseline.xcodeVersion && xcodeVersion !== matched.strictBaseline.xcodeVersion)
+      || (matched.strictBaseline.xcodeBuild && xcodeBuild !== matched.strictBaseline.xcodeBuild)
+      || (matched.strictBaseline.sdkVersion && sdkVersion !== matched.strictBaseline.sdkVersion)
       || exitCode !== matched.strictBaseline.exitCode
       || materializedFileCount !== matched.strictBaseline.materializedFileCount
     )

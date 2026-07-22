@@ -1385,3 +1385,34 @@
 - Standards：0 hard violations、0 judgement-call smells；URL、authority、property key/value 双侧边界均闭合，配置表示仍脱敏，所有 collision/longer-token 反例逐字保留。
 - Spec：0 missing/partial、0 scope creep、0 incorrect implementation；Commander 碰撞合同、严格输入拒绝、HTTP/HTTPS mapping、no-proxy 与 fresh `GRADLE_USER_HOME` 均成立。
 - 最终范围仍为显式 Android Gradle proxy runner contract、focused/release 回归、Android runner 文档与必要 todo/lesson 账本；没有 retry、global cache、candidate、evidence、authority、deploy 或 promotion 改动。
+
+## GitHub Issue #25：识别 Xcode 26.6 no-DVT missing-platform envelope
+
+- [x] 以 b614 原始 17 行 device-build 日志固化 focused RED fixture/test
+- [x] 只在 Xcode 26.6 / 17F113、iOS SDK 26.5、exit 70、`generic/platform=iOS` 与五文件 materialized closure 精确闭合时分类为 `unavailable`
+- [x] 保持 compile/link/asset-catalog/code-signing、mixed/unknown error、SDK/path/command/closure mismatch 与 incomplete envelope 为 `failed`
+- [x] 保持 full-DVT 分类与 raw log preservation 不变，并完成同形 blast sweep
+- [x] 严格串行运行 focused GREEN、lint、typecheck、完整 Vitest、release suite 与 production build/public verifier
+- [x] 完成独立 Standards / Spec review、恰好一个 focused commit 与 clean-worktree 检查
+
+### Issue #25 验证计划
+
+1. 精确 RED → verify：新增 sanitized fixture 逐行复现 b614 的 invocation、SDKROOT、result bundle 与 no-DVT destination closure；当前 classifier 返回 `null`。
+2. 安全 envelope → verify：只有 expected Xcode/build/SDK、device phase/destination/exit、五文件 materialization 与 candidate/fixture prerequisites 全部一致时返回 eligible `required-destination-unavailable`。
+3. 产品失败边界 → verify：Swift/Clang/compile/link/actool/asset catalog/code signing、mixed failure、unknown/extra error 任一混入均保持 `failed`。
+4. 身份闭合 → verify：runner 保留 raw log；recorder 重跑分类并精确绑定唯一失败 command、project/derived/result paths、probe versions 与 materialized/structural closure。
+5. 禁止范围 → verify：不创建/旋转/提升 b614 或其他 candidate，不运行 #20 authority/deploy/browser，不 push/merge/关闭 Issue。
+
+### Issue #25 Progress Review
+
+- Root cause：旧 classifier 只接受固定 29 行 full-DVT prelude；b614 的精确 17 行 invocation/settings/result-bundle/destination closure 因缺少 DVT block 返回 `null`，runner 因而保持 generic `failed`。
+- 初始 focused RED 为 exact fixture actual `null`；最小扩展复用既有 invocation 与 destination closure parser，新增固定 no-DVT baseline，只接受 Xcode 26.6 / 17F113、SDK 26.5、device-build exit 70、五文件 materialization 与完整身份闭合。
+- 首轮负向矩阵发现 malformed structured envelope 会回落 generic matcher；补上 terminal-family fail-closed 后 classifier 139/139、runner/recorder 72/72。独立双轴审查随后以 6 个 RED 复现 missing invocation/settings、closure-only 及 Xcode/SDK 双侧一致漂移，修复后 focused 43/43、classifier/runner/recorder 217/217。
+- Blast sweep 仅发现 runner 与 durable recorder 两个生产消费点，均复用同一严格 classifier；其余命中为 fixture/test 或既有持久 full-DVT 证据，未改写历史记录。raw message 逐字保留，既有 full-DVT 正负路径在同套回归中保持通过。
+- 修正后 lint、typecheck、44 files / 428 Vitest、release suite 104 top-level / 284 total tests、production build/public-release verifier 全部通过。
+
+### Issue #25 Final Review
+
+- Standards 复审：0 hard violations、0 judgement-call smells；structured-device terminal family 覆盖残缺 invocation/settings/closure，函数名与职责一致。
+- Spec 复审：0 missing/partial、0 scope creep、0 implemented-but-wrong；精确 no-DVT envelope、固定版本身份、raw/full-DVT preservation、负向 fail-closed 与禁止范围全部闭合。
+- 最终范围仅包含严格 iOS external-capability classifier、fixture/tests、iOS runner 文档与必要 todo/lesson 账本；未创建/旋转/提升 candidate，未运行 #20 authority/deploy/browser，未 push/merge/关闭 Issue。

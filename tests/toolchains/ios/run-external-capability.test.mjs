@@ -3,6 +3,7 @@ import test from 'node:test'
 import { xcodeDvtActoolExternalCapabilityMessage } from './xcode-dvt-actool-external-capability.fixture.mjs'
 import { xcodeDvtDestinationExternalCapabilityMessage } from './xcode-dvt-destination-external-capability.fixture.mjs'
 import { xcodeDvtExternalCapabilityMessage } from './xcode-dvt-external-capability.fixture.mjs'
+import { xcodeNoDvtDestinationExternalCapabilityMessage } from './xcode-no-dvt-destination-external-capability.fixture.mjs'
 import { classifyExternalXcodeRunnerOutcome } from './xcode-external-capability.mjs'
 
 const candidateId = `sha256-${'a'.repeat(64)}`
@@ -79,6 +80,28 @@ test('runner preserves the exact no-actool device-build DVT destination outcome 
   assert.equal(outcome.details.externalCapability.message, xcodeDvtDestinationExternalCapabilityMessage)
 })
 
+test('runner preserves the exact no-DVT missing-platform destination outcome before generic failure handling', () => {
+  const outcome = classify(xcodeNoDvtDestinationExternalCapabilityMessage, {
+    materializedFileCount: 5,
+    phase: 'device-build',
+    exitCode: 70,
+  })
+
+  assert.equal(outcome.status, 'unavailable')
+  assert.equal(outcome.exitCode, 2)
+  assert.equal(outcome.details.phase, 'device-build')
+  assert.equal(outcome.details.message, xcodeNoDvtDestinationExternalCapabilityMessage)
+  assert.equal(outcome.details.externalCapability.message, xcodeNoDvtDestinationExternalCapabilityMessage)
+  assert.equal(outcome.details.externalCapability.classification, 'required-destination-unavailable')
+  assert.deepEqual(outcome.details.externalCapability.versions, {
+    xcode: '26.6',
+    xcodeBuild: '17F113',
+    sdk: '26.5',
+    coreSimulatorInstalled: null,
+    coreSimulatorRequired: null,
+  })
+})
+
 test('runner keeps malformed or mixed actool outcomes failed', () => {
   assert.equal(classify(`${xcodeDvtActoolExternalCapabilityMessage}\nAssets.xcassets: warning: AppIcon is malformed.`, {
     materializedFileCount: 5,
@@ -87,6 +110,22 @@ test('runner keeps malformed or mixed actool outcomes failed', () => {
     productFailure: true,
   }), null)
   assert.equal(classify(xcodeDvtExternalCapabilityMessage, { productFailure: true }), null)
+})
+
+test('runner keeps malformed or mixed no-DVT destination outcomes failed', () => {
+  assert.equal(classify(`${xcodeNoDvtDestinationExternalCapabilityMessage}\nSwiftCompile failed for destination generic/platform=iOS.`, {
+    materializedFileCount: 5,
+    phase: 'device-build',
+    exitCode: 70,
+  }), null)
+  assert.equal(classify(xcodeNoDvtDestinationExternalCapabilityMessage.replace(
+    'Writing result bundle at path:',
+    'Result bundle:',
+  ), {
+    materializedFileCount: 5,
+    phase: 'device-build',
+    exitCode: 70,
+  }), null)
 })
 
 test('runner keeps mixed DVT and product failures outside unavailable', () => {
