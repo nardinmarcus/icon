@@ -8,8 +8,16 @@ import {
   verifyReleaseCandidateBinding,
 } from '../release-candidate-binding.mjs'
 import { resetToolchainOutput } from '../safe-output-root.mjs'
+import {
+  configureAndroidGradleProxy,
+  parseAndroidGradleProxy,
+} from './gradle-proxy.mjs'
 
 const root = process.cwd()
+const {
+  ICON_ANDROID_GRADLE_PROXY: androidGradleProxyInput,
+  ...runnerEnvironment
+} = process.env
 const evidenceRoot = path.join(root, '.tmp/toolchains/android')
 const workRoot = path.join(evidenceRoot, 'project')
 const projectSource = path.join(root, 'tests/toolchains/android/project')
@@ -28,7 +36,7 @@ function execute(command, args, options = {}) {
   return spawnSync(command, args, {
     cwd: options.cwd ?? root,
     encoding: 'utf8',
-    env: options.env ?? process.env,
+    env: options.env ?? runnerEnvironment,
     maxBuffer: 64 * 1024 * 1024,
   })
 }
@@ -116,6 +124,11 @@ if (productExport) {
   }
 }
 await writeRun({ status: 'running', startedAt: new Date().toISOString() })
+try {
+  parseAndroidGradleProxy(androidGradleProxyInput)
+} catch (error) {
+  await finish('failed', { phase: 'proxy-config', message: error.message }, 1)
+}
 if (productExport && inputProfile !== 'slice1' && inputProfile !== 'mvp') {
   await finish(
     'failed',
@@ -314,14 +327,19 @@ if (unzip.status !== 0) {
 }
 
 const gradle = path.join(gradleHome, 'gradle-9.5.0/bin/gradle')
-const buildEnv = {
-  ...process.env,
+const baseBuildEnv = {
+  ...runnerEnvironment,
   JAVA_HOME: javaHome,
   ANDROID_HOME: androidHome,
   GRADLE_USER_HOME: path.join(evidenceRoot, 'gradle-user-home'),
 }
+const gradleProxyConfiguration = configureAndroidGradleProxy(baseBuildEnv, androidGradleProxyInput)
+const buildEnv = gradleProxyConfiguration.environment
 const gradleVersion = execute(gradle, ['--version'], { cwd: workRoot, env: buildEnv })
-await writeFile(path.join(evidenceRoot, 'gradle-version.log'), `${gradleVersion.stdout}${gradleVersion.stderr}`)
+await writeFile(
+  path.join(evidenceRoot, 'gradle-version.log'),
+  gradleProxyConfiguration.redact(`${gradleVersion.stdout}${gradleVersion.stderr}`),
+)
 if (gradleVersion.status !== 0 || !gradleVersion.stdout.includes('Gradle 9.5.0') || !gradleVersion.stdout.match(/Launcher JVM:\s+17/)) {
   await finish('failed', { phase: 'gradle-bootstrap', message: 'Gradle 9.5.0 did not start on JDK 17.' }, 1)
 }
@@ -331,7 +349,10 @@ const build = execute(
   ['--no-daemon', '--stacktrace', '--warning-mode=all', 'clean', ':app:assembleDebug', ':app:lintDebug'],
   { cwd: workRoot, env: buildEnv },
 )
-await writeFile(path.join(evidenceRoot, 'gradle.log'), `${build.stdout}${build.stderr}`)
+await writeFile(
+  path.join(evidenceRoot, 'gradle.log'),
+  gradleProxyConfiguration.redact(`${build.stdout}${build.stderr}`),
+)
 if (build.status !== 0) {
   await finish('failed', { phase: 'gradle', exitCode: build.status, message: 'The Android Gradle build failed.' }, build.status ?? 1)
 }
@@ -418,7 +439,7 @@ const buildEvidence = Object.freeze({
 })
 const runtime = execute(process.execPath, ['tests/toolchains/android/runtime.mjs'], {
   env: {
-    ...buildEnv,
+    ...baseBuildEnv,
     ICON_ANDROID_APK: apk,
     ICON_ANDROID_EVIDENCE_ROOT: evidenceRoot,
     ICON_ANDROID_LAYER_RESOURCE_TYPES: JSON.stringify(layerResourceTypes),

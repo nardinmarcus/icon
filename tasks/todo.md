@@ -1329,3 +1329,59 @@
 
 - 最终实现 diff 仅为目标 test call 的一个 timeout 参数；没有产品实现、fixture、assertion、Vitest global config 或 candidate/evidence 改动。
 - 10 秒是基于 focused/full-suite 实测的单用例有界预算；失败记录继续作为不可变审计输入，Issue #20 后续仍必须冻结全新 candidate 并从头重建证据。
+
+## GitHub Issue #24：Android Gradle 显式代理合同
+
+- [x] 以 focused Node contract test 留存 runner 缺少显式 Gradle proxy mapping 的 RED
+- [x] 增加 credential-free、显式 opt-in 的 HTTP proxy 输入，并同时映射 HTTP/HTTPS JVM properties
+- [x] 在 materialization/build 前拒绝 credentials、非 HTTP scheme、非法 host/port 与额外 URL 成分
+- [x] 保持 no-proxy 环境、fresh evidence-local `GRADLE_USER_HOME`、commands/run/environment/log/evidence 脱敏边界不变
+- [x] 通过本机代理完成 Google Maven 与 Maven Central 只读 network readiness probe，不创建或提升候选证据
+- [x] 运行 lint、typecheck、完整 Vitest、release suite 与 production build/public verifier
+- [x] 完成独立 Standards / Spec review、恰好一个 focused commit 与 clean-worktree 检查
+
+### Issue #24 验证计划
+
+1. Proxy mapping RED/GREEN → verify：`ICON_ANDROID_GRADLE_PROXY=http://host:port` 只在显式设置时生成 `-Dhttp.proxyHost/-Dhttp.proxyPort/-Dhttps.proxyHost/-Dhttps.proxyPort`，并覆盖可能继承的 `GRADLE_OPTS`。
+2. Fail-closed 输入边界 → verify：username/password、HTTPS/SOCKS、缺 host/port、非法 DNS/IPv4/IPv6、0/65536 port、path/query/fragment 在 materialization/build 前失败，错误不回显输入。
+3. 非持久化边界 → verify：runner 的 command、environment、run、manifest 与 Gradle log 持久化路径不保存 proxy URL、host、port、输入环境或 credentials；Gradle stdout/stderr 在落盘前清除代理 token。
+4. No-proxy 与 hermetic Gradle → verify：未设置输入时 build environment 与既有行为一致，继续使用 `.tmp/toolchains/android/gradle-user-home`，不改 distribution URL/hash、JDK 17、API 37.0、AAPT2、APK、Emulator 或 promotion 合同。
+5. 网络与范围 → verify：经本机 opt-in proxy 对 `dl.google.com` 与 `repo.maven.apache.org` 做只读 HTTPS readiness probe；不重跑/修改 `c702…`，不创建 candidate、不运行 Android authority、不部署或提升 evidence。
+
+### Issue #24 Progress Review
+
+- Root cause：Android runner 的 fresh evidence-local Gradle 进程只继承普通环境，没有把 macOS system proxy 转换为 JVM HTTP/HTTPS properties；JDK/Gradle 因而在 clean cache 下对 Google Maven 与 Maven Central 同时 TLS 握手失败。
+- Focused RED 为 `ERR_MODULE_NOT_FOUND`，证明 runner 没有独立 proxy contract seam；新增纯模块并接线后 focused GREEN 为 5/5，覆盖有效 HTTP/HTTPS mapping、继承 `GRADLE_OPTS` 覆盖、no-proxy identity、严格 URL 拒绝、materialization 前校验及落盘清除。
+- Opt-in 输入只进入 Gradle `--version` 与 build 两个进程；materializer、structural preflight 与 Android runtime 使用剥离该输入的环境。`GRADLE_USER_HOME` 继续固定在 `.tmp/toolchains/android/gradle-user-home`，distribution URL/hash、timeout、JDK/API/AAPT2/APK/Emulator contracts 未改。
+- 本机只读 readiness probe 经 `127.0.0.1:1082` 访问 Google Maven 与 Maven Central 均为 HTTP 200；未运行 Android authority、未触碰 `c702…`、未创建/提升 candidate/evidence、未部署。
+- Clean `npm ci` 安装 541 packages、audit 0 vulnerabilities。lint、typecheck、44 files / 428 Vitest、release suite 97 top-level / 227 tests、production build/public-release verifier 全部通过。
+
+### Issue #24 Final Review
+
+- Standards 独立审查：0 hard violations、0 judgement-call smells；Spec 独立审查：0 missing/partial、0 scope creep、0 semantic errors。
+- 最终 diff 仅包含显式 Android Gradle proxy contract、runner 接线、focused/release 回归、Android README 与必要 todo/lesson 账本；candidate manifest、durable evidence、历史 `c702…`、部署与产品 UI 均未改动。
+- 分支相对 `origin/main` 恰好一个 focused commit；不 push、不 merge、不关闭 Issue #24。
+
+### Issue #24 Commander post-review correction
+
+- [x] 以 `http://gradle:17` 留存裸 host/port 碰撞破坏 Gradle/JDK 权威证据的 focused RED
+- [x] 将日志清除收窄到完整 proxy URL/authority、显式 HTTP/HTTPS proxy property 与真实 proxy diagnostic
+- [x] 保持 credential/scheme/host/port rejection、no-proxy identity 与所有既有 proxy non-persistence 回归
+- [x] 重跑 focused、lint、typecheck、完整 Vitest、release suite 与 production build/public verifier
+- [x] 重复独立 Standards / Spec review，amend 现有单提交并确认 clean worktree
+
+### Issue #24 Commander post-review correction Progress Review
+
+- Focused RED：代理 `http://gradle:17` 会把 `Launcher JVM: 17` 错误改写为 `Launcher JVM: [redacted]`，证明裸 port 全局替换会损坏权威 Gradle/JDK 输出。
+- Focused GREEN：脱敏只匹配完整 proxy URL、`host:port` authority 与显式 `http/https.proxyHost/proxyPort` 赋值；`Gradle 9.5.0\nLauncher JVM: 17\n` 保持逐字节不变，而代理配置表示仍全部变为 `[redacted]`，focused 6/6 通过。
+- 首轮 Standards 复审发现 `{http.proxyPort=17}` / `(https.proxyPort=17)` 的容器终止符未被识别；新增 focused RED 后将属性值边界改为非 host/port 延续字符，结构化花括号/圆括号 diagnostics 均脱敏。
+- 第二轮 Standards 复审发现无边界 URL/authority 与大小写敏感 property 后缀仍会前缀改写 `http://gradle:170`、`gradle:170`、`gradleX` 与 `17X`；focused RED 精确复现后，所有结构化 token 改为大小写不敏感的双侧精确边界，longer values 逐字保留。
+- Spec 复审随后发现 property key 左侧仍可能把 `myhttp.proxyHost` / `xhttps.proxyPort` 当作目标后缀；focused RED 精确复现后，属性名也增加行首或非属性名字符左边界，只接受完整目标 property token。
+- 原有 fail-closed URL 校验、HTTP/HTTPS JVM mapping、no-proxy identity、fresh evidence-local `GRADLE_USER_HOME` 与非持久化回归均保持不变。
+- property key 左边界修复后重新通过 focused 6/6、lint、typecheck、44 files / 428 Vitest tests、release suite 98 top-level / 228 total tests、production build/public-release verifier。
+
+### Issue #24 Commander post-review correction Final Review
+
+- Standards：0 hard violations、0 judgement-call smells；URL、authority、property key/value 双侧边界均闭合，配置表示仍脱敏，所有 collision/longer-token 反例逐字保留。
+- Spec：0 missing/partial、0 scope creep、0 incorrect implementation；Commander 碰撞合同、严格输入拒绝、HTTP/HTTPS mapping、no-proxy 与 fresh `GRADLE_USER_HOME` 均成立。
+- 最终范围仍为显式 Android Gradle proxy runner contract、focused/release 回归、Android runner 文档与必要 todo/lesson 账本；没有 retry、global cache、candidate、evidence、authority、deploy 或 promotion 改动。

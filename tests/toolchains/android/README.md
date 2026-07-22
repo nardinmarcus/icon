@@ -17,6 +17,7 @@ Overall `status: passed` is written only when all three Android rasters exactly 
 - `ICON_EXPORT_ZIP`: the exact product candidate consumed by the materializer.
 - `ICON_RELEASE_CANDIDATE_ID`: optional for development runs, but required by the release entry point; identifies the exact verified repository candidate.
 - `ICON_ANDROID_CANONICAL_SIDECAR`: a real directory containing only `manifest.json`, `background.rgba`, `foreground.rgba`, and `monochrome.rgba`.
+- `ICON_ANDROID_GRADLE_PROXY`: optional, explicit credential-free `http://host:port` proxy for Gradle dependency resolution. The runner maps it to both HTTP and HTTPS JVM proxy properties only for the evidence-local Gradle processes. Credentials, unsupported schemes, malformed hosts/ports, paths, queries, and fragments fail before materialization/build. Structured proxy URL, authority, and JVM property representations are removed from persisted Gradle logs without rewriting unrelated bare host/port text; proxy configuration is never added to command, environment, run, manifest, or promoted evidence records.
 
 The runner does not install SDKs, accept licenses, create/start/stop an AVD, or select a physical device. This keeps device ownership explicit and makes a missing/ambiguous runtime `unavailable` rather than silently choosing a target.
 
