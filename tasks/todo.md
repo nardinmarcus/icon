@@ -1482,3 +1482,42 @@
 - Standards 最终复审：0 hard violations、0 judgement-call smells。
 - Spec 最终复审：0 missing/partial、0 scope creep、0 incorrect implementation；首次审查的 owner 唯一性、DOM-backed visibility 与 durable failed-run 三项均由 focused RED/GREEN 关闭，第二次复审的独立 non-displayed 覆盖也已关闭。
 - 最终范围仅含 W3C runner 的窄 Save Project action/writer seam、focused tests 与必要 todo/lesson 账本；产品 UI、PLAN、candidate、evidence、deployment 与 Issue #20 失败记录均未修改。
+
+## GitHub Issue #28：候选执行前锁定官方浏览器发布矩阵
+
+- [x] 用 focused RED 证明官方 catalog 已前进时，旧计划在任何 candidate browser invocation 前失败
+- [x] 从 credential-free 官方 Chrome、Edge、Firefox 与 Apple system Safari authority 严格解析 exact release snapshot
+- [x] 以无循环双阶段协议先持久化 plan，再让 release candidate identity 绑定 plan ID
+- [x] 让 Chromium、Firefox/Safari runner 与 durable recorder 只接受同一 candidate-bound plan 中的精确行
+- [x] 让执行前 preflight 与执行后 freshness 复用同一 resolver，并对未知、缺失、额外或网络失败 fail closed
+- [x] 证明当前 Firefox 矩阵为 153 + 152，且不创建/冻结/执行 #20 candidate，不复用 403ed6 或历史 evidence
+- [x] 严格串行运行 focused GREEN、lint、typecheck、完整 Vitest、release suite 与 production build/public verifier
+- [x] 完成 Standards / Spec 双轴审查、恰好一个 focused commit 与 clean-worktree 检查
+
+### Issue #28 验证计划
+
+1. Stale-plan RED → verify：fixture plan 为 Firefox 152/151、fresh official snapshot 为 153/152；preflight 抛错且 runner source 中该检查位于 build/WebDriver/browser invocation 之前。
+2. Snapshot authority → verify：四个 credential-free primary sources 只生成 canonical exact rows 与 body hashes；未知 family、重复/缺失 rank、额外 planned row、无效版本、响应或网络失败均拒绝。
+3. 双阶段身份 → verify：`resolve` 原子写入 excluded durable plan，`release:candidate create` 将 plan ID 吸收进 candidate identity；plan bytes 或 ID 漂移使 candidate verify 失败，不形成自引用。
+4. 执行/记录绑定 → verify：每个 desktop runner 只运行 plan 中 family/version，recorder 在任何 durable manifest mutation 前拒绝 candidate/plan/row 漂移；one-worker、zero-retry 与原有 browser/Safari 边界保持。
+5. Freshness → verify：执行后重新读取官方源，只能为同一 candidate + plan 写入 fresh record；catalog advancement 和 source failure 保持失败，不能拼接旧 candidate evidence。
+6. 禁止范围 → verify：不运行 release candidate create、automated/native/deploy/browser/handoff，不修改 PLAN 产品合同，不 push/merge/close #28/#20。
+
+### Issue #28 Progress Review
+
+- Root cause：Issue #20 的 403ed6 浏览器序列只在全部桌面行完成后拉取官方 catalog；Mozilla 在序列期间将 Stable 从 152 推进到 153，因此每行本身通过但整组在 freshness 阶段必然过期。旧流程缺少候选创建前的 candidate-bound official plan。
+- 新 `browser-release-plan` resolver 严格解析 Chrome VersionHistory macOS Stable、Edge Enterprise macOS Stable、Mozilla versions + stability history 与 Apple Security Releases 唯一三列表，按四个桌面 family 的 distinct-major 语义固定 canonical 8 行、可离线重放的 exact base64 source bodies、bytes/hashes 与无 `retrievedAt` 自引用的 `planId`；unknown、duplicate、missing、extra、beta/RC、malformed、redirect、非 200 与网络失败均 fail closed。
+- Live primary-source sanity 解析为 Chrome 151.0.7922.34 / 150.0.7871.182、Edge 150.0.4078.83 / 149.0.4022.98、Firefox 153.0 / 152.0.6、Safari 26.5.2 / 18.6；plan ID 为 `sha256-ef905675…28a8ff`。本次只输出派生矩阵与五个 source hash，没有写 plan、candidate 或 evidence。
+- Candidate schema v2 将 excluded plan 的 canonical path、byte count、SHA-256 与 `planId` 纳入 identity；plan 由单一 `O_NOFOLLOW` opened-file snapshot 同时产生 validated object 与 bytes/hash，避免并发替换形成 split identity。writer 使用唯一 temp，并在并发首次目录创建时重新验证真实非 symlink 目录。
+- Chromium 与 W3C runner 先用 browser-owned version 定位精确 run path 并覆盖 `running`，再在 durable failure state 内验证 candidate、官方 freshness 与 exact family/version/rank；这些检查严格早于 build、Playwright/WebDriver。执行后再次拉取同一 resolver，只有 plan 未漂移才写 passed + post-run freshness。
+- Recorder 在读取 runtime runs 前做 preflight，并在 `beforeManifestCommit` 并发窗口完成后重新验证 candidate、official plan 与原 manifest bytes；artifact/gate bytes 只写 `.tmp` staging，候选与 freshness 再通过后才原子提升 durable directory，manifest 提交前再复核并在失败时回滚本次 promotion。新增 commit-window RED 在旧顺序为 10/11（Missing expected rejection），GREEN 为 11/11，且断言 authority advance 不创建 durable records。
+- Focused 首轮在新增并发 writer case 暴露 `mkdir tasks` 的 EEXIST 竞态（57/58），目录闭合后继续加入真实 Firefox 152/151 → 153/152 行为回归，并证明 runner 状态为 `running` → `failed` 且 browser execution 未开始。最终安全收口加入 Apple 8-row authority、Chromium/W3C 零 probe stale behavior、parent-symlink、exact-child symlink、同 run/不同 run 并发、rollback、release obstruction、stale empty-lock 与 stale-owner quarantine 回归；最终跨 writer focused 为 121/121，expanded Issue #28 为 104 top-level / 171 total。
+- Candidate synchronization、automated reset/finalization、native recorder 与 browser recorder 四个生产 manifest writer 现在统一使用仓库级 transaction：owner lock、`O_NOFOLLOW` exact-byte snapshot、CAS、唯一原子临时文件、post-write exact-byte verification 与 own-byte rollback。动态 rendezvous 覆盖 browser↔candidate、browser↔automated reset/finalization、native↔candidate，并以四 writer 并发 transaction 证明无 lost update；browser artifact 仍从唯一 `.tmp` staging 原子提升，失败仅在 live manifest 未引用时清理本次封闭集合。锁释放不会掩盖事务结果，超过 10 分钟的 dead-owner/empty crash orphan 可有界回收；默认 curl 以 `--disable` 禁用用户 curlrc 注入。
+- 最终门禁为 lint、typecheck、44 files / 428 Vitest、release suite 149 top-level / 396 total、production build/public verifier 与 audit 0 vulnerabilities 全部通过；`git diff --check` 通过。
+- 范围内没有对当前仓库运行 `release:browser:plan` 写入、candidate create/verify、automated/native/browser evidence、deployment 或 handoff；没有复用 403ed6 或任何旧 candidate 记录，也没有修改 PLAN 产品合同。
+
+### Issue #28 Final Review
+
+- Standards 第五次最终复审：0 hard violations、0 judgement-call smells。复审发现并关闭 candidate/manifest split rollback 风险；candidate writer 现在只在 live candidate 仍等于本次写入字节时恢复原 candidate，并由确定性 source-drift/lock-wait 回归证明 candidate 与 manifest 同时恢复。仓库级锁目录同步更名为 `.tmp/mvp-evidence-locks`，不再带 browser-only 误导。
+- Spec 第五次最终复审：0 missing、0 partial、0 incorrect、0 scope creep；官方 8-row authority、Firefox 153/152、probe 前 stale failure、candidate v2 plan binding、postflight freshness、禁止旧证据复用与禁止创建/部署候选均闭合。
+- 最终 diff 不含 `PLAN.md`、产品代码、browser plan、candidate、MVP evidence、deployment 或 handoff artifact 变更；只包含 Issue #28 release preflight/transaction 实现、focused tests、协议与任务账本。

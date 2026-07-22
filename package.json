@@ -24,6 +24,8 @@
     "verify:public-release": "node scripts/verify-public-release.mjs",
     "release:candidate": "node scripts/release-candidate.mjs create",
     "release:candidate:verify": "node scripts/release-candidate.mjs verify",
+    "release:browser:plan": "node scripts/browser-release-plan.mjs resolve",
+    "release:browser:plan:verify": "node scripts/browser-release-plan.mjs verify",
     "release:evidence:auto": "node scripts/run-automated-release-evidence.mjs",
     "release:evidence:browser": "node scripts/record-browser-release-evidence.mjs",
     "release:evidence:native": "node scripts/record-native-release-evidence.mjs",

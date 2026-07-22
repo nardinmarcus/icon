@@ -15,9 +15,9 @@ import { verifyReleaseCandidate } from './release-candidate.mjs'
 import {
   MVP_EVIDENCE_RELATIVE_PATH,
   MVP_REQUIREMENTS,
-  readStoredMvpEvidence,
   verifyMvpEvidence,
 } from './verify-mvp-evidence.mjs'
+import { withMvpEvidenceManifestTransaction } from './mvp-evidence-lock.mjs'
 
 export const AUTOMATED_GATE_IDS = Object.freeze([
   'atomic-download',
@@ -173,11 +173,6 @@ async function writeJsonAtomically(directory, filename, value) {
   const bytes = Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
   await writeAtomically(directory, filename, bytes)
   return bytes
-}
-
-async function writeEvidenceManifest(repositoryRoot, manifest) {
-  const evidenceRoot = await ensureRealDirectory(repositoryRoot, ['tasks', 'release-evidence'])
-  return writeJsonAtomically(evidenceRoot, path.basename(MVP_EVIDENCE_RELATIVE_PATH), manifest)
 }
 
 function assertRunnableManifest(manifest, candidateId) {
@@ -393,11 +388,27 @@ export async function runAutomatedReleaseEvidence(
   { executeStep = defaultExecuteStep } = {},
 ) {
   const candidate = await verifyReleaseCandidate(repositoryRoot)
-  const existingManifest = await readStoredMvpEvidence(repositoryRoot)
-  assertRunnableManifest(existingManifest, candidate.candidateId)
-  const resetManifest = prepareManifestForRun(existingManifest, candidate.candidateId)
-  const resetManifestBytes = await writeEvidenceManifest(repositoryRoot, resetManifest)
-  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+  let resetManifest
+  let resetManifestBytes
+  await withMvpEvidenceManifestTransaction(repositoryRoot, async ({ commit, readManifestBytes }) => {
+    const existingManifestBytes = await readManifestBytes()
+    let existingManifest
+    try {
+      existingManifest = JSON.parse(existingManifestBytes.toString('utf8'))
+    } catch (error) {
+      throw new Error(`MVP evidence manifest is not valid JSON: ${error.message}`)
+    }
+    assertRunnableManifest(existingManifest, candidate.candidateId)
+    resetManifest = prepareManifestForRun(existingManifest, candidate.candidateId)
+    resetManifestBytes = Buffer.from(`${JSON.stringify(resetManifest, null, 2)}\n`)
+    await commit({
+      expectedBytes: existingManifestBytes,
+      updatedBytes: resetManifestBytes,
+      changedMessage: 'MVP evidence manifest changed before automated evidence reset.',
+      verificationMessage: 'MVP evidence manifest changed before the automated evidence reset was verified.',
+      verify: () => verifyMvpEvidence(repositoryRoot, { requireComplete: false }),
+    })
+  })
 
   const runDirectory = await resetCandidateRunDirectory(repositoryRoot, candidate.candidateId)
   const startedAt = new Date().toISOString()
@@ -541,23 +552,20 @@ export async function runAutomatedReleaseEvidence(
     }),
   }
 
-  let passedManifestBytes = null
   try {
-    await verifyReleaseCandidate(repositoryRoot)
-    const currentManifestBytes = await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')))
-    if (!currentManifestBytes.equals(resetManifestBytes)) {
-      throw new Error('MVP evidence manifest changed before automated evidence finalization.')
-    }
-    passedManifestBytes = await writeEvidenceManifest(repositoryRoot, passedManifest)
-    const result = await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+    const result = await withMvpEvidenceManifestTransaction(repositoryRoot, async ({ commit }) => {
+      await verifyReleaseCandidate(repositoryRoot)
+      const passedManifestBytes = Buffer.from(`${JSON.stringify(passedManifest, null, 2)}\n`)
+      return commit({
+        expectedBytes: resetManifestBytes,
+        updatedBytes: passedManifestBytes,
+        changedMessage: 'MVP evidence manifest changed before automated evidence finalization.',
+        verificationMessage: 'MVP evidence manifest changed before automated evidence finalization was verified.',
+        verify: () => verifyMvpEvidence(repositoryRoot, { requireComplete: false }),
+      })
+    })
     return { ...result, automatedRun: `${runDirectory.relativePrefix}run.json` }
   } catch (error) {
-    if (passedManifestBytes) {
-      const currentManifestBytes = await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')))
-      if (currentManifestBytes.equals(passedManifestBytes)) {
-        await writeEvidenceManifest(repositoryRoot, resetManifest)
-      }
-    }
     summary = finishFailedRun(summary, 'evidence-finalize', error.message)
     await writeJsonAtomically(runDirectory.absolutePath, 'run.json', summary)
     return { status: 'failed', candidateId: candidate.candidateId, failedStep: 'evidence-finalize', exitCode: 1 }

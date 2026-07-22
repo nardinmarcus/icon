@@ -1,0 +1,503 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import {
+  BROWSER_RELEASE_PLAN_RELATIVE_PATH,
+  OFFICIAL_BROWSER_RELEASE_SOURCES,
+  assertBrowserReleaseRunBinding,
+  authorizeBrowserReleaseProbe,
+  buildOfficialBrowserReleasePlan,
+  compareBrowserReleaseMatrices,
+  createBrowserReleaseRunBinding,
+  parseChromeReleaseAuthority,
+  parseEdgeReleaseAuthority,
+  parseFirefoxReleaseAuthority,
+  parseSafariReleaseAuthority,
+  readBrowserReleasePlan,
+  readBrowserReleasePlanSnapshot,
+  resolveOfficialBrowserReleasePlan,
+  verifyBrowserReleasePlanFreshness,
+  writeBrowserReleasePlan,
+} from '../../scripts/browser-release-plan.mjs'
+
+const retrievedAt = '2026-07-22T00:00:00.000Z'
+
+const chromeBody = JSON.stringify({
+  versions: [
+    { name: 'chrome/platforms/mac/channels/stable/versions/151.0.7922.34', version: '151.0.7922.34' },
+    { name: 'chrome/platforms/mac/channels/stable/versions/150.0.7871.182', version: '150.0.7871.182' },
+    { name: 'chrome/platforms/mac/channels/stable/versions/150.0.7871.181', version: '150.0.7871.181' },
+  ],
+})
+
+const edgeBody = JSON.stringify([
+  {
+    Product: 'Stable',
+    Releases: [
+      { Platform: 'MacOS', Architecture: 'universal', ProductVersion: '150.0.4078.83', PublishedTime: '2026-07-17T19:48:00', SeverityLevel: 'None' },
+      { Platform: 'MacOS', Architecture: 'universal', ProductVersion: '149.0.4022.98', PublishedTime: '2026-06-26T18:08:00' },
+      { Platform: 'Windows', Architecture: 'x64', ProductVersion: '150.0.4078.83', PublishedTime: '2026-07-17T19:48:00' },
+    ],
+  },
+  { Product: 'Beta', Releases: [] },
+])
+
+const firefoxVersionsBody = JSON.stringify({
+  LATEST_FIREFOX_VERSION: '153.0',
+  LAST_RELEASE_DATE: '2026-07-21',
+})
+
+const firefoxHistoryBody = JSON.stringify({
+  '151.0.4': '2026-06-09',
+  '152.0': '2026-06-24',
+  '152.0.6': '2026-07-14',
+  '153.0': '2026-07-21',
+})
+
+const safariBody = '<table><thead><tr><th>Name and information link</th><th>Available for</th><th>Release date</th></tr></thead><tbody><tr><td><a href="https://support.apple.com/en-us/127685">Safari 26.5.2</a></td><td>macOS Sonoma and macOS Sequoia</td><td>29 Jun 2026</td></tr><tr><td><a href="https://support.apple.com/en-us/127121">Safari 26.5</a></td><td>macOS Sonoma and macOS Sequoia</td><td>13 May 2026</td></tr><tr><td><a href="https://support.apple.com/en-us/124152">Safari 18.6</a></td><td>macOS Ventura and macOS Sonoma</td><td>30 Jul 2025</td></tr><tr><td><a href="https://support.apple.com/en-us/122719">Safari 18.5</a></td><td>macOS Ventura and macOS Sonoma</td><td>12 May 2025</td></tr></tbody></table>'
+
+function officialInputs(overrides = {}) {
+  return {
+    chrome: Buffer.from(chromeBody),
+    edge: Buffer.from(edgeBody),
+    firefoxVersions: Buffer.from(firefoxVersionsBody),
+    firefoxHistory: Buffer.from(firefoxHistoryBody),
+    safari: Buffer.from(safariBody),
+    retrievedAt,
+    ...overrides,
+  }
+}
+
+test('strictly derives the official current/previous desktop matrix', () => {
+  assert.deepEqual(parseChromeReleaseAuthority(Buffer.from(chromeBody)), [
+    { family: 'chrome', rank: 'current', version: '151.0.7922.34' },
+    { family: 'chrome', rank: 'previous', version: '150.0.7871.182' },
+  ])
+  assert.deepEqual(parseEdgeReleaseAuthority(Buffer.from(edgeBody)), [
+    { family: 'edge', rank: 'current', version: '150.0.4078.83' },
+    { family: 'edge', rank: 'previous', version: '149.0.4022.98' },
+  ])
+  assert.deepEqual(
+    parseFirefoxReleaseAuthority(Buffer.from(firefoxVersionsBody), Buffer.from(firefoxHistoryBody)),
+    [
+      { family: 'firefox', rank: 'current', version: '153.0' },
+      { family: 'firefox', rank: 'previous', version: '152.0.6' },
+    ],
+  )
+  assert.deepEqual(
+    parseFirefoxReleaseAuthority(
+      Buffer.from(firefoxVersionsBody),
+      Buffer.from(JSON.stringify({
+        '151.0.4': '2026-06-09',
+        '152.0': '2026-06-24',
+        '152.0.6': '2026-07-14',
+      })),
+    ),
+    [
+      { family: 'firefox', rank: 'current', version: '153.0' },
+      { family: 'firefox', rank: 'previous', version: '152.0.6' },
+    ],
+  )
+  assert.deepEqual(parseSafariReleaseAuthority(officialInputs().safari), [
+    { family: 'safari', rank: 'current', version: '26.5.2' },
+    { family: 'safari', rank: 'previous', version: '18.6' },
+  ])
+})
+
+test('builds a canonical auditable plan with exact source and matrix identity', () => {
+  const first = buildOfficialBrowserReleasePlan(officialInputs())
+  const second = buildOfficialBrowserReleasePlan(officialInputs())
+
+  assert.deepEqual(first, second)
+  assert.match(first.planId, /^sha256-[0-9a-f]{64}$/)
+  assert.deepEqual(first.matrix.map(({ family, rank, version }) => ({ family, rank, version })), [
+    { family: 'chrome', rank: 'current', version: '151.0.7922.34' },
+    { family: 'chrome', rank: 'previous', version: '150.0.7871.182' },
+    { family: 'edge', rank: 'current', version: '150.0.4078.83' },
+    { family: 'edge', rank: 'previous', version: '149.0.4022.98' },
+    { family: 'firefox', rank: 'current', version: '153.0' },
+    { family: 'firefox', rank: 'previous', version: '152.0.6' },
+    { family: 'safari', rank: 'current', version: '26.5.2' },
+    { family: 'safari', rank: 'previous', version: '18.6' },
+  ])
+  assert.equal(first.sources.length, 5)
+  assert.ok(first.sources.every((source) => /^sha256-[0-9a-f]{64}$/.test(source.sha256)))
+  assert.deepEqual(
+    first.sources.map((source) => Buffer.from(source.bodyBase64, 'base64')),
+    [
+      officialInputs().chrome,
+      officialInputs().edge,
+      officialInputs().firefoxVersions,
+      officialInputs().firefoxHistory,
+      officialInputs().safari,
+    ],
+  )
+
+  const later = buildOfficialBrowserReleasePlan(officialInputs({ retrievedAt: '2026-07-22T01:00:00.000Z' }))
+  assert.equal(later.planId, first.planId)
+  assert.notEqual(later.retrievedAt, first.retrievedAt)
+
+  const changedHistory = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxHistory: Buffer.from(JSON.stringify({
+      '150.0': '2026-05-12',
+      '151.0.4': '2026-06-09',
+      '152.0': '2026-06-24',
+      '152.0.6': '2026-07-14',
+      '153.0': '2026-07-21',
+    })),
+  }))
+  assert.deepEqual(changedHistory.matrix, first.matrix)
+  assert.notEqual(changedHistory.planId, first.planId)
+})
+
+test('fails before invocation when the official matrix has advanced', () => {
+  const current = buildOfficialBrowserReleasePlan(officialInputs())
+  const stale = structuredClone(current)
+  stale.matrix = stale.matrix.map((row) => row.family === 'firefox'
+    ? row.rank === 'current'
+      ? { ...row, version: '152.0.6' }
+      : { ...row, version: '151.0.4' }
+    : row)
+  let invoked = false
+
+  assert.throws(() => {
+    compareBrowserReleaseMatrices(stale.matrix, current.matrix)
+    invoked = true
+  }, /official browser matrix advanced.*firefox current 153\.0.*firefox previous 152\.0\.6/i)
+  assert.equal(invoked, false)
+})
+
+test('fails closed on incomplete, duplicate, extra, and malformed authority', () => {
+  assert.throws(
+    () => parseChromeReleaseAuthority(Buffer.from(JSON.stringify({ versions: [{ name: 'wrong', version: '151.0' }] }))),
+    /Chrome authority/,
+  )
+  assert.throws(
+    () => parseEdgeReleaseAuthority(Buffer.from(JSON.stringify([{ Product: 'Stable', Releases: [] }]))),
+    /two distinct stable Edge releases/,
+  )
+  assert.throws(
+    () => parseEdgeReleaseAuthority(Buffer.from(JSON.stringify([{
+      Product: 'Stable',
+      Releases: [
+        { Platform: 'MacOS', Architecture: 'universal', ProductVersion: '150.0.1.1', PublishedTime: '2026-07-17', Unknown: true },
+        { Platform: 'MacOS', Architecture: 'universal', ProductVersion: '149.0.1.1', PublishedTime: '2026-06-17' },
+      ],
+    }]))),
+    /unexpected or missing fields/,
+  )
+  assert.throws(
+    () => parseFirefoxReleaseAuthority(
+      Buffer.from(JSON.stringify({ LATEST_FIREFOX_VERSION: '153.0', EXTRA: true })),
+      Buffer.from(firefoxHistoryBody),
+    ),
+    /Firefox versions authority has unexpected or missing fields/,
+  )
+  assert.throws(() => parseSafariReleaseAuthority(Buffer.from('Safari unknown')), /Safari authority/)
+  assert.throws(
+    () => parseSafariReleaseAuthority(Buffer.from(safariBody
+      .replace('Safari 18.6', 'Safari 26.4')
+      .replace('Safari 18.5', 'Safari 26.3'))),
+    /two distinct stable release majors/,
+  )
+  assert.throws(
+    () => parseSafariReleaseAuthority(Buffer.from(safariBody.replace('Safari 18.5', 'Safari 18.6'))),
+    /duplicate release versions/,
+  )
+  assert.throws(
+    () => parseSafariReleaseAuthority(Buffer.from(safariBody.replace('Safari 18.5', 'Safari Beta 18.5'))),
+    /non-stable or malformed Safari release/,
+  )
+  assert.throws(
+    () => parseSafariReleaseAuthority(Buffer.from(safariBody.replace('https://support.apple.com/en-us/124152', 'https://example.com/safari'))),
+    /official credential-free Apple URL/,
+  )
+
+  const corruptedSnapshot = buildOfficialBrowserReleasePlan(officialInputs())
+  corruptedSnapshot.sources[0].bodyBase64 = Buffer.from('different').toString('base64')
+  assert.throws(
+    () => createBrowserReleaseRunBinding(corruptedSnapshot, 'chrome', '151.0.7922.34', {
+      preflightCheckedAt: retrievedAt,
+    }),
+    /source identity is invalid/,
+  )
+
+  const plan = buildOfficialBrowserReleasePlan(officialInputs())
+  assert.throws(
+    () => compareBrowserReleaseMatrices(plan.matrix, [...plan.matrix, { family: 'opera', rank: 'current', version: '1.0' }]),
+    /official browser matrix advanced/,
+  )
+})
+
+test('persists and rereads one exact regular-file plan atomically', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-plan-'))
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const plan = buildOfficialBrowserReleasePlan(officialInputs())
+
+  await writeBrowserReleasePlan(repositoryRoot, plan)
+  assert.deepEqual(await readBrowserReleasePlan(repositoryRoot), plan)
+  const snapshot = await readBrowserReleasePlanSnapshot(repositoryRoot)
+  assert.deepEqual(snapshot.plan, plan)
+  assert.equal(snapshot.byteLength, snapshot.bytes.byteLength)
+  assert.equal(snapshot.sha256, `sha256-${createHash('sha256').update(snapshot.bytes).digest('hex')}`)
+  assert.deepEqual(
+    JSON.parse(await readFile(path.join(repositoryRoot, ...BROWSER_RELEASE_PLAN_RELATIVE_PATH.split('/')), 'utf8')),
+    plan,
+  )
+})
+
+test('uses unique atomic temporaries for concurrent valid plan writers', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-plan-concurrent-'))
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const first = buildOfficialBrowserReleasePlan(officialInputs())
+  const second = buildOfficialBrowserReleasePlan(officialInputs({ retrievedAt: '2026-07-22T01:00:00.000Z' }))
+
+  await Promise.all([
+    writeBrowserReleasePlan(repositoryRoot, first),
+    writeBrowserReleasePlan(repositoryRoot, second),
+  ])
+  const stored = await readBrowserReleasePlan(repositoryRoot)
+  assert.ok([first.retrievedAt, second.retrievedAt].includes(stored.retrievedAt))
+  assert.deepEqual(
+    (await readdir(path.join(repositoryRoot, 'tasks', 'release-evidence'))).filter((name) => name.startsWith('.')),
+    [],
+  )
+})
+
+test('rejects a stored plan reached through a symlinked repository parent', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-plan-parent-link-'))
+  const outsideRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-plan-outside-'))
+  context.after(() => Promise.all([
+    rm(repositoryRoot, { recursive: true, force: true }),
+    rm(outsideRoot, { recursive: true, force: true }),
+  ]))
+  await writeBrowserReleasePlan(outsideRoot, buildOfficialBrowserReleasePlan(officialInputs()))
+  await symlink(path.join(outsideRoot, 'tasks'), path.join(repositoryRoot, 'tasks'))
+
+  await assert.rejects(readBrowserReleasePlanSnapshot(repositoryRoot), /tasks must be a real directory/)
+})
+
+test('resolves all credential-free official authorities and fails closed on transport errors', async () => {
+  const bodies = new Map([
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.chrome.location, Buffer.from(chromeBody)],
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.edge.location, Buffer.from(edgeBody)],
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.firefoxVersions.location, Buffer.from(firefoxVersionsBody)],
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.firefoxHistory.location, Buffer.from(firefoxHistoryBody)],
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.safari.location, Buffer.from(safariBody)],
+  ])
+  const requested = []
+  const plan = await resolveOfficialBrowserReleasePlan({
+    retrievedAt,
+    fetchImpl: async (url, options) => {
+      requested.push({ url, options })
+      const bytes = bodies.get(url)
+      return { ok: true, status: 200, arrayBuffer: async () => bytes }
+    },
+  })
+  assert.deepEqual(plan, buildOfficialBrowserReleasePlan(officialInputs()))
+  assert.deepEqual(requested.map(({ url }) => url), [...bodies.keys()])
+  assert.ok(requested.every(({ url, options }) => (
+    options.headers.accept === (url === OFFICIAL_BROWSER_RELEASE_SOURCES.safari.location ? 'text/html' : 'application/json')
+    && options.redirect === 'error'
+  )))
+
+  await assert.rejects(
+    resolveOfficialBrowserReleasePlan({ fetchImpl: async () => { throw new Error('offline') } }),
+    /official browser authority request failed/,
+  )
+  await assert.rejects(
+    resolveOfficialBrowserReleasePlan({
+      fetchImpl: async () => ({ ok: false, status: 503, arrayBuffer: async () => new ArrayBuffer(0) }),
+    }),
+    /non-200 response/,
+  )
+})
+
+test('uses only a strict credential-free macOS HTTPS proxy for the default curl transport', async () => {
+  const bodies = new Map([
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.chrome.location, Buffer.from(chromeBody)],
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.edge.location, Buffer.from(edgeBody)],
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.firefoxVersions.location, Buffer.from(firefoxVersionsBody)],
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.firefoxHistory.location, Buffer.from(firefoxHistoryBody)],
+    [OFFICIAL_BROWSER_RELEASE_SOURCES.safari.location, Buffer.from(safariBody)],
+  ])
+  const curlCalls = []
+  const execute = (command, args, options) => {
+    if (command === '/usr/sbin/scutil') {
+      return {
+        status: 0,
+        stdout: '<dictionary> {\n  HTTPSEnable : 1\n  HTTPSPort : 1082\n  HTTPSProxy : 127.0.0.1\n}\n',
+        stderr: '',
+      }
+    }
+    if (command === '/usr/bin/curl') {
+      curlCalls.push({ args, options })
+      return { status: 0, stdout: bodies.get(args.at(-1)), stderr: Buffer.alloc(0) }
+    }
+    throw new Error(`Unexpected command ${command}`)
+  }
+  const plan = await resolveOfficialBrowserReleasePlan({ execute, retrievedAt })
+  assert.deepEqual(plan, buildOfficialBrowserReleasePlan(officialInputs()))
+  assert.equal(curlCalls.length, 5)
+  assert.ok(curlCalls.every(({ args, options }) => {
+    const proxyIndex = args.indexOf('--proxy')
+    const noProxyIndex = args.indexOf('--noproxy')
+    return args[0] === '--disable'
+      && proxyIndex >= 0
+      && args[proxyIndex + 1] === 'http://127.0.0.1:1082'
+      && noProxyIndex >= 0
+      && args[noProxyIndex + 1] === ''
+      && !args.some((argument) => /@/.test(argument))
+      && ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'all_proxy', 'no_proxy']
+        .every((name) => !Object.hasOwn(options.env, name))
+  }))
+
+  await assert.rejects(
+    resolveOfficialBrowserReleasePlan({
+      execute(command) {
+        if (command === '/usr/sbin/scutil') {
+          return {
+            status: 0,
+            stdout: '<dictionary> {\n HTTPSEnable : 1\n HTTPSProxy : user@example.test\n HTTPSPort : 443\n}\n',
+          }
+        }
+        throw new Error('transport must not start')
+      },
+    }),
+    /proxy authority is incomplete or unsafe/,
+  )
+})
+
+test('revalidates the same stored plan and exact run row at preflight and postflight', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-freshness-'))
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const plan = buildOfficialBrowserReleasePlan(officialInputs())
+  await writeBrowserReleasePlan(repositoryRoot, plan)
+
+  const fresh = buildOfficialBrowserReleasePlan(officialInputs({ retrievedAt: '2026-07-22T00:05:00.000Z' }))
+  assert.equal((await verifyBrowserReleasePlanFreshness(repositoryRoot, {
+    resolveOfficialPlan: async () => fresh,
+  })).plan.planId, plan.planId)
+
+  const binding = createBrowserReleaseRunBinding(plan, 'firefox', '152.0.6', {
+    preflightCheckedAt: '2026-07-22T00:01:00.000Z',
+    freshnessCheckedAt: '2026-07-22T00:02:00.000Z',
+  })
+  assert.deepEqual(assertBrowserReleaseRunBinding(binding, plan, 'firefox', '152.0.6'), {
+    family: 'firefox', rank: 'previous', version: '152.0.6',
+  })
+  assert.throws(
+    () => assertBrowserReleaseRunBinding({ ...binding, freshnessCheckedAt: null }, plan, 'firefox', '152.0.6'),
+    /lacks post-run official release freshness/,
+  )
+
+  const advanced = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(JSON.stringify({
+      LATEST_FIREFOX_VERSION: '154.0',
+      LAST_RELEASE_DATE: '2026-08-18',
+    })),
+    firefoxHistory: Buffer.from(JSON.stringify({
+      '153.0': '2026-07-21',
+      '154.0': '2026-08-18',
+    })),
+  }))
+  await assert.rejects(
+    verifyBrowserReleasePlanFreshness(repositoryRoot, { resolveOfficialPlan: async () => advanced }),
+    /official browser matrix advanced/i,
+  )
+  await assert.rejects(
+    verifyBrowserReleasePlanFreshness(repositoryRoot, {
+      resolveOfficialPlan: async () => { throw new Error('network unavailable') },
+    }),
+    /freshness check failed closed.*network unavailable/i,
+  )
+})
+
+test('records running then failed and never reaches execution when the official matrix advances', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-authorization-'))
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const current = buildOfficialBrowserReleasePlan(officialInputs())
+  const stale = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(JSON.stringify({
+      LATEST_FIREFOX_VERSION: '152.0.6',
+      LAST_RELEASE_DATE: '2026-07-14',
+    })),
+    firefoxHistory: Buffer.from(JSON.stringify({
+      '151.0.4': '2026-06-09',
+      '152.0.6': '2026-07-14',
+    })),
+  }))
+  await writeBrowserReleasePlan(repositoryRoot, stale)
+  const events = []
+  let browserExecutionStarted = false
+
+  await assert.rejects(async () => {
+    await authorizeBrowserReleaseProbe({
+      candidateId: `sha256-${'a'.repeat(64)}`,
+      family: 'firefox',
+      plannedVersion: '152.0.6',
+      verifyCandidate: async () => ({
+        candidateId: `sha256-${'a'.repeat(64)}`,
+        browserReleasePlan: { planId: stale.planId },
+      }),
+      verifyFreshness: () => verifyBrowserReleasePlanFreshness(repositoryRoot, {
+        resolveOfficialPlan: async () => current,
+      }),
+      writeRunning: async (binding) => { events.push({ status: 'running', binding }) },
+      writeFailed: async (error) => { events.push({ status: 'failed', message: error.message }) },
+      probeVersion: async () => {
+        browserExecutionStarted = true
+        return { version: '152.0.6' }
+      },
+      checkedAt: () => retrievedAt,
+    })
+  }, /official browser matrix advanced/i)
+
+  assert.equal(browserExecutionStarted, false)
+  assert.deepEqual(events.map(({ status }) => status), ['running', 'failed'])
+  assert.equal(events[0].binding, null)
+  assert.match(events[1].message, /firefox current 152\.0\.6.*firefox current 153\.0/i)
+})
+
+test('blocks both Chromium and W3C executable probes behind fresh candidate authorization', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-probe-authorization-'))
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const current = buildOfficialBrowserReleasePlan(officialInputs())
+  const stale = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(JSON.stringify({
+      LATEST_FIREFOX_VERSION: '152.0.6',
+      LAST_RELEASE_DATE: '2026-07-14',
+    })),
+    firefoxHistory: Buffer.from(JSON.stringify({
+      '151.0.4': '2026-06-09',
+      '152.0.6': '2026-07-14',
+    })),
+  }))
+  await writeBrowserReleasePlan(repositoryRoot, stale)
+
+  for (const [family, plannedVersion] of [['chrome', '151.0.7922.34'], ['firefox', '152.0.6']]) {
+    let executableCalls = 0
+    await assert.rejects(authorizeBrowserReleaseProbe({
+      candidateId: `sha256-${'a'.repeat(64)}`,
+      family,
+      plannedVersion,
+      verifyCandidate: async () => ({
+        candidateId: `sha256-${'a'.repeat(64)}`,
+        browserReleasePlan: { planId: stale.planId },
+      }),
+      verifyFreshness: () => verifyBrowserReleasePlanFreshness(repositoryRoot, {
+        resolveOfficialPlan: async () => current,
+      }),
+      writeRunning: async () => {},
+      writeFailed: async () => {},
+      probeVersion: async () => {
+        executableCalls += 1
+        return { version: plannedVersion }
+      },
+    }), /official browser matrix advanced/i)
+    assert.equal(executableCalls, 0, family)
+  }
+})

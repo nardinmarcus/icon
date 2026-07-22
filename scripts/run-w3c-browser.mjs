@@ -8,6 +8,11 @@ import selenium from 'selenium-webdriver'
 import firefox from 'selenium-webdriver/firefox.js'
 import safari from 'selenium-webdriver/safari.js'
 import { unzipSync } from 'fflate'
+import {
+  authorizeBrowserReleaseProbe,
+  finalizeBrowserReleaseExecution,
+  verifyBrowserReleasePlanFreshness,
+} from './browser-release-plan.mjs'
 import { verifyReleaseCandidate } from './release-candidate.mjs'
 
 const { Builder, By } = selenium
@@ -306,6 +311,7 @@ async function serviceWorkerDiagnostics(driver) {
 
 async function writeFailedWebDriverRun(runPath, {
   candidateId,
+  releasePlan,
   family,
   versionOutput,
   executable,
@@ -320,6 +326,7 @@ async function writeFailedWebDriverRun(runPath, {
     status: 'failed',
     checkedAt: new Date().toISOString(),
     candidateId,
+    ...(releasePlan ? { releasePlan } : {}),
     browser: {
       family,
       versionOutput,
@@ -448,10 +455,14 @@ async function main() {
   }
   const candidateId = option('--candidate-id') ?? process.env.ICON_RELEASE_CANDIDATE_ID
   if (!candidatePattern.test(candidateId ?? '')) throw new Error('A sha256 release candidate ID is required.')
-  const candidate = await verifyReleaseCandidate(root)
-  if (candidate.candidateId !== candidateId) throw new Error('WebDriver candidate ID does not match the current release candidate.')
+  const plannedVersion = option('--version')
+  if (!/^\d+\.\d+(?:\.\d+)?$/.test(plannedVersion ?? '')) {
+    throw new Error('An exact planned browser --version is required.')
+  }
 
-  const executable = family === 'firefox' ? path.resolve(option('--executable') ?? '') : '/Applications/Safari.app/Contents/MacOS/Safari'
+  const executable = family === 'firefox'
+    ? path.resolve(option('--executable') ?? '')
+    : path.resolve(option('--executable') ?? '/Applications/Safari.app/Contents/MacOS/Safari')
   let safariDriverIdentity = null
   let driverExecutable = family === 'firefox' ? path.resolve(option('--driver') ?? '') : undefined
   if (family === 'firefox' && (!option('--executable') || !option('--driver'))) {
@@ -459,23 +470,11 @@ async function main() {
   }
   await access(executable)
 
-  let versionOutput
-  let probedVersion
-  if (family === 'firefox') {
-    await access(driverExecutable)
-    const versionProbe = execute(executable, ['--version'])
-    versionOutput = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
-    if (versionProbe.status !== 0) throw new Error('firefox version probe failed.')
-    probedVersion = parseVersion(versionOutput, family)
-  } else {
-    const infoPlist = path.join(path.dirname(path.dirname(executable)), 'Info.plist')
-    const versionProbe = execute('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', infoPlist])
-    versionOutput = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
-    if (versionProbe.status !== 0) throw new Error('safari bundle version probe failed.')
-    probedVersion = parseVersion(versionOutput, family)
-  }
+  let versionOutput = `${family} planned ${plannedVersion}`
+  let probedVersion = plannedVersion
+  let releasePlan
 
-  const runRoot = path.join(root, '.tmp', 'browser-matrix', `${family}-${probedVersion}`)
+  const runRoot = path.join(root, '.tmp', 'browser-matrix', `${family}-${plannedVersion}`)
   const downloadRoot = family === 'firefox'
     ? path.join(runRoot, 'downloads')
     : path.resolve(option('--download-dir') ?? path.join(process.env.HOME ?? root, 'Downloads'))
@@ -485,18 +484,54 @@ async function main() {
   await mkdir(runRoot, { recursive: true })
   const runPath = path.join(runRoot, 'run.json')
   const startedAt = new Date().toISOString()
-  await writeFile(runPath, `${JSON.stringify({
-    schemaVersion: 1,
-    status: 'running',
-    startedAt,
+  const authorization = await authorizeBrowserReleaseProbe({
     candidateId,
-    browser: {
+    family,
+    plannedVersion,
+    verifyCandidate: () => verifyReleaseCandidate(root),
+    verifyFreshness: () => verifyBrowserReleasePlanFreshness(root),
+    probeVersion: async () => {
+      if (family === 'firefox') {
+        const versionProbe = execute(executable, ['--version'])
+        versionOutput = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
+        if (versionProbe.status !== 0) throw new Error('firefox version probe failed.')
+      } else {
+        const infoPlist = path.join(path.dirname(path.dirname(executable)), 'Info.plist')
+        const versionProbe = execute('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', infoPlist])
+        versionOutput = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
+        if (versionProbe.status !== 0) throw new Error('safari bundle version probe failed.')
+      }
+      probedVersion = parseVersion(versionOutput, family)
+      return { version: probedVersion }
+    },
+    writeRunning: async (binding) => {
+      await writeFile(runPath, `${JSON.stringify({
+      schemaVersion: 1,
+      status: 'running',
+      startedAt,
+      candidateId,
+      ...(binding ? { releasePlan: binding } : {}),
+      browser: {
+        family,
+        versionOutput,
+        executable,
+        ...(driverExecutable ? { driverExecutable } : {}),
+      },
+      }, null, 2)}\n`)
+      if (binding && family === 'firefox') await access(driverExecutable)
+    },
+    writeFailed: (error, binding) => writeFailedWebDriverRun(runPath, {
+      candidateId,
+      releasePlan: binding,
       family,
       versionOutput,
       executable,
-      ...(driverExecutable ? { driverExecutable } : {}),
-    },
-  }, null, 2)}\n`)
+      driverExecutable,
+      error,
+      runtime: null,
+    }),
+  })
+  releasePlan = authorization.binding
 
   if (family === 'firefox') buildProductionForWebDriver()
 
@@ -519,6 +554,7 @@ async function main() {
         status: 'running',
         startedAt,
         candidateId,
+        releasePlan,
         browser: {
           family,
           versionOutput,
@@ -606,8 +642,14 @@ async function main() {
     const offlineZip = assertDefaultZip(await readFile(offlinePath))
     await restoreBrowserWindowAfterDownload(driver, family)
 
-    const verifiedAfter = await verifyReleaseCandidate(root)
-    if (verifiedAfter.candidateId !== candidateId) throw new Error('Release candidate changed during WebDriver testing.')
+    releasePlan = await finalizeBrowserReleaseExecution({
+      candidateId,
+      family,
+      version: probedVersion,
+      binding: releasePlan,
+      verifyCandidate: () => verifyReleaseCandidate(root),
+      verifyFreshness: () => verifyBrowserReleasePlanFreshness(root),
+    })
     if (safariDriverIdentity) await verifyRegularFileIdentity(safariDriverIdentity, 'Safari driver')
     const screenshotPath = path.join(runRoot, 'offline.png')
     await writeFile(screenshotPath, Buffer.from(await driver.takeScreenshot(), 'base64'))
@@ -617,6 +659,7 @@ async function main() {
       status: 'passed',
       checkedAt: new Date().toISOString(),
       candidateId,
+      releasePlan,
       browser: {
         family,
         version: browserVersion,
@@ -651,6 +694,7 @@ async function main() {
     }
     await writeFailedWebDriverRun(runPath, {
       candidateId,
+      releasePlan,
       family,
       versionOutput,
       executable,

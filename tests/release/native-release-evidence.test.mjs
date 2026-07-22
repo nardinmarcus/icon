@@ -12,6 +12,7 @@ import { xcodeNoDvtDestinationExternalCapabilityMessage } from '../toolchains/io
 import { xcodeShowBuildSettingsNoDvtExternalCapabilityMessage } from '../toolchains/ios/xcode-show-build-settings-no-dvt-external-capability.fixture.mjs'
 import { recordNativeReleaseEvidence } from '../../scripts/record-native-release-evidence.mjs'
 import { writeReleaseCandidate } from '../../scripts/release-candidate.mjs'
+import { writeTestBrowserReleasePlan } from './browser-release-plan.fixture.mjs'
 import {
   MVP_EVIDENCE_RELATIVE_PATH,
   MVP_REQUIREMENTS,
@@ -23,6 +24,12 @@ const fixtureCatalog = await loadFixtureCatalog(process.cwd())
 
 function recordEvidence(repositoryRoot, options = {}) {
   return recordNativeReleaseEvidence(repositoryRoot, { ...options, fixtureCatalog })
+}
+
+function deferred() {
+  let resolve
+  const promise = new Promise((resolvePromise) => { resolve = resolvePromise })
+  return { promise, resolve }
 }
 
 function sha256(bytes) {
@@ -94,6 +101,7 @@ async function createRepository() {
     '### 17.2 后续里程碑',
     '',
   ].join('\n'))
+  await writeTestBrowserReleasePlan(repositoryRoot)
   const candidate = await writeReleaseCandidate(repositoryRoot, '2026-07-19T00:00:00.000Z')
   const requirements = MVP_REQUIREMENTS.map(requirementEntry)
   for (const requirementId of ['web-minimal-pwa', 'shared-rendering']) {
@@ -1282,4 +1290,35 @@ test('candidate mismatch, contradictory file hashes, and manifest concurrency fa
     await readFile(path.join(fourth.repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))),
     fourthManifest,
   )
+})
+
+test('does not overwrite candidate synchronization that wins while native recording is in flight', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'android', 'unavailable')
+  await writeNativeEvidence(repositoryRoot, candidate.candidateId, 'ios', 'unavailable', {
+    enabledAppearances: ['dark', 'tinted'],
+  })
+  const nativeReady = deferred()
+  const releaseNative = deferred()
+  const nativePromise = recordEvidence(repositoryRoot, {
+    beforeManifestCommit: async () => {
+      nativeReady.resolve()
+      await releaseNative.promise
+    },
+  })
+  await nativeReady.promise
+
+  const generatedAt = '2026-07-19T00:05:00.000Z'
+  const synchronizedCandidate = await writeReleaseCandidate(repositoryRoot, generatedAt)
+  releaseNative.resolve()
+  await assert.rejects(nativePromise, /manifest changed/)
+
+  assert.equal(synchronizedCandidate.candidateId, candidate.candidateId)
+  const manifest = await readManifest(repositoryRoot)
+  assert.equal(manifest.generatedAt, generatedAt)
+  assert.ok(manifest.requirements.every((entry) => (
+    entry.evidence.every((reference) => !reference.path.includes('/records/native/'))
+  )))
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
 })

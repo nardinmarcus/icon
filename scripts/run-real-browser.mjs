@@ -4,6 +4,11 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { summarizePlaywrightReport } from './real-browser-report.mjs'
+import {
+  authorizeBrowserReleaseProbe,
+  finalizeBrowserReleaseExecution,
+  verifyBrowserReleasePlanFreshness,
+} from './browser-release-plan.mjs'
 import { verifyReleaseCandidate } from './release-candidate.mjs'
 
 const root = process.cwd()
@@ -56,34 +61,58 @@ if (typeof family !== 'string' || !Object.hasOwn(supported, family)) {
 }
 const candidateId = option('--candidate-id') ?? process.env.ICON_RELEASE_CANDIDATE_ID
 if (!candidatePattern.test(candidateId ?? '')) throw new Error('A sha256 release candidate ID is required.')
-const candidate = await verifyReleaseCandidate(root)
-if (candidate.candidateId !== candidateId) {
-  throw new Error('Real-browser candidate ID does not match the current verified release candidate.')
+const versionNumber = option('--version')
+if (!/^\d+\.\d+\.\d+\.\d+$/.test(versionNumber ?? '')) {
+  throw new Error('An exact four-part planned browser --version is required.')
 }
 const requestedExecutable = option('--executable') ?? await firstExisting(supported[family])
 if (!requestedExecutable) throw new Error(`No supported ${family} installation was found; pass --executable explicitly.`)
 const executable = path.resolve(requestedExecutable)
 await access(executable)
 
-const versionProbe = execute(executable, ['--version'])
-const version = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
-if (versionProbe.status !== 0 || !version) throw new Error(`${family} version probe failed.`)
-const versionNumber = /\b(\d+\.\d+\.\d+\.\d+)\b/.exec(version)?.[1]
-if (!versionNumber) throw new Error(`${family} did not report a four-part stable version.`)
-
 const evidenceRoot = path.join(root, '.tmp/browser-matrix', `${family}-${versionNumber}`)
 const reportPath = path.join(evidenceRoot, 'playwright-report.json')
 const runPath = path.join(evidenceRoot, 'run.json')
 await mkdir(evidenceRoot, { recursive: true })
-await writeFile(runPath, `${JSON.stringify({
-  schemaVersion: 1,
-  status: 'running',
-  startedAt: new Date().toISOString(),
+const startedAt = new Date().toISOString()
+let releasePlan
+let version = `${family} planned ${versionNumber}`
+const authorization = await authorizeBrowserReleaseProbe({
   candidateId,
   family,
-  executable,
-  version,
-}, null, 2)}\n`)
+  plannedVersion: versionNumber,
+  verifyCandidate: () => verifyReleaseCandidate(root),
+  verifyFreshness: () => verifyBrowserReleasePlanFreshness(root),
+  probeVersion: async () => {
+    const versionProbe = execute(executable, ['--version'])
+    version = `${versionProbe.stdout}${versionProbe.stderr}`.trim()
+    if (versionProbe.status !== 0 || !version) throw new Error(`${family} version probe failed.`)
+    const observedVersion = /\b(\d+\.\d+\.\d+\.\d+)\b/.exec(version)?.[1]
+    if (!observedVersion) throw new Error(`${family} did not report a four-part stable version.`)
+    return { version: observedVersion }
+  },
+  writeRunning: (binding) => writeFile(runPath, `${JSON.stringify({
+    schemaVersion: 1,
+    status: 'running',
+    startedAt,
+    candidateId,
+    ...(binding ? { releasePlan: binding } : {}),
+    family,
+    executable,
+    version,
+  }, null, 2)}\n`),
+  writeFailed: (error, binding) => writeFile(runPath, `${JSON.stringify({
+    schemaVersion: 1,
+    status: 'failed',
+    checkedAt: new Date().toISOString(),
+    candidateId,
+    ...(binding ? { releasePlan: binding } : {}),
+    browser: { family, executable, version, versionNumber },
+    phases: { buildExitCode: null, testExitCode: null },
+    message: error instanceof Error ? error.message : 'Real-browser release matrix authorization failed.',
+  }, null, 2)}\n`),
+})
+releasePlan = authorization.binding
 
 let failure
 let build
@@ -109,10 +138,14 @@ try {
   process.stderr.write(tests.stderr)
   if (tests.status !== 0) throw new Error(`Real ${family} release matrix failed.`)
 
-  const verifiedAfterTests = await verifyReleaseCandidate(root)
-  if (verifiedAfterTests.candidateId !== candidateId) {
-    throw new Error('Release candidate changed during real-browser testing.')
-  }
+  releasePlan = await finalizeBrowserReleaseExecution({
+    candidateId,
+    family,
+    version: versionNumber,
+    binding: releasePlan,
+    verifyCandidate: () => verifyReleaseCandidate(root),
+    verifyFreshness: () => verifyBrowserReleasePlanFreshness(root),
+  })
   const reportBytes = await readFile(reportPath)
   const summary = summarizePlaywrightReport(reportBytes)
   await writeFile(runPath, `${JSON.stringify({
@@ -120,6 +153,7 @@ try {
     status: 'passed',
     checkedAt: new Date().toISOString(),
     candidateId,
+    releasePlan,
     browser: {
       family,
       executable,
@@ -143,6 +177,7 @@ try {
     status: 'failed',
     checkedAt: new Date().toISOString(),
     candidateId,
+    releasePlan,
     browser: { family, executable, version, versionNumber },
     phases: { buildExitCode: build?.status ?? null, testExitCode: tests?.status ?? null },
     message: error instanceof Error ? error.message : 'Real-browser release matrix failed.',

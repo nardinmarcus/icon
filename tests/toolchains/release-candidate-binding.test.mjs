@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { writeReleaseCandidate } from '../../scripts/release-candidate.mjs'
+import { writeTestBrowserReleasePlan } from '../release/browser-release-plan.fixture.mjs'
 import {
   parseReleaseCandidateId,
   verifyReleaseCandidateBinding,
@@ -18,6 +19,7 @@ async function createRepository() {
   await mkdir(path.join(repositoryRoot, 'tasks', 'release-evidence'), { recursive: true })
   await writeFile(path.join(repositoryRoot, '.gitignore'), '.tmp/\n')
   await writeFile(path.join(repositoryRoot, 'src', 'app.js'), 'export const value = 1\n')
+  await writeTestBrowserReleasePlan(repositoryRoot)
   const candidate = await writeReleaseCandidate(repositoryRoot, '2026-07-19T00:00:00.000Z')
   return { repositoryRoot, candidate }
 }

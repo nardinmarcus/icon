@@ -10,6 +10,14 @@ import {
   verifyReleaseCandidate,
   writeReleaseCandidate,
 } from '../../scripts/release-candidate.mjs'
+import { acquireMvpEvidenceManifestLock } from '../../scripts/mvp-evidence-lock.mjs'
+import { writeTestBrowserReleasePlan } from './browser-release-plan.fixture.mjs'
+
+function deferred() {
+  let resolve
+  const promise = new Promise((resolvePromise) => { resolve = resolvePromise })
+  return { promise, resolve }
+}
 
 async function createRepository() {
   const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-release-candidate-'))
@@ -19,6 +27,7 @@ async function createRepository() {
   await mkdir(path.join(repositoryRoot, 'tasks', 'release-evidence'), { recursive: true })
   await writeFile(path.join(repositoryRoot, '.gitignore'), 'ignored/\n.tmp/\n')
   await writeFile(path.join(repositoryRoot, 'src', 'app.js'), 'export const value = 1\n')
+  await writeTestBrowserReleasePlan(repositoryRoot)
   return repositoryRoot
 }
 
@@ -40,6 +49,7 @@ test('builds a canonical manifest from Git-visible files and exact exclusions', 
   ])
   assert.equal(candidate.fileCount, 3)
   assert.match(candidate.candidateId, /^sha256-[0-9a-f]{64}$/)
+  assert.match(candidate.browserReleasePlan.planId, /^sha256-[0-9a-f]{64}$/)
 
   await writeReleaseCandidate(repositoryRoot, '2026-07-19T00:00:00.000Z')
   assert.equal((await verifyReleaseCandidate(repositoryRoot)).candidateId, candidate.candidateId)
@@ -49,6 +59,33 @@ test('builds a canonical manifest from Git-visible files and exact exclusions', 
     'tasks/slice5b-performance-baseline.md',
   ])
   assert.deepEqual(stored.exclusions.prefixes, ['tasks/release-evidence/'])
+  assert.equal(stored.browserReleasePlan.path, 'tasks/release-evidence/browser-release-plan.json')
+})
+
+test('binds excluded browser plan bytes and plan ID into candidate identity', async (context) => {
+  const repositoryRoot = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const candidate = await writeReleaseCandidate(repositoryRoot, '2026-07-19T00:00:00.000Z')
+  const planPath = path.join(repositoryRoot, 'tasks', 'release-evidence', 'browser-release-plan.json')
+  const plan = JSON.parse(await readFile(planPath, 'utf8'))
+
+  plan.retrievedAt = '2026-07-22T00:05:00.000Z'
+  await writeFile(planPath, `${JSON.stringify(plan, null, 2)}\n`)
+  await assert.rejects(
+    verifyReleaseCandidate(repositoryRoot),
+    /browser release plan bytes or ID changed after candidate creation/,
+  )
+
+  await writeTestBrowserReleasePlan(repositoryRoot, {
+    retrievedAt: '2026-07-22T00:05:00.000Z',
+    firefoxHistory: Buffer.from(JSON.stringify({
+      '152.0.6': '2026-07-14',
+      '153.0': '2026-07-21',
+      '153.0.1': '2026-07-22',
+    })),
+  })
+  await assert.rejects(verifyReleaseCandidate(repositoryRoot), /browser release plan bytes or ID changed/)
+  assert.match(candidate.candidateId, /^sha256-[0-9a-f]{64}$/)
 })
 
 test('verify detects changed, added, and deleted candidate files', async (context) => {
@@ -103,6 +140,39 @@ test('create synchronizes only the existing MVP evidence candidate binding', asy
     generatedAt: candidate.generatedAt,
   })
   assert.equal((await verifyReleaseCandidate(repositoryRoot)).candidateId, candidate.candidateId)
+})
+
+test('rolls back only its candidate and manifest bytes when source drifts while waiting for the transaction', async (context) => {
+  const repositoryRoot = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const originalCandidate = await writeReleaseCandidate(repositoryRoot, '2026-07-19T00:00:00.000Z')
+  const candidatePath = path.join(repositoryRoot, CANDIDATE_RELATIVE_PATH)
+  const evidencePath = path.join(repositoryRoot, 'tasks', 'release-evidence', 'mvp-evidence.json')
+  const initialCandidateBytes = await readFile(candidatePath)
+  const initialEvidenceBytes = Buffer.from(`${JSON.stringify({
+    schemaVersion: 1,
+    candidateId: originalCandidate.candidateId,
+    generatedAt: originalCandidate.generatedAt,
+    requirements: [],
+  }, null, 2)}\n`)
+  await writeFile(evidencePath, initialEvidenceBytes)
+
+  const releaseLock = await acquireMvpEvidenceManifestLock(repositoryRoot)
+  const candidateBuilt = deferred()
+  const candidatePromise = writeReleaseCandidate(
+    repositoryRoot,
+    '2026-07-19T00:05:00.000Z',
+    { beforeManifestTransaction: async () => candidateBuilt.resolve() },
+  )
+  await candidateBuilt.promise
+  await writeFile(path.join(repositoryRoot, 'src', 'app.js'), 'export const value = 2\n')
+  await releaseLock()
+
+  await assert.rejects(candidatePromise, /Release candidate no longer matches/)
+  assert.deepEqual(await readFile(candidatePath), initialCandidateBytes)
+  assert.deepEqual(await readFile(evidencePath), initialEvidenceBytes)
+  await writeFile(path.join(repositoryRoot, 'src', 'app.js'), 'export const value = 1\n')
+  assert.equal((await verifyReleaseCandidate(repositoryRoot)).candidateId, originalCandidate.candidateId)
 })
 
 test('rejects symlinks instead of hashing content outside the repository', async (context) => {

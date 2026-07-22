@@ -1,13 +1,23 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstat, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdtemp, mkdir, readFile, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { recordBrowserReleaseEvidence } from '../../scripts/record-browser-release-evidence.mjs'
 import { writeReleaseCandidate } from '../../scripts/release-candidate.mjs'
+import {
+  AUTOMATED_GATE_IDS,
+  AUTOMATED_RELEASE_STEPS,
+  runAutomatedReleaseEvidence,
+} from '../../scripts/run-automated-release-evidence.mjs'
+import {
+  resolveTestBrowserReleasePlan,
+  testBrowserReleasePlan,
+  writeTestBrowserReleasePlan,
+} from './browser-release-plan.fixture.mjs'
 import {
   MVP_EVIDENCE_RELATIVE_PATH,
   MVP_REQUIREMENTS,
@@ -20,6 +30,69 @@ function sha256(bytes) {
 
 function sha256Hex(bytes) {
   return createHash('sha256').update(bytes).digest('hex')
+}
+
+function releasePlanBinding(family, version) {
+  const plan = testBrowserReleasePlan()
+  const row = plan.matrix.find((entry) => entry.family === family && entry.version === version)
+  if (!row) throw new Error(`Missing test browser plan row ${family} ${version}.`)
+  return {
+    planId: plan.planId,
+    row,
+    preflightCheckedAt: '2026-07-22T00:01:00.000Z',
+    freshnessCheckedAt: '2026-07-22T00:02:00.000Z',
+  }
+}
+
+function recordEvidence(repositoryRoot, runPaths, options = {}) {
+  return recordBrowserReleaseEvidence(repositoryRoot, runPaths, {
+    resolveOfficialPlan: resolveTestBrowserReleasePlan,
+    ...options,
+  })
+}
+
+function deferred() {
+  let resolve
+  let reject
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, reject, resolve }
+}
+
+async function assertPending(promise, message) {
+  let settled = false
+  promise.then(
+    () => { settled = true },
+    () => { settled = true },
+  )
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  assert.equal(settled, false, message)
+}
+
+function holdBrowserCommitPostflight() {
+  const entered = deferred()
+  const release = deferred()
+  let checks = 0
+  return {
+    entered: entered.promise,
+    release: release.resolve,
+    resolveOfficialPlan: async () => {
+      checks += 1
+      if (checks === 4) {
+        entered.resolve()
+        await release.promise
+      }
+      return testBrowserReleasePlan()
+    },
+  }
+}
+
+function browserEvidenceReference(manifest) {
+  return manifest.requirements
+    .find(({ id }) => id === 'offline-browser-matrix')
+    .evidence.find(({ path: evidencePath }) => evidencePath.startsWith('tasks/release-evidence/records/browser/'))
 }
 
 const committedSourceFixtureBytes = await readFile(new URL('../e2e/fixtures/path-only.svg', import.meta.url))
@@ -95,6 +168,14 @@ async function createRepository() {
   if (initialized.status !== 0) throw new Error(initialized.stderr)
   await writeBytes(path.join(repositoryRoot, '.gitignore'), Buffer.from('.tmp/\n'))
   await writeBytes(path.join(repositoryRoot, 'src/app.js'), Buffer.from('export const icon = true\n'))
+  await writeJson(path.join(repositoryRoot, 'package.json'), {
+    version: '0.1.0',
+    devDependencies: {
+      '@playwright/test': 'test-playwright',
+      vite: 'test-vite',
+      vitest: 'test-vitest',
+    },
+  })
   await writeBytes(
     path.join(repositoryRoot, 'tests/e2e/fixtures/path-only.svg'),
     committedSourceFixtureBytes,
@@ -107,6 +188,7 @@ async function createRepository() {
     '### 17.2 后续里程碑',
     '',
   ].join('\n')))
+  await writeTestBrowserReleasePlan(repositoryRoot)
   const candidate = await writeReleaseCandidate(repositoryRoot, '2026-07-20T00:00:00.000Z')
   await writeJson(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')), {
     schemaVersion: 1,
@@ -134,6 +216,7 @@ async function writeChromiumRun(repositoryRoot, candidateId, family = 'chrome', 
     status: 'passed',
     checkedAt: '2026-07-20T00:01:00.000Z',
     candidateId,
+    releasePlan: releasePlanBinding(family, version),
     browser: {
       family,
       executable,
@@ -173,6 +256,7 @@ async function writeWebDriverRun(repositoryRoot, candidateId, family = 'firefox'
     status: 'passed',
     checkedAt: '2026-07-20T00:02:00.000Z',
     candidateId,
+    releasePlan: releasePlanBinding(family, version),
     browser: {
       family,
       version,
@@ -472,7 +556,7 @@ test('persists validated browser rows as partial candidate-bound evidence', asyn
   const chrome = await writeChromiumRun(repositoryRoot, candidate.candidateId)
   const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
 
-  const result = await recordBrowserReleaseEvidence(repositoryRoot, [chrome.runPath, firefox.runPath])
+  const result = await recordEvidence(repositoryRoot, [chrome.runPath, firefox.runPath])
   assert.deepEqual(result.rows, ['chrome-150.0.1.2', 'firefox-152.0.6'])
   const manifest = JSON.parse(await readFile(
     path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')),
@@ -494,7 +578,7 @@ test('promotes a fresh Safari run bound to a resolved regular driver without edi
   context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
   const safari = await writeWebDriverRun(repositoryRoot, candidate.candidateId, 'safari', '26.5.2')
 
-  const result = await recordBrowserReleaseEvidence(repositoryRoot, [safari.runPath])
+  const result = await recordEvidence(repositoryRoot, [safari.runPath])
 
   assert.deepEqual(result.rows, ['safari-26.5.2'])
   const manifest = JSON.parse(await readFile(
@@ -509,6 +593,7 @@ test('promotes a fresh Safari run bound to a resolved regular driver without edi
   assert.deepEqual(record.environment.rows, [{
     family: 'safari',
     version: '26.5.2',
+    rank: 'current',
     executableSha256: sha256(Buffer.from('safari-26.5.2-executable')),
     driverSha256: sha256(Buffer.from('safari-driver')),
   }])
@@ -547,7 +632,7 @@ test('rejects symlink, non-file, broken, and changed WebDriver identities before
     await mutate(run)
     await writeJson(runPath, run)
     await assert.rejects(
-      recordBrowserReleaseEvidence(repositoryRoot, [safari.runPath]),
+      recordEvidence(repositoryRoot, [safari.runPath]),
       expected,
       label,
     )
@@ -560,7 +645,7 @@ test('promotes a physical iOS Safari run without desktop WebDriver identity', as
   context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
   const iosSafari = await writePhysicalIosRun(repositoryRoot, candidate.candidateId)
 
-  const result = await recordBrowserReleaseEvidence(repositoryRoot, [iosSafari.runPath])
+  const result = await recordEvidence(repositoryRoot, [iosSafari.runPath])
 
   assert.deepEqual(result.rows, ['ios-safari-26.0'])
   const manifest = JSON.parse(await readFile(
@@ -641,7 +726,7 @@ test('persists only derived ZIP identities when transient payloads contain arbit
   })
   await writeJson(path.join(repositoryRoot, ...iosSafari.runPath.split('/')), run)
 
-  await recordBrowserReleaseEvidence(repositoryRoot, [iosSafari.runPath])
+  await recordEvidence(repositoryRoot, [iosSafari.runPath])
 
   const manifest = JSON.parse(await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')), 'utf8'))
   const requirement = manifest.requirements.find((entry) => entry.id === 'offline-browser-matrix')
@@ -856,7 +941,7 @@ test('rejects malformed or masquerading physical iOS Safari rows before durable 
     await mutate(run)
     await writeJson(runAbsolutePath, run)
     await assert.rejects(
-      recordBrowserReleaseEvidence(repositoryRoot, [freshRun.runPath]),
+      recordEvidence(repositoryRoot, [freshRun.runPath]),
       expected,
       label,
     )
@@ -865,7 +950,7 @@ test('rejects malformed or masquerading physical iOS Safari rows before durable 
   const wrongRunPath = '.tmp/browser-matrix/ios-safari-manual/run.json'
   await writeJson(path.join(repositoryRoot, ...wrongRunPath.split('/')), validRun)
   await assert.rejects(
-    recordBrowserReleaseEvidence(repositoryRoot, [wrongRunPath]),
+    recordEvidence(repositoryRoot, [wrongRunPath]),
     /must use \.tmp\/browser-matrix\/ios-safari-26\.0\/run\.json/,
   )
   assert.deepEqual(await readFile(manifestPath), initialManifest)
@@ -884,7 +969,7 @@ test('rejects changed report bytes before mutating the manifest', async (context
   await writeBytes(path.join(repositoryRoot, ...chrome.reportPath.split('/')), Buffer.from('{}'))
 
   await assert.rejects(
-    recordBrowserReleaseEvidence(repositoryRoot, [chrome.runPath]),
+    recordEvidence(repositoryRoot, [chrome.runPath]),
     /report hash differs/,
   )
   assert.deepEqual(await readFile(manifestPath), before)
@@ -896,11 +981,396 @@ test('does not overwrite a concurrently changed manifest', async (context) => {
   const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
   const manifestPath = path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))
 
-  await assert.rejects(recordBrowserReleaseEvidence(repositoryRoot, [firefox.runPath], {
+  await assert.rejects(recordEvidence(repositoryRoot, [firefox.runPath], {
     beforeManifestCommit: async () => {
       const current = await readFile(manifestPath, 'utf8')
       await writeFile(manifestPath, `${current}\n`)
     },
   }), /manifest changed/)
   assert.match(await readFile(manifestPath, 'utf8'), /\n\n$/)
+})
+
+test('rejects an exact-name symlink inside an existing durable evidence directory', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const manifestPath = path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))
+  const initialManifest = await readFile(manifestPath)
+  const first = await recordEvidence(repositoryRoot, [firefox.runPath])
+  const durableDirectory = path.join(repositoryRoot, ...first.browserRun.split('/'))
+  const artifactName = (await readdir(durableDirectory)).find((name) => name.startsWith('firefox-'))
+  assert.ok(artifactName)
+  const artifactPath = path.join(durableDirectory, artifactName)
+  const outsidePath = path.join(repositoryRoot, '.tmp', 'outside-browser-artifact')
+  await writeBytes(outsidePath, await readFile(artifactPath))
+  await rm(artifactPath)
+  await symlink(outsidePath, artifactPath)
+  await writeFile(manifestPath, initialManifest)
+  const before = await readFile(manifestPath)
+
+  await assert.rejects(recordEvidence(repositoryRoot, [firefox.runPath]), /regular non-symlink file/)
+  assert.deepEqual(await readFile(manifestPath), before)
+})
+
+test('serializes concurrent same-run recorders without deleting referenced evidence', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  let arrivals = 0
+  let release
+  const ready = new Promise((resolve) => { release = resolve })
+  const rendezvous = async () => {
+    arrivals += 1
+    if (arrivals === 2) release()
+    await ready
+  }
+
+  const results = await Promise.allSettled([
+    recordEvidence(repositoryRoot, [firefox.runPath], { beforeManifestCommit: rendezvous }),
+    recordEvidence(repositoryRoot, [firefox.runPath], { beforeManifestCommit: rendezvous }),
+  ])
+  assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 1)
+  assert.equal(results.filter(({ status }) => status === 'rejected').length, 1)
+  assert.match(results.find(({ status }) => status === 'rejected').reason.message, /manifest changed/)
+  const successful = results.find(({ status }) => status === 'fulfilled').value
+  await lstat(path.join(repositoryRoot, ...successful.browserRun.split('/')))
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('serializes concurrent different-run recorders and binds the manifest to the returned run', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const chrome = await writeChromiumRun(repositoryRoot, candidate.candidateId)
+  let arrivals = 0
+  let release
+  const ready = new Promise((resolve) => { release = resolve })
+  const rendezvous = async () => {
+    arrivals += 1
+    if (arrivals === 2) release()
+    await ready
+  }
+
+  const results = await Promise.allSettled([
+    recordEvidence(repositoryRoot, [firefox.runPath], { beforeManifestCommit: rendezvous }),
+    recordEvidence(repositoryRoot, [chrome.runPath], { beforeManifestCommit: rendezvous }),
+  ])
+  assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 1)
+  assert.equal(results.filter(({ status }) => status === 'rejected').length, 1)
+  const successful = results.find(({ status }) => status === 'fulfilled').value
+  const manifest = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')),
+    'utf8',
+  ))
+  const browserEvidence = manifest.requirements
+    .find(({ id }) => id === 'offline-browser-matrix')
+    .evidence.find(({ path: evidencePath }) => evidencePath.startsWith('tasks/release-evidence/records/browser/'))
+  assert.ok(browserEvidence.path.startsWith(`${successful.browserRun}/`))
+  const candidateDirectory = path.dirname(path.join(repositoryRoot, ...successful.browserRun.split('/')))
+  assert.deepEqual(await readdir(candidateDirectory), [path.basename(successful.browserRun)])
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('serializes candidate synchronization after a browser commit without losing the browser reference', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const hold = holdBrowserCommitPostflight()
+  const browserPromise = recordBrowserReleaseEvidence(repositoryRoot, [firefox.runPath], {
+    resolveOfficialPlan: hold.resolveOfficialPlan,
+  })
+  await hold.entered
+
+  const generatedAt = '2026-07-20T00:05:00.000Z'
+  const candidatePromise = writeReleaseCandidate(repositoryRoot, generatedAt)
+  await assertPending(candidatePromise, 'candidate synchronization must wait for the browser transaction')
+  hold.release()
+
+  const [browserResult, synchronizedCandidate] = await Promise.all([browserPromise, candidatePromise])
+  assert.equal(synchronizedCandidate.candidateId, candidate.candidateId)
+  const manifest = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')),
+    'utf8',
+  ))
+  assert.equal(manifest.generatedAt, generatedAt)
+  assert.ok(browserEvidenceReference(manifest).path.startsWith(`${browserResult.browserRun}/`))
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('serializes automated reset after a browser commit and preserves both writers', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const hold = holdBrowserCommitPostflight()
+  const browserPromise = recordBrowserReleaseEvidence(repositoryRoot, [firefox.runPath], {
+    resolveOfficialPlan: hold.resolveOfficialPlan,
+  })
+  await hold.entered
+
+  const firstStepEntered = deferred()
+  const automatedPromise = runAutomatedReleaseEvidence(repositoryRoot, {
+    executeStep: async (step) => {
+      firstStepEntered.resolve()
+      return { exitCode: 0, signal: null, output: Buffer.from(`${step.id} passed\n`) }
+    },
+  })
+  await assertPending(firstStepEntered.promise, 'automated reset must wait for the browser transaction')
+  hold.release()
+
+  const [browserResult, automatedResult] = await Promise.all([browserPromise, automatedPromise])
+  assert.equal(automatedResult.status, 'incomplete')
+  const manifest = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')),
+    'utf8',
+  ))
+  assert.ok(browserEvidenceReference(manifest).path.startsWith(`${browserResult.browserRun}/`))
+  for (const requirementId of AUTOMATED_GATE_IDS) {
+    assert.equal(manifest.requirements.find(({ id }) => id === requirementId).status, 'passed')
+  }
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('fails automated finalization after a concurrent browser commit without losing the browser winner', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const lastStep = AUTOMATED_RELEASE_STEPS.at(-1)
+  const lastStepEntered = deferred()
+  const releaseLastStep = deferred()
+  const automatedPromise = runAutomatedReleaseEvidence(repositoryRoot, {
+    executeStep: async (step) => {
+      if (step.id === lastStep.id) {
+        lastStepEntered.resolve()
+        await releaseLastStep.promise
+      }
+      return { exitCode: 0, signal: null, output: Buffer.from(`${step.id} passed\n`) }
+    },
+  })
+  await lastStepEntered.promise
+
+  const hold = holdBrowserCommitPostflight()
+  const browserPromise = recordBrowserReleaseEvidence(repositoryRoot, [firefox.runPath], {
+    resolveOfficialPlan: hold.resolveOfficialPlan,
+  })
+  await hold.entered
+  releaseLastStep.resolve()
+  await assertPending(automatedPromise, 'automated finalization must wait for the browser transaction')
+  hold.release()
+
+  const [browserResult, automatedResult] = await Promise.all([browserPromise, automatedPromise])
+  assert.deepEqual(automatedResult, {
+    status: 'failed',
+    candidateId: candidate.candidateId,
+    failedStep: 'evidence-finalize',
+    exitCode: 1,
+  })
+  const manifest = JSON.parse(await readFile(
+    path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')),
+    'utf8',
+  ))
+  assert.ok(browserEvidenceReference(manifest).path.startsWith(`${browserResult.browserRun}/`))
+  for (const requirementId of AUTOMATED_GATE_IDS) {
+    assert.equal(manifest.requirements.find(({ id }) => id === requirementId).status, 'pending')
+  }
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('does not report a committed transaction as failed when lock release is obstructed', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  let freshnessChecks = 0
+  const result = await recordBrowserReleaseEvidence(repositoryRoot, [firefox.runPath], {
+    resolveOfficialPlan: async () => {
+      freshnessChecks += 1
+      if (freshnessChecks === 4) {
+        await writeBytes(
+          path.join(repositoryRoot, '.tmp', 'mvp-evidence-locks', 'mvp-evidence.lock', 'external-owner-marker'),
+          Buffer.from('external interference'),
+        )
+      }
+      return testBrowserReleasePlan()
+    },
+  })
+
+  assert.deepEqual(result.rows, ['firefox-152.0.6'])
+  await lstat(path.join(repositoryRoot, ...result.browserRun.split('/')))
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('recovers a bounded stale empty manifest lock orphan', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const orphan = path.join(repositoryRoot, '.tmp', 'mvp-evidence-locks', 'mvp-evidence.lock')
+  await mkdir(orphan, { recursive: true })
+  const staleTime = new Date(Date.now() - 11 * 60 * 1_000)
+  await utimes(orphan, staleTime, staleTime)
+
+  const result = await recordEvidence(repositoryRoot, [firefox.runPath])
+  assert.deepEqual(result.rows, ['firefox-152.0.6'])
+  await lstat(path.join(repositoryRoot, ...result.browserRun.split('/')))
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('quarantines one stale owner without deleting a concurrent recorder lock', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const staleLock = path.join(repositoryRoot, '.tmp', 'mvp-evidence-locks', 'mvp-evidence.lock')
+  await mkdir(staleLock, { recursive: true })
+  await writeJson(path.join(staleLock, 'owner.json'), {
+    schemaVersion: 1,
+    pid: 999_999,
+    token: 'stale-owner',
+    createdAt: new Date(Date.now() - 11 * 60 * 1_000).toISOString(),
+  })
+  let arrivals = 0
+  let release
+  const ready = new Promise((resolve) => { release = resolve })
+  const rendezvous = async () => {
+    arrivals += 1
+    if (arrivals === 2) release()
+    await ready
+  }
+
+  const results = await Promise.allSettled([
+    recordEvidence(repositoryRoot, [firefox.runPath], { beforeManifestCommit: rendezvous }),
+    recordEvidence(repositoryRoot, [firefox.runPath], { beforeManifestCommit: rendezvous }),
+  ])
+  assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 1)
+  assert.equal(results.filter(({ status }) => status === 'rejected').length, 1)
+  const successful = results.find(({ status }) => status === 'fulfilled').value
+  await lstat(path.join(repositoryRoot, ...successful.browserRun.split('/')))
+  await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+})
+
+test('rejects candidate-plan, exact-row, and post-run freshness drift before durable mutation', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const runPath = path.join(repositoryRoot, ...firefox.runPath.split('/'))
+  const validRun = JSON.parse(await readFile(runPath, 'utf8'))
+  const manifestPath = path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))
+  const initialManifest = await readFile(manifestPath)
+
+  const cases = [
+    ['wrong plan ID', (run) => { run.releasePlan.planId = `sha256-${'f'.repeat(64)}` }, /exact browser release plan row|plan ID/],
+    ['wrong rank', (run) => { run.releasePlan.row.rank = 'current' }, /exact browser release plan row/],
+    ['wrong version', (run) => { run.releasePlan.row.version = '151.0.4' }, /exact browser release plan row/],
+    ['missing freshness', (run) => { run.releasePlan.freshnessCheckedAt = null }, /lacks post-run official release freshness/],
+  ]
+  for (const [label, mutate, expected] of cases) {
+    const run = structuredClone(validRun)
+    mutate(run)
+    await writeJson(runPath, run)
+    await assert.rejects(recordEvidence(repositoryRoot, [firefox.runPath]), expected, label)
+    assert.deepEqual(await readFile(manifestPath), initialManifest, label)
+  }
+})
+
+test('fails closed on official catalog advancement and authority outage before durable mutation', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const manifestPath = path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))
+  const initialManifest = await readFile(manifestPath)
+
+  const advanced = testBrowserReleasePlan({
+    firefoxVersions: Buffer.from(JSON.stringify({
+      LATEST_FIREFOX_VERSION: '154.0',
+      LAST_RELEASE_DATE: '2026-08-18',
+    })),
+    firefoxHistory: Buffer.from(JSON.stringify({
+      '153.0': '2026-07-21',
+      '154.0': '2026-08-18',
+    })),
+    retrievedAt: '2026-08-18T00:00:00.000Z',
+  })
+  await assert.rejects(
+    recordBrowserReleaseEvidence(repositoryRoot, [firefox.runPath], {
+      resolveOfficialPlan: async () => advanced,
+    }),
+    /official browser matrix advanced/i,
+  )
+  assert.deepEqual(await readFile(manifestPath), initialManifest)
+
+  await assert.rejects(
+    recordBrowserReleaseEvidence(repositoryRoot, [firefox.runPath], {
+      resolveOfficialPlan: async () => { throw new Error('network unavailable') },
+    }),
+    /freshness check failed closed.*network unavailable/i,
+  )
+  assert.deepEqual(await readFile(manifestPath), initialManifest)
+})
+
+test('rechecks official freshness after concurrent work immediately before manifest commit', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const manifestPath = path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))
+  const initialManifest = await readFile(manifestPath)
+  const advanced = testBrowserReleasePlan({
+    firefoxVersions: Buffer.from(JSON.stringify({
+      LATEST_FIREFOX_VERSION: '154.0',
+      LAST_RELEASE_DATE: '2026-08-18',
+    })),
+    firefoxHistory: Buffer.from(JSON.stringify({
+      '153.0': '2026-07-21',
+      '154.0': '2026-08-18',
+    })),
+    retrievedAt: '2026-08-18T00:00:00.000Z',
+  })
+  let concurrentWorkFinished = false
+
+  await assert.rejects(
+    recordBrowserReleaseEvidence(repositoryRoot, [firefox.runPath], {
+      resolveOfficialPlan: async () => concurrentWorkFinished ? advanced : testBrowserReleasePlan(),
+      beforeManifestCommit: async () => { concurrentWorkFinished = true },
+    }),
+    /official browser matrix advanced/i,
+  )
+  assert.deepEqual(await readFile(manifestPath), initialManifest)
+  const recordsRoot = path.join(repositoryRoot, 'tasks', 'release-evidence', 'records')
+  await assert.rejects(lstat(recordsRoot), { code: 'ENOENT' })
+})
+
+test('removes only the exact promoted run when freshness changes before manifest commit', async (context) => {
+  const { repositoryRoot, candidate } = await createRepository()
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
+  const initialManifest = await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')))
+  const advanced = testBrowserReleasePlan({
+    firefoxVersions: Buffer.from(JSON.stringify({
+      LATEST_FIREFOX_VERSION: '154.0',
+      LAST_RELEASE_DATE: '2026-08-18',
+    })),
+    firefoxHistory: Buffer.from(JSON.stringify({
+      '153.0': '2026-07-21',
+      '154.0': '2026-08-18',
+    })),
+    retrievedAt: '2026-08-18T00:00:00.000Z',
+  })
+  let freshnessChecks = 0
+
+  await assert.rejects(recordBrowserReleaseEvidence(repositoryRoot, [firefox.runPath], {
+    resolveOfficialPlan: async () => {
+      freshnessChecks += 1
+      return freshnessChecks >= 4 ? advanced : testBrowserReleasePlan()
+    },
+  }), /official browser matrix advanced/i)
+
+  assert.deepEqual(
+    await readFile(path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))),
+    initialManifest,
+  )
+  const candidateHash = candidate.candidateId.slice('sha256-'.length)
+  assert.deepEqual(
+    await readdir(path.join(repositoryRoot, 'tasks', 'release-evidence', 'records', 'browser', candidateHash)),
+    [],
+  )
+  assert.deepEqual(
+    await readdir(path.join(repositoryRoot, '.tmp', 'browser-evidence-promotion', candidateHash)),
+    [],
+  )
 })

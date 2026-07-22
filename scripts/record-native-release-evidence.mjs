@@ -17,6 +17,7 @@ import {
   xcodeShowBuildSettingsCommandArgs,
 } from '../tests/toolchains/ios/xcode-external-capability.mjs'
 import { verifyReleaseCandidate } from './release-candidate.mjs'
+import { withMvpEvidenceManifestTransaction } from './mvp-evidence-lock.mjs'
 import {
   MVP_EVIDENCE_RELATIVE_PATH,
   readStoredMvpEvidence,
@@ -943,23 +944,21 @@ export async function recordNativeReleaseEvidence(
 
   await verifyReleaseCandidate(repositoryRoot)
   await beforeManifestCommit()
-  if (!(await readFile(manifestPath)).equals(initialManifestBytes)) {
-    throw new Error('MVP evidence manifest changed while native evidence was being recorded.')
-  }
-  await writeBytesAtomically(path.dirname(manifestPath), path.basename(manifestPath), updatedManifestBytes)
-  try {
-    const result = await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
+  return withMvpEvidenceManifestTransaction(repositoryRoot, async ({ commit }) => {
+    await verifyReleaseCandidate(repositoryRoot)
+    const result = await commit({
+      expectedBytes: initialManifestBytes,
+      updatedBytes: updatedManifestBytes,
+      changedMessage: 'MVP evidence manifest changed while native evidence was being recorded.',
+      verificationMessage: 'MVP evidence manifest changed before the native evidence commit was verified.',
+      verify: () => verifyMvpEvidence(repositoryRoot, { requireComplete: false }),
+    })
     return {
       ...result,
       nativeRun: relativePrefix.slice(0, -1),
       outcomes: { android: android.run.status, ios: ios.run.status },
     }
-  } catch (error) {
-    if ((await readFile(manifestPath)).equals(updatedManifestBytes)) {
-      await writeBytesAtomically(path.dirname(manifestPath), path.basename(manifestPath), initialManifestBytes)
-    }
-    throw error
-  }
+  })
 }
 
 async function main() {

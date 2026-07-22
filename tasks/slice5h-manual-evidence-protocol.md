@@ -19,6 +19,17 @@ A changed candidate, unrecorded exact version, retry that hides the first failur
 
 Required rows are the current and previous stable Chrome, Edge, Firefox, and Safari releases plus current iOS Safari. Playwright Chromium, Firefox, and WebKit remain regression engines and cannot fill these rows.
 
+Before freezing a release candidate, resolve the credential-free official desktop authority plan:
+
+```bash
+npm run release:browser:plan
+npm run release:candidate
+```
+
+The first command reads Chrome VersionHistory for macOS Stable, the Edge Enterprise macOS Stable catalog, Mozilla Product Details plus the Firefox stability history, and Apple's official Security Releases table for stable macOS Safari releases. It atomically writes `tasks/release-evidence/browser-release-plan.json`, including the exact base64 authority bodies, byte counts, and hashes needed for offline replay. The plan remains candidate-excluded to avoid hash recursion. The candidate manifest binds that exact plan's path, byte count, SHA-256, and `planId`; changing either the plan bytes or its canonical ID invalidates candidate verification. All four desktop families use distinct-major current/previous semantics; the current Apple authority rows are Safari 26.5.2 and Safari 18.6. Availability of an executable environment for either row remains a separate gate.
+
+Do not reverse these two steps. Every desktop runner performs a fresh official resolution before probing or invoking the browser, authorizes only one exact family/version/rank row from the candidate-bound plan, and repeats the freshness check after the browser work. `release:evidence:browser` repeats the same official check before reading the run and immediately before manifest commit. A catalog advance, unknown or duplicate row, malformed response, network failure, candidate drift, plan drift, or missing post-run freshness fails closed; historical rows cannot be relabelled as current evidence.
+
 For each row, use a clean browser profile and the production HTTPS origin:
 
 1. Load the empty workbench online and record the response headers and exact browser version.
@@ -33,12 +44,12 @@ Pass requires every step without console-level blocking errors, lost project sta
 For an installed Chrome or Edge release on macOS, the candidate-bound local regression helper is:
 
 ```bash
-npm run release:browser:real -- --browser chrome --candidate-id sha256-CANDIDATE
+npm run release:browser:real -- --browser chrome --version PLANNED-VERSION --candidate-id sha256-CANDIDATE
 ```
 
 The helper verifies the repository candidate before and after the zero-retry suite and records the exact installed executable/version. It closes only that single release row; it cannot stand in for another version, Firefox, Safari, or iOS Safari.
 
-For installed Safari, use `npm run release:browser:webdriver -- --browser safari --candidate-id sha256-CANDIDATE`. Safari WebDriver does not configure a download folder: `--download-dir`, when supplied, is only the folder observed by the runner and must already match Safari's configured download location. The default observes `~/Downloads`. Safari receives a 120-second download-finalization boundary because a complete file can remain inside its `.download` package after the network transfer; Firefox retains the 60-second boundary. The runner also reselects Safari's current window and waits for a visible document after each completed download because the WebDriver page can otherwise remain hidden and reject the next user-gesture download.
+For installed Safari, use `npm run release:browser:webdriver -- --browser safari --version PLANNED-VERSION --candidate-id sha256-CANDIDATE [--executable /path/to/Safari]`. Safari WebDriver does not configure a download folder: `--download-dir`, when supplied, is only the folder observed by the runner and must already match Safari's configured download location. The default observes `~/Downloads`. Safari receives a 120-second download-finalization boundary because a complete file can remain inside its `.download` package after the network transfer; Firefox retains the 60-second boundary. The runner also reselects Safari's current window and waits for a visible document after each completed download because the WebDriver page can otherwise remain hidden and reject the next user-gesture download.
 
 ### Physical iOS Safari
 

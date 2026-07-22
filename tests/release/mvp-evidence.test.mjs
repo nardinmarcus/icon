@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { writeReleaseCandidate } from '../../scripts/release-candidate.mjs'
+import { writeTestBrowserReleasePlan } from './browser-release-plan.fixture.mjs'
 import {
   IncompleteMvpEvidenceError,
   MVP_EVIDENCE_RELATIVE_PATH,
@@ -32,6 +33,7 @@ async function createRepository() {
     '### 17.2 后续里程碑',
     '',
   ].join('\n'))
+  await writeTestBrowserReleasePlan(repositoryRoot)
   const candidate = await writeReleaseCandidate(repositoryRoot, '2026-07-19T00:00:00.000Z')
   return { repositoryRoot, candidate }
 }

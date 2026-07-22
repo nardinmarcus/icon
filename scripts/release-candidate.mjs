@@ -7,13 +7,22 @@ import {
   realpath,
   rename,
   rm,
+  unlink,
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
+import {
+  readRegularFileNoFollow,
+  withMvpEvidenceManifestTransaction,
+} from './mvp-evidence-lock.mjs'
 import { fileURLToPath } from 'node:url'
+import {
+  BROWSER_RELEASE_PLAN_RELATIVE_PATH,
+  readBrowserReleasePlanSnapshot,
+} from './browser-release-plan.mjs'
 
 export const CANDIDATE_RELATIVE_PATH = 'tasks/release-evidence/release-candidate.json'
-export const CANDIDATE_IDENTITY_FORMAT = 'icon-release-candidate/v1'
+export const CANDIDATE_IDENTITY_FORMAT = 'icon-release-candidate/v2'
 
 export const CANDIDATE_EXCLUSIONS = Object.freeze({
   ignoredByGit: true,
@@ -29,7 +38,6 @@ export const CANDIDATE_EXCLUSIONS = Object.freeze({
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const temporaryCandidateName = '.release-candidate.json.tmp'
 const evidenceManifestName = 'mvp-evidence.json'
-const temporaryEvidenceName = '.mvp-evidence.json.tmp'
 const sha256Pattern = /^sha256-[0-9a-f]{64}$/
 
 function sha256(bytes) {
@@ -82,9 +90,15 @@ function listCandidatePaths(repositoryRoot) {
   return [...uniquePaths].filter((relativePath) => !isExcluded(relativePath)).sort(comparePaths)
 }
 
-function candidateIdentityBytes(files) {
+function candidateIdentityBytes(files, browserReleasePlan) {
   return Buffer.from(`${JSON.stringify({
     identityFormat: CANDIDATE_IDENTITY_FORMAT,
+    browserReleasePlan: [
+      browserReleasePlan.path,
+      browserReleasePlan.bytes,
+      browserReleasePlan.sha256,
+      browserReleasePlan.planId,
+    ],
     files: files.map((file) => [file.path, file.bytes, file.sha256]),
   })}\n`, 'utf8')
 }
@@ -105,15 +119,22 @@ async function readCandidateFile(repositoryRoot, relativePath) {
 
 export async function buildReleaseCandidate(repositoryRoot, generatedAt = new Date().toISOString()) {
   const resolvedRoot = await realpath(repositoryRoot)
+  const browserPlanSnapshot = await readBrowserReleasePlanSnapshot(resolvedRoot)
+  const browserReleasePlan = {
+    path: BROWSER_RELEASE_PLAN_RELATIVE_PATH,
+    bytes: browserPlanSnapshot.byteLength,
+    sha256: browserPlanSnapshot.sha256,
+    planId: browserPlanSnapshot.plan.planId,
+  }
   const paths = listCandidatePaths(resolvedRoot)
   const files = []
   for (const relativePath of paths) files.push(await readCandidateFile(resolvedRoot, relativePath))
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     identityFormat: CANDIDATE_IDENTITY_FORMAT,
     hashAlgorithm: 'sha256',
-    candidateId: sha256(candidateIdentityBytes(files)),
+    candidateId: sha256(candidateIdentityBytes(files, browserReleasePlan)),
     generatedAt,
     fileCount: files.length,
     totalBytes: files.reduce((total, file) => total + file.bytes, 0),
@@ -122,6 +143,7 @@ export async function buildReleaseCandidate(repositoryRoot, generatedAt = new Da
       exactPaths: [...CANDIDATE_EXCLUSIONS.exactPaths],
       prefixes: [...CANDIDATE_EXCLUSIONS.prefixes],
     },
+    browserReleasePlan,
     files,
   }
 }
@@ -149,54 +171,88 @@ async function ensureEvidenceDirectory(repositoryRoot) {
   return evidenceRoot
 }
 
-export async function writeReleaseCandidate(repositoryRoot, generatedAt) {
+export async function writeReleaseCandidate(
+  repositoryRoot,
+  generatedAt,
+  { beforeManifestTransaction = async () => {} } = {},
+) {
   const candidate = await buildReleaseCandidate(repositoryRoot, generatedAt)
+  const candidateBytes = Buffer.from(`${JSON.stringify(candidate, null, 2)}\n`)
   const evidenceRoot = await ensureEvidenceDirectory(repositoryRoot)
   const outputPath = path.join(evidenceRoot, path.basename(CANDIDATE_RELATIVE_PATH))
   const temporaryPath = path.join(evidenceRoot, temporaryCandidateName)
   const evidencePath = path.join(evidenceRoot, evidenceManifestName)
-  const temporaryEvidencePath = path.join(evidenceRoot, temporaryEvidenceName)
   let synchronizedEvidence = null
-  try {
-    const evidenceStats = await lstat(evidencePath)
-    if (!evidenceStats.isFile() || evidenceStats.isSymbolicLink()) {
-      throw new Error('MVP evidence manifest must be a regular file before candidate synchronization.')
-    }
-    let evidence
+  let initialEvidenceBytes = null
+  await beforeManifestTransaction()
+  await withMvpEvidenceManifestTransaction(repositoryRoot, async ({ commit, readManifestBytes }) => {
+    let initialCandidateBytes = null
     try {
-      evidence = JSON.parse(await readFile(evidencePath, 'utf8'))
+      initialCandidateBytes = await readRegularFileNoFollow(outputPath, 'Release candidate manifest')
     } catch (error) {
-      throw new Error(`Cannot synchronize invalid MVP evidence JSON: ${error.message}`)
+      if (error?.code !== 'ENOENT') throw error
     }
-    if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
-      throw new Error('Cannot synchronize an MVP evidence manifest that is not a JSON object.')
+    try {
+      const evidenceStats = await lstat(evidencePath)
+      if (!evidenceStats.isFile() || evidenceStats.isSymbolicLink()) {
+        throw new Error('MVP evidence manifest must be a regular file before candidate synchronization.')
+      }
+      let evidence
+      try {
+        initialEvidenceBytes = await readManifestBytes()
+        evidence = JSON.parse(initialEvidenceBytes.toString('utf8'))
+      } catch (error) {
+        throw new Error(`Cannot synchronize invalid MVP evidence JSON: ${error.message}`)
+      }
+      if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
+        throw new Error('Cannot synchronize an MVP evidence manifest that is not a JSON object.')
+      }
+      synchronizedEvidence = {
+        ...evidence,
+        candidateId: candidate.candidateId,
+        generatedAt: candidate.generatedAt,
+      }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error
     }
-    synchronizedEvidence = {
-      ...evidence,
-      candidateId: candidate.candidateId,
-      generatedAt: candidate.generatedAt,
+    let candidateWritten = false
+    try {
+      await rm(temporaryPath, { force: true })
+      await writeFile(temporaryPath, candidateBytes, { flag: 'wx' })
+      await rename(temporaryPath, outputPath)
+      candidateWritten = true
+      if (synchronizedEvidence) {
+        await commit({
+          expectedBytes: initialEvidenceBytes,
+          updatedBytes: Buffer.from(`${JSON.stringify(synchronizedEvidence, null, 2)}\n`),
+          changedMessage: 'MVP evidence manifest changed before candidate synchronization.',
+          verificationMessage: 'MVP evidence manifest changed before candidate synchronization was verified.',
+          verify: () => verifyReleaseCandidate(repositoryRoot),
+        })
+      } else {
+        await verifyReleaseCandidate(repositoryRoot)
+      }
+    } catch (error) {
+      if (candidateWritten) {
+        try {
+          const liveCandidateBytes = await readRegularFileNoFollow(outputPath, 'Release candidate manifest')
+          if (liveCandidateBytes.equals(candidateBytes)) {
+            if (initialCandidateBytes) {
+              await writeFile(temporaryPath, initialCandidateBytes, { flag: 'wx' })
+              await rename(temporaryPath, outputPath)
+            } else {
+              await unlink(outputPath)
+            }
+          }
+        } catch {
+          // Preserve the primary transaction failure and never overwrite another writer.
+        }
+      }
+      throw error
     }
-  } catch (error) {
-    if (error?.code !== 'ENOENT') throw error
-  }
-
-  await rm(temporaryPath, { force: true })
-  await rm(temporaryEvidencePath, { force: true })
-  try {
-    await writeFile(temporaryPath, `${JSON.stringify(candidate, null, 2)}\n`, { flag: 'wx' })
-    if (synchronizedEvidence) {
-      await writeFile(
-        temporaryEvidencePath,
-        `${JSON.stringify(synchronizedEvidence, null, 2)}\n`,
-        { flag: 'wx' },
-      )
-    }
-    await rename(temporaryPath, outputPath)
-    if (synchronizedEvidence) await rename(temporaryEvidencePath, evidencePath)
-  } finally {
+  }).finally(async () => {
     await rm(temporaryPath, { force: true })
-    await rm(temporaryEvidencePath, { force: true })
-  }
+  })
   return candidate
 }
 
@@ -205,6 +261,7 @@ function assertCandidateShape(candidate) {
     throw new Error('Release candidate manifest must be a JSON object.')
   }
   const expectedKeys = [
+    'browserReleasePlan',
     'candidateId',
     'exclusions',
     'fileCount',
@@ -219,7 +276,7 @@ function assertCandidateShape(candidate) {
     throw new Error('Release candidate manifest has unexpected or missing fields.')
   }
   if (
-    candidate.schemaVersion !== 1
+    candidate.schemaVersion !== 2
     || candidate.identityFormat !== CANDIDATE_IDENTITY_FORMAT
     || candidate.hashAlgorithm !== 'sha256'
     || !sha256Pattern.test(candidate.candidateId)
@@ -232,6 +289,19 @@ function assertCandidateShape(candidate) {
     || !Array.isArray(candidate.files)
   ) {
     throw new Error('Release candidate manifest fields are invalid.')
+  }
+  if (
+    !candidate.browserReleasePlan
+    || typeof candidate.browserReleasePlan !== 'object'
+    || Array.isArray(candidate.browserReleasePlan)
+    || Object.keys(candidate.browserReleasePlan).sort().join('\0') !== ['bytes', 'path', 'planId', 'sha256'].join('\0')
+    || candidate.browserReleasePlan.path !== BROWSER_RELEASE_PLAN_RELATIVE_PATH
+    || !Number.isInteger(candidate.browserReleasePlan.bytes)
+    || candidate.browserReleasePlan.bytes <= 0
+    || !sha256Pattern.test(candidate.browserReleasePlan.sha256 ?? '')
+    || !sha256Pattern.test(candidate.browserReleasePlan.planId ?? '')
+  ) {
+    throw new Error('Release candidate browser plan binding is invalid.')
   }
   if (JSON.stringify(candidate.exclusions) !== JSON.stringify({
     ignoredByGit: CANDIDATE_EXCLUSIONS.ignoredByGit,
@@ -298,7 +368,7 @@ export async function verifyReleaseCandidate(repositoryRoot) {
   const stored = await readStoredReleaseCandidate(repositoryRoot)
   const actual = await buildReleaseCandidate(repositoryRoot, stored.generatedAt)
   const expectedTotalBytes = stored.files.reduce((total, file) => total + file.bytes, 0)
-  const expectedCandidateId = sha256(candidateIdentityBytes(stored.files))
+  const expectedCandidateId = sha256(candidateIdentityBytes(stored.files, stored.browserReleasePlan))
   if (
     stored.fileCount !== stored.files.length
     || stored.totalBytes !== expectedTotalBytes
@@ -314,6 +384,9 @@ export async function verifyReleaseCandidate(repositoryRoot) {
     if (differences.deleted.length) descriptions.push(`deleted: ${differences.deleted.join(', ')}`)
     if (differences.changed.length) descriptions.push(`changed: ${differences.changed.join(', ')}`)
     throw new Error(`Release candidate no longer matches the repository (${descriptions.join('; ')}).`)
+  }
+  if (JSON.stringify(stored.browserReleasePlan) !== JSON.stringify(actual.browserReleasePlan)) {
+    throw new Error('Release candidate browser release plan bytes or ID changed after candidate creation.')
   }
   if (stored.candidateId !== actual.candidateId) {
     throw new Error('Release candidate identity does not match the current repository.')

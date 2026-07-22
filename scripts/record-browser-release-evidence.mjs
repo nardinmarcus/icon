@@ -1,11 +1,14 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import {
   lstat,
   mkdir,
   readFile,
+  readdir,
   realpath,
   rename,
   rm,
+  rmdir,
+  unlink,
   writeFile,
 } from 'node:fs/promises'
 import os from 'node:os'
@@ -16,6 +19,14 @@ import { XMLParser } from 'fast-xml-parser'
 import { createServer as createViteServer } from 'vite'
 import { z } from 'zod'
 import { summarizePlaywrightReport } from './real-browser-report.mjs'
+import {
+  readRegularFileNoFollow,
+  withMvpEvidenceManifestTransaction,
+} from './mvp-evidence-lock.mjs'
+import {
+  assertBrowserReleaseRunBinding,
+  verifyBrowserReleasePlanFreshness,
+} from './browser-release-plan.mjs'
 import { verifyReleaseCandidate } from './release-candidate.mjs'
 import {
   MVP_EVIDENCE_RELATIVE_PATH,
@@ -646,14 +657,14 @@ async function assertExternalFileHash(filePath, expectedHash, label) {
   if (sha256(await readFile(filePath)) !== expectedHash) throw new Error(`${label} hash changed after the browser run.`)
 }
 
-function assertCommonRun(run, candidateId, label) {
+function assertCommonRun(run, candidate, releasePlan, label) {
   if (
     !run
     || typeof run !== 'object'
     || Array.isArray(run)
     || run.schemaVersion !== 1
     || run.status !== 'passed'
-    || run.candidateId !== candidateId
+    || run.candidateId !== candidate.candidateId
     || typeof run.checkedAt !== 'string'
     || Number.isNaN(Date.parse(run.checkedAt))
     || !run.browser
@@ -670,7 +681,8 @@ function assertCommonRun(run, candidateId, label) {
   ) {
     throw new Error(`${label} has an unsupported browser family or version.`)
   }
-  return { family, version }
+  const row = assertBrowserReleaseRunBinding(run.releasePlan, releasePlan, family, version)
+  return { family, version, rank: row.rank }
 }
 
 async function loadChromiumRun(repositoryRoot, source, run, identity) {
@@ -1007,7 +1019,7 @@ async function loadPhysicalIosRun(repositoryRoot, source, run, candidateId) {
   }
 }
 
-async function loadBrowserRun(repositoryRoot, candidateId, runPath) {
+async function loadBrowserRun(repositoryRoot, candidate, releasePlan, runPath) {
   const source = await readRuntimeFile(repositoryRoot, runPath, 'Browser run')
   let run
   try {
@@ -1016,10 +1028,10 @@ async function loadBrowserRun(repositoryRoot, candidateId, runPath) {
     throw new Error(`Browser run is not valid JSON: ${error.message}`)
   }
   if (run?.browser?.family === physicalIosFamily) {
-    const physical = await loadPhysicalIosRun(repositoryRoot, source, run, candidateId)
+    const physical = await loadPhysicalIosRun(repositoryRoot, source, run, candidate.candidateId)
     return { ...physical, checkedAt: run.checkedAt, run }
   }
-  const identity = assertCommonRun(run, candidateId, runPath)
+  const identity = assertCommonRun(run, candidate, releasePlan, runPath)
   const artifacts = chromiumFamilies.has(identity.family)
     ? await loadChromiumRun(repositoryRoot, source, run, identity)
     : await loadWebDriverRun(repositoryRoot, source, run, identity)
@@ -1039,7 +1051,13 @@ async function ensureDirectory(repositoryRoot, relativePath) {
       if (!stats.isDirectory() || stats.isSymbolicLink()) throw new Error(`${segment} must be a real directory.`)
     } catch (error) {
       if (error?.code !== 'ENOENT') throw error
-      await mkdir(current)
+      try {
+        await mkdir(current)
+      } catch (mkdirError) {
+        if (mkdirError?.code !== 'EEXIST') throw mkdirError
+      }
+      const stats = await lstat(current)
+      if (!stats.isDirectory() || stats.isSymbolicLink()) throw new Error(`${segment} must be a real directory.`)
     }
   }
   return current
@@ -1049,15 +1067,70 @@ async function writeAtomically(directory, filename, bytes) {
   if (!/^[a-zA-Z0-9._-]+$/.test(filename) || filename.startsWith('.')) {
     throw new Error(`Unsafe browser evidence filename: ${filename}.`)
   }
-  const temporary = path.join(directory, `.${filename}.tmp`)
+  const temporary = path.join(directory, `.${filename}.${process.pid}-${randomUUID()}.tmp`)
   const destination = path.join(directory, filename)
-  await rm(temporary, { force: true })
   try {
     await writeFile(temporary, bytes, { flag: 'wx' })
     await rename(temporary, destination)
   } finally {
-    await rm(temporary, { force: true })
+    await unlink(temporary).catch((error) => {
+      if (error?.code !== 'ENOENT') throw error
+    })
   }
+}
+
+async function assertExactArtifactDirectory(directory, sources) {
+  const before = await lstat(directory)
+  if (!before.isDirectory() || before.isSymbolicLink()) throw new Error('Browser evidence run path must be a real directory.')
+  const expected = sources.map(({ filename }) => filename).sort()
+  const actual = (await readdir(directory)).sort()
+  if (new Set(expected).size !== expected.length || JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error('Existing browser evidence run has an unexpected artifact set.')
+  }
+  for (const source of sources) {
+    const bytes = await readRegularFileNoFollow(
+      path.join(directory, source.filename),
+      `Browser evidence artifact ${source.filename}`,
+    )
+    if (!bytes.equals(source.bytes)) {
+      throw new Error(`Existing browser evidence artifact differs: ${source.filename}.`)
+    }
+  }
+  const after = await lstat(directory)
+  if (
+    !after.isDirectory()
+    || after.isSymbolicLink()
+    || before.dev !== after.dev
+    || before.ino !== after.ino
+  ) throw new Error('Browser evidence run path changed during validation.')
+}
+
+async function removeExactArtifactDirectory(directory, sources) {
+  await assertExactArtifactDirectory(directory, sources)
+  for (const source of sources) {
+    const filePath = path.join(directory, source.filename)
+    const stats = await lstat(filePath)
+    if (!stats.isFile() || stats.isSymbolicLink()) {
+      throw new Error(`Browser evidence artifact ${source.filename} must remain a regular non-symlink file.`)
+    }
+    await unlink(filePath)
+  }
+  if ((await readdir(directory)).length !== 0) {
+    throw new Error('Browser evidence run path was not empty after exact cleanup.')
+  }
+  await rmdir(directory)
+}
+
+function manifestReferencesPrefix(bytes, relativePrefix) {
+  let manifest
+  try {
+    manifest = JSON.parse(bytes.toString('utf8'))
+  } catch {
+    return true
+  }
+  return manifest?.requirements?.some((requirement) => requirement?.evidence?.some(
+    (reference) => typeof reference?.path === 'string' && reference.path.startsWith(relativePrefix),
+  )) ?? true
 }
 
 function artifactReference(relativePrefix, source) {
@@ -1071,7 +1144,10 @@ function artifactReference(relativePrefix, source) {
 export async function recordBrowserReleaseEvidence(
   repositoryRoot,
   runPaths,
-  { beforeManifestCommit = async () => {} } = {},
+  {
+    beforeManifestCommit = async () => {},
+    resolveOfficialPlan,
+  } = {},
 ) {
   if (!Array.isArray(runPaths) || runPaths.length === 0) throw new Error('At least one browser --run path is required.')
   const initialResult = await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
@@ -1080,13 +1156,26 @@ export async function recordBrowserReleaseEvidence(
   if (!candidateHash || initialResult.candidateId !== candidate.candidateId) {
     throw new Error('Browser evidence requires a synchronized verified release candidate.')
   }
+  const preflight = await verifyBrowserReleasePlanFreshness(repositoryRoot, { resolveOfficialPlan })
+  if (candidate.browserReleasePlan.planId !== preflight.plan.planId) {
+    throw new Error('Browser evidence candidate is not bound to the current official browser release plan.')
+  }
   const manifestPath = path.join(await realpath(repositoryRoot), ...MVP_EVIDENCE_RELATIVE_PATH.split('/'))
-  const initialManifestBytes = await readFile(manifestPath)
   const manifest = await readStoredMvpEvidence(repositoryRoot)
+  const initialManifestBytes = await readRegularFileNoFollow(manifestPath, 'MVP evidence manifest')
+  let manifestSnapshot
+  try {
+    manifestSnapshot = JSON.parse(initialManifestBytes.toString('utf8'))
+  } catch (error) {
+    throw new Error(`MVP evidence manifest is not valid JSON: ${error.message}`)
+  }
+  if (JSON.stringify(manifestSnapshot) !== JSON.stringify(manifest)) {
+    throw new Error('MVP evidence manifest changed while its initial snapshot was being read.')
+  }
   const runs = []
   const identities = new Set()
   for (const runPath of runPaths) {
-    const evidence = await loadBrowserRun(repositoryRoot, candidate.candidateId, runPath)
+    const evidence = await loadBrowserRun(repositoryRoot, candidate, preflight.plan, runPath)
     const key = `${evidence.family}-${evidence.version}`
     if (identities.has(key)) throw new Error(`Duplicate browser evidence row: ${key}.`)
     identities.add(key)
@@ -1102,11 +1191,9 @@ export async function recordBrowserReleaseEvidence(
   }
   const runId = runHash.digest('hex')
   const relativePrefix = `${persistentPrefix}${candidateHash}/${runId}/`
-  const directory = await ensureDirectory(repositoryRoot, relativePrefix.slice(0, -1))
   const artifacts = []
   for (const evidence of runs) {
     for (const source of evidence.artifacts) {
-      await writeAtomically(directory, source.filename, source.bytes)
       artifacts.push(artifactReference(relativePrefix, source))
     }
   }
@@ -1122,9 +1209,11 @@ export async function recordBrowserReleaseEvidence(
       os: `${os.platform()} ${os.release()}`,
       architecture: os.arch(),
       node: process.version,
-      rows: runs.map(({ family, version, run }) => ({
+      browserReleasePlanId: preflight.plan.planId,
+      rows: runs.map(({ family, version, rank, run }) => ({
         family,
         version,
+        ...(rank ? { rank } : {}),
         ...(family === physicalIosFamily ? {
           runtimeKind: run.runtime.kind,
           origin: run.origin,
@@ -1151,7 +1240,6 @@ export async function recordBrowserReleaseEvidence(
   }
   const recordBytes = Buffer.from(`${JSON.stringify(gateRecord, null, 2)}\n`)
   const recordFilename = 'gate-offline-browser-matrix-partial.json'
-  await writeAtomically(directory, recordFilename, recordBytes)
   const recordReference = {
     path: `${relativePrefix}${recordFilename}`,
     bytes: recordBytes.byteLength,
@@ -1183,22 +1271,91 @@ export async function recordBrowserReleaseEvidence(
     requirements,
   }
   const updatedManifestBytes = Buffer.from(`${JSON.stringify(updatedManifest, null, 2)}\n`)
+  const persistentSources = [
+    ...runs.flatMap((evidence) => evidence.artifacts),
+    { filename: recordFilename, bytes: recordBytes },
+  ]
 
-  await verifyReleaseCandidate(repositoryRoot)
   await beforeManifestCommit()
-  if (!(await readFile(manifestPath)).equals(initialManifestBytes)) {
+  await verifyReleaseCandidate(repositoryRoot)
+  const postflight = await verifyBrowserReleasePlanFreshness(repositoryRoot, { resolveOfficialPlan })
+  if (postflight.plan.planId !== preflight.plan.planId) {
+    throw new Error('Official browser release plan changed while browser evidence was being recorded.')
+  }
+  if (!(await readRegularFileNoFollow(manifestPath, 'MVP evidence manifest')).equals(initialManifestBytes)) {
     throw new Error('MVP evidence manifest changed while browser evidence was being recorded.')
   }
-  await writeAtomically(path.dirname(manifestPath), path.basename(manifestPath), updatedManifestBytes)
-  try {
-    const result = await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
-    return { ...result, browserRun: relativePrefix.slice(0, -1), rows: [...identities].sort() }
-  } catch (error) {
-    if ((await readFile(manifestPath)).equals(updatedManifestBytes)) {
-      await writeAtomically(path.dirname(manifestPath), path.basename(manifestPath), initialManifestBytes)
+  const repositoryRealPath = await realpath(repositoryRoot)
+  const finalDirectory = path.join(repositoryRealPath, `${persistentPrefix}${candidateHash}`, runId)
+  let stagingDirectory
+  let promotedByThisCall = false
+  return withMvpEvidenceManifestTransaction(repositoryRoot, async ({ commit, readManifestBytes }) => {
+    try {
+      if (!(await readManifestBytes()).equals(initialManifestBytes)) {
+        throw new Error('MVP evidence manifest changed before the browser evidence manifest lock was acquired.')
+      }
+      try {
+        await assertExactArtifactDirectory(finalDirectory, persistentSources)
+      } catch (error) {
+        if (error?.code !== 'ENOENT') throw error
+        stagingDirectory = await ensureDirectory(
+          repositoryRoot,
+          `.tmp/browser-evidence-promotion/${candidateHash}/${runId}-${randomUUID()}`,
+        )
+        for (const source of persistentSources) {
+          await writeAtomically(stagingDirectory, source.filename, source.bytes)
+        }
+        await assertExactArtifactDirectory(stagingDirectory, persistentSources)
+        await verifyReleaseCandidate(repositoryRoot)
+        const stagingPostflight = await verifyBrowserReleasePlanFreshness(repositoryRoot, { resolveOfficialPlan })
+        if (stagingPostflight.plan.planId !== preflight.plan.planId) {
+          throw new Error('Official browser release plan changed while browser artifacts were being staged.')
+        }
+        if (!(await readManifestBytes()).equals(initialManifestBytes)) {
+          throw new Error('MVP evidence manifest changed while browser artifacts were being staged.')
+        }
+        try {
+          await ensureDirectory(repositoryRoot, `${persistentPrefix}${candidateHash}`)
+          await rename(stagingDirectory, finalDirectory)
+          promotedByThisCall = true
+          stagingDirectory = undefined
+        } catch (error) {
+          if (!['EEXIST', 'ENOTEMPTY'].includes(error?.code)) throw error
+          await assertExactArtifactDirectory(finalDirectory, persistentSources)
+        }
+      }
+
+      await verifyReleaseCandidate(repositoryRoot)
+      const commitPostflight = await verifyBrowserReleasePlanFreshness(repositoryRoot, { resolveOfficialPlan })
+      if (commitPostflight.plan.planId !== preflight.plan.planId) {
+        throw new Error('Official browser release plan changed immediately before manifest commit.')
+      }
+      const result = await commit({
+        expectedBytes: initialManifestBytes,
+        updatedBytes: updatedManifestBytes,
+        changedMessage: 'MVP evidence manifest changed immediately before browser evidence commit.',
+        verificationMessage: 'MVP evidence manifest changed before the browser evidence commit was verified.',
+        verify: () => verifyMvpEvidence(repositoryRoot, { requireComplete: false }),
+      })
+      return { ...result, browserRun: relativePrefix.slice(0, -1), rows: [...identities].sort() }
+    } catch (error) {
+      if (promotedByThisCall) {
+        try {
+          const liveManifestBytes = await readManifestBytes()
+          if (!manifestReferencesPrefix(liveManifestBytes, relativePrefix)) {
+            await removeExactArtifactDirectory(finalDirectory, persistentSources)
+          }
+        } catch {
+          // Never let cleanup hide the primary recording failure.
+        }
+      }
+      throw error
+    } finally {
+      if (stagingDirectory?.startsWith(path.join(repositoryRealPath, '.tmp', 'browser-evidence-promotion'))) {
+        await removeExactArtifactDirectory(stagingDirectory, persistentSources).catch(() => {})
+      }
     }
-    throw error
-  }
+  })
 }
 
 function runArguments(arguments_) {
