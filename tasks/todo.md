@@ -1297,3 +1297,4 @@
 - Preview is the stable right-side primary surface. Doctor keeps status and Download visible, collapses successful details, and automatically exposes warning/error detail states in a bounded internal scroller.
 - Mobile returns to normal document flow below 900px, keeps the fixed Download rail, preserves workflow order, and retains reachable release information without horizontal overflow.
 - Verification passed: lint, typecheck, 44 files / 428 Vitest tests, production build/public-release verifier, 12/12 focused accessibility tests, 26/26 Chromium delivery tests, and 114/114 three-browser Playwright tests.
+- Production handoff exposed one stale Hero marker in the HTTP/deployment, W3C-browser, and performance gates. Those consumers now bind the stable `Icon workbench` heading before the successor candidate is refrozen; the failed first readback remains separate from production acceptance.

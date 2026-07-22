@@ -466,7 +466,7 @@ async function main() {
     const browserVersion = capabilities.getBrowserVersion() || probedVersion
 
     await driver.get(server.origin)
-    await waitForBodyText(driver, 'Build one icon for three platforms')
+    await waitForBodyText(driver, 'Icon workbench')
     const sourceInput = await driver.findElement(By.css('[aria-label="Choose source image"]'))
     await sourceInput.sendKeys(path.join(root, 'tests/e2e/fixtures/path-only.svg'))
     await waitForBodyText(driver, 'path-only')
@@ -512,7 +512,7 @@ async function main() {
     await waitForBodyText(driver, 'path-only')
     await server.close()
     await driver.get(server.origin)
-    await waitForBodyText(driver, 'Build one icon for three platforms')
+    await waitForBodyText(driver, 'Icon workbench')
     await waitForBodyText(driver, 'path-only')
     if (!await driver.executeScript('return Boolean(navigator.serviceWorker.controller)')) {
       throw new Error('Offline page lost Service Worker control.')

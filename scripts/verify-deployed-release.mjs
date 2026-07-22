@@ -9,7 +9,7 @@ import { verifyReleaseCandidate } from './release-candidate.mjs'
 const root = process.cwd()
 const MAX_RESPONSE_BYTES = 12 * 1024 * 1024
 const candidatePattern = /^sha256-[0-9a-f]{64}$/
-const workbenchMarker = 'Build one icon for three platforms'
+const workbenchMarker = 'Icon workbench'
 const releaseStatusMarker = 'Web technical preview'
 const releaseBoundaryMarker = 'Public MVP certification remains incomplete'
 const publicPages = Object.freeze([

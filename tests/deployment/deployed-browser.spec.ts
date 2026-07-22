@@ -104,7 +104,7 @@ test('production origin survives a controlled offline reload and exports the def
 
     const response = await page.goto('/', { waitUntil: 'domcontentloaded' })
     expect(response?.status()).toBe(200)
-    await expect(page.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     await page.evaluate(async () => {
       if (!('serviceWorker' in navigator)) throw new Error('Service Worker is unavailable at the deployed origin.')
       await navigator.serviceWorker.ready
@@ -124,7 +124,7 @@ test('production origin survives a controlled offline reload and exports the def
     await context.setOffline(true)
     offlineEnabled = true
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await expect(page.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
     await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
     await page.getByLabel('Foreground scale').fill('0.82')

@@ -36,7 +36,7 @@ function fixture(overrides = {}) {
     '/integration': '<h1>Integration help</h1><p>Web technical preview</p>',
     '/update.json': JSON.stringify({ severity: 'normal', version: '0.1.0' }),
     '/sw.js': 'precacheAndRoute([{url:"assets/pathkit-X1.wasm",revision:"abc"}])',
-    '/assets/index-Ab1.js': 'const heading="Build one icon for three platforms"; const status="Public MVP certification remains incomplete"; const chunks=["pathkit-A1.js","pathkit-B1.js"]',
+    '/assets/index-Ab1.js': 'const heading="Icon workbench"; const status="Public MVP certification remains incomplete"; const chunks=["pathkit-A1.js","pathkit-B1.js"]',
     '/assets/pathkit-A1.js': 'export const wasm="/assets/pathkit-X1.wasm"',
     '/assets/pathkit-B1.js': 'export const packageName="pathkit.wasm"',
     '/assets/pathkit-X1.wasm': wasm,

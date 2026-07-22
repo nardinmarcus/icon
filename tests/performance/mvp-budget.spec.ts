@@ -110,7 +110,7 @@ async function freshPage(browser: Browser): Promise<Readonly<{
   const response = await page.goto('/', { waitUntil: 'domcontentloaded' })
   expect(response).not.toBeNull()
   expect(response?.fromServiceWorker()).toBe(false)
-  await expect(page.getByRole('heading', { name: 'Build one icon for three platforms' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
   const shellDuration = await metric(page, performanceMetricNames.shellReady)
   expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(false)
   return { context, page, shellDuration }
