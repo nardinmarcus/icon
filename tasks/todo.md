@@ -1662,3 +1662,37 @@
 - Standards 独立审查：0 hard violations、0 judgement-call smells；AGENTS/PLAN 的同义同步是要求的双权威合同更新，不构成 duplication 或 shotgun surgery。
 - Spec 独立审查：0 missing/partial requirements、0 scope creep、0 incorrect implementation；ownership window、approval handoff、stale command、observer 权限、issue/worktree 隔离、单条 lesson 与禁止范围全部闭合。
 - 最终保持一个相对 `origin/main` 的 focused docs/process commit；Commander 负责 merge/push/close，本 task 未 push 或关闭 #20/#37。
+
+## GitHub Issue #38：为发布矩阵供应系统策略可执行的 Edge 库存
+
+- [x] 从 Microsoft Enterprise Update authority 精确解析 macOS universal Edge `150.0.4078.83` 与 `149.0.4022.98` 的官方 pkg URL、bytes、SHA-256 与发布时间
+- [x] 用 `pkgutil --expand-full` 保留两个官方 app 的 nested bundle、framework 与相对 symlink 布局，并冻结到项目外的内容寻址只读 `uchg` 路径
+- [x] 对两套完整 app 与 Edge Framework 执行 deep/strict code-signature、designated requirement、Team ID、版本、架构与 hash 验证
+- [x] 用三次隔离冷 `--version` 探针证明精确版本、稳定 executable hash 与零残留进程
+- [x] 复现并定位真实 Playwright 首跑的 nested helper / OneAuth 系统策略拒绝，再仅补齐 Microsoft 官方 pkg `postinstall` 明确要求的 LaunchServices 注册步骤
+- [x] 让两个精确 executable 各完成一个 Playwright 1.61.1 隔离真实会话、本地页面断言、截图 artifact 与 clean exit，并确认对应窗口没有系统策略拒绝
+- [x] 保持 #20 的 terminal candidate、browser plan、manifest、runtime 与 evidence 全程只读；不创建候选、不推广证据、不部署
+
+### Issue #38 验证计划
+
+1. Official identity → verify：live Microsoft authority 中每个版本恰好有一条 Stable / MacOS / universal 记录；本地 pkg bytes/hash 与 authority 精确一致，Installer certificate 为 Microsoft `UBF8T346G9` 且 Apple notarization trusted。
+2. Bundle integrity → verify：app/framework `codesign --verify --deep --strict --verbose=4` 通过，DR、Team、bundle/build version、`Versions/Current`、universal architecture、9 个相对 symlink 与 executable/framework hashes 全部闭合。
+3. Runtime authorization → verify：冻结后每版本三次 fresh HOME/TMP `--version` 均 exact、hash 不变、零 residual；真实 Playwright 会话还必须启动 nested helpers、报告 exact version、加载 local page、保存截图并 clean exit。
+4. Root cause boundary → verify：`codesign` / `spctl` 通过但首个真实会话仍有 AppleSystemPolicy denial 时，读取官方 package scripts；只复现其中明确的 `lsregister -f` 注册，不 ad-hoc/local resign、patch、thin、version substitute 或删除 quarantine。
+5. Release isolation → verify：本 Issue 只写项目外 browser inventory、LaunchServices registration 与任务账本；#20 candidate/plan/evidence 状态逐项保持不变。
+
+### Issue #38 Progress Review
+
+- Microsoft authority snapshot 为 219,947 bytes / `893fa162d47d5d9e9dfacc2ed1b6717659578a6b399c644bd5d7a7a29ff07eb5`。Edge 150 pkg 为 418,604,041 bytes / `846f6322d16b23ee8da31bf61651b768aafa29ea7889f9586221e1bfc3a9bb6c`；Edge 149 pkg 为 412,487,785 bytes / `0165f110a529d2ed8ce98ed82ef4b19c39ae6b0485b88ccd5797e710f6b9b9d5`。两包均由 Microsoft Developer ID Installer `UBF8T346G9` 签名并获 Apple notarization trust。
+- 两套 app/framework 均通过 deep/strict verification，Team ID 都是 `UBF8T346G9`，DR 绑定 Microsoft leaf OU。150 app/framework full CDHash 为 `c35f0544…e10f1e` / `149ef5d9…e49637`；149 为 `54b26246…099af` / `b4de8956…31ee3`。每套 9 个 symlink 均相对且闭合，`Current` 精确指向版本目录。
+- 150 executable 为 170,384 bytes / `263ff0ca8c48b06e70574e4923e16760e21d2a8347b0af97736d093fedc0c808`，framework executable 为 538,370,176 bytes / `fa516cec3dc598e2542ac6f7d93b58be08bd8883b19330511540cc0201919be1`；149 executable 为 170,384 bytes / `e7da6f1bf1824324bcdd44ad75f87fc40d02bd848a10b5020bd52518133648af`，framework 为 533,534,672 bytes / `9812976cd53e6337bee2d4fcdb2b1a89f8978b419086358554e6c5e99608499b`。四个 Mach-O 都是 `x86_64 arm64` universal。
+- 两版本冻结后各 3/3 cold exact `--version` 通过，首次 Gatekeeper 授权分别为 12 秒与 10 秒，后两次均立即返回；每次 executable hash 不变且零残留。
+- 真实首跑揭示 `--version` 不足以证明 nested runtime：150 main process 启动后，AppleSystemPolicy 拒绝 GPU/renderer/network helpers 与 OneAuth load。顶层 app/helper 的 `spctl`、notarization、DR 与 signatures 同时保持有效；Microsoft 官方 `postinstall` 明确执行 `lsregister -f`。补齐这一官方注册后，同一不可变 app 真实 session 通过且对应日志窗口 denial 为 0。
+- Playwright 1.61.1 对两个 executable 都报告 exact browser version，加载 `file:///private/tmp/icon-issue38-proof.html` 并断言 title/DOM；每个 8,226-byte screenshot SHA-256 均为 `b962a1cddd41b8781d0b1e3473573eb5227cb81a30ac1448c2f5480b28a6a20f`，close 后零库存路径进程。postflight signature、pkg/app/framework hashes 和 `uchg` 状态全部未变。
+- Repo verification 全部通过：`npm run lint`、`npm run typecheck`、Vitest 44 files / 428 tests、release tests 163 top-level / 410 tests、`npm run build`、`npm audit --audit-level=low`（0 vulnerabilities）与 `git diff --check`。
+- #20 根 worktree 仍只包含接管时已有的 terminal `37ac…f45d7b` candidate/plan/evidence 修改与目录；本 task 没有运行 candidate、release evidence、deployment、browser release runner 或 Issue lifecycle 命令。
+
+### Issue #38 Final Review
+
+- Standards：0 hard documented-standard violations，0 judgement-call baseline smells；任务账本与 lesson 直接对应 #38，并符合仓库 plan / track / verify / learn 流程。
+- Spec：0 missing/partial requirements，0 scope creep，0 incorrect implementations；两条精确 Edge 库存、官方身份、签名与布局、系统策略授权、冷启动、真实会话和 #20 隔离均闭合。
