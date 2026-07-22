@@ -509,6 +509,8 @@ tasks/
 - Playwright WebKit 只能提供快速回归，不能替代真实 Safari 与真实 iOS Safari 的发布证据。
 - accessible name、radio/segmented control 语义、对比度、键盘导航、focus ring、reduced motion 全部进入门禁。
 
+候选冻结前必须先解析并持久化一份可审计的官方浏览器发布计划，候选身份绑定该计划的精确文件 bytes、hash 与 `planId`。当前 plan identity 使用 `icon-browser-release-plan/v3`：所有 authority 仍完整保存 raw URL、response bytes 与 SHA-256；Chrome 只将严格解析的完整 macOS Stable version catalog 投影进语义身份，Firefox product-details 只将严格验证且用于稳定选择的 `LATEST_FIREFOX_VERSION` 与 `LAST_RELEASE_DATE` 投影进语义身份，Edge、Firefox stability history 与 Safari 继续使用 whole raw SHA。任何 identity 公式变化必须升级顶层格式，不得按新公式重解释历史 plan ID；执行前、执行后与 evidence commit 前都必须重新解析官方来源并 fail closed。
+
 ### 14.4 真实工具链
 
 真实工具链测试脚本化、可重复并保留证据，但不要求每个 PR 都启动 Emulator 或 Xcode。以下情况必须手动触发：平台 fixture 变化、对应适配器变化、候选发布。

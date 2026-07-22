@@ -60,6 +60,20 @@ const firefoxVersionsBody = JSON.stringify({
   LAST_RELEASE_DATE: '2026-07-21',
 })
 
+const firefoxPrereleaseBodyA = JSON.stringify({
+  LATEST_FIREFOX_VERSION: '153.0',
+  LAST_RELEASE_DATE: '2026-07-21',
+  LATEST_FIREFOX_DEVEL_VERSION: '153.0b13',
+  LATEST_FIREFOX_RELEASED_DEVEL_VERSION: '153.0b13',
+})
+
+const firefoxPrereleaseBodyB = JSON.stringify({
+  LATEST_FIREFOX_VERSION: '153.0',
+  LAST_RELEASE_DATE: '2026-07-21',
+  LATEST_FIREFOX_DEVEL_VERSION: '154.0b1',
+  LATEST_FIREFOX_RELEASED_DEVEL_VERSION: '154.0b1',
+})
+
 const firefoxHistoryBody = JSON.stringify({
   '151.0.4': '2026-06-09',
   '152.0': '2026-06-24',
@@ -79,6 +93,32 @@ function officialInputs(overrides = {}) {
     retrievedAt,
     ...overrides,
   }
+}
+
+function sha256(bytes) {
+  return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+}
+
+function historicalV2Plan(plan) {
+  const historical = structuredClone(plan)
+  historical.identityFormat = 'icon-browser-release-plan/v2'
+  const sources = historical.sources.map((source) => {
+    if (source.id !== OFFICIAL_BROWSER_RELEASE_SOURCES.chrome.id) {
+      return [source.id, source.location, 'raw-sha256/v1', source.sha256]
+    }
+    const catalog = JSON.parse(Buffer.from(source.bodyBase64, 'base64').toString('utf8'))
+    const semanticBytes = Buffer.from(`${JSON.stringify({
+      identityFormat: 'icon-chrome-release-catalog/v1',
+      versions: catalog.versions.map(({ name, version }) => [name, version]),
+    })}\n`)
+    return [source.id, source.location, 'icon-chrome-release-catalog/v1', sha256(semanticBytes)]
+  })
+  historical.planId = sha256(Buffer.from(`${JSON.stringify({
+    identityFormat: historical.identityFormat,
+    sources,
+    matrix: historical.matrix.map(({ family, rank, version }) => [family, rank, version]),
+  })}\n`))
+  return historical
 }
 
 test('strictly derives the official current/previous desktop matrix', () => {
@@ -183,7 +223,92 @@ test('keeps semantic plan identity stable across exact Chrome opaque-token churn
   assert.deepEqual(Buffer.from(firstChrome.bodyBase64, 'base64'), chromeTokenChurnBodyA)
   assert.deepEqual(Buffer.from(secondChrome.bodyBase64, 'base64'), chromeTokenChurnBodyB)
   assert.equal(first.planId, second.planId)
-  assert.equal(first.identityFormat, 'icon-browser-release-plan/v2')
+  assert.equal(first.identityFormat, 'icon-browser-release-plan/v3')
+})
+
+test('keeps semantic plan identity stable across Firefox prerelease-only churn while retaining each raw snapshot', () => {
+  const first = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(firefoxPrereleaseBodyA),
+  }))
+  const second = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(firefoxPrereleaseBodyB),
+  }))
+  const firstFirefox = first.sources[2]
+  const secondFirefox = second.sources[2]
+
+  assert.deepEqual(first.matrix, second.matrix)
+  assert.notEqual(firstFirefox.sha256, secondFirefox.sha256)
+  assert.notEqual(firstFirefox.bodyBase64, secondFirefox.bodyBase64)
+  assert.deepEqual(Buffer.from(firstFirefox.bodyBase64, 'base64'), Buffer.from(firefoxPrereleaseBodyA))
+  assert.deepEqual(Buffer.from(secondFirefox.bodyBase64, 'base64'), Buffer.from(firefoxPrereleaseBodyB))
+  assert.equal(first.planId, second.planId)
+  assert.equal(first.identityFormat, 'icon-browser-release-plan/v3')
+})
+
+test('treats Firefox prerelease-only churn as fresh against the stored semantic plan', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-firefox-prerelease-freshness-'))
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const stored = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(firefoxPrereleaseBodyA),
+  }))
+  const official = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(firefoxPrereleaseBodyB),
+    retrievedAt: '2026-07-22T00:05:00.000Z',
+  }))
+  await writeBrowserReleasePlan(repositoryRoot, stored)
+
+  const result = await verifyBrowserReleasePlanFreshness(repositoryRoot, {
+    resolveOfficialPlan: async () => official,
+  })
+
+  assert.equal(result.plan.planId, result.official.planId)
+  assert.notEqual(result.plan.sources[2].sha256, result.official.sources[2].sha256)
+})
+
+test('rotates Firefox product-details semantic identity when a stable-selection field changes', () => {
+  const first = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(firefoxPrereleaseBodyA),
+  }))
+  const changedVersion = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(firefoxPrereleaseBodyA.replace('153.0', '153.0.1')),
+  }))
+  const changedDate = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(firefoxPrereleaseBodyA.replace('2026-07-21', '2026-07-22')),
+  }))
+
+  assert.notDeepEqual(changedVersion.matrix, first.matrix)
+  assert.notEqual(changedVersion.planId, first.planId)
+  assert.deepEqual(changedDate.matrix, first.matrix)
+  assert.notEqual(changedDate.planId, first.planId)
+})
+
+test('rejects stable Firefox semantic tampering and does not reinterpret historical v2 plans', () => {
+  const plan = buildOfficialBrowserReleasePlan(officialInputs({
+    firefoxVersions: Buffer.from(firefoxPrereleaseBodyA),
+  }))
+  const changedBody = Buffer.from(firefoxPrereleaseBodyA.replace('2026-07-21', '2026-07-22'))
+  plan.sources[2] = {
+    ...plan.sources[2],
+    bytes: changedBody.byteLength,
+    sha256: `sha256-${createHash('sha256').update(changedBody).digest('hex')}`,
+    bodyBase64: changedBody.toString('base64'),
+  }
+
+  assert.throws(
+    () => createBrowserReleaseRunBinding(plan, 'firefox', '153.0', {
+      preflightCheckedAt: retrievedAt,
+    }),
+    /plan ID does not match its canonical sources and matrix/,
+  )
+
+  const historicalV2 = historicalV2Plan(buildOfficialBrowserReleasePlan(officialInputs()))
+  assert.equal(historicalV2.planId, 'sha256-79004ad383d75d89cba84d71b886d365415b63d8260352839fb49fd5d22e71cf')
+  assert.throws(
+    () => createBrowserReleaseRunBinding(historicalV2, 'firefox', '153.0', {
+      preflightCheckedAt: retrievedAt,
+    }),
+    /plan metadata is invalid/,
+  )
 })
 
 test('treats exact Chrome opaque-token churn as fresh against the stored semantic plan', async (context) => {

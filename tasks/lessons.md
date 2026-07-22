@@ -204,3 +204,4 @@
 - A Commander checkpoint or user-facing status request is not a completion signal. Report the requested state concisely, then continue the assigned acceptance through verification and handoff unless the Commander explicitly pauses, replaces, or cancels the task.
 - Independent ADB probes that share the fixed server port 5037 must run serially; concurrent daemon startup can create a false environment failure before either probe reaches the Android device.
 - When an issue changes release-entry semantics, update the authoritative PLAN contract together with code, tests, and platform documentation; passing acceptance tests cannot override a contradictory source of truth.
+- A historical identity compatibility test must construct both the format label and digest with the exact historical formula. Relabelling a current-format object while retaining its current digest creates a malformed hybrid and cannot prove that historical IDs keep their original meaning.

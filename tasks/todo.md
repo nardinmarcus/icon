@@ -1593,3 +1593,37 @@
 - Standards 首轮发现 PLAN §14.4 仍要求显式 ID，与 #35 自动绑定语义冲突；同步权威合同并重跑受影响门禁后，最终复审为 0 hard violations、0 judgement-call smells。
 - Spec 最终复审为 0 missing/partial、0 scope creep、0 incorrect；自动/显式/失败/无副作用、开发可选、Android/iOS 文档与禁止范围全部闭合。
 - 最终 diff 只包含候选绑定 wrapper/helper、真实 CLI tests、PLAN/Android/iOS 文档以及必要 todo/lesson 账本；不含 candidate、release evidence、native output、deployment 或 Issue #20 变更。
+
+## GitHub Issue #36：稳定 Firefox prerelease-only browser-plan identity
+
+- [x] 以 product-details prerelease-only raw churn 留存 plan ID / freshness TDD RED
+- [x] 将顶层 browser plan identity 升级为新格式，并仅为 Firefox product-details 投影已验证的稳定选择字段
+- [x] 保持 raw bytes/hash/URL、Chrome semantic identity 与 Edge/Firefox-history/Safari raw identity 不变
+- [x] 覆盖稳定字段变化 identity rotate、Firefox matrix advancement fail closed 与历史 v2 不重解释
+- [x] 仅按格式升级需要更新 candidate/runner/recorder/MVP compatibility tests 与 PLAN 合同
+- [x] 严格串行运行 focused、lint、typecheck、Vitest、release suite、build/public verifier 与 audit
+- [x] 完成独立 Standards / Spec review、一个 focused commit 与 clean-worktree 检查
+
+### Issue #36 验证计划
+
+1. Prerelease-only churn → verify：两份 raw product-details 仅 `LATEST_FIREFOX_DEVEL_VERSION` / `LATEST_FIREFOX_RELEASED_DEVEL_VERSION` 不同，保存的 raw bytes/hash 不同，但新格式 plan ID 相同且 stored-plan freshness 通过。
+2. Stable semantic projection → verify：identity 只含 parser 已验证并用于稳定选择的 `LATEST_FIREFOX_VERSION` 与 `LAST_RELEASE_DATE`；任一字段变化都旋转 plan ID。
+3. Fail-closed matrix → verify：`LATEST_FIREFOX_VERSION` 推进并改变 current/previous 行时，freshness 继续先以 matrix advancement 失败；Firefox history 仍以 whole raw SHA 参与 identity。
+4. Format boundary → verify：顶层格式从 v2 升级，不改变 v2 公式或重写历史 plan/candidate/evidence；stored plan 仍严格拒绝 raw bytes/hash、semantic projection 或 plan ID tamper。
+5. Integration closure → verify：candidate exact plan bytes/hash/ID、runner pre/post authorization、recorder commit-window revalidation 与 MVP verifier 合同仅适配新格式，不放宽身份绑定。
+6. 禁止范围 → verify：不创建/旋转/提升 candidate，不运行 native/browser evidence，不部署，不修改 #20 evidence，不 push/merge/close #20/#36。
+
+### Issue #36 Progress Review
+
+- TDD RED 在旧 v2 实现上精确失败两项：prerelease-only product-details raw churn 旋转 `planId`，stored-plan freshness 以 snapshot changed fail closed；其余 18 项通过。GREEN 后 focused browser-plan 为 21/21。
+- 顶层 identity 升级为 `icon-browser-release-plan/v3`。`parseFirefoxProductDetails()` 成为 parser 与 identity 共用的唯一验证 seam，只返回 `LATEST_FIREFOX_VERSION` 与 `LAST_RELEASE_DATE`；`sources[]` 的 URL、raw bytes、Base64、byte count 与 raw SHA-256 结构未变。
+- Chrome 继续使用完整有序 Stable catalog 的 `icon-chrome-release-catalog/v1` semantic hash；Edge、Firefox stability history 与 Safari 继续使用 `raw-sha256/v1`。既有 history raw churn、Chrome catalog advancement 与 Firefox matrix advancement 回归保持 fail closed。
+- 冻结的 v2 测试 oracle 重建真实历史 source tuples、matrix 与 digest，并锁定已知 `sha256-79004ad383d75d89cba84d71b886d365415b63d8260352839fb49fd5d22e71cf`；当前 v3 reader 明确拒绝该自洽 v2 文档，不按新公式重解释。
+- 最终串行门禁通过：lint、typecheck、44 files / 428 Vitest、release suite 163 top-level / 410 total、production build、public-release verifier、audit 0 vulnerabilities 与 `git diff --check`。
+- 本 Issue 未写 browser plan，未创建/旋转/提升 candidate，未运行 native/real-browser evidence，未部署，未修改 #20 evidence 或关闭 #20/#36。
+
+### Issue #36 Final Review
+
+- Standards 首轮唯一 hard finding 是历史 v2 测试使用了 v3 digest + v2 label 的 malformed hybrid；改为冻结 v2 公式与已知 planId，并新增对应 lesson 后，最终复审为 0 hard / 0 judgement-call findings。
+- Spec 最终复审为 0 missing/partial、0 scope creep、0 incorrect；Firefox stable semantic projection、raw audit、v3 format boundary、freshness、matrix fail-closed、下游 candidate/runner/recorder/MVP 绑定与禁止范围全部闭合。
+- 最终范围严格为 browser-plan 实现与 focused tests、PLAN 合同及必要 todo/lesson 账本；没有 candidate、durable evidence、runner/recorder production、deployment 或产品 UI 改动。

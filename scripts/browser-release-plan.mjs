@@ -8,9 +8,10 @@ import { isIP } from 'node:net'
 import { JSDOM, VirtualConsole } from 'jsdom'
 
 export const BROWSER_RELEASE_PLAN_RELATIVE_PATH = 'tasks/release-evidence/browser-release-plan.json'
-export const BROWSER_RELEASE_PLAN_IDENTITY_FORMAT = 'icon-browser-release-plan/v2'
+export const BROWSER_RELEASE_PLAN_IDENTITY_FORMAT = 'icon-browser-release-plan/v3'
 
 const CHROME_RELEASE_CATALOG_IDENTITY_FORMAT = 'icon-chrome-release-catalog/v1'
+const FIREFOX_PRODUCT_DETAILS_IDENTITY_FORMAT = 'icon-firefox-product-details-stable-selection/v1'
 
 export const OFFICIAL_BROWSER_RELEASE_SOURCES = Object.freeze({
   chrome: Object.freeze({
@@ -195,7 +196,7 @@ export function parseEdgeReleaseAuthority(bytes) {
   return selectCurrentAndPrevious('edge', versions)
 }
 
-export function parseFirefoxReleaseAuthority(versionsBytes, historyBytes) {
+function parseFirefoxProductDetails(versionsBytes) {
   const versionsAuthority = parseJson(versionsBytes, 'Firefox versions authority')
   exactKeys(
     versionsAuthority,
@@ -208,6 +209,15 @@ export function parseFirefoxReleaseAuthority(versionsBytes, historyBytes) {
   if (typeof versionsAuthority.LAST_RELEASE_DATE !== 'string' || Number.isNaN(Date.parse(versionsAuthority.LAST_RELEASE_DATE))) {
     throw new Error('Firefox versions authority has an invalid release date.')
   }
+  return {
+    LATEST_FIREFOX_VERSION: current,
+    LAST_RELEASE_DATE: versionsAuthority.LAST_RELEASE_DATE,
+  }
+}
+
+export function parseFirefoxReleaseAuthority(versionsBytes, historyBytes) {
+  const productDetails = parseFirefoxProductDetails(versionsBytes)
+  const current = productDetails.LATEST_FIREFOX_VERSION
   const history = parseJson(historyBytes, 'Firefox history authority')
   if (!history || typeof history !== 'object' || Array.isArray(history) || Object.keys(history).length < 2) {
     throw new Error('Firefox history authority must be a release-date object.')
@@ -317,16 +327,24 @@ function planIdentityBytes(sources, matrix) {
   return Buffer.from(`${JSON.stringify({
     identityFormat: BROWSER_RELEASE_PLAN_IDENTITY_FORMAT,
     sources: sources.map((source) => {
-      if (source.id !== OFFICIAL_BROWSER_RELEASE_SOURCES.chrome.id) {
-        return [source.id, source.location, 'raw-sha256/v1', source.sha256]
-      }
       const body = Buffer.from(source.bodyBase64, 'base64')
-      const catalog = parseChromeReleaseCatalog(body)
-      const semanticBytes = Buffer.from(`${JSON.stringify({
-        identityFormat: CHROME_RELEASE_CATALOG_IDENTITY_FORMAT,
-        versions: catalog.entries.map(({ name, version }) => [name, version]),
-      })}\n`)
-      return [source.id, source.location, CHROME_RELEASE_CATALOG_IDENTITY_FORMAT, sha256(semanticBytes)]
+      if (source.id === OFFICIAL_BROWSER_RELEASE_SOURCES.chrome.id) {
+        const catalog = parseChromeReleaseCatalog(body)
+        const semanticBytes = Buffer.from(`${JSON.stringify({
+          identityFormat: CHROME_RELEASE_CATALOG_IDENTITY_FORMAT,
+          versions: catalog.entries.map(({ name, version }) => [name, version]),
+        })}\n`)
+        return [source.id, source.location, CHROME_RELEASE_CATALOG_IDENTITY_FORMAT, sha256(semanticBytes)]
+      }
+      if (source.id === OFFICIAL_BROWSER_RELEASE_SOURCES.firefoxVersions.id) {
+        const productDetails = parseFirefoxProductDetails(body)
+        const semanticBytes = Buffer.from(`${JSON.stringify({
+          identityFormat: FIREFOX_PRODUCT_DETAILS_IDENTITY_FORMAT,
+          ...productDetails,
+        })}\n`)
+        return [source.id, source.location, FIREFOX_PRODUCT_DETAILS_IDENTITY_FORMAT, sha256(semanticBytes)]
+      }
+      return [source.id, source.location, 'raw-sha256/v1', source.sha256]
     }),
     matrix: matrix.map(({ family, rank, version }) => [family, rank, version]),
   })}\n`)
