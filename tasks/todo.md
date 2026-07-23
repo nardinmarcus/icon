@@ -2034,3 +2034,44 @@
 - Final Standards 对 frozen diff `259d511a24e5b4fbdd8a0ab1ca84ec7010daaa178076bb32beb282cf23571d04` 返回 ACCEPT / 0 findings；确认 P1 production wiring、P2 generated-zsh success bytes、fail-closed protocol、ownership/cleanup 与 scope 均闭合。
 - Final Spec 对同一 frozen diff 返回 ACCEPT / 0 findings；逐项确认 37 个 checkpoint、closed classifier、invalid matrix、schema-v1 production propagation、#47 bounded graph/order与全部 forbidden scope。
 - 最终范围只含 guest-baseline script/result mapping、Edge focused/CLI regressions与必要任务账本；不 merge/close #50，不触碰 `tart-ssh-control.mjs` close semantics，不运行或修改 Tart/Edge/LaunchServices/inventory/candidate/evidence/deployment/production。
+
+## GitHub Issue #52：诊断固定 Sequoia Tart base 的预存 Edge LaunchServices registrations
+
+- [x] 先以 focused RED 锁定固定、只读、一次性 schema-v1 LaunchServices diagnostic transaction 与全部 fail-closed 拒绝面
+- [x] GREEN 实现唯一 production CLI：闭集 plan、exact one guest command、bounded raw hash/bytes、allowlisted registration/path/plist/signature identity 与 planning-only conclusion
+- [x] 证明 SSH/control/host root 生命周期有界，成功与失败均关闭 channel、清理 owned host state，不序列化命令、环境、凭据、任意进程表或无关路径
+- [x] 串行运行 focused、lint、typecheck、完整 Vitest/release、build/public、audit 与 diff-check
+- [x] 完成独立 Standards / Spec 双轴 review，修复 findings 后复审
+- [x] 首次 clone 前冻结 clean exact main、raw OCI digest、Tart/Node/script/wrapper、全新 run/VM/log、历史 VM stopped、锁/进程/端口/生产只读 preflight
+- [x] 严格一次 clone、一次 start、一次 production CLI attempt、一次 stop；transport 失败前未进入 guest diagnostic transaction，terminal 后永久保留新 VM，reap owned resources 并发布 Issue evidence
+- [x] 只给 base-attributable / stale-nonexistent / ambiguous-unknown planning conclusion；不修改 #42、PLAN、candidate/evidence/deployment/production
+- [x] commit/push focused branch；不 merge/close #52
+
+### Issue #52 验证计划
+
+1. Closed transaction -> verify：生成命令固定且无 caller shell/code seam；query 前后只记录 allowlisted Edge/lsregister process counts，恰好一次 `lsregister -dump`，无 open/launch/register/unregister/reset/gc/install/copy/move/delete/filesystem mutation。
+2. Bounded result -> verify：仅接受单行 schema-v1 JSON、固定 keys/order、有限 rows/bytes；raw response 只保留 SHA-256 与 byte count，unknown/duplicate/conflict/malformed/symlink/overflow/warning-mixed/control-byte 一律 `ambiguous-unknown` 或 protocol failure，不泄露 raw query。
+3. Registration identity -> verify：每项只保留 canonical allowlisted bundle path、bundle identifier、exact version/build、domain/source available/unavailable、bundle/parent devino、Info.plist 与 exact Microsoft Team/signature status；existent base-owned rows与 stale targets可区分，mixed/unsupported结果保持 unknown。
+4. Lifecycle -> verify：host root exclusive identity、Tart guest resolution、SSH control root/socket与 exact channel close均有界；primary failure先于 channel/host cleanup，成功/失败都无 owned process/socket/timer/root survivor。
+5. Repository gates -> verify：focused、lint/typecheck、44-file Vitest、完整 release、build/public、audit、diff-check与独立 Standards/Spec review全部通过。
+6. Authority isolation -> verify：全新 exact-digest VM在 clone前不存在；只 clone/start/CLI/stop各一次；不访问任何 #41/#42 terminal VM，不触碰 host Edge inventory、candidate/evidence/deployment/production；terminal VM stopped并永久保留。
+
+### Issue #52 代码闭包与最终审查
+
+- 固定 guest transaction 只运行一次 `lsregister -dump`，独立拒绝 query stderr、重复/冲突字段、control bytes、warning/error 混入、unknown keys、非 canonical/symlink path 与 overflow；raw response 仅保留 byte count / SHA-256。existent row 绑定 canonical ancestor、bundle/parent dev/ino、Info.plist、Microsoft Team/signature、domain 与 pre-existing baseline source；stale row 保持 source unavailable；mixed/unsupported 闭合为空 rows / `ambiguous-unknown`。
+- host preparation 以 exclusive root/marker、frozen known_hosts descriptor/inode/hash 与 Tart IP 绑定；channel 使用既有 owned control-master，成功/失败均 canonical close，再 quarantine/revalidate exact known_hosts inode 后删除，拒绝 replacement/unexpected child 时保留 marker而不删除无主路径。
+- Standards / Spec 对 authority 前冻结 diff `c54025180539decba742fd34f78f9b7cc1038c8fcc41a5ceb3696e6374adecc9` 均最终 ACCEPT / 0 findings。复审前 findings 已以 RED/GREEN 关闭：Plist 单尾换行、codesign bounded framing、known_hosts cleanup pathname race，以及 exact 8192-byte signature detail transport boundary。
+- 最终代码门禁为 lint、typecheck、focused 57/57、真实 child 12/12、Vitest 44 files / 428 tests、release 276 top-level / 523 total、production build/public verifier、audit 0 vulnerabilities 与 `git diff --check` 全通过。
+
+### Issue #52 一次性 authority 终态
+
+- clone 前 run `issue52-20260723t150045z`、VM `icon-issue52-edge-ls-sequoia-20260723T150045Z`、全部日志、host/control roots 均不存在；14 个历史 VM 全 stopped，相关进程为 0、Tart tmp 为空。HEAD / live `origin/main` 精确为 `5bff8d859b8d91e340118254fb49fd4619189a77`；匿名 raw OCI manifest 为 33,442 bytes / exact `cc94d6e13e4b2a730b5fd35384212cba7ec9f6b5e4e4973472676858b319408e`；Tart 2.32.1、Node/module/wrapper SHA-256 分别为 `5d9d3872911e2340a43b707962e68143de8a4e8d54628845c0c4f2de1fb7cd5c` / `6f80dff62b510d68b899aa5211844f932551678a5ce6a398160d3574f97d054b` / `31ad2fd06e03127ed91bd5c7b3472331e0092d019ed0477591e2aa90fc1cee7b`。
+- authority 只执行一次 exact-digest clone、一次 no-graphics start、一次 production CLI、一次 stop，无 retry/rotation/workaround/第二 guest command。clone/run/stop 均 exit 0，唯一 CLI exit 1；stdout 0 bytes / `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`，stderr 490 bytes / `f2268f7d6191e89748b253f5645096f61befe038062f5d5bbf3fed113d1e38a3`。
+- bounded error graph 只有 `control-master` 的 `SSH_CHANNEL_LOST`：exit 255、signal null、stdout/stderr 均为空。没有生成 schema-v1 diagnostic result，因此本轮没有观测 registration count/path/identity/provenance，也不能判定固定 base 是否违反 #42 的 zero-registration prerequisite。唯一诚实 planning conclusion 为 `ambiguous-unknown`（transport/lifecycle failure）；Issue #52 整体 NOT ACCEPTED。
+- terminal 后新 VM 与全部 15 个 Tart entries 均 stopped；新 VM 永久保留且不得重启、检查、修改、删除或复用。相关 Tart/QEMU/sshpass/diagnostic 进程为 0，exact host/control roots 不存在，日志无 open owner；未访问或修改任何 #41/#42 terminal VM，未触碰 host Edge inventory、candidate/evidence/deployment/production、PLAN、#42 或公共 MVP 合同。
+- 终态证据已发布并 live round-trip 验证：`https://github.com/nardinmarcus/icon/issues/52#issuecomment-5060006907`。任何 successor 必须另开 task、重新 review 并使用 brand-new VM；不得用本 terminal VM 调查 transport failure。
+
+### Issue #52 Final Review
+
+- Final Standards 对 authority 终态 frozen diff `3c5481b399d3742e8f41f4b02de28f35981037b074783379c3a928fe9c53f691` 返回 ACCEPT / 0 findings；确认账本精确区分唯一 production CLI attempt 与从未进入的 guest diagnostic transaction，全部 terminal hash、14→15 stopped entries、process/root closure、VM preservation 与 `ambiguous-unknown` 结论一致。
+- Final Spec/ledger 对同一 frozen diff 返回 ACCEPT / 0 findings；确认 terminal ledger 与 live comment `5060006907` 一致，没有把 `control-master` exit 255 / empty output 冒充 readiness 根因或 base/guest 环境事实，没有声称 Issue #52 完成/可关闭，也没有修改 #42、PLAN 或公共 MVP 合同。

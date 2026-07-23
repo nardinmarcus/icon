@@ -34,6 +34,7 @@
     "release:deployment:browser": "playwright test --config=playwright.deployment.config.ts",
     "release:browser:real": "node scripts/run-real-browser.mjs",
     "release:browser:webdriver": "node scripts/run-w3c-browser.mjs",
+    "release:diagnostic:edge-ls": "node scripts/run-edge-tart-ls-diagnostic.mjs",
     "release:native:android": "node tests/toolchains/run-generated-native.mjs android default --require-candidate",
     "release:native:ios": "node tests/toolchains/run-generated-native.mjs ios ios-appearances --require-candidate",
     "toolchain:android": "node tests/toolchains/android/run.mjs",
