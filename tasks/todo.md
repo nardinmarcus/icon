@@ -1811,8 +1811,8 @@
 - [x] 严格记录 pre-final Edge LaunchServices 为零及 post-final/pre-registration 状态，禁止任何显式注册/launch/version/reset/unregister/gc
 - [x] 对 warning/nonzero/identity/metadata/LS/finalization/cleanup 任一失败 fail closed，并保留 primary → channel → guest → host cause 顺序
 - [x] 串行运行 focused、lint、typecheck、完整 Vitest/release、build/public verifier、audit 与 diff-check
-- [ ] 在唯一 exact-digest fresh VM 执行一次 authority transaction；成功或失败均保留终态证据并重验 #38 host inventories
-- [ ] 完成独立 Standards/Spec review，提交并推送 focused branch，评论 #42；不 merge/close Issue
+- [x] 在唯一 exact-digest fresh VM 执行一次 authority transaction；成功或失败均保留终态证据并重验 #38 host inventories
+- [x] 完成独立 Standards/Spec review，提交并推送 focused branch，评论 #42；不 merge/close Issue
 
 ### Issue #42 验证计划
 
@@ -1836,6 +1836,18 @@
 - real CLI success envelope 不再丢弃审计值：分别保留 pre-final LS=0、两行 post-final/pre-registration counts、完整 final closure 与 host postflight records；lossy guest 或 host evidence 都以确定错误拒绝 success。
 - production operations adapter 现在显式返回 host cleanup/postflight records；经真实 adapter → transaction result 的 regression 会阻止中间层 `await` 后丢弃证据，使默认 CLI 能收到同一 postflight closure。
 - 尚未 clone/start reserved VM，也未执行 guest、Edge、LaunchServices 或 authority mutation；等待 Standards/Spec 独立复审 ACCEPT 与 Commander 明确放行。
+- successor 13 从完全干净的 exact `e0047a6ae538a0b61b537801ceb7a9db7053f2d5` 启动；run `issue42-20260723t114436z` 与 VM `icon-issue42-edge-transport-sequoia-20260723T114436Z` 均为全新，且 VM 只从固定 OCI digest `cc94d6e13e4b2a730b5fd35384212cba7ec9f6b5e4e4973472676858b319408e` clone 一次、start 一次。
+- 全部 preflight 通过：`npm ci` 541 packages / audit 0，focused 28/28 + 10/10 + 25/25，lint/typecheck，Vitest 44 files / 428 tests，release 243 top-level / 490 total，production build/public verifier，audit 0，diff-check 与 clean exact-main gate。冻结 Node target SHA-256 为 `5d9d3872911e2340a43b707962e68143de8a4e8d54628845c0c4f2de1fb7cd5c`，production script 为 `74c82c6ebb2ee5af2dacd2eabfa29fb0c6a11e9534c025f76d34cf5642c2dde1`，wrapper 为 `2bb8f1bd088aa4286c7752e8b6b298a03e881f44ec48d5b1ded245a05d03fa80`。
+- 唯一 production CLI 自然 exit 1；stdout 为 0 bytes / `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`，stderr 为 1,194 bytes / `db57138157b957501a19fc307b0cfdffea96e27038f289d7d56c94fcfcdb277d`。primary 是 `guest-baseline` 的 `REMOTE_EXIT`/exit 1/empty stdout+stderr；cleanup 另保留 `control-exit` 将 OpenSSH 标准 `Exit request sent.` 视为 `REMOTE_STDERR`，以及随后 `control-master-close` exit 255 的 `SSH_CHANNEL_LOST`。因 baseline shell 的多个不透明 `test` 共用 exit 1 且不输出 checkpoint，本次证据无法在不重跑 guest 的前提下唯一判定是哪个环境断言失败；这是独立 runner observability/classification 缺陷，不得把它冒充为已确认的产品或环境事实。
+- terminal 后仅 stop 一次且 Tart-run 已 reap；新 VM 与全部历史 VM 均 stopped，新 VM 保留且永不删除/重启/复用。相关 runner/Tart-run/sshpass/control 进程为零，host/control roots 不存在，logs 无 open owner；未 launch Edge、未运行 `--version`/#41/任何 LaunchServices mutation，也未触碰 candidate/evidence/deployment/production。
+- #38 postflight 两行仍精确为 1169 entries、9 relative symlinks、10 signed units、1169 `uchg`、1169 provenance、0 writable、arm64+x86_64、all-slice signatures 与 Team `UBF8T346G9`；transport/vendor/executable/framework hashes 逐项与 preflight 相同。worktree 在写入本终态账本前仍是 clean exact `origin/main`。
+
+### Issue #42 Final Review
+
+- Standards/process 独立复审 ACCEPT / 0 findings；最终 diff 仅包含 terminal authority 的 `tasks/todo.md` 与两条 `tasks/lessons.md`，且 `git diff --check` 通过。
+- Ledger/spec 独立复审 ACCEPT / 0 diff findings；证据与 1,194-byte error graph 逐字节一致，且没有越界推断具体 baseline 环境事实。Issue #42 整体仍 NOT ACCEPTED：唯一 CLI exit 1 不满足 transport exit 0，因此本 task 只提交/推送/评论 fail-closed 终态，不 merge/close #42。
+- 复审确认两个 blocker 在代码与验收上独立，可于不同 task/worktree 并行：A 仅负责 guest-baseline 每个前置条件的 stable/bounded/allowlisted checkpoint；B 仅在 explicit control-exit phase 接受 canonical LF/CRLF acknowledgement，并在精确 ownership/lifecycle 闭合下把预期 master 消失收敛为成功 close。两者都不得全局放宽 stderr、exit 255、channel loss 或 security/lifecycle gates；#42 下一次 authority 必须同时等待 A+B merged。
+- 终态证据已发布并 live round-trip 验证：`https://github.com/nardinmarcus/icon/issues/42#issuecomment-5058239399`。本 task 没有 merge/close #42，也没有创建/执行 successor authority。
 
 ## GitHub Issue #46：保持 Edge transport 的 public/internal plan shape 边界
 
