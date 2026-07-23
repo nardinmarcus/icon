@@ -1733,3 +1733,38 @@
 - Spec final-diff 复审：0 actionable findings；全部 acceptance、runtime/cleanup、canonical #38 authority/postflight 与禁止范围闭合，无 scope creep 或 incorrect behavior。
 - Standards 独立复审：首轮 3 个 P1 已全部修复；final-diff 复审为 0 actionable findings，并确认 negatives 与 portable checkout handling 闭合。
 - 最终范围仅含 Edge Tart transport adapter、focused regression tests 与必要 todo/lesson 账本；没有创建或修改 candidate/evidence/deployment，没有改 host LaunchServices，也没有合并或关闭 #43。
+
+## GitHub Issue #44：保留 fail-closed CLI 错误的嵌套原因
+
+- [x] 用真实 Node CLI 子进程建立 focused RED，证明当前没有可复用的嵌套错误 JSON seam
+- [x] 实现单一、可复用、确定且有界的 CLI 错误 serializer
+- [x] 保留 `name`、`message`、可选 `stack`、有序 `AggregateError.errors` 与 `cause` 图
+- [x] 对 cycle、depth、总节点和 AggregateError child count 给出显式有界 truncation
+- [x] 覆盖 non-Error thrown values，并证明不读取任意 enumerable props 或 secret-bearing payload
+- [x] 用 checked-in harness 证明单一 JSON stderr、空 stdout 与 nonzero exit
+- [x] 运行 focused、lint、typecheck、完整比例测试、build、audit、diff-check 与 Standards/Spec 双轴独立审查
+- [x] 提交并推送 focused `codex/` 分支；不合并/关闭 #44，不触碰 #42 或任何 release/runtime 资源
+
+### Issue #44 验证计划
+
+1. Real CLI RED/GREEN → verify：每个 acceptance 场景都经 `spawnSync(process.execPath, ...)` 启动 checked-in harness；失败只产生一个可解析 JSON stderr envelope、stdout 精确为空、exit 非零。
+2. Ordered graph → verify：outer AggregateError 同时保留有序 `errors` 与 `cause`；primary → guest cleanup → host cleanup 不排序、不去重、不扁平化，嵌套 AggregateError 与 ordinary Error cause chain 均保持结构。
+3. Bounded traversal → verify：cycle、最大深度、全局节点上限和单 AggregateError child 上限分别产生固定 truncation metadata；遍历不会递归溢出或静默省略。
+4. Safe whitelist → verify：只读取错误协议字段；任意 enumerable props、credential/env/archive/browser/candidate/evidence payload 不进入输出，non-Error object 不反射其属性。
+5. Repository gates → verify：focused 与完整 release tests 串行通过，随后 lint、typecheck、Vitest、build/public verifier、audit 和 `git diff --check` 全部通过；最终 diff 仅含 serializer、harness、tests 与必要账本。
+6. Isolation → verify：不执行任何 Tart/Edge/LaunchServices/candidate/evidence/deployment/production 命令，不读取或修改 #42 terminal worktree。
+
+### Issue #44 Progress Review
+
+- focused RED 由 checked-in harness 对不存在的 `scripts/cli-error.mjs` 发起真实 Node child process，4/4 均因没有机器可读 JSON seam 而失败；实现与安全复审补强后同一 suite 5/5 GREEN。
+- serializer 固定使用 depth 8、total nodes 64、每个 AggregateError 16 children 与每个字符串 8,192 code units 的预算；cycle/depth/node-count/child-count/string-length 都有显式 metadata，ancestor-chain cycle 检测不会把合法共享引用误判为环。
+- error protocol 只读取 `name`、`message`、own non-enumerable data `stack`、own data `cause` 与 native AggregateError `errors`；stack accessor 不执行，Proxy/revoked array 元操作不能逃逸且以 `unavailable` 显式截断，non-Error object/function/symbol 不反射属性，credential/env/archive/browser/candidate/evidence secrets 均未进入输出。
+- 真实 CLI tests 精确证明 primary → guest cleanup → host cleanup、嵌套 aggregate/cause、non-Error、cycle/depth/count，以及 compact 单 JSON stderr、空 stdout、exit 1；重复运行的完整 stderr bytes 精确一致，每个同步 child 有 5 秒 stop trigger。
+- 最终串行门禁通过：focused 5/5、release 178 top-level / 425 total、Vitest 44 files / 428 tests、lint、typecheck、production build/public verifier、audit 0 vulnerabilities 与 staged `git diff --check`。audit 首次只因 sandbox DNS 被拒，允许 registry 网络后通过。
+- 最终范围只含 reusable serializer、checked-in harness、focused tests 与必要 todo/lesson 账本；未读取或修改 #42 terminal worktree，也未执行 Tart、Edge、LaunchServices、repository candidate/evidence、deployment 或 production mutation。
+
+### Issue #44 Final Review
+
+- Standards 审查先后发现 CLI cold-start 缺少进程级 timeout，以及 stack accessor/Proxy-backed AggregateError metadata 两个安全边界；分别补充 5 秒 timeout、`result.error` 断言、data-descriptor-only stack、全 Proxy array 拒绝与透明/抛错/revoked 真实 CLI regression。
+- 最终 Standards 复审为 0 actionable findings / 0 baseline smells；最终 Spec 复审为 0 findings，确认全部 acceptance 与禁止范围闭合且无 scope creep。
+- Spec 首轮与 final re-review 均为 0 findings：serializer 协议、顺序、边界、安全白名单、真实 CLI I/O、TDD harness、验证与禁止范围全部闭合，无 scope creep。
