@@ -89,6 +89,192 @@ function holdBrowserCommitPostflight() {
   }
 }
 
+async function waitForAutomatedRunPassed(repositoryRoot, candidateId, {
+  now = () => performance.now(),
+  pollIntervalMs = 5,
+  readRun = readFile,
+  sleep = (delayMs) => new Promise((resolve) => setTimeout(resolve, delayMs)),
+  timeoutMs = 5_000,
+} = {}) {
+  const match = candidateId.match(/^sha256-([0-9a-f]{64})$/)
+  if (!match) throw new Error('Automated run milestone requires a valid SHA-256 candidate ID.')
+  const runPath = path.join(
+    repositoryRoot,
+    'tasks',
+    'release-evidence',
+    'records',
+    'automated',
+    match[1],
+    'run.json',
+  )
+  const startedAt = now()
+  let lastState = 'missing'
+
+  while (true) {
+    let bytes
+    try {
+      bytes = await readRun(runPath)
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error
+    }
+
+    if (bytes !== undefined) {
+      let run
+      try {
+        run = JSON.parse(bytes.toString('utf8'))
+      } catch {
+        throw new Error('Automated run milestone is malformed JSON.')
+      }
+      if (!run || Array.isArray(run) || run.schemaVersion !== 1
+          || typeof run.candidateId !== 'string' || typeof run.status !== 'string') {
+        throw new Error('Automated run milestone has an invalid schema.')
+      }
+      if (run.candidateId !== candidateId) {
+        throw new Error('Automated run milestone candidate does not match the expected candidate.')
+      }
+      if (run.status === 'passed') return
+      if (run.status === 'failed') throw new Error('Automated run milestone reached a failed terminal state.')
+      if (run.status !== 'running') throw new Error('Automated run milestone has an unsupported status.')
+      lastState = 'running'
+    }
+
+    const elapsedMs = now() - startedAt
+    if (elapsedMs >= timeoutMs) {
+      throw new Error(`Automated run milestone timed out after ${timeoutMs} ms; last state: ${lastState}.`)
+    }
+    await sleep(Math.min(pollIntervalMs, timeoutMs - elapsedMs))
+  }
+}
+
+async function coordinateAutomatedBrowserFinalization({
+  automatedPromise,
+  browserPromise,
+  candidateId,
+  releaseBrowser,
+  repositoryRoot,
+  waitForMilestone = waitForAutomatedRunPassed,
+}) {
+  let milestoneFailure
+  try {
+    await waitForMilestone(repositoryRoot, candidateId)
+  } catch (error) {
+    milestoneFailure = error
+  } finally {
+    releaseBrowser()
+  }
+
+  const outcomes = await Promise.allSettled([browserPromise, automatedPromise])
+  if (milestoneFailure) throw milestoneFailure
+  const rejected = outcomes.find(({ status }) => status === 'rejected')
+  if (rejected) throw rejected.reason
+  return outcomes.map(({ value }) => value)
+}
+
+test('automated run milestone waits through missing and running before accepting the exact passed candidate', async () => {
+  const candidateId = `sha256-${'a'.repeat(64)}`
+  const expectedPath = path.join(
+    '/test-repository',
+    'tasks',
+    'release-evidence',
+    'records',
+    'automated',
+    'a'.repeat(64),
+    'run.json',
+  )
+  const observations = [
+    Object.assign(new Error('not written yet'), { code: 'ENOENT' }),
+    Buffer.from(JSON.stringify({ schemaVersion: 1, candidateId, status: 'running' })),
+    Buffer.from(JSON.stringify({ schemaVersion: 1, candidateId, status: 'passed' })),
+  ]
+  const sleeps = []
+
+  await waitForAutomatedRunPassed('/test-repository', candidateId, {
+    readRun: async (runPath) => {
+      assert.equal(runPath, expectedPath)
+      const observation = observations.shift()
+      if (observation instanceof Error) throw observation
+      return observation
+    },
+    sleep: async (delayMs) => { sleeps.push(delayMs) },
+  })
+
+  assert.deepEqual(sleeps, [5, 5])
+  assert.deepEqual(observations, [])
+})
+
+test('automated run milestone rejects malformed, mismatched, and terminal states without exposing bytes', async (context) => {
+  const candidateId = `sha256-${'b'.repeat(64)}`
+  const cases = [
+    ['malformed JSON', Buffer.from('{secret'), /Automated run milestone is malformed JSON\./],
+    ['malformed shape', Buffer.from('[]'), /Automated run milestone has an invalid schema\./],
+    ['wrong candidate', Buffer.from(JSON.stringify({ schemaVersion: 1, candidateId: `sha256-${'c'.repeat(64)}`, status: 'passed', secret: 'hidden' })), /Automated run milestone candidate does not match the expected candidate\./],
+    ['terminal failure', Buffer.from(JSON.stringify({ schemaVersion: 1, candidateId, status: 'failed', secret: 'hidden' })), /Automated run milestone reached a failed terminal state\./],
+    ['unsupported secret status', Buffer.from(JSON.stringify({ schemaVersion: 1, candidateId, status: `unknown\n${'secret'.repeat(20_000)}` })), /Automated run milestone has an unsupported status\./],
+  ]
+
+  for (const [name, bytes, expected] of cases) {
+    await context.test(name, async () => {
+      await assert.rejects(
+        waitForAutomatedRunPassed('/test-repository', candidateId, {
+          readRun: async () => bytes,
+          sleep: async () => { assert.fail('terminal milestone state must not be retried') },
+        }),
+        expected,
+      )
+    })
+  }
+})
+
+test('automated milestone failure releases the browser hold and settles both writers', async () => {
+  const browser = deferred()
+  const automated = deferred()
+  const settled = []
+  let releases = 0
+
+  await assert.rejects(
+    coordinateAutomatedBrowserFinalization({
+      automatedPromise: automated.promise.finally(() => { settled.push('automated') }),
+      browserPromise: browser.promise.finally(() => { settled.push('browser') }),
+      candidateId: `sha256-${'e'.repeat(64)}`,
+      releaseBrowser: () => {
+        releases += 1
+        browser.resolve('browser-result')
+        automated.resolve('automated-result')
+      },
+      repositoryRoot: '/test-repository',
+      waitForMilestone: async () => { throw new Error('fixed milestone failure') },
+    }),
+    /fixed milestone failure/,
+  )
+
+  assert.equal(releases, 1)
+  assert.deepEqual(settled.sort(), ['automated', 'browser'])
+})
+
+test('automated run milestone times out with only its last safe state', async (context) => {
+  const candidateId = `sha256-${'d'.repeat(64)}`
+  const cases = [
+    ['missing', async () => { throw Object.assign(new Error('not written yet'), { code: 'ENOENT' }) }],
+    ['running', async () => Buffer.from(JSON.stringify({ schemaVersion: 1, candidateId, status: 'running' }))],
+  ]
+
+  for (const [lastState, readRun] of cases) {
+    await context.test(lastState, async () => {
+      let elapsedMs = 0
+      await assert.rejects(
+        waitForAutomatedRunPassed('/test-repository', candidateId, {
+          now: () => elapsedMs,
+          pollIntervalMs: 5,
+          readRun,
+          sleep: async (delayMs) => { elapsedMs += delayMs },
+          timeoutMs: 10,
+        }),
+        new RegExp(`Automated run milestone timed out after 10 ms; last state: ${lastState}\\.`),
+      )
+    })
+  }
+})
+
 function browserEvidenceReference(manifest) {
   return manifest.requirements
     .find(({ id }) => id === 'offline-browser-matrix')
@@ -1154,10 +1340,13 @@ test('fails automated finalization after a concurrent browser commit without los
   })
   await hold.entered
   releaseLastStep.resolve()
-  await assertPending(automatedPromise, 'automated finalization must wait for the browser transaction')
-  hold.release()
-
-  const [browserResult, automatedResult] = await Promise.all([browserPromise, automatedPromise])
+  const [browserResult, automatedResult] = await coordinateAutomatedBrowserFinalization({
+    automatedPromise,
+    browserPromise,
+    candidateId: candidate.candidateId,
+    releaseBrowser: hold.release,
+    repositoryRoot,
+  })
   assert.deepEqual(automatedResult, {
     status: 'failed',
     candidateId: candidate.candidateId,

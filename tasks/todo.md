@@ -2075,3 +2075,34 @@
 
 - Final Standards 对 authority 终态 frozen diff `3c5481b399d3742e8f41f4b02de28f35981037b074783379c3a928fe9c53f691` 返回 ACCEPT / 0 findings；确认账本精确区分唯一 production CLI attempt 与从未进入的 guest diagnostic transaction，全部 terminal hash、14→15 stopped entries、process/root closure、VM preservation 与 `ambiguous-unknown` 结论一致。
 - Final Spec/ledger 对同一 frozen diff 返回 ACCEPT / 0 findings；确认 terminal ledger 与 live comment `5060006907` 一致，没有把 `control-master` exit 255 / empty output 冒充 readiness 根因或 base/guest 环境事实，没有声称 Issue #52 完成/可关闭，也没有修改 #42、PLAN 或公共 MVP 合同。
+
+## GitHub Issue #54：移除 automated/browser finalization 测试的时序竞态
+
+- [x] 在 browser + Edge diagnostic 默认并发下复现现有 `candidate-reverify` RED
+- [x] 以候选 automated `run.json` 的 exact `status: "passed"` 替换任意 30 ms pending 断言
+- [x] 对 missing、malformed、wrong-candidate、unexpected-status 与 timeout 提供有界、可诊断失败
+- [x] 重复运行默认并发 focused tests，证明稳定 `evidence-finalize` GREEN
+- [x] 运行 lint、typecheck、Vitest、完整 release、build/public、audit 与 diff-check
+- [x] 完成独立 Standards / Spec 双轴 fixed-point review
+
+### Issue #54 验证计划
+
+1. RED reproduction → verify：未修改测试在 browser + Edge diagnostic 默认多文件并发下至少一次得到预期外的 `candidate-reverify`。
+2. Deterministic milestone → verify：释放最后 automated step 后，仅当当前 candidate 的 `tasks/release-evidence/records/automated/<candidate-hash>/run.json` 是合法 JSON、exact candidateId 且 `status: "passed"` 时才释放 browser postflight。
+3. Bounded failure → verify：等待设固定 deadline，missing 只在 deadline 前重试；malformed、wrong candidate 与非 running/passed 状态立即给出不含任意文件内容的明确错误，timeout 报最后安全状态。
+4. Parallel GREEN → verify：browser 与 Edge diagnostic 两个 test files 以 Node 默认文件并发重复运行，无 `candidate-reverify` 漂移且目标断言稳定为 `evidence-finalize`。
+5. Scope → verify：只修改 test seam 与直接任务/经验账本；不改 production runner/classification，不运行或访问 Tart/VM/candidate/evidence/deployment/production。
+
+### Issue #54 Progress Review
+
+- 独立基线诊断已捕获精确 RED：browser + Edge diagnostic 默认文件并发为 37/38，目标测试漂移到 `candidate-reverify`；同一组合串行为 38/38。本 worktree 的未修改基线额外施压 20 次均为 38/38，说明缺陷负载敏感；没有把依赖缺失或无关 fixture failure 计作 RED。
+- 新 test-only milestone 解析 exact candidate hash 对应的 automated `run.json`；missing/running 只在 5 秒 deadline 内轮询，只有 schema v1、exact candidateId、`status: "passed"` 才继续。malformed JSON/schema、candidate mismatch、failed/其他 terminal 状态立即给出不反射原始或 status bytes 的固定诊断。
+- 目标测试在释放最后 automated step 后等待 persisted passed milestone，再释放 browser postflight，因此确定性进入 `evidence-finalize`。新增合同先以 `waitForAutomatedRunPassed is not defined` 得到 10/10 RED，随后 focused 10/10 GREEN；首轮 browser + Edge diagnostic 默认并发重复 12 次，每次 47/47、0 fail。
+- Standards 首轮 review 的 P1 指出 milestone 拒绝会在 `hold.release()` 前退出并悬挂 browser writer；P2 指出未知 status 被任意插值、可泄露超长/多行持久化内容。两项均先加 RED，再以一个 test-only coordinator 在 `finally` 恰好释放一次 hold、`allSettled` 等待两个 writer，并将 status 收敛为 running/passed/failed/unsupported 固定诊断；review-fix focused 为 12/12，默认并发再重复 8 次，每次 49/49、0 fail。
+- review-fix 全量门禁通过：lint、typecheck、Vitest 44 files / 428 tests、release 单文件并发安全模式最终 280 top-level / 534 total、build/public verifier、audit 0 与 diff-check。一次 full default-parallel release 的目标 browser test 仍通过，但三个既有 real process-group fixtures 因相互干扰失败；按仓库既有 lesson 以 `--test-concurrency=1` 重跑完整 release。review-fix serial release 首次有一项瞬态 failure，立即用同一零变更命令重跑为 534/534；未把无关或瞬态失败隐藏为 #54 成果。
+- 最终范围只有 `tests/release/browser-release-evidence.test.mjs` 与直接 todo/lesson 账本；production runner/classification、Tart/VM、candidate/evidence、deployment/production 均未访问或修改。
+
+### Issue #54 Final Review
+
+- Spec 对冻结 diff `d9af62dbd63fdc07fe9c502e8fee87ffd131e67ae911d7b0dc69b7998148c945` 返回 ACCEPT / 0 findings；确认 deterministic candidate-bound passed milestone、有界固定诊断、default-parallel proof 与 forbidden scope 全部满足 Issue #54。
+- Standards 对同一冻结 diff 返回 ACCEPT / 0 findings；确认 P1 failure path 在 `finally` 释放 hold 并 `allSettled` 两个 writer，P2 未反射任意 persisted status，且三文件全部 hunk 无 documented-standard violation 或 Fowler smell finding。
