@@ -1803,3 +1803,59 @@
 - Standards 最终复审 ACCEPT / 0 findings：master/session/control ambient config 与 auth fallback 封闭；socket namespace/identity、control/master/session process-group、active close aggregation及 nested lifecycle error graph 均闭合。
 - Spec 最终复审 ACCEPT / 0 findings：原 pipe-owner blocker 已由第二次 bounded wait、显式 abort-reap failure、按 listener identity 精确 detach 与 stubborn `_destroy` regression 闭合；独立 focused 37/37。
 - 最终范围仅含 Tart SSH control-channel helper、Edge adapter integration、fake/real child regressions 与必要任务账本；不 merge/close #45，不触碰真实 Tart/Edge/LaunchServices、terminal #42、candidate/evidence/deploy/production。
+
+## GitHub Issue #42：定义签名 Edge app 进入 Tart guest 的 fail-closed transport
+
+- [x] 用 public plan/transaction seam 建立首个 RED：仅接受精确 Edge 150 → 149 两行与一个 transaction-owned control channel
+- [x] 实现 inventory-local metadata 分类、hidden staging、完整 vendor manifest/签名 gate、显式 finalization 与事后 guest immutability
+- [x] 严格记录 pre-final Edge LaunchServices 为零及 post-final/pre-registration 状态，禁止任何显式注册/launch/version/reset/unregister/gc
+- [x] 对 warning/nonzero/identity/metadata/LS/finalization/cleanup 任一失败 fail closed，并保留 primary → channel → guest → host cause 顺序
+- [x] 串行运行 focused、lint、typecheck、完整 Vitest/release、build/public verifier、audit 与 diff-check
+- [ ] 在唯一 exact-digest fresh VM 执行一次 authority transaction；成功或失败均保留终态证据并重验 #38 host inventories
+- [ ] 完成独立 Standards/Spec review，提交并推送 focused branch，评论 #42；不 merge/close Issue
+
+### Issue #42 验证计划
+
+1. Fresh authority → verify：source/live main 固定 `5273ce3fde825c42d708ca663d756b372c9c5cbe`；run `issue42-20260723t040300z` 与 VM `icon-issue42-edge-transport-sequoia-20260723T040300Z` 在首次 mutation 前均不存在；VM 只从 exact OCI digest `cc94d6e13e4b2a730b5fd35384212cba7ec9f6b5e4e4973472676858b319408e` clone。
+2. Host inventory → verify：两套 #38 sources pre/post 都保持 1169 entries、9 relative symlinks、10 signed units、1169 `uchg`、0 writable、1169 provenance、universal arch、Microsoft Team 与 executable/framework hashes；不得修改 host LaunchServices。
+3. One-channel transport → verify：同一 bounded #45 control channel 严格完成 150 后 149；binary stdin 只属于 archive sink，任何 stderr/nonzero/timeout/channel loss 都是一次 terminal failure，无 retry/rotation/workaround。
+4. Staging/finalization → verify：archive 不携带 host-local `uchg`/provenance，hidden payload 不是 `.app`；完整 vendor manifest、hash、relative symlink、arch、all-slice signature/Team 与 unexpected metadata policy 全过后，才原子暴露 exact final `.app`。
+5. LaunchServices/immutability → verify：首次 transfer 前与每行 finalization 前 actual Edge LS registrations精确为零；post-final/pre-registration 单独记录；guest `uchg` 只在 identity verification 后应用并回读，不执行 `lsregister -f` 或任何 launch/version。
+6. Cleanup/error → verify：success/failure 都清除 exact final/staging/archive/host temp，拒绝 sibling/symlink/shared-root 删除；错误 JSON 保留 primary → channel → guest → host nested causes，stdout/stderr 分离且所有 owned process/socket/timer 终止。
+
+### Issue #42 Progress Review
+
+- public plan 只接受冻结的 Edge 150 → 149 两行、固定 #38 source paths、run/VM identity 与 repository root；transport/vendor canonical manifest、主 executable/framework hash 均绑定冻结值，不允许运行时自授权。
+- host archive 在前后两次完整 inventory gate 之间生成无 xattr/mac metadata 的 exclusive archive；同时绑定 source 每级祖先 realpath/dev/ino，archive temporary/final dev/ino，并由 owned process group 的 TERM/KILL/reap 硬边界阻止 wrapper 遗留 descendant。
+- guest 只有 clean LS oracle 通过后才建立 transaction ownership marker；两行 hidden payload 的 manifest、hash、relative symlink、arch、10 signed units、all-slice codesign、Team、xattr/flags/writable policy 全过后才建立 transaction-owned final base，并用 dev/ino ledger 约束 finalization 与 cleanup。初始 collision 未取得 ownership 时绝不清理。
+- #45 remote warning/nonzero/signal/timeout 与 termination/lifecycle cleanup 结构保留在 nested cause graph；transaction 仍按 primary → channel → guest → host 聚合，不把底层完整 result 扁平化。
+- 首轮 P1 gate 后继续发现 guest marker 名漂移、host collision cleanup、baseline response-loss nonce、EPERM lifecycle、spawn error listener 时序、host marker post-open rollback、final-path closure、experiment postflight、final ownership write-ahead 与 LS evidence retention 边界；所有旧 full gate 结果均已明确作废。当前 focused 22/22 与 9 个生成 shell program `zsh -n` 通过，完整串行门禁等待当前稳定 bytes 重跑；冻结 source 的四个 canonical manifest digest 由独立 Node 与生成 shell 复算一致。
+- guest 同一完整 closure 在 hidden extraction 后与 final paths 上各验证一次，final manifest/hash/9 relative links/arch/10 signed units/all-slice signatures/Team/xattr/flags/writability 全过后才施加并回读 `uchg`；本地 parser 会行为性拒绝缺失或漂移的 final closure 字段。
+- final base 与两套 app 都先以 hidden inode + intended final path 写入 ownership ledger，再 no-replace 暴露；真实本机 zsh cleanup fixture 证明 wrong nonce collision 保留、pre-ledger hidden base 清除、write-ahead partial final 按 dev/ino 精确清除。
+- host 在 archive 前后和整个 guest experiment 后均执行同一完整 inventory；postflight 重新绑定 source ancestry、manifests/hashes、relative links、arch、10 signed units/all-slice signatures/Team、1169 immutable/provenance 与 0 writable，late drift behavior seam 会失败但仍进入 bounded host cleanup。
+- real CLI success envelope 不再丢弃审计值：分别保留 pre-final LS=0、两行 post-final/pre-registration counts、完整 final closure 与 host postflight records；lossy guest 或 host evidence 都以确定错误拒绝 success。
+- production operations adapter 现在显式返回 host cleanup/postflight records；经真实 adapter → transaction result 的 regression 会阻止中间层 `await` 后丢弃证据，使默认 CLI 能收到同一 postflight closure。
+- 尚未 clone/start reserved VM，也未执行 guest、Edge、LaunchServices 或 authority mutation；等待 Standards/Spec 独立复审 ACCEPT 与 Commander 明确放行。
+
+## GitHub Issue #46：保持 Edge transport 的 public/internal plan shape 边界
+
+- [x] RED：module-derived internal plan 首次重入 public validator 时精确失败于 derived `hostWorkingRoot`；真实 production child 在无 external-effects seam 时安全失败
+- [x] GREEN：用 module-private identity 区分 public options 与 immutable internal authority plan，default `prepareHost` 可消费已派生 shape 而不放宽 caller input
+- [x] 保持 unknown public options、精确 source/path、run identity、candidate/evidence、guest/finalization 与 cleanup fail-closed 边界
+- [x] 串行通过 focused、lint、typecheck、完整 Vitest、release、production build/public verifier、audit 与 diff-check
+- [x] 完成独立 Standards/Spec review，记录 review；commit 并 push focused branch，不 merge/close #46
+
+### Issue #46 验证计划
+
+1. Public/internal shape → verify：public validator 继续拒绝 caller 提供的 `hostWorkingRoot` 与任何未知 option；只有同模块派生且 frozen 的 exact object identity 可作为 internal authority plan 重入，spread/伪造同形对象仍拒绝。
+2. Real child → verify：独立 Node process 严格执行 `createEdgeTartAuthorityPlan → createDefaultEdgeTartTransportOperations → executeEdgeTartTransportCli`，只替换 `prepareEdgeTartAuthorityHost` 首个 mutation `establishHostOwnership`；受控 sentinel 证明 default `prepareHost` 已进入且尚未产生外部效果。
+3. Existing safety closure → verify：两行 source/order、hidden/final path、LaunchServices 禁止范围、schema-v1 stdout/stderr、primary → channel → guest → host cleanup/error 顺序的既有回归保持通过。
+4. Forbidden scope → verify：全程不运行、修改、删除或复用 Tart VM，不读取 terminal #42 worktree，不触碰 Edge inventories、LaunchServices、candidate/evidence/deployment 或 production。
+
+### Issue #46 Final Review
+
+- Standards 独立复审 ACCEPT / 0 findings：module-private authority-plan identity、frozen derived shape、first-effect injection seam 与既有 cleanup/error ordering 均符合仓库约束，无 hard violation 或 judgement-call smell。
+- Spec 独立复审 ACCEPT / 0 findings：真实 Node child 覆盖 production assembly，default `prepareHost` 在首个外部效果前被受控 sentinel 证明已进入；unknown public options、path/source/run/candidate/evidence/cleanup 边界保持 fail closed。
+- Review 对应核心 bytes：module `d9a6b2c9817003b9f0daf497985ed86175c57e6bee1a9e1e95f839a76776cf2d`；runner `74c82c6ebb2ee5af2dacd2eabfa29fb0c6a11e9534c025f76d34cf5642c2dde1`；tests `c0cf0043969af1b493fed836d97bf58d02143fed980a0ed8107bc02a57c809b9`；CLI harness `35ecd9cffb74aca357ac9092d1db3dc6a24f08c1e2b8ae29f207faf4213dc70f`。
+- 最终串行门禁：focused 25/25、lint、typecheck、Vitest 44 files / 428 tests、release 225 top-level / 472 total、production build/public verifier、audit 0 vulnerabilities、`git diff --check` 全部通过。
+- 全程未运行、修改、删除或复用 Tart VM；未触碰 Edge inventories、LaunchServices、candidate/evidence/deployment/production 或 terminal #42 worktree；不 merge/close #46。
