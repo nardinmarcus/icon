@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -16,6 +16,46 @@ function processExists(pid) {
   } catch (error) {
     if (error.code === 'ESRCH') return false
     throw error
+  }
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function waitFor(predicate, timeoutMs) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const value = predicate()
+    if (value) return value
+    await wait(10)
+  }
+  return predicate()
+}
+
+function waitForClose(child, timeoutMs) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      child.removeListener('close', onClose)
+      resolve(null)
+    }, timeoutMs)
+    const onClose = (status, signal) => {
+      clearTimeout(timer)
+      resolve({ status, signal })
+    }
+    child.once('close', onClose)
+  })
+}
+
+function readRecordedPids(root) {
+  try {
+    return readFileSync(path.join(root, 'pids'), 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map(Number)
+  } catch {
+    return []
   }
 }
 
@@ -63,8 +103,8 @@ function runHarness(scenario) {
   return { envelope, raw: result.stderr }
 }
 
-function runSuccessfulReadinessHarness() {
-  const { result, survivors } = invokeHarness('ready-success', 'i48-ready-')
+function runSuccessfulReadinessHarness(scenario = 'ready-success') {
+  const { result, survivors } = invokeHarness(scenario, 'i49-ready-')
   assert.equal(result.error, undefined, result.error?.message)
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.signal, null)
@@ -74,12 +114,33 @@ function runSuccessfulReadinessHarness() {
   return readiness
 }
 
+test('owns the real sshpass launcher and its distinct master process group', () => {
+  const readiness = runSuccessfulReadinessHarness('sshpass-ready-success')
+  assert.notEqual(readiness.masterPid, readiness.launcherPid)
+  assert.equal(readiness.launcherIdentityBefore.processGroupId, readiness.launcherPid)
+  assert.equal(readiness.masterIdentityBefore.parentPid, readiness.launcherPid)
+  assert.equal(readiness.masterIdentityBefore.processGroupId, readiness.masterPid)
+  assert.equal(readiness.masterProcessGroupId, readiness.masterPid)
+  assert.deepEqual(readiness.masterIdentityAfter, readiness.masterIdentityBefore)
+  assert.deepEqual(readiness.launcherIdentityAfter, readiness.launcherIdentityBefore)
+})
+
 test('actual default control operation accepts the owned OpenSSH-style readiness diagnostic', () => {
   const readiness = runSuccessfulReadinessHarness()
   assert.equal(readiness.status, 'passed')
   assert.equal(readiness.classification, 'control-master-ready')
+  assert.notEqual(readiness.masterPid, readiness.launcherPid)
   assert.equal(readiness.masterPidBefore, readiness.masterPid)
   assert.equal(readiness.masterPidAfter, readiness.masterPid)
+  assert.equal(readiness.launcherIdentityBefore.pid, readiness.launcherPid)
+  assert.deepEqual(readiness.launcherIdentityAfter, readiness.launcherIdentityBefore)
+  assert.equal(readiness.masterIdentityBefore.pid, readiness.masterPid)
+  assert.deepEqual(readiness.masterIdentityAfter, readiness.masterIdentityBefore)
+  assert.deepEqual(readiness.ancestryBefore.map(({ pid }) => pid), [
+    readiness.masterPid,
+    readiness.launcherPid,
+  ])
+  assert.deepEqual(readiness.ancestryAfter, readiness.ancestryBefore)
   assert.equal(readiness.result.classification, 'control-check-readiness')
   assert.equal(readiness.result.exitCode, 0)
   assert.equal(readiness.result.signal, null)
@@ -137,4 +198,48 @@ test('real master close timeout escalates to KILL and removes the exact owned so
   assert.equal(result.envelope.error.cause.sshPhase.result.termination.termSent, true)
   assert.ok(Number.isSafeInteger(result.envelope.error.cause.sshPhase.result.termination.graceMs))
   assert.ok(Number.isSafeInteger(result.envelope.error.cause.sshPhase.result.termination.reapMs))
+})
+
+test('real sshpass cleanup TERM/KILLs both exact groups without orphaning its master', () => {
+  const result = runHarness('sshpass-close-timeout')
+  assert.equal(result.envelope.error.name, 'SSH_CONTROL_CLOSE_TIMEOUT')
+})
+
+test('interrupted harness closes every owned process before it exits', async () => {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i49-interrupt-'))
+  const root = path.join(parent, 'owned')
+  const child = spawn(process.execPath, [harness, 'timeout', root], {
+    cwd: repositoryRoot,
+    env: {},
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let stderr = ''
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', (chunk) => { stderr += chunk })
+  try {
+    const pids = await waitFor(() => {
+      const recorded = readRecordedPids(root)
+      return recorded.length >= 3 ? recorded : null
+    }, 2_000)
+    assert.ok(pids, 'fixture did not start the owned master/session topology')
+    child.kill('SIGTERM')
+    const terminal = await waitForClose(child, 3_000)
+    assert.deepEqual(terminal, { status: 143, signal: null }, stderr)
+    const survivors = await waitFor(() => {
+      const alive = pids.filter(processExists)
+      return alive.length === 0 ? [] : null
+    }, 1_000)
+    assert.deepEqual(survivors, [], `interrupted harness left orphan processes: ${pids.join(', ')}`)
+  } finally {
+    if (processExists(child.pid)) child.kill('SIGKILL')
+    for (const pid of readRecordedPids(root).filter(processExists)) {
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error
+      }
+    }
+    await wait(50)
+    rmSync(parent, { recursive: true, force: true })
+  }
 })

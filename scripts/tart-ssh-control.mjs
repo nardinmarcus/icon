@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { lstatSync, mkdirSync, rmSync, rmdirSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -13,6 +13,13 @@ const DEFAULT_LIMITS = Object.freeze({
   closeTimeoutMs: 5_000,
   pollIntervalMs: 25,
 })
+const PROCESS_IDENTITY_KEYS = Object.freeze([
+  'pid',
+  'parentPid',
+  'processGroupId',
+  'startedAt',
+  'executable',
+])
 
 function protocolError(code, message, cause) {
   const error = new Error(message, cause === undefined ? undefined : { cause })
@@ -154,10 +161,10 @@ function detachOwnedListeners(ownedListeners) {
   }
 }
 
-async function waitForProcessGroupExit(probeProcessGroup, pid, timeoutMs) {
+async function waitForProcessGroupsExit(probeProcessGroup, groupIds, timeoutMs) {
   const deadline = Date.now() + timeoutMs
   while (true) {
-    if (!probeProcessGroup(pid)) return true
+    if (!groupIds.some((groupId) => probeProcessGroup(groupId))) return true
     const remaining = deadline - Date.now()
     if (remaining <= 0) return false
     await sleep(Math.min(25, remaining))
@@ -201,21 +208,25 @@ function spawnOwnedProcess(command, dependencies, label) {
   }
   const killProcessGroup = dependencies.killProcessGroup ?? defaultKillProcessGroup
   const probeProcessGroup = dependencies.probeProcessGroup ?? defaultProbeProcessGroup
+  const ownedProcessGroups = [pid]
   let terminationPromise
 
   const sendSignal = (signal, failures) => {
-    try {
-      killProcessGroup(pid, signal)
-      return true
-    } catch (error) {
-      if (error?.code === 'ESRCH') return false
-      failures.push(cleanupFailure(
-        'SSH_PROCESS_SIGNAL_FAILED',
-        `${label} process group rejected ${signal}.`,
-        error,
-      ))
-      return false
+    let sent = false
+    for (const groupId of ownedProcessGroups) {
+      try {
+        killProcessGroup(groupId, signal)
+        sent = true
+      } catch (error) {
+        if (error?.code === 'ESRCH') continue
+        failures.push(cleanupFailure(
+          'SSH_PROCESS_SIGNAL_FAILED',
+          `${label} process group rejected ${signal}.`,
+          error,
+        ))
+      }
     }
+    return sent
   }
 
   const terminate = ({ graceMs, reapMs }) => {
@@ -225,7 +236,11 @@ function spawnOwnedProcess(command, dependencies, label) {
       const termSent = sendSignal('SIGTERM', failures)
       let groupGone = false
       try {
-        groupGone = await waitForProcessGroupExit(probeProcessGroup, pid, graceMs)
+        groupGone = await waitForProcessGroupsExit(
+          probeProcessGroup,
+          ownedProcessGroups,
+          graceMs,
+        )
       } catch (error) {
         failures.push(cleanupFailure(
           'SSH_PROCESS_PROBE_FAILED',
@@ -237,7 +252,11 @@ function spawnOwnedProcess(command, dependencies, label) {
       if (!groupGone) {
         killSent = sendSignal('SIGKILL', failures)
         try {
-          groupGone = await waitForProcessGroupExit(probeProcessGroup, pid, reapMs)
+          groupGone = await waitForProcessGroupsExit(
+            probeProcessGroup,
+            ownedProcessGroups,
+            reapMs,
+          )
         } catch (error) {
           failures.push(cleanupFailure(
             'SSH_PROCESS_PROBE_FAILED',
@@ -270,9 +289,22 @@ function spawnOwnedProcess(command, dependencies, label) {
     return terminationPromise
   }
 
-  const processGroupAlive = () => probeProcessGroup(pid)
+  const processGroupAlive = () => ownedProcessGroups.some((groupId) => probeProcessGroup(groupId))
+  const adoptProcessGroup = (groupId) => {
+    if (
+      terminationPromise
+      || !Number.isSafeInteger(groupId)
+      || groupId <= 0
+    ) {
+      throw protocolError(
+        'SSH_PROCESS_OWNERSHIP_FAILED',
+        `${label} could not adopt a proven descendant process group.`,
+      )
+    }
+    if (!ownedProcessGroups.includes(groupId)) ownedProcessGroups.unshift(groupId)
+  }
 
-  return { child, pid, state, terminate, processGroupAlive }
+  return { child, pid, state, terminate, processGroupAlive, adoptProcessGroup }
 }
 
 function sshExitFailure(exitCode, stderr) {
@@ -516,101 +548,307 @@ function failedControlCheckResult(value, code, message) {
   }
 }
 
-function normalizeControlCheckResult(value, ownedMasterPid) {
+function controlCheckNormalization(result, masterPid = null) {
+  return { result, masterPid }
+}
+
+function normalizeControlCheckResult(value) {
   if (!value || typeof value !== 'object') {
-    return failedControlCheckResult(
+    return controlCheckNormalization(failedControlCheckResult(
       value,
       'SSH_CONTROL_CHECK_RESULT_INVALID',
       'SSH control check returned an invalid result.',
-    )
+    ))
   }
   if (value.status === 'failed') {
     const lifecycleError = value.lifecycleCleanup?.status === 'failed'
       ? value.lifecycleCleanup.error
       : null
-    if (value.error || !lifecycleError) return value
-    return { ...value, error: lifecycleError }
+    return controlCheckNormalization(
+      value.error || !lifecycleError ? value : { ...value, error: lifecycleError },
+    )
   }
   if (value.status !== undefined && value.status !== 'passed') {
-    return failedControlCheckResult(
+    return controlCheckNormalization(failedControlCheckResult(
       value,
       'SSH_CONTROL_CHECK_RESULT_INVALID',
       'SSH control check returned an unknown status.',
-    )
+    ))
   }
   if (value.lifecycleCleanup?.status === 'failed') {
-    return failedControlCheckResult(
+    return controlCheckNormalization(failedControlCheckResult(
       value,
       value.lifecycleCleanup.error?.code ?? 'SSH_CONTROL_CHECK_LIFECYCLE_FAILED',
       value.lifecycleCleanup.error?.message ?? 'SSH control check lifecycle cleanup failed.',
-    )
+    ))
   }
   if (value.termination?.status === 'failed') {
-    return failedControlCheckResult(
+    return controlCheckNormalization(failedControlCheckResult(
       value,
       value.termination.error?.code ?? 'SSH_CONTROL_CHECK_LIFECYCLE_FAILED',
       value.termination.error?.message ?? 'SSH control check termination failed.',
-    )
+    ))
   }
   if (value.termination !== null && value.termination !== undefined) {
-    return failedControlCheckResult(
+    return controlCheckNormalization(failedControlCheckResult(
       value,
       'SSH_CONTROL_CHECK_LIFECYCLE_FAILED',
       'SSH control check required termination.',
-    )
+    ))
   }
   if (value.error) {
-    return failedControlCheckResult(
+    return controlCheckNormalization(failedControlCheckResult(
       value,
       value.error.code ?? 'SSH_CONTROL_CHECK_FAILED',
       value.error.message ?? 'SSH control check failed.',
-    )
+    ))
   }
   if (value.signal !== null || value.exitCode !== 0) {
-    return commandResult(
+    return controlCheckNormalization(commandResult(
       { error: null, exitCode: value.exitCode ?? null, signal: value.signal ?? null },
       { stdout: value.stdout ?? '', stderr: value.stderr ?? '' },
-    )
+    ))
   }
   if (value.stdout !== '') {
-    return failedControlCheckResult(
+    return controlCheckNormalization(failedControlCheckResult(
       value,
       'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID',
       'SSH control check stdout must be empty.',
-    )
+    ))
   }
   if (typeof value.stderr !== 'string' || Buffer.byteLength(value.stderr, 'utf8') > 96) {
-    return failedControlCheckResult(
+    return controlCheckNormalization(failedControlCheckResult(
       value,
       'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID',
       'SSH control check diagnostic is invalid or exceeds its bound.',
-    )
+    ))
   }
   const match = /^Master running \(pid=([1-9][0-9]*)\)\r?\n$/.exec(value.stderr)
   if (!match) {
-    return failedControlCheckResult(
+    return controlCheckNormalization(failedControlCheckResult(
       value,
       'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID',
       'SSH control check diagnostic is not canonical.',
+    ))
+  }
+  const masterPid = Number(match[1])
+  if (!Number.isSafeInteger(masterPid)) {
+    return controlCheckNormalization(failedControlCheckResult(
+      value,
+      'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID',
+      'SSH control check diagnostic PID exceeds its bound.',
+    ))
+  }
+  return controlCheckNormalization(
+    Object.freeze({
+      status: 'passed',
+      classification: 'control-check-readiness',
+      exitCode: 0,
+      signal: null,
+      stdout: '',
+      stderr: value.stderr,
+      error: null,
+      termination: null,
+    }),
+    masterPid,
+  )
+}
+
+function processIdentityError(code, message, cause) {
+  return protocolError(code, message, cause)
+}
+
+function normalizeProcessIdentity(value, expectedPid) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw processIdentityError(
+      'SSH_PROCESS_IDENTITY_INVALID',
+      'Process identity probe returned an invalid record.',
     )
   }
-  if (match[1] !== String(ownedMasterPid)) {
-    return failedControlCheckResult(
-      value,
-      'SSH_CONTROL_MASTER_PID_MISMATCH',
-      'SSH control check diagnostic does not name the owned master PID.',
+  const keys = Object.keys(value).sort()
+  if (JSON.stringify(keys) !== JSON.stringify([...PROCESS_IDENTITY_KEYS].sort())) {
+    throw processIdentityError(
+      'SSH_PROCESS_IDENTITY_INVALID',
+      'Process identity probe returned unknown or missing fields.',
+    )
+  }
+  if (
+    value.pid !== expectedPid
+    || !Number.isSafeInteger(value.pid)
+    || value.pid <= 0
+    || !Number.isSafeInteger(value.parentPid)
+    || value.parentPid < 0
+    || !Number.isSafeInteger(value.processGroupId)
+    || value.processGroupId <= 0
+    || typeof value.startedAt !== 'string'
+    || value.startedAt.length === 0
+    || Buffer.byteLength(value.startedAt, 'utf8') > 64
+    || /[\r\n\0]/.test(value.startedAt)
+    || typeof value.executable !== 'string'
+    || value.executable.length === 0
+    || Buffer.byteLength(value.executable, 'utf8') > 1_024
+    || /[\r\n\0]/.test(value.executable)
+  ) {
+    throw processIdentityError(
+      'SSH_PROCESS_IDENTITY_INVALID',
+      'Process identity probe returned malformed allowlisted fields.',
     )
   }
   return Object.freeze({
-    status: 'passed',
-    classification: 'control-check-readiness',
-    exitCode: 0,
-    signal: null,
-    stdout: '',
-    stderr: value.stderr,
-    error: null,
-    termination: null,
+    pid: value.pid,
+    parentPid: value.parentPid,
+    processGroupId: value.processGroupId,
+    startedAt: value.startedAt,
+    executable: value.executable,
   })
+}
+
+function defaultProbeControlProcessIdentity(pid) {
+  const probe = spawnSync('/bin/ps', [
+    '-p', String(pid),
+    '-o', 'pid=',
+    '-o', 'ppid=',
+    '-o', 'pgid=',
+    '-o', 'lstart=',
+    '-o', 'comm=',
+  ], {
+    encoding: 'utf8',
+    env: { PATH: '/usr/bin:/bin', LC_ALL: 'C', LANG: 'C' },
+    timeout: 1_000,
+    maxBuffer: 4_096,
+  })
+  if (
+    probe.error
+    || probe.status !== 0
+    || probe.signal !== null
+    || probe.stderr !== ''
+    || typeof probe.stdout !== 'string'
+    || Buffer.byteLength(probe.stdout, 'utf8') > 2_048
+  ) {
+    throw processIdentityError(
+      'SSH_PROCESS_IDENTITY_PROBE_FAILED',
+      'Bounded process identity probe failed.',
+      probe.error,
+    )
+  }
+  const match = /^\s*([1-9][0-9]*)\s+([0-9]+)\s+([1-9][0-9]*)\s+([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9][0-9] [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\s+(\S+)\n$/.exec(probe.stdout)
+  if (!match) {
+    throw processIdentityError(
+      'SSH_PROCESS_IDENTITY_INVALID',
+      'Process identity probe output was not canonical.',
+    )
+  }
+  return normalizeProcessIdentity({
+    pid: Number(match[1]),
+    parentPid: Number(match[2]),
+    processGroupId: Number(match[3]),
+    startedAt: match[4],
+    executable: match[5],
+  }, pid)
+}
+
+function sameProcessIdentity(left, right) {
+  return Boolean(
+    left
+    && right
+    && left.pid === right.pid
+    && left.parentPid === right.parentPid
+    && left.processGroupId === right.processGroupId
+    && left.startedAt === right.startedAt
+    && left.executable === right.executable
+  )
+}
+
+function probeBoundedProcessIdentity(pid, probeProcessIdentity) {
+  try {
+    return normalizeProcessIdentity(probeProcessIdentity(pid), pid)
+  } catch (error) {
+    if (error?.code?.startsWith('SSH_PROCESS_IDENTITY_')) throw error
+    throw processIdentityError(
+      'SSH_PROCESS_IDENTITY_PROBE_FAILED',
+      'Bounded process identity probe failed.',
+      error,
+    )
+  }
+}
+
+function captureOwnedLauncherIdentity(launcherPid, launcherExecutable, probeProcessIdentity) {
+  const identity = probeBoundedProcessIdentity(launcherPid, probeProcessIdentity)
+  if (identity.processGroupId !== launcherPid) {
+    throw processIdentityError(
+      'SSH_CONTROL_LAUNCHER_GROUP_MISMATCH',
+      'Owned launcher no longer leads its detached process group.',
+    )
+  }
+  if (identity.executable !== launcherExecutable) {
+    throw processIdentityError(
+      'SSH_CONTROL_LAUNCHER_EXECUTABLE_MISMATCH',
+      'Owned launcher executable identity changed.',
+    )
+  }
+  return identity
+}
+
+function captureOwnedMasterIdentity(
+  actualMasterPid,
+  launcherPid,
+  launcherExecutable,
+  masterExecutable,
+  probeProcessIdentity,
+) {
+  const actualMaster = probeBoundedProcessIdentity(actualMasterPid, probeProcessIdentity)
+  const launcher = actualMasterPid === launcherPid
+    ? actualMaster
+    : probeBoundedProcessIdentity(launcherPid, probeProcessIdentity)
+  if (actualMaster.executable !== masterExecutable) {
+    throw processIdentityError(
+      'SSH_CONTROL_MASTER_EXECUTABLE_MISMATCH',
+      'OpenSSH master executable identity did not match the expected SSH executable.',
+    )
+  }
+  if (launcher.executable !== launcherExecutable) {
+    throw processIdentityError(
+      'SSH_CONTROL_LAUNCHER_EXECUTABLE_MISMATCH',
+      'Owned launcher executable identity changed.',
+    )
+  }
+  if (launcher.processGroupId !== launcherPid) {
+    throw processIdentityError(
+      'SSH_CONTROL_LAUNCHER_GROUP_MISMATCH',
+      'Owned launcher no longer leads its detached process group.',
+    )
+  }
+  if (
+    actualMasterPid !== launcherPid
+    && actualMaster.parentPid !== launcherPid
+  ) {
+    throw processIdentityError(
+      'SSH_CONTROL_MASTER_ANCESTRY_INVALID',
+      'OpenSSH master is not an exact owned launcher child.',
+    )
+  }
+  if (![launcherPid, actualMasterPid].includes(actualMaster.processGroupId)) {
+    throw processIdentityError(
+      'SSH_CONTROL_MASTER_GROUP_MISMATCH',
+      'OpenSSH master process group is outside the exact owned boundary.',
+    )
+  }
+  const ancestry = actualMasterPid === launcherPid
+    ? [actualMaster]
+    : [actualMaster, launcher]
+  return Object.freeze({
+    master: actualMaster,
+    launcher,
+    masterProcessGroupId: actualMaster.processGroupId,
+    ancestry: Object.freeze(ancestry),
+  })
+}
+
+function sameMasterProof(left, right) {
+  if (!sameProcessIdentity(left.master, right.master)) return false
+  if (!sameProcessIdentity(left.launcher, right.launcher)) return false
+  if (left.ancestry.length !== right.ancestry.length) return false
+  return left.ancestry.every((identity, index) => sameProcessIdentity(identity, right.ancestry[index]))
 }
 
 function assertOwnedMasterPid(master, expectedPid) {
@@ -628,7 +866,9 @@ function assertOwnedMasterPid(master, expectedPid) {
   }
 }
 
-async function waitForDefaultControlReady(config, master, runControlOperation) {
+async function waitForDefaultControlReady(config, master, runControlOperation, dependencies) {
+  const probeProcessIdentity = dependencies.probeControlProcessIdentity
+    ?? defaultProbeControlProcessIdentity
   const startedAt = Date.now()
   while (Date.now() - startedAt < config.connectReadyTimeoutMs) {
     if (master.state.settled) {
@@ -643,12 +883,29 @@ async function waitForDefaultControlReady(config, master, runControlOperation) {
     }
     const identity = readSocketIdentity(config.controlPath)
     if (identity) {
-      const ownedMasterPid = master.pid
-      assertOwnedMasterPid(master, ownedMasterPid)
-      const check = await runControlOperation('check')
-      let result = normalizeControlCheckResult(check, ownedMasterPid)
+      const launcherPid = master.pid
+      assertOwnedMasterPid(master, launcherPid)
+      let frozenLauncherIdentity
       try {
-        assertOwnedMasterPid(master, ownedMasterPid)
+        frozenLauncherIdentity = captureOwnedLauncherIdentity(
+          launcherPid,
+          config.master.executable,
+          probeProcessIdentity,
+        )
+      } catch (error) {
+        const result = failedControlCheckResult(null, error.code, error.message)
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
+        )
+      }
+      const check = await runControlOperation('check')
+      const normalized = normalizeControlCheckResult(check)
+      let result = normalized.result
+      try {
+        assertOwnedMasterPid(master, launcherPid)
       } catch (error) {
         result = failedControlCheckResult(check, error.code, error.message)
       }
@@ -658,6 +915,31 @@ async function waitForDefaultControlReady(config, master, runControlOperation) {
           result,
           'SSH_CONTROL_CHECK_FAILED',
           'SSH control check failed.',
+        )
+      }
+      let processIdentityBefore
+      try {
+        processIdentityBefore = captureOwnedMasterIdentity(
+          normalized.masterPid,
+          launcherPid,
+          config.master.executable,
+          config.control.executable,
+          probeProcessIdentity,
+        )
+        if (!sameProcessIdentity(frozenLauncherIdentity, processIdentityBefore.launcher)) {
+          throw processIdentityError(
+            'SSH_CONTROL_LAUNCHER_IDENTITY_CHANGED',
+            'Owned launcher identity changed during readiness check.',
+          )
+        }
+        master.adoptProcessGroup(processIdentityBefore.masterProcessGroupId)
+      } catch (error) {
+        result = failedControlCheckResult(check, error.code, error.message)
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
         )
       }
       const confirmed = readSocketIdentity(config.controlPath)
@@ -678,7 +960,65 @@ async function waitForDefaultControlReady(config, master, runControlOperation) {
         )
       }
       try {
-        assertOwnedMasterPid(master, ownedMasterPid)
+        assertOwnedMasterPid(master, launcherPid)
+      } catch (error) {
+        result = failedControlCheckResult(check, error.code, error.message)
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
+        )
+      }
+      let processIdentityAfter
+      try {
+        processIdentityAfter = captureOwnedMasterIdentity(
+          normalized.masterPid,
+          launcherPid,
+          config.master.executable,
+          config.control.executable,
+          probeProcessIdentity,
+        )
+        if (!sameMasterProof(processIdentityBefore, processIdentityAfter)) {
+          throw processIdentityError(
+            'SSH_CONTROL_MASTER_IDENTITY_CHANGED',
+            'OpenSSH master or launcher identity changed during readiness proof.',
+          )
+        }
+        if (!sameProcessIdentity(frozenLauncherIdentity, processIdentityAfter.launcher)) {
+          throw processIdentityError(
+            'SSH_CONTROL_LAUNCHER_IDENTITY_CHANGED',
+            'Owned launcher identity changed during readiness proof.',
+          )
+        }
+      } catch (error) {
+        result = failedControlCheckResult(check, error.code, error.message)
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
+        )
+      }
+      const finalSocket = readSocketIdentity(config.controlPath)
+      if (!sameIdentity(confirmed, finalSocket)) {
+        const socketCode = finalSocket ? 'SSH_CONTROL_SOCKET_CHANGED' : 'SSH_CONTROL_SOCKET_LOST'
+        result = failedControlCheckResult(
+          check,
+          socketCode,
+          finalSocket
+            ? 'Control socket changed during final readiness validation.'
+            : 'Control socket disappeared during final readiness validation.',
+        )
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
+        )
+      }
+      try {
+        assertOwnedMasterPid(master, launcherPid)
       } catch (error) {
         result = failedControlCheckResult(check, error.code, error.message)
         throw createSshPhaseError(
@@ -689,15 +1029,23 @@ async function waitForDefaultControlReady(config, master, runControlOperation) {
         )
       }
       const socketIdentityBefore = Object.freeze({ ...identity })
-      const socketIdentityAfter = Object.freeze({ ...confirmed })
+      const socketIdentityAfter = Object.freeze({ ...finalSocket })
       return Object.freeze({
         socketIdentity: socketIdentityAfter,
         readiness: Object.freeze({
           status: 'passed',
           classification: 'control-master-ready',
-          masterPid: ownedMasterPid,
-          masterPidBefore: ownedMasterPid,
-          masterPidAfter: ownedMasterPid,
+          launcherPid,
+          masterPid: normalized.masterPid,
+          masterProcessGroupId: processIdentityAfter.masterProcessGroupId,
+          masterPidBefore: processIdentityBefore.master.pid,
+          masterPidAfter: processIdentityAfter.master.pid,
+          launcherIdentityBefore: processIdentityBefore.launcher,
+          launcherIdentityAfter: processIdentityAfter.launcher,
+          masterIdentityBefore: processIdentityBefore.master,
+          masterIdentityAfter: processIdentityAfter.master,
+          ancestryBefore: processIdentityBefore.ancestry,
+          ancestryAfter: processIdentityAfter.ancestry,
           socketIdentityBefore,
           socketIdentityAfter,
           result,
@@ -821,7 +1169,7 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
     if (customReady) {
       socketIdentity = await customReady(config.controlPath, master.child, master.state.terminal)
     } else {
-      const ready = await waitForDefaultControlReady(config, master, runControlOperation)
+      const ready = await waitForDefaultControlReady(config, master, runControlOperation, dependencies)
       socketIdentity = ready.socketIdentity
       readiness = ready.readiness
     }

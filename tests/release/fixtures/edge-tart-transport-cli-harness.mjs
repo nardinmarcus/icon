@@ -112,11 +112,21 @@ if (mode === 'default-production-readiness') {
     const guest = resolveTartGuest(controlRequest, {
       runCommand: () => ({ error: null, status: 0, signal: null, stdout: '127.0.0.1\n', stderr: '' }),
     })
+    let fixtureLauncherPid
     const spawnProcess = (executable, args, options) => {
       const socketIndex = args.indexOf('-S')
       const socketPath = socketIndex >= 0 ? args[socketIndex + 1] : null
       if (executable === '/opt/homebrew/bin/sshpass') {
-        return spawn(process.execPath, [controlChild, 'master', socketPath, pidFile], options)
+        const launcher = spawn(executable, [
+          '-e',
+          process.execPath,
+          controlChild,
+          'master',
+          socketPath,
+          pidFile,
+        ], options)
+        fixtureLauncherPid = launcher.pid
+        return launcher
       }
       const operationIndex = args.indexOf('-O')
       if (executable === '/usr/bin/ssh' && operationIndex >= 0) {
@@ -132,16 +142,50 @@ if (mode === 'default-production-readiness') {
       }
       return spawn(process.execPath, [controlChild, 'session-success', pidFile], options)
     }
+    const probeControlProcessIdentity = (pid) => {
+      const probe = spawnSync('/bin/ps', [
+        '-p', String(pid),
+        '-o', 'pid=',
+        '-o', 'ppid=',
+        '-o', 'pgid=',
+        '-o', 'lstart=',
+        '-o', 'comm=',
+      ], {
+        encoding: 'utf8',
+        env: { PATH: '/usr/bin:/bin', LC_ALL: 'C', LANG: 'C' },
+        timeout: 1_000,
+        maxBuffer: 4_096,
+      })
+      const match = /^\s*([1-9][0-9]*)\s+([0-9]+)\s+([1-9][0-9]*)\s+([A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9][0-9] [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})\s+(\S+)\n$/.exec(probe.stdout ?? '')
+      if (probe.error || probe.status !== 0 || probe.signal !== null || probe.stderr !== '' || !match) {
+        throw Object.assign(new Error('Fixture process identity probe failed.'), {
+          code: 'FIXTURE_PROCESS_IDENTITY_PROBE_FAILED',
+        })
+      }
+      const fixturePids = readFileSync(pidFile, 'utf8').trim().split('\n').map(Number)
+      const actualMasterPid = fixturePids.at(-1)
+      return {
+        pid: Number(match[1]),
+        parentPid: Number(match[2]),
+        processGroupId: Number(match[3]),
+        startedAt: match[4],
+        executable: pid === fixtureLauncherPid
+          ? '/opt/homebrew/bin/sshpass'
+          : (pid === actualMasterPid ? '/usr/bin/ssh' : match[5]),
+      }
+    }
     channel = await createEdgeTartAuthorityChannel(
       productionPlan,
       { controlRequest, guest },
-      { spawnProcess },
+      { spawnProcess, probeControlProcessIdentity },
     )
     const readiness = channel.readiness
     if (
       readiness?.status !== 'passed'
       || readiness.classification !== 'control-master-ready'
       || readiness.result?.classification !== 'control-check-readiness'
+      || readiness.masterPid === readiness.launcherPid
+      || readiness.masterProcessGroupId !== readiness.masterPid
       || readiness.result.stderr !== `Master running (pid=${readiness.masterPid})\r\n`
     ) {
       throw Object.assign(new Error('Actual default Edge control readiness evidence was incomplete.'), {

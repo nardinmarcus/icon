@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { appendFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { formatCliErrorEnvelope } from '../../../scripts/cli-error.mjs'
@@ -25,24 +25,51 @@ function fixedError(name, message) {
 
 mkdirSync(root, { recursive: false, mode: 0o700 })
 
+let interrupted = null
+let interruptExitCode = null
+let activeChannel = null
+const interruptHandlers = new Map([
+  ['SIGINT', () => {
+    interruptExitCode ??= 130
+    interrupted ??= activeChannel.close()
+    interrupted.then(() => process.exit(interruptExitCode), () => process.exit(interruptExitCode))
+  }],
+  ['SIGTERM', () => {
+    interruptExitCode ??= 143
+    interrupted ??= activeChannel.close()
+    interrupted.then(() => process.exit(interruptExitCode), () => process.exit(interruptExitCode))
+  }],
+])
+
 try {
-  const masterMode = scenario === 'ready-timeout'
+  const sshpassTopology = scenario === 'sshpass-ready-success'
+    || scenario === 'sshpass-close-timeout'
+  const masterMode = scenario === 'ready-success'
+    ? 'launcher'
+    : (scenario === 'ready-timeout'
     ? 'master-no-socket-late-term'
-    : (scenario === 'close-timeout'
+    : (scenario === 'close-timeout' || scenario === 'sshpass-close-timeout'
         ? 'master-ignore-exit'
-        : (scenario === 'master-success-descendant' ? 'master-success-descendant' : 'master'))
+        : (scenario === 'master-success-descendant' ? 'master-success-descendant' : 'master')))
   const masterArgs = masterMode !== 'master-no-socket-late-term'
     ? [childScript, masterMode, socketPath, pidFile]
     : [childScript, masterMode, pidFile]
   const channel = await createTartSshControlChannel({
     controlRoot,
     controlPath: socketPath,
-    master: { executable: process.execPath, args: masterArgs, env: {} },
+    master: sshpassTopology
+      ? {
+          executable: '/opt/homebrew/bin/sshpass',
+          args: ['-e', process.execPath, ...masterArgs],
+          env: { SSHPASS: 'fixture' },
+        }
+      : { executable: process.execPath, args: masterArgs, env: {} },
     session: {
       executable: process.execPath,
       args: [
         childScript,
         scenario === 'close-timeout'
+          || scenario === 'sshpass-close-timeout'
           || scenario === 'master-success-descendant'
           || scenario === 'control-success-descendant'
           ? 'session-success'
@@ -60,10 +87,15 @@ try {
     commandTimeoutMs: 1_000,
     terminationGraceMs: 100,
     killReapTimeoutMs: 500,
-    closeTimeoutMs: scenario === 'close-timeout' ? 100 : 1_000,
+    closeTimeoutMs: scenario === 'close-timeout' || scenario === 'sshpass-close-timeout'
+      ? 100
+      : 1_000,
     pollIntervalMs: 5,
   })
-  if (scenario === 'ready-success') {
+  activeChannel = channel
+  for (const [signal, handler] of interruptHandlers) process.once(signal, handler)
+  if (sshpassTopology) appendFileSync(pidFile, `${channel.readiness.launcherPid}\n`)
+  if (scenario === 'ready-success' || scenario === 'sshpass-ready-success') {
     const readiness = channel.readiness
     const close = await channel.close()
     if (close.status !== 'passed') {
@@ -73,16 +105,24 @@ try {
     process.exitCode = 0
   } else {
   const result = await channel.run('ignored-command')
+  if (interrupted) {
+    await interrupted
+    process.exit(interruptExitCode)
+  }
   const close = await channel.close()
   const expectedCommandCode = scenario === 'success-descendant'
     ? 'SSH_PROCESS_GROUP_SURVIVED'
     : 'SSH_COMMAND_TIMEOUT'
   const lifecycleScenario = scenario === 'master-success-descendant'
     || scenario === 'control-success-descendant'
-  if (scenario !== 'close-timeout' && !lifecycleScenario && result.error?.code !== expectedCommandCode) {
+  if (
+    !['close-timeout', 'sshpass-close-timeout'].includes(scenario)
+    && !lifecycleScenario
+    && result.error?.code !== expectedCommandCode
+  ) {
     throw fixedError('HarnessError', 'The real remote child did not time out.')
   }
-  if (scenario === 'close-timeout') {
+  if (scenario === 'close-timeout' || scenario === 'sshpass-close-timeout') {
     throw close.failures[0] ?? fixedError('HarnessError', 'Missing close timeout failure.')
   }
   if (lifecycleScenario) {
@@ -102,14 +142,16 @@ try {
 } catch (error) {
   const expected = scenario === 'ready-timeout'
     ? 'SSH_CONTROL_READY_TIMEOUT'
-    : (scenario === 'close-timeout'
+    : (scenario === 'close-timeout' || scenario === 'sshpass-close-timeout'
         ? 'SSH_CONTROL_CLOSE_TIMEOUT'
         : (scenario === 'success-descendant'
             || scenario === 'master-success-descendant'
             || scenario === 'control-success-descendant'
             ? 'SSH_PROCESS_GROUP_SURVIVED'
             : 'SSH_COMMAND_TIMEOUT'))
-  const recognized = scenario !== 'ready-success' && (error?.code === expected || error?.name === expected)
+  const recognized = scenario !== 'ready-success'
+    && scenario !== 'sshpass-ready-success'
+    && (error?.code === expected || error?.name === expected)
   const preserveSshPhase = recognized
     && ['ready-timeout', 'close-timeout'].includes(scenario)
     && error?.cause?.name === 'SSH_PHASE_RESULT'

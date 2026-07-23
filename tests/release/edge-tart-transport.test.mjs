@@ -895,8 +895,21 @@ test('advances canonical control readiness inside the actual default Edge assemb
   const readiness = JSON.parse(result.stdout)
   assert.equal(readiness.status, 'passed')
   assert.equal(readiness.classification, 'control-master-ready')
+  assert.notEqual(readiness.masterPid, readiness.launcherPid)
+  assert.equal(readiness.masterProcessGroupId, readiness.masterPid)
   assert.equal(readiness.masterPid, readiness.masterPidBefore)
   assert.equal(readiness.masterPid, readiness.masterPidAfter)
+  assert.equal(readiness.launcherIdentityBefore.pid, readiness.launcherPid)
+  assert.deepEqual(readiness.launcherIdentityAfter, readiness.launcherIdentityBefore)
+  assert.equal(readiness.masterIdentityBefore.pid, readiness.masterPid)
+  assert.equal(readiness.masterIdentityBefore.parentPid, readiness.launcherPid)
+  assert.equal(readiness.masterIdentityBefore.processGroupId, readiness.masterPid)
+  assert.deepEqual(readiness.masterIdentityAfter, readiness.masterIdentityBefore)
+  assert.deepEqual(readiness.ancestryBefore.map(({ pid }) => pid), [
+    readiness.masterPid,
+    readiness.launcherPid,
+  ])
+  assert.deepEqual(readiness.ancestryAfter, readiness.ancestryBefore)
   assert.equal(readiness.result.classification, 'control-check-readiness')
   assert.equal(readiness.result.exitCode, 0)
   assert.equal(readiness.result.signal, null)

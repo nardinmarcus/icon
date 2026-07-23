@@ -1917,3 +1917,35 @@
 - Spec 最终复审 ACCEPT / 0 findings：先前 actual Edge assembly finding 已闭合；真实调用链为 `createEdgeTartAuthorityChannel` → `createEdgeTartSshControlChannel` → `createTartSshControlChannel`，只注入既有 `spawnProcess` lifecycle dependency，真实 master/check/exit 后在 session、guest、VM 前停止。
 - Standards 最终复审 ACCEPT / 0 findings：300,000ms authority command timeout、host-path/config 校验、fail-closed lifecycle/cleanup 与普通 command/control-exit zero-stderr 合同均保持；未发现 API scope 扩张或 forbidden-scope 触达。
 - 最终实现仅扩展 control-check readiness boundary、Edge factory dependency forwarding、fake/real child regressions 与必要任务账本；不 merge/close #48，不启动或修改 VM，不触碰 Edge/LaunchServices inventory、terminal #42、candidate/evidence/deployment/production。
+
+## GitHub Issue #49：将实际 OpenSSH master child 绑定到 owned sshpass process group
+
+- [x] 用 focused RED 证明 canonical diagnostic PID 与 sshpass launcher/group leader 不同时仍需安全通过
+- [x] 冻结 launcher 与实际 OpenSSH master 的独立 process identity，并验证 exact direct-child ancestry 与闭集 PGID
+- [x] 在 readiness 前后重验 launcher/master birth identity、executable、PGID、ancestry 与 ControlPath dev/ino
+- [x] 对 PID reuse、wrong PGID、broken ancestry、unexpected executable、birth drift、wrapper replacement/exit、process/socket loss 与 malformed probe 全部 fail closed
+- [x] 保持 exact adopted groups TERM/KILL/reap、#47 evidence budget、#48 canonical diagnostic 与普通 command/control-exit zero-stderr 合同不变
+- [x] 用真实 sshpass forkpty topology、detached Node launcher 与 actual default Edge channel factory 回归证明，并在任何 guest/VM effect 前停止
+- [x] 串行运行 focused、lint、typecheck、Vitest、release、build/public、audit 与 diff-check
+- [x] 完成独立 Standards/Spec review，记录结果，commit/push focused branch；不 merge/close #49
+
+### Issue #49 验证计划
+
+1. Distinct identities → verify：launcher PID 仅作为 owned detached PGID/cleanup authority；actual master PID 只来自严格 canonical check diagnostic，二者不被混称。
+2. Bounded identity proof → verify：有界白名单 probe 只接受固定 pid/ppid/pgid/start/executable 字段；master 必须是 frozen launcher 的 exact direct child，PGID 只允许 launcher-led 或 master-led 闭集。
+3. Before/after stability → verify：readiness check 两侧 launcher/master identity、ancestry 与 frozen socket dev/ino 完全一致；PID reuse、drift、disappearance 或 probe warning/error都拒绝。
+4. Cleanup authority → verify：只有 launcher PGID 与完整 identity proof 后采用的 master-led PGID 可进入 owned group list；失败清理只向这些 exact groups 发送 TERM/KILL并全部等待，不直接 signal caller-controlled PID。
+5. Real assembly → verify：真实 sshpass forkpty 与 detached Node launcher 都产生独立 master child/group；actual default control operation 与 Edge channel factory 成功 readiness/close，且不执行任何 guest/VM外部工作。
+6. Isolation → verify：不运行 Tart、Edge、LaunchServices、candidate/evidence/deployment/production，不读取或修改 terminal #42 worktree。
+
+### Issue #49 Progress Review
+
+- canonical diagnostic 继续是 actual master PID 的唯一来源；launcher 与 master 的 pid/ppid/pgid/lstart/executable 都经固定 `/bin/ps`、1 秒 timeout、4 KiB buffer 与固定环境读取，只保留五个白名单字段，不序列化 argv、环境或 process table。
+- 真实 `sshpass -e` regression 证明 forkpty master 是 launcher 的 exact direct child、但拥有 master-led distinct PGID；完整 proof 后才采用该 exact group，TERM/KILL/reap 同时覆盖 master 与 launcher groups。中断 harness regression 证明外层 cleanup owner 收到 TERM 后先关闭 active run/master/socket 再退出，零 orphan。
+- 首轮独立 review 发现 final identity probe 后缺最后 launcher liveness check，以及 fake Node fixture 隐藏了真实 sshpass distinct-PGID；均先加 RED 再修复。
+- 当前串行门禁通过：focused 25/25、10/10、28/28，lint、typecheck、Vitest 44 files / 428 tests、release 243 top-level / 490 total、production build/public verifier、audit 0 vulnerabilities 与 `git diff --check`。全程未运行或修改 Tart VM、Edge/LaunchServices inventories、candidate/evidence/deployment/production 或 terminal #42 worktree。
+
+### Issue #49 Final Review
+
+- Spec 最终复审 ACCEPT / 0 findings：确认 final socket validation 后立即同步重验 launcher liveness，canonical diagnostic、五字段有界 identity、before/after socket 与 process proof、negative matrix、真实 topology 和 forbidden scope 全部闭合。
+- Standards 最终复审 ACCEPT / 0 findings：确认真实 sshpass direct-child/distinct-PGID 边界、proof 后 exact group adoption、master → launcher 双组 TERM/KILL/reap、interruption cleanup 与无泄露 evidence 合同均符合仓库约束。

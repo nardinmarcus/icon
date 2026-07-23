@@ -34,6 +34,11 @@ async function openDefaultReadinessFixture({
   masterPid = 40101,
   result = {},
   duringCheck,
+  probeControlProcessIdentity,
+  duringIdentityProbe,
+  launcherExecutable = 'ssh',
+  killProcessGroup = () => {},
+  probeProcessGroup = () => false,
 } = {}) {
   const parent = mkdtempSync(path.join(os.tmpdir(), 'i48-unit-'))
   const controlRoot = path.join(parent, 'control')
@@ -41,11 +46,12 @@ async function openDefaultReadinessFixture({
   const master = fakeChild(masterPid)
   const server = net.createServer()
   let listening
+  let identityProbeCount = 0
   try {
     const channel = await createTartSshControlChannel({
       controlRoot,
       controlPath,
-      master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+      master: { executable: launcherExecutable, args: ['ssh-master'], env: { SSHPASS: 'admin' } },
       session: { executable: 'ssh', args: ['-S', controlPath], env: {} },
       control: { executable: 'ssh', args: ['-S', controlPath], env: {} },
       connectReadyTimeoutMs: 200,
@@ -75,8 +81,21 @@ async function openDefaultReadinessFixture({
         setImmediate(() => master.emit('close', 0, null))
         return { exitCode: 0, signal: null, stdout: '', stderr: '' }
       },
-      killProcessGroup: () => {},
-      probeProcessGroup: () => false,
+      probeControlProcessIdentity: (pid) => {
+        identityProbeCount += 1
+        duringIdentityProbe?.({ pid, master, identityProbeCount })
+        if (probeControlProcessIdentity) return probeControlProcessIdentity(pid)
+        if (pid !== masterPid) throw Object.assign(new Error('unexpected process'), { code: 'ESRCH' })
+        return {
+          pid,
+          parentPid: 1,
+          processGroupId: masterPid,
+          startedAt: 'launcher-start',
+          executable: launcherExecutable,
+        }
+      },
+      killProcessGroup,
+      probeProcessGroup,
     })
     return {
       channel,
@@ -93,6 +112,216 @@ async function openDefaultReadinessFixture({
     throw error
   }
 }
+
+test('binds a distinct OpenSSH master child through the frozen sshpass launcher process group', async () => {
+  const identities = new Map([
+    [40101, {
+      pid: 40101,
+      parentPid: 1,
+      processGroupId: 40101,
+      startedAt: 'launcher-start',
+      executable: 'sshpass',
+    }],
+    [40102, {
+      pid: 40102,
+      parentPid: 40101,
+      processGroupId: 40101,
+      startedAt: 'master-start',
+      executable: 'ssh',
+    }],
+  ])
+  const fixture = await openDefaultReadinessFixture({
+    diagnostic: 'Master running (pid=40102)\r\n',
+    launcherExecutable: 'sshpass',
+    probeControlProcessIdentity(pid) {
+      const identity = identities.get(pid)
+      if (!identity) throw Object.assign(new Error('process not found'), { code: 'ESRCH' })
+      return { ...identity }
+    },
+  })
+  try {
+    assert.equal(fixture.channel.readiness.launcherPid, 40101)
+    assert.equal(fixture.channel.readiness.masterPid, 40102)
+    assert.deepEqual(
+      fixture.channel.readiness.masterIdentityBefore,
+      fixture.channel.readiness.masterIdentityAfter,
+    )
+    assert.deepEqual(
+      fixture.channel.readiness.launcherIdentityBefore,
+      fixture.channel.readiness.launcherIdentityAfter,
+    )
+    assert.deepEqual(fixture.channel.readiness.ancestryBefore.map(({ pid }) => pid), [40102, 40101])
+    assert.deepEqual(fixture.channel.readiness.ancestryBefore, fixture.channel.readiness.ancestryAfter)
+    assert.ok(Object.isFrozen(fixture.channel.readiness.masterIdentityBefore))
+    assert.ok(Object.isFrozen(fixture.channel.readiness.launcherIdentityBefore))
+    assert.ok(Object.isFrozen(fixture.channel.readiness.ancestryBefore))
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('fails closed on OpenSSH master group, ancestry, executable, birth, launcher, disappearance, and probe-shape drift', async () => {
+  const launcher = {
+    pid: 40101,
+    parentPid: 1,
+    processGroupId: 40101,
+    startedAt: 'launcher-start',
+    executable: 'sshpass',
+  }
+  const actualMaster = {
+    pid: 40102,
+    parentPid: 40101,
+    processGroupId: 40101,
+    startedAt: 'master-start',
+    executable: 'ssh',
+  }
+  const cases = [
+    {
+      name: 'wrong pgid',
+      expected: 'SSH_CONTROL_MASTER_GROUP_MISMATCH',
+      probe(pid) {
+        return pid === 40102 ? { ...actualMaster, processGroupId: 99999 } : launcher
+      },
+    },
+    {
+      name: 'broken ancestry',
+      expected: 'SSH_CONTROL_MASTER_ANCESTRY_INVALID',
+      probe(pid) {
+        if (pid === 40102) return { ...actualMaster, parentPid: 40103 }
+        if (pid === 40103) return { ...actualMaster, pid: 40103, parentPid: 0, executable: 'helper' }
+        return launcher
+      },
+    },
+    {
+      name: 'unexpected executable',
+      expected: 'SSH_CONTROL_MASTER_EXECUTABLE_MISMATCH',
+      probe(pid) {
+        return pid === 40102 ? { ...actualMaster, executable: 'not-ssh' } : launcher
+      },
+    },
+    {
+      name: 'pid reuse birth drift',
+      expected: 'SSH_CONTROL_MASTER_IDENTITY_CHANGED',
+      masterProbeCount: 0,
+      probe(pid) {
+        if (pid === 40101) return launcher
+        this.masterProbeCount += 1
+        return {
+          ...actualMaster,
+          startedAt: this.masterProbeCount === 1 ? 'master-start' : 'reused-master-start',
+        }
+      },
+    },
+    {
+      name: 'launcher replacement',
+      expected: 'SSH_CONTROL_LAUNCHER_IDENTITY_CHANGED',
+      launcherProbeCount: 0,
+      probe(pid) {
+        if (pid === 40102) return actualMaster
+        this.launcherProbeCount += 1
+        return {
+          ...launcher,
+          startedAt: this.launcherProbeCount === 1 ? 'launcher-start' : 'replacement-start',
+        }
+      },
+    },
+    {
+      name: 'process disappearance',
+      expected: 'SSH_PROCESS_IDENTITY_PROBE_FAILED',
+      probe(pid) {
+        if (pid === 40102) throw Object.assign(new Error('process disappeared'), { code: 'ESRCH' })
+        return launcher
+      },
+    },
+    {
+      name: 'unknown probe field',
+      expected: 'SSH_PROCESS_IDENTITY_INVALID',
+      probe(pid) {
+        return pid === 40102
+          ? { ...actualMaster, command: 'must-not-be-serialized', credential: 'must-not-be-serialized' }
+          : launcher
+      },
+    },
+  ]
+
+  for (const scenario of cases) {
+    await assert.rejects(
+      openDefaultReadinessFixture({
+        diagnostic: 'Master running (pid=40102)\r\n',
+        launcherExecutable: 'sshpass',
+        probeControlProcessIdentity: scenario.probe.bind(scenario),
+      }),
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        assert.equal(primary.code, scenario.expected, scenario.name)
+        const serialized = JSON.stringify(serializeCliError(primary))
+        assert.equal(serialized.includes('must-not-be-serialized'), false)
+        return true
+      },
+    )
+  }
+})
+
+test('readiness failure cleans only the exact launcher-owned process group', async () => {
+  const signals = []
+  await assert.rejects(
+    openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40102)\r\n',
+      launcherExecutable: 'sshpass',
+      probeControlProcessIdentity(pid) {
+        if (pid === 40102) throw Object.assign(new Error('process disappeared'), { code: 'ESRCH' })
+        return {
+          pid: 40101,
+          parentPid: 1,
+          processGroupId: 40101,
+          startedAt: 'launcher-start',
+          executable: 'sshpass',
+        }
+      },
+      killProcessGroup(pid, signal) { signals.push([pid, signal]) },
+    }),
+  )
+  assert.deepEqual(signals, [[40101, 'SIGTERM']])
+})
+
+test('rejects a launcher that settles during the final master identity probe', async () => {
+  const identities = new Map([
+    [40101, {
+      pid: 40101,
+      parentPid: 1,
+      processGroupId: 40101,
+      startedAt: 'launcher-start',
+      executable: 'sshpass',
+    }],
+    [40102, {
+      pid: 40102,
+      parentPid: 40101,
+      processGroupId: 40102,
+      startedAt: 'master-start',
+      executable: 'ssh',
+    }],
+  ])
+  let fixture
+  let failure
+  const signals = []
+  try {
+    fixture = await openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40102)\r\n',
+      launcherExecutable: 'sshpass',
+      probeControlProcessIdentity(pid) { return { ...identities.get(pid) } },
+      duringIdentityProbe({ pid, master, identityProbeCount }) {
+        if (pid === 40102 && identityProbeCount === 4) master.emit('close', 0, null)
+      },
+      killProcessGroup(pid, signal) { signals.push([pid, signal]) },
+    })
+  } catch (error) {
+    failure = error instanceof AggregateError ? error.errors[0] : error
+  } finally {
+    if (fixture) await fixture.cleanup()
+  }
+  assert.equal(failure?.code, 'SSH_CONTROL_MASTER_EXIT')
+  assert.deepEqual(signals, [[40102, 'SIGTERM'], [40101, 'SIGTERM']])
+})
 
 test('accepts only canonical LF or CRLF control-check diagnostics bound to the owned master and socket', async () => {
   for (const newline of ['\n', '\r\n']) {
@@ -158,10 +387,10 @@ test('rejects every noncanonical or unbounded control-check diagnostic', async (
   }
 })
 
-test('rejects PID mismatch, master PID drift, lifecycle failure, and nonzero raw check results', async () => {
+test('rejects an unprovable diagnostic PID, launcher PID drift, lifecycle failure, and nonzero raw check results', async () => {
   await assert.rejects(
     openDefaultReadinessFixture({ diagnostic: 'Master running (pid=40102)\r\n' }),
-    (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'SSH_CONTROL_MASTER_PID_MISMATCH',
+    (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'SSH_PROCESS_IDENTITY_PROBE_FAILED',
   )
   await assert.rejects(
     openDefaultReadinessFixture({
@@ -818,6 +1047,13 @@ test('does not delete an unproven same-uid socket after control-check stderr', a
           await listening
           return { exitCode: 0, signal: null, stdout: '', stderr: 'unexpected check diagnostic\n' }
         },
+        probeControlProcessIdentity: () => ({
+          pid: 4881,
+          parentPid: 1,
+          processGroupId: 4881,
+          startedAt: 'launcher-start',
+          executable: 'sshpass',
+        }),
         probeProcessGroup: () => false,
       }),
       (error) => {

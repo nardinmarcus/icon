@@ -5,7 +5,24 @@ import process from 'node:process'
 
 const [mode, ...args] = process.argv.slice(2)
 
-if (mode === 'master' || mode === 'master-ignore-exit' || mode === 'master-success-descendant') {
+if (mode === 'launcher') {
+  const [socketPath, pidFile] = args
+  appendFileSync(pidFile, `${process.pid}\n`)
+  const master = spawn(process.execPath, [
+    new URL(import.meta.url).pathname,
+    'master',
+    socketPath,
+    pidFile,
+  ], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+  })
+  master.once('error', () => process.exit(74))
+  master.once('close', (exitCode, signal) => {
+    if (signal) process.kill(process.pid, signal)
+    else process.exit(exitCode ?? 75)
+  })
+  setInterval(() => {}, 1_000)
+} else if (mode === 'master' || mode === 'master-ignore-exit' || mode === 'master-success-descendant') {
   const [socketPath, pidFile] = args
   appendFileSync(pidFile, `${process.pid}\n`)
   const server = net.createServer((connection) => {
@@ -43,7 +60,7 @@ if (mode === 'master' || mode === 'master-ignore-exit' || mode === 'master-succe
   connection.once('connect', () => connection.end(operation))
   connection.once('data', () => {
     if (operation === 'check') {
-      const masterPid = readFileSync(pidFile, 'utf8').trim().split('\n')[0]
+      const masterPid = readFileSync(pidFile, 'utf8').trim().split('\n').at(-1)
       process.stderr.write(`Master running (pid=${masterPid})\r\n`)
     }
     if (scenario === 'control-success-descendant' && operation === 'exit') {
