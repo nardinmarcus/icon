@@ -1,4 +1,5 @@
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   closeSync,
   constants,
@@ -9,14 +10,13 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
+import { createTartSshControlChannel } from './tart-ssh-control.mjs'
 
 const guestStagingBase = '/Users/admin/Library/Caches/com.namooca.icon/edge-transport'
 const repositoryRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
 const supportedVersions = Object.freeze(['150.0.4078.83', '149.0.4022.98'])
 const validatedRequestBrand = Symbol('validatedEdgeTartUploadRequest')
-const sshInvocationBrand = Symbol('validatedTartSshInvocation')
 const tartGuestBrand = Symbol('resolvedTartGuest')
 const requestKeys = new Set([
   'archiveBytes',
@@ -76,7 +76,11 @@ fi`
 
 const cleanupControlScript = String.raw`set -euo pipefail
 run_root="$1"
+staging="$2"
+archive="$3"
 case "$run_root" in /Users/admin/Library/Caches/com.namooca.icon/edge-transport/*) ;; *) exit 92 ;; esac
+case "$staging" in "$run_root"/edge-*) ;; *) exit 93 ;; esac
+test "$archive" = "$staging/payload.tar.gz"
 for directory in \
   /Users \
   /Users/admin \
@@ -89,9 +93,25 @@ do
   test ! -L "$directory"
 done
 test ! -L "$run_root"
+test ! -L "$staging"
+if [[ -e "$archive" || -L "$archive" ]]; then
+  test -f "$archive"
+  test ! -L "$archive"
+  /bin/rm -f "$archive"
+fi
+if [[ -e "$archive.tmp" || -L "$archive.tmp" ]]; then
+  test -f "$archive.tmp"
+  test ! -L "$archive.tmp"
+  /bin/rm -f "$archive.tmp"
+fi
+if [[ -e "$staging" || -L "$staging" ]]; then
+  test -d "$staging"
+  test ! -L "$staging"
+  /usr/bin/find "$staging" -type d -exec /bin/chmod u+rwx {} +
+  /bin/rm -rf "$staging"
+fi
 if [[ -e "$run_root" || -L "$run_root" ]]; then
-  /usr/bin/find "$run_root" -type d -exec /bin/chmod u+rwx {} +
-  /bin/rm -rf "$run_root"
+  /bin/rmdir "$run_root"
 fi
 test ! -e "$run_root"`
 
@@ -209,7 +229,11 @@ export function verifyHostTransportPaths(request) {
 
 export function buildRemoteCleanupCommand(request) {
   const validated = validateEdgeTartUploadRequest(request)
-  return `/bin/zsh -c ${shellQuote(cleanupControlScript)} icon-edge-cleanup ${shellQuote(validated.guestRunRoot)}`
+  return `/bin/zsh -c ${shellQuote(cleanupControlScript)} icon-edge-cleanup ${[
+    validated.guestRunRoot,
+    validated.stagingRoot,
+    validated.remoteArchive,
+  ].map(shellQuote).join(' ')}`
 }
 
 function requestBinding(request) {
@@ -250,7 +274,7 @@ export function resolveTartGuest(request, dependencies = {}) {
   return Object.freeze(guest)
 }
 
-export function buildTartSshInvocation(request, guest, inheritedEnvironment = process.env) {
+export function buildTartSshControlConfig(request, guest, inheritedEnvironment = process.env) {
   const validated = validateEdgeTartUploadRequest(request)
   if (
     guest?.[tartGuestBrand] !== true
@@ -259,141 +283,119 @@ export function buildTartSshInvocation(request, guest, inheritedEnvironment = pr
   ) {
     throw new Error('A Tart-resolved guest bound to this upload request is required.')
   }
+  const binding = requestBinding(validated)
+  const controlId = createHash('sha256').update(binding).digest('hex').slice(0, 24)
+  const controlRoot = `/private/tmp/icon-edge-ssh-${controlId}`
+  const controlPath = `${controlRoot}/control.sock`
   const knownHosts = path.join(validated.hostWorkingRoot, 'known_hosts')
-  const invocation = {
-    executable: '/opt/homebrew/bin/sshpass',
-    args: Object.freeze([
-      '-e',
-      '/usr/bin/ssh',
-      '-o', 'BatchMode=no',
-      '-o', 'PreferredAuthentications=password',
-      '-o', 'PubkeyAuthentication=no',
-      '-o', 'StrictHostKeyChecking=yes',
-      '-o', `UserKnownHostsFile=${knownHosts}`,
-      '-o', 'LogLevel=ERROR',
-      '-o', 'ConnectTimeout=15',
-      `admin@${guest.guestIp}`,
-    ]),
-    env: Object.freeze({ ...inheritedEnvironment, SSHPASS: 'admin' }),
-    requestBinding: requestBinding(validated),
-  }
-  Object.defineProperty(invocation, sshInvocationBrand, { value: true })
-  return Object.freeze(invocation)
+  const target = `admin@${guest.guestIp}`
+  const hostBoundaryArgs = [
+    '-F', '/dev/null',
+    '-o', 'StrictHostKeyChecking=yes',
+    '-o', `UserKnownHostsFile=${knownHosts}`,
+    '-o', 'GlobalKnownHostsFile=/dev/null',
+    '-o', 'LogLevel=ERROR',
+    '-o', 'ConnectTimeout=15',
+    '-o', 'IdentitiesOnly=yes',
+    '-o', 'PubkeyAuthentication=no',
+    '-o', 'KbdInteractiveAuthentication=no',
+    '-o', 'GSSAPIAuthentication=no',
+  ]
+  const sessionEnvironment = { ...inheritedEnvironment }
+  delete sessionEnvironment.SSHPASS
+  delete sessionEnvironment.SSH_ASKPASS
+  delete sessionEnvironment.SSH_ASKPASS_REQUIRE
+  const masterEnvironment = { ...sessionEnvironment, SSHPASS: 'admin' }
+  const sessionBoundaryArgs = [
+    ...hostBoundaryArgs,
+    '-o', 'ControlMaster=no',
+    '-S', controlPath,
+    '-o', 'BatchMode=yes',
+    '-o', 'PreferredAuthentications=none',
+    '-o', 'PasswordAuthentication=no',
+    '-o', 'NumberOfPasswordPrompts=0',
+    '-o', 'ProxyCommand=/usr/bin/false',
+  ]
+  return Object.freeze({
+    binding,
+    controlRoot,
+    controlPath,
+    master: Object.freeze({
+      executable: '/opt/homebrew/bin/sshpass',
+      args: Object.freeze([
+        '-e',
+        '/usr/bin/ssh',
+        ...hostBoundaryArgs,
+        '-o', 'ControlMaster=yes',
+        '-o', 'ControlPersist=no',
+        '-o', 'BatchMode=no',
+        '-o', 'PreferredAuthentications=password',
+        '-o', 'PasswordAuthentication=yes',
+        '-o', 'NumberOfPasswordPrompts=1',
+        '-o', 'ProxyCommand=none',
+        '-o', 'ServerAliveInterval=5',
+        '-o', 'ServerAliveCountMax=1',
+        '-N',
+        '-S', controlPath,
+        target,
+      ]),
+      env: Object.freeze(masterEnvironment),
+    }),
+    session: Object.freeze({
+      executable: '/usr/bin/ssh',
+      args: Object.freeze([...sessionBoundaryArgs, target]),
+      env: Object.freeze(sessionEnvironment),
+    }),
+    control: Object.freeze({
+      executable: '/usr/bin/ssh',
+      args: Object.freeze(sessionBoundaryArgs),
+      suffixArgs: Object.freeze([target]),
+      env: Object.freeze(sessionEnvironment),
+    }),
+    connectReadyTimeoutMs: 20_000,
+    commandTimeoutMs: 120_000,
+    terminationGraceMs: 2_000,
+    killReapTimeoutMs: 2_000,
+    closeTimeoutMs: 5_000,
+    pollIntervalMs: 25,
+  })
 }
 
-function structuredFailure({ code, message, exitCode = 1, signal = null, stdout = '', stderr = '' }) {
-  return {
-    status: 'failed',
-    exitCode: exitCode === 0 ? 1 : (exitCode ?? 1),
-    signal,
-    stdout,
-    stderr,
-    error: { code, message },
+export async function createEdgeTartSshControlChannel(request, guest, dependencies = {}) {
+  const validated = verifyHostTransportPaths(request)
+  const createControlChannel = dependencies.createControlChannel ?? createTartSshControlChannel
+  const { createControlChannel: _createControlChannel, ...lifecycleDependencies } = dependencies
+  return createControlChannel(
+    buildTartSshControlConfig(validated, guest),
+    lifecycleDependencies,
+  )
+}
+
+function assertBoundControlChannel(channel, request) {
+  if (
+    typeof channel?.run !== 'function'
+    || channel.binding !== requestBinding(request)
+  ) {
+    throw new Error('A transaction-owned Tart SSH control channel bound to this request is required.')
   }
+  return channel
 }
 
 export async function streamArchiveToRemote(request, dependencies = {}) {
   const validated = validateEdgeTartUploadRequest(request)
-  const spawnProcess = dependencies.spawnProcess ?? spawn
+  const channel = assertBoundControlChannel(dependencies.channel, validated)
   const verifyHostPaths = dependencies.verifyHostPaths ?? verifyHostTransportPaths
   const openArchiveStream = dependencies.openArchiveStream
     ?? ((archivePath) => createReadStream(archivePath, { flags: constants.O_RDONLY | constants.O_NOFOLLOW }))
-  const invocation = dependencies.invocation
-  if (
-    invocation?.[sshInvocationBrand] !== true
-    || invocation.requestBinding !== requestBinding(validated)
-  ) {
-    throw new Error('A validated SSH invocation is required.')
-  }
   verifyHostPaths(validated)
-  const child = spawnProcess(
-    invocation.executable,
-    [...invocation.args, buildRemoteUploadCommand(request)],
-    { env: invocation.env, stdio: ['pipe', 'pipe', 'pipe'] },
-  )
-  const stdoutChunks = []
-  const stderrChunks = []
-  let childError
-  let stdinError
-
-  child.stdout.on('data', (chunk) => stdoutChunks.push(Buffer.from(chunk)))
-  child.stderr.on('data', (chunk) => stderrChunks.push(Buffer.from(chunk)))
-  const terminal = new Promise((resolve) => {
-    let settled = false
-    const finish = (value) => {
-      if (settled) return
-      settled = true
-      resolve(value)
-    }
-    child.once('error', (error) => {
-      childError = error
-      finish({ exitCode: null, signal: null })
-    })
-    child.once('close', (exitCode, signal) => finish({ exitCode, signal }))
+  return channel.run(buildRemoteUploadCommand(validated), {
+    input: openArchiveStream(validated.archivePath),
   })
-  child.stdin.on('error', (error) => {
-    stdinError = error
-  })
+}
 
-  let pipeError
-  try {
-    const input = openArchiveStream(validated.archivePath)
-    await Promise.all([
-      pipeline(input, child.stdin).catch((error) => {
-        pipeError = error
-        child.kill?.('SIGTERM')
-      }),
-      terminal,
-    ])
-  } catch (error) {
-    pipeError = error
-    child.kill?.('SIGTERM')
-    await terminal
-  }
-
-  const stdout = Buffer.concat(stdoutChunks).toString('utf8')
-  const stderr = Buffer.concat(stderrChunks).toString('utf8')
-  const { exitCode, signal } = await terminal
-  const streamFailure = childError ?? stdinError ?? pipeError
-  if (streamFailure) {
-    return structuredFailure({
-      code: streamFailure.code ?? (childError ? 'SSH_SPAWN_FAILED' : 'ARCHIVE_STREAM_FAILED'),
-      message: streamFailure.message ?? String(streamFailure),
-      exitCode,
-      signal,
-      stdout,
-      stderr,
-    })
-  }
-  if (signal) {
-    return structuredFailure({
-      code: 'SSH_SIGNAL',
-      message: `SSH transport terminated by signal ${signal}.`,
-      exitCode,
-      signal,
-      stdout,
-      stderr,
-    })
-  }
-  if (exitCode !== 0) {
-    return structuredFailure({
-      code: 'SSH_EXIT',
-      message: `SSH transport exited with ${exitCode ?? 'unknown'}.`,
-      exitCode,
-      stdout,
-      stderr,
-    })
-  }
-  if (stderr !== '') {
-    return structuredFailure({
-      code: 'SSH_STDERR',
-      message: 'SSH transport emitted stderr.',
-      exitCode: 1,
-      stdout,
-      stderr,
-    })
-  }
-  return { status: 'passed', exitCode: 0, signal: null, stdout, stderr, error: null }
+export async function cleanupRemoteUpload(request, channel) {
+  const validated = validateEdgeTartUploadRequest(request)
+  return assertBoundControlChannel(channel, validated).run(buildRemoteCleanupCommand(validated))
 }
 
 function failureRecord(phase, failure, fallbackCode) {
@@ -403,6 +405,44 @@ function failureRecord(phase, failure, fallbackCode) {
     code: error?.code ?? fallbackCode,
     message: error?.message ?? String(error ?? `${phase} failed`),
   }
+}
+
+function failureError(failure) {
+  const error = new Error(failure.message)
+  error.name = failure.code
+  return error
+}
+
+function failureGraph(error, record) {
+  if (error instanceof AggregateError) return error
+  if (error?.error instanceof AggregateError) return error.error
+  if (error instanceof Error || error?.error instanceof Error) {
+    const source = error instanceof Error ? error : error.error
+    const normalized = failureError(record)
+    if (source.cause !== undefined) normalized.cause = source.cause
+    return normalized
+  }
+  return failureError(record)
+}
+
+function lifecycleFailureGraphs(result, fallbackCode) {
+  const values = []
+  const collect = (cleanup) => {
+    if (!cleanup || cleanup.status !== 'failed') return
+    if (cleanup.error) values.push(cleanup.error)
+    if (Array.isArray(cleanup.failures)) values.push(...cleanup.failures)
+  }
+  collect(result?.termination)
+  collect(result?.lifecycleCleanup)
+  collect(result?.lifecycleCleanup?.termination)
+  const seen = new Set()
+  return values.flatMap((value) => {
+    const record = failureRecord('lifecycle-cleanup', value, fallbackCode)
+    const key = `${record.code}\0${record.message}`
+    if (seen.has(key)) return []
+    seen.add(key)
+    return [failureGraph(value, record)]
+  })
 }
 
 function assertIntegrityResult(result, request) {
@@ -432,14 +472,29 @@ function assertIntegrityResult(result, request) {
 
 export async function runHiddenArchiveTransaction(request, operations) {
   const validated = validateEdgeTartUploadRequest(request)
-  const failures = []
-  const cleanup = { guest: 'pending', host: 'pending' }
+  const primaryFailures = []
+  const channelFailures = []
+  const guestFailures = []
+  const hostFailures = []
+  const primaryGraphs = []
+  const channelGraphs = []
+  const guestGraphs = []
+  const hostGraphs = []
+  const cleanup = { channel: 'pending', guest: 'pending', host: 'pending' }
   let primary
   let integrity
-  let activePhase = 'upload'
+  let channel
+  let activePhase = 'channel-open'
 
   try {
-    const upload = await operations.uploadArchive(validated)
+    channel = await operations.openChannel(validated)
+    if (!channel || typeof channel.close !== 'function') {
+      throw Object.assign(new Error('Channel factory returned no owned close operation.'), {
+        code: 'SSH_CONTROL_CHANNEL_INVALID',
+      })
+    }
+    activePhase = 'upload'
+    const upload = await operations.uploadArchive(validated, channel)
     if (!upload || upload.status !== 'passed' || upload.exitCode !== 0 || upload.stderr !== '') {
       primary = {
         ...failureRecord('upload', upload, 'UPLOAD_FAILED'),
@@ -448,41 +503,103 @@ export async function runHiddenArchiveTransaction(request, operations) {
         stdout: upload?.stdout ?? '',
         stderr: upload?.stderr ?? '',
       }
+      primaryGraphs.push(
+        failureGraph(upload, primary),
+        ...lifecycleFailureGraphs(upload, 'SSH_COMMAND_CLEANUP_FAILED'),
+      )
     } else {
       activePhase = 'extraction'
-      integrity = await operations.extractAndVerify(validated)
+      integrity = await operations.extractAndVerify(validated, channel)
       assertIntegrityResult(integrity, validated)
     }
   } catch (error) {
-    const fallbackCode = activePhase === 'upload' ? 'UPLOAD_FAILED' : 'EXTRACTION_FAILED'
+    const fallbackCode = activePhase === 'channel-open'
+      ? 'SSH_CONTROL_OPEN_FAILED'
+      : (activePhase === 'upload' ? 'UPLOAD_FAILED' : 'EXTRACTION_FAILED')
     primary = { ...failureRecord(activePhase, error, fallbackCode), exitCode: 1 }
+    primaryGraphs.push(failureGraph(error, primary))
   }
 
-  if (primary) failures.push(primary)
-  for (const [phase, operation, key, fallbackCode] of [
-    ['guest-cleanup', operations.cleanupGuest, 'guest', 'GUEST_CLEANUP_FAILED'],
-    ['host-cleanup', operations.cleanupHost, 'host', 'HOST_CLEANUP_FAILED'],
-  ]) {
+  if (primary) {
+    primaryFailures.push(primary)
+    if (primaryGraphs.length === 0) primaryGraphs.push(failureError(primary))
+  }
+  if (channel) {
     try {
-      const result = await operation(validated)
+      const result = await operations.cleanupGuest(validated, channel)
       if (result?.status === 'failed' || (result?.exitCode !== undefined && result.exitCode !== 0)) {
-        cleanup[key] = 'failed'
-        failures.push(failureRecord(phase, result, fallbackCode))
+        cleanup.guest = 'failed'
+        const record = failureRecord('guest-cleanup', result, 'GUEST_CLEANUP_FAILED')
+        guestFailures.push(record)
+        guestGraphs.push(
+          failureGraph(result, record),
+          ...lifecycleFailureGraphs(result, 'GUEST_CLEANUP_LIFECYCLE_FAILED'),
+        )
       } else {
-        cleanup[key] = 'passed'
+        cleanup.guest = 'passed'
       }
     } catch (error) {
-      cleanup[key] = 'failed'
-      failures.push(failureRecord(phase, error, fallbackCode))
+      cleanup.guest = 'failed'
+      const record = failureRecord('guest-cleanup', error, 'GUEST_CLEANUP_FAILED')
+      guestFailures.push(record)
+      guestGraphs.push(failureGraph(error, record))
     }
+    try {
+      const result = await channel.close()
+      if (result?.status === 'failed') {
+        cleanup.channel = 'failed'
+        const closeFailures = result.failures?.length > 0 ? result.failures : [result]
+        for (const failure of closeFailures) {
+          const record = failureRecord('channel-cleanup', failure, 'SSH_CONTROL_CLOSE_FAILED')
+          channelFailures.push(record)
+          channelGraphs.push(failureGraph(failure, record))
+        }
+      } else {
+        cleanup.channel = 'passed'
+      }
+    } catch (error) {
+      cleanup.channel = 'failed'
+      const record = failureRecord('channel-cleanup', error, 'SSH_CONTROL_CLOSE_FAILED')
+      channelFailures.push(record)
+      channelGraphs.push(failureGraph(error, record))
+    }
+  } else {
+    cleanup.guest = 'skipped'
+    cleanup.channel = 'passed'
+  }
+  try {
+    const result = await operations.cleanupHost(validated)
+    if (result?.status === 'failed' || (result?.exitCode !== undefined && result.exitCode !== 0)) {
+      cleanup.host = 'failed'
+      const record = failureRecord('host-cleanup', result, 'HOST_CLEANUP_FAILED')
+      hostFailures.push(record)
+      hostGraphs.push(failureGraph(result, record))
+    } else {
+      cleanup.host = 'passed'
+    }
+  } catch (error) {
+    cleanup.host = 'failed'
+    const record = failureRecord('host-cleanup', error, 'HOST_CLEANUP_FAILED')
+    hostFailures.push(record)
+    hostGraphs.push(failureGraph(error, record))
   }
 
+  const failures = [
+    ...primaryFailures,
+    ...channelFailures,
+    ...guestFailures,
+    ...hostFailures,
+  ]
   if (failures.length > 0) {
     const first = failures[0]
     return {
       status: 'failed',
       exitCode: primary?.exitCode ?? 1,
       error: { code: first.code, message: first.message },
+      failure: new AggregateError(
+        [...primaryGraphs, ...channelGraphs, ...guestGraphs, ...hostGraphs],
+        'Edge transport and cleanup failed.',
+      ),
       failures,
       cleanup,
     }

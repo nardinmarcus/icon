@@ -1768,3 +1768,38 @@
 - Standards 审查先后发现 CLI cold-start 缺少进程级 timeout，以及 stack accessor/Proxy-backed AggregateError metadata 两个安全边界；分别补充 5 秒 timeout、`result.error` 断言、data-descriptor-only stack、全 Proxy array 拒绝与透明/抛错/revoked 真实 CLI regression。
 - 最终 Standards 复审为 0 actionable findings / 0 baseline smells；最终 Spec 复审为 0 findings，确认全部 acceptance 与禁止范围闭合且无 scope creep。
 - Spec 首轮与 final re-review 均为 0 findings：serializer 协议、顺序、边界、安全白名单、真实 CLI I/O、TDD harness、验证与禁止范围全部闭合，无 scope creep。
+
+## GitHub Issue #45：绑定并拥有 Tart SSH control-channel 完整生命周期
+
+- [x] 用 focused RED 锁定唯一 authenticated ControlMaster 的创建、稳定复用与显式关闭
+- [x] 对每个 post-connect remote command 实施独立硬超时，精确负责 wrapper/process-group TERM 及有界 KILL
+- [x] 区分 authentication、host-key、channel loss、remote nonzero/stderr、signal、timeout 与 caller cancellation
+- [x] 证明 success/failure/timeout/signal/cancel 后无 timer、pipe、socket、sshpass/ssh wrapper 或 descendant 孤儿
+- [x] 让 Edge adapter 仅消费可复用 channel，精确删除 owned archive/staging 并仅以 `rmdir` 移除空 outer `guestRunRoot`
+- [x] 按 primary → channel → guest → host 保留 cleanup 失败，并通过 `scripts/cli-error.mjs` 输出确定 JSON stderr
+- [x] 用 fake child 与真实 child harness 覆盖 reuse/auth loss/hang/TERM-ignore/KILL/descendant/signal/stderr/nonzero/orphan scan/determinism
+- [x] 严格串行运行 focused、lint、typecheck、完整 Vitest/release、build/public verifier、audit 与 diff-check
+- [x] 完成 Standards / Spec 双轴独立审查、单一 focused commit 与 push；不 merge/close Issue
+
+### Issue #45 验证计划
+
+1. Channel ownership → verify：transaction 仅创建一个 password-authenticated master，后续命令只通过同一 exact control socket，close 必须终止 master 并移除 socket。
+2. Command deadline → verify：timer 仅在 channel ready 后起算；超时对独立 process group 先 TERM，grace 内不退才 KILL，并记录 timeout/signal/exit/cleanup。
+3. Failure vocabulary → verify：auth、host-key、channel loss、remote exit/stderr、signal、cancel 各有稳定 code；无 retry、fallback auth、prompt、host-key bypass 或 secret 持久化。
+4. Exact cleanup → verify：只移除请求派生的 archive/inner staging，outer run root 仅在空时 `rmdir`；意外 child、symlink、sibling run 或 shared ancestor 均 fail closed 且不被删除。
+5. Ordered errors → verify：原始 primary 之后依次保留 channel/guest/host cleanup error；真实 CLI harness 重复运行产生逐字节相同的 schema-v1 stderr、空 stdout 和 nonzero exit。
+6. Forbidden scope → verify：不执行 Tart/Edge/LaunchServices，不读写 terminal #42 worktree，不触碰 candidate/evidence/deployment/production 或根工作区。
+
+### Issue #45 Progress Review
+
+- 新的 reusable control-channel helper 只在 master 创建时通过 `sshpass` 注入 password；master 显式 `ProxyCommand=none` 且移除 ambient `SSH_ASKPASS*`，post-connect session/control command 仅复用同一 socket，并以 `BatchMode`、禁用全部 auth 与 `ProxyCommand=/usr/bin/false` 阻止 prompt、重新认证和直连 fallback。
+- helper exclusive 创建并冻结 control root dev/ino，只有 control check 零退出且零 stderr 后才冻结 socket dev/ino；每次 run/exit/cleanup 都重验双 identity。真实 Unix socket replacement regression 证明 replacement 不被移动或删除；create-failure 的 unproven same-uid socket 也明确拒绝删除。master/session/control 三类 ssh 全部通过 `-F /dev/null` 排除 ambient user/system config。
+- 每个 remote command 在 channel ready 后启动独立 hard timeout；真实 child harness 证明 session、control operation、master 三种 wrapper 即使先 success exit 也不能留下 TERM-ignoring descendant。pipeline setup 同步异常与拒绝 `_destroy` settle 的 input 都有界；后者同时记录 pipe timeout/reap timeout、显式 detach pipeline-owned listeners，并证明 input/stdin 的 close/error/end/finish listener 与 child stdin FD owner 归零。readiness/close timeout、control stderr/nonzero、master terminal failure 不会跳过 cleanup；close 也保留 fulfilled active termination failures。
+- Edge transaction 只消费 request-bound channel；真实执行的 cleanup program 证明仅删除 exact staging/archive、非空 outer root 用 `rmdir` 拒绝且保留 unexpected child。flat phase 状态固定 primary → channel → guest → host，同时 channel-open `AggregateError` 及 command termination/lifecycle cleanup graph 都不被压扁并进入 schema-v1 serializer。
+- review-fix 最终串行门禁通过：focused 37/37、lint、typecheck、Vitest 44 files / 428 tests、release 200 top-level / 447 total、production build/public verifier、audit 0 vulnerabilities、`git diff --check` 与真实 child orphan scan。未执行 Tart、Edge、LaunchServices、candidate/evidence/deploy/production 或 terminal #42 worktree 操作。
+
+### Issue #45 Final Review
+
+- Standards 最终复审 ACCEPT / 0 findings：master/session/control ambient config 与 auth fallback 封闭；socket namespace/identity、control/master/session process-group、active close aggregation及 nested lifecycle error graph 均闭合。
+- Spec 最终复审 ACCEPT / 0 findings：原 pipe-owner blocker 已由第二次 bounded wait、显式 abort-reap failure、按 listener identity 精确 detach 与 stubborn `_destroy` regression 闭合；独立 focused 37/37。
+- 最终范围仅含 Tart SSH control-channel helper、Edge adapter integration、fake/real child regressions 与必要任务账本；不 merge/close #45，不触碰真实 Tart/Edge/LaunchServices、terminal #42、candidate/evidence/deploy/production。

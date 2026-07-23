@@ -1,0 +1,74 @@
+import { spawn } from 'node:child_process'
+import { appendFileSync, existsSync } from 'node:fs'
+import net from 'node:net'
+import process from 'node:process'
+
+const [mode, ...args] = process.argv.slice(2)
+
+if (mode === 'master' || mode === 'master-ignore-exit' || mode === 'master-success-descendant') {
+  const [socketPath, pidFile] = args
+  appendFileSync(pidFile, `${process.pid}\n`)
+  const server = net.createServer((connection) => {
+    connection.setEncoding('utf8')
+    connection.once('data', (operation) => {
+      connection.end('ok')
+      if (operation === 'exit' && (mode === 'master' || mode === 'master-success-descendant')) {
+        if (mode === 'master-success-descendant') {
+          spawn(process.execPath, [new URL(import.meta.url).pathname, 'descendant', pidFile], {
+            stdio: 'ignore',
+          })
+        }
+        server.close(() => process.exit(0))
+      }
+    })
+  })
+  if (mode === 'master-ignore-exit') process.on('SIGTERM', () => {})
+  server.listen(socketPath)
+} else if (mode === 'master-no-socket') {
+  const [pidFile] = args
+  appendFileSync(pidFile, `${process.pid}\n`)
+  process.on('SIGTERM', () => {})
+  setInterval(() => {}, 1_000)
+} else if (mode === 'control') {
+  const [socketPath, scenario, pidFile, option, requestedOperation] = args
+  const operation = option === '-O' ? requestedOperation : option
+  if (!existsSync(socketPath)) process.exit(71)
+  const connection = net.createConnection(socketPath)
+  connection.once('connect', () => connection.end(operation))
+  connection.once('data', () => {
+    if (scenario === 'control-success-descendant' && operation === 'exit') {
+      spawn(process.execPath, [new URL(import.meta.url).pathname, 'descendant', pidFile], {
+        stdio: 'ignore',
+      })
+    }
+    process.exit(0)
+  })
+  connection.once('error', () => process.exit(72))
+  setTimeout(() => process.exit(73), 500)
+} else if (mode === 'session-hang') {
+  const [pidFile] = args
+  appendFileSync(pidFile, `${process.pid}\n`)
+  spawn(process.execPath, [new URL(import.meta.url).pathname, 'descendant', pidFile], {
+    stdio: 'ignore',
+  })
+  process.on('SIGTERM', () => {})
+  setInterval(() => {}, 1_000)
+} else if (mode === 'session-success') {
+  const [pidFile] = args
+  appendFileSync(pidFile, `${process.pid}\n`)
+  process.exit(0)
+} else if (mode === 'session-success-descendant') {
+  const [pidFile] = args
+  appendFileSync(pidFile, `${process.pid}\n`)
+  spawn(process.execPath, [new URL(import.meta.url).pathname, 'descendant', pidFile], {
+    stdio: 'ignore',
+  })
+  process.exit(0)
+} else if (mode === 'descendant') {
+  const [pidFile] = args
+  appendFileSync(pidFile, `${process.pid}\n`)
+  process.on('SIGTERM', () => {})
+  setInterval(() => {}, 1_000)
+} else {
+  process.exit(70)
+}

@@ -1,0 +1,740 @@
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { lstatSync, mkdtempSync, rmSync } from 'node:fs'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { PassThrough, Readable, Writable } from 'node:stream'
+import test from 'node:test'
+import { createTartSshControlChannel } from '../../scripts/tart-ssh-control.mjs'
+
+function fakeChild(pid) {
+  const child = new EventEmitter()
+  child.pid = pid
+  child.stdin = new PassThrough()
+  child.stdout = new PassThrough()
+  child.stderr = new PassThrough()
+  return child
+}
+
+function listen(server, socketPath) {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(socketPath, resolve)
+  })
+}
+
+function closeServer(server) {
+  return new Promise((resolve) => server.close(resolve))
+}
+
+test('creates one authenticated control master, reuses it, and closes it explicitly', async () => {
+  const spawns = []
+  const controlOperations = []
+  const master = fakeChild(4101)
+  const spawnProcess = (executable, args, options) => {
+    const child = spawns.length === 0 ? master : fakeChild(4101 + spawns.length)
+    spawns.push({ executable, args, options, child })
+    if (spawns.length > 1) {
+      setImmediate(() => child.emit('close', 0, null))
+    }
+    return child
+  }
+
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-run/ssh-control.sock',
+    master: {
+      executable: '/opt/homebrew/bin/sshpass',
+      args: ['-e', '/usr/bin/ssh', '-M', '-N', '-S', '/private/tmp/icon-edge-upload-run/ssh-control.sock', 'admin@192.0.2.1'],
+      env: { SSHPASS: 'admin' },
+    },
+    session: {
+      executable: '/usr/bin/ssh',
+      args: ['-S', '/private/tmp/icon-edge-upload-run/ssh-control.sock', 'admin@192.0.2.1'],
+      env: {},
+    },
+    commandTimeoutMs: 1_000,
+    terminationGraceMs: 25,
+  }, {
+    spawnProcess,
+    waitForControlReady: async () => {},
+    runControlOperation: async (operation) => {
+      controlOperations.push(operation)
+      if (operation === 'exit') setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    removeControlSocket: () => {},
+  })
+
+  assert.equal((await channel.run('/usr/bin/true')).status, 'passed')
+  assert.equal((await channel.run('/usr/bin/printf second')).status, 'passed')
+  assert.deepEqual(await channel.close(), { status: 'passed', failures: [] })
+
+  assert.equal(spawns.length, 3)
+  assert.equal(spawns.filter(({ executable }) => executable.includes('sshpass')).length, 1)
+  assert.equal(spawns[1].executable, '/usr/bin/ssh')
+  assert.equal(spawns[2].executable, '/usr/bin/ssh')
+  assert.ok(spawns.slice(1).every(({ args }) => args.includes('/private/tmp/icon-edge-upload-run/ssh-control.sock')))
+  assert.ok(spawns.slice(1).every(({ options }) => !('SSHPASS' in options.env)))
+  assert.deepEqual(controlOperations, ['exit'])
+})
+
+test('times out a connected command and terminates its exact process group with TERM then KILL', async () => {
+  const master = fakeChild(4201)
+  const remote = fakeChild(4202)
+  const signals = []
+  let remoteAlive = true
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-timeout/ssh-control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+    commandTimeoutMs: 20,
+    terminationGraceMs: 10,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      return spawnCount === 1 ? master : remote
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    killProcessGroup(pid, signal) {
+      signals.push({ pid, signal })
+      if (signal === 'SIGKILL') {
+        remoteAlive = false
+        setImmediate(() => remote.emit('close', null, 'SIGKILL'))
+      }
+    },
+    probeProcessGroup: (pid) => pid === remote.pid && remoteAlive,
+    removeControlSocket: () => {},
+  })
+
+  const result = await channel.run('/usr/bin/hang')
+
+  assert.equal(result.status, 'failed')
+  assert.equal(result.error.code, 'SSH_COMMAND_TIMEOUT')
+  assert.equal(result.timedOut, true)
+  assert.equal(result.signal, 'SIGKILL')
+  assert.deepEqual(signals, [
+    { pid: 4202, signal: 'SIGTERM' },
+    { pid: 4202, signal: 'SIGKILL' },
+  ])
+  assert.deepEqual(result.termination, {
+    status: 'passed',
+    termSent: true,
+    killSent: true,
+    graceMs: 10,
+    reapMs: 2_000,
+    failures: [],
+  })
+  await channel.close()
+})
+
+test('keeps authentication, host-key, channel, remote exit, stderr, and signal failures distinct', async () => {
+  const master = fakeChild(4301)
+  const outcomes = [
+    { exitCode: 255, signal: null, stderr: 'admin@192.0.2.1: Permission denied (publickey,password,keyboard-interactive).\n' },
+    { exitCode: 255, signal: null, stderr: 'Host key verification failed.\n' },
+    { exitCode: 255, signal: null, stderr: '@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n' },
+    { exitCode: 255, signal: null, stderr: 'mux_client_request_session: master session id: 2\n' },
+    { exitCode: 23, signal: null, stderr: 'remote verifier failed\n' },
+    { exitCode: 0, signal: null, stderr: 'unexpected warning\n' },
+    { exitCode: null, signal: 'SIGTERM', stderr: '' },
+  ]
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-classification/ssh-control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+    commandTimeoutMs: 1_000,
+    terminationGraceMs: 10,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      if (spawnCount === 1) return master
+      const child = fakeChild(4300 + spawnCount)
+      const outcome = outcomes[spawnCount - 2]
+      setImmediate(() => {
+        child.stderr.end(outcome.stderr)
+        child.emit('close', outcome.exitCode, outcome.signal)
+      })
+      return child
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    removeControlSocket: () => {},
+  })
+
+  const codes = []
+  for (const index of outcomes.keys()) {
+    codes.push((await channel.run(`/usr/bin/command-${index}`)).error.code)
+  }
+  assert.deepEqual(codes, [
+    'SSH_AUTH_FAILED',
+    'SSH_HOST_KEY_MISMATCH',
+    'SSH_HOST_KEY_MISMATCH',
+    'SSH_CHANNEL_LOST',
+    'REMOTE_EXIT',
+    'REMOTE_STDERR',
+    'SSH_SIGNAL',
+  ])
+  await channel.close()
+})
+
+test('caller cancellation terminates the command process group and clears the KILL grace', async () => {
+  const master = fakeChild(4401)
+  const remote = fakeChild(4402)
+  const signals = []
+  let remoteAlive = true
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-cancel/ssh-control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+    commandTimeoutMs: 100,
+    terminationGraceMs: 20,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      return spawnCount === 1 ? master : remote
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    killProcessGroup(pid, signal) {
+      signals.push({ pid, signal })
+      if (signal === 'SIGTERM') {
+        remoteAlive = false
+        setImmediate(() => remote.emit('close', null, 'SIGTERM'))
+      }
+    },
+    probeProcessGroup: (pid) => pid === remote.pid && remoteAlive,
+    removeControlSocket: () => {},
+  })
+  const controller = new AbortController()
+  const running = channel.run('/usr/bin/wait', { signal: controller.signal })
+  controller.abort(new Error('caller stopped transaction'))
+
+  const result = await running
+
+  assert.equal(result.status, 'failed')
+  assert.equal(result.error.code, 'SSH_COMMAND_CANCELLED')
+  assert.equal(result.cancelled, true)
+  assert.deepEqual(signals, [{ pid: 4402, signal: 'SIGTERM' }])
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  assert.deepEqual(signals, [{ pid: 4402, signal: 'SIGTERM' }])
+  await channel.close()
+})
+
+test('close terminates and awaits every active command descendant before closing the master', async () => {
+  const master = fakeChild(4501)
+  const remote = fakeChild(4502)
+  const events = []
+  let remoteAlive = true
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-close/ssh-control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+    commandTimeoutMs: 500,
+    terminationGraceMs: 20,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      return spawnCount === 1 ? master : remote
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      events.push('master-exit')
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    killProcessGroup(pid, signal) {
+      events.push(`${signal}:${pid}`)
+      if (signal === 'SIGTERM') setImmediate(() => {
+        remoteAlive = false
+        events.push('remote-close')
+        remote.emit('close', null, 'SIGTERM')
+      })
+    },
+    probeProcessGroup: (pid) => pid === remote.pid && remoteAlive,
+    removeControlSocket: () => events.push('socket-remove'),
+  })
+
+  const running = channel.run('/usr/bin/wait')
+  const closed = await channel.close()
+  const result = await running
+
+  assert.equal(result.error.code, 'SSH_CHANNEL_CLOSED')
+  assert.deepEqual(closed, { status: 'passed', failures: [] })
+  assert.deepEqual(events, [
+    'SIGTERM:4502',
+    'remote-close',
+    'master-exit',
+  ])
+})
+
+test('post-KILL cleanup is bounded even when the child never emits close', async () => {
+  const master = fakeChild(4601)
+  const remote = fakeChild(4602)
+  let alive = true
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-no-close/ssh-control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+    commandTimeoutMs: 10,
+    terminationGraceMs: 5,
+    killReapTimeoutMs: 5,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      return spawnCount === 1 ? master : remote
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    killProcessGroup(_pid, signal) {
+      if (signal === 'SIGKILL') alive = false
+    },
+    probeProcessGroup: () => alive,
+    removeControlSocket: () => {},
+  })
+
+  const result = await channel.run('/usr/bin/no-close')
+
+  assert.equal(result.error.code, 'SSH_COMMAND_TIMEOUT')
+  assert.equal(result.signal, 'SIGKILL')
+  assert.equal(result.termination.status, 'passed')
+  assert.deepEqual(result.termination.failures, [])
+  await channel.close()
+})
+
+test('kill and probe failures are contained as bounded cleanup evidence', async () => {
+  const master = fakeChild(4701)
+  const remote = fakeChild(4702)
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-kill-failure/ssh-control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+    commandTimeoutMs: 10,
+    terminationGraceMs: 5,
+    killReapTimeoutMs: 5,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      return spawnCount === 1 ? master : remote
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    killProcessGroup() {
+      throw Object.assign(new Error('not permitted'), { code: 'EPERM' })
+    },
+    probeProcessGroup: (pid) => pid === remote.pid,
+    removeControlSocket: () => {},
+  })
+
+  const result = await channel.run('/usr/bin/unkillable-fake')
+
+  assert.equal(result.error.code, 'SSH_COMMAND_TIMEOUT')
+  assert.equal(result.termination.status, 'failed')
+  assert.deepEqual(
+    result.termination.failures.map(({ code, systemCode }) => ({ code, systemCode })),
+    [
+      { code: 'SSH_PROCESS_SIGNAL_FAILED', systemCode: 'EPERM' },
+      { code: 'SSH_PROCESS_SIGNAL_FAILED', systemCode: 'EPERM' },
+      { code: 'SSH_PROCESS_GROUP_SURVIVED', systemCode: null },
+    ],
+  )
+  await channel.close()
+})
+
+test('close records a fulfilled active termination failure before master cleanup', async () => {
+  const master = fakeChild(4751)
+  const remote = fakeChild(4752)
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-close-active-failure/control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'control.sock'], env: {} },
+    commandTimeoutMs: 500,
+    terminationGraceMs: 5,
+    killReapTimeoutMs: 5,
+    closeTimeoutMs: 20,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      return spawnCount === 1 ? master : remote
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    killProcessGroup() {
+      throw Object.assign(new Error('not permitted'), { code: 'EPERM' })
+    },
+    probeProcessGroup: (pid) => pid === remote.pid,
+  })
+
+  const running = channel.run('/usr/bin/unkillable')
+  const close = await channel.close()
+  await running
+
+  assert.equal(close.status, 'failed')
+  assert.deepEqual(
+    close.failures.map(({ code }) => code),
+    ['SSH_PROCESS_SIGNAL_FAILED', 'SSH_PROCESS_SIGNAL_FAILED', 'SSH_PROCESS_GROUP_SURVIVED'],
+  )
+})
+
+test('owns stdin EPIPE before the first archive byte and cleans the command group', async () => {
+  const master = fakeChild(4801)
+  const remote = fakeChild(4802)
+  let listenersAtFirstWrite
+  remote.stdin = new Writable({
+    write(_chunk, _encoding, callback) {
+      listenersAtFirstWrite = remote.stdin.listenerCount('error')
+      callback(Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }))
+    },
+  })
+  let spawnCount = 0
+  let remoteAlive = true
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-epipe/ssh-control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+    commandTimeoutMs: 100,
+    terminationGraceMs: 10,
+    killReapTimeoutMs: 10,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      return spawnCount === 1 ? master : remote
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    killProcessGroup(_pid, signal) {
+      if (signal === 'SIGTERM') {
+        remoteAlive = false
+        setImmediate(() => remote.emit('close', 255, null))
+      }
+    },
+    probeProcessGroup: (pid) => pid === remote.pid && remoteAlive,
+    removeControlSocket: () => {},
+  })
+
+  const result = await channel.run('/bin/cat', {
+    input: Readable.from(Buffer.from('gzip-bytes')),
+  })
+
+  assert.ok(listenersAtFirstWrite >= 1)
+  assert.equal(result.error.code, 'EPIPE')
+  assert.equal(result.termination.status, 'passed')
+  await channel.close()
+})
+
+test('never-settling input pipe is aborted within a bound and returned as lifecycle failure', async () => {
+  const master = fakeChild(4821)
+  const remote = fakeChild(4822)
+  class StubbornReadable extends Readable {
+    _read() {}
+    _destroy(_error, _callback) {}
+  }
+  const input = new StubbornReadable()
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: `/private/tmp/icon-edge-upload-pipe-timeout-${process.pid}/control.sock`,
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'control.sock'], env: {} },
+    commandTimeoutMs: 100,
+    terminationGraceMs: 5,
+    killReapTimeoutMs: 5,
+    closeTimeoutMs: 20,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      if (spawnCount === 1) return master
+      setImmediate(() => remote.emit('close', 0, null))
+      return remote
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    probeProcessGroup: () => false,
+  })
+
+  const result = await channel.run('/bin/cat', { input })
+
+  assert.equal(result.status, 'failed')
+  assert.equal(result.error.code, 'SSH_PIPE_CLEANUP_TIMEOUT')
+  assert.equal(result.lifecycleCleanup.failures[0].code, 'SSH_PIPE_CLEANUP_TIMEOUT')
+  assert.equal(result.lifecycleCleanup.failures[1].code, 'SSH_PIPE_ABORT_REAP_TIMEOUT')
+  assert.equal(input.destroyed, true)
+  for (const eventName of ['close', 'error', 'end', 'finish']) {
+    assert.equal(input.listenerCount(eventName), 0, `input retained ${eventName} listeners`)
+    assert.equal(remote.stdin.listenerCount(eventName), 0, `stdin retained ${eventName} listeners`)
+  }
+  assert.equal(remote.stdin.destroyed, true)
+  assert.deepEqual(await channel.close(), { status: 'passed', failures: [] })
+})
+
+test('contains a synchronous remote spawn failure and still closes the channel', async () => {
+  const master = fakeChild(4851)
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-spawn-failure/ssh-control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+    commandTimeoutMs: 100,
+    terminationGraceMs: 10,
+    killReapTimeoutMs: 10,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      if (spawnCount === 1) return master
+      throw Object.assign(new Error('spawn failed'), { code: 'ENOENT' })
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    removeControlSocket: () => {},
+  })
+
+  const running = channel.run('/usr/bin/true')
+  const closing = channel.close()
+
+  assert.equal((await running).error.code, 'ENOENT')
+  assert.deepEqual(await closing, { status: 'passed', failures: [] })
+})
+
+test('contains a synchronous post-spawn setup failure and still cleans child, master, and root', async () => {
+  const master = fakeChild(4871)
+  const remote = fakeChild(4872)
+  const signals = []
+  let spawnCount = 0
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-setup-failure/control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'control.sock'], env: {} },
+    commandTimeoutMs: 100,
+    terminationGraceMs: 10,
+    killReapTimeoutMs: 10,
+  }, {
+    spawnProcess: () => {
+      spawnCount += 1
+      return spawnCount === 1 ? master : remote
+    },
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => master.emit('close', 0, null))
+      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+    },
+    killProcessGroup(pid, signal) {
+      signals.push({ pid, signal })
+      if (pid === remote.pid && signal === 'SIGTERM') setImmediate(() => remote.emit('close', null, 'SIGTERM'))
+    },
+    probeProcessGroup: () => false,
+  })
+  const options = {}
+  Object.defineProperty(options, 'input', {
+    get() { throw Object.assign(new Error('pipeline setup failed'), { code: 'PIPE_SETUP_FAILED' }) },
+  })
+
+  const running = channel.run('/bin/cat', options)
+  const closing = channel.close()
+  const result = await running
+
+  assert.equal(result.error.code, 'PIPE_SETUP_FAILED')
+  assert.equal(result.lifecycleCleanup.termination.status, 'passed')
+  assert.deepEqual(await closing, { status: 'passed', failures: [] })
+  assert.deepEqual(signals, [{ pid: 4872, signal: 'SIGTERM' }])
+})
+
+test('does not delete an unproven same-uid socket after control-check stderr', async () => {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'icon-issue45-unproven-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const master = fakeChild(4881)
+  const unrelated = net.createServer()
+  let listening
+  try {
+    await assert.rejects(
+      createTartSshControlChannel({
+        controlRoot,
+        controlPath,
+        master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+        session: { executable: 'ssh', args: ['-S', controlPath], env: {} },
+        connectReadyTimeoutMs: 200,
+        commandTimeoutMs: 100,
+        terminationGraceMs: 5,
+        killReapTimeoutMs: 5,
+        closeTimeoutMs: 5,
+        pollIntervalMs: 1,
+      }, {
+        spawnProcess: () => {
+          listening ??= listen(unrelated, controlPath)
+          return master
+        },
+        runControlOperation: async () => {
+          await listening
+          return { exitCode: 0, signal: null, stdout: '', stderr: 'unexpected check diagnostic\n' }
+        },
+        probeProcessGroup: () => false,
+      }),
+      (error) => {
+        assert.equal(error.name, 'AggregateError')
+        assert.equal(error.errors[0].code, 'REMOTE_STDERR')
+        assert.equal(error.errors[1].code, 'SSH_CONTROL_SOCKET_UNPROVEN')
+        return true
+      },
+    )
+    await listening
+    assert.equal(lstatSync(controlPath).isSocket(), true)
+  } finally {
+    await closeServer(unrelated)
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('revalidates the frozen socket before run and never moves or deletes a replacement', async () => {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'icon-issue45-replacement-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const master = fakeChild(4891)
+  const original = net.createServer()
+  const replacement = net.createServer()
+  let originalReady
+  let spawnCount = 0
+  try {
+    const channel = await createTartSshControlChannel({
+      controlRoot,
+      controlPath,
+      master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+      session: { executable: 'ssh', args: ['-S', controlPath], env: {} },
+      commandTimeoutMs: 100,
+      terminationGraceMs: 5,
+      killReapTimeoutMs: 5,
+      closeTimeoutMs: 5,
+    }, {
+      spawnProcess: () => {
+        spawnCount += 1
+        if (spawnCount === 1) {
+          originalReady = listen(original, controlPath)
+          return master
+        }
+        return fakeChild(4891 + spawnCount)
+      },
+      waitForControlReady: async () => {
+        await originalReady
+        const metadata = lstatSync(controlPath)
+        return { dev: metadata.dev, ino: metadata.ino }
+      },
+      probeProcessGroup: () => false,
+    })
+    await closeServer(original)
+    await listen(replacement, controlPath)
+    const replacementIdentity = lstatSync(controlPath)
+
+    const result = await channel.run('/usr/bin/true')
+    const close = await channel.close()
+
+    assert.equal(result.error.code, 'SSH_CONTROL_SOCKET_CHANGED')
+    assert.equal(spawnCount, 1)
+    assert.equal(close.status, 'failed')
+    assert.ok(close.failures.some(({ code }) => code === 'SSH_CONTROL_SOCKET_CHANGED'))
+    const after = lstatSync(controlPath)
+    assert.deepEqual(
+      { dev: after.dev, ino: after.ino },
+      { dev: replacementIdentity.dev, ino: replacementIdentity.ino },
+    )
+  } finally {
+    await closeServer(replacement)
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('records control-exit stderr and graceful master terminal failure before cleanup', async () => {
+  const master = fakeChild(4899)
+  const channel = await createTartSshControlChannel({
+    controlPath: '/private/tmp/icon-edge-upload-close-diagnostics/control.sock',
+    master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+    session: { executable: 'ssh', args: ['-S', 'control.sock'], env: {} },
+    commandTimeoutMs: 100,
+    terminationGraceMs: 5,
+    killReapTimeoutMs: 5,
+    closeTimeoutMs: 20,
+  }, {
+    spawnProcess: () => master,
+    waitForControlReady: async () => {},
+    runControlOperation: async () => {
+      setImmediate(() => {
+        master.stderr.end('master close diagnostic\n')
+        master.emit('close', 23, null)
+      })
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'control exit diagnostic\n' }
+    },
+    probeProcessGroup: () => false,
+  })
+
+  const close = await channel.close()
+
+  assert.equal(close.status, 'failed')
+  assert.deepEqual(close.failures.map(({ code }) => code), ['REMOTE_STDERR', 'REMOTE_EXIT'])
+})
+
+test('classifies control-master authentication and host-key failures before channel readiness', async () => {
+  let failureIndex = 0
+  const createFailure = async ({ exitCode, stderr }) => {
+    const master = fakeChild(4900 + exitCode)
+    setImmediate(() => {
+      master.stderr.end(stderr)
+      master.emit('close', exitCode, null)
+    })
+    return createTartSshControlChannel({
+      controlPath: `/private/tmp/icon-edge-upload-create-${process.pid}-${exitCode}-${failureIndex += 1}/control.sock`,
+      master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+      session: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+      control: { executable: 'ssh', args: ['-S', 'ssh-control.sock'], env: {} },
+      connectReadyTimeoutMs: 50,
+      commandTimeoutMs: 100,
+      terminationGraceMs: 5,
+      killReapTimeoutMs: 5,
+      closeTimeoutMs: 5,
+      pollIntervalMs: 1,
+    }, {
+      spawnProcess: () => master,
+      removeControlSocket: () => {},
+    })
+  }
+
+  await assert.rejects(
+    createFailure({ exitCode: 5, stderr: 'Permission denied, please try again.\n' }),
+    (error) => error.code === 'SSH_AUTH_FAILED',
+  )
+  await assert.rejects(
+    createFailure({ exitCode: 255, stderr: 'Host key verification failed.\n' }),
+    (error) => error.code === 'SSH_HOST_KEY_MISMATCH',
+  )
+})
