@@ -741,6 +741,54 @@ test('production CLI preserves only the bounded post-host-key method-attempt bou
   }
 })
 
+test('production CLI preserves only the exact bounded first unsupported-line fingerprint', async () => {
+  const prefix = [
+    'debug1: Connection established.\r\n',
+    "debug1: Host '192.0.2.10' is known and matches the ED25519 host key.\r\n",
+  ].join('')
+  const unsupportedLine = Buffer.from('debug2: private-live-diagnostic-token\r\n', 'ascii')
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe('actual-ssh-child-observed')
+  parser.write(prefix)
+  parser.write(unsupportedLine.subarray(0, 13))
+  parser.write(unsupportedLine.subarray(13))
+  const failure = createSshPhaseError('control-master', {
+    status: 'failed',
+    exitCode: 255,
+    signal: null,
+    stdout: '',
+    stderr: '',
+    diagnostic: parser.finish(),
+    error: {
+      code: 'SSH_CHANNEL_LOST',
+      message: 'SSH control channel was lost.',
+    },
+  }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
+  let stdout = ''
+  let stderr = ''
+  const exit = await executeEdgeLaunchServicesDiagnosticCli(plan(), {
+    async prepareHost() {},
+    async openChannel() { throw failure },
+    async cleanupHost() {},
+  }, {
+    stdout: { write(value) { stdout += value } },
+    stderr: { write(value) { stderr += value } },
+  })
+
+  assert.equal(exit, 1)
+  assert.equal(stdout, '')
+  const diagnostic = JSON.parse(stderr).error.errors[0].cause.sshPhase.result.diagnostic
+  assert.equal(diagnostic.invalidationReason, 'unsupported-diagnostic')
+  assert.deepEqual(diagnostic.unsupportedDiagnosticFingerprint, {
+    schemaVersion: 1,
+    parserStage: 'post-host-key',
+    lineClass: 'debug2',
+    byteCount: unsupportedLine.length,
+    sha256: `sha256-${createHash('sha256').update(unsupportedLine).digest('hex')}`,
+  })
+  assert.doesNotMatch(stderr, /private-live-diagnostic-token|debug2:|192\.0\.2\.10/)
+})
+
 test('production CLI redacts diagnostic control-exit output into one bounded opaque summary', async () => {
   const stdoutSecret = 'credential=exit-secret\n'
   const stderrSecret = 'Warning: /Users/admin/.ssh/private-control\n'

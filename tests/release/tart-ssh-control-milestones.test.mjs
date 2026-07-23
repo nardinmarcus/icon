@@ -22,7 +22,11 @@ const TCP = 'tcp-connected'
 const HOST_KEY = 'host-key-verified'
 const AUTHENTICATED = 'authenticated'
 const SOCKET = 'control-socket-observed'
-const { OPENSSH_CONTROL_INVALIDATION_REASONS } = openSshDiagnosticApi
+const {
+  OPENSSH_CONTROL_INVALIDATION_REASONS,
+  OPENSSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASSES,
+  OPENSSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGES,
+} = openSshDiagnosticApi
 
 const diagnosticLines = Object.freeze({
   tcp: 'debug1: Connection established.\r\n',
@@ -86,11 +90,33 @@ test('exports one frozen closed invalidation-reason vocabulary', () => {
   assert.ok(Object.isFrozen(OPENSSH_CONTROL_INVALIDATION_REASONS))
 })
 
+test('exports closed unsupported-diagnostic parser-stage and line-class vocabularies', () => {
+  assert.deepEqual(OPENSSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGES, [
+    'pre-child',
+    'post-child',
+    'post-tcp',
+    'post-host-key',
+    'authentication-method',
+    'authenticated',
+  ])
+  assert.deepEqual(OPENSSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASSES, [
+    'debug1',
+    'debug2',
+    'debug3',
+    'banner',
+    'other',
+  ])
+  assert.ok(Object.isFrozen(OPENSSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGES))
+  assert.ok(Object.isFrozen(OPENSSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASSES))
+})
+
 test('exposes no provenance minting capability and rejects adversarial identities', () => {
   assert.deepEqual(Object.keys(openSshDiagnosticApi).sort(), [
     'OPENSSH_AUTHENTICATION_BOUNDARIES',
     'OPENSSH_CONTROL_INVALIDATION_REASONS',
     'OPENSSH_CONTROL_MILESTONES',
+    'OPENSSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASSES',
+    'OPENSSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGES',
     'createOpenSshControlMilestoneParser',
     'isParserProducedSshControlDiagnostic',
   ])
@@ -122,6 +148,106 @@ test('exposes no provenance minting capability and rejects adversarial identitie
   const produced = parser.finish()
   assert.equal(openSshDiagnosticApi.isParserProducedSshControlDiagnostic(produced), true)
   assert.equal(openSshDiagnosticApi.isParserProducedSshControlDiagnostic({ ...produced }), false)
+})
+
+test('fingerprints the exact first unsupported raw line with original LF or CRLF termination', () => {
+  for (const terminator of ['\n', '\r\n']) {
+    const rawLine = Buffer.from(`debug2: private-dynamic-token${terminator}`, 'ascii')
+    const parser = createOpenSshControlMilestoneParser()
+    parser.observe(CHILD)
+    parser.write(rawLine.subarray(0, 9))
+    parser.write(rawLine.subarray(9))
+    const summary = parser.finish()
+
+    assert.equal(summary.invalidationReason, 'unsupported-diagnostic')
+    assert.deepEqual(summary.unsupportedDiagnosticFingerprint, {
+      schemaVersion: 1,
+      parserStage: 'post-child',
+      lineClass: 'debug2',
+      byteCount: rawLine.length,
+      sha256: sha256(rawLine),
+    })
+    assert.ok(Object.isFrozen(summary.unsupportedDiagnosticFingerprint))
+    assert.deepEqual(Object.keys(summary.unsupportedDiagnosticFingerprint).sort(), [
+      'byteCount', 'lineClass', 'parserStage', 'schemaVersion', 'sha256',
+    ])
+    assert.doesNotMatch(JSON.stringify(summary), /private-dynamic-token|debug2:/)
+  }
+})
+
+test('derives unsupported parser stage only from state proven before the invalid line', () => {
+  const cases = [
+    ['pre-child', () => {}],
+    ['post-child', (parser) => parser.observe(CHILD)],
+    ['post-tcp', (parser) => { parser.observe(CHILD); parser.write(diagnosticLines.tcp) }],
+    ['post-host-key', (parser) => {
+      parser.observe(CHILD)
+      parser.write(`${diagnosticLines.tcp}${diagnosticLines.hostKey}`)
+    }],
+    ['authentication-method', (parser) => {
+      parser.observe(CHILD)
+      parser.write(`${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.methods}`)
+    }],
+    ['authenticated', (parser) => {
+      parser.observe(CHILD)
+      parser.write(`${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`)
+    }],
+  ]
+  const producedStages = []
+  for (const [stage, arrange] of cases) {
+    const parser = createOpenSshControlMilestoneParser()
+    arrange(parser)
+    parser.write('debug3: unsupported-stage-secret\n')
+    const produced = parser.finish().unsupportedDiagnosticFingerprint.parserStage
+    assert.equal(produced, stage, stage)
+    producedStages.push(produced)
+  }
+  assert.deepEqual(producedStages, OPENSSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGES)
+})
+
+test('classifies only unambiguous case-sensitive ASCII prefixes and never reflects them', () => {
+  const cases = [
+    ['debug1', 'debug1: first-secret\n'],
+    ['debug2', 'debug2: second-secret\n'],
+    ['debug3', 'debug3: third-secret\n'],
+    ['banner', 'SSH-2.0-private-banner\n'],
+    ['other', 'Debug1: unknown-case-secret\n'],
+    ['other', 'debug1: debug2: mixed-prefix-secret\n'],
+    ['other', 'debug1: [debug2: bracket-mixed-secret]\n'],
+    ['other', 'debug1: x(debug2: paren-mixed-secret)\n'],
+    ['other', 'debug1: xdebug1: repeated-same-secret\n'],
+    ['other', 'debug1: xdebug3: repeated-different-secret\n'],
+    ['other', 'debug1: xWarning:concatenated-warning-secret\n'],
+    ['other', 'debug1: [Warning:bracket-warning-secret]\n'],
+    ['other', 'debug1: xWarning:first-warningWarning:second-warning-secret\n'],
+    ['other', 'SSH-2.0-product [debug1: banner-mixed-secret]\n'],
+    ['other', 'SSH-2.0-product [Warning:banner-warning-secret]\n'],
+    ['other', 'SSH-2.0-productSSH-2.0-repeated-banner-secret\n'],
+    ['other', 'plain other secret\n'],
+  ]
+  const producedClasses = []
+  for (const [lineClass, raw] of cases) {
+    const summary = parse({ chunks: [raw], observed: [CHILD] })
+    assert.equal(summary.invalidationReason, 'unsupported-diagnostic', raw)
+    assert.equal(summary.unsupportedDiagnosticFingerprint.lineClass, lineClass, raw)
+    assert.equal(summary.unsupportedDiagnosticFingerprint.byteCount, Buffer.byteLength(raw), raw)
+    assert.equal(summary.unsupportedDiagnosticFingerprint.sha256, sha256(Buffer.from(raw, 'ascii')), raw)
+    producedClasses.push(summary.unsupportedDiagnosticFingerprint.lineClass)
+    assert.doesNotMatch(JSON.stringify(summary), /secret|debug[123]:|SSH-2\.0|Debug1:/)
+  }
+  assert.deepEqual(
+    [...new Set(producedClasses)],
+    OPENSSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASSES,
+  )
+
+  for (const raw of [
+    Buffer.from([0xff, 0x0a]),
+    Buffer.from('debug1: control\u0001secret\n', 'utf8'),
+  ]) {
+    const summary = parse({ chunks: [raw], observed: [CHILD] })
+    assert.equal(summary.invalidationReason, 'diagnostic-stream-invalid')
+    assert.equal(Object.hasOwn(summary, 'unsupportedDiagnosticFingerprint'), false)
+  }
 })
 
 test('assigns one closed first-invalidating reason for every parser and lifecycle boundary', () => {
@@ -196,8 +322,49 @@ test('keeps the first invalidating boundary while later bytes update only the bo
 
   assert.equal(first.invalidationReason, 'unsupported-diagnostic')
   assert.equal(final.invalidationReason, 'unsupported-diagnostic')
+  assert.deepEqual(final.unsupportedDiagnosticFingerprint, first.unsupportedDiagnosticFingerprint)
   assert.ok(final.byteCount > first.byteCount)
   assert.notEqual(final.sha256, first.sha256)
+})
+
+test('serializer requires one exact trusted fingerprint only for unsupported-diagnostic', () => {
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  parser.write('debug1: unsupported-private-line\r\n')
+  const diagnostic = parser.finish()
+  const serializeDiagnostic = (value) => {
+    const error = createSshPhaseError('control-master', {
+      status: 'failed', exitCode: 255, signal: null, stdout: '', stderr: '', diagnostic: value,
+      error: { code: 'SSH_CHANNEL_LOST', message: 'SSH control channel was lost.' },
+    }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
+    return serializeCliError(error).cause.sshPhase.result.diagnostic
+  }
+
+  assert.deepEqual(
+    serializeDiagnostic(diagnostic)?.unsupportedDiagnosticFingerprint,
+    diagnostic.unsupportedDiagnosticFingerprint,
+  )
+  assert.equal(serializeDiagnostic({ ...diagnostic }), undefined)
+  assert.equal(serializeDiagnostic(new Proxy(diagnostic, {})), undefined)
+  assert.equal(serializeDiagnostic({
+    ...diagnostic,
+    unsupportedDiagnosticFingerprint: {
+      ...diagnostic.unsupportedDiagnosticFingerprint,
+      sha256: sha256(Buffer.from('forged')),
+    },
+  }), undefined)
+
+  const validParser = createOpenSshControlMilestoneParser()
+  validParser.observe(CHILD)
+  validParser.write(diagnosticLines.tcp)
+  const valid = validParser.finish()
+  assert.equal(serializeDiagnostic({
+    ...valid,
+    unsupportedDiagnosticFingerprint: diagnostic.unsupportedDiagnosticFingerprint,
+  }), undefined)
+  assert.throws(() => {
+    diagnostic.unsupportedDiagnosticFingerprint.lineClass = 'other'
+  }, TypeError)
 })
 
 test('classifies a chunk-split multibyte line as a stream failure with exact private byte proof', () => {
@@ -535,9 +702,13 @@ test('fails closed on overflow, unknown output, warning-mixed output, duplicates
   for (const scenario of cases) {
     const summary = parse(scenario)
     assert.equal(summary.classification, 'unknown', scenario.name)
-    assert.deepEqual(Object.keys(summary).sort(), [
+    const expectedKeys = [
       'authenticationBoundary', 'byteCount', 'classification', 'invalidationReason', 'milestones', 'schemaVersion', 'sha256',
-    ])
+      ...(summary.invalidationReason === 'unsupported-diagnostic'
+        ? ['unsupportedDiagnosticFingerprint']
+        : []),
+    ].sort()
+    assert.deepEqual(Object.keys(summary).sort(), expectedKeys)
     const serialized = JSON.stringify(summary)
     assert.equal(serialized.includes('/Users/admin'), false, scenario.name)
     assert.equal(serialized.includes('unreviewed'), false, scenario.name)

@@ -29,6 +29,23 @@ export const OPENSSH_CONTROL_INVALIDATION_REASONS = Object.freeze([
   'incomplete-terminal-envelope',
 ])
 
+export const OPENSSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGES = Object.freeze([
+  'pre-child',
+  'post-child',
+  'post-tcp',
+  'post-host-key',
+  'authentication-method',
+  'authenticated',
+])
+
+export const OPENSSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASSES = Object.freeze([
+  'debug1',
+  'debug2',
+  'debug3',
+  'banner',
+  'other',
+])
+
 const OPENSSH_NEUTRAL_DIAGNOSTICS = Object.freeze([
   /^debug1: OpenSSH_[A-Za-z0-9._-]+, (?:LibreSSL|OpenSSL) [A-Za-z0-9._-]+$/,
   /^debug1: Reading configuration data \S+$/,
@@ -84,6 +101,7 @@ function freezeMilestoneSummary(
   milestones,
   byteCount,
   sha256,
+  unsupportedDiagnosticFingerprint = null,
 ) {
   const summary = Object.freeze({
     schemaVersion: 1,
@@ -93,6 +111,9 @@ function freezeMilestoneSummary(
     milestones: Object.freeze([...milestones]),
     byteCount,
     sha256,
+    ...(unsupportedDiagnosticFingerprint === null
+      ? {}
+      : { unsupportedDiagnosticFingerprint }),
   })
   parserProducedDiagnostics.add(summary)
   return summary
@@ -121,10 +142,48 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
   let attemptedMethod = null
   let methodsAdvertised = false
   let summary = null
+  let unsupportedDiagnosticFingerprint = null
 
-  const invalidate = (reason) => {
+  const invalidate = (reason, fingerprint = null) => {
     invalid = true
-    if (invalidationReason === null) invalidationReason = reason
+    if (invalidationReason === null) {
+      invalidationReason = reason
+      if (reason === 'unsupported-diagnostic') {
+        unsupportedDiagnosticFingerprint = fingerprint
+      }
+    }
+  }
+
+  const parserStage = () => {
+    if (!childObserved) return 'pre-child'
+    if (authenticationState === 'authenticated') return 'authenticated'
+    if (methodsAdvertised || authenticationState !== 'unproven') return 'authentication-method'
+    if (diagnosticMilestones.at(-1) === 'host-key-verified') return 'post-host-key'
+    if (diagnosticMilestones.at(-1) === 'tcp-connected') return 'post-tcp'
+    return 'post-child'
+  }
+
+  const unsupportedLineClass = (lineBytes) => {
+    const line = lineBytes.toString('ascii')
+    const recognizedPrefixCount = line.match(/debug[123]: |Warning:|SSH-2\.0-/g)?.length ?? 0
+    const debug = line.match(/^(debug[123]): ([\x20-\x7e]+)$/)
+    if (debug && recognizedPrefixCount === 1) return debug[1]
+    if (
+      /^SSH-2\.0-[A-Za-z0-9._+-]+(?: [\x20-\x7e]+)?$/.test(line)
+      && recognizedPrefixCount === 1
+    ) return 'banner'
+    return 'other'
+  }
+
+  const fingerprintUnsupportedLine = (rawLine, lineBytes) => {
+    const terminatedRawLine = Buffer.concat([rawLine, Buffer.from([0x0a])])
+    return Object.freeze({
+      schemaVersion: 1,
+      parserStage: parserStage(),
+      lineClass: unsupportedLineClass(lineBytes),
+      byteCount: terminatedRawLine.length,
+      sha256: `sha256-${createHash('sha256').update(terminatedRawLine).digest('hex')}`,
+    })
   }
 
   const recordDiagnostic = (milestone) => {
@@ -222,7 +281,14 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
       return
     }
     if (OPENSSH_NEUTRAL_DIAGNOSTICS.some((pattern) => pattern.test(line))) return
-    invalidate(/^Warning:/.test(line) ? 'warning-mixed-output' : 'unsupported-diagnostic')
+    if (/^Warning:/.test(line)) {
+      invalidate('warning-mixed-output')
+      return
+    }
+    invalidate(
+      'unsupported-diagnostic',
+      fingerprintUnsupportedLine(rawLine, lineBytes),
+    )
   }
 
   const collectBoundedBytes = (value) => {
@@ -320,6 +386,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
       milestones,
       byteCount,
       `sha256-${hash.copy().digest('hex')}`,
+      unsupportedDiagnosticFingerprint,
     )
     pending = Buffer.alloc(0)
     return summary
@@ -338,6 +405,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
         milestones,
         summary.byteCount,
         summary.sha256,
+        unsupportedDiagnosticFingerprint,
       )
     }
     return finish()

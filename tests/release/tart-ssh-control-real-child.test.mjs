@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -232,6 +233,131 @@ test('real sshpass child classifies only a terminally incomplete ordered authent
     'host-key-verified',
   ])
   for (const forbidden of ['Permission denied', 'password', 'fixture', '192.0.2.53', 'debug1']) {
+    assert.equal(result.raw.includes(forbidden), false, forbidden)
+  }
+})
+
+test('real sshpass child preserves the first unsupported-line fingerprint without raw content', () => {
+  const result = runHarness('sshpass-diagnostic-unsupported-exit-255')
+  assert.equal(result.envelope.error.name, 'SSH_CHANNEL_LOST')
+  const phase = result.envelope.error.cause.sshPhase
+  assert.equal(phase.id, 'control-master')
+  assert.equal(phase.result.exitCode, 255)
+  assert.equal(phase.result.diagnostic.invalidationReason, 'unsupported-diagnostic')
+  const rawLine = Buffer.from('debug2: private-real-child-diagnostic\r\n', 'ascii')
+  assert.deepEqual(phase.result.diagnostic.unsupportedDiagnosticFingerprint, {
+    schemaVersion: 1,
+    parserStage: 'post-host-key',
+    lineClass: 'debug2',
+    byteCount: rawLine.length,
+    sha256: `sha256-${createHash('sha256').update(rawLine).digest('hex')}`,
+  })
+  for (const forbidden of ['private-real-child-diagnostic', 'debug2:', '192.0.2.53']) {
+    assert.equal(result.raw.includes(forbidden), false, forbidden)
+  }
+})
+
+test('unsupported fixture absorbs both owned-group TERM deliveries, emits once, then reaps on KILL', async () => {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i57-double-term-'))
+  const socketPath = path.join(parent, 'control.sock')
+  const pidFile = path.join(parent, 'pids')
+  const terminationAckFile = path.join(parent, 'termination-acks')
+  const terminationReadyFile = path.join(parent, 'termination-ready')
+  const child = spawn(process.execPath, [
+    childFixture,
+    'master-diagnostic-unsupported-kill',
+    socketPath,
+    pidFile,
+    terminationAckFile,
+    terminationReadyFile,
+  ], {
+    cwd: repositoryRoot,
+    detached: true,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
+  let stderr = ''
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', (chunk) => { stderr += chunk })
+  try {
+    assert.equal(await waitFor(() => {
+      try {
+        return existsSync(pidFile)
+          && readFileSync(terminationReadyFile, 'utf8') === 'ready\n'
+          && stderr.includes('debug2: private-first-unsupported\r\n')
+      } catch {
+        return false
+      }
+    }, 1_000), true)
+    process.kill(child.pid, 'SIGTERM')
+    assert.equal(await waitFor(() => {
+      try {
+        return readFileSync(terminationAckFile, 'utf8') === '1\n'
+          && stderr.includes('Warning: private-later-cleanup\r\n')
+      } catch {
+        return false
+      }
+    }, 1_000), true)
+    process.kill(child.pid, 'SIGTERM')
+    assert.equal(await waitFor(() => {
+      try {
+        return readFileSync(terminationAckFile, 'utf8') === '1\n2\n'
+      } catch {
+        return false
+      }
+    }, 1_000), true)
+    assert.equal(processExists(child.pid), true)
+    process.kill(child.pid, 'SIGKILL')
+    const close = await waitForClose(child, 1_000)
+    assert.deepEqual(close, { status: null, signal: 'SIGKILL' })
+    assert.equal(processExists(child.pid), false)
+    assert.equal(
+      stderr,
+      [
+        'debug1: Connection established.\r\n',
+        "debug1: Host '192.0.2.53' is known and matches the ED25519 host key.\r\n",
+        'debug2: private-first-unsupported\r\n',
+        'Warning: private-later-cleanup\r\n',
+      ].join(''),
+    )
+  } finally {
+    if (processExists(child.pid)) process.kill(child.pid, 'SIGKILL')
+    await waitForClose(child, 250)
+    rmSync(parent, { recursive: true, force: true })
+  }
+  assert.equal(existsSync(parent), false)
+})
+
+test('real sshpass TERM/KILL refresh keeps the first unsupported fingerprint and updates stream proof', () => {
+  const result = runHarness('sshpass-diagnostic-unsupported-kill')
+  const primary = result.envelope.error.name === 'AggregateError'
+    ? result.envelope.error.errors.find((error) => error.cause?.sshPhase)
+    : result.envelope.error
+  assert.equal(primary.name, 'SSH_CONTROL_READY_TIMEOUT')
+  const phase = primary.cause.sshPhase
+  assert.equal(phase.id, 'control-readiness-check')
+  const prefix = [
+    'debug1: Connection established.\r\n',
+    "debug1: Host '192.0.2.53' is known and matches the ED25519 host key.\r\n",
+  ].join('')
+  const firstUnsupported = Buffer.from('debug2: private-first-unsupported\r\n', 'ascii')
+  const laterCleanup = Buffer.from('Warning: private-later-cleanup\r\n', 'ascii')
+  const fullStream = Buffer.concat([Buffer.from(prefix, 'ascii'), firstUnsupported, laterCleanup])
+  assert.equal(phase.result.diagnostic.invalidationReason, 'unsupported-diagnostic')
+  assert.deepEqual(phase.result.diagnostic.unsupportedDiagnosticFingerprint, {
+    schemaVersion: 1,
+    parserStage: 'post-host-key',
+    lineClass: 'debug2',
+    byteCount: firstUnsupported.length,
+    sha256: `sha256-${createHash('sha256').update(firstUnsupported).digest('hex')}`,
+  })
+  assert.equal(phase.result.diagnostic.byteCount, fullStream.length)
+  assert.equal(
+    phase.result.diagnostic.sha256,
+    `sha256-${createHash('sha256').update(fullStream).digest('hex')}`,
+  )
+  assert.equal(phase.result.termination.termSent, true)
+  assert.equal(phase.result.termination.killSent, true)
+  for (const forbidden of ['private-first-unsupported', 'private-later-cleanup', 'debug2:', 'Warning:']) {
     assert.equal(result.raw.includes(forbidden), false, forbidden)
   }
 })

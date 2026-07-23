@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { types } from 'node:util'
 import {
   OPENSSH_CONTROL_INVALIDATION_REASONS,
+  OPENSSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASSES,
+  OPENSSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGES,
   isParserProducedSshControlDiagnostic,
 } from './open-ssh-control-diagnostic.mjs'
 
@@ -42,6 +44,12 @@ const SSH_AUTHENTICATION_BOUNDARIES = new Set([
   'unknown',
 ])
 const SSH_CONTROL_INVALIDATION_REASON_SET = new Set(OPENSSH_CONTROL_INVALIDATION_REASONS)
+const SSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGE_SET = new Set(
+  OPENSSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGES,
+)
+const SSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASS_SET = new Set(
+  OPENSSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASSES,
+)
 const SSH_OPAQUE_OUTPUT_MAX_BYTES = 65_536
 
 function truncation(reason) {
@@ -145,6 +153,25 @@ function safeDataProperty(value, key) {
   }
 }
 
+function hasExactOwnDataKeys(value, expectedKeys) {
+  try {
+    if ((typeof value !== 'object' || value === null) || types.isProxy(value)) return false
+    const keys = Reflect.ownKeys(value)
+    if (keys.length !== expectedKeys.length || keys.some((key) => typeof key !== 'string')) {
+      return false
+    }
+    const actual = [...keys].sort()
+    const expected = [...expectedKeys].sort()
+    if (actual.some((key, index) => key !== expected[index])) return false
+    return keys.every((key) => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)
+      return descriptor && 'value' in descriptor && descriptor.enumerable
+    })
+  } catch {
+    return false
+  }
+}
+
 function safeString(value, key, fallback = '') {
   const property = safeDataProperty(value, key)
   return typeof property.value === 'string' ? property.value : fallback
@@ -230,8 +257,18 @@ function sanitizeSshDiagnostic(value) {
   const milestonesValue = safeDataProperty(value, 'milestones').value
   const byteCount = safeDataProperty(value, 'byteCount').value
   const sha256 = safeDataProperty(value, 'sha256').value
+  const fingerprintProperty = safeDataProperty(value, 'unsupportedDiagnosticFingerprint')
   const length = readArrayLength(milestonesValue)
   const parserProduced = isParserProducedSshControlDiagnostic(value)
+  const baseKeys = [
+    'schemaVersion',
+    'classification',
+    'authenticationBoundary',
+    'invalidationReason',
+    'milestones',
+    'byteCount',
+    'sha256',
+  ]
   if (
     schemaVersion !== 1
     || !['complete', 'partial', 'unknown'].includes(classification)
@@ -244,6 +281,12 @@ function sanitizeSshDiagnostic(value) {
     || byteCount > 65_537
     || typeof sha256 !== 'string'
     || !/^sha256-[0-9a-f]{64}$/.test(sha256)
+    || !hasExactOwnDataKeys(
+      value,
+      invalidationReason === 'unsupported-diagnostic'
+        ? [...baseKeys, 'unsupportedDiagnosticFingerprint']
+        : baseKeys,
+    )
   ) return null
   const milestones = []
   for (let index = 0; index < length.value; index += 1) {
@@ -254,6 +297,30 @@ function sanitizeSshDiagnostic(value) {
   const emptySha256 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
   const hasHostKey = milestones.includes('host-key-verified')
   const hasAuthenticated = milestones.includes('authenticated')
+  let unsupportedDiagnosticFingerprint = null
+  if (invalidationReason === 'unsupported-diagnostic') {
+    const fingerprint = fingerprintProperty.value
+    if (!hasExactOwnDataKeys(fingerprint, [
+      'schemaVersion', 'parserStage', 'lineClass', 'byteCount', 'sha256',
+    ])) return null
+    const fingerprintSchemaVersion = safeDataProperty(fingerprint, 'schemaVersion').value
+    const parserStage = safeDataProperty(fingerprint, 'parserStage').value
+    const lineClass = safeDataProperty(fingerprint, 'lineClass').value
+    const fingerprintByteCount = safeDataProperty(fingerprint, 'byteCount').value
+    const fingerprintSha256 = safeDataProperty(fingerprint, 'sha256').value
+    if (
+      fingerprintSchemaVersion !== 1
+      || !SSH_UNSUPPORTED_DIAGNOSTIC_PARSER_STAGE_SET.has(parserStage)
+      || !SSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASS_SET.has(lineClass)
+      || !Number.isSafeInteger(fingerprintByteCount)
+      || fingerprintByteCount < 2
+      || fingerprintByteCount > 4_097
+      || fingerprintByteCount > byteCount
+      || typeof fingerprintSha256 !== 'string'
+      || !/^sha256-[0-9a-f]{64}$/.test(fingerprintSha256)
+    ) return null
+    unsupportedDiagnosticFingerprint = fingerprint
+  }
   if (
     (classification === 'complete' && milestones.length !== SSH_CONTROL_MILESTONES.length)
     || (classification === 'partial' && (milestones.length === 0 || milestones.length === SSH_CONTROL_MILESTONES.length))
@@ -280,6 +347,9 @@ function sanitizeSshDiagnostic(value) {
     milestones,
     byteCount,
     sha256,
+    ...(unsupportedDiagnosticFingerprint === null
+      ? {}
+      : { unsupportedDiagnosticFingerprint }),
   }
   if (
     ['method-attempted', 'rejected-exhausted'].includes(authenticationBoundary)

@@ -87,6 +87,22 @@ const SCENARIOS = Object.freeze({
     expectedErrorCode: 'SSH_CHANNEL_LOST',
     preservePhase: 'direct',
   }),
+  'sshpass-diagnostic-unsupported-exit-255': defineScenario({
+    sshpassTopology: true,
+    masterMode: 'master-diagnostic-unsupported-exit-255',
+    diagnostics: true,
+    expectedErrorCode: 'SSH_CHANNEL_LOST',
+    preservePhase: 'direct',
+  }),
+  'sshpass-diagnostic-unsupported-kill': defineScenario({
+    sshpassTopology: true,
+    masterMode: 'master-diagnostic-unsupported-kill',
+    diagnostics: true,
+    connectReadyTimeoutMs: 80,
+    expectedErrorCode: 'SSH_CONTROL_READY_TIMEOUT',
+    expectedMessage: 'SSH control master did not become ready.',
+    preservePhase: 'graph',
+  }),
   'sshpass-diagnostic-invalid-kill': defineScenario({
     sshpassTopology: true,
     masterMode: 'master-diagnostic-invalid-kill',

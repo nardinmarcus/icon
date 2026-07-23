@@ -58,6 +58,21 @@ const MASTER_MODES = Object.freeze({
     diagnostics: authenticationExhaustionLines,
     exitAfterMs: 25,
   }),
+  'master-diagnostic-unsupported-exit-255': defineMasterMode({
+    diagnostics: Object.freeze([
+      ...tcpAndHostKeyLines,
+      'debug2: private-real-child-diagnostic\r\n',
+    ]),
+    exitAfterMs: 25,
+  }),
+  'master-diagnostic-unsupported-kill': defineMasterMode({
+    diagnostics: Object.freeze([
+      ...tcpAndHostKeyLines,
+      'debug2: private-first-unsupported\r\n',
+    ]),
+    keepAlive: true,
+    terminationDiagnostic: 'Warning: private-later-cleanup\r\n',
+  }),
   'master-diagnostic-invalid-kill': defineMasterMode({
     diagnostics: tcpAndHostKeyLines,
     keepAlive: true,
@@ -91,14 +106,22 @@ if (mode === 'launcher') {
   })
   setInterval(() => {}, 1_000)
 } else if (masterConfig) {
-  const [socketPath, pidFile] = args
-  appendFileSync(pidFile, `${process.pid}\n`)
-  if (masterConfig.diagnostics) process.stderr.write(masterConfig.diagnostics.join(''))
+  const [socketPath, pidFile, terminationAckFile, terminationReadyFile] = args
   if (masterConfig.terminationDiagnostic) {
+    let terminationDiagnosticEmitted = false
+    let terminationAckCount = 0
     process.on('SIGTERM', () => {
-      process.stderr.write(masterConfig.terminationDiagnostic)
+      terminationAckCount += 1
+      if (terminationAckFile) appendFileSync(terminationAckFile, `${terminationAckCount}\n`)
+      if (!terminationDiagnosticEmitted) {
+        terminationDiagnosticEmitted = true
+        process.stderr.write(masterConfig.terminationDiagnostic)
+      }
     })
   }
+  appendFileSync(pidFile, `${process.pid}\n`)
+  if (masterConfig.diagnostics) process.stderr.write(masterConfig.diagnostics.join(''))
+  if (terminationReadyFile) appendFileSync(terminationReadyFile, 'ready\n')
   const server = net.createServer((connection) => {
     connection.setEncoding('utf8')
     connection.once('data', (operation) => {
