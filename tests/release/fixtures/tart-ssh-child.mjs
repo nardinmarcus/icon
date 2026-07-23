@@ -22,20 +22,28 @@ if (mode === 'launcher') {
     else process.exit(exitCode ?? 75)
   })
   setInterval(() => {}, 1_000)
-} else if (mode === 'master' || mode === 'master-ignore-exit' || mode === 'master-success-descendant') {
+} else if (
+  mode === 'master'
+  || mode === 'master-exit-255'
+  || mode === 'master-ignore-exit'
+  || mode === 'master-success-descendant'
+) {
   const [socketPath, pidFile] = args
   appendFileSync(pidFile, `${process.pid}\n`)
   const server = net.createServer((connection) => {
     connection.setEncoding('utf8')
     connection.once('data', (operation) => {
       connection.end('ok')
-      if (operation === 'exit' && (mode === 'master' || mode === 'master-success-descendant')) {
+      if (
+        operation === 'exit'
+        && (mode === 'master' || mode === 'master-exit-255' || mode === 'master-success-descendant')
+      ) {
         if (mode === 'master-success-descendant') {
           spawn(process.execPath, [new URL(import.meta.url).pathname, 'descendant', pidFile], {
             stdio: 'ignore',
           })
         }
-        server.close(() => process.exit(0))
+        server.close(() => process.exit(mode === 'master-exit-255' ? 255 : 0))
       }
     })
   })
@@ -62,6 +70,8 @@ if (mode === 'launcher') {
     if (operation === 'check') {
       const masterPid = readFileSync(pidFile, 'utf8').trim().split('\n').at(-1)
       process.stderr.write(`Master running (pid=${masterPid})\r\n`)
+    } else if (operation === 'exit') {
+      process.stderr.write('Exit request sent.\r\n')
     }
     if (scenario === 'control-success-descendant' && operation === 'exit') {
       spawn(process.execPath, [new URL(import.meta.url).pathname, 'descendant', pidFile], {

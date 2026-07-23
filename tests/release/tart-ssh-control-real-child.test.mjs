@@ -150,6 +150,19 @@ test('actual default control operation accepts the owned OpenSSH-style readiness
   assert.deepEqual(readiness.socketIdentityBefore, readiness.socketIdentityAfter)
 })
 
+test('canonical control exit accepts the exact owned master empty exit 255 without survivors', () => {
+  const readiness = runSuccessfulReadinessHarness('close-success-255')
+  assert.equal(readiness.status, 'passed')
+  assert.equal(readiness.classification, 'control-master-ready')
+})
+
+test('canonical control exit closes a distinct sshpass-style launcher and master without survivors', () => {
+  const readiness = runSuccessfulReadinessHarness('sshpass-close-success-255')
+  assert.notEqual(readiness.masterPid, readiness.launcherPid)
+  assert.equal(readiness.masterIdentityBefore.parentPid, readiness.launcherPid)
+  assert.equal(readiness.masterProcessGroupId, readiness.masterPid)
+})
+
 test('real wrapper and TERM-ignoring descendant are KILLed with no orphan and deterministic stderr', () => {
   const first = runHarness('timeout')
   const second = runHarness('timeout')

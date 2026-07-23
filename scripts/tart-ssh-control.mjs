@@ -509,7 +509,9 @@ async function runDefaultControlOperation(operation, config, dependencies) {
     terminal,
     owned.state.output(),
     config,
-    operation === 'check' ? controlCheckProcessResult : commandResult,
+    operation === 'check'
+      ? controlCheckProcessResult
+      : (operation === 'exit' ? controlExitProcessResult : commandResult),
   )
   return {
     ...result,
@@ -517,9 +519,139 @@ async function runDefaultControlOperation(operation, config, dependencies) {
   }
 }
 
-function normalizeControlOperationResult(value) {
-  if (value?.status === 'passed' || value?.status === 'failed') return value
-  return commandResult(value, { stdout: value?.stdout ?? '', stderr: value?.stderr ?? '' })
+function failedControlExitResult(value, code, message) {
+  return {
+    status: 'failed',
+    exitCode: value?.exitCode ?? null,
+    signal: value?.signal ?? null,
+    stdout: value?.stdout ?? '',
+    stderr: value?.stderr ?? '',
+    error: { code, message },
+    termination: value?.termination ?? value?.lifecycleCleanup?.termination ?? null,
+    ...(value?.lifecycleCleanup ? { lifecycleCleanup: value.lifecycleCleanup } : {}),
+  }
+}
+
+function normalizeControlExitResult(value) {
+  if (!value || typeof value !== 'object') {
+    return failedControlExitResult(
+      value,
+      'SSH_CONTROL_EXIT_RESULT_INVALID',
+      'SSH control exit returned an invalid result.',
+    )
+  }
+  if (value.timedOut === true) {
+    return failedControlExitResult(
+      value,
+      'SSH_CONTROL_EXIT_TIMEOUT',
+      'SSH control exit operation timed out.',
+    )
+  }
+  if (value.cancelled === true) {
+    return failedControlExitResult(
+      value,
+      'SSH_CONTROL_EXIT_CANCELLED',
+      'SSH control exit operation was cancelled.',
+    )
+  }
+  if (value.lifecycleCleanup !== null && value.lifecycleCleanup !== undefined) {
+    return failedControlExitResult(
+      value,
+      value.lifecycleCleanup.error?.code ?? 'SSH_CONTROL_EXIT_LIFECYCLE_FAILED',
+      value.lifecycleCleanup.error?.message ?? 'SSH control exit returned unexpected lifecycle cleanup.',
+    )
+  }
+  if (value.status !== undefined && value.status !== 'passed') {
+    return failedControlExitResult(
+      value,
+      value.error?.code ?? 'SSH_CONTROL_EXIT_RESULT_INVALID',
+      value.error?.message ?? 'SSH control exit returned an unknown or failed status.',
+    )
+  }
+  if (value.termination !== null && value.termination !== undefined) {
+    return failedControlExitResult(
+      value,
+      value.termination?.status === 'failed'
+        ? (value.termination.error?.code ?? 'SSH_CONTROL_EXIT_LIFECYCLE_FAILED')
+        : 'SSH_CONTROL_EXIT_LIFECYCLE_FAILED',
+      value.termination?.status === 'failed'
+        ? (value.termination.error?.message ?? 'SSH control exit termination failed.')
+        : 'SSH control exit required process termination.',
+    )
+  }
+  if (value.error) {
+    return failedControlExitResult(
+      value,
+      value.error.code ?? 'SSH_CONTROL_EXIT_FAILED',
+      value.error.message ?? 'SSH control exit failed.',
+    )
+  }
+  if (value.signal !== null || value.exitCode !== 0) {
+    return commandResult(
+      { error: null, exitCode: value.exitCode ?? null, signal: value.signal ?? null },
+      { stdout: value.stdout ?? '', stderr: value.stderr ?? '' },
+    )
+  }
+  if (value.stdout !== '') {
+    return failedControlExitResult(
+      value,
+      'SSH_CONTROL_EXIT_ACK_INVALID',
+      'SSH control exit stdout must be empty.',
+    )
+  }
+  if (
+    typeof value.stderr !== 'string'
+    || Buffer.byteLength(value.stderr, 'utf8') > 32
+    || !/^Exit request sent\.\r?\n$/.test(value.stderr)
+  ) {
+    return failedControlExitResult(
+      value,
+      'SSH_CONTROL_EXIT_ACK_INVALID',
+      'SSH control exit acknowledgement is not canonical.',
+    )
+  }
+  return Object.freeze({
+    status: 'passed',
+    classification: 'control-exit-acknowledged',
+    exitCode: 0,
+    signal: null,
+    stdout: '',
+    stderr: value.stderr,
+    error: null,
+    termination: null,
+  })
+}
+
+function controlExitProcessResult(terminal, output) {
+  if (terminal.error || terminal.signal || terminal.exitCode !== 0) {
+    return commandResult(terminal, output)
+  }
+  return normalizeControlExitResult({
+    exitCode: terminal.exitCode,
+    signal: terminal.signal,
+    ...output,
+  })
+}
+
+function controlMasterCloseProcessResult(terminal, output) {
+  if (
+    terminal.error
+    || terminal.signal
+    || ![0, 255].includes(terminal.exitCode)
+    || output.stdout !== ''
+    || output.stderr !== ''
+  ) {
+    return commandResult(terminal, output)
+  }
+  return Object.freeze({
+    status: 'passed',
+    classification: 'control-master-closed',
+    exitCode: terminal.exitCode,
+    signal: null,
+    stdout: '',
+    stderr: '',
+    error: null,
+  })
 }
 
 function controlCheckProcessResult(terminal, output) {
@@ -849,6 +981,58 @@ function sameMasterProof(left, right) {
   if (!sameProcessIdentity(left.launcher, right.launcher)) return false
   if (left.ancestry.length !== right.ancestry.length) return false
   return left.ancestry.every((identity, index) => sameProcessIdentity(identity, right.ancestry[index]))
+}
+
+function assertFrozenControlCloseProof(
+  config,
+  master,
+  readiness,
+  rootIdentity,
+  socketIdentity,
+  dependencies,
+) {
+  if (!readiness || readiness.classification !== 'control-master-ready') {
+    throw protocolError(
+      'SSH_CONTROL_CLOSE_OWNERSHIP_UNPROVEN',
+      'SSH control close requires the frozen default readiness proof.',
+    )
+  }
+  assertOwnedMasterPid(master, readiness.launcherPid)
+  assertControlRoot(config.controlRoot, rootIdentity)
+  const currentSocket = readSocketIdentity(config.controlPath)
+  if (!currentSocket) {
+    throw protocolError('SSH_CONTROL_SOCKET_LOST', 'Owned control socket disappeared.')
+  }
+  if (currentSocket && !sameIdentity(currentSocket, socketIdentity)) {
+    throw protocolError('SSH_CONTROL_SOCKET_CHANGED', 'Control socket identity changed during channel ownership.')
+  }
+  const probeProcessIdentity = dependencies.probeControlProcessIdentity
+    ?? defaultProbeControlProcessIdentity
+  const current = captureOwnedMasterIdentity(
+    readiness.masterPid,
+    readiness.launcherPid,
+    config.master.executable,
+    config.control.executable,
+    probeProcessIdentity,
+  )
+  const frozen = {
+    master: readiness.masterIdentityAfter,
+    launcher: readiness.launcherIdentityAfter,
+    ancestry: readiness.ancestryAfter,
+  }
+  if (
+    !sameMasterProof(frozen, current)
+    || current.masterProcessGroupId !== readiness.masterProcessGroupId
+  ) {
+    throw processIdentityError(
+      'SSH_CONTROL_MASTER_IDENTITY_CHANGED',
+      'OpenSSH master or launcher identity changed before control close.',
+    )
+  }
+  assertOwnedMasterPid(master, readiness.launcherPid)
+  assertControlRoot(config.controlRoot, rootIdentity)
+  assertOwnedSocket(config.controlPath, socketIdentity)
+  return current
 }
 
 function assertOwnedMasterPid(master, expectedPid) {
@@ -1465,11 +1649,22 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
         }
       }
       let controlExit
+      let controlExitAcknowledged = false
       try {
         assertControlRoot(config.controlRoot, rootIdentity)
         if (socketIdentity) assertOwnedSocket(config.controlPath, socketIdentity)
+        if (readiness) {
+          assertFrozenControlCloseProof(
+            config,
+            master,
+            readiness,
+            rootIdentity,
+            socketIdentity,
+            dependencies,
+          )
+        }
         controlExit = await runControlOperation('exit')
-        const result = normalizeControlOperationResult(controlExit)
+        const result = normalizeControlExitResult(controlExit)
         if (result.status !== 'passed') {
           failures.push(cleanupResultError(
             result,
@@ -1477,6 +1672,16 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
             'SSH control exit operation failed.',
             'control-exit',
           ))
+        } else {
+          controlExitAcknowledged = true
+          assertControlRoot(config.controlRoot, rootIdentity)
+          const currentSocket = readSocketIdentity(config.controlPath)
+          if (currentSocket && !sameIdentity(currentSocket, socketIdentity)) {
+            throw protocolError(
+              'SSH_CONTROL_SOCKET_CHANGED',
+              'Control socket identity changed during channel close.',
+            )
+          }
         }
       } catch (error) {
         failures.push(error)
@@ -1516,6 +1721,9 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
           master.state.terminalResult,
           master.state.output(),
           config,
+          controlExitAcknowledged && readiness
+            ? controlMasterCloseProcessResult
+            : commandResult,
         )
         if (masterResult.status !== 'passed') {
           failures.push(cleanupResultError(

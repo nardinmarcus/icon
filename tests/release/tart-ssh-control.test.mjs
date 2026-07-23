@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { lstatSync, mkdtempSync, rmSync } from 'node:fs'
+import { lstatSync, mkdtempSync, renameSync, rmSync, unlinkSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -33,7 +33,10 @@ async function openDefaultReadinessFixture({
   diagnostic,
   masterPid = 40101,
   result = {},
+  exitResult = { exitCode: 0, signal: null, stdout: '', stderr: '' },
+  masterCloseResult = { exitCode: 0, signal: null, stdout: '', stderr: '' },
   duringCheck,
+  duringExit,
   probeControlProcessIdentity,
   duringIdentityProbe,
   launcherExecutable = 'ssh',
@@ -77,9 +80,14 @@ async function openDefaultReadinessFixture({
             ...result,
           }
         }
+        await duringExit?.({ master, server, controlPath })
         await closeServer(server)
-        setImmediate(() => master.emit('close', 0, null))
-        return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+        setImmediate(() => {
+          if (masterCloseResult.stdout) master.stdout.end(masterCloseResult.stdout)
+          if (masterCloseResult.stderr) master.stderr.end(masterCloseResult.stderr)
+          master.emit('close', masterCloseResult.exitCode, masterCloseResult.signal)
+        })
+        return exitResult
       },
       probeControlProcessIdentity: (pid) => {
         identityProbeCount += 1
@@ -99,8 +107,10 @@ async function openDefaultReadinessFixture({
     })
     return {
       channel,
+      controlPath,
       async cleanup() {
         await channel.close()
+        if (server.listening) await closeServer(server)
         rmSync(parent, { recursive: true, force: true })
       },
     }
@@ -357,6 +367,282 @@ test('accepts only canonical LF or CRLF control-check diagnostics bound to the o
   }
 })
 
+test('accepts only canonical LF or CRLF control-exit acknowledgement plus the exact owned master disappearance', async () => {
+  for (const newline of ['\n', '\r\n']) {
+    const fixture = await openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40101)\r\n',
+      exitResult: {
+        exitCode: 0,
+        signal: null,
+        stdout: '',
+        stderr: `Exit request sent.${newline}`,
+      },
+      masterCloseResult: { exitCode: 255, signal: null, stdout: '', stderr: '' },
+    })
+    try {
+      assert.deepEqual(await fixture.channel.close(), { status: 'passed', failures: [] })
+    } finally {
+      await fixture.cleanup()
+    }
+  }
+})
+
+test('rejects every noncanonical, failed, signalled, or lifecycle-tainted control-exit result', async () => {
+  const cases = [
+    { name: 'empty acknowledgement', exitResult: { exitCode: 0, signal: null, stdout: '', stderr: '' } },
+    { name: 'missing newline', exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.' } },
+    { name: 'bare CR', exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\r' } },
+    { name: 'prefix', exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'warning: Exit request sent.\n' } },
+    { name: 'suffix', exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\nwarning\n' } },
+    { name: 'duplicate', exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\nExit request sent.\n' } },
+    { name: 'ANSI', exitResult: { exitCode: 0, signal: null, stdout: '', stderr: '\u001b[32mExit request sent.\u001b[0m\n' } },
+    { name: 'stdout', exitResult: { exitCode: 0, signal: null, stdout: 'unexpected', stderr: 'Exit request sent.\n' } },
+    { name: 'overflow', exitResult: { exitCode: 0, signal: null, stdout: '', stderr: `${'x'.repeat(128)}\n` } },
+    { name: 'nonzero', exitResult: { exitCode: 23, signal: null, stdout: '', stderr: 'Exit request sent.\n' } },
+    { name: 'signal', exitResult: { exitCode: null, signal: 'SIGTERM', stdout: '', stderr: 'Exit request sent.\n' } },
+    {
+      name: 'failed status without error',
+      exitResult: { status: 'failed', exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' },
+    },
+    {
+      name: 'termination',
+      exitResult: {
+        status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n', error: null,
+        termination: { status: 'passed', termSent: true, killSent: false, failures: [] },
+      },
+    },
+    {
+      name: 'timeout',
+      exitResult: {
+        status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n',
+        error: null, termination: null, timedOut: true,
+      },
+    },
+    {
+      name: 'cancelled',
+      exitResult: {
+        status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n',
+        error: null, termination: null, cancelled: true,
+      },
+    },
+    {
+      name: 'passed lifecycle record',
+      exitResult: {
+        status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n',
+        error: null, termination: null, lifecycleCleanup: { status: 'passed' },
+      },
+    },
+    {
+      name: 'unknown lifecycle record',
+      exitResult: {
+        status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n',
+        error: null, termination: null, lifecycleCleanup: { status: 'unknown' },
+      },
+    },
+    {
+      name: 'lifecycle failure',
+      exitResult: {
+        status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n', error: null,
+        lifecycleCleanup: {
+          status: 'failed',
+          error: { code: 'SSH_PROCESS_GROUP_SURVIVED', message: 'owned process survived' },
+        },
+      },
+    },
+  ]
+  for (const scenario of cases) {
+    const fixture = await openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40101)\r\n',
+      exitResult: scenario.exitResult,
+    })
+    try {
+      const close = await fixture.channel.close()
+      assert.equal(close.status, 'failed', scenario.name)
+      assert.equal(
+        close.failures.some((failure) => serializeCliError(failure).cause?.sshPhase?.id === 'control-exit'),
+        true,
+        scenario.name,
+      )
+    } finally {
+      await fixture.cleanup()
+    }
+  }
+})
+
+test('rejects a control-exit acknowledgement after frozen launcher or master identity drift', async () => {
+  for (const driftPid of [40101, 40102]) {
+    const identities = new Map([
+      [40101, {
+        pid: 40101, parentPid: 1, processGroupId: 40101,
+        startedAt: 'launcher-start', executable: 'sshpass',
+      }],
+      [40102, {
+        pid: 40102, parentPid: 40101, processGroupId: 40102,
+        startedAt: 'master-start', executable: 'ssh',
+      }],
+    ])
+    let drifted = false
+    const fixture = await openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40102)\r\n',
+      launcherExecutable: 'sshpass',
+      exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' },
+      probeControlProcessIdentity(pid) {
+        const identity = identities.get(pid)
+        return {
+          ...identity,
+          startedAt: drifted && pid === driftPid ? `${identity.startedAt}-reused` : identity.startedAt,
+        }
+      },
+    })
+    try {
+      drifted = true
+      const close = await fixture.channel.close()
+      assert.equal(close.status, 'failed')
+      assert.equal(close.failures.some(({ code }) => code === 'SSH_CONTROL_MASTER_IDENTITY_CHANGED'), true)
+    } finally {
+      await fixture.cleanup()
+    }
+  }
+})
+
+for (const scenario of [
+  {
+    name: 'launcher settled',
+    expected: 'SSH_CONTROL_MASTER_EXIT',
+    mutate({ master }) { master.emit('close', 0, null) },
+  },
+  {
+    name: 'socket lost',
+    expected: 'SSH_CONTROL_SOCKET_LOST',
+    mutate({ controlPath }) { unlinkSync(controlPath) },
+  },
+  {
+    name: 'socket replaced',
+    expected: 'SSH_CONTROL_SOCKET_CHANGED',
+    mutate({ controlPath, replacement }) {
+      renameSync(controlPath, `${controlPath}.owned`)
+      replacement.listen(controlPath)
+    },
+  },
+]) {
+  test(`rejects ${scenario.name} during the final pre-exit identity probe`, async () => {
+    const identities = new Map([
+      [40101, {
+        pid: 40101, parentPid: 1, processGroupId: 40101,
+        startedAt: 'launcher-start', executable: 'sshpass',
+      }],
+      [40102, {
+        pid: 40102, parentPid: 40101, processGroupId: 40102,
+        startedAt: 'master-start', executable: 'ssh',
+      }],
+    ])
+    const replacement = net.createServer()
+    let fixture
+    let exitAttempted = false
+    try {
+      fixture = await openDefaultReadinessFixture({
+        diagnostic: 'Master running (pid=40102)\r\n',
+        launcherExecutable: 'sshpass',
+        exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' },
+        duringExit() { exitAttempted = true },
+        probeControlProcessIdentity(pid) { return { ...identities.get(pid) } },
+        duringIdentityProbe({ pid, master, identityProbeCount }) {
+          if (pid === 40101 && identityProbeCount === 7) {
+            scenario.mutate({ master, controlPath: fixture?.controlPath, replacement })
+          }
+        },
+      })
+      const close = await fixture.channel.close()
+      assert.equal(close.status, 'failed', scenario.name)
+      assert.equal(close.failures.some(({ code }) => code === scenario.expected), true, scenario.name)
+      assert.equal(exitAttempted, false, scenario.name)
+    } finally {
+      if (fixture) await fixture.cleanup()
+      if (replacement.listening) await closeServer(replacement)
+    }
+  })
+}
+
+test('rejects every unexpected master terminal or residual group after a canonical control-exit acknowledgement', async () => {
+  const cases = [
+    {
+      name: 'unexpected master stdout',
+      masterCloseResult: { exitCode: 255, signal: null, stdout: 'unexpected', stderr: '' },
+    },
+    {
+      name: 'unexpected master stderr',
+      masterCloseResult: { exitCode: 255, signal: null, stdout: '', stderr: 'warning\n' },
+    },
+    {
+      name: 'unexpected master exit',
+      masterCloseResult: { exitCode: 23, signal: null, stdout: '', stderr: '' },
+    },
+    {
+      name: 'signalled master',
+      masterCloseResult: { exitCode: null, signal: 'SIGTERM', stdout: '', stderr: '' },
+    },
+  ]
+  for (const scenario of cases) {
+    const fixture = await openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40101)\r\n',
+      exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' },
+      masterCloseResult: scenario.masterCloseResult,
+    })
+    try {
+      const close = await fixture.channel.close()
+      assert.equal(close.status, 'failed', scenario.name)
+      assert.equal(
+        close.failures.some((failure) => serializeCliError(failure).cause?.sshPhase?.id === 'control-master-close'),
+        true,
+        scenario.name,
+      )
+    } finally {
+      await fixture.cleanup()
+    }
+  }
+
+  let alive = true
+  const fixture = await openDefaultReadinessFixture({
+    diagnostic: 'Master running (pid=40101)\r\n',
+    exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' },
+    masterCloseResult: { exitCode: 255, signal: null, stdout: '', stderr: '' },
+    probeProcessGroup: () => alive,
+    killProcessGroup() {},
+  })
+  try {
+    const close = await fixture.channel.close()
+    assert.equal(close.status, 'failed')
+    assert.equal(close.failures.some(({ code }) => code === 'SSH_PROCESS_GROUP_SURVIVED'), true)
+  } finally {
+    alive = false
+    await fixture.cleanup()
+  }
+})
+
+test('rejects and preserves a replacement ControlPath installed during control exit', async () => {
+  const replacement = net.createServer()
+  let replacementPath
+  const fixture = await openDefaultReadinessFixture({
+    diagnostic: 'Master running (pid=40101)\r\n',
+    exitResult: { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' },
+    masterCloseResult: { exitCode: 255, signal: null, stdout: '', stderr: '' },
+    duringExit: async ({ server, controlPath }) => {
+      await closeServer(server)
+      replacementPath = controlPath
+      await listen(replacement, controlPath)
+    },
+  })
+  try {
+    const close = await fixture.channel.close()
+    assert.equal(close.status, 'failed')
+    assert.equal(close.failures.some(({ code }) => code === 'SSH_CONTROL_SOCKET_CHANGED'), true)
+    assert.equal(lstatSync(replacementPath).isSocket(), true)
+  } finally {
+    await closeServer(replacement)
+    await fixture.cleanup()
+  }
+})
+
 test('rejects every noncanonical or unbounded control-check diagnostic', async () => {
   const diagnostics = [
     '',
@@ -507,7 +793,7 @@ test('creates one authenticated control master, reuses it, and closes it explici
     runControlOperation: async (operation) => {
       controlOperations.push(operation)
       if (operation === 'exit') setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     removeControlSocket: () => {},
   })
@@ -545,7 +831,7 @@ test('times out a connected command and terminates its exact process group with 
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     killProcessGroup(pid, signal) {
       signals.push({ pid, signal })
@@ -612,7 +898,7 @@ test('keeps authentication, host-key, channel, remote exit, stderr, and signal f
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     removeControlSocket: () => {},
   })
@@ -653,7 +939,7 @@ test('caller cancellation terminates the command process group and clears the KI
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     killProcessGroup(pid, signal) {
       signals.push({ pid, signal })
@@ -701,7 +987,7 @@ test('close terminates and awaits every active command descendant before closing
     runControlOperation: async () => {
       events.push('master-exit')
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     killProcessGroup(pid, signal) {
       events.push(`${signal}:${pid}`)
@@ -748,7 +1034,7 @@ test('post-KILL cleanup is bounded even when the child never emits close', async
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     killProcessGroup(_pid, signal) {
       if (signal === 'SIGKILL') alive = false
@@ -785,7 +1071,7 @@ test('kill and probe failures are contained as bounded cleanup evidence', async 
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     killProcessGroup() {
       throw Object.assign(new Error('not permitted'), { code: 'EPERM' })
@@ -829,7 +1115,7 @@ test('close records a fulfilled active termination failure before master cleanup
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     killProcessGroup() {
       throw Object.assign(new Error('not permitted'), { code: 'EPERM' })
@@ -875,7 +1161,7 @@ test('owns stdin EPIPE before the first archive byte and cleans the command grou
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     killProcessGroup(_pid, signal) {
       if (signal === 'SIGTERM') {
@@ -924,7 +1210,7 @@ test('never-settling input pipe is aborted within a bound and returned as lifecy
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     probeProcessGroup: () => false,
   })
@@ -963,7 +1249,7 @@ test('contains a synchronous remote spawn failure and still closes the channel',
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     removeControlSocket: () => {},
   })
@@ -995,7 +1281,7 @@ test('contains a synchronous post-spawn setup failure and still cleans child, ma
     waitForControlReady: async () => {},
     runControlOperation: async () => {
       setImmediate(() => master.emit('close', 0, null))
-      return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      return { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\n' }
     },
     killProcessGroup(pid, signal) {
       signals.push({ pid, signal })
@@ -1143,7 +1429,7 @@ test('revalidates the frozen socket before run and never moves or deletes a repl
   }
 })
 
-test('records control-exit stderr and graceful master terminal failure before cleanup', async () => {
+test('records noncanonical control-exit acknowledgement and graceful master terminal failure before cleanup', async () => {
   const master = fakeChild(4899)
   const channel = await createTartSshControlChannel({
     controlPath: '/private/tmp/icon-edge-upload-close-diagnostics/control.sock',
@@ -1169,7 +1455,7 @@ test('records control-exit stderr and graceful master terminal failure before cl
   const close = await channel.close()
 
   assert.equal(close.status, 'failed')
-  assert.deepEqual(close.failures.map(({ code }) => code), ['REMOTE_STDERR', 'REMOTE_EXIT'])
+  assert.deepEqual(close.failures.map(({ code }) => code), ['SSH_CONTROL_EXIT_ACK_INVALID', 'REMOTE_EXIT'])
   assert.deepEqual(
     close.failures.map((failure) => serializeCliError(failure).cause.sshPhase.id),
     ['control-exit', 'control-master-close'],

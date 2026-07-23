@@ -43,14 +43,17 @@ const interruptHandlers = new Map([
 
 try {
   const sshpassTopology = scenario === 'sshpass-ready-success'
+    || scenario === 'sshpass-close-success-255'
     || scenario === 'sshpass-close-timeout'
   const masterMode = scenario === 'ready-success'
     ? 'launcher'
     : (scenario === 'ready-timeout'
     ? 'master-no-socket-late-term'
-    : (scenario === 'close-timeout' || scenario === 'sshpass-close-timeout'
-        ? 'master-ignore-exit'
-        : (scenario === 'master-success-descendant' ? 'master-success-descendant' : 'master')))
+    : (scenario === 'close-success-255' || scenario === 'sshpass-close-success-255'
+      ? 'master-exit-255'
+      : (scenario === 'close-timeout' || scenario === 'sshpass-close-timeout'
+          ? 'master-ignore-exit'
+          : (scenario === 'master-success-descendant' ? 'master-success-descendant' : 'master'))))
   const masterArgs = masterMode !== 'master-no-socket-late-term'
     ? [childScript, masterMode, socketPath, pidFile]
     : [childScript, masterMode, pidFile]
@@ -95,7 +98,12 @@ try {
   activeChannel = channel
   for (const [signal, handler] of interruptHandlers) process.once(signal, handler)
   if (sshpassTopology) appendFileSync(pidFile, `${channel.readiness.launcherPid}\n`)
-  if (scenario === 'ready-success' || scenario === 'sshpass-ready-success') {
+  if (
+    scenario === 'ready-success'
+    || scenario === 'sshpass-ready-success'
+    || scenario === 'close-success-255'
+    || scenario === 'sshpass-close-success-255'
+  ) {
     const readiness = channel.readiness
     const close = await channel.close()
     if (close.status !== 'passed') {
@@ -151,6 +159,8 @@ try {
             : 'SSH_COMMAND_TIMEOUT'))
   const recognized = scenario !== 'ready-success'
     && scenario !== 'sshpass-ready-success'
+    && scenario !== 'close-success-255'
+    && scenario !== 'sshpass-close-success-255'
     && (error?.code === expected || error?.name === expected)
   const preserveSshPhase = recognized
     && ['ready-timeout', 'close-timeout'].includes(scenario)

@@ -1961,3 +1961,35 @@
 
 - Spec 最终复审 ACCEPT / 0 findings：确认 final socket validation 后立即同步重验 launcher liveness，canonical diagnostic、五字段有界 identity、before/after socket 与 process proof、negative matrix、真实 topology 和 forbidden scope 全部闭合。
 - Standards 最终复审 ACCEPT / 0 findings：确认真实 sshpass direct-child/distinct-PGID 边界、proof 后 exact group adoption、master → launcher 双组 TERM/KILL/reap、interruption cleanup 与无泄露 evidence 合同均符合仓库约束。
+
+## GitHub Issue #51：把 canonical OpenSSH control exit 建模为唯一 owned close transition
+
+- [x] 以 focused RED 锁定 LF/CRLF `Exit request sent.` acknowledgement 与全部拒绝变体
+- [x] 仅在 `control-exit` phase 实现严格、定界、phase-specific result normalization
+- [x] 用 frozen launcher/master ancestry、process groups 与 ControlPath identity 证明 expected master disappearance/empty exit 255
+- [x] 保持 ordinary command、#48 readiness、#49 identity 与 #47 evidence/ordering fail-closed 合同不变
+- [x] 添加真实 Node child 与 actual default Edge channel-factory close regressions，证明无 process/socket/timer/child survivor
+- [x] 串行运行 focused、lint、typecheck、Vitest/release、build/public、audit 与 diff-check
+- [x] 完成独立 Standards/Spec 双轴 review，提交并推送；不 merge/close #51
+
+### Issue #51 验证计划
+
+1. Control-exit RED/GREEN → verify：只接受 exit 0、signal null、stdout empty、无 lifecycle/termination failure且 stderr 精确为单行 LF/CRLF acknowledgement；空值、前后缀、多行、控制字节、溢出、nonzero、signal、timeout 一律失败。
+2. Owned close transition → verify：ack 前重验 frozen launcher/master identity、direct ancestry、两个 exact process group 与 socket inode；ack 后只把 exact owned master 的零输出正常消失或 exit 255 收敛为 `control-master-close` 成功，所有 survivor/probe/socket/cleanup 异常失败。
+3. Regression isolation → verify：ordinary remote/control-check 的 stderr/255/channel-loss分类不变，#47 phase evidence 与 primary-before-cleanup 顺序不变，不扩大 serializer 或公开 result shape。
+4. Real assembly → verify：真实 Node child 的 distinct sshpass-style launcher/master topology 及 actual default Edge factory 都完成 canonical close，并留下零 process group、socket、timer 或 child。
+5. Repository gates → verify：focused、lint/typecheck、44-file Vitest、完整 release、build/public、audit、diff-check 与双轴 independent review 全部通过。
+6. Forbidden scope → verify：不运行/查看/修改任何 Tart VM，不触碰 Edge/LaunchServices inventory、candidate/evidence/deployment/production，也不修改 #50 guest baseline 语义。
+
+### Issue #51 Progress Review
+
+- control `exit` 现在只接受 exit 0、signal null、stdout empty、无 timeout/cancellation/termination/lifecycle record，且 stderr 为唯一有界 LF/CRLF `Exit request sent.` 行；empty、warning、prefix/suffix、duplicate、ANSI/control、overflow、nonzero、signal 及所有 lifecycle variants 均 fail closed。
+- close 在 acknowledgement 前重验 frozen launcher/master identity、direct ancestry、exact process groups、control root 与 socket inode，并在最后 identity probe 后立即再次验证 launcher liveness、root 与 socket；ack 后仅把 exact owned master 的 empty exit 0/255 加上无 survivor 的完整 lifecycle closure 归一为成功。
+- 真实 Node child 覆盖 empty exit 255 与 distinct sshpass-style launcher/master topology；actual default Edge factory 沿 production channel assembly 完成 canonical close，未进入 guest/VM 外部路径。
+- 独立 review 两轮 finding 均以 RED→GREEN 闭合：最终 pre-exit probe race，以及 timeout/cancelled/non-null lifecycle record 的误接受。
+
+### Issue #51 Final Review
+
+- Standards 最终复审 ACCEPT / 0 findings；Spec 最终复审 ACCEPT / 0 findings，均绑定 review diff `5a38cd18ba1e0404aab57dd1b2ecf0c8e1b5a29792291d706a95709640932c58`。
+- 最终验证通过：focused 33/33、real child 12/12、actual Edge/default transport 28/28、lint、typecheck、Vitest 44 files / 428 tests、release 253 top-level / 500 total、production build/public verifier、audit 0 vulnerabilities 与 `git diff --check`。
+- 全程未运行、查看、修改、删除或复用 Tart VM，未触碰 Edge/LaunchServices inventory、candidate/evidence/deployment/production 或 #50 guest baseline；本任务只 commit/push focused branch，不 merge/close #51。
