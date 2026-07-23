@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createSshPhaseError } from '../../../scripts/cli-error.mjs'
 import {
   createDefaultEdgeTartTransportOperations,
   createEdgeTartAuthorityPlan,
@@ -61,7 +62,32 @@ const hostPostflight = authorityRows.map((row) => ({
   allSliceSignatures: true,
   teamIdentifier: 'UBF8T346G9',
 }))
-if (mode === 'default-production-assembly') {
+if (mode === 'default-production-observability') {
+  const productionPlan = createEdgeTartAuthorityPlan('issue47-cli-harness', 'icon-issue47-cli-harness')
+  const externalEffects = {
+    establishHostOwnership() {
+      throw createSshPhaseError(
+        'guest-baseline',
+        {
+          status: 'failed',
+          exitCode: 1,
+          signal: null,
+          stdout: '',
+          stderr: 'remote verifier rejected archive\n',
+          error: { code: 'REMOTE_STDERR', message: 'Remote command emitted stderr.' },
+          command: 'raw-command-must-not-appear',
+          credential: 'raw-credential-must-not-appear',
+        },
+        'GUEST_BASELINE_FAILED',
+        'Clean guest baseline failed.',
+      )
+    },
+  }
+  process.exitCode = await executeEdgeTartTransportCli(
+    productionPlan,
+    createDefaultEdgeTartTransportOperations(productionPlan, externalEffects),
+  )
+} else if (mode === 'default-production-assembly') {
   if (createDefaultEdgeTartTransportOperations.length !== 2) {
     process.stderr.write('{"schemaVersion":1,"status":"failed","error":{"name":"EXTERNAL_EFFECTS_SEAM_MISSING","message":"Default production operations do not expose the defined external-effects seam."}}\n')
     process.exitCode = 1

@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { PassThrough, Readable, Writable } from 'node:stream'
 import test from 'node:test'
+import { serializeCliError } from '../../scripts/cli-error.mjs'
 import { createTartSshControlChannel } from '../../scripts/tart-ssh-control.mjs'
 
 function fakeChild(pid) {
@@ -607,6 +608,20 @@ test('does not delete an unproven same-uid socket after control-check stderr', a
         assert.equal(error.name, 'AggregateError')
         assert.equal(error.errors[0].code, 'REMOTE_STDERR')
         assert.equal(error.errors[1].code, 'SSH_CONTROL_SOCKET_UNPROVEN')
+        assert.deepEqual(serializeCliError(error).errors[0].cause.sshPhase, {
+          id: 'control-readiness-check',
+          result: {
+            status: 'failed',
+            exitCode: 1,
+            signal: null,
+            stdout: '',
+            stderr: 'unexpected check diagnostic\n',
+            error: {
+              code: 'REMOTE_STDERR',
+              message: 'Remote command emitted stderr.',
+            },
+          },
+        })
         return true
       },
     )
@@ -702,6 +717,12 @@ test('records control-exit stderr and graceful master terminal failure before cl
 
   assert.equal(close.status, 'failed')
   assert.deepEqual(close.failures.map(({ code }) => code), ['REMOTE_STDERR', 'REMOTE_EXIT'])
+  assert.deepEqual(
+    close.failures.map((failure) => serializeCliError(failure).cause.sshPhase.id),
+    ['control-exit', 'control-master-close'],
+  )
+  assert.equal(serializeCliError(close.failures[0]).cause.sshPhase.result.stderr, 'control exit diagnostic\n')
+  assert.equal(serializeCliError(close.failures[1]).cause.sshPhase.result.exitCode, 23)
 })
 
 test('classifies control-master authentication and host-key failures before channel readiness', async () => {
@@ -731,7 +752,24 @@ test('classifies control-master authentication and host-key failures before chan
 
   await assert.rejects(
     createFailure({ exitCode: 5, stderr: 'Permission denied, please try again.\n' }),
-    (error) => error.code === 'SSH_AUTH_FAILED',
+    (error) => {
+      assert.equal(error.code, 'SSH_AUTH_FAILED')
+      assert.deepEqual(serializeCliError(error).cause.sshPhase, {
+        id: 'control-master',
+        result: {
+          status: 'failed',
+          exitCode: 5,
+          signal: null,
+          stdout: '',
+          stderr: 'Permission denied, please try again.\n',
+          error: {
+            code: 'SSH_AUTH_FAILED',
+            message: 'SSH authentication failed.',
+          },
+        },
+      })
+      return true
+    },
   )
   await assert.rejects(
     createFailure({ exitCode: 255, stderr: 'Host key verification failed.\n' }),

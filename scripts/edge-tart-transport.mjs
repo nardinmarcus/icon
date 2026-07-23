@@ -18,7 +18,7 @@ import {
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { formatCliErrorEnvelope } from './cli-error.mjs'
+import { createSshPhaseError, formatCliErrorEnvelope } from './cli-error.mjs'
 import {
   buildTartSshControlConfig,
   resolveTartGuest,
@@ -757,52 +757,7 @@ export function buildGuestCleanupCommand(plan, ownershipToken) {
   ].map(shellQuote).join(' ')}`
 }
 
-function remoteFailure(result, fallbackCode, fallbackMessage) {
-  const failure = new Error(result?.error?.message ?? fallbackMessage)
-  failure.code = result?.error?.code ?? fallbackCode
-  if (result && typeof result === 'object') {
-    const details = []
-    for (const [name, value] of [
-      ['SSH_RESULT_STATUS', `status=${result.status ?? 'unavailable'}`],
-      ['SSH_RESULT_EXIT', `exitCode=${result.exitCode ?? 'null'}`],
-      ['SSH_RESULT_SIGNAL', `signal=${result.signal ?? 'null'}`],
-      ['SSH_RESULT_STDOUT', `stdout=${result.stdout ?? ''}`],
-      ['SSH_RESULT_STDERR', `stderr=${result.stderr ?? ''}`],
-    ]) {
-      const detail = new Error(value)
-      detail.name = name
-      details.push(detail)
-    }
-    const appendCleanup = (cleanup, label) => {
-      if (!cleanup || typeof cleanup !== 'object') return
-      const state = new Error(`${label}=${JSON.stringify({
-        status: cleanup.status ?? null,
-        termSent: cleanup.termSent ?? null,
-        killSent: cleanup.killSent ?? null,
-        groupGone: cleanup.groupGone ?? null,
-      })}`)
-      state.name = label
-      details.push(state)
-      if (cleanup.error && typeof cleanup.error === 'object') {
-        const nested = new Error(cleanup.error.message ?? `${label} error`)
-        nested.name = cleanup.error.code ?? `${label}_ERROR`
-        details.push(nested)
-      }
-      for (const record of Array.isArray(cleanup.failures) ? cleanup.failures : []) {
-        const nested = new Error(`${record?.message ?? `${label} failure`}${record?.systemCode ? `; systemCode=${record.systemCode}` : ''}`)
-        nested.name = record?.code ?? `${label}_FAILURE`
-        details.push(nested)
-      }
-    }
-    appendCleanup(result.termination, 'SSH_TERMINATION')
-    appendCleanup(result.lifecycleCleanup, 'SSH_LIFECYCLE_CLEANUP')
-    appendCleanup(result.lifecycleCleanup?.termination, 'SSH_LIFECYCLE_TERMINATION')
-    failure.cause = new AggregateError(details, 'Complete Tart SSH command result.')
-  }
-  return failure
-}
-
-function assertRemotePassed(result, fallbackCode, fallbackMessage, expectedStdout = null) {
+function assertRemotePassed(result, fallbackCode, fallbackMessage, expectedStdout = null, phaseId) {
   if (
     !result
     || result.status !== 'passed'
@@ -811,7 +766,7 @@ function assertRemotePassed(result, fallbackCode, fallbackMessage, expectedStdou
     || result.stderr !== ''
     || (expectedStdout !== null && result.stdout !== expectedStdout)
   ) {
-    throw remoteFailure(result, fallbackCode, fallbackMessage)
+    throw createSshPhaseError(phaseId, result, fallbackCode, fallbackMessage)
   }
   return result
 }
@@ -849,6 +804,8 @@ export function createEdgeTartTransportOperations(plan, dependencies) {
         await channel.run(buildGuestBaselineCommand(authorityPlan, guestOwnershipToken)),
         'GUEST_BASELINE_FAILED',
         'Clean guest baseline failed.',
+        null,
+        'guest-baseline',
       )
       const baseline = parseExactJsonLine(result.stdout, 'Guest baseline')
       if (baseline.edgeLaunchServices !== 0) {
@@ -874,6 +831,7 @@ export function createEdgeTartTransportOperations(plan, dependencies) {
         'UPLOAD_FAILED',
         `Edge ${row.version} upload failed.`,
         '',
+        'guest-upload',
       )
       if (index === 0) return { version: row.version, status: 'staged' }
       const command = buildGuestTransportCommand(authorityPlan, prepared.rows, guestOwnershipToken).command
@@ -881,6 +839,8 @@ export function createEdgeTartTransportOperations(plan, dependencies) {
         await channel.run(command),
         'IDENTITY_FINALIZATION_FAILED',
         'Edge identity/finalization failed.',
+        null,
+        'guest-identity-finalization',
       )
       const final = parseExactJsonLine(result.stdout, 'Edge identity/finalization result')
       if (
@@ -917,6 +877,7 @@ export function createEdgeTartTransportOperations(plan, dependencies) {
         'GUEST_CLEANUP_FAILED',
         'Guest cleanup failed.',
         '',
+        'guest-cleanup',
       )
     },
     async cleanupHost() {

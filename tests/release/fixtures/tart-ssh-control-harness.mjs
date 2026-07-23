@@ -27,11 +27,11 @@ mkdirSync(root, { recursive: false, mode: 0o700 })
 
 try {
   const masterMode = scenario === 'ready-timeout'
-    ? 'master-no-socket'
+    ? 'master-no-socket-late-term'
     : (scenario === 'close-timeout'
         ? 'master-ignore-exit'
         : (scenario === 'master-success-descendant' ? 'master-success-descendant' : 'master'))
-  const masterArgs = masterMode !== 'master-no-socket'
+  const masterArgs = masterMode !== 'master-no-socket-late-term'
     ? [childScript, masterMode, socketPath, pidFile]
     : [childScript, masterMode, pidFile]
   const channel = await createTartSshControlChannel({
@@ -99,7 +99,11 @@ try {
             || scenario === 'control-success-descendant'
             ? 'SSH_PROCESS_GROUP_SURVIVED'
             : 'SSH_COMMAND_TIMEOUT'))
-  const normalized = error?.code === expected || error?.name === expected
+  const recognized = error?.code === expected || error?.name === expected
+  const preserveSshPhase = recognized
+    && ['ready-timeout', 'close-timeout'].includes(scenario)
+    && error?.cause?.name === 'SSH_PHASE_RESULT'
+  const normalized = recognized && !preserveSshPhase
     ? fixedError(expected, scenario === 'ready-timeout'
       ? 'SSH control master did not become ready.'
       : (scenario === 'close-timeout'

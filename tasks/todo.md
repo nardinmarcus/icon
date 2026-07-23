@@ -1859,3 +1859,30 @@
 - Review 对应核心 bytes：module `d9a6b2c9817003b9f0daf497985ed86175c57e6bee1a9e1e95f839a76776cf2d`；runner `74c82c6ebb2ee5af2dacd2eabfa29fb0c6a11e9534c025f76d34cf5642c2dde1`；tests `c0cf0043969af1b493fed836d97bf58d02143fed980a0ed8107bc02a57c809b9`；CLI harness `35ecd9cffb74aca357ac9092d1db3dc6a24f08c1e2b8ae29f207faf4213dc70f`。
 - 最终串行门禁：focused 25/25、lint、typecheck、Vitest 44 files / 428 tests、release 225 top-level / 472 total、production build/public verifier、audit 0 vulnerabilities、`git diff --check` 全部通过。
 - 全程未运行、修改、删除或复用 Tart VM；未触碰 Edge inventories、LaunchServices、candidate/evidence/deployment/production 或 terminal #42 worktree；不 merge/close #46。
+
+## GitHub Issue #47：保留 Edge SSH phase 与 command-result terminal evidence
+
+- [x] RED：control-master exit、readiness check `REMOTE_STDERR`、guest command stderr、lifecycle cleanup、primary + cleanup ordering 均证明现有 schema-v1 丢失 phase/result evidence
+- [x] GREEN：为每个失败 SSH 边界绑定稳定 phase，并将完整有界 command result 安全保留到 CLI error graph
+- [x] 保持 serializer 深度/节点/字符串/反射边界，以及 one-channel、timeout、cleanup/error-order、plan-shape/public-option fail-closed 合同
+- [x] 用真实 Node child 通过 actual default production assembly 与既有 external-effect seam 双跑证明单行 schema-v1 stderr、空 stdout 和字节一致
+- [x] 串行通过 focused、lint、typecheck、Vitest、release、build/public verifier、audit 与 diff-check
+- [x] 完成独立 Standards/Spec review，修复 findings 后复跑；commit/push focused branch，不 merge/close #47
+
+### Issue #47 验证计划
+
+1. Phase identity → verify：control master、control readiness check、guest baseline/upload/finalization/cleanup 与 control exit/master close 都使用闭集 phase，不从命令文本或任意对象属性推断。
+2. Bounded result → verify：schema-v1 保留 status、exit/signal、stdout/stderr、primary code/message、termination 与 lifecycle-cleanup；字符串继续受 8,192 code-unit 预算，图深/节点/children 上限不变。
+3. Ordering → verify：transport primary 仍先于 channel、guest、host cleanup；底层 result/cause 不被 phase wrapper 压平，cleanup 不冒充 primary。
+4. Security → verify：throwing getter、Proxy、credential、shell command、未批准 host path 不被反射或泄露；仅显式构造并冻结的 SSH evidence 可扩展 serializer record。
+5. Real child → verify：actual default operations 只注入既有 `establishHostOwnership` seam，双跑均 exit 1、stdout empty、单行 schema-v1 stderr 且 bytes identical。
+6. Forbidden scope → verify：不运行、修改、删除或复用 Tart VM；不读取 terminal #42 worktree，不触碰 Edge/LaunchServices inventories、candidate/evidence/deployment/production。
+
+### Issue #47 Final Review
+
+- 每个 failure-capable SSH boundary 现在使用闭集 `sshPhase`，并以 WeakMap 品牌只公开 allowlisted status、exit/signal、stdout/stderr、error、termination 与 lifecycle-cleanup；命令、argv、配置、凭据和未批准路径不进入反射面。
+- SSH evidence 与外层 error/cause/aggregate 共用 depth 8、64 nodes、16 children 与 8,192 code-unit 预算。压力回归证明组合图保持 `records <= 64` 并显式输出 `node-count` truncation；getter、Proxy 与超长/秘密字段 regression 全部通过。
+- readiness 与 master-close timeout 在 TERM/KILL/reap 后保留完整 termination；真实 child 在 SIGTERM 后才写 stdout/stderr 并以 `SIGTERM` 关闭，最终 phase 精确保留 late output、signal 与 primary-before-cleanup 顺序。
+- actual default production assembly 只在既有 `establishHostOwnership` external-effect seam 注入 sentinel；双跑均为单行、字节一致的 schema-v1 stderr、空 stdout、exit 1，未产生外部效果。
+- 最终门禁通过：focused 56/56、lint、typecheck、Vitest 44 files / 428 tests、release 229 top-level / 476 total、production build/public verifier、audit 0 vulnerabilities 与 `git diff --check`。release 首轮唯一并发时序用例在更早的 `candidate-reverify` 观察到同一漂移；该用例隔离 1/1 和随后完整 release 476/476 均通过，未修改无关代码。
+- Spec 最终复审 ACCEPT / 0 findings；Standards 最终复审 ACCEPT / 0 findings。全程未运行、修改、删除或复用 Tart VM，未触碰 Edge/LaunchServices inventories、candidate/evidence/deployment/production 或 terminal #42 worktree；不 merge/close #47。

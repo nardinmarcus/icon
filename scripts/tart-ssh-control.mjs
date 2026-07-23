@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, rmSync, rmdirSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { pipeline } from 'node:stream/promises'
+import { createSshPhaseError, withSshPhaseTerminalResult } from './cli-error.mjs'
 
 const DEFAULT_LIMITS = Object.freeze({
   connectReadyTimeoutMs: 20_000,
@@ -489,16 +490,23 @@ async function waitForDefaultControlReady(config, master, runControlOperation) {
     if (master.state.settled) {
       const output = master.state.output()
       const result = controlMasterResult(master.state.terminalResult, output)
-      throw protocolError(result.error?.code ?? 'SSH_CONTROL_MASTER_EXIT', result.error?.message ?? 'SSH control master exited.')
+      throw createSshPhaseError(
+        'control-master',
+        result,
+        'SSH_CONTROL_MASTER_EXIT',
+        'SSH control master exited.',
+      )
     }
     const identity = readSocketIdentity(config.controlPath)
     if (identity) {
       const check = await runControlOperation('check')
       const result = normalizeControlOperationResult(check)
       if (result.status !== 'passed') {
-        throw protocolError(
-          result.error?.code ?? 'SSH_CONTROL_CHECK_FAILED',
-          result.error?.message ?? 'SSH control check failed.',
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          'SSH_CONTROL_CHECK_FAILED',
+          'SSH control check failed.',
         )
       }
       const confirmed = readSocketIdentity(config.controlPath)
@@ -509,10 +517,28 @@ async function waitForDefaultControlReady(config, master, runControlOperation) {
     }
     await sleep(config.pollIntervalMs)
   }
-  throw protocolError('SSH_CONTROL_READY_TIMEOUT', 'SSH control master did not become ready.')
+  throw createSshPhaseError(
+    'control-readiness-check',
+    {
+      status: 'failed',
+      exitCode: null,
+      signal: null,
+      ...master.state.output(),
+      timedOut: true,
+      error: {
+        code: 'SSH_CONTROL_READY_TIMEOUT',
+        message: 'SSH control master did not become ready.',
+      },
+    },
+    'SSH_CONTROL_READY_TIMEOUT',
+    'SSH control master did not become ready.',
+  )
 }
 
-function cleanupResultError(value, fallbackCode, fallbackMessage) {
+function cleanupResultError(value, fallbackCode, fallbackMessage, phaseId = null) {
+  if (phaseId !== null) {
+    return createSshPhaseError(phaseId, value, fallbackCode, fallbackMessage)
+  }
   if (value instanceof Error) return value
   const code = value?.code ?? value?.error?.code ?? fallbackCode
   const message = value?.message ?? value?.error?.message ?? fallbackMessage
@@ -610,6 +636,12 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
       graceMs: config.terminationGraceMs,
       reapMs: config.killReapTimeoutMs,
     })
+    const primaryWithTermination = withSshPhaseTerminalResult(
+      primary,
+      master.state.terminalResult,
+      master.state.output(),
+      termination,
+    )
     const cleanupErrors = termination.failures.map((failure) => cleanupResultError(
       failure,
       'SSH_CONTROL_MASTER_CLEANUP_FAILED',
@@ -621,11 +653,14 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
       cleanupErrors.push(error)
     }
     if (cleanupErrors.length > 0) {
-      const aggregate = new AggregateError([primary, ...cleanupErrors], 'SSH control creation and cleanup failed.')
-      aggregate.code = primary?.code ?? 'SSH_CONTROL_CREATE_FAILED'
+      const aggregate = new AggregateError(
+        [primaryWithTermination, ...cleanupErrors],
+        'SSH control creation and cleanup failed.',
+      )
+      aggregate.code = primaryWithTermination?.code ?? 'SSH_CONTROL_CREATE_FAILED'
       throw aggregate
     }
-    throw primary
+    throw primaryWithTermination
   }
 
   let closed = false
@@ -898,6 +933,7 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
             result,
             'SSH_CONTROL_EXIT_FAILED',
             'SSH control exit operation failed.',
+            'control-exit',
           ))
         }
       } catch (error) {
@@ -905,14 +941,28 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
       }
       const graceful = await waitBounded(master.state.terminal, config.closeTimeoutMs)
       if (!graceful.settled) {
-        failures.push(protocolError(
-          'SSH_CONTROL_CLOSE_TIMEOUT',
-          'SSH control master did not close within its graceful deadline.',
-        ))
         const termination = await master.terminate({
           graceMs: config.terminationGraceMs,
           reapMs: config.killReapTimeoutMs,
         })
+        const terminal = master.state.terminalResult
+        failures.push(createSshPhaseError(
+          'control-master-close',
+          {
+            status: 'failed',
+            exitCode: terminal?.exitCode ?? null,
+            signal: terminal?.signal ?? null,
+            ...master.state.output(),
+            timedOut: true,
+            termination,
+            error: {
+              code: 'SSH_CONTROL_CLOSE_TIMEOUT',
+              message: 'SSH control master did not close within its graceful deadline.',
+            },
+          },
+          'SSH_CONTROL_CLOSE_TIMEOUT',
+          'SSH control master did not close within its graceful deadline.',
+        ))
         failures.push(...termination.failures.map((failure) => cleanupResultError(
           failure,
           'SSH_CONTROL_MASTER_CLEANUP_FAILED',
@@ -930,6 +980,7 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
             masterResult,
             'SSH_CONTROL_MASTER_CLOSE_FAILED',
             'SSH control master closed with a terminal failure.',
+            'control-master-close',
           ))
         }
       }

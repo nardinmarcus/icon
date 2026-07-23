@@ -3,6 +3,11 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import {
+  CLI_ERROR_LIMITS,
+  createSshPhaseError,
+  serializeCliError,
+} from '../../scripts/cli-error.mjs'
 
 const repositoryRoot = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const harness = path.join(repositoryRoot, 'tests/release/fixtures/cli-error-harness.mjs')
@@ -146,4 +151,100 @@ test('real CLI contains Proxy-backed AggregateError metadata failures', () => {
     assert.deepEqual(proxy.errorsTruncated, { reason: 'unavailable' })
     assert.equal('errors' in proxy, false)
   }
+})
+
+test('serializes only closed SSH phase evidence and bounded allowlisted result fields', () => {
+  const { envelope, raw } = runScenario('ssh-phase-security')
+  const sshPhase = envelope.error.cause.sshPhase
+
+  assert.equal(sshPhase.id, 'guest-baseline')
+  assert.equal(sshPhase.result.status, 'failed')
+  assert.equal(sshPhase.result.exitCode, 1)
+  assert.equal(sshPhase.result.signal, null)
+  assert.equal(sshPhase.result.error.code, 'REMOTE_STDERR')
+  assert.equal(sshPhase.result.stderr.length, 8_192)
+  assert.deepEqual(sshPhase.result.stderrTruncated, {
+    reason: 'string-length',
+    omitted: 20,
+  })
+  assert.deepEqual(sshPhase.result.lifecycleCleanup, {
+    status: 'failed',
+    error: { code: 'SSH_PROCESS_GROUP_SURVIVED', message: 'descendant survived' },
+    failures: [{ code: 'SSH_PIPE_ABORT_REAP_TIMEOUT', message: 'pipe survived' }],
+    termination: {
+      status: 'failed',
+      failures: [],
+      failuresTruncated: { reason: 'unavailable' },
+    },
+  })
+  for (const forbidden of [
+    'raw-command-must-not-appear',
+    'raw-args-must-not-appear',
+    'raw-credential-must-not-appear',
+    'raw-host-path-must-not-appear',
+    'result-getter-must-not-run',
+    'lifecycle-command-must-not-appear',
+    'lifecycle-credential-must-not-appear',
+    'lifecycle-getter-must-not-run',
+    'proxy-failure-must-not-appear',
+    'phase-proxy-trap-must-not-run',
+  ]) assert.doesNotMatch(raw, new RegExp(forbidden))
+
+  assert.throws(
+    () => createSshPhaseError(
+      'guest-command-text-must-not-become-a-phase',
+      {},
+      'TEST_FAILURE',
+      'test failure',
+    ),
+    /closed phase identifier/,
+  )
+})
+
+test('charges every structured SSH evidence record to the shared graph budget', () => {
+  const long = 'x'.repeat(CLI_ERROR_LIMITS.maxStringLength + 64)
+  const failures = Array.from(
+    { length: CLI_ERROR_LIMITS.maxAggregateErrors },
+    (_, index) => ({ code: `FAILURE_${index}`, message: long, systemCode: 'EPERM' }),
+  )
+  const commandResult = {
+    status: 'failed',
+    exitCode: 1,
+    signal: null,
+    stdout: long,
+    stderr: long,
+    error: { code: 'REMOTE_STDERR', message: long },
+    termination: { status: 'failed', termSent: true, killSent: true, failures },
+    lifecycleCleanup: {
+      status: 'failed',
+      error: { code: 'SSH_PROCESS_GROUP_SURVIVED', message: long },
+      failures,
+      termination: { status: 'failed', termSent: true, killSent: true, failures },
+    },
+  }
+  const serialized = serializeCliError(new AggregateError(
+    Array.from(
+      { length: CLI_ERROR_LIMITS.maxAggregateErrors },
+      () => createSshPhaseError(
+        'guest-baseline',
+        commandResult,
+        'GUEST_BASELINE_FAILED',
+        'Clean guest baseline failed.',
+      ),
+    ),
+    'bounded SSH phase graph',
+  ))
+  const countRecords = (value) => {
+    if (!value || typeof value !== 'object') return 0
+    if (Array.isArray(value)) return value.reduce((total, child) => total + countRecords(child), 0)
+    if ('truncated' in value || ('reason' in value && Object.keys(value).every((key) => ['reason', 'omitted'].includes(key)))) {
+      return 0
+    }
+    return 1 + Object.values(value).reduce((total, child) => total + countRecords(child), 0)
+  }
+  const encoded = JSON.stringify(serialized)
+
+  assert.ok(countRecords(serialized) <= CLI_ERROR_LIMITS.maxNodes)
+  assert.ok(encoded.length < 2_000_000)
+  assert.match(encoded, /node-count/)
 })

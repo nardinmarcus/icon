@@ -694,12 +694,99 @@ test('preserves the complete nested control-channel result in the CLI error grap
   })
 
   const result = await runEdgeTartTransport(plan(), operations)
-  const serialized = JSON.stringify(serializeCliError(result.failure))
+  const serialized = serializeCliError(result.failure)
+  const sshPhase = serialized.errors[0].cause.sshPhase
 
-  for (const evidence of [
-    'SSH_COMMAND_TIMEOUT', 'exitCode=143', 'signal=SIGTERM', 'remote stderr',
-    'SSH_PROCESS_SIGNAL_FAILED', 'EPERM', 'SSH_PROCESS_GROUP_SURVIVED', 'SSH_PIPE_ABORT_REAP_TIMEOUT',
-  ]) assert.equal(serialized.includes(evidence), true, evidence)
+  assert.equal(sshPhase.id, 'guest-upload')
+  assert.deepEqual(sshPhase.result, {
+    status: 'failed',
+    exitCode: 143,
+    signal: 'SIGTERM',
+    stdout: 'partial',
+    stderr: 'remote stderr\n',
+    error: { code: 'SSH_COMMAND_TIMEOUT', message: 'deadline exceeded' },
+    termination: {
+      status: 'failed', termSent: true, killSent: true, groupGone: true,
+      failures: [{ code: 'SSH_PROCESS_SIGNAL_FAILED', message: 'TERM failed', systemCode: 'EPERM' }],
+    },
+    lifecycleCleanup: {
+      status: 'failed',
+      error: { code: 'SSH_PROCESS_GROUP_SURVIVED', message: 'descendant survived' },
+      failures: [{ code: 'SSH_PIPE_ABORT_REAP_TIMEOUT', message: 'pipe survived' }],
+    },
+  })
+})
+
+test('preserves stable guest phases, bounded command results, lifecycle cleanup, and outer cleanup order', async () => {
+  const preparedRows = plan().rows.map((row, index) => ({
+    ...row,
+    archivePath: `/private/tmp/icon-edge-upload-issue42-20260723t040300z/edge-${row.version}.tar.gz`,
+    archiveBytes: 100 + index,
+    archiveSha256: String(index + 1).repeat(64),
+    archiveMembers: 1169,
+    transportManifestSha256: validateEdgeTartTransportPlan(plan()).rows[index].transportManifestSha256,
+    vendorManifestSha256: validateEdgeTartTransportPlan(plan()).rows[index].vendorManifestSha256,
+  }))
+  const baselineResult = {
+    status: 'failed',
+    exitCode: 1,
+    signal: null,
+    stdout: 'partial baseline',
+    stderr: 'guest baseline warning\n',
+    error: { code: 'REMOTE_STDERR', message: 'Remote command emitted stderr.' },
+    lifecycleCleanup: {
+      status: 'failed',
+      error: { code: 'SSH_PROCESS_GROUP_SURVIVED', message: 'baseline descendant survived' },
+      termination: {
+        status: 'failed', termSent: true, killSent: true, graceMs: 5, reapMs: 5,
+        failures: [{ code: 'SSH_PROCESS_SIGNAL_FAILED', message: 'baseline TERM failed', systemCode: 'EPERM' }],
+      },
+      failures: [{ code: 'SSH_PIPE_ABORT_REAP_TIMEOUT', message: 'baseline pipe survived' }],
+    },
+  }
+  const cleanupResult = {
+    status: 'failed',
+    exitCode: 23,
+    signal: null,
+    stdout: '',
+    stderr: 'guest cleanup failed\n',
+    error: { code: 'REMOTE_EXIT', message: 'Remote command exited with 23.' },
+  }
+  const channelCloseFailure = Object.assign(new Error('control exit failed'), { code: 'SSH_CONTROL_EXIT_FAILED' })
+  const channel = {
+    async run(command) {
+      if (command.includes('icon-edge-baseline')) return baselineResult
+      if (command.includes('icon-edge-cleanup')) return cleanupResult
+      assert.fail(`unexpected command: ${command}`)
+    },
+    async close() { return { status: 'failed', failures: [channelCloseFailure] } },
+  }
+  const operations = createEdgeTartTransportOperations(plan(), {
+    prepareAuthorityHost: async () => ({ guest: { guestIp: '192.168.64.8' }, rows: preparedRows }),
+    createControlChannel: async () => channel,
+    openArchiveStream: () => 'archive-stream',
+    cleanupAuthorityHost: async () => {
+      throw Object.assign(new Error('host cleanup failed'), { code: 'HOST_CLEANUP_FAILED' })
+    },
+  })
+
+  const result = await runEdgeTartTransport(plan(), operations)
+  const serialized = serializeCliError(result.failure)
+
+  assert.deepEqual(serialized.errors.map(({ name }) => name), [
+    'REMOTE_STDERR',
+    'SSH_CONTROL_EXIT_FAILED',
+    'REMOTE_EXIT',
+    'HOST_CLEANUP_FAILED',
+  ])
+  assert.deepEqual(serialized.errors[0].cause.sshPhase, {
+    id: 'guest-baseline',
+    result: baselineResult,
+  })
+  assert.deepEqual(serialized.errors[2].cause.sshPhase, {
+    id: 'guest-cleanup',
+    result: cleanupResult,
+  })
 })
 
 test('emits one real CLI JSON result with strict stdout stderr separation', () => {
@@ -792,6 +879,41 @@ test('runs the actual default production assembly through a real Node child at t
   assert.equal(failure.status, 'failed')
   assert.equal(failure.error.errors[0].name, 'DEFAULT_PREPARE_HOST_ENTERED')
   assert.equal(result.stderr.includes('Unexpected Edge transport plan option: hostWorkingRoot'), false)
+})
+
+test('emits byte-identical bounded SSH phase evidence through the actual default production assembly', () => {
+  const run = () => spawnSync(process.execPath, [cliHarness, 'default-production-observability'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+    timeout: 5_000,
+  })
+  const first = run()
+  const second = run()
+
+  for (const result of [first, second]) {
+    assert.equal(result.error, undefined)
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout, '')
+    assert.equal(result.stderr.endsWith('\n'), true)
+    assert.equal(result.stderr.slice(0, -1).includes('\n'), false)
+  }
+  assert.equal(second.stderr, first.stderr)
+  const failure = JSON.parse(first.stderr)
+  assert.equal(failure.schemaVersion, 1)
+  assert.equal(failure.status, 'failed')
+  assert.equal(failure.error.errors[0].name, 'REMOTE_STDERR')
+  assert.deepEqual(failure.error.errors[0].cause.sshPhase, {
+    id: 'guest-baseline',
+    result: {
+      status: 'failed',
+      exitCode: 1,
+      signal: null,
+      stdout: '',
+      stderr: 'remote verifier rejected archive\n',
+      error: { code: 'REMOTE_STDERR', message: 'Remote command emitted stderr.' },
+    },
+  })
+  assert.doesNotMatch(first.stderr, /raw-command-must-not-appear|raw-credential-must-not-appear/)
 })
 
 test('normalizes a missing host executable once without a delayed unhandled child error', () => {

@@ -1,5 +1,9 @@
 import process from 'node:process'
-import { CLI_ERROR_LIMITS, formatCliErrorEnvelope } from '../../../scripts/cli-error.mjs'
+import {
+  CLI_ERROR_LIMITS,
+  createSshPhaseError,
+  formatCliErrorEnvelope,
+} from '../../../scripts/cli-error.mjs'
 
 function defineFixedStack(error, stack) {
   Object.defineProperty(error, 'stack', {
@@ -157,6 +161,49 @@ function revokedProxyErrorsFailure() {
   return error
 }
 
+function sshPhaseSecurityFailure() {
+  const lifecycleCleanup = {
+    status: 'failed',
+    error: { code: 'SSH_PROCESS_GROUP_SURVIVED', message: 'descendant survived' },
+    failures: [{ code: 'SSH_PIPE_ABORT_REAP_TIMEOUT', message: 'pipe survived' }],
+    command: 'lifecycle-command-must-not-appear',
+    credential: 'lifecycle-credential-must-not-appear',
+    termination: {
+      status: 'failed',
+      failures: new Proxy([{ code: 'PROXY_FAILURE', message: 'proxy-failure-must-not-appear' }], {
+        getOwnPropertyDescriptor() { throw new Error('phase-proxy-trap-must-not-run') },
+      }),
+    },
+  }
+  Object.defineProperty(lifecycleCleanup, 'hostPath', {
+    enumerable: true,
+    get() { throw new Error('lifecycle-getter-must-not-run') },
+  })
+  const result = {
+    status: 'failed',
+    exitCode: 1,
+    signal: null,
+    stdout: '',
+    stderr: `exact remote stderr\n${'x'.repeat(CLI_ERROR_LIMITS.maxStringLength)}`,
+    error: { code: 'REMOTE_STDERR', message: 'Remote command emitted stderr.' },
+    lifecycleCleanup,
+    command: 'raw-command-must-not-appear',
+    args: ['raw-args-must-not-appear'],
+    credential: 'raw-credential-must-not-appear',
+    hostPath: '/private/tmp/raw-host-path-must-not-appear',
+  }
+  Object.defineProperty(result, 'config', {
+    enumerable: true,
+    get() { throw new Error('result-getter-must-not-run') },
+  })
+  return createSshPhaseError(
+    'guest-baseline',
+    result,
+    'GUEST_BASELINE_FAILED',
+    'Clean guest baseline failed.',
+  )
+}
+
 const scenarios = {
   ordered: orderedFailure,
   cycle: cycleFailure,
@@ -167,6 +214,7 @@ const scenarios = {
   'proxy-errors': proxyErrorsFailure,
   'transparent-proxy-errors': transparentProxyErrorsFailure,
   'revoked-proxy-errors': revokedProxyErrorsFailure,
+  'ssh-phase-security': sshPhaseSecurityFailure,
 }
 
 try {

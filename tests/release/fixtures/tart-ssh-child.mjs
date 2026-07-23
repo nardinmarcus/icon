@@ -24,10 +24,16 @@ if (mode === 'master' || mode === 'master-ignore-exit' || mode === 'master-succe
   })
   if (mode === 'master-ignore-exit') process.on('SIGTERM', () => {})
   server.listen(socketPath)
-} else if (mode === 'master-no-socket') {
+} else if (mode === 'master-no-socket-late-term') {
   const [pidFile] = args
   appendFileSync(pidFile, `${process.pid}\n`)
-  process.on('SIGTERM', () => {})
+  process.once('SIGTERM', () => {
+    process.stdout.write('late termination output\n', () => {
+      process.stderr.write('late termination diagnostic\n', () => {
+        process.kill(process.pid, 'SIGTERM')
+      })
+    })
+  })
   setInterval(() => {}, 1_000)
 } else if (mode === 'control') {
   const [socketPath, scenario, pidFile, option, requestedOperation] = args
