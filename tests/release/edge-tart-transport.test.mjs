@@ -881,6 +881,32 @@ test('runs the actual default production assembly through a real Node child at t
   assert.equal(result.stderr.includes('Unexpected Edge transport plan option: hostWorkingRoot'), false)
 })
 
+test('advances canonical control readiness inside the actual default Edge assembly using only the existing seam', () => {
+  const result = spawnSync(process.execPath, [cliHarness, 'default-production-readiness'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+    timeout: 7_000,
+  })
+
+  assert.equal(result.error, undefined, result.error?.message)
+  assert.equal(result.status, 0)
+  assert.equal(result.signal, null)
+  assert.equal(result.stderr, '')
+  const readiness = JSON.parse(result.stdout)
+  assert.equal(readiness.status, 'passed')
+  assert.equal(readiness.classification, 'control-master-ready')
+  assert.equal(readiness.masterPid, readiness.masterPidBefore)
+  assert.equal(readiness.masterPid, readiness.masterPidAfter)
+  assert.equal(readiness.result.classification, 'control-check-readiness')
+  assert.equal(readiness.result.exitCode, 0)
+  assert.equal(readiness.result.signal, null)
+  assert.equal(readiness.result.stdout, '')
+  assert.equal(readiness.result.stderr, `Master running (pid=${readiness.masterPid})\r\n`)
+  assert.equal(readiness.result.error, null)
+  assert.equal(readiness.result.termination, null)
+  assert.deepEqual(readiness.socketIdentityAfter, readiness.socketIdentityBefore)
+})
+
 test('emits byte-identical bounded SSH phase evidence through the actual default production assembly', () => {
   const run = () => spawnSync(process.execPath, [cliHarness, 'default-production-observability'], {
     cwd: repositoryRoot,

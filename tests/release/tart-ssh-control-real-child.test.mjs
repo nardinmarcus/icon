@@ -19,8 +19,8 @@ function processExists(pid) {
   }
 }
 
-function runHarness(scenario) {
-  const parent = mkdtempSync(path.join(os.tmpdir(), 'icon-issue45-real-'))
+function invokeHarness(scenario, prefix) {
+  const parent = mkdtempSync(path.join(os.tmpdir(), prefix))
   const root = path.join(parent, 'owned')
   const result = spawnSync(process.execPath, [harness, scenario, root], {
     cwd: repositoryRoot,
@@ -37,23 +37,57 @@ function runHarness(scenario) {
       .map(Number)
   } catch {}
   const survivors = pids.filter(processExists)
-  for (const pid of survivors) {
-    try {
-      process.kill(pid, 'SIGKILL')
-    } catch (error) {
-      if (error.code !== 'ESRCH') throw error
+  try {
+    return { result, survivors }
+  } finally {
+    for (const pid of survivors) {
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error
+      }
     }
+    if (survivors.length > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
+    rmSync(parent, { recursive: true, force: true })
   }
-  if (survivors.length > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
+}
+
+function runHarness(scenario) {
+  const { result, survivors } = invokeHarness(scenario, 'icon-issue45-real-')
   assert.equal(result.error, undefined, result.error?.message)
   assert.equal(result.status, 1)
   assert.equal(result.signal, null)
   assert.equal(result.stdout, '')
   const envelope = JSON.parse(result.stderr)
   assert.deepEqual(survivors, [], `helper left orphan processes: ${survivors.join(', ')}`)
-  rmSync(parent, { recursive: true, force: true })
   return { envelope, raw: result.stderr }
 }
+
+function runSuccessfulReadinessHarness() {
+  const { result, survivors } = invokeHarness('ready-success', 'i48-ready-')
+  assert.equal(result.error, undefined, result.error?.message)
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.signal, null)
+  assert.equal(result.stderr, '')
+  const readiness = JSON.parse(result.stdout)
+  assert.deepEqual(survivors, [], `helper left orphan processes: ${survivors.join(', ')}`)
+  return readiness
+}
+
+test('actual default control operation accepts the owned OpenSSH-style readiness diagnostic', () => {
+  const readiness = runSuccessfulReadinessHarness()
+  assert.equal(readiness.status, 'passed')
+  assert.equal(readiness.classification, 'control-master-ready')
+  assert.equal(readiness.masterPidBefore, readiness.masterPid)
+  assert.equal(readiness.masterPidAfter, readiness.masterPid)
+  assert.equal(readiness.result.classification, 'control-check-readiness')
+  assert.equal(readiness.result.exitCode, 0)
+  assert.equal(readiness.result.signal, null)
+  assert.equal(readiness.result.stdout, '')
+  assert.equal(readiness.result.stderr, `Master running (pid=${readiness.masterPid})\r\n`)
+  assert.equal(readiness.result.termination, null)
+  assert.deepEqual(readiness.socketIdentityBefore, readiness.socketIdentityAfter)
+})
 
 test('real wrapper and TERM-ignoring descendant are KILLed with no orphan and deterministic stderr', () => {
   const first = runHarness('timeout')

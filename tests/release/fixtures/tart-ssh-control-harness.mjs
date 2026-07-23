@@ -63,6 +63,15 @@ try {
     closeTimeoutMs: scenario === 'close-timeout' ? 100 : 1_000,
     pollIntervalMs: 5,
   })
+  if (scenario === 'ready-success') {
+    const readiness = channel.readiness
+    const close = await channel.close()
+    if (close.status !== 'passed') {
+      throw close.failures[0] ?? fixedError('HarnessError', 'The real control master did not close cleanly.')
+    }
+    process.stdout.write(`${JSON.stringify(readiness)}\n`)
+    process.exitCode = 0
+  } else {
   const result = await channel.run('ignored-command')
   const close = await channel.close()
   const expectedCommandCode = scenario === 'success-descendant'
@@ -89,6 +98,7 @@ try {
       ? 'Remote wrapper exited while an owned descendant survived.'
       : 'Remote command exceeded its post-connect deadline.',
   )
+  }
 } catch (error) {
   const expected = scenario === 'ready-timeout'
     ? 'SSH_CONTROL_READY_TIMEOUT'
@@ -99,7 +109,7 @@ try {
             || scenario === 'control-success-descendant'
             ? 'SSH_PROCESS_GROUP_SURVIVED'
             : 'SSH_COMMAND_TIMEOUT'))
-  const recognized = error?.code === expected || error?.name === expected
+  const recognized = scenario !== 'ready-success' && (error?.code === expected || error?.name === expected)
   const preserveSshPhase = recognized
     && ['ready-timeout', 'close-timeout'].includes(scenario)
     && error?.cause?.name === 'SSH_PHASE_RESULT'

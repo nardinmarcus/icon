@@ -353,8 +353,8 @@ function attachLifecycleFailure(original, error, termination = null, failures = 
   }
 }
 
-async function finalizeOwnedTerminal(owned, terminal, output, config) {
-  const original = commandResult(terminal, output)
+async function finalizeOwnedTerminal(owned, terminal, output, config, normalize = commandResult) {
+  const original = normalize(terminal, output)
   let residualAlive = false
   let probeError
   try {
@@ -472,7 +472,13 @@ async function runDefaultControlOperation(operation, config, dependencies) {
     })
   }
   const terminal = owned.state.terminalResult ?? await owned.state.terminal
-  const result = await finalizeOwnedTerminal(owned, terminal, owned.state.output(), config)
+  const result = await finalizeOwnedTerminal(
+    owned,
+    terminal,
+    owned.state.output(),
+    config,
+    operation === 'check' ? controlCheckProcessResult : commandResult,
+  )
   return {
     ...result,
     termination: termination ?? result.lifecycleCleanup?.termination ?? null,
@@ -482,6 +488,144 @@ async function runDefaultControlOperation(operation, config, dependencies) {
 function normalizeControlOperationResult(value) {
   if (value?.status === 'passed' || value?.status === 'failed') return value
   return commandResult(value, { stdout: value?.stdout ?? '', stderr: value?.stderr ?? '' })
+}
+
+function controlCheckProcessResult(terminal, output) {
+  if (terminal.error || terminal.signal || terminal.exitCode !== 0) {
+    return commandResult(terminal, output)
+  }
+  return {
+    status: 'passed',
+    exitCode: 0,
+    signal: null,
+    ...output,
+    error: null,
+  }
+}
+
+function failedControlCheckResult(value, code, message) {
+  return {
+    status: 'failed',
+    exitCode: value?.exitCode ?? null,
+    signal: value?.signal ?? null,
+    stdout: value?.stdout ?? '',
+    stderr: value?.stderr ?? '',
+    error: { code, message },
+    termination: value?.termination ?? value?.lifecycleCleanup?.termination ?? null,
+    ...(value?.lifecycleCleanup ? { lifecycleCleanup: value.lifecycleCleanup } : {}),
+  }
+}
+
+function normalizeControlCheckResult(value, ownedMasterPid) {
+  if (!value || typeof value !== 'object') {
+    return failedControlCheckResult(
+      value,
+      'SSH_CONTROL_CHECK_RESULT_INVALID',
+      'SSH control check returned an invalid result.',
+    )
+  }
+  if (value.status === 'failed') {
+    const lifecycleError = value.lifecycleCleanup?.status === 'failed'
+      ? value.lifecycleCleanup.error
+      : null
+    if (value.error || !lifecycleError) return value
+    return { ...value, error: lifecycleError }
+  }
+  if (value.status !== undefined && value.status !== 'passed') {
+    return failedControlCheckResult(
+      value,
+      'SSH_CONTROL_CHECK_RESULT_INVALID',
+      'SSH control check returned an unknown status.',
+    )
+  }
+  if (value.lifecycleCleanup?.status === 'failed') {
+    return failedControlCheckResult(
+      value,
+      value.lifecycleCleanup.error?.code ?? 'SSH_CONTROL_CHECK_LIFECYCLE_FAILED',
+      value.lifecycleCleanup.error?.message ?? 'SSH control check lifecycle cleanup failed.',
+    )
+  }
+  if (value.termination?.status === 'failed') {
+    return failedControlCheckResult(
+      value,
+      value.termination.error?.code ?? 'SSH_CONTROL_CHECK_LIFECYCLE_FAILED',
+      value.termination.error?.message ?? 'SSH control check termination failed.',
+    )
+  }
+  if (value.termination !== null && value.termination !== undefined) {
+    return failedControlCheckResult(
+      value,
+      'SSH_CONTROL_CHECK_LIFECYCLE_FAILED',
+      'SSH control check required termination.',
+    )
+  }
+  if (value.error) {
+    return failedControlCheckResult(
+      value,
+      value.error.code ?? 'SSH_CONTROL_CHECK_FAILED',
+      value.error.message ?? 'SSH control check failed.',
+    )
+  }
+  if (value.signal !== null || value.exitCode !== 0) {
+    return commandResult(
+      { error: null, exitCode: value.exitCode ?? null, signal: value.signal ?? null },
+      { stdout: value.stdout ?? '', stderr: value.stderr ?? '' },
+    )
+  }
+  if (value.stdout !== '') {
+    return failedControlCheckResult(
+      value,
+      'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID',
+      'SSH control check stdout must be empty.',
+    )
+  }
+  if (typeof value.stderr !== 'string' || Buffer.byteLength(value.stderr, 'utf8') > 96) {
+    return failedControlCheckResult(
+      value,
+      'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID',
+      'SSH control check diagnostic is invalid or exceeds its bound.',
+    )
+  }
+  const match = /^Master running \(pid=([1-9][0-9]*)\)\r?\n$/.exec(value.stderr)
+  if (!match) {
+    return failedControlCheckResult(
+      value,
+      'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID',
+      'SSH control check diagnostic is not canonical.',
+    )
+  }
+  if (match[1] !== String(ownedMasterPid)) {
+    return failedControlCheckResult(
+      value,
+      'SSH_CONTROL_MASTER_PID_MISMATCH',
+      'SSH control check diagnostic does not name the owned master PID.',
+    )
+  }
+  return Object.freeze({
+    status: 'passed',
+    classification: 'control-check-readiness',
+    exitCode: 0,
+    signal: null,
+    stdout: '',
+    stderr: value.stderr,
+    error: null,
+    termination: null,
+  })
+}
+
+function assertOwnedMasterPid(master, expectedPid) {
+  if (master.pid !== expectedPid || master.child.pid !== expectedPid) {
+    throw protocolError(
+      'SSH_CONTROL_MASTER_PID_CHANGED',
+      'Owned SSH control-master PID changed during readiness proof.',
+    )
+  }
+  if (master.state.settled) {
+    throw protocolError(
+      'SSH_CONTROL_MASTER_EXIT',
+      'Owned SSH control master exited during readiness proof.',
+    )
+  }
 }
 
 async function waitForDefaultControlReady(config, master, runControlOperation) {
@@ -499,8 +643,15 @@ async function waitForDefaultControlReady(config, master, runControlOperation) {
     }
     const identity = readSocketIdentity(config.controlPath)
     if (identity) {
+      const ownedMasterPid = master.pid
+      assertOwnedMasterPid(master, ownedMasterPid)
       const check = await runControlOperation('check')
-      const result = normalizeControlOperationResult(check)
+      let result = normalizeControlCheckResult(check, ownedMasterPid)
+      try {
+        assertOwnedMasterPid(master, ownedMasterPid)
+      } catch (error) {
+        result = failedControlCheckResult(check, error.code, error.message)
+      }
       if (result.status !== 'passed') {
         throw createSshPhaseError(
           'control-readiness-check',
@@ -511,9 +662,47 @@ async function waitForDefaultControlReady(config, master, runControlOperation) {
       }
       const confirmed = readSocketIdentity(config.controlPath)
       if (!sameIdentity(identity, confirmed)) {
-        throw protocolError('SSH_CONTROL_SOCKET_CHANGED', 'Control socket changed during readiness proof.')
+        const socketCode = confirmed ? 'SSH_CONTROL_SOCKET_CHANGED' : 'SSH_CONTROL_SOCKET_LOST'
+        result = failedControlCheckResult(
+          check,
+          socketCode,
+          confirmed
+            ? 'Control socket changed during readiness proof.'
+            : 'Control socket disappeared during readiness proof.',
+        )
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
+        )
       }
-      return identity
+      try {
+        assertOwnedMasterPid(master, ownedMasterPid)
+      } catch (error) {
+        result = failedControlCheckResult(check, error.code, error.message)
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
+        )
+      }
+      const socketIdentityBefore = Object.freeze({ ...identity })
+      const socketIdentityAfter = Object.freeze({ ...confirmed })
+      return Object.freeze({
+        socketIdentity: socketIdentityAfter,
+        readiness: Object.freeze({
+          status: 'passed',
+          classification: 'control-master-ready',
+          masterPid: ownedMasterPid,
+          masterPidBefore: ownedMasterPid,
+          masterPidAfter: ownedMasterPid,
+          socketIdentityBefore,
+          socketIdentityAfter,
+          result,
+        }),
+      })
     }
     await sleep(config.pollIntervalMs)
   }
@@ -627,10 +816,15 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
     ? (operation) => dependencies.runControlOperation(operation, config, master.child)
     : (operation) => runDefaultControlOperation(operation, config, dependencies)
   let socketIdentity
+  let readiness = null
   try {
-    socketIdentity = customReady
-      ? await customReady(config.controlPath, master.child, master.state.terminal)
-      : await waitForDefaultControlReady(config, master, runControlOperation)
+    if (customReady) {
+      socketIdentity = await customReady(config.controlPath, master.child, master.state.terminal)
+    } else {
+      const ready = await waitForDefaultControlReady(config, master, runControlOperation)
+      socketIdentity = ready.socketIdentity
+      readiness = ready.readiness
+    }
   } catch (primary) {
     const termination = await master.terminate({
       graceMs: config.terminationGraceMs,
@@ -998,6 +1192,7 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
 
   return Object.freeze({
     binding: config.binding ?? null,
+    readiness,
     run: runSession,
     close: closeChannel,
   })

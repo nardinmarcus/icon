@@ -1,15 +1,39 @@
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSshPhaseError } from '../../../scripts/cli-error.mjs'
 import {
   createDefaultEdgeTartTransportOperations,
+  createEdgeTartAuthorityChannel,
   createEdgeTartAuthorityPlan,
   executeEdgeTartTransportCli,
   runOwnedHostCommand,
   validateEdgeTartTransportPlan,
 } from '../../../scripts/edge-tart-transport.mjs'
+import { resolveTartGuest } from '../../../scripts/edge-tart-upload.mjs'
 
 const repositoryRoot = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)))
+const controlChild = path.join(repositoryRoot, 'tests/release/fixtures/tart-ssh-child.mjs')
+
+function killRecordedChildren(root) {
+  let pids = []
+  try {
+    pids = readFileSync(path.join(root, 'pids'), 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map(Number)
+  } catch {}
+  for (const pid of pids) {
+    try {
+      process.kill(pid, 'SIGKILL')
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    }
+  }
+  if (pids.length > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
+}
 const plan = {
   repositoryRoot,
   runId: 'issue42-cli-harness',
@@ -62,7 +86,83 @@ const hostPostflight = authorityRows.map((row) => ({
   allSliceSignatures: true,
   teamIdentifier: 'UBF8T346G9',
 }))
-if (mode === 'default-production-observability') {
+if (mode === 'default-production-readiness') {
+  const runId = `issue48-edge-${process.pid}`
+  const vmName = `icon-issue48-edge-${process.pid}`
+  const productionPlan = createEdgeTartAuthorityPlan(runId, vmName)
+  const hostWorkingRoot = `/private/tmp/icon-edge-upload-${runId}`
+  const archivePath = path.join(hostWorkingRoot, 'edge-150.0.4078.83.tar.gz')
+  const pidFile = path.join(hostWorkingRoot, 'pids')
+  const controlRequest = {
+    repositoryRoot,
+    runId,
+    vmName,
+    version: '150.0.4078.83',
+    hostWorkingRoot,
+    archivePath,
+    archiveBytes: 1,
+    archiveSha256: '0'.repeat(64),
+    archiveMembers: 1169,
+  }
+  let channel
+  mkdirSync(hostWorkingRoot, { mode: 0o700 })
+  try {
+    writeFileSync(archivePath, Buffer.from([0]), { flag: 'wx', mode: 0o600 })
+    writeFileSync(path.join(hostWorkingRoot, 'known_hosts'), 'fixture-host-key\n', { flag: 'wx', mode: 0o600 })
+    const guest = resolveTartGuest(controlRequest, {
+      runCommand: () => ({ error: null, status: 0, signal: null, stdout: '127.0.0.1\n', stderr: '' }),
+    })
+    const spawnProcess = (executable, args, options) => {
+      const socketIndex = args.indexOf('-S')
+      const socketPath = socketIndex >= 0 ? args[socketIndex + 1] : null
+      if (executable === '/opt/homebrew/bin/sshpass') {
+        return spawn(process.execPath, [controlChild, 'master', socketPath, pidFile], options)
+      }
+      const operationIndex = args.indexOf('-O')
+      if (executable === '/usr/bin/ssh' && operationIndex >= 0) {
+        return spawn(process.execPath, [
+          controlChild,
+          'control',
+          socketPath,
+          'ready-success',
+          pidFile,
+          '-O',
+          args[operationIndex + 1],
+        ], options)
+      }
+      return spawn(process.execPath, [controlChild, 'session-success', pidFile], options)
+    }
+    channel = await createEdgeTartAuthorityChannel(
+      productionPlan,
+      { controlRequest, guest },
+      { spawnProcess },
+    )
+    const readiness = channel.readiness
+    if (
+      readiness?.status !== 'passed'
+      || readiness.classification !== 'control-master-ready'
+      || readiness.result?.classification !== 'control-check-readiness'
+      || readiness.result.stderr !== `Master running (pid=${readiness.masterPid})\r\n`
+    ) {
+      throw Object.assign(new Error('Actual default Edge control readiness evidence was incomplete.'), {
+        code: 'DEFAULT_CONTROL_READINESS_FAILED',
+      })
+    }
+    const close = await channel.close()
+    channel = null
+    if (close.status !== 'passed') {
+      throw close.failures[0] ?? Object.assign(new Error('Default Edge control close failed.'), {
+        code: 'DEFAULT_CONTROL_CLOSE_FAILED',
+      })
+    }
+    process.stdout.write(`${JSON.stringify(readiness)}\n`)
+    process.exitCode = 0
+  } finally {
+    if (channel) await channel.close()
+    killRecordedChildren(hostWorkingRoot)
+    rmSync(hostWorkingRoot, { recursive: true, force: true })
+  }
+} else if (mode === 'default-production-observability') {
   const productionPlan = createEdgeTartAuthorityPlan('issue47-cli-harness', 'icon-issue47-cli-harness')
   const externalEffects = {
     establishHostOwnership() {

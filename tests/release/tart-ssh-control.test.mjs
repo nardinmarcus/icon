@@ -29,6 +29,222 @@ function closeServer(server) {
   return new Promise((resolve) => server.close(resolve))
 }
 
+async function openDefaultReadinessFixture({
+  diagnostic,
+  masterPid = 40101,
+  result = {},
+  duringCheck,
+} = {}) {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i48-unit-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const master = fakeChild(masterPid)
+  const server = net.createServer()
+  let listening
+  try {
+    const channel = await createTartSshControlChannel({
+      controlRoot,
+      controlPath,
+      master: { executable: 'sshpass', args: ['ssh-master'], env: { SSHPASS: 'admin' } },
+      session: { executable: 'ssh', args: ['-S', controlPath], env: {} },
+      control: { executable: 'ssh', args: ['-S', controlPath], env: {} },
+      connectReadyTimeoutMs: 200,
+      commandTimeoutMs: 100,
+      terminationGraceMs: 5,
+      killReapTimeoutMs: 5,
+      closeTimeoutMs: 20,
+      pollIntervalMs: 1,
+    }, {
+      spawnProcess: () => {
+        listening ??= listen(server, controlPath)
+        return master
+      },
+      runControlOperation: async (operation) => {
+        await listening
+        if (operation === 'check') {
+          await duringCheck?.({ master, server, controlPath })
+          return {
+            exitCode: 0,
+            signal: null,
+            stdout: '',
+            stderr: diagnostic,
+            ...result,
+          }
+        }
+        await closeServer(server)
+        setImmediate(() => master.emit('close', 0, null))
+        return { exitCode: 0, signal: null, stdout: '', stderr: '' }
+      },
+      killProcessGroup: () => {},
+      probeProcessGroup: () => false,
+    })
+    return {
+      channel,
+      async cleanup() {
+        await channel.close()
+        rmSync(parent, { recursive: true, force: true })
+      },
+    }
+  } catch (error) {
+    try {
+      await closeServer(server)
+    } catch {}
+    rmSync(parent, { recursive: true, force: true })
+    throw error
+  }
+}
+
+test('accepts only canonical LF or CRLF control-check diagnostics bound to the owned master and socket', async () => {
+  for (const newline of ['\n', '\r\n']) {
+    const diagnostic = `Master running (pid=40101)${newline}`
+    const fixture = await openDefaultReadinessFixture({ diagnostic })
+    try {
+      assert.equal(fixture.channel.readiness.status, 'passed')
+      assert.equal(fixture.channel.readiness.classification, 'control-master-ready')
+      assert.equal(fixture.channel.readiness.masterPid, 40101)
+      assert.equal(fixture.channel.readiness.masterPidBefore, 40101)
+      assert.equal(fixture.channel.readiness.masterPidAfter, 40101)
+      assert.deepEqual(fixture.channel.readiness.result, {
+        status: 'passed',
+        classification: 'control-check-readiness',
+        exitCode: 0,
+        signal: null,
+        stdout: '',
+        stderr: diagnostic,
+        error: null,
+        termination: null,
+      })
+      assert.deepEqual(
+        fixture.channel.readiness.socketIdentityBefore,
+        fixture.channel.readiness.socketIdentityAfter,
+      )
+      assert.ok(Object.isFrozen(fixture.channel.readiness))
+      assert.ok(Object.isFrozen(fixture.channel.readiness.result))
+      assert.ok(Object.isFrozen(fixture.channel.readiness.socketIdentityBefore))
+      assert.ok(Object.isFrozen(fixture.channel.readiness.socketIdentityAfter))
+    } finally {
+      await fixture.cleanup()
+    }
+  }
+})
+
+test('rejects every noncanonical or unbounded control-check diagnostic', async () => {
+  const diagnostics = [
+    '',
+    'Master running (pid=40101)',
+    'Master running (pid=40101)\r',
+    ' Master running (pid=40101)\n',
+    'Master running (pid=40101) \n',
+    'Master running (pid=40101)\nextra\n',
+    'warning\nMaster running (pid=40101)\n',
+    'Master running (pid=40101)\nMaster running (pid=40101)\n',
+    '\u001b[31mMaster running (pid=40101)\u001b[0m\n',
+    'Master\trunning (pid=40101)\n',
+    'Master running (pid=abc)\n',
+    'Master running (pid=040101)\n',
+    `Master running (pid=${'9'.repeat(256)})\n`,
+  ]
+  for (const diagnostic of diagnostics) {
+    await assert.rejects(
+      openDefaultReadinessFixture({ diagnostic }),
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        assert.equal(primary.code, 'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID')
+        assert.equal(serializeCliError(primary).cause.sshPhase.id, 'control-readiness-check')
+        assert.equal(serializeCliError(primary).cause.sshPhase.result.stderr, diagnostic)
+        return true
+      },
+    )
+  }
+})
+
+test('rejects PID mismatch, master PID drift, lifecycle failure, and nonzero raw check results', async () => {
+  await assert.rejects(
+    openDefaultReadinessFixture({ diagnostic: 'Master running (pid=40102)\r\n' }),
+    (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'SSH_CONTROL_MASTER_PID_MISMATCH',
+  )
+  await assert.rejects(
+    openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40101)\r\n',
+      result: {
+        status: 'passed',
+        termination: {
+          status: 'failed',
+          error: { code: 'SSH_PROCESS_PROBE_FAILED', message: 'Control process group probe failed.' },
+        },
+      },
+    }),
+    (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'SSH_PROCESS_PROBE_FAILED',
+  )
+  await assert.rejects(
+    openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40101)\r\n',
+      result: {
+        status: 'passed',
+        termination: { status: 'passed', termSent: true, killSent: false, failures: [] },
+      },
+    }),
+    (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'SSH_CONTROL_CHECK_LIFECYCLE_FAILED',
+  )
+  await assert.rejects(
+    openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40101)\r\n',
+      duringCheck: ({ master }) => { master.pid = 40103 },
+    }),
+    (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'SSH_CONTROL_MASTER_PID_CHANGED',
+  )
+  await assert.rejects(
+    openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40101)\r\n',
+      result: {
+        status: 'failed',
+        lifecycleCleanup: {
+          status: 'failed',
+          error: { code: 'SSH_PROCESS_GROUP_SURVIVED', message: 'Owned descendant survived.' },
+        },
+      },
+    }),
+    (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'SSH_PROCESS_GROUP_SURVIVED',
+  )
+  await assert.rejects(
+    openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40101)\r\n',
+      result: { exitCode: 23 },
+    }),
+    (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'REMOTE_EXIT',
+  )
+})
+
+test('rejects a ControlPath socket replacement during readiness proof', async () => {
+  const replacement = net.createServer()
+  try {
+    await assert.rejects(
+      openDefaultReadinessFixture({
+        diagnostic: 'Master running (pid=40101)\r\n',
+        duringCheck: async ({ server, controlPath }) => {
+          await closeServer(server)
+          await listen(replacement, controlPath)
+        },
+      }),
+      (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'SSH_CONTROL_SOCKET_CHANGED',
+    )
+  } finally {
+    try {
+      await closeServer(replacement)
+    } catch {}
+  }
+})
+
+test('rejects a lost ControlPath socket during readiness proof', async () => {
+  await assert.rejects(
+    openDefaultReadinessFixture({
+      diagnostic: 'Master running (pid=40101)\r\n',
+      duringCheck: async ({ server }) => closeServer(server),
+    }),
+    (error) => (error instanceof AggregateError ? error.errors[0] : error).code === 'SSH_CONTROL_SOCKET_LOST',
+  )
+})
+
 test('creates one authenticated control master, reuses it, and closes it explicitly', async () => {
   const spawns = []
   const controlOperations = []
@@ -606,20 +822,21 @@ test('does not delete an unproven same-uid socket after control-check stderr', a
       }),
       (error) => {
         assert.equal(error.name, 'AggregateError')
-        assert.equal(error.errors[0].code, 'REMOTE_STDERR')
+        assert.equal(error.errors[0].code, 'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID')
         assert.equal(error.errors[1].code, 'SSH_CONTROL_SOCKET_UNPROVEN')
         assert.deepEqual(serializeCliError(error).errors[0].cause.sshPhase, {
           id: 'control-readiness-check',
           result: {
             status: 'failed',
-            exitCode: 1,
+            exitCode: 0,
             signal: null,
             stdout: '',
             stderr: 'unexpected check diagnostic\n',
             error: {
-              code: 'REMOTE_STDERR',
-              message: 'Remote command emitted stderr.',
+              code: 'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID',
+              message: 'SSH control check diagnostic is not canonical.',
             },
+            termination: null,
           },
         })
         return true

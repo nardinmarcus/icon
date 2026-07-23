@@ -1886,3 +1886,34 @@
 - actual default production assembly 只在既有 `establishHostOwnership` external-effect seam 注入 sentinel；双跑均为单行、字节一致的 schema-v1 stderr、空 stdout、exit 1，未产生外部效果。
 - 最终门禁通过：focused 56/56、lint、typecheck、Vitest 44 files / 428 tests、release 229 top-level / 476 total、production build/public verifier、audit 0 vulnerabilities 与 `git diff --check`。release 首轮唯一并发时序用例在更早的 `candidate-reverify` 观察到同一漂移；该用例隔离 1/1 和随后完整 release 476/476 均通过，未修改无关代码。
 - Spec 最终复审 ACCEPT / 0 findings；Standards 最终复审 ACCEPT / 0 findings。全程未运行、修改、删除或复用 Tart VM，未触碰 Edge/LaunchServices inventories、candidate/evidence/deployment/production 或 terminal #42 worktree；不 merge/close #47。
+
+## GitHub Issue #48：只接受 canonical OpenSSH control-check readiness diagnostic
+
+- [x] RED：canonical LF/CRLF readiness、PID/socket binding 与 rejected diagnostic/lifecycle variants 精确失败
+- [x] GREEN：加入仅供 control `check` 使用的 strict readiness normalizer，不放宽 shared command/control-exit contracts
+- [x] 真实 Node child 覆盖 actual default control-operation assembly 与 owned master fixture
+- [x] actual default Edge production assembly 仅经既有 external-effect seam 证明 readiness 前进，不触碰 VM
+- [x] 串行通过 focused、lint、typecheck、Vitest、release、build/public verifier、audit 与 diff-check
+- [x] 完成独立 Standards/Spec review，修复 findings 后复审；commit/push focused branch，不 merge/close #48
+
+### Issue #48 验证计划
+
+1. Canonical check result → verify：只在 raw exit 0、signal null、stdout empty、无 lifecycle failure且 stderr 为唯一有界 `Master running (pid=<decimal>)` LF/CRLF 行时返回 distinct passed readiness classification，并保留 raw diagnostic。
+2. Identity binding → verify：diagnostic PID 必须与 exact owned master PID 一致，ControlPath socket identity 在 check 前后都必须与冻结的同一 dev/ino 相等；PID mismatch/reuse 或 socket lost/replaced 全部 fail closed。
+3. Negative closure → verify：empty、prefix/suffix/extra/duplicate、warning-mixed、ANSI/control char、overflow、non-decimal、nonzero/signal/lifecycle failure 全部失败；ordinary `channel.run`、archive、control `exit` 仍要求 zero stderr。
+4. Production seams → verify：真实 Node child 用 actual default control operation + owned master fixture 通过 readiness；actual Edge default assembly 只在既有首个 external effect seam 停止，证明已越过 readiness且未触发 VM/Edge/LaunchServices。
+5. Existing invariants → verify：#47 sshPhase/global graph budgets/late termination、primary-before-cleanup、one-channel/timeouts/plan-shape 行为保持不变。
+6. Forbidden scope → verify：不启动、修改、删除或复用 Tart VM；不访问 terminal #42 脏 worktree，不触碰 inventory/candidate/evidence/deployment/production。
+
+### Issue #48 Progress Review
+
+- control `check` 现在拥有独立 strict normalizer：仅接受 raw exit 0、signal null、stdout empty、无 termination/lifecycle failure且 stderr 为唯一有界 canonical LF/CRLF `Master running (pid=<decimal>)` 行；raw diagnostic 保留在 distinct frozen readiness evidence，shared guest command、archive 与 control `exit` 的 zero-stderr 合同未放宽。
+- readiness 将 diagnostic PID 精确绑定到 captured master PID，并在 check 前、check 后及 socket post-validation 后重验 master process identity；ControlPath socket 的 frozen dev/ino 在 readiness 前后必须一致，lost/replaced/mismatch/reuse 全部 fail closed。
+- 真实 Node child 已覆盖 actual default control operation 与 owned master。首轮 Spec finding 指出 Edge regression 绕过 production factory 后，已改为通过 `createEdgeTartAuthorityChannel` → `createEdgeTartSshControlChannel` → `createTartSshControlChannel` 的 actual default Edge channel assembly，以既有 lifecycle dependency seam 启动真实 fixture master/check/exit；readiness 完整通过并正常关闭，未进入 session/guest/VM 路径。
+- 当前稳定代码门禁通过：focused 56/56、lint、typecheck、Vitest 44 files / 428 tests、release 236 top-level / 483 total、production build/public verifier、audit 0 vulnerabilities 与 `git diff --check`。全程未运行 Tart、Edge 或 LaunchServices，未访问 terminal #42 worktree，未触碰 inventory/candidate/evidence/deployment/production。
+
+### Issue #48 Final Review
+
+- Spec 最终复审 ACCEPT / 0 findings：先前 actual Edge assembly finding 已闭合；真实调用链为 `createEdgeTartAuthorityChannel` → `createEdgeTartSshControlChannel` → `createTartSshControlChannel`，只注入既有 `spawnProcess` lifecycle dependency，真实 master/check/exit 后在 session、guest、VM 前停止。
+- Standards 最终复审 ACCEPT / 0 findings：300,000ms authority command timeout、host-path/config 校验、fail-closed lifecycle/cleanup 与普通 command/control-exit zero-stderr 合同均保持；未发现 API scope 扩张或 forbidden-scope 触达。
+- 最终实现仅扩展 control-check readiness boundary、Edge factory dependency forwarding、fake/real child regressions 与必要任务账本；不 merge/close #48，不启动或修改 VM，不触碰 Edge/LaunchServices inventory、terminal #42、candidate/evidence/deployment/production。

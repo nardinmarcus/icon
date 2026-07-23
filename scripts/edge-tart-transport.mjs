@@ -20,9 +20,8 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { createSshPhaseError, formatCliErrorEnvelope } from './cli-error.mjs'
 import {
-  buildTartSshControlConfig,
+  createEdgeTartSshControlChannel,
   resolveTartGuest,
-  verifyHostTransportPaths,
 } from './edge-tart-upload.mjs'
 import { createTartSshControlChannel } from './tart-ssh-control.mjs'
 
@@ -1449,12 +1448,14 @@ export async function verifyEdgeTartAuthorityHostPostflight(plan, prepared, depe
   return Object.freeze(records.map(Object.freeze))
 }
 
-export async function createEdgeTartAuthorityChannel(_plan, prepared) {
-  verifyHostTransportPaths(prepared.controlRequest)
-  const config = buildTartSshControlConfig(prepared.controlRequest, prepared.guest)
-  return createTartSshControlChannel({
-    ...config,
-    commandTimeoutMs: 300_000,
+export async function createEdgeTartAuthorityChannel(_plan, prepared, dependencies = {}) {
+  const createControlChannel = dependencies.createControlChannel ?? createTartSshControlChannel
+  return createEdgeTartSshControlChannel(prepared.controlRequest, prepared.guest, {
+    ...dependencies,
+    createControlChannel: (config, lifecycleDependencies) => createControlChannel({
+      ...config,
+      commandTimeoutMs: 300_000,
+    }, lifecycleDependencies),
   })
 }
 

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import net from 'node:net'
 import process from 'node:process'
 
@@ -42,6 +42,10 @@ if (mode === 'master' || mode === 'master-ignore-exit' || mode === 'master-succe
   const connection = net.createConnection(socketPath)
   connection.once('connect', () => connection.end(operation))
   connection.once('data', () => {
+    if (operation === 'check') {
+      const masterPid = readFileSync(pidFile, 'utf8').trim().split('\n')[0]
+      process.stderr.write(`Master running (pid=${masterPid})\r\n`)
+    }
     if (scenario === 'control-success-descendant' && operation === 'exit') {
       spawn(process.execPath, [new URL(import.meta.url).pathname, 'descendant', pidFile], {
         stdio: 'ignore',
