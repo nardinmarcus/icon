@@ -50,6 +50,33 @@ const exactRows = Object.freeze([
 
 const guestStagingBase = '/Users/admin/Library/Caches/com.namooca.icon/edge-transport'
 const guestFinalBase = '/Users/admin/Applications/com.namooca.icon.edge-transport'
+const guestBaselineSuccessLine = '{"user":"admin","uid":501,"architecture":"arm64","macos":"15.6","build":"24G84","edgeLaunchServices":0}\n'
+const guestBaselineCheckpointCodes = Object.freeze(Object.fromEntries([
+  ['admin-user', 'GUEST_BASELINE_ADMIN_USER'],
+  ['admin-uid', 'GUEST_BASELINE_ADMIN_UID'],
+  ['architecture', 'GUEST_BASELINE_ARCHITECTURE'],
+  ['macos-version', 'GUEST_BASELINE_MACOS_VERSION'],
+  ['macos-build', 'GUEST_BASELINE_MACOS_BUILD'],
+  ['run-root-absent', 'GUEST_BASELINE_RUN_ROOT_ABSENT'],
+  ['run-root-not-symlink', 'GUEST_BASELINE_RUN_ROOT_NOT_SYMLINK'],
+  ['final-150-absent', 'GUEST_BASELINE_FINAL_150_ABSENT'],
+  ['final-150-not-symlink', 'GUEST_BASELINE_FINAL_150_NOT_SYMLINK'],
+  ['final-149-absent', 'GUEST_BASELINE_FINAL_149_ABSENT'],
+  ['final-149-not-symlink', 'GUEST_BASELINE_FINAL_149_NOT_SYMLINK'],
+  ['final-base-absent', 'GUEST_BASELINE_FINAL_BASE_ABSENT'],
+  ['final-base-not-symlink', 'GUEST_BASELINE_FINAL_BASE_NOT_SYMLINK'],
+  ['run-root-scope', 'GUEST_BASELINE_RUN_ROOT_SCOPE'],
+  ['ownership-path', 'GUEST_BASELINE_OWNERSHIP_PATH'],
+  ['edge-ls-query', 'GUEST_BASELINE_EDGE_LS_QUERY'],
+  ['edge-ls-zero', 'GUEST_BASELINE_EDGE_LS_ZERO'],
+  ...['users', 'admin-home', 'library', 'caches', 'namespace', 'staging-base'].flatMap((name) => [
+    [`${name}-not-symlink`, `GUEST_BASELINE_${name.replaceAll('-', '_').toUpperCase()}_NOT_SYMLINK`],
+    [`${name}-create`, `GUEST_BASELINE_${name.replaceAll('-', '_').toUpperCase()}_CREATE`],
+    [`${name}-directory`, `GUEST_BASELINE_${name.replaceAll('-', '_').toUpperCase()}_DIRECTORY`],
+  ]),
+  ['run-root-create', 'GUEST_BASELINE_RUN_ROOT_CREATE'],
+  ['ownership-marker-create', 'GUEST_BASELINE_OWNERSHIP_MARKER_CREATE'],
+]))
 
 function shellQuote(value) {
   return `'${String(value).replaceAll("'", `'"'"'`)}'`
@@ -383,33 +410,55 @@ final_base="$3"
 final_1="$4"
 final_2="$5"
 ownership_token="$6"
-test "$(/usr/bin/id -un)" = admin
-test "$(/usr/bin/id -u)" = 501
-test "$(/usr/bin/uname -m)" = arm64
-test "$(/usr/bin/sw_vers -productVersion)" = 15.6
-test "$(/usr/bin/sw_vers -buildVersion)" = 24G84
-test ! -e "$run_root"
-test ! -L "$run_root"
-test ! -e "$final_1"
-test ! -L "$final_1"
-test ! -e "$final_2"
-test ! -L "$final_2"
-test ! -e "$final_base"
-test ! -L "$final_base"
+baseline_fail() {
+  case "$1" in
+    admin-user|admin-uid|architecture|macos-version|macos-build|run-root-absent|run-root-not-symlink|final-150-absent|final-150-not-symlink|final-149-absent|final-149-not-symlink|final-base-absent|final-base-not-symlink|run-root-scope|ownership-path|edge-ls-query|edge-ls-zero|users-not-symlink|users-create|users-directory|admin-home-not-symlink|admin-home-create|admin-home-directory|library-not-symlink|library-create|library-directory|caches-not-symlink|caches-create|caches-directory|namespace-not-symlink|namespace-create|namespace-directory|staging-base-not-symlink|staging-base-create|staging-base-directory|run-root-create|ownership-marker-create) ;;
+    *) exit 87 ;;
+  esac
+  /usr/bin/printf '{"schemaVersion":1,"checkpoint":"%s"}\n' "$1"
+  exit 86
+}
+[[ "$(/usr/bin/id -un 2>/dev/null)" = admin ]] || baseline_fail "admin-user"
+[[ "$(/usr/bin/id -u 2>/dev/null)" = 501 ]] || baseline_fail "admin-uid"
+[[ "$(/usr/bin/uname -m 2>/dev/null)" = arm64 ]] || baseline_fail "architecture"
+[[ "$(/usr/bin/sw_vers -productVersion 2>/dev/null)" = 15.6 ]] || baseline_fail "macos-version"
+[[ "$(/usr/bin/sw_vers -buildVersion 2>/dev/null)" = 24G84 ]] || baseline_fail "macos-build"
+[[ ! -e "$run_root" ]] || baseline_fail "run-root-absent"
+[[ ! -L "$run_root" ]] || baseline_fail "run-root-not-symlink"
+[[ ! -e "$final_1" ]] || baseline_fail "final-150-absent"
+[[ ! -L "$final_1" ]] || baseline_fail "final-150-not-symlink"
+[[ ! -e "$final_2" ]] || baseline_fail "final-149-absent"
+[[ ! -L "$final_2" ]] || baseline_fail "final-149-not-symlink"
+[[ ! -e "$final_base" ]] || baseline_fail "final-base-absent"
+[[ ! -L "$final_base" ]] || baseline_fail "final-base-not-symlink"
 base=/Users/admin/Library/Caches/com.namooca.icon/edge-transport
-case "$run_root" in "$base"/*) ;; *) exit 89 ;; esac
-test "$ownership" = "$run_root/.icon-edge-owned"
+case "$run_root" in "$base"/*) ;; *) baseline_fail "run-root-scope" ;; esac
+[[ "$ownership" = "$run_root/.icon-edge-owned" ]] || baseline_fail "ownership-path"
 lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-edge_ls_count=$("$lsregister" -dump | /usr/bin/awk 'BEGIN { IGNORECASE=1; count=0 } /com\.microsoft\.edgemac|microsoft edge helper|microsoftedgewidgets|edgespotlightindexer|edgeupdater|oneauth/ { count += 1 } END { print count + 0 }')
-test "$edge_ls_count" = 0
-for directory in /Users /Users/admin /Users/admin/Library /Users/admin/Library/Caches /Users/admin/Library/Caches/com.namooca.icon "$base"; do
-  test ! -L "$directory"
-  if [[ ! -e "$directory" ]]; then /bin/mkdir "$directory"; fi
-  test -d "$directory"
-done
-/bin/mkdir "$run_root"
-set -o noclobber
-/usr/bin/printf '%s\n' "$ownership_token" > "$ownership"
+edge_ls_count=$("$lsregister" -dump 2>/dev/null | /usr/bin/awk 'BEGIN { IGNORECASE=1; count=0 } /com\.microsoft\.edgemac|microsoft edge helper|microsoftedgewidgets|edgespotlightindexer|edgeupdater|oneauth/ { count += 1 } END { print count + 0 }' 2>/dev/null) || baseline_fail "edge-ls-query"
+[[ "$edge_ls_count" = 0 ]] || baseline_fail "edge-ls-zero"
+[[ ! -L /Users ]] || baseline_fail "users-not-symlink"
+if [[ ! -e /Users ]]; then /bin/mkdir /Users 2>/dev/null || baseline_fail "users-create"; fi
+[[ -d /Users ]] || baseline_fail "users-directory"
+[[ ! -L /Users/admin ]] || baseline_fail "admin-home-not-symlink"
+if [[ ! -e /Users/admin ]]; then /bin/mkdir /Users/admin 2>/dev/null || baseline_fail "admin-home-create"; fi
+[[ -d /Users/admin ]] || baseline_fail "admin-home-directory"
+[[ ! -L /Users/admin/Library ]] || baseline_fail "library-not-symlink"
+if [[ ! -e /Users/admin/Library ]]; then /bin/mkdir /Users/admin/Library 2>/dev/null || baseline_fail "library-create"; fi
+[[ -d /Users/admin/Library ]] || baseline_fail "library-directory"
+[[ ! -L /Users/admin/Library/Caches ]] || baseline_fail "caches-not-symlink"
+if [[ ! -e /Users/admin/Library/Caches ]]; then /bin/mkdir /Users/admin/Library/Caches 2>/dev/null || baseline_fail "caches-create"; fi
+[[ -d /Users/admin/Library/Caches ]] || baseline_fail "caches-directory"
+[[ ! -L /Users/admin/Library/Caches/com.namooca.icon ]] || baseline_fail "namespace-not-symlink"
+if [[ ! -e /Users/admin/Library/Caches/com.namooca.icon ]]; then /bin/mkdir /Users/admin/Library/Caches/com.namooca.icon 2>/dev/null || baseline_fail "namespace-create"; fi
+[[ -d /Users/admin/Library/Caches/com.namooca.icon ]] || baseline_fail "namespace-directory"
+[[ ! -L "$base" ]] || baseline_fail "staging-base-not-symlink"
+if [[ ! -e "$base" ]]; then /bin/mkdir "$base" 2>/dev/null || baseline_fail "staging-base-create"; fi
+[[ -d "$base" ]] || baseline_fail "staging-base-directory"
+/bin/mkdir "$run_root" 2>/dev/null || baseline_fail "run-root-create"
+if ! { set -o noclobber && /usr/bin/printf '%s\n' "$ownership_token" 2>/dev/null > "$ownership"; } 2>/dev/null; then
+  baseline_fail "ownership-marker-create"
+fi
 /usr/bin/printf '{"user":"admin","uid":501,"architecture":"arm64","macos":"15.6","build":"24G84","edgeLaunchServices":0}\n'`
 
 const guestCleanupScript = String.raw`set -euo pipefail
@@ -781,6 +830,94 @@ function parseExactJsonLine(stdout, label) {
   }
 }
 
+const guestBaselineEvidence = Object.freeze({
+  user: 'admin',
+  uid: 501,
+  architecture: 'arm64',
+  macos: '15.6',
+  build: '24G84',
+  edgeLaunchServices: 0,
+})
+
+function invalidGuestBaselineResult(result) {
+  const signal = [null, 'SIGTERM', 'SIGKILL', 'SIGHUP', 'SIGINT', 'SIGQUIT', 'SIGABRT', 'SIGPIPE']
+    .includes(result?.signal) ? result.signal : null
+  const normalized = {
+    status: 'failed',
+    exitCode: Number.isSafeInteger(result?.exitCode) ? result.exitCode : null,
+    signal,
+    stdout: '',
+    stderr: '',
+    error: {
+      code: 'GUEST_BASELINE_OUTPUT_INVALID',
+      message: 'Guest baseline result violated the closed checkpoint protocol.',
+    },
+  }
+  if (result?.timedOut === true) normalized.timedOut = true
+  if (result?.cancelled === true) normalized.cancelled = true
+  if (result?.termination !== undefined) normalized.termination = result.termination
+  if (result?.lifecycleCleanup !== undefined) normalized.lifecycleCleanup = result.lifecycleCleanup
+  return createSshPhaseError(
+    'guest-baseline',
+    normalized,
+    'GUEST_BASELINE_OUTPUT_INVALID',
+    'Guest baseline result violated the closed checkpoint protocol.',
+  )
+}
+
+export function classifyGuestBaselineResult(result) {
+  const cleanLifecycle = (
+    (result?.termination === undefined || result.termination === null)
+    && (result?.lifecycleCleanup === undefined || result.lifecycleCleanup === null)
+    && result?.timedOut !== true
+    && result?.cancelled !== true
+  )
+  if (
+    result?.status === 'passed'
+    && result.exitCode === 0
+    && result.signal === null
+    && result.stdout === guestBaselineSuccessLine
+    && result.stderr === ''
+    && (result.error === undefined || result.error === null)
+    && cleanLifecycle
+  ) {
+    return guestBaselineEvidence
+  }
+  if (
+    result?.status === 'failed'
+    && result.exitCode === 86
+    && result.signal === null
+    && result.stderr === ''
+    && result.error?.code === 'REMOTE_EXIT'
+    && result.error?.message === 'Remote command exited with 86.'
+    && cleanLifecycle
+    && typeof result.stdout === 'string'
+    && result.stdout.length <= 96
+  ) {
+    const match = /^\{"schemaVersion":1,"checkpoint":"([a-z0-9-]+)"\}\n$/.exec(result.stdout)
+    const checkpoint = match?.[1]
+    const code = checkpoint !== undefined && Object.hasOwn(guestBaselineCheckpointCodes, checkpoint)
+      ? guestBaselineCheckpointCodes[checkpoint]
+      : undefined
+    if (code !== undefined && result.stdout === `{"schemaVersion":1,"checkpoint":"${checkpoint}"}\n`) {
+      throw createSshPhaseError(
+        'guest-baseline',
+        {
+          status: 'failed',
+          exitCode: 86,
+          signal: null,
+          stdout: '',
+          stderr: '',
+          error: { code, message: 'Guest baseline prerequisite failed.' },
+        },
+        code,
+        'Guest baseline prerequisite failed.',
+      )
+    }
+  }
+  throw invalidGuestBaselineResult(result)
+}
+
 export function createEdgeTartTransportOperations(plan, dependencies) {
   const authorityPlan = validateEdgeTartTransportPlan(plan)
   const guestOwnershipToken = randomUUID()
@@ -799,20 +936,9 @@ export function createEdgeTartTransportOperations(plan, dependencies) {
       return dependencies.createControlChannel(authorityPlan, prepared)
     },
     async assertInitialGuest(_validated, channel) {
-      const result = assertRemotePassed(
+      return classifyGuestBaselineResult(
         await channel.run(buildGuestBaselineCommand(authorityPlan, guestOwnershipToken)),
-        'GUEST_BASELINE_FAILED',
-        'Clean guest baseline failed.',
-        null,
-        'guest-baseline',
       )
-      const baseline = parseExactJsonLine(result.stdout, 'Guest baseline')
-      if (baseline.edgeLaunchServices !== 0) {
-        throw Object.assign(new Error('Guest baseline contains Edge LaunchServices registrations.'), {
-          code: 'EDGE_LAUNCH_SERVICES_CONTAMINATED',
-        })
-      }
-      return baseline
     },
     async transportRow(row, channel) {
       const index = authorityPlan.rows.findIndex((candidate) => candidate.version === row.version)

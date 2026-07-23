@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -10,6 +10,7 @@ import {
   buildGuestCleanupCommand,
   buildGuestUploadCommand,
   buildGuestTransportCommand,
+  classifyGuestBaselineResult,
   createEdgeTartTransportOperations,
   establishEdgeTartHostOwnership,
   buildHostArchiveCommand,
@@ -25,6 +26,33 @@ import {
 const repositoryRoot = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const cliHarness = path.join(repositoryRoot, 'tests/release/fixtures/edge-tart-transport-cli-harness.mjs')
 const ownershipToken = '12345678-1234-4123-8123-123456789abc'
+const guestBaselineSuccess = '{"user":"admin","uid":501,"architecture":"arm64","macos":"15.6","build":"24G84","edgeLaunchServices":0}\n'
+const guestBaselineCheckpoints = [
+  ['admin-user', 'GUEST_BASELINE_ADMIN_USER'],
+  ['admin-uid', 'GUEST_BASELINE_ADMIN_UID'],
+  ['architecture', 'GUEST_BASELINE_ARCHITECTURE'],
+  ['macos-version', 'GUEST_BASELINE_MACOS_VERSION'],
+  ['macos-build', 'GUEST_BASELINE_MACOS_BUILD'],
+  ['run-root-absent', 'GUEST_BASELINE_RUN_ROOT_ABSENT'],
+  ['run-root-not-symlink', 'GUEST_BASELINE_RUN_ROOT_NOT_SYMLINK'],
+  ['final-150-absent', 'GUEST_BASELINE_FINAL_150_ABSENT'],
+  ['final-150-not-symlink', 'GUEST_BASELINE_FINAL_150_NOT_SYMLINK'],
+  ['final-149-absent', 'GUEST_BASELINE_FINAL_149_ABSENT'],
+  ['final-149-not-symlink', 'GUEST_BASELINE_FINAL_149_NOT_SYMLINK'],
+  ['final-base-absent', 'GUEST_BASELINE_FINAL_BASE_ABSENT'],
+  ['final-base-not-symlink', 'GUEST_BASELINE_FINAL_BASE_NOT_SYMLINK'],
+  ['run-root-scope', 'GUEST_BASELINE_RUN_ROOT_SCOPE'],
+  ['ownership-path', 'GUEST_BASELINE_OWNERSHIP_PATH'],
+  ['edge-ls-query', 'GUEST_BASELINE_EDGE_LS_QUERY'],
+  ['edge-ls-zero', 'GUEST_BASELINE_EDGE_LS_ZERO'],
+  ...['users', 'admin-home', 'library', 'caches', 'namespace', 'staging-base'].flatMap((name) => [
+    [`${name}-not-symlink`, `GUEST_BASELINE_${name.replaceAll('-', '_').toUpperCase()}_NOT_SYMLINK`],
+    [`${name}-create`, `GUEST_BASELINE_${name.replaceAll('-', '_').toUpperCase()}_CREATE`],
+    [`${name}-directory`, `GUEST_BASELINE_${name.replaceAll('-', '_').toUpperCase()}_DIRECTORY`],
+  ]),
+  ['run-root-create', 'GUEST_BASELINE_RUN_ROOT_CREATE'],
+  ['ownership-marker-create', 'GUEST_BASELINE_OWNERSHIP_MARKER_CREATE'],
+]
 
 function finalEvidence() {
   const rows = validateEdgeTartTransportPlan(plan()).rows
@@ -91,6 +119,59 @@ function plan(overrides = {}) {
       },
     ],
     ...overrides,
+  }
+}
+
+function guestBaselineFixture(context, name, options = {}) {
+  const root = `/private/tmp/icon-edge-baseline-${name}-${process.pid}`
+  const bin = `${root}/bin`
+  const users = `${root}/guest-users`
+  const adminHome = `${users}/admin`
+  const library = `${adminHome}/Library`
+  const caches = `${library}/Caches`
+  const namespace = `${caches}/com.namooca.icon`
+  const stagingBase = `${namespace}/edge-transport`
+  const finalBase = `${root}/Applications/com.namooca.icon.edge-transport`
+  const runRoot = `${stagingBase}/fixture-run`
+  const ownership = `${runRoot}/.icon-edge-owned`
+  const final1 = `${finalBase}/Microsoft Edge 150.0.4078.83.app`
+  const final2 = `${finalBase}/Microsoft Edge 149.0.4022.98.app`
+  context.after(() => rmSync(root, { recursive: true, force: true }))
+  rmSync(root, { recursive: true, force: true })
+  mkdirSync(bin, { recursive: true })
+  const executable = (filename, body) => {
+    const target = `${bin}/${filename}`
+    writeFileSync(target, `#!/bin/zsh\n${body}\n`, 'utf8')
+    chmodSync(target, 0o700)
+    return target
+  }
+  const id = executable('id', options.probeFailure
+    ? 'if [[ "$1" = -un ]]; then print -u2 probe-secret; exit 19; fi; print 501'
+    : 'if [[ "$1" = -un ]]; then print admin; else print 501; fi')
+  const uname = executable('uname', 'print arm64')
+  const swVers = executable('sw-vers', 'if [[ "$1" = -productVersion ]]; then print 15.6; else print 24G84; fi')
+  const lsregister = executable('lsregister', 'exit 0')
+  const failCreate = executable('fail-create', 'print -u2 create-secret; exit 20')
+  let program = embeddedZshProgram(buildGuestBaselineCommand(plan(), ownershipToken), 'icon-edge-baseline')
+    .replaceAll('/usr/bin/id', id)
+    .replaceAll('/usr/bin/uname', uname)
+    .replaceAll('/usr/bin/sw_vers', swVers)
+    .replaceAll('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', lsregister)
+    .replaceAll('/Users/admin/Library/Caches/com.namooca.icon/edge-transport', stagingBase)
+    .replaceAll('/Users/admin/Library/Caches/com.namooca.icon', namespace)
+    .replaceAll('/Users/admin/Library/Caches', caches)
+    .replaceAll('/Users/admin/Library', library)
+    .replaceAll('/Users/admin', adminHome)
+    .replaceAll('/Users', users)
+  if (options.createFailure) {
+    program = program.replace(`/bin/mkdir ${users}`, `${failCreate} ${users}`)
+  }
+  if (options.markerFailure) {
+    program = program.replace('> "$ownership"', '> /dev/null/icon-edge-owned')
+  }
+  return {
+    program,
+    args: [runRoot, ownership, finalBase, final1, final2, ownershipToken],
   }
 }
 
@@ -308,9 +389,9 @@ test('proves the clean guest oracle and cleans only exact transaction paths', ()
   assert.match(baseline, /uname -m/)
   assert.match(baseline, /id -u/)
   assert.match(baseline, /lsregister.*-dump/)
-  assert.match(baseline, /test "\$edge_ls_count" = 0/)
-  assert.match(baseline, /test ! -e "\$run_root"/)
-  assert.ok(baseline.indexOf('test "$edge_ls_count" = 0') < baseline.indexOf('/bin/mkdir "$run_root"'))
+  assert.match(baseline, /\[\[ "\$edge_ls_count" = 0 \]\]/)
+  assert.match(baseline, /\[\[ ! -e "\$run_root" \]\]/)
+  assert.ok(baseline.indexOf('[[ "$edge_ls_count" = 0 ]]') < baseline.indexOf('/bin/mkdir "$run_root"'))
   assert.match(baseline, /set -o noclobber/)
   assert.match(baseline, /ownership/)
   assert.match(cleanup, /test "\$ownership" = "\$run_root\/\.icon-edge-owned"/)
@@ -323,6 +404,150 @@ test('proves the clean guest oracle and cleans only exact transaction paths', ()
   assert.match(cleanup, /current_identity.*expected_identity/)
   assert.match(cleanup, /\/bin\/rmdir "\$final_base"/)
   assert.doesNotMatch(cleanup, /\/bin\/rm -rf "\$(?:run_root|final_base)"|lsregister -(?:f|u|delete|gc)|--version/)
+})
+
+test('assigns every guest baseline prerequisite one exact allowlisted checkpoint', () => {
+  const baseline = buildGuestBaselineCommand(plan(), ownershipToken)
+  const declared = [...baseline.matchAll(/baseline_fail "([a-z0-9-]+)"/g)].map((match) => match[1])
+
+  assert.deepEqual(declared, guestBaselineCheckpoints.map(([checkpoint]) => checkpoint))
+  assert.equal(new Set(declared).size, declared.length)
+  assert.equal((baseline.match(/icon-edge-baseline/g) ?? []).length, 1)
+  assert.doesNotMatch(baseline, /credential|environment|process table|\/bin\/zsh -s/)
+})
+
+test('keeps probe create and marker diagnostics out of actual generated checkpoint results', (context) => {
+  const scenarios = [
+    ['probe', { probeFailure: true }, 'admin-user'],
+    ['create', { createFailure: true }, 'users-create'],
+    ['marker', { markerFailure: true }, 'ownership-marker-create'],
+  ]
+  for (const [name, options, checkpoint] of scenarios) {
+    const fixture = guestBaselineFixture(context, name, options)
+    const result = spawnSync('/bin/zsh', ['-c', fixture.program, 'baseline-fixture', ...fixture.args], {
+      encoding: 'utf8',
+      timeout: 10_000,
+    })
+    assert.equal(result.error, undefined)
+    assert.equal(result.status, 86)
+    assert.equal(result.signal, null)
+    assert.equal(result.stdout, `{"schemaVersion":1,"checkpoint":"${checkpoint}"}\n`)
+    assert.equal(result.stderr, '')
+    assert.throws(
+      () => classifyGuestBaselineResult({
+        status: 'failed',
+        exitCode: result.status,
+        signal: result.signal,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        error: { code: 'REMOTE_EXIT', message: 'Remote command exited with 86.' },
+      }),
+      { name: guestBaselineCheckpoints.find(([candidate]) => candidate === checkpoint)[1] },
+    )
+  }
+})
+
+test('maps every exact guest baseline checkpoint to one stable bounded SSH phase error', () => {
+  for (const [checkpoint, code] of guestBaselineCheckpoints) {
+    const line = `{"schemaVersion":1,"checkpoint":"${checkpoint}"}\n`
+    assert.throws(
+      () => classifyGuestBaselineResult({
+        status: 'failed',
+        exitCode: 86,
+        signal: null,
+        stdout: line,
+        stderr: '',
+        error: { code: 'REMOTE_EXIT', message: 'Remote command exited with 86.' },
+      }),
+      (error) => {
+        const serialized = serializeCliError(error)
+        assert.equal(serialized.name, code)
+        assert.equal(serialized.cause.sshPhase.id, 'guest-baseline')
+        assert.deepEqual(serialized.cause.sshPhase.result, {
+          status: 'failed',
+          exitCode: 86,
+          signal: null,
+          stdout: '',
+          stderr: '',
+          error: { code, message: 'Guest baseline prerequisite failed.' },
+        })
+        assert.equal(JSON.stringify(serialized).includes(checkpoint), false)
+        return true
+      },
+    )
+  }
+})
+
+test('keeps the generated successful guest baseline line byte-compatible and rejects contradictory success', (context) => {
+  const fixture = guestBaselineFixture(context, 'success')
+  const generated = spawnSync('/bin/zsh', ['-c', fixture.program, 'baseline-fixture', ...fixture.args], {
+    encoding: 'utf8',
+    timeout: 10_000,
+  })
+  assert.equal(generated.error, undefined)
+  assert.equal(generated.status, 0)
+  assert.equal(generated.signal, null)
+  assert.equal(generated.stdout, guestBaselineSuccess)
+  assert.equal(generated.stderr, '')
+  assert.deepEqual(classifyGuestBaselineResult({
+    status: 'passed',
+    exitCode: generated.status,
+    signal: generated.signal,
+    stdout: generated.stdout,
+    stderr: generated.stderr,
+  }), {
+    user: 'admin',
+    uid: 501,
+    architecture: 'arm64',
+    macos: '15.6',
+    build: '24G84',
+    edgeLaunchServices: 0,
+  })
+
+  for (const contradictory of [
+    { status: 'failed', exitCode: 1, signal: null, stdout: guestBaselineSuccess, stderr: '' },
+    { status: 'passed', exitCode: 0, signal: null, stdout: '{"schemaVersion":1,"checkpoint":"admin-user"}\n', stderr: '' },
+  ]) {
+    assert.throws(() => classifyGuestBaselineResult(contradictory), { name: 'GUEST_BASELINE_OUTPUT_INVALID' })
+  }
+})
+
+test('rejects unknown duplicate reordered malformed oversized and warning-mixed baseline output without reflection', () => {
+  const invalidResults = [
+    { stdout: '{"schemaVersion":1,"checkpoint":"unknown-secret"}\n' },
+    { stdout: '{"schemaVersion":1,"checkpoint":"admin-user"}\n{"schemaVersion":1,"checkpoint":"admin-user"}\n' },
+    { stdout: '{"checkpoint":"admin-user","schemaVersion":1}\n' },
+    { stdout: '{"schemaVersion":1,"checkpoint":"admin-user"' },
+    { stdout: `{"schemaVersion":1,"checkpoint":"${'x'.repeat(5_000)}"}\n` },
+    { stdout: '{"schemaVersion":1,"checkpoint":"admin-user"}\n', stderr: 'guest-warning-secret\n' },
+    { stdout: '{"schemaVersion":1,"checkpoint":"admin-user"}\n', signal: 'SIGTERM' },
+    { stdout: '{"schemaVersion":1,"checkpoint":"admin-user"}\n', exitCode: 87 },
+    {
+      stdout: '{"schemaVersion":1,"checkpoint":"admin-user"}\n',
+      error: { code: 'SSH_AUTH_FAILED', message: 'credential-secret' },
+    },
+  ]
+
+  for (const override of invalidResults) {
+    assert.throws(
+      () => classifyGuestBaselineResult({
+        status: 'failed', exitCode: 86, signal: null, stdout: '', stderr: '', ...override,
+      }),
+      (error) => {
+        const serialized = JSON.stringify(serializeCliError(error))
+        assert.equal(error.name, 'GUEST_BASELINE_OUTPUT_INVALID')
+        assert.doesNotMatch(serialized, /unknown-secret|guest-warning-secret|credential-secret|xxxxx/)
+        assert.equal(serializeCliError(error).cause.sshPhase.result.status, 'failed')
+        assert.equal(serializeCliError(error).cause.sshPhase.result.stdout, '')
+        assert.equal(serializeCliError(error).cause.sshPhase.result.stderr, '')
+        assert.deepEqual(serializeCliError(error).cause.sshPhase.result.error, {
+          code: 'GUEST_BASELINE_OUTPUT_INVALID',
+          message: 'Guest baseline result violated the closed checkpoint protocol.',
+        })
+        return true
+      },
+    )
+  }
 })
 
 test('executes guest cleanup to preserve a nonce collision and remove one write-ahead partial final', (context) => {
@@ -478,7 +703,7 @@ test('connects real-operation boundaries to one channel and requires zero-stderr
       }
       if (command.includes('icon-edge-baseline')) {
         events.push('baseline')
-        return { status: 'passed', exitCode: 0, signal: null, stdout: '{"edgeLaunchServices":0}\n', stderr: '' }
+        return { status: 'passed', exitCode: 0, signal: null, stdout: guestBaselineSuccess, stderr: '' }
       }
       if (command.includes('icon-edge-cleanup')) {
         events.push('cleanup-guest')
@@ -536,7 +761,7 @@ test('forwards production-adapter host postflight evidence into the transaction 
     async run(command, options = {}) {
       if (options.input) return { status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: '' }
       if (command.includes('icon-edge-baseline')) {
-        return { status: 'passed', exitCode: 0, signal: null, stdout: '{"edgeLaunchServices":0}\n', stderr: '' }
+        return { status: 'passed', exitCode: 0, signal: null, stdout: guestBaselineSuccess, stderr: '' }
       }
       if (command.includes('icon-edge-transport')) {
         return { status: 'passed', exitCode: 0, signal: null, stdout: `${JSON.stringify(finalEvidence())}\n`, stderr: '' }
@@ -578,7 +803,7 @@ test('rejects incomplete final-path closure evidence and still runs exact-nonce 
     async run(command, options = {}) {
       if (options.input) return { status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: '' }
       if (command.includes('icon-edge-baseline')) {
-        return { status: 'passed', exitCode: 0, signal: null, stdout: '{"edgeLaunchServices":0}\n', stderr: '' }
+        return { status: 'passed', exitCode: 0, signal: null, stdout: guestBaselineSuccess, stderr: '' }
       }
       if (command.includes('icon-edge-transport')) {
         events.push('final-response')
@@ -621,7 +846,7 @@ test('propagates a remote warning and nonzero exit without starting the second r
     async run(command) {
       if (command.includes('icon-edge-baseline')) {
         events.push('baseline')
-        return { status: 'passed', exitCode: 0, signal: null, stdout: '{"edgeLaunchServices":0}\n', stderr: '' }
+        return { status: 'passed', exitCode: 0, signal: null, stdout: guestBaselineSuccess, stderr: '' }
       }
       if (command.includes('icon-edge-upload')) {
         events.push('upload-150')
@@ -665,7 +890,7 @@ test('preserves the complete nested control-channel result in the CLI error grap
   const channel = {
     async run(command) {
       if (command.includes('icon-edge-baseline')) {
-        return { status: 'passed', exitCode: 0, signal: null, stdout: '{"edgeLaunchServices":0}\n', stderr: '' }
+        return { status: 'passed', exitCode: 0, signal: null, stdout: guestBaselineSuccess, stderr: '' }
       }
       if (command.includes('icon-edge-cleanup')) {
         return { status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: '' }
@@ -774,14 +999,22 @@ test('preserves stable guest phases, bounded command results, lifecycle cleanup,
   const serialized = serializeCliError(result.failure)
 
   assert.deepEqual(serialized.errors.map(({ name }) => name), [
-    'REMOTE_STDERR',
+    'GUEST_BASELINE_OUTPUT_INVALID',
     'SSH_CONTROL_EXIT_FAILED',
     'REMOTE_EXIT',
     'HOST_CLEANUP_FAILED',
   ])
   assert.deepEqual(serialized.errors[0].cause.sshPhase, {
     id: 'guest-baseline',
-    result: baselineResult,
+    result: {
+      ...baselineResult,
+      stdout: '',
+      stderr: '',
+      error: {
+        code: 'GUEST_BASELINE_OUTPUT_INVALID',
+        message: 'Guest baseline result violated the closed checkpoint protocol.',
+      },
+    },
   })
   assert.deepEqual(serialized.errors[2].cause.sshPhase, {
     id: 'guest-cleanup',
@@ -879,6 +1112,39 @@ test('runs the actual default production assembly through a real Node child at t
   assert.equal(failure.status, 'failed')
   assert.equal(failure.error.errors[0].name, 'DEFAULT_PREPARE_HOST_ENTERED')
   assert.equal(result.stderr.includes('Unexpected Edge transport plan option: hostWorkingRoot'), false)
+})
+
+test('preserves one distinct baseline checkpoint through the actual default production CLI graph', () => {
+  const result = spawnSync(process.execPath, [cliHarness, 'default-production-baseline-checkpoint'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+    timeout: 5_000,
+  })
+
+  assert.equal(result.error, undefined)
+  assert.equal(result.status, 1)
+  assert.equal(result.stdout, '')
+  assert.equal(result.stderr.endsWith('\n'), true)
+  assert.equal(result.stderr.slice(0, -1).includes('\n'), false)
+  const failure = JSON.parse(result.stderr)
+  assert.equal(failure.schemaVersion, 1)
+  assert.equal(failure.status, 'failed')
+  assert.equal(failure.error.errors[0].name, 'GUEST_BASELINE_MACOS_BUILD')
+  assert.deepEqual(failure.error.errors[0].cause.sshPhase, {
+    id: 'guest-baseline',
+    result: {
+      status: 'failed',
+      exitCode: 86,
+      signal: null,
+      stdout: '',
+      stderr: '',
+      error: {
+        code: 'GUEST_BASELINE_MACOS_BUILD',
+        message: 'Guest baseline prerequisite failed.',
+      },
+    },
+  })
+  assert.doesNotMatch(result.stderr, /macos-build|archive|Microsoft Edge|LaunchServices|credential/)
 })
 
 test('advances canonical control readiness inside the actual default Edge assembly using only the existing seam', () => {

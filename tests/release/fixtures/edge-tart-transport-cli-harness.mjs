@@ -206,6 +206,49 @@ if (mode === 'default-production-readiness') {
     killRecordedChildren(hostWorkingRoot)
     rmSync(hostWorkingRoot, { recursive: true, force: true })
   }
+} else if (mode === 'default-production-baseline-checkpoint') {
+  const productionPlan = createEdgeTartAuthorityPlan('issue50-cli-harness', 'icon-issue50-cli-harness')
+  let baselineRuns = 0
+  let cleanupRuns = 0
+  const channel = {
+    async run(command) {
+      if (command.includes('icon-edge-baseline')) {
+        baselineRuns += 1
+        if (baselineRuns !== 1) throw new Error('Default production baseline ran more than once.')
+        return {
+          status: 'failed',
+          exitCode: 86,
+          signal: null,
+          stdout: '{"schemaVersion":1,"checkpoint":"macos-build"}\n',
+          stderr: '',
+          error: { code: 'REMOTE_EXIT', message: 'Remote command exited with 86.' },
+        }
+      }
+      if (command.includes('icon-edge-cleanup')) {
+        cleanupRuns += 1
+        return { status: 'passed', exitCode: 0, signal: null, stdout: '', stderr: '' }
+      }
+      throw Object.assign(new Error('Default production baseline reached a forbidden external command.'), {
+        code: 'DEFAULT_BASELINE_EXTERNAL_EFFECT_REACHED',
+      })
+    },
+    async close() { return { status: 'passed', failures: [] } },
+  }
+  const operations = createDefaultEdgeTartTransportOperations(productionPlan, {
+    establishHostOwnership() {
+      throw Object.assign(new Error('Default production baseline reached host preparation.'), {
+        code: 'DEFAULT_BASELINE_HOST_EFFECT_REACHED',
+      })
+    },
+  })
+  operations.prepareHost = async () => {}
+  operations.openChannel = async () => channel
+  operations.cleanupHost = async () => []
+  process.exitCode = await executeEdgeTartTransportCli(
+    productionPlan,
+    operations,
+  )
+  if (baselineRuns !== 1 || cleanupRuns !== 1) process.exitCode = 2
 } else if (mode === 'default-production-observability') {
   const productionPlan = createEdgeTartAuthorityPlan('issue47-cli-harness', 'icon-issue47-cli-harness')
   const externalEffects = {

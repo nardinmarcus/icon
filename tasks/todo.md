@@ -1993,3 +1993,33 @@
 - Standards 最终复审 ACCEPT / 0 findings；Spec 最终复审 ACCEPT / 0 findings，均绑定 review diff `5a38cd18ba1e0404aab57dd1b2ecf0c8e1b5a29792291d706a95709640932c58`。
 - 最终验证通过：focused 33/33、real child 12/12、actual Edge/default transport 28/28、lint、typecheck、Vitest 44 files / 428 tests、release 253 top-level / 500 total、production build/public verifier、audit 0 vulnerabilities 与 `git diff --check`。
 - 全程未运行、查看、修改、删除或复用 Tart VM，未触碰 Edge/LaunchServices inventory、candidate/evidence/deployment/production 或 #50 guest baseline；本任务只 commit/push focused branch，不 merge/close #51。
+
+## GitHub Issue #50：为 Edge Tart guest-baseline 前置条件提供有界稳定 checkpoint
+
+- [x] 为每个现有 baseline 前置条件分配唯一、稳定、固定 allowlist 的 checkpoint，并保持成功 JSON bytes 不变
+- [x] 在 production result mapping 中只接受 exact 单行 checkpoint failure；unknown/duplicate/reordered/malformed/oversized/warning-mixed/contradictory 一律去内容化后 fail closed
+- [x] 用 RED/GREEN 覆盖全部 prerequisite/checkpoint、成功兼容及默认 production CLI schema-v1 传播
+- [x] 串行通过 focused、lint、typecheck、完整 Vitest/release、build/public、audit 与 diff-check
+- [x] 完成独立 Standards / Spec 双轴复审，commit/push focused branch；不 merge/close #50
+
+### Issue #50 验证计划
+
+1. Fixed guest transaction -> verify：继续只生成一个固定 `guest-baseline` command、一个 SSH channel；每个断言失败只输出一条固定 schema-v1 checkpoint line，成功 stdout 仍为既有 exact JSON line且 stderr 为空。
+2. Closed result mapping -> verify：仅接受固定 nonzero/exit/checkpoint 组合；任何未知 bytes、额外行、重复或重排字段、stderr warning、oversize、signal、passed/failure 矛盾均映射为无 guest 内容的 stable invalid-output failure。
+3. Prerequisite coverage -> verify：admin username/UID、arm64、exact macOS/build、run/final path absence、run-root containment、ownership binding、LS=0、每个 ancestor setup、run-root mkdir 与 ownership marker write 均有唯一 checkpoint 与 focused regression。
+4. Production propagation -> verify：真实 Node child 通过既有 external-effect seam 将一个 distinct checkpoint failure 送入默认 production assembly，schema-v1 error graph 保留 `guest-baseline`/stable code，且不会到达 upload、Edge、LaunchServices mutation、VM、candidate/evidence/deployment/production。
+5. Isolation -> verify：本 Issue 不触碰 `tart-ssh-control.mjs` close semantics，不运行或读取任何 Tart VM/terminal guest，不改变 Edge/LaunchServices inventory及 release evidence。
+
+### Issue #50 Progress Review
+
+- 37 个 existing prerequisite 现在各有唯一固定 checkpoint；guest 失败线只允许 exact `schemaVersion:1` 单行与 exit 86，成功 stdout 继续逐字节保持既有 admin/501/arm64/macOS 15.6/24G84/LS=0 JSON。
+- production classifier 同时绑定 status、exit、signal、stderr 与底层 `REMOTE_EXIT`；known failure 只保留 stable code，unknown/duplicate/reordered/malformed/oversized/warning-mixed/contradictory 去除 guest stdout/stderr后以 `GUEST_BASELINE_OUTPUT_INVALID` fail closed，既有 bounded lifecycle/cleanup graph 继续保留。
+- 首轮 Standards review 发现 probe、mkdir 或 marker redirection 自带 stderr 时会把 distinct checkpoint 降级为 generic invalid。新增 actual generated-zsh RED 后，将每个 guarded diagnostic 定向 `/dev/null`，marker 在可失败 stdout redirection 之前绑定 stderr；probe/create/marker 三类均 GREEN。
+- Standards final review 的第二轮 P1/P2 指出旧 CLI harness 在 `establishHostOwnership` 内直接调用 classifier，且成功 byte test 只回喂常量。现已让 default operations 对象保留真实 `assertInitialGuest → channel.run → classifyGuestBaselineResult`，只替换既有 operation seams，并用一次 baseline/一次 cleanup 计数阻止 upload/Edge/VM；无故障 generated-zsh 也真实 exit 0、stderr empty、stdout 与旧成功行逐字节一致。
+- P1/P2 修复后的最终串行门禁为 focused Edge+CLI 41/41、lint、typecheck、Vitest 44 files / 428 tests、release 249 top-level / 496 total、build/public verifier、audit 0 与 diff-check；无故障与三类失败 generated-zsh child 均使用基于实测耗时的 10 秒独立 stop bound。
+
+### Issue #50 Final Review
+
+- Final Standards 对 frozen diff `259d511a24e5b4fbdd8a0ab1ca84ec7010daaa178076bb32beb282cf23571d04` 返回 ACCEPT / 0 findings；确认 P1 production wiring、P2 generated-zsh success bytes、fail-closed protocol、ownership/cleanup 与 scope 均闭合。
+- Final Spec 对同一 frozen diff 返回 ACCEPT / 0 findings；逐项确认 37 个 checkpoint、closed classifier、invalid matrix、schema-v1 production propagation、#47 bounded graph/order与全部 forbidden scope。
+- 最终范围只含 guest-baseline script/result mapping、Edge focused/CLI regressions与必要任务账本；不 merge/close #50，不触碰 `tart-ssh-control.mjs` close semantics，不运行或修改 Tart/Edge/LaunchServices/inventory/candidate/evidence/deployment/production。
