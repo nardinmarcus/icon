@@ -69,6 +69,21 @@ function resultLine(overrides = {}) {
   })}\n`
 }
 
+function lifecycleInvalidatedDiagnostic(boundary = 'child') {
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe('actual-ssh-child-observed')
+  if (boundary === 'tcp' || boundary === 'authenticated') {
+    parser.write('debug1: Connection established.\r\n')
+  }
+  if (boundary === 'authenticated') {
+    parser.write([
+      "debug1: Host '192.0.2.10' is known and matches the ED25519 host key.\r\n",
+      'Authenticated to 192.0.2.10 ([192.0.2.10]:22) using "password".\r\n',
+    ].join(''))
+  }
+  return parser.failClosed()
+}
+
 test('validates one closed diagnostic identity outside repository state', () => {
   const validated = validateEdgeLaunchServicesDiagnosticPlan(plan())
   assert.equal(validated.repositoryRoot, repositoryRoot)
@@ -626,19 +641,7 @@ test('CLI emits only the allowlisted planning result', async () => {
 
 test('production CLI preserves bounded branded close diagnostics without raw bytes', async () => {
   const secret = 'Warning: /Users/admin/.ssh/private\n'
-  const diagnostic = {
-    schemaVersion: 1,
-    classification: 'unknown',
-    authenticationBoundary: 'unknown',
-    milestones: [
-      'actual-ssh-child-observed',
-      'tcp-connected',
-      'host-key-verified',
-      'authenticated',
-    ],
-    byteCount: Buffer.byteLength(secret),
-    sha256: `sha256-${createHash('sha256').update(secret).digest('hex')}`,
-  }
+  const diagnostic = lifecycleInvalidatedDiagnostic('authenticated')
   const closeFailure = createSshPhaseError('control-master-close', {
     status: 'failed',
     exitCode: null,
@@ -687,6 +690,7 @@ test('production CLI preserves bounded branded close diagnostics without raw byt
   assert.equal(serialized.includes('SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID'), true)
   assert.equal(serialized.includes(String(diagnostic.byteCount)), true)
   assert.equal(serialized.includes(diagnostic.sha256), true)
+  assert.equal(serialized.includes('lifecycle-invalidated'), true)
   assert.equal(serialized.includes('authenticated'), true)
   assert.equal(serialized.includes('termSent'), true)
   assert.equal(serialized.includes('/Users/admin'), false)
@@ -751,6 +755,7 @@ test('production CLI redacts diagnostic control-exit output into one bounded opa
       schemaVersion: 1,
       classification: 'complete',
       authenticationBoundary: 'authenticated',
+      invalidationReason: null,
       milestones: [
         'actual-ssh-child-observed',
         'tcp-connected',
@@ -802,14 +807,7 @@ test('production CLI redacts diagnostic control-exit output into one bounded opa
 })
 
 test('production CLI preserves ordered mixed close failures without borrowed or mutable surfaces', async () => {
-  const diagnostic = {
-    schemaVersion: 1,
-    classification: 'unknown',
-    authenticationBoundary: 'unknown',
-    milestones: ['actual-ssh-child-observed', 'tcp-connected'],
-    byteCount: 64,
-    sha256: `sha256-${'a'.repeat(64)}`,
-  }
+  const diagnostic = lifecycleInvalidatedDiagnostic('tcp')
   const branded = createSshPhaseError('control-master-close', {
     status: 'failed', exitCode: null, signal: 'SIGTERM', stdout: '', stderr: '',
     diagnostic,
@@ -854,7 +852,11 @@ test('production CLI preserves ordered mixed close failures without borrowed or 
     'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID',
     'SSH_CONTROL_CLOSE_CLEANUP_FAILED',
   ])
-  assert.equal(closeGraph.errors[1].cause.sshPhase.result.diagnostic.byteCount, 64)
+  assert.equal(closeGraph.errors[1].cause.sshPhase.result.diagnostic.byteCount, diagnostic.byteCount)
+  assert.equal(
+    closeGraph.errors[1].cause.sshPhase.result.diagnostic.invalidationReason,
+    'lifecycle-invalidated',
+  )
   const serialized = JSON.stringify(closeGraph)
   for (const forbidden of [
     '/Users/admin', 'UNTRUSTED_CLEANUP', 'MUTATED_BRANDED_SECRET',
@@ -865,14 +867,7 @@ test('production CLI preserves ordered mixed close failures without borrowed or 
 test('production CLI preserves the ordered sixteen-failure close boundary', async () => {
   const branded = createSshPhaseError('control-master-close', {
     status: 'failed', exitCode: null, signal: null, stdout: '', stderr: '',
-    diagnostic: {
-      schemaVersion: 1,
-      classification: 'unknown',
-      authenticationBoundary: 'unknown',
-      milestones: ['actual-ssh-child-observed'],
-      byteCount: 1,
-      sha256: `sha256-${'b'.repeat(64)}`,
-    },
+    diagnostic: lifecycleInvalidatedDiagnostic(),
     error: {
       code: 'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID',
       message: 'SSH control master emitted post-readiness diagnostic bytes.',

@@ -22,6 +22,7 @@ const TCP = 'tcp-connected'
 const HOST_KEY = 'host-key-verified'
 const AUTHENTICATED = 'authenticated'
 const SOCKET = 'control-socket-observed'
+const { OPENSSH_CONTROL_INVALIDATION_REASONS } = openSshDiagnosticApi
 
 const diagnosticLines = Object.freeze({
   tcp: 'debug1: Connection established.\r\n',
@@ -71,9 +72,24 @@ test('exports one frozen closed post-host-key authentication-boundary vocabulary
   assert.ok(Object.isFrozen(OPENSSH_AUTHENTICATION_BOUNDARIES))
 })
 
+test('exports one frozen closed invalidation-reason vocabulary', () => {
+  assert.deepEqual(OPENSSH_CONTROL_INVALIDATION_REASONS, [
+    'unsupported-diagnostic',
+    'warning-mixed-output',
+    'evidence-sequence-invalid',
+    'diagnostic-stream-invalid',
+    'authentication-method-mismatch',
+    'post-finish-diagnostic-mutation',
+    'lifecycle-invalidated',
+    'incomplete-terminal-envelope',
+  ])
+  assert.ok(Object.isFrozen(OPENSSH_CONTROL_INVALIDATION_REASONS))
+})
+
 test('exposes no provenance minting capability and rejects adversarial identities', () => {
   assert.deepEqual(Object.keys(openSshDiagnosticApi).sort(), [
     'OPENSSH_AUTHENTICATION_BOUNDARIES',
+    'OPENSSH_CONTROL_INVALIDATION_REASONS',
     'OPENSSH_CONTROL_MILESTONES',
     'createOpenSshControlMilestoneParser',
     'isParserProducedSshControlDiagnostic',
@@ -86,6 +102,7 @@ test('exposes no provenance minting capability and rejects adversarial identitie
     schemaVersion: 1,
     classification: 'partial',
     authenticationBoundary: 'method-attempted',
+    invalidationReason: null,
     milestones: Object.freeze([CHILD, TCP, HOST_KEY]),
     byteCount: 1,
     sha256: sha256(Buffer.from('x')),
@@ -107,6 +124,159 @@ test('exposes no provenance minting capability and rejects adversarial identitie
   assert.equal(openSshDiagnosticApi.isParserProducedSshControlDiagnostic({ ...produced }), false)
 })
 
+test('assigns one closed first-invalidating reason for every parser and lifecycle boundary', () => {
+  const prefix = `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.methods}`
+  const cases = [
+    {
+      name: 'unsupported diagnostic line',
+      build(parser) { parser.observe(CHILD); parser.write('debug1: version-drifted line\n') },
+      reason: 'unsupported-diagnostic',
+    },
+    {
+      name: 'warning mixed output',
+      build(parser) { parser.observe(CHILD); parser.write('Warning: bounded but unsupported warning\n') },
+      reason: 'warning-mixed-output',
+    },
+    {
+      name: 'duplicate or out-of-order evidence',
+      build(parser) { parser.observe(CHILD); parser.write(`${diagnosticLines.tcp}${diagnosticLines.tcp}`) },
+      reason: 'evidence-sequence-invalid',
+    },
+    {
+      name: 'byte line or encoding overflow',
+      build(parser) { parser.observe(CHILD); parser.write(Buffer.from([0xff, 0x0a])) },
+      reason: 'diagnostic-stream-invalid',
+    },
+    {
+      name: 'authentication method mismatch',
+      build(parser) {
+        parser.observe(CHILD)
+        parser.write(`${prefix}${diagnosticLines.passwordAttempt}Authenticated to 192.0.2.10 ([192.0.2.10]:22) using "publickey".\r\n`)
+      },
+      reason: 'authentication-method-mismatch',
+    },
+    {
+      name: 'post-finish diagnostic mutation',
+      build(parser) { parser.finish(); parser.write('late diagnostic bytes\n') },
+      reason: 'post-finish-diagnostic-mutation',
+    },
+    {
+      name: 'process socket or identity lifecycle invalidation',
+      build(parser) { parser.failClosed('unsupported-diagnostic') },
+      reason: 'lifecycle-invalidated',
+    },
+    {
+      name: 'incomplete terminal envelope',
+      build(parser) {
+        parser.observe(CHILD)
+        parser.write(`${prefix}${diagnosticLines.passwordAttempt}${diagnosticLines.methods}${diagnosticLines.exhausted}`)
+      },
+      reason: 'incomplete-terminal-envelope',
+    },
+  ]
+  for (const scenario of cases) {
+    const parser = createOpenSshControlMilestoneParser()
+    scenario.build(parser)
+    const summary = parser.finish()
+    assert.equal(summary.classification, 'unknown', scenario.name)
+    assert.equal(summary.authenticationBoundary, 'unknown', scenario.name)
+    assert.equal(summary.invalidationReason, scenario.reason, scenario.name)
+    assert.equal(OPENSSH_CONTROL_INVALIDATION_REASONS.includes(summary.invalidationReason), true)
+  }
+})
+
+test('keeps the first invalidating boundary while later bytes update only the bounded byte proof', () => {
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  parser.write('debug1: first unsupported shape\n')
+  const first = parser.finish()
+  parser.write('Warning: later cleanup warning\n')
+  parser.failClosed()
+  const final = parser.finish()
+
+  assert.equal(first.invalidationReason, 'unsupported-diagnostic')
+  assert.equal(final.invalidationReason, 'unsupported-diagnostic')
+  assert.ok(final.byteCount > first.byteCount)
+  assert.notEqual(final.sha256, first.sha256)
+})
+
+test('classifies a chunk-split multibyte line as a stream failure with exact private byte proof', () => {
+  const splitMultibyte = Buffer.from('é\n', 'utf8')
+  const laterRawLine = Buffer.from('Warning: later raw-multibyte-secret\n', 'utf8')
+  const exactBytes = Buffer.concat([splitMultibyte, laterRawLine])
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  parser.write(splitMultibyte.subarray(0, 1))
+  parser.write(splitMultibyte.subarray(1))
+  parser.write(laterRawLine)
+  const summary = parser.finish()
+
+  assert.equal(summary.classification, 'unknown')
+  assert.equal(summary.authenticationBoundary, 'unknown')
+  assert.equal(summary.invalidationReason, 'diagnostic-stream-invalid')
+  assert.equal(summary.byteCount, exactBytes.length)
+  assert.equal(summary.sha256, sha256(exactBytes))
+  assert.doesNotMatch(JSON.stringify(summary), /é|raw-multibyte-secret|Warning:/)
+})
+
+test('classifies a chunk-split overlong line as a stream failure and preserves its first reason', () => {
+  const overlongLine = Buffer.from(`${'A'.repeat(4_097)}\n`, 'ascii')
+  const laterRawLine = Buffer.from('debug1: later-unsupported-secret\n', 'ascii')
+  const exactBytes = Buffer.concat([overlongLine, laterRawLine])
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  parser.write(overlongLine.subarray(0, 4_096))
+  parser.write(overlongLine.subarray(4_096))
+  parser.write(laterRawLine)
+  const summary = parser.finish()
+
+  assert.equal(summary.classification, 'unknown')
+  assert.equal(summary.authenticationBoundary, 'unknown')
+  assert.equal(summary.invalidationReason, 'diagnostic-stream-invalid')
+  assert.equal(summary.byteCount, exactBytes.length)
+  assert.equal(summary.sha256, sha256(exactBytes))
+  assert.doesNotMatch(JSON.stringify(summary), /AAAA|later-unsupported-secret|debug1:/)
+})
+
+test('uses null invalidation reason outside unknown authentication evidence', () => {
+  const completeParser = createOpenSshControlMilestoneParser()
+  completeParser.observe(CHILD)
+  completeParser.write(`${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`)
+  completeParser.observe(SOCKET)
+  const complete = completeParser.finish()
+  const partial = parse({ observed: [CHILD], chunks: [diagnosticLines.tcp] })
+  const empty = parse()
+  assert.equal(complete.invalidationReason, null)
+  assert.equal(partial.invalidationReason, null)
+  assert.equal(empty.invalidationReason, null)
+})
+
+test('serializes invalidation reasons only from exact parser-produced identities', () => {
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  parser.write('debug1: unsupported line\n')
+  const diagnostic = parser.finish()
+  const serializeDiagnostic = (value) => {
+    const error = createSshPhaseError('control-master', {
+      status: 'failed', exitCode: 255, signal: null, stdout: '', stderr: '', diagnostic: value,
+      error: { code: 'SSH_CHANNEL_LOST', message: 'SSH control channel was lost.' },
+    }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
+    return serializeCliError(error).cause.sshPhase.result.diagnostic
+  }
+
+  assert.equal(serializeDiagnostic(diagnostic)?.invalidationReason, 'unsupported-diagnostic')
+  assert.equal(serializeDiagnostic({ ...diagnostic }), undefined)
+  assert.equal(serializeDiagnostic(new Proxy(diagnostic, {})), undefined)
+  assert.equal(serializeDiagnostic(Object.freeze({ ...diagnostic })), undefined)
+  assert.equal(serializeDiagnostic({ ...diagnostic, invalidationReason: undefined }), undefined)
+  assert.equal(serializeDiagnostic({ ...diagnostic, invalidationReason: 'raw-token' }), undefined)
+  assert.equal(serializeDiagnostic({
+    ...diagnostic,
+    classification: 'partial',
+    authenticationBoundary: 'unproven',
+  }), undefined)
+})
+
 test('streams chunked CRLF diagnostics into only ordered milestone identity plus byte count and hash', () => {
   const bytes = Buffer.from(
     `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
@@ -124,6 +294,7 @@ test('streams chunked CRLF diagnostics into only ordered milestone identity plus
     schemaVersion: 1,
     classification: 'complete',
     authenticationBoundary: 'authenticated',
+    invalidationReason: null,
     milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET],
     byteCount: bytes.length,
     sha256: sha256(bytes),
@@ -163,6 +334,7 @@ test('empty diagnostics remain bounded unknown and do not infer an exit-255 root
     schemaVersion: 1,
     classification: 'unknown',
     authenticationBoundary: 'unproven',
+    invalidationReason: null,
     milestones: [],
     byteCount: 0,
     sha256: sha256(Buffer.alloc(0)),
@@ -364,7 +536,7 @@ test('fails closed on overflow, unknown output, warning-mixed output, duplicates
     const summary = parse(scenario)
     assert.equal(summary.classification, 'unknown', scenario.name)
     assert.deepEqual(Object.keys(summary).sort(), [
-      'authenticationBoundary', 'byteCount', 'classification', 'milestones', 'schemaVersion', 'sha256',
+      'authenticationBoundary', 'byteCount', 'classification', 'invalidationReason', 'milestones', 'schemaVersion', 'sha256',
     ])
     const serialized = JSON.stringify(summary)
     assert.equal(serialized.includes('/Users/admin'), false, scenario.name)
@@ -672,6 +844,7 @@ test('binds the actual SSH child before socket readiness and exposes only a comp
       schemaVersion: 1,
       classification: 'complete',
       authenticationBoundary: 'authenticated',
+      invalidationReason: null,
       milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET],
       byteCount: Buffer.byteLength(
         `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
@@ -1717,6 +1890,7 @@ test('empty exit 255 persists only an unknown empty digest and no raw diagnostic
           schemaVersion: 1,
           classification: 'unknown',
           authenticationBoundary: 'unproven',
+          invalidationReason: null,
           milestones: [],
           byteCount: 0,
           sha256: sha256(Buffer.alloc(0)),

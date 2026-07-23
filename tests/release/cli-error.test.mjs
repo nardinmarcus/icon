@@ -225,6 +225,7 @@ test('bounds diagnostic control-exit output evidence before serialization', () =
       schemaVersion: 1,
       classification: 'complete',
       authenticationBoundary: 'authenticated',
+      invalidationReason: null,
       milestones: [
         'actual-ssh-child-observed',
         'tcp-connected',
@@ -273,6 +274,7 @@ test('collected control-exit evidence overrides mismatched public raw fields ato
       schemaVersion: 1,
       classification: 'complete',
       authenticationBoundary: 'authenticated',
+      invalidationReason: null,
       milestones: [
         'actual-ssh-child-observed', 'tcp-connected', 'host-key-verified',
         'authenticated', 'control-socket-observed',
@@ -308,6 +310,7 @@ test('public control-exit fallback hashes the exact UTF-8 byte prefix at a multi
       schemaVersion: 1,
       classification: 'complete',
       authenticationBoundary: 'authenticated',
+      invalidationReason: null,
       milestones: [
         'actual-ssh-child-observed', 'tcp-connected', 'host-key-verified',
         'authenticated', 'control-socket-observed',

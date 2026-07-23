@@ -2195,3 +2195,37 @@
 - 第一轮 Standards review 发现三个 P1：password attempt 与 publickey success 可被混合接受；对已产生的 empty snapshot 调用 `failClosed()` 未把 boundary 一并降为 unknown；公开结构可伪造 positive authentication boundary。三项均以独立 RED 复现，并按 exact method equality、原子 unknown/unknown invalidation、模块私有 WeakSet parser identity provenance 修复。`method-attempted` 与 `rejected-exhausted` 只接受 exact parser-produced identity，clone、改 hash 与任意结构伪造均被拒绝；`authenticated` 仍必须由既有 canonical authenticated milestone 交叉证明。
 - 第二轮 Standards review 对 frozen diff `85f46f2dd1cb786060bd7be80e7cfd1320af9b63eeb467ef4a96f99d6c489450` 发现一个 remaining provenance P1：WeakSet 虽私有，但其 exported binder 仍允许 importer mint 任意 positive boundary。修复把完整 parser/state machine 与私有 add operation 收拢到 `open-ssh-control-diagnostic.mjs`；模块只导出两个 frozen vocabulary、parser constructor 与 non-mutating exact-identity predicate。direct import surface、frozen forgery、clone、Proxy 与 parser-output clone 回归证明没有 caller-supplied mint capability。
 - review-fix focused serial 为 125/125；lint、typecheck、Vitest 44 files / 428 tests、完整 serial release 336 top-level / 590 total、production build/public verifier、audit 0、`git diff --check` 与 exact process orphan scan 全部通过。两次非串行 focused aggregate 各自出现一个不同的既有 real-child timing fixture 失败，随后同一 focused serial command 全绿；未把非串行失败隐去或冒充通过。未访问/运行 Tart VM 或 #52 authority，未触碰 candidate/evidence、deployment、production、PLAN、#52 或公共 MVP 合同。
+
+## GitHub Issue #56：为 unknown SSH authentication evidence 暴露有界失效原因
+
+- [x] RED：锁定闭合 invalidation-reason enum、first-invalidating-boundary 规则、完整 parser/lifecycle 分类矩阵与 provenance/forgery/privacy 拒绝面
+- [x] GREEN：只扩展现有单一 OpenSSH stream parser、control lifecycle 绑定与 CLI serializer，不增加连接、guest command、retry、fallback 或 alternate transport
+- [x] 保持 raw byte hash/count、child/ancestry/PID/PGID、socket、absolute deadline、TERM/KILL/reap 与 cleanup 合同
+- [x] 增加 unit、real-child 与 production-adapter 回归，覆盖 chunk/CRLF/multibyte、post-finish、clone/Proxy/frozen/forged/missing/contradictory字段和全部闭合 reason
+- [x] 串行运行 focused、lint/typecheck、Vitest、完整 release、build/public、audit、diff-check 与 exact orphan scan
+- [x] 完成独立 Standards / Spec fixed-point review；修复所有 finding 后复审
+- [ ] commit/push focused branch；不 merge/close #56，不修改 #52，不运行 Tart/authority/candidate/evidence/deploy/production
+
+### Issue #56 验证计划
+
+1. Closed reason -> verify：`invalidationReason` 只在 classification/authenticationBoundary 均为 unknown 时出现且只能取闭合 enum；其余 summary 必须为 null。
+2. Determinism -> verify：第一次使证据不再可证明的 parser/lifecycle boundary 永久胜出；之后 stream、cleanup 或 lifecycle 事件只能更新既有 byte count/hash，不能替换原因。
+3. Provenance -> verify：stream reason 只由 parser state machine产生；外部 lifecycle 只经 parser-owned、无 caller reason 输入的 fail-closed path 绑定；模块不导出 reason mint/register/mark 能力，clone/Proxy/forgery均失败。
+4. Privacy -> verify：serializer 只保留 enum identity 与现有 bounded summary；raw diagnostics、prompt、credential、argv、environment、path、offset、token 与 arbitrary process data 均不出现。
+5. Lifecycle -> verify：新字段不改变 one-master/one-guest、identity/socket/deadline/termination/cleanup；成功和失败均无 owned process/socket/timer survivor。
+6. Repository gates -> verify：focused serial、lint/typecheck、44-file Vitest、完整 serial release、build/public、audit、diff-check、exact orphan scan与独立 Standards/Spec review全部通过。
+7. Forbidden scope -> verify：不访问任何 Tart VM，不执行 #52 authority，不触碰 candidate/evidence、deployment、production、PLAN、#52 或公共 MVP 合同。
+
+### Issue #56 Progress Review
+
+- RED 先以 43/49 锁定八项 closed enum、严格 first-invalidating-boundary、null/unknown cross-field 与 exact parser identity；GREEN 只在既有 parser summary 增加 `invalidationReason`，任何后续 bytes/lifecycle/cleanup 只更新 byteCount/hash，不能替换首因。
+- `diagnostic-stream-invalid` 专门覆盖 byte/line/UTF-8/overflow 完整性；`incomplete-terminal-envelope` 只在终态已经进入 exhaustion 但缺少 final denial 的有序 envelope 使用，不把稳定的 method-attempted 边界误判为 invalid。
+- 外部 process/socket/identity/deadline/cleanup 不接受 caller reason：既有 parser-owned `failClosed()` 无参数路径固定生成 `lifecycle-invalidated`；即使传入字符串也不能选择原因。模块只公开 frozen vocabulary、parser 与 non-mutating identity predicate，不公开 mint/register/mark/bind。
+- serializer 要求非 null reason 只能出现在 exact parser-produced unknown/unknown summary；clone、Proxy、frozen copy、missing/unknown/contradictory reason 全部拒绝。complete/partial 与 empty unknown-unproven 精确携带 null。
+- focused serial 初始 132/132、首轮 review-fix 后 133/133、Standards review-fix affected suite 106/106、Spec review-fix affected suite 108/108；真实 sshpass child 分别证明 incomplete terminal envelope，以及 readiness timeout 后 TERM/KILL/reap 刷新仍保留首个 lifecycle reason、更新 byte proof、无 raw bytes或 survivor。lint/typecheck、Vitest 44 files / 428 tests、Spec fixed-point serial release 352 top-level / 606 total、build/public verifier、audit 0、diff-check 与 exact orphan scan 全部通过。
+- 全程未运行或访问 Tart/VM、#52 authority、release candidate/evidence、deployment 或 production；未修改 #52、PLAN 或公共 MVP 合同。
+- Standards 首轮发现 real-child harness 对同一 scenario 重复 switch/nested ternary 的 P2；修复以一个 frozen closed config map 集中 topology、mode、diagnostics、timeout、expected error 与 phase preservation，并新增 unknown-scenario boundary regression。一次零代码变更 real-child 重跑关闭既有 socket-before-parser scheduling transient；首轮失败没有被隐藏。
+- Final Standards 在首个 amended fixed point 发现 closed scenario map 可被 inherited property 命中（P2），以及 child fixture 仍重复分派新增 diagnostic mode（P3）。攻击性 RED 以 `__proto__`/`constructor` 复现 18/20；修复在每个 map lookup 使用 `Object.hasOwn`，把 child master behavior 收敛到 frozen `MASTER_MODES`，并锁定 `__proto__`/`constructor`/`toString` 在 harness 与 child dispatch 均先于 spawn/side effect fail closed。
+- Final review-fix gate 中并行 `npm audit` 首次收到 registry quick-audit 400 / invalid-package-tree；`npm ls --all` 立即证明依赖树有效，随后无代码/lockfile变更的串行 audit 通过且为 0 vulnerabilities。未把 registry transient 计作通过或隐藏。
+- Final Spec 在 Standards-accepted fixed point 发现两项验收证明缺口：harness 在 unknown/inherited scenario 拒绝前创建 root（P3），以及 reason tests 未显式覆盖 split multibyte 与 overlong line（P2）。root/control absence RED 为 20/24，修复把 `mkdirSync` 移到 own-property validation 后；parser 回归以分块 UTF-8 bytes 与 4,097-byte ASCII line 锁定 `diagnostic-stream-invalid`、精确 count/hash、首因不被后续 raw line 替换且 summary 不泄漏原文。
+- Final Standards 与 Final Spec 在 code/test fixed point `50fc06d1a7b88d0f6c882982a456e768ecc44263` 均为 ACCEPT / 0 findings；前述 P2/P3 全部关闭。最终 ledger-only amend 后再由两轴显式确认 exact amended HEAD，不复用旧 verdict。

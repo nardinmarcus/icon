@@ -18,6 +18,17 @@ export const OPENSSH_AUTHENTICATION_BOUNDARIES = Object.freeze([
   'unknown',
 ])
 
+export const OPENSSH_CONTROL_INVALIDATION_REASONS = Object.freeze([
+  'unsupported-diagnostic',
+  'warning-mixed-output',
+  'evidence-sequence-invalid',
+  'diagnostic-stream-invalid',
+  'authentication-method-mismatch',
+  'post-finish-diagnostic-mutation',
+  'lifecycle-invalidated',
+  'incomplete-terminal-envelope',
+])
+
 const OPENSSH_NEUTRAL_DIAGNOSTICS = Object.freeze([
   /^debug1: OpenSSH_[A-Za-z0-9._-]+, (?:LibreSSL|OpenSSL) [A-Za-z0-9._-]+$/,
   /^debug1: Reading configuration data \S+$/,
@@ -69,6 +80,7 @@ function protocolError(code, message) {
 function freezeMilestoneSummary(
   classification,
   authenticationBoundary,
+  invalidationReason,
   milestones,
   byteCount,
   sha256,
@@ -77,6 +89,7 @@ function freezeMilestoneSummary(
     schemaVersion: 1,
     classification,
     authenticationBoundary,
+    invalidationReason,
     milestones: Object.freeze([...milestones]),
     byteCount,
     sha256,
@@ -101,6 +114,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
   let byteCount = 0
   let pending = Buffer.alloc(0)
   let invalid = false
+  let invalidationReason = null
   let childObserved = false
   let socketObserved = false
   let authenticationState = 'unproven'
@@ -108,10 +122,15 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
   let methodsAdvertised = false
   let summary = null
 
+  const invalidate = (reason) => {
+    invalid = true
+    if (invalidationReason === null) invalidationReason = reason
+  }
+
   const recordDiagnostic = (milestone) => {
     const expected = OPENSSH_CONTROL_MILESTONES[diagnosticMilestones.length + 1]
     if (milestone !== expected) {
-      invalid = true
+      invalidate('evidence-sequence-invalid')
       return
     }
     diagnosticMilestones.push(milestone)
@@ -119,7 +138,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
 
   const consumeLine = (rawLine) => {
     if (rawLine.length === 0 || rawLine.length > 4_096) {
-      invalid = true
+      invalidate('diagnostic-stream-invalid')
       return
     }
     let lineBytes = rawLine
@@ -128,7 +147,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
       lineBytes.length === 0
       || lineBytes.some((byte) => byte < 0x20 || byte > 0x7e)
     ) {
-      invalid = true
+      invalidate('diagnostic-stream-invalid')
       return
     }
     const line = lineBytes.toString('ascii')
@@ -145,9 +164,12 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
       if (
         diagnosticMilestones.at(-1) !== 'host-key-verified'
         || !['unproven', 'method-attempted'].includes(authenticationState)
-        || (attemptedMethod !== null && authenticated[1] !== attemptedMethod)
       ) {
-        invalid = true
+        invalidate('evidence-sequence-invalid')
+        return
+      }
+      if (attemptedMethod !== null && authenticated[1] !== attemptedMethod) {
+        invalidate('authentication-method-mismatch')
         return
       }
       authenticationState = 'authenticated'
@@ -156,7 +178,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
     }
     if (line === 'debug1: Authentications that can continue: publickey,password,keyboard-interactive') {
       if (diagnosticMilestones.at(-1) !== 'host-key-verified') {
-        invalid = true
+        invalidate('evidence-sequence-invalid')
         return
       }
       if (authenticationState === 'unproven' && !methodsAdvertised) {
@@ -167,7 +189,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
         authenticationState = 'method-rejected'
         return
       }
-      invalid = true
+      invalidate('evidence-sequence-invalid')
       return
     }
     if (line === 'debug1: Next authentication method: password') {
@@ -176,7 +198,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
         || !methodsAdvertised
         || authenticationState !== 'unproven'
       ) {
-        invalid = true
+        invalidate('evidence-sequence-invalid')
         return
       }
       authenticationState = 'method-attempted'
@@ -185,7 +207,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
     }
     if (line === 'debug1: No more authentication methods to try.') {
       if (authenticationState !== 'method-rejected') {
-        invalid = true
+        invalidate('evidence-sequence-invalid')
         return
       }
       authenticationState = 'exhaustion-observed'
@@ -193,31 +215,33 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
     }
     if (/^[^@\s\r\n]{1,255}@\S{1,255}: Permission denied \(publickey,password,keyboard-interactive\)\.$/.test(line)) {
       if (authenticationState !== 'exhaustion-observed') {
-        invalid = true
+        invalidate('evidence-sequence-invalid')
         return
       }
       authenticationState = 'rejected-exhausted'
       return
     }
     if (OPENSSH_NEUTRAL_DIAGNOSTICS.some((pattern) => pattern.test(line))) return
-    invalid = true
+    invalidate(/^Warning:/.test(line) ? 'warning-mixed-output' : 'unsupported-diagnostic')
   }
 
   const collectBoundedBytes = (value) => {
     if (summary) {
       summary = null
-      invalid = true
+      invalidate('post-finish-diagnostic-mutation')
     }
     const bytes = typeof value === 'string' ? Buffer.from(value, 'utf8') : Buffer.from(value)
     const remaining = maxBytes + 1 - byteCount
     if (remaining <= 0) {
-      invalid = true
+      invalidate('diagnostic-stream-invalid')
       return
     }
     const bounded = bytes.subarray(0, remaining)
     hash.update(bounded)
     byteCount += bounded.length
-    if (bounded.length !== bytes.length || byteCount > maxBytes) invalid = true
+    if (bounded.length !== bytes.length || byteCount > maxBytes) {
+      invalidate('diagnostic-stream-invalid')
+    }
     return bounded
   }
 
@@ -231,38 +255,49 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
       consumeLine(pending.subarray(0, newline))
       pending = pending.subarray(newline + 1)
     }
-    if (pending.length > 4_096) invalid = true
+    if (pending.length > 4_096) invalidate('diagnostic-stream-invalid')
   }
 
   const rejectOpaque = (value) => {
     const bytes = typeof value === 'string' ? Buffer.from(value, 'utf8') : Buffer.from(value)
     if (bytes.length === 0) return
-    invalid = true
+    if (!summary) invalidate('diagnostic-stream-invalid')
     collectBoundedBytes(bytes)
   }
 
   const observe = (milestone) => {
-    if (summary) return
+    if (summary) {
+      summary = null
+      invalidate('post-finish-diagnostic-mutation')
+    }
     if (milestone === 'actual-ssh-child-observed') {
-      if (childObserved || socketObserved) invalid = true
+      if (childObserved || socketObserved) invalidate('lifecycle-invalidated')
       childObserved = true
       return
     }
     if (milestone === 'control-socket-observed') {
-      if (socketObserved || !childObserved || diagnosticMilestones.length !== 3) invalid = true
+      if (socketObserved || !childObserved || diagnosticMilestones.length !== 3) {
+        invalidate('lifecycle-invalidated')
+      }
       socketObserved = true
       return
     }
     if (!OPENSSH_CONTROL_MILESTONES.includes(milestone)) {
-      invalid = true
+      invalidate('lifecycle-invalidated')
       return
     }
-    invalid = true
+    invalidate('lifecycle-invalidated')
   }
 
   const finish = () => {
     if (summary) return summary
-    if (pending.length !== 0) invalid = true
+    if (pending.length !== 0) invalidate('diagnostic-stream-invalid')
+    if (
+      !invalid
+      && authenticationState === 'exhaustion-observed'
+    ) {
+      invalidate('incomplete-terminal-envelope')
+    }
     const milestones = [
       ...(childObserved ? ['actual-ssh-child-observed'] : []),
       ...(childObserved ? diagnosticMilestones : []),
@@ -279,6 +314,9 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
     summary = freezeMilestoneSummary(
       classification,
       authenticationBoundary,
+      classification === 'unknown' && authenticationBoundary === 'unknown'
+        ? invalidationReason
+        : null,
       milestones,
       byteCount,
       `sha256-${hash.copy().digest('hex')}`,
@@ -288,7 +326,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
   }
 
   const failClosed = () => {
-    invalid = true
+    invalidate('lifecycle-invalidated')
     if (summary) {
       const milestones = summary.milestones.at(-1) === 'control-socket-observed'
         ? summary.milestones.slice(0, -1)
@@ -296,6 +334,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
       summary = freezeMilestoneSummary(
         'unknown',
         'unknown',
+        invalidationReason,
         milestones,
         summary.byteCount,
         summary.sha256,

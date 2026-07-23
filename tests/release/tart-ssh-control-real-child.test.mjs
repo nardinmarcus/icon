@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = path.resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const harness = path.join(repositoryRoot, 'tests/release/fixtures/tart-ssh-control-harness.mjs')
+const childFixture = path.join(repositoryRoot, 'tests/release/fixtures/tart-ssh-child.mjs')
 
 function processExists(pid) {
   try {
@@ -77,8 +78,10 @@ function invokeHarness(scenario, prefix) {
       .map(Number)
   } catch {}
   const survivors = pids.filter(processExists)
+  const rootCreated = existsSync(root)
+  const controlRootCreated = existsSync(path.join(root, 'control'))
   try {
-    return { result, survivors }
+    return { result, survivors, rootCreated, controlRootCreated }
   } finally {
     for (const pid of survivors) {
       try {
@@ -93,14 +96,17 @@ function invokeHarness(scenario, prefix) {
 }
 
 function runHarness(scenario) {
-  const { result, survivors } = invokeHarness(scenario, 'icon-issue45-real-')
+  const { result, survivors, rootCreated, controlRootCreated } = invokeHarness(
+    scenario,
+    'icon-issue45-real-',
+  )
   assert.equal(result.error, undefined, result.error?.message)
   assert.equal(result.status, 1)
   assert.equal(result.signal, null)
   assert.equal(result.stdout, '')
   const envelope = JSON.parse(result.stderr)
   assert.deepEqual(survivors, [], `helper left orphan processes: ${survivors.join(', ')}`)
-  return { envelope, raw: result.stderr }
+  return { envelope, raw: result.stderr, rootCreated, controlRootCreated }
 }
 
 function runSuccessfulReadinessHarness(scenario = 'ready-success') {
@@ -112,6 +118,38 @@ function runSuccessfulReadinessHarness(scenario = 'ready-success') {
   const readiness = JSON.parse(result.stdout)
   assert.deepEqual(survivors, [], `helper left orphan processes: ${survivors.join(', ')}`)
   return readiness
+}
+
+test('real-child harness rejects an unknown scenario at its closed boundary', () => {
+  const result = runHarness('issue56-unknown-scenario')
+  assert.equal(result.envelope.error.name, 'HarnessError')
+  assert.equal(result.envelope.error.message, 'Unknown real-child scenario.')
+  assert.equal(result.rootCreated, false)
+  assert.equal(result.controlRootCreated, false)
+})
+
+for (const inheritedScenario of ['__proto__', 'constructor', 'toString']) {
+  test(`real-child harness rejects inherited scenario name ${inheritedScenario}`, () => {
+    const result = runHarness(inheritedScenario)
+    assert.equal(result.envelope.error.name, 'HarnessError')
+    assert.equal(result.envelope.error.message, 'Unknown real-child scenario.')
+    assert.equal(result.rootCreated, false)
+    assert.equal(result.controlRootCreated, false)
+  })
+
+  test(`real-child fixture rejects inherited mode name ${inheritedScenario}`, () => {
+    const result = spawnSync(process.execPath, [childFixture, inheritedScenario], {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+      env: {},
+      timeout: 5_000,
+    })
+    assert.equal(result.error, undefined, result.error?.message)
+    assert.equal(result.status, 70)
+    assert.equal(result.signal, null)
+    assert.equal(result.stdout, '')
+    assert.equal(result.stderr, '')
+  })
 }
 
 test('owns the real sshpass launcher and its distinct master process group', () => {
@@ -175,6 +213,47 @@ test('real sshpass child requires terminal exhaustion before classifying rejecte
     'host-key-verified',
   ])
   for (const forbidden of ['Permission denied', 'password', 'fixture', '192.0.2.53', 'debug1']) {
+    assert.equal(result.raw.includes(forbidden), false, forbidden)
+  }
+})
+
+test('real sshpass child classifies only a terminally incomplete ordered authentication envelope', () => {
+  const result = runHarness('sshpass-diagnostic-incomplete-exit-255')
+  assert.equal(result.envelope.error.name, 'SSH_CHANNEL_LOST')
+  const phase = result.envelope.error.cause.sshPhase
+  assert.equal(phase.id, 'control-master')
+  assert.equal(phase.result.exitCode, 255)
+  assert.equal(phase.result.diagnostic.classification, 'unknown')
+  assert.equal(phase.result.diagnostic.authenticationBoundary, 'unknown')
+  assert.equal(phase.result.diagnostic.invalidationReason, 'incomplete-terminal-envelope')
+  assert.deepEqual(phase.result.diagnostic.milestones, [
+    'actual-ssh-child-observed',
+    'tcp-connected',
+    'host-key-verified',
+  ])
+  for (const forbidden of ['Permission denied', 'password', 'fixture', '192.0.2.53', 'debug1']) {
+    assert.equal(result.raw.includes(forbidden), false, forbidden)
+  }
+})
+
+test('real sshpass TERM/KILL refresh preserves the first lifecycle reason and leaves no survivor', () => {
+  const result = runHarness('sshpass-diagnostic-invalid-kill')
+  const primary = result.envelope.error.name === 'AggregateError'
+    ? result.envelope.error.errors.find((error) => error.cause?.sshPhase)
+    : result.envelope.error
+  assert.equal(primary.name, 'SSH_CONTROL_READY_TIMEOUT')
+  const phase = primary.cause.sshPhase
+  assert.equal(phase.id, 'control-readiness-check')
+  assert.equal(phase.result.diagnostic.classification, 'unknown')
+  assert.equal(phase.result.diagnostic.authenticationBoundary, 'unknown')
+  assert.equal(phase.result.diagnostic.invalidationReason, 'lifecycle-invalidated')
+  assert.equal(phase.result.termination.termSent, true)
+  assert.equal(phase.result.termination.killSent, true)
+  assert.ok(phase.result.diagnostic.byteCount > Buffer.byteLength([
+    'debug1: Connection established.\r\n',
+    "debug1: Host '192.0.2.53' is known and matches the ED25519 host key.\r\n",
+  ].join('')))
+  for (const forbidden of ['later cleanup', 'Warning:', 'debug1', '192.0.2.53']) {
     assert.equal(result.raw.includes(forbidden), false, forbidden)
   }
 })

@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
 import { types } from 'node:util'
-import { isParserProducedSshControlDiagnostic } from './open-ssh-control-diagnostic.mjs'
+import {
+  OPENSSH_CONTROL_INVALIDATION_REASONS,
+  isParserProducedSshControlDiagnostic,
+} from './open-ssh-control-diagnostic.mjs'
 
 export const CLI_ERROR_LIMITS = Object.freeze({
   maxDepth: 8,
@@ -38,6 +41,7 @@ const SSH_AUTHENTICATION_BOUNDARIES = new Set([
   'authenticated',
   'unknown',
 ])
+const SSH_CONTROL_INVALIDATION_REASON_SET = new Set(OPENSSH_CONTROL_INVALIDATION_REASONS)
 const SSH_OPAQUE_OUTPUT_MAX_BYTES = 65_536
 
 function truncation(reason) {
@@ -222,6 +226,7 @@ function sanitizeSshDiagnostic(value) {
   const schemaVersion = safeDataProperty(value, 'schemaVersion').value
   const classification = safeDataProperty(value, 'classification').value
   const authenticationBoundary = safeDataProperty(value, 'authenticationBoundary').value
+  const invalidationReason = safeDataProperty(value, 'invalidationReason').value
   const milestonesValue = safeDataProperty(value, 'milestones').value
   const byteCount = safeDataProperty(value, 'byteCount').value
   const sha256 = safeDataProperty(value, 'sha256').value
@@ -231,6 +236,7 @@ function sanitizeSshDiagnostic(value) {
     schemaVersion !== 1
     || !['complete', 'partial', 'unknown'].includes(classification)
     || !SSH_AUTHENTICATION_BOUNDARIES.has(authenticationBoundary)
+    || !(invalidationReason === null || SSH_CONTROL_INVALIDATION_REASON_SET.has(invalidationReason))
     || !length.found
     || length.value > SSH_CONTROL_MILESTONES.length
     || !Number.isSafeInteger(byteCount)
@@ -260,6 +266,8 @@ function sanitizeSshDiagnostic(value) {
     || (authenticationBoundary === 'unknown' && classification !== 'unknown')
     || (classification === 'unknown' && !['unproven', 'unknown'].includes(authenticationBoundary))
     || (authenticationBoundary === 'unproven' && hasAuthenticated)
+    || (invalidationReason !== null && (classification !== 'unknown' || authenticationBoundary !== 'unknown'))
+    || (classification === 'unknown' && authenticationBoundary === 'unknown' && invalidationReason === null)
     || (byteCount === 0 && sha256 !== emptySha256)
     || (byteCount === 0 && milestones.length > 1)
     || (byteCount === 0 && authenticationBoundary !== 'unproven')
@@ -268,11 +276,15 @@ function sanitizeSshDiagnostic(value) {
     schemaVersion: 1,
     classification,
     authenticationBoundary,
+    invalidationReason,
     milestones,
     byteCount,
     sha256,
   }
-  if (['method-attempted', 'rejected-exhausted'].includes(authenticationBoundary)) {
+  if (
+    ['method-attempted', 'rejected-exhausted'].includes(authenticationBoundary)
+    || invalidationReason !== null
+  ) {
     if (!parserProduced) return null
     return value
   }

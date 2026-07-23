@@ -12,6 +12,7 @@ import {
 import { createOpenSshControlMilestoneParser } from './open-ssh-control-diagnostic.mjs'
 export {
   OPENSSH_AUTHENTICATION_BOUNDARIES,
+  OPENSSH_CONTROL_INVALIDATION_REASONS,
   OPENSSH_CONTROL_MILESTONES,
   createOpenSshControlMilestoneParser,
 } from './open-ssh-control-diagnostic.mjs'

@@ -5,6 +5,74 @@ import process from 'node:process'
 
 const [mode, ...args] = process.argv.slice(2)
 
+const tcpAndHostKeyLines = Object.freeze([
+  'debug1: Connection established.\r\n',
+  "debug1: Host '192.0.2.53' is known and matches the ED25519 host key.\r\n",
+])
+const authenticationAttemptLines = Object.freeze([
+  ...tcpAndHostKeyLines,
+  'debug1: Authentications that can continue: publickey,password,keyboard-interactive\r\n',
+  'debug1: Next authentication method: password\r\n',
+])
+const authenticationExhaustionLines = Object.freeze([
+  ...authenticationAttemptLines,
+  'debug1: Authentications that can continue: publickey,password,keyboard-interactive\r\n',
+  'debug1: No more authentication methods to try.\r\n',
+])
+
+const defineMasterMode = (overrides = {}) => Object.freeze({
+  diagnostics: null,
+  closeOnExit: false,
+  exitCode: 0,
+  exitAfterMs: null,
+  listenDelayMs: 0,
+  keepAlive: false,
+  ignoreTermination: false,
+  terminationDiagnostic: null,
+  spawnDescendant: false,
+  ...overrides,
+})
+
+const MASTER_MODES = Object.freeze({
+  master: defineMasterMode({ closeOnExit: true }),
+  'master-diagnostic': defineMasterMode({
+    diagnostics: Object.freeze([
+      ...tcpAndHostKeyLines,
+      'Authenticated to 192.0.2.53 ([192.0.2.53]:22) using "password".\r\n',
+    ]),
+    closeOnExit: true,
+    listenDelayMs: 25,
+  }),
+  'master-diagnostic-auth-attempt-exit-255': defineMasterMode({
+    diagnostics: authenticationAttemptLines,
+    exitAfterMs: 25,
+  }),
+  'master-diagnostic-auth-exhausted-exit-255': defineMasterMode({
+    diagnostics: Object.freeze([
+      ...authenticationExhaustionLines,
+      'fixture@192.0.2.53: Permission denied (publickey,password,keyboard-interactive).\r\n',
+    ]),
+    exitAfterMs: 25,
+  }),
+  'master-diagnostic-incomplete-exit-255': defineMasterMode({
+    diagnostics: authenticationExhaustionLines,
+    exitAfterMs: 25,
+  }),
+  'master-diagnostic-invalid-kill': defineMasterMode({
+    diagnostics: tcpAndHostKeyLines,
+    keepAlive: true,
+    terminationDiagnostic: 'Warning: later cleanup diagnostic\r\n',
+  }),
+  'master-exit-255': defineMasterMode({ closeOnExit: true, exitCode: 255 }),
+  'master-ignore-exit': defineMasterMode({ ignoreTermination: true }),
+  'master-success-descendant': defineMasterMode({
+    closeOnExit: true,
+    spawnDescendant: true,
+  }),
+})
+
+const masterConfig = Object.hasOwn(MASTER_MODES, mode) ? MASTER_MODES[mode] : null
+
 if (mode === 'launcher') {
   const [socketPath, pidFile] = args
   appendFileSync(pidFile, `${process.pid}\n`)
@@ -22,68 +90,35 @@ if (mode === 'launcher') {
     else process.exit(exitCode ?? 75)
   })
   setInterval(() => {}, 1_000)
-} else if (
-  mode === 'master'
-  || mode === 'master-diagnostic'
-  || mode === 'master-diagnostic-auth-attempt-exit-255'
-  || mode === 'master-diagnostic-auth-exhausted-exit-255'
-  || mode === 'master-exit-255'
-  || mode === 'master-ignore-exit'
-  || mode === 'master-success-descendant'
-) {
+} else if (masterConfig) {
   const [socketPath, pidFile] = args
   appendFileSync(pidFile, `${process.pid}\n`)
-  const diagnosticMaster = mode === 'master-diagnostic'
-  const terminalDiagnostic = mode === 'master-diagnostic-auth-attempt-exit-255'
-    || mode === 'master-diagnostic-auth-exhausted-exit-255'
-  if (diagnosticMaster) {
-    process.stderr.write([
-      'debug1: Connection established.\r\n',
-      "debug1: Host '192.0.2.53' is known and matches the ED25519 host key.\r\n",
-      'Authenticated to 192.0.2.53 ([192.0.2.53]:22) using "password".\r\n',
-    ].join(''))
-  }
-  if (terminalDiagnostic) {
-    const lines = [
-      'debug1: Connection established.\r\n',
-      "debug1: Host '192.0.2.53' is known and matches the ED25519 host key.\r\n",
-      'debug1: Authentications that can continue: publickey,password,keyboard-interactive\r\n',
-      'debug1: Next authentication method: password\r\n',
-    ]
-    if (mode === 'master-diagnostic-auth-exhausted-exit-255') {
-      lines.push(
-        'debug1: Authentications that can continue: publickey,password,keyboard-interactive\r\n',
-        'debug1: No more authentication methods to try.\r\n',
-        'fixture@192.0.2.53: Permission denied (publickey,password,keyboard-interactive).\r\n',
-      )
-    }
-    process.stderr.write(lines.join(''))
+  if (masterConfig.diagnostics) process.stderr.write(masterConfig.diagnostics.join(''))
+  if (masterConfig.terminationDiagnostic) {
+    process.on('SIGTERM', () => {
+      process.stderr.write(masterConfig.terminationDiagnostic)
+    })
   }
   const server = net.createServer((connection) => {
     connection.setEncoding('utf8')
     connection.once('data', (operation) => {
       connection.end('ok')
-      if (
-        operation === 'exit'
-        && (
-          mode === 'master'
-          || mode === 'master-diagnostic'
-          || mode === 'master-exit-255'
-          || mode === 'master-success-descendant'
-        )
-      ) {
-        if (mode === 'master-success-descendant') {
+      if (operation === 'exit' && masterConfig.closeOnExit) {
+        if (masterConfig.spawnDescendant) {
           spawn(process.execPath, [new URL(import.meta.url).pathname, 'descendant', pidFile], {
             stdio: 'ignore',
           })
         }
-        server.close(() => process.exit(mode === 'master-exit-255' ? 255 : 0))
+        server.close(() => process.exit(masterConfig.exitCode))
       }
     })
   })
-  if (mode === 'master-ignore-exit') process.on('SIGTERM', () => {})
-  if (terminalDiagnostic) setTimeout(() => process.exit(255), 25)
-  else if (diagnosticMaster) setTimeout(() => server.listen(socketPath), 25)
+  if (masterConfig.ignoreTermination) process.on('SIGTERM', () => {})
+  if (masterConfig.exitAfterMs !== null) setTimeout(() => process.exit(255), masterConfig.exitAfterMs)
+  else if (masterConfig.keepAlive) setInterval(() => {}, 1_000)
+  else if (masterConfig.listenDelayMs > 0) {
+    setTimeout(() => server.listen(socketPath), masterConfig.listenDelayMs)
+  }
   else server.listen(socketPath)
 } else if (mode === 'master-no-socket-late-term') {
   const [pidFile] = args
