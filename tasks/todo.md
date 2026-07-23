@@ -1849,6 +1849,17 @@
 - 复审确认两个 blocker 在代码与验收上独立，可于不同 task/worktree 并行：A 仅负责 guest-baseline 每个前置条件的 stable/bounded/allowlisted checkpoint；B 仅在 explicit control-exit phase 接受 canonical LF/CRLF acknowledgement，并在精确 ownership/lifecycle 闭合下把预期 master 消失收敛为成功 close。两者都不得全局放宽 stderr、exit 255、channel loss 或 security/lifecycle gates；#42 下一次 authority 必须同时等待 A+B merged。
 - 终态证据已发布并 live round-trip 验证：`https://github.com/nardinmarcus/icon/issues/42#issuecomment-5058239399`。本 task 没有 merge/close #42，也没有创建/执行 successor authority。
 
+### Issue #42 Successor 14 Terminal Review
+
+- successor 14 从完全干净的 exact live main `475ea22ac899f4947aad883f10a45b4e44f3d044` 开始；run `issue42-20260723t132456z` 与 VM `icon-issue42-edge-transport-sequoia-20260723T132456Z` 在冻结前均不存在。原始 OCI manifest 用无凭据取回并重算为 exact `cc94d6e13e4b2a730b5fd35384212cba7ec9f6b5e4e4973472676858b319408e`，全程只 clone 一次、start 一次、production CLI 一次、stop 一次，无 retry/rotation/workaround。
+- preflight 与代码门禁全部闭合：`npm ci` 541 packages / audit 0，focused Edge transport 34/34 + Tart SSH real-child 12/12 + control 33/33，lint/typecheck，Vitest 44 files / 428 tests，release 259 top-level / 506 total，production build/public verifier，audit 0 与 diff-check。Node target/script/wrapper SHA-256 分别为 `5d9d3872911e2340a43b707962e68143de8a4e8d54628845c0c4f2de1fb7cd5c` / `74c82c6ebb2ee5af2dacd2eabfa29fb0c6a11e9534c025f76d34cf5642c2dde1` / `ba5296a8e3fb56d0bea66775591555ca46965540248ee7d4099b6fe94e321490`。
+- 两轮 pre-clone 与一轮 postflight 的 #38 完整 host inventory 都通过：Edge 150/149 均为 1169 entries、9 relative symlinks、10 signed units、1169 provenance、0 writable、arm64+x86_64、all-slice signatures 与 Team `UBF8T346G9`；transport/vendor/executable/framework hashes 在全过程精确不变。
+- 唯一 production CLI 自然 exit 1；stdout 为 0 bytes / `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`，stderr 为 512 bytes / `8a17d1e08c5388c6e855e0536a1ad73d79d170aed92335aaf24fb562f3b25e28`。exact bounded graph 只有一个 primary：`guest-baseline` exit 86 的 stable checkpoint `GUEST_BASELINE_EDGE_LS_ZERO`，无次生 guest/channel/host cleanup failure。这只证明 fresh immutable base 未满足 actual Edge LaunchServices registration count = 0 的硬前置；本轮不推断 registrations 来源，也不得用 unregister/reset/gc 消除证据。
+- terminal 后 target VM 与全部 14 个 Tart entries 均 stopped，新 VM 保留且不再启动/复用；相关 Tart/QEMU/sshpass/runner/control 进程为零，exact host root 与所有 control roots 不存在，audit logs 无 owner。未 launch Edge、未运行 `--version`/#41/任何 LaunchServices mutation，也未触碰 candidate/evidence/deployment/production。
+- Standards/process 独立复审对冻结 diff `3bde966a4706c3aa6009c9c9da391a3594ecb0fd0d4c8502cd0e20233a75f622` 返回 ACCEPT / 0 findings；确认 one-shot 边界、error graph/log bytes、cleanup/postflight、VM preservation、禁止操作与 no-authority/no-close 声明均与 live 证据一致。
+- Spec/ledger 独立复审对同一冻结 diff 返回 ACCEPT / 0 findings；确认 stable checkpoint 只证明 LS=0 前置不满足，账本没有越界推断 registrations 来源、冒充 Issue #42 完成或扩大执行范围；最终 docs-only delta 只追加两条 review 记录。
+- 终态证据已发布：`https://github.com/nardinmarcus/icon/issues/42#issuecomment-5059214557`。Issue #42 整体仍 NOT ACCEPTED：唯一 CLI exit 1 不满足 authority exit 0；本 task 只提交/推送 fail-closed 终态账本，不 merge/close #42，不自行建票或实施新 blocker。
+
 ## GitHub Issue #46：保持 Edge transport 的 public/internal plan shape 边界
 
 - [x] RED：module-derived internal plan 首次重入 public validator 时精确失败于 derived `hostWorkingRoot`；真实 production child 在无 external-effects seam 时安全失败
