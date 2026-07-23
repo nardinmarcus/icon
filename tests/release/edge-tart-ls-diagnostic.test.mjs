@@ -7,6 +7,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createSshPhaseError } from '../../scripts/cli-error.mjs'
+import { createOpenSshControlMilestoneParser } from '../../scripts/tart-ssh-control.mjs'
 import {
   buildGuestEdgeLaunchServicesDiagnosticCommand,
   classifyEdgeLaunchServicesDiagnosticResult,
@@ -628,6 +629,7 @@ test('production CLI preserves bounded branded close diagnostics without raw byt
   const diagnostic = {
     schemaVersion: 1,
     classification: 'unknown',
+    authenticationBoundary: 'unknown',
     milestones: [
       'actual-ssh-child-observed',
       'tcp-connected',
@@ -692,6 +694,49 @@ test('production CLI preserves bounded branded close diagnostics without raw byt
   assert.equal(serialized.includes('mutated-secret'), false)
 })
 
+test('production CLI preserves only the bounded post-host-key method-attempt boundary', async () => {
+  const raw = [
+    'debug1: Connection established.\r\n',
+    "debug1: Host '192.0.2.10' is known and matches the ED25519 host key.\r\n",
+    'debug1: Authentications that can continue: publickey,password,keyboard-interactive\r\n',
+    'debug1: Next authentication method: password\r\n',
+  ].join('')
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe('actual-ssh-child-observed')
+  parser.write(raw)
+  const failure = createSshPhaseError('control-master', {
+    status: 'failed',
+    exitCode: 255,
+    signal: null,
+    stdout: '',
+    stderr: '',
+    diagnostic: parser.finish(),
+    error: {
+      code: 'SSH_CHANNEL_LOST',
+      message: 'SSH control channel was lost.',
+    },
+  }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
+  let stdout = ''
+  let stderr = ''
+  const exit = await executeEdgeLaunchServicesDiagnosticCli(plan(), {
+    async prepareHost() {},
+    async openChannel() { throw failure },
+    async cleanupHost() {},
+  }, {
+    stdout: { write(value) { stdout += value } },
+    stderr: { write(value) { stderr += value } },
+  })
+  assert.equal(exit, 1)
+  assert.equal(stdout, '')
+  const envelope = JSON.parse(stderr)
+  const serialized = JSON.stringify(envelope)
+  assert.equal(serialized.includes('method-attempted'), true)
+  assert.equal(serialized.includes('SSH_CHANNEL_LOST'), true)
+  for (const forbidden of ['password', 'debug1', 'keyboard-interactive']) {
+    assert.equal(serialized.includes(forbidden), false, forbidden)
+  }
+})
+
 test('production CLI redacts diagnostic control-exit output into one bounded opaque summary', async () => {
   const stdoutSecret = 'credential=exit-secret\n'
   const stderrSecret = 'Warning: /Users/admin/.ssh/private-control\n'
@@ -705,6 +750,7 @@ test('production CLI redacts diagnostic control-exit output into one bounded opa
     diagnostic: {
       schemaVersion: 1,
       classification: 'complete',
+      authenticationBoundary: 'authenticated',
       milestones: [
         'actual-ssh-child-observed',
         'tcp-connected',
@@ -759,6 +805,7 @@ test('production CLI preserves ordered mixed close failures without borrowed or 
   const diagnostic = {
     schemaVersion: 1,
     classification: 'unknown',
+    authenticationBoundary: 'unknown',
     milestones: ['actual-ssh-child-observed', 'tcp-connected'],
     byteCount: 64,
     sha256: `sha256-${'a'.repeat(64)}`,
@@ -821,6 +868,7 @@ test('production CLI preserves the ordered sixteen-failure close boundary', asyn
     diagnostic: {
       schemaVersion: 1,
       classification: 'unknown',
+      authenticationBoundary: 'unknown',
       milestones: ['actual-ssh-child-observed'],
       byteCount: 1,
       sha256: `sha256-${'b'.repeat(64)}`,

@@ -2167,3 +2167,31 @@
 - 第十五轮 Spec 对 frozen diff `30d32de5893d24b8d011549a6288f4425f17947f2e4c29fdf5325a5bf8dd2ba0` 返回 ACCEPT / 0 findings。Standards 发现两个 remaining integrity P1：独立 export 的 summary factory 仍允许 importer 为无关 bytes mint WeakSet-accepted summary再附到另一组 raw；公开 fallback 在 UTF-8 encode 前按 UTF-16 code units slice，65,536 ASCII + emoji 会哈希 lone surrogate replacement而非原始 byte prefix。
 - 修复将 raw collector evidence 与完整 collected command-result identity 原子绑定在私有 WeakMap；专用 phase factory只接受该 exact result，取回其 raw Buffer summary并覆盖 caller提供的任何不相关 stdout/stderr。独立 summary不再可 mint/attach；普通 public create 也不能复用 collected summary，canonical rebuild仍只依赖 exact internal result identity。mismatched collected bytes / secret raw 回归证明最终 hash只对应 collected bytes且 secret/path不出现。
 - 公开 fallback 先完整 UTF-8 encode，再执行 65,537-byte subarray；ASCII prefix + emoji 回归证明只哈希 emoji的第一个原始 byte。最终 CLI 10/10、milestone 38/38、real-child 13/13、control 33/33、Edge 22/22（合计 116/116）、lint/typecheck、Vitest 44 files / 428 tests、build/public verifier与 audit 0。serial release 首轮 580/581，唯一失败为既有 EPERM process-group timeout fixture；同一零代码变更目标单测 1/1、随后完整串行 581/581，首轮失败未被隐藏。
+
+## GitHub Issue #55：在既有 SSH stream 内分类 post-host-key authentication boundary
+
+- [x] RED：锁定闭合 authentication-boundary enum、exact OpenSSH/sshpass envelope、empty exit 255、rejection/exhaustion、成功与 fail-closed 拒绝面
+- [x] GREEN：只扩展现有单一 control-master privacy parser 与 serializer，不增加连接、guest command、retry、fallback 或 alternate transport
+- [x] 保持 exact launcher/master identity、absolute deadline、TERM/KILL/reap、raw-byte hash 与隐私边界
+- [x] 增加 unit、real-child 与 production-adapter 回归，覆盖 chunk/CRLF、overflow、invalid UTF-8、warning/mixed/version drift、duplicate/conflict/order 与完整 cleanup
+- [x] 串行运行 focused、lint、typecheck、Vitest、完整 release、build/public、audit、diff-check 与 orphan scan
+- [ ] 完成独立 Standards / Spec fixed-point review；修复所有 finding 后复审
+- [ ] commit/push focused branch；不 merge/close #55，不修改 #52，不运行 Tart/authority/candidate/evidence/deploy/production
+
+### Issue #55 验证计划
+
+1. Closed boundary -> verify：summary 只增加一个闭合 enum，精确区分未证明 method attempt、已证明 method attempt 与明确 rejection/exhaustion；不声称 password submitted/accepted/rejected，除非 exact reviewed line sequence 本身证明。
+2. Fail closed -> verify：unknown/mixed/version drift、duplicate/conflicting/out-of-order、overflow、invalid UTF-8 与 incomplete line 均输出 `unknown`，且不保留 raw line、prompt、credential、argv、env、path 或 inventory。
+3. Single transport -> verify：production config 仍只有一个 sshpass/OpenSSH master、同一 control socket 与原 guest command；只读取原 stderr stream，不新增 probe/connection/command/retry。
+4. Lifecycle -> verify：新分类不改变 child/ancestry/PID/PGID/identity、absolute deadline、control readiness、TERM/KILL/reap 与 close contracts；失败与成功均无 owned process/socket/timer survivor。
+5. Repository gates -> verify：focused unit/real-child/adapter、lint/typecheck、44-file Vitest、完整 serial release、build/public、audit、diff-check、orphan scan与双轴 review 全通过。
+6. Forbidden scope -> verify：不访问任何 Tart VM，不运行 #52 authority，不触碰 release candidate/evidence、deployment、production、PLAN 或公共 MVP 合同。
+
+### Issue #55 Progress Review
+
+- TDD RED 先在现有 parser seam 锁定新增字段与 exact state matrix，focused 初始为 36/40；GREEN 只把两个原本宽松 neutral regex 收敛成闭合 post-host-key state machine，并在既有 schema-v1 summary 增加 `unproven | method-attempted | rejected-exhausted | authenticated | unknown`。`rejected-exhausted` 只在 method attempt、server continued-methods rejection、`No more authentication methods` 与 final Permission-denied 完整有序闭包成立；普通 method selection/rejection 不声称 exhaustion 或 credential submission。
+- Serializer 要求显式 boundary，拒绝 missing/forged enum、complete/auth mismatch、无 host-key 的 attempt/rejection、unknown/terminal contradiction 与 impossible zero-byte/hash 组合；真实 raw bytes 仍只留 65,537-byte上限内的 byteCount/SHA-256，prompt、账号、host、path、password、argv、environment 与原始 debug line 均不进入 error graph。
+- 两条真实 sshpass child fixture 分别以同一 control-master 的 method-attempted / rejected-exhausted terminal exit 255 证明 exact PID/PGID/reap 与零 survivor；production Edge CLI 回归证明新 boundary 通过原 adapter 保留，且未增加 SSH、guest command、probe、retry、fallback 或 alternate transport。
+- 第一轮 Standards review 发现三个 P1：password attempt 与 publickey success 可被混合接受；对已产生的 empty snapshot 调用 `failClosed()` 未把 boundary 一并降为 unknown；公开结构可伪造 positive authentication boundary。三项均以独立 RED 复现，并按 exact method equality、原子 unknown/unknown invalidation、模块私有 WeakSet parser identity provenance 修复。`method-attempted` 与 `rejected-exhausted` 只接受 exact parser-produced identity，clone、改 hash 与任意结构伪造均被拒绝；`authenticated` 仍必须由既有 canonical authenticated milestone 交叉证明。
+- 第二轮 Standards review 对 frozen diff `85f46f2dd1cb786060bd7be80e7cfd1320af9b63eeb467ef4a96f99d6c489450` 发现一个 remaining provenance P1：WeakSet 虽私有，但其 exported binder 仍允许 importer mint 任意 positive boundary。修复把完整 parser/state machine 与私有 add operation 收拢到 `open-ssh-control-diagnostic.mjs`；模块只导出两个 frozen vocabulary、parser constructor 与 non-mutating exact-identity predicate。direct import surface、frozen forgery、clone、Proxy 与 parser-output clone 回归证明没有 caller-supplied mint capability。
+- review-fix focused serial 为 125/125；lint、typecheck、Vitest 44 files / 428 tests、完整 serial release 336 top-level / 590 total、production build/public verifier、audit 0、`git diff --check` 与 exact process orphan scan 全部通过。两次非串行 focused aggregate 各自出现一个不同的既有 real-child timing fixture 失败，随后同一 focused serial command 全绿；未把非串行失败隐去或冒充通过。未访问/运行 Tart VM 或 #52 authority，未触碰 candidate/evidence、deployment、production、PLAN、#52 或公共 MVP 合同。

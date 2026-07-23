@@ -44,19 +44,22 @@ const interruptHandlers = new Map([
 try {
   const sshpassTopology = scenario === 'sshpass-ready-success'
     || scenario === 'sshpass-diagnostic-ready-success'
+    || scenario === 'sshpass-diagnostic-auth-attempt-exit-255'
+    || scenario === 'sshpass-diagnostic-auth-exhausted-exit-255'
     || scenario === 'sshpass-close-success-255'
     || scenario === 'sshpass-close-timeout'
-  const masterMode = scenario === 'sshpass-diagnostic-ready-success'
-    ? 'master-diagnostic'
-    : (scenario === 'ready-success'
-    ? 'launcher'
-    : (scenario === 'ready-timeout'
-    ? 'master-no-socket-late-term'
-    : (scenario === 'close-success-255' || scenario === 'sshpass-close-success-255'
-      ? 'master-exit-255'
-      : (scenario === 'close-timeout' || scenario === 'sshpass-close-timeout'
-          ? 'master-ignore-exit'
-          : (scenario === 'master-success-descendant' ? 'master-success-descendant' : 'master')))))
+  const masterMode = ({
+    'sshpass-diagnostic-ready-success': 'master-diagnostic',
+    'sshpass-diagnostic-auth-attempt-exit-255': 'master-diagnostic-auth-attempt-exit-255',
+    'sshpass-diagnostic-auth-exhausted-exit-255': 'master-diagnostic-auth-exhausted-exit-255',
+    'ready-success': 'launcher',
+    'ready-timeout': 'master-no-socket-late-term',
+    'close-success-255': 'master-exit-255',
+    'sshpass-close-success-255': 'master-exit-255',
+    'close-timeout': 'master-ignore-exit',
+    'sshpass-close-timeout': 'master-ignore-exit',
+    'master-success-descendant': 'master-success-descendant',
+  })[scenario] ?? 'master'
   const masterArgs = masterMode !== 'master-no-socket-late-term'
     ? [childScript, masterMode, socketPath, pidFile]
     : [childScript, masterMode, pidFile]
@@ -70,7 +73,11 @@ try {
           env: { SSHPASS: 'fixture' },
         }
       : { executable: process.execPath, args: masterArgs, env: {} },
-    ...(scenario === 'sshpass-diagnostic-ready-success'
+    ...([
+      'sshpass-diagnostic-ready-success',
+      'sshpass-diagnostic-auth-attempt-exit-255',
+      'sshpass-diagnostic-auth-exhausted-exit-255',
+    ].includes(scenario)
       ? {
           masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
           masterChildExecutable: process.execPath,
@@ -160,13 +167,16 @@ try {
 } catch (error) {
   const expected = scenario === 'ready-timeout'
     ? 'SSH_CONTROL_READY_TIMEOUT'
+    : (scenario === 'sshpass-diagnostic-auth-attempt-exit-255'
+      || scenario === 'sshpass-diagnostic-auth-exhausted-exit-255'
+      ? 'SSH_CHANNEL_LOST'
     : (scenario === 'close-timeout' || scenario === 'sshpass-close-timeout'
         ? 'SSH_CONTROL_CLOSE_TIMEOUT'
         : (scenario === 'success-descendant'
             || scenario === 'master-success-descendant'
             || scenario === 'control-success-descendant'
             ? 'SSH_PROCESS_GROUP_SURVIVED'
-            : 'SSH_COMMAND_TIMEOUT'))
+            : 'SSH_COMMAND_TIMEOUT')))
   const recognized = scenario !== 'ready-success'
     && scenario !== 'sshpass-ready-success'
     && scenario !== 'sshpass-diagnostic-ready-success'
@@ -174,7 +184,12 @@ try {
     && scenario !== 'sshpass-close-success-255'
     && (error?.code === expected || error?.name === expected)
   const preserveSshPhase = recognized
-    && ['ready-timeout', 'close-timeout'].includes(scenario)
+    && [
+      'ready-timeout',
+      'close-timeout',
+      'sshpass-diagnostic-auth-attempt-exit-255',
+      'sshpass-diagnostic-auth-exhausted-exit-255',
+    ].includes(scenario)
     && error?.cause?.name === 'SSH_PHASE_RESULT'
   const normalized = recognized && !preserveSshPhase
     ? fixedError(expected, scenario === 'ready-timeout'

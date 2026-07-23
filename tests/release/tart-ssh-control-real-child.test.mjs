@@ -143,6 +143,42 @@ test('real sshpass child streams a complete private milestone summary before soc
   assert.equal(serialized.includes('debug1'), false)
 })
 
+test('real sshpass child preserves method-attempted exit 255 without raw authentication output or survivors', () => {
+  const result = runHarness('sshpass-diagnostic-auth-attempt-exit-255')
+  assert.equal(result.envelope.error.name, 'SSH_CHANNEL_LOST')
+  const phase = result.envelope.error.cause.sshPhase
+  assert.equal(phase.id, 'control-master')
+  assert.equal(phase.result.exitCode, 255)
+  assert.equal(phase.result.diagnostic.authenticationBoundary, 'method-attempted')
+  assert.deepEqual(phase.result.diagnostic.milestones, [
+    'actual-ssh-child-observed',
+    'tcp-connected',
+    'host-key-verified',
+  ])
+  assert.ok(phase.result.diagnostic.byteCount > 0)
+  assert.match(phase.result.diagnostic.sha256, /^sha256-[0-9a-f]{64}$/)
+  for (const forbidden of ['password', 'fixture', '192.0.2.53', 'debug1']) {
+    assert.equal(result.raw.includes(forbidden), false, forbidden)
+  }
+})
+
+test('real sshpass child requires terminal exhaustion before classifying rejected-exhausted', () => {
+  const result = runHarness('sshpass-diagnostic-auth-exhausted-exit-255')
+  assert.equal(result.envelope.error.name, 'SSH_CHANNEL_LOST')
+  const phase = result.envelope.error.cause.sshPhase
+  assert.equal(phase.id, 'control-master')
+  assert.equal(phase.result.exitCode, 255)
+  assert.equal(phase.result.diagnostic.authenticationBoundary, 'rejected-exhausted')
+  assert.deepEqual(phase.result.diagnostic.milestones, [
+    'actual-ssh-child-observed',
+    'tcp-connected',
+    'host-key-verified',
+  ])
+  for (const forbidden of ['Permission denied', 'password', 'fixture', '192.0.2.53', 'debug1']) {
+    assert.equal(result.raw.includes(forbidden), false, forbidden)
+  }
+})
+
 test('actual default control operation accepts the owned OpenSSH-style readiness diagnostic', () => {
   const readiness = runSuccessfulReadinessHarness()
   assert.equal(readiness.status, 'passed')

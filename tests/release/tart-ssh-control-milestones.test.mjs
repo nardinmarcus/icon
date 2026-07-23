@@ -9,7 +9,9 @@ import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
 import { createSshPhaseError, serializeCliError } from '../../scripts/cli-error.mjs'
+import * as openSshDiagnosticApi from '../../scripts/open-ssh-control-diagnostic.mjs'
 import {
+  OPENSSH_AUTHENTICATION_BOUNDARIES,
   OPENSSH_CONTROL_MILESTONES,
   createOpenSshControlMilestoneParser,
   createTartSshControlChannel,
@@ -24,6 +26,11 @@ const SOCKET = 'control-socket-observed'
 const diagnosticLines = Object.freeze({
   tcp: 'debug1: Connection established.\r\n',
   hostKey: "debug1: Host '192.0.2.10' is known and matches the ED25519 host key.\r\n",
+  methods: 'debug1: Authentications that can continue: publickey,password,keyboard-interactive\r\n',
+  passwordAttempt: 'debug1: Next authentication method: password\r\n',
+  passwordRejected: 'Permission denied, please try again.\r\n',
+  exhausted: 'debug1: No more authentication methods to try.\r\n',
+  finalDenied: 'fixture@192.0.2.10: Permission denied (publickey,password,keyboard-interactive).\r\n',
   authenticated: 'Authenticated to 192.0.2.10 ([192.0.2.10]:22) using "password".\r\n',
 })
 
@@ -53,6 +60,53 @@ test('exports one frozen closed OpenSSH control-master milestone vocabulary', ()
   assert.ok(Object.isFrozen(OPENSSH_CONTROL_MILESTONES))
 })
 
+test('exports one frozen closed post-host-key authentication-boundary vocabulary', () => {
+  assert.deepEqual(OPENSSH_AUTHENTICATION_BOUNDARIES, [
+    'unproven',
+    'method-attempted',
+    'rejected-exhausted',
+    'authenticated',
+    'unknown',
+  ])
+  assert.ok(Object.isFrozen(OPENSSH_AUTHENTICATION_BOUNDARIES))
+})
+
+test('exposes no provenance minting capability and rejects adversarial identities', () => {
+  assert.deepEqual(Object.keys(openSshDiagnosticApi).sort(), [
+    'OPENSSH_AUTHENTICATION_BOUNDARIES',
+    'OPENSSH_CONTROL_MILESTONES',
+    'createOpenSshControlMilestoneParser',
+    'isParserProducedSshControlDiagnostic',
+  ])
+  for (const name of Object.keys(openSshDiagnosticApi)) {
+    assert.doesNotMatch(name, /bind|brand|factory|mark|mint|register/i)
+  }
+
+  const forged = Object.freeze({
+    schemaVersion: 1,
+    classification: 'partial',
+    authenticationBoundary: 'method-attempted',
+    milestones: Object.freeze([CHILD, TCP, HOST_KEY]),
+    byteCount: 1,
+    sha256: sha256(Buffer.from('x')),
+  })
+  assert.equal(openSshDiagnosticApi.isParserProducedSshControlDiagnostic(forged), false)
+  assert.equal(openSshDiagnosticApi.isParserProducedSshControlDiagnostic({ ...forged }), false)
+  assert.equal(openSshDiagnosticApi.isParserProducedSshControlDiagnostic(new Proxy(forged, {})), false)
+
+  const parser = openSshDiagnosticApi.createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  parser.write([
+    diagnosticLines.tcp,
+    diagnosticLines.hostKey,
+    diagnosticLines.methods,
+    diagnosticLines.passwordAttempt,
+  ].join(''))
+  const produced = parser.finish()
+  assert.equal(openSshDiagnosticApi.isParserProducedSshControlDiagnostic(produced), true)
+  assert.equal(openSshDiagnosticApi.isParserProducedSshControlDiagnostic({ ...produced }), false)
+})
+
 test('streams chunked CRLF diagnostics into only ordered milestone identity plus byte count and hash', () => {
   const bytes = Buffer.from(
     `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
@@ -69,6 +123,7 @@ test('streams chunked CRLF diagnostics into only ordered milestone identity plus
   assert.deepEqual(summary, {
     schemaVersion: 1,
     classification: 'complete',
+    authenticationBoundary: 'authenticated',
     milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET],
     byteCount: bytes.length,
     sha256: sha256(bytes),
@@ -107,10 +162,163 @@ test('empty diagnostics remain bounded unknown and do not infer an exit-255 root
   assert.deepEqual(parse(), {
     schemaVersion: 1,
     classification: 'unknown',
+    authenticationBoundary: 'unproven',
     milestones: [],
     byteCount: 0,
     sha256: sha256(Buffer.alloc(0)),
   })
+})
+
+test('classifies only exact post-host-key authentication boundaries without claiming credential submission', () => {
+  const prefix = `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.methods}`
+  const cases = [
+    {
+      name: 'no supported attempt evidence',
+      chunks: [prefix],
+      expectedBoundary: 'unproven',
+    },
+    {
+      name: 'password method attempt reached',
+      chunks: [prefix, diagnosticLines.passwordAttempt],
+      expectedBoundary: 'method-attempted',
+    },
+    {
+      name: 'server rejection after the method attempt does not claim exhaustion',
+      chunks: [prefix, diagnosticLines.passwordAttempt, diagnosticLines.methods],
+      expectedBoundary: 'method-attempted',
+    },
+    {
+      name: 'authentication methods explicitly exhausted',
+      chunks: [
+        prefix,
+        diagnosticLines.passwordAttempt,
+        diagnosticLines.methods,
+        diagnosticLines.exhausted,
+        diagnosticLines.finalDenied,
+      ],
+      expectedBoundary: 'rejected-exhausted',
+    },
+    {
+      name: 'authenticated success',
+      chunks: [prefix, diagnosticLines.passwordAttempt, diagnosticLines.authenticated],
+      expectedBoundary: 'authenticated',
+    },
+  ]
+
+  for (const scenario of cases) {
+    const bytes = Buffer.from(scenario.chunks.join(''))
+    const parser = createOpenSshControlMilestoneParser()
+    parser.observe(CHILD)
+    for (const chunk of [bytes.subarray(0, 11), bytes.subarray(11, 79), bytes.subarray(79)]) {
+      parser.write(chunk)
+    }
+    const summary = parser.finish()
+    assert.equal(summary.classification, 'partial', scenario.name)
+    assert.equal(summary.authenticationBoundary, scenario.expectedBoundary, scenario.name)
+    assert.equal(summary.byteCount, bytes.length, scenario.name)
+    assert.equal(summary.sha256, sha256(bytes), scenario.name)
+    const serialized = JSON.stringify(summary)
+    for (const forbidden of ['password', 'fixture', '192.0.2.10', 'Permission denied', 'debug1']) {
+      assert.equal(serialized.includes(forbidden), false, `${scenario.name}: ${forbidden}`)
+    }
+  }
+})
+
+test('fails post-host-key authentication evidence closed on mixed, duplicate, conflict, order, prompt, version drift, and raw-byte ambiguity', () => {
+  const prefix = `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.methods}`
+  const cases = [
+    ['rejection before attempt', `${prefix}${diagnosticLines.passwordRejected}`],
+    ['retry prompt after rejection', `${prefix}${diagnosticLines.passwordAttempt}${diagnosticLines.methods}${diagnosticLines.passwordRejected}`],
+    ['duplicate attempt', `${prefix}${diagnosticLines.passwordAttempt}${diagnosticLines.passwordAttempt}`],
+    ['mixed attempted and successful method', `${prefix}${diagnosticLines.passwordAttempt}Authenticated to 192.0.2.10 ([192.0.2.10]:22) using "publickey".\r\n`],
+    ['conflicting success after rejection', `${prefix}${diagnosticLines.passwordAttempt}${diagnosticLines.passwordRejected}${diagnosticLines.authenticated}`],
+    ['unreviewed method', `${prefix}debug1: Next authentication method: keyboard-interactive\r\n`],
+    ['prompt ambiguity', `${prefix}${diagnosticLines.passwordAttempt}fixture@host's password: \r\n`],
+    ['warning mixed', `${prefix}${diagnosticLines.passwordAttempt}Warning: password expired\r\n`],
+    ['invalid utf8', Buffer.concat([Buffer.from(prefix), Buffer.from([0xff, 0x0a])])],
+  ]
+  for (const [name, bytes] of cases) {
+    const summary = parse({ chunks: [bytes], observed: [CHILD] })
+    assert.equal(summary.classification, 'unknown', name)
+    assert.equal(summary.authenticationBoundary, 'unknown', name)
+    const serialized = JSON.stringify(summary)
+    for (const forbidden of ['keyboard-interactive', "host's password", 'expired', 'Permission denied']) {
+      assert.equal(serialized.includes(forbidden), false, `${name}: ${forbidden}`)
+    }
+  }
+})
+
+test('post-finish invalidation atomically forces an unknown authentication boundary', () => {
+  const parser = createOpenSshControlMilestoneParser()
+  const early = parser.finish()
+  assert.equal(early.classification, 'unknown')
+  assert.equal(early.authenticationBoundary, 'unproven')
+
+  const invalidated = parser.failClosed()
+  assert.equal(invalidated.classification, 'unknown')
+  assert.equal(invalidated.authenticationBoundary, 'unknown')
+  assert.notEqual(invalidated, early)
+})
+
+test('serializes positive authentication boundaries only from exact parser-produced identities', () => {
+  const attemptedParser = createOpenSshControlMilestoneParser()
+  attemptedParser.observe(CHILD)
+  attemptedParser.write([
+    diagnosticLines.tcp,
+    diagnosticLines.hostKey,
+    diagnosticLines.methods,
+    diagnosticLines.passwordAttempt,
+  ].join(''))
+  const attempted = attemptedParser.finish()
+  assert.equal(attempted.authenticationBoundary, 'method-attempted')
+
+  const bytes = [
+    diagnosticLines.tcp,
+    diagnosticLines.hostKey,
+    diagnosticLines.methods,
+    diagnosticLines.passwordAttempt,
+    diagnosticLines.methods,
+    diagnosticLines.exhausted,
+    diagnosticLines.finalDenied,
+  ].join('')
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  parser.write(bytes)
+  const diagnostic = parser.finish()
+  assert.equal(diagnostic.authenticationBoundary, 'rejected-exhausted')
+
+  const serializeDiagnostic = (value) => {
+    const error = createSshPhaseError('control-master', {
+      status: 'failed', exitCode: 255, signal: null, stdout: '', stderr: '', diagnostic: value,
+      error: { code: 'SSH_CHANNEL_LOST', message: 'SSH control channel was lost.' },
+    }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
+    return serializeCliError(error).cause.sshPhase.result.diagnostic
+  }
+
+  assert.equal(serializeDiagnostic(attempted)?.authenticationBoundary, 'method-attempted')
+  assert.equal(serializeDiagnostic({ ...attempted }), undefined)
+  assert.equal(serializeDiagnostic({
+    schemaVersion: 1,
+    classification: 'partial',
+    authenticationBoundary: 'method-attempted',
+    milestones: [CHILD, TCP, HOST_KEY],
+    byteCount: 1,
+    sha256: sha256(Buffer.from('x')),
+  }), undefined)
+  assert.equal(serializeDiagnostic(diagnostic)?.authenticationBoundary, 'rejected-exhausted')
+  assert.equal(serializeDiagnostic({ ...diagnostic }), undefined)
+  assert.equal(serializeDiagnostic({
+    ...diagnostic,
+    sha256: sha256(Buffer.from('forged evidence')),
+  }), undefined)
+  assert.equal(serializeDiagnostic({
+    schemaVersion: 1,
+    classification: 'partial',
+    authenticationBoundary: 'rejected-exhausted',
+    milestones: [CHILD, TCP, HOST_KEY],
+    byteCount: 1,
+    sha256: sha256(Buffer.from('x')),
+  }), undefined)
 })
 
 test('fails closed on overflow, unknown output, warning-mixed output, duplicates, and ambiguous ordering', () => {
@@ -156,7 +364,7 @@ test('fails closed on overflow, unknown output, warning-mixed output, duplicates
     const summary = parse(scenario)
     assert.equal(summary.classification, 'unknown', scenario.name)
     assert.deepEqual(Object.keys(summary).sort(), [
-      'byteCount', 'classification', 'milestones', 'schemaVersion', 'sha256',
+      'authenticationBoundary', 'byteCount', 'classification', 'milestones', 'schemaVersion', 'sha256',
     ])
     const serialized = JSON.stringify(summary)
     assert.equal(serialized.includes('/Users/admin'), false, scenario.name)
@@ -175,10 +383,8 @@ test('accepts only a reviewed neutral OpenSSH debug1 line set and never persists
     'debug1: Server host key: ssh-ed25519 SHA256:secret-host-fingerprint\n',
     'debug1: Found key in /private/tmp/owned-known-hosts:1\n',
     'debug1: SSH2_MSG_SERVICE_ACCEPT received\n',
-    'debug1: Authentications that can continue: publickey,password,keyboard-interactive\n',
-    'debug1: Next authentication method: password\n',
   ].join('')
-  const bytes = `${neutral}${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`
+  const bytes = `${neutral}${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.methods}${diagnosticLines.passwordAttempt}${diagnosticLines.authenticated}`
   const summary = parse({ chunks: [bytes], observed: [CHILD] })
   assert.equal(summary.classification, 'partial')
   assert.deepEqual(summary.milestones, [CHILD, TCP, HOST_KEY, AUTHENTICATED])
@@ -465,6 +671,7 @@ test('binds the actual SSH child before socket readiness and exposes only a comp
     assert.deepEqual(readiness.diagnostic, {
       schemaVersion: 1,
       classification: 'complete',
+      authenticationBoundary: 'authenticated',
       milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET],
       byteCount: Buffer.byteLength(
         `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
@@ -1509,6 +1716,7 @@ test('empty exit 255 persists only an unknown empty digest and no raw diagnostic
         assert.deepEqual(serialized.cause.sshPhase.result.diagnostic, {
           schemaVersion: 1,
           classification: 'unknown',
+          authenticationBoundary: 'unproven',
           milestones: [],
           byteCount: 0,
           sha256: sha256(Buffer.alloc(0)),
@@ -1524,11 +1732,12 @@ test('empty exit 255 persists only an unknown empty digest and no raw diagnostic
   }
 })
 
-test('serializer rejects contradictory milestone cardinality and impossible zero-byte digests', () => {
+test('serializer rejects contradictory milestone, authentication-boundary, and raw-byte invariants', () => {
   const impossible = [
     {
       schemaVersion: 1,
       classification: 'unknown',
+      authenticationBoundary: 'unknown',
       milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET],
       byteCount: 128,
       sha256: sha256(Buffer.from('bounded raw bytes')),
@@ -1536,6 +1745,7 @@ test('serializer rejects contradictory milestone cardinality and impossible zero
     {
       schemaVersion: 1,
       classification: 'partial',
+      authenticationBoundary: 'unproven',
       milestones: [],
       byteCount: 0,
       sha256: sha256(Buffer.alloc(0)),
@@ -1543,6 +1753,7 @@ test('serializer rejects contradictory milestone cardinality and impossible zero
     {
       schemaVersion: 1,
       classification: 'complete',
+      authenticationBoundary: 'authenticated',
       milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED],
       byteCount: 128,
       sha256: sha256(Buffer.from('bounded raw bytes')),
@@ -1550,9 +1761,49 @@ test('serializer rejects contradictory milestone cardinality and impossible zero
     {
       schemaVersion: 1,
       classification: 'partial',
+      authenticationBoundary: 'unproven',
       milestones: [CHILD, TCP],
       byteCount: 0,
       sha256: 'sha256-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+    },
+    {
+      schemaVersion: 1,
+      classification: 'complete',
+      authenticationBoundary: 'method-attempted',
+      milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET],
+      byteCount: 128,
+      sha256: sha256(Buffer.from('bounded raw bytes')),
+    },
+    {
+      schemaVersion: 1,
+      classification: 'partial',
+      authenticationBoundary: 'unproven',
+      milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+      byteCount: 128,
+      sha256: sha256(Buffer.from('bounded raw bytes')),
+    },
+    {
+      schemaVersion: 1,
+      classification: 'partial',
+      authenticationBoundary: 'method-attempted',
+      milestones: [CHILD, TCP],
+      byteCount: 128,
+      sha256: sha256(Buffer.from('bounded raw bytes')),
+    },
+    {
+      schemaVersion: 1,
+      classification: 'unknown',
+      authenticationBoundary: 'rejected-exhausted',
+      milestones: [CHILD, TCP, HOST_KEY],
+      byteCount: 128,
+      sha256: sha256(Buffer.from('bounded raw bytes')),
+    },
+    {
+      schemaVersion: 1,
+      classification: 'partial',
+      milestones: [CHILD, TCP, HOST_KEY],
+      byteCount: 128,
+      sha256: sha256(Buffer.from('bounded raw bytes')),
     },
   ]
   for (const diagnostic of impossible) {
@@ -1564,9 +1815,32 @@ test('serializer rejects contradictory milestone cardinality and impossible zero
   }
 
   const childOnly = parse({ observed: [CHILD] })
-  const valid = createSshPhaseError('control-master', {
-    status: 'failed', exitCode: 255, signal: null, stdout: '', stderr: '', diagnostic: childOnly,
-    error: { code: 'SSH_CHANNEL_LOST', message: 'SSH control channel was lost.' },
-  }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
-  assert.deepEqual(serializeCliError(valid).cause.sshPhase.result.diagnostic, childOnly)
+  const methodAttempted = parse({
+    observed: [CHILD],
+    chunks: [
+      diagnosticLines.tcp,
+      diagnosticLines.hostKey,
+      diagnosticLines.methods,
+      diagnosticLines.passwordAttempt,
+    ],
+  })
+  const rejectedExhausted = parse({
+    observed: [CHILD],
+    chunks: [
+      diagnosticLines.tcp,
+      diagnosticLines.hostKey,
+      diagnosticLines.methods,
+      diagnosticLines.passwordAttempt,
+      diagnosticLines.methods,
+      diagnosticLines.exhausted,
+      diagnosticLines.finalDenied,
+    ],
+  })
+  for (const diagnostic of [childOnly, methodAttempted, rejectedExhausted]) {
+    const valid = createSshPhaseError('control-master', {
+      status: 'failed', exitCode: 255, signal: null, stdout: '', stderr: '', diagnostic,
+      error: { code: 'SSH_CHANNEL_LOST', message: 'SSH control channel was lost.' },
+    }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
+    assert.deepEqual(serializeCliError(valid).cause.sshPhase.result.diagnostic, diagnostic)
+  }
 })

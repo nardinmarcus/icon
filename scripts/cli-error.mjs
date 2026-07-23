@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { types } from 'node:util'
+import { isParserProducedSshControlDiagnostic } from './open-ssh-control-diagnostic.mjs'
 
 export const CLI_ERROR_LIMITS = Object.freeze({
   maxDepth: 8,
@@ -29,6 +30,13 @@ const SSH_CONTROL_MILESTONES = Object.freeze([
   'host-key-verified',
   'authenticated',
   'control-socket-observed',
+])
+const SSH_AUTHENTICATION_BOUNDARIES = new Set([
+  'unproven',
+  'method-attempted',
+  'rejected-exhausted',
+  'authenticated',
+  'unknown',
 ])
 const SSH_OPAQUE_OUTPUT_MAX_BYTES = 65_536
 
@@ -213,13 +221,16 @@ function sanitizeSshDiagnostic(value) {
   if (!value || typeof value !== 'object' || types.isProxy(value) || Array.isArray(value)) return null
   const schemaVersion = safeDataProperty(value, 'schemaVersion').value
   const classification = safeDataProperty(value, 'classification').value
+  const authenticationBoundary = safeDataProperty(value, 'authenticationBoundary').value
   const milestonesValue = safeDataProperty(value, 'milestones').value
   const byteCount = safeDataProperty(value, 'byteCount').value
   const sha256 = safeDataProperty(value, 'sha256').value
   const length = readArrayLength(milestonesValue)
+  const parserProduced = isParserProducedSshControlDiagnostic(value)
   if (
     schemaVersion !== 1
     || !['complete', 'partial', 'unknown'].includes(classification)
+    || !SSH_AUTHENTICATION_BOUNDARIES.has(authenticationBoundary)
     || !length.found
     || length.value > SSH_CONTROL_MILESTONES.length
     || !Number.isSafeInteger(byteCount)
@@ -235,20 +246,37 @@ function sanitizeSshDiagnostic(value) {
     milestones.push(milestone)
   }
   const emptySha256 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  const hasHostKey = milestones.includes('host-key-verified')
+  const hasAuthenticated = milestones.includes('authenticated')
   if (
     (classification === 'complete' && milestones.length !== SSH_CONTROL_MILESTONES.length)
     || (classification === 'partial' && (milestones.length === 0 || milestones.length === SSH_CONTROL_MILESTONES.length))
     || (classification === 'unknown' && milestones.length === SSH_CONTROL_MILESTONES.length)
+    || (classification === 'complete' && authenticationBoundary !== 'authenticated')
+    || (authenticationBoundary === 'authenticated' && !hasAuthenticated)
+    || (classification !== 'unknown' && hasAuthenticated && authenticationBoundary !== 'authenticated')
+    || (['method-attempted', 'rejected-exhausted'].includes(authenticationBoundary) && !hasHostKey)
+    || (['method-attempted', 'rejected-exhausted'].includes(authenticationBoundary) && hasAuthenticated)
+    || (authenticationBoundary === 'unknown' && classification !== 'unknown')
+    || (classification === 'unknown' && !['unproven', 'unknown'].includes(authenticationBoundary))
+    || (authenticationBoundary === 'unproven' && hasAuthenticated)
     || (byteCount === 0 && sha256 !== emptySha256)
     || (byteCount === 0 && milestones.length > 1)
+    || (byteCount === 0 && authenticationBoundary !== 'unproven')
   ) return null
-  return {
+  const sanitized = {
     schemaVersion: 1,
     classification,
+    authenticationBoundary,
     milestones,
     byteCount,
     sha256,
   }
+  if (['method-attempted', 'rejected-exhausted'].includes(authenticationBoundary)) {
+    if (!parserProduced) return null
+    return value
+  }
+  return sanitized
 }
 
 function sanitizeSshOutputDiagnostic(value) {
