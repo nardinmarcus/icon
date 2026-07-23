@@ -17,7 +17,7 @@ import {
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { formatCliErrorEnvelope } from './cli-error.mjs'
+import { canonicalizeSshPhaseError, formatCliErrorEnvelope } from './cli-error.mjs'
 import { runOwnedHostCommand } from './edge-tart-transport.mjs'
 import { createTartSshControlChannel } from './tart-ssh-control.mjs'
 
@@ -441,16 +441,23 @@ function sshConfig(plan, guestIp, knownHosts) {
     '-o', 'GlobalKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR', '-o', 'ConnectTimeout=15',
     '-o', 'IdentitiesOnly=yes', '-o', 'PubkeyAuthentication=no', '-o', 'KbdInteractiveAuthentication=no',
     '-o', 'GSSAPIAuthentication=no']
+  const masterHostArgs = ['-v', '-F', '/dev/null', '-o', 'StrictHostKeyChecking=yes', '-o', `UserKnownHostsFile=${knownHosts}`,
+    '-o', 'GlobalKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=15',
+    '-o', 'IdentitiesOnly=yes', '-o', 'IdentityAgent=none', '-o', 'IdentityFile=none',
+    '-o', 'PubkeyAuthentication=no', '-o', 'KbdInteractiveAuthentication=no',
+    '-o', 'GSSAPIAuthentication=no']
   const sessionArgs = [...hostArgs, '-o', 'ControlMaster=no', '-S', controlPath, '-o', 'BatchMode=yes',
     '-o', 'PreferredAuthentications=none', '-o', 'PasswordAuthentication=no', '-o', 'NumberOfPasswordPrompts=0',
     '-o', 'ProxyCommand=/usr/bin/false']
   return {
     binding: binding(plan), controlRoot, controlPath,
-    master: { executable: '/opt/homebrew/bin/sshpass', args: ['-e', '/usr/bin/ssh', ...hostArgs,
+    master: { executable: '/opt/homebrew/bin/sshpass', args: ['-e', '/usr/bin/ssh', ...masterHostArgs,
       '-o', 'ControlMaster=yes', '-o', 'ControlPersist=no', '-o', 'BatchMode=no',
       '-o', 'PreferredAuthentications=password', '-o', 'PasswordAuthentication=yes',
       '-o', 'NumberOfPasswordPrompts=1', '-o', 'ProxyCommand=none', '-o', 'ServerAliveInterval=5',
       '-o', 'ServerAliveCountMax=1', '-N', '-S', controlPath, target], env: masterEnvironment },
+    masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+    masterChildExecutable: '/usr/bin/ssh',
     session: { executable: '/usr/bin/ssh', args: [...sessionArgs, target], env: environment },
     control: { executable: '/usr/bin/ssh', args: sessionArgs, suffixArgs: [target], env: environment },
     connectReadyTimeoutMs: 20_000, commandTimeoutMs: 120_000, terminationGraceMs: 2_000,
@@ -556,6 +563,52 @@ function graphFailure(error, code) {
   return failure
 }
 
+function fixedDiagnosticCloseCleanupFailure() {
+  const failure = new Error('Diagnostic channel close cleanup failed.')
+  failure.name = 'SSH_CONTROL_CLOSE_CLEANUP_FAILED'
+  failure.code = 'SSH_CONTROL_CLOSE_CLEANUP_FAILED'
+  delete failure.stack
+  return Object.freeze(failure)
+}
+
+function frozenDiagnosticCloseAggregate(failures) {
+  const aggregate = new AggregateError(failures, 'Diagnostic channel close failed.')
+  delete aggregate.stack
+  Object.freeze(aggregate.errors)
+  return Object.freeze(aggregate)
+}
+
+function diagnosticChannelCloseFailure(close) {
+  try {
+    if (close?.status === 'passed') return null
+    if (
+      close?.status === 'failed'
+      && Array.isArray(close.failures)
+      && close.failures.length > 0
+      && close.failures.length <= 16
+    ) {
+      const normalized = []
+      for (let index = 0; index < close.failures.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(close.failures, String(index))
+        const canonical = descriptor && 'value' in descriptor
+          ? canonicalizeSshPhaseError(descriptor.value)
+          : null
+        normalized.push(canonical ?? fixedDiagnosticCloseCleanupFailure())
+      }
+      return normalized.length === 1
+        ? normalized[0]
+        : frozenDiagnosticCloseAggregate(normalized)
+    }
+  } catch {
+    // Untrusted or inaccessible close shapes collapse to one fixed failure.
+  }
+  const failure = new Error('Diagnostic channel close failed.')
+  failure.name = 'SSH_CONTROL_CLOSE_FAILED'
+  failure.code = 'SSH_CONTROL_CLOSE_FAILED'
+  delete failure.stack
+  return failure
+}
+
 export function createEdgeLaunchServicesDiagnosticOperations(plan, dependencies = {}) {
   const validated = validateEdgeLaunchServicesDiagnosticPlan(plan)
   let prepared
@@ -594,7 +647,8 @@ export async function runEdgeLaunchServicesDiagnostic(plan, operations) {
   if (channel) {
     try {
       const close = await channel.close()
-      if (close?.status !== 'passed') throw new Error('Diagnostic channel close failed.')
+      const closeFailure = diagnosticChannelCloseFailure(close)
+      if (closeFailure) throw closeFailure
     } catch (error) { failures.push(graphFailure(error, 'SSH_CONTROL_CLOSE_FAILED')) }
   }
   try { await operations.cleanupHost(validated) } catch (error) { failures.push(graphFailure(error, 'HOST_CLEANUP_FAILED')) }

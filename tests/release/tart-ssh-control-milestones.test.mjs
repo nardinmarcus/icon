@@ -1,0 +1,1572 @@
+import assert from 'node:assert/strict'
+import { spawn as spawnChild } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { EventEmitter } from 'node:events'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { PassThrough } from 'node:stream'
+import test from 'node:test'
+import { createSshPhaseError, serializeCliError } from '../../scripts/cli-error.mjs'
+import {
+  OPENSSH_CONTROL_MILESTONES,
+  createOpenSshControlMilestoneParser,
+  createTartSshControlChannel,
+} from '../../scripts/tart-ssh-control.mjs'
+
+const CHILD = 'actual-ssh-child-observed'
+const TCP = 'tcp-connected'
+const HOST_KEY = 'host-key-verified'
+const AUTHENTICATED = 'authenticated'
+const SOCKET = 'control-socket-observed'
+
+const diagnosticLines = Object.freeze({
+  tcp: 'debug1: Connection established.\r\n',
+  hostKey: "debug1: Host '192.0.2.10' is known and matches the ED25519 host key.\r\n",
+  authenticated: 'Authenticated to 192.0.2.10 ([192.0.2.10]:22) using "password".\r\n',
+})
+
+function sha256(bytes) {
+  return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+}
+
+function processExists(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    if (error.code === 'ESRCH') return false
+    throw error
+  }
+}
+
+function parse({ chunks = [], observed = [], maxBytes = 32_768 } = {}) {
+  const parser = createOpenSshControlMilestoneParser({ maxBytes })
+  for (const milestone of observed) parser.observe(milestone)
+  for (const chunk of chunks) parser.write(chunk)
+  return parser.finish()
+}
+
+test('exports one frozen closed OpenSSH control-master milestone vocabulary', () => {
+  assert.deepEqual(OPENSSH_CONTROL_MILESTONES, [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET])
+  assert.ok(Object.isFrozen(OPENSSH_CONTROL_MILESTONES))
+})
+
+test('streams chunked CRLF diagnostics into only ordered milestone identity plus byte count and hash', () => {
+  const bytes = Buffer.from(
+    `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
+    'utf8',
+  )
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  for (const chunk of [bytes.subarray(0, 7), bytes.subarray(7, 41), bytes.subarray(41)]) {
+    parser.write(chunk)
+  }
+  parser.observe(SOCKET)
+  const summary = parser.finish()
+
+  assert.deepEqual(summary, {
+    schemaVersion: 1,
+    classification: 'complete',
+    milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET],
+    byteCount: bytes.length,
+    sha256: sha256(bytes),
+  })
+  assert.ok(Object.isFrozen(summary))
+  assert.ok(Object.isFrozen(summary.milestones))
+  const serialized = JSON.stringify(summary)
+  for (const forbidden of ['192.0.2.10', 'password', 'debug1', 'host key']) {
+    assert.equal(serialized.includes(forbidden), false)
+  }
+})
+
+test('reports each proven pre-readiness boundary without inferring a later milestone', () => {
+  const cases = [
+    { observed: [CHILD], chunks: [], expected: [CHILD] },
+    { observed: [CHILD], chunks: [diagnosticLines.tcp], expected: [CHILD, TCP] },
+    {
+      observed: [CHILD],
+      chunks: [diagnosticLines.tcp, diagnosticLines.hostKey],
+      expected: [CHILD, TCP, HOST_KEY],
+    },
+    {
+      observed: [CHILD],
+      chunks: [diagnosticLines.tcp, diagnosticLines.hostKey, diagnosticLines.authenticated],
+      expected: [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+    },
+  ]
+  for (const scenario of cases) {
+    const summary = parse(scenario)
+    assert.equal(summary.classification, 'partial')
+    assert.deepEqual(summary.milestones, scenario.expected)
+  }
+})
+
+test('empty diagnostics remain bounded unknown and do not infer an exit-255 root cause', () => {
+  assert.deepEqual(parse(), {
+    schemaVersion: 1,
+    classification: 'unknown',
+    milestones: [],
+    byteCount: 0,
+    sha256: sha256(Buffer.alloc(0)),
+  })
+})
+
+test('fails closed on overflow, unknown output, warning-mixed output, duplicates, and ambiguous ordering', () => {
+  const cases = [
+    {
+      name: 'overflow',
+      maxBytes: 8,
+      observed: [CHILD],
+      chunks: [diagnosticLines.tcp],
+    },
+    {
+      name: 'unknown line',
+      observed: [CHILD],
+      chunks: ['debug1: unreviewed diagnostic shape\n'],
+    },
+    {
+      name: 'warning mixed',
+      observed: [CHILD],
+      chunks: [diagnosticLines.tcp, 'Warning: private path /Users/admin/.ssh/config\n'],
+    },
+    {
+      name: 'duplicate',
+      observed: [CHILD],
+      chunks: [diagnosticLines.tcp, diagnosticLines.tcp],
+    },
+    {
+      name: 'missing child',
+      chunks: [diagnosticLines.tcp],
+    },
+    {
+      name: 'socket before auth',
+      observed: [CHILD, SOCKET],
+      chunks: [],
+    },
+    {
+      name: 'host key before TCP',
+      observed: [CHILD],
+      chunks: [diagnosticLines.hostKey],
+    },
+  ]
+
+  for (const scenario of cases) {
+    const summary = parse(scenario)
+    assert.equal(summary.classification, 'unknown', scenario.name)
+    assert.deepEqual(Object.keys(summary).sort(), [
+      'byteCount', 'classification', 'milestones', 'schemaVersion', 'sha256',
+    ])
+    const serialized = JSON.stringify(summary)
+    assert.equal(serialized.includes('/Users/admin'), false, scenario.name)
+    assert.equal(serialized.includes('unreviewed'), false, scenario.name)
+  }
+})
+
+test('accepts only a reviewed neutral OpenSSH debug1 line set and never persists those raw lines', () => {
+  const neutral = [
+    'debug1: Reading configuration data /dev/null\n',
+    'debug1: Connecting to 192.0.2.10 [192.0.2.10] port 22.\n',
+    'debug1: Local version string SSH-2.0-OpenSSH_9.9\n',
+    'debug1: SSH2_MSG_KEXINIT sent\n',
+    'debug1: SSH2_MSG_KEXINIT received\n',
+    'debug1: kex: host key algorithm: ssh-ed25519\n',
+    'debug1: Server host key: ssh-ed25519 SHA256:secret-host-fingerprint\n',
+    'debug1: Found key in /private/tmp/owned-known-hosts:1\n',
+    'debug1: SSH2_MSG_SERVICE_ACCEPT received\n',
+    'debug1: Authentications that can continue: publickey,password,keyboard-interactive\n',
+    'debug1: Next authentication method: password\n',
+  ].join('')
+  const bytes = `${neutral}${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`
+  const summary = parse({ chunks: [bytes], observed: [CHILD] })
+  assert.equal(summary.classification, 'partial')
+  assert.deepEqual(summary.milestones, [CHILD, TCP, HOST_KEY, AUTHENTICATED])
+  const serialized = JSON.stringify(summary)
+  for (const forbidden of [
+    '192.0.2.10', '/dev/null', 'secret-host-fingerprint', 'owned-known-hosts', 'password',
+  ]) {
+    assert.equal(serialized.includes(forbidden), false)
+  }
+})
+
+test('accepts the exact sanitized host OpenSSH 10.2p1 pre-host-key transcript', () => {
+  const transcript = [
+    'debug1: OpenSSH_10.2p1, LibreSSL 3.3.6',
+    'debug1: Reading configuration data /dev/null',
+    'debug1: Authenticator provider $SSH_SK_PROVIDER did not resolve; disabling',
+    'debug1: Connecting to 192.0.2.53 [192.0.2.53] port 22.',
+    'debug1: fd 3 clearing O_NONBLOCK',
+    'debug1: Connection established.',
+    'debug1: no pubkey loaded from /Users/fixture/.ssh/id_rsa',
+    'debug1: identity file /Users/fixture/.ssh/id_rsa type -1',
+    'debug1: no identity pubkey loaded from /Users/fixture/.ssh/id_rsa',
+    'debug1: no pubkey loaded from /Users/fixture/.ssh/id_ecdsa',
+    'debug1: identity file /Users/fixture/.ssh/id_ecdsa type -1',
+    'debug1: no identity pubkey loaded from /Users/fixture/.ssh/id_ecdsa',
+    'debug1: no pubkey loaded from /Users/fixture/.ssh/id_ecdsa_sk',
+    'debug1: identity file /Users/fixture/.ssh/id_ecdsa_sk type -1',
+    'debug1: no identity pubkey loaded from /Users/fixture/.ssh/id_ecdsa_sk',
+    'debug1: loaded pubkey from /Users/fixture/.ssh/id_ed25519: ED25519 SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+    'debug1: identity file /Users/fixture/.ssh/id_ed25519 type 2',
+    'debug1: no identity pubkey loaded from /Users/fixture/.ssh/id_ed25519',
+    'debug1: no pubkey loaded from /Users/fixture/.ssh/id_ed25519_sk',
+    'debug1: identity file /Users/fixture/.ssh/id_ed25519_sk type -1',
+    'debug1: no identity pubkey loaded from /Users/fixture/.ssh/id_ed25519_sk',
+    'debug1: Local version string SSH-2.0-OpenSSH_10.2',
+    'debug1: Remote protocol version 2.0, remote software version OpenSSH_10.2',
+    'debug1: compat_banner: match: OpenSSH_10.2 pat OpenSSH* compat 0x04000000',
+    "debug1: Authenticating to 192.0.2.53:22 as 'fixture-user'",
+    'debug1: SSH2_MSG_KEXINIT sent',
+    'debug1: SSH2_MSG_KEXINIT received',
+    'debug1: kex: algorithm: mlkem768x25519-sha256',
+    'debug1: kex: host key algorithm: ssh-ed25519',
+    'debug1: kex: server->client cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none',
+    'debug1: kex: client->server cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none',
+    'debug1: expecting SSH2_MSG_KEX_ECDH_REPLY',
+    'debug1: SSH2_MSG_KEX_ECDH_REPLY received',
+    'debug1: Server host key: ssh-ed25519 SHA256:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+    "debug1: Host '192.0.2.53' is known and matches the ED25519 host key.",
+    'Authenticated to 192.0.2.53 ([192.0.2.53]:22) using "password".',
+  ].join('\r\n') + '\r\n'
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  parser.write(Buffer.from(transcript))
+  parser.observe(SOCKET)
+  const summary = parser.finish()
+  assert.equal(summary.classification, 'complete')
+  assert.deepEqual(summary.milestones, [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET])
+  const serialized = JSON.stringify(summary)
+  for (const secret of ['/Users/fixture', '192.0.2.53', 'fixture-user', 'AAAA', 'BBBB']) {
+    assert.equal(serialized.includes(secret), false)
+  }
+})
+
+function fakeChild(pid) {
+  const child = new EventEmitter()
+  child.pid = pid
+  child.stdin = new PassThrough()
+  child.stdout = new PassThrough()
+  child.stderr = new PassThrough()
+  return child
+}
+
+function identity(pid, parentPid, processGroupId, startedAt, executable) {
+  return { pid, parentPid, processGroupId, startedAt, executable }
+}
+
+async function openDiagnosticFixture({
+  diagnostics = `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
+  finder,
+  probe,
+  exitAfterSocket = false,
+  settleOnFirstSocketAssert = false,
+  settleOnPidRead = null,
+  settleOnPidReadDelayMs = 0,
+  delayOnPidRead = null,
+  pidReadDelayMs = 0,
+  diagnosticsDuringCheck = null,
+  diagnosticsOnExit = null,
+  stdoutOnExit = null,
+  controlCheckDelayMs = 0,
+  connectReadyTimeoutMs = 200,
+  controlCheckResult,
+  controlCheckError,
+  controlExitResult,
+} = {}) {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i53-control-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const launcherPid = 53101
+  const masterPid = 53102
+  const launcher = identity(launcherPid, 1, launcherPid, 'launcher-start', 'sshpass')
+  const actualMaster = identity(masterPid, launcherPid, masterPid, 'master-start', '/usr/bin/ssh')
+  const child = fakeChild(launcherPid)
+  const pidReadSettleTarget = settleOnPidRead ?? (settleOnFirstSocketAssert ? 2 : null)
+  if (pidReadSettleTarget !== null || delayOnPidRead !== null) {
+    let pidReads = 0
+    const waitBuffer = new Int32Array(new SharedArrayBuffer(4))
+    Object.defineProperty(child, 'pid', {
+      configurable: true,
+      get() {
+        pidReads += 1
+        if (pidReads === delayOnPidRead && pidReadDelayMs > 0) {
+          Atomics.wait(waitBuffer, 0, 0, pidReadDelayMs)
+        }
+        if (pidReads === pidReadSettleTarget) {
+          if (settleOnPidReadDelayMs > 0) {
+            Atomics.wait(waitBuffer, 0, 0, settleOnPidReadDelayMs)
+          }
+          child.emit('close', 255, null)
+        }
+        return launcherPid
+      },
+    })
+  }
+  const server = net.createServer()
+  const order = []
+  let listening
+  try {
+    const channel = await createTartSshControlChannel({
+      controlRoot,
+      controlPath,
+      master: { executable: 'sshpass', args: ['-e', '/usr/bin/ssh'], env: { SSHPASS: 'secret' } },
+      masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+      masterChildExecutable: '/usr/bin/ssh',
+      session: { executable: '/usr/bin/ssh', args: ['-S', controlPath], env: {} },
+      control: { executable: '/usr/bin/ssh', args: ['-S', controlPath], env: {} },
+      connectReadyTimeoutMs,
+      commandTimeoutMs: 100,
+      terminationGraceMs: 5,
+      killReapTimeoutMs: 5,
+      closeTimeoutMs: 20,
+      pollIntervalMs: 1,
+    }, {
+      spawnProcess() {
+        listening ??= new Promise((resolve, reject) => {
+          setImmediate(() => {
+            child.stderr.write(diagnostics)
+            server.once('error', reject)
+            server.listen(controlPath, resolve)
+          })
+        })
+        if (exitAfterSocket) {
+          void listening.then(() => setTimeout(() => child.emit('close', 255, null), 20))
+        }
+        return child
+      },
+      findControlMasterProcessIdentity(pid) {
+        order.push('find-child')
+        return finder ? finder(pid, actualMaster) : { ...actualMaster }
+      },
+      probeControlProcessIdentity(pid) {
+        order.push(`probe-${pid}`)
+        if (probe) return probe(pid, { launcher, actualMaster })
+        if (pid === launcherPid) return { ...launcher }
+        if (pid === masterPid) return { ...actualMaster }
+        throw Object.assign(new Error('missing'), { code: 'ESRCH' })
+      },
+      async runControlOperation(operation) {
+        order.push(operation)
+        await listening
+        if (operation === 'check') {
+          if (diagnosticsDuringCheck !== null) child.stderr.write(diagnosticsDuringCheck)
+          if (controlCheckError) throw controlCheckError
+          if (controlCheckDelayMs > 0) {
+            await new Promise((resolve) => setTimeout(resolve, controlCheckDelayMs))
+          }
+          if (controlCheckResult) return controlCheckResult
+          return { exitCode: 0, signal: null, stdout: '', stderr: `Master running (pid=${masterPid})\r\n` }
+        }
+        if (diagnosticsOnExit !== null) child.stderr.write(diagnosticsOnExit)
+        if (stdoutOnExit !== null) child.stdout.write(stdoutOnExit)
+        await new Promise((resolve) => server.close(resolve))
+        setImmediate(() => child.emit('close', 0, null))
+        return controlExitResult
+          ?? { exitCode: 0, signal: null, stdout: '', stderr: 'Exit request sent.\r\n' }
+      },
+      killProcessGroup() {},
+      probeProcessGroup() { return false },
+    })
+    return {
+      channel,
+      order,
+      async cleanup() {
+        await channel.close()
+        if (server.listening) await new Promise((resolve) => server.close(resolve))
+        rmSync(parent, { recursive: true, force: true })
+      },
+    }
+  } catch (error) {
+    if (server.listening) await new Promise((resolve) => server.close(resolve))
+    rmSync(parent, { recursive: true, force: true })
+    throw error
+  }
+}
+
+async function runDefaultDiagnosticControlExit(exitStdoutChunks, exitStderrChunks) {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i53-raw-exit-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const masterPid = 54301
+  const master = fakeChild(masterPid)
+  const server = net.createServer()
+  let spawnCount = 0
+  try {
+    const channel = await createTartSshControlChannel({
+      controlRoot,
+      controlPath,
+      master: { executable: '/usr/bin/ssh', args: ['master'], env: {} },
+      masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+      masterChildExecutable: '/usr/bin/ssh',
+      session: { executable: '/usr/bin/ssh', args: [], env: {} },
+      control: { executable: '/usr/bin/ssh', args: [], env: {} },
+      connectReadyTimeoutMs: 200,
+      commandTimeoutMs: 100,
+      terminationGraceMs: 5,
+      killReapTimeoutMs: 5,
+      closeTimeoutMs: 20,
+      pollIntervalMs: 1,
+    }, {
+      spawnProcess() {
+        spawnCount += 1
+        if (spawnCount === 1) {
+          setImmediate(() => {
+            master.stderr.write(
+              `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
+            )
+            server.listen(controlPath)
+          })
+          return master
+        }
+        const control = fakeChild(masterPid + spawnCount)
+        if (spawnCount === 2) {
+          setImmediate(() => {
+            control.stderr.write(`Master running (pid=${masterPid})\r\n`)
+            control.emit('close', 0, null)
+          })
+          return control
+        }
+        setImmediate(() => {
+          for (const chunk of exitStdoutChunks) control.stdout.write(chunk)
+          for (const chunk of exitStderrChunks) control.stderr.write(chunk)
+          server.close(() => {
+            control.emit('close', 0, null)
+            master.emit('close', 0, null)
+          })
+        })
+        return control
+      },
+      probeControlProcessIdentity(pid) {
+        if (pid !== masterPid) throw Object.assign(new Error('missing'), { code: 'ESRCH' })
+        return identity(masterPid, 1, masterPid, 'raw-exit-master', '/usr/bin/ssh')
+      },
+      killProcessGroup() {},
+      probeProcessGroup() { return false },
+    })
+    const close = await channel.close()
+    assert.equal(close.status, 'failed')
+    const failure = close.failures
+      .map((error) => serializeCliError(error))
+      .find((error) => error.cause?.sshPhase?.id === 'control-exit')
+    assert.ok(failure)
+    return failure.cause.sshPhase.result
+  } finally {
+    if (server.listening) await new Promise((resolve) => server.close(resolve))
+    rmSync(parent, { recursive: true, force: true })
+  }
+}
+
+test('binds the actual SSH child before socket readiness and exposes only a complete summary', async () => {
+  const fixture = await openDiagnosticFixture()
+  try {
+    const { readiness } = fixture.channel
+    assert.equal(fixture.order.indexOf('find-child') < fixture.order.indexOf('check'), true)
+    assert.deepEqual(readiness.diagnostic, {
+      schemaVersion: 1,
+      classification: 'complete',
+      milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET],
+      byteCount: Buffer.byteLength(
+        `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
+      ),
+      sha256: sha256(Buffer.from(
+        `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
+      )),
+    })
+    const serialized = JSON.stringify(readiness)
+    assert.equal(serialized.includes('192.0.2.10'), false)
+    assert.equal(serialized.includes('secret'), false)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('fails closed when a socket appears before authentication is proven', async () => {
+  await assert.rejects(
+    async () => {
+      const unexpected = await openDiagnosticFixture({
+        diagnostics: `${diagnosticLines.tcp}${diagnosticLines.hostKey}`,
+      })
+      await unexpected.cleanup()
+    },
+    (error) => {
+      const primary = error instanceof AggregateError ? error.errors[0] : error
+      assert.equal(primary.code, 'SSH_CONTROL_DIAGNOSTIC_UNKNOWN')
+      const serialized = serializeCliError(primary)
+      assert.equal(serialized.cause.sshPhase.result.diagnostic.classification, 'unknown')
+      assert.deepEqual(serialized.cause.sshPhase.result.diagnostic.milestones, [CHILD, TCP, HOST_KEY])
+      return true
+    },
+  )
+})
+
+test('fails closed when the pre-socket SSH child identity changes', async () => {
+  let masterProbeCount = 0
+  await assert.rejects(
+    async () => {
+      const unexpected = await openDiagnosticFixture({
+        probe(pid, { launcher, actualMaster }) {
+          if (pid === launcher.pid) return { ...launcher }
+          masterProbeCount += 1
+          return {
+            ...actualMaster,
+            startedAt: masterProbeCount === 1 ? actualMaster.startedAt : 'replacement-start',
+          }
+        },
+      })
+      await unexpected.cleanup()
+    },
+    (error) => {
+      const primary = error instanceof AggregateError ? error.errors[0] : error
+      assert.equal(primary.code, 'SSH_CONTROL_MASTER_IDENTITY_CHANGED')
+      const diagnostic = serializeCliError(primary).cause.sshPhase.result.diagnostic
+      assert.equal(diagnostic.classification, 'unknown')
+      assert.deepEqual(diagnostic.milestones, [CHILD, TCP, HOST_KEY, AUTHENTICATED])
+      return true
+    },
+  )
+})
+
+test('fails closed on parent, process-group, and executable drift with an unknown diagnostic', async () => {
+  const cases = [
+    {
+      name: 'parent drift',
+      mutate: (actualMaster) => ({ ...actualMaster, parentPid: actualMaster.parentPid + 20 }),
+    },
+    {
+      name: 'process-group drift',
+      mutate: (actualMaster) => ({ ...actualMaster, processGroupId: actualMaster.parentPid }),
+    },
+    {
+      name: 'executable drift',
+      mutate: (actualMaster) => ({ ...actualMaster, executable: '/usr/bin/false' }),
+    },
+  ]
+  for (const scenario of cases) {
+    let masterProbeCount = 0
+    await assert.rejects(
+      async () => {
+        const unexpected = await openDiagnosticFixture({
+          probe(pid, { launcher, actualMaster }) {
+            if (pid === launcher.pid) return { ...launcher }
+            masterProbeCount += 1
+            return masterProbeCount === 1
+              ? { ...actualMaster }
+              : scenario.mutate(actualMaster)
+          },
+        })
+        await unexpected.cleanup()
+      },
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        const diagnostic = serializeCliError(primary).cause.sshPhase.result.diagnostic
+        assert.equal(diagnostic.classification, 'unknown', scenario.name)
+        assert.deepEqual(
+          diagnostic.milestones,
+          [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+          scenario.name,
+        )
+        return true
+      },
+    )
+  }
+})
+
+test('first socket-before-auth stays unknown when the master then exits', async () => {
+  await assert.rejects(
+    async () => {
+      const unexpected = await openDiagnosticFixture({
+        diagnostics: `${diagnosticLines.tcp}${diagnosticLines.hostKey}`,
+        exitAfterSocket: true,
+      })
+      await unexpected.cleanup()
+    },
+    (error) => {
+      const primary = error instanceof AggregateError ? error.errors[0] : error
+      const diagnostic = serializeCliError(primary).cause.sshPhase.result.diagnostic
+      assert.equal(diagnostic.classification, 'unknown')
+      assert.deepEqual(diagnostic.milestones, [CHILD, TCP, HOST_KEY])
+      return true
+    },
+  )
+})
+
+test('missing child and post-socket control-check failures retain an unknown diagnostic', async () => {
+  const cases = [
+    {
+      name: 'missing child',
+      options: {
+        finder() {
+          throw Object.assign(new Error('missing'), { code: 'SSH_CONTROL_MASTER_CHILD_MISSING' })
+        },
+      },
+      expectedMilestones: [],
+    },
+    {
+      name: 'noncanonical control check',
+      options: {
+        controlCheckResult: {
+          exitCode: 0,
+          signal: null,
+          stdout: '',
+          stderr: 'unexpected control output\n',
+        },
+      },
+      expectedMilestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+    },
+    {
+      name: 'control check PID replacement',
+      options: {
+        controlCheckResult: {
+          exitCode: 0,
+          signal: null,
+          stdout: '',
+          stderr: 'Master running (pid=53999)\r\n',
+        },
+      },
+      expectedMilestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+    },
+    {
+      name: 'control check throws',
+      options: {
+        controlCheckError: Object.assign(new Error('secret /Users/admin/.ssh/config'), {
+          code: 'SSH_CONTROL_CHECK_ADAPTER_FAILED',
+        }),
+      },
+      expectedMilestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+    },
+  ]
+  for (const scenario of cases) {
+    await assert.rejects(
+      async () => {
+        const unexpected = await openDiagnosticFixture(scenario.options)
+        await unexpected.cleanup()
+      },
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        const serialized = serializeCliError(primary)
+        const diagnostic = serialized.cause?.sshPhase?.result?.diagnostic
+        assert.equal(diagnostic?.classification, 'unknown', scenario.name)
+        assert.deepEqual(diagnostic?.milestones, scenario.expectedMilestones, scenario.name)
+        assert.equal(JSON.stringify(serialized).includes('/Users/admin'), false, scenario.name)
+        return true
+      },
+    )
+  }
+})
+
+test('post-socket master identity drift retains an unknown diagnostic', async () => {
+  let masterProbeCount = 0
+  await assert.rejects(
+    async () => {
+      const unexpected = await openDiagnosticFixture({
+        probe(pid, { launcher, actualMaster }) {
+          if (pid === launcher.pid) return { ...launcher }
+          masterProbeCount += 1
+          return masterProbeCount < 3
+            ? { ...actualMaster }
+            : { ...actualMaster, startedAt: 'post-socket-replacement' }
+        },
+      })
+      await unexpected.cleanup()
+    },
+    (error) => {
+      const primary = error instanceof AggregateError ? error.errors[0] : error
+      const diagnostic = serializeCliError(primary).cause.sshPhase.result.diagnostic
+      assert.equal(diagnostic.classification, 'unknown')
+      assert.deepEqual(diagnostic.milestones, [CHILD, TCP, HOST_KEY, AUTHENTICATED])
+      return true
+    },
+  )
+})
+
+test('late warning, unknown, and overflow during control check invalidate the live diagnostic', async () => {
+  const baselineBytes = Buffer.from(
+    `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
+  )
+  const cases = [
+    {
+      name: 'warning',
+      bytes: 'Warning: late private path /Users/admin/.ssh/config\n',
+    },
+    {
+      name: 'unknown',
+      bytes: 'debug1: late unreviewed diagnostic shape\n',
+    },
+    {
+      name: 'overflow',
+      bytes: Buffer.alloc(33_000, 0x41),
+    },
+  ]
+  for (const scenario of cases) {
+    await assert.rejects(
+      async () => {
+        const unexpected = await openDiagnosticFixture({ diagnosticsDuringCheck: scenario.bytes })
+        await unexpected.cleanup()
+      },
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        const serialized = serializeCliError(primary)
+        const diagnostic = serialized.cause?.sshPhase?.result?.diagnostic
+        assert.equal(diagnostic?.classification, 'unknown', scenario.name)
+        assert.deepEqual(
+          diagnostic?.milestones,
+          [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+          scenario.name,
+        )
+        const lateBytes = Buffer.isBuffer(scenario.bytes)
+          ? scenario.bytes
+          : Buffer.from(scenario.bytes)
+        assert.equal(
+          diagnostic?.byteCount,
+          scenario.name === 'overflow' ? 32_769 : baselineBytes.length + lateBytes.length,
+          scenario.name,
+        )
+        assert.notEqual(diagnostic?.sha256, sha256(baselineBytes), scenario.name)
+        assert.equal(JSON.stringify(serialized).includes('/Users/admin'), false, scenario.name)
+        return true
+      },
+    )
+  }
+})
+
+test('launcher exit in the first post-socket assertion keeps an unknown diagnostic', async () => {
+  await assert.rejects(
+    async () => {
+      const unexpected = await openDiagnosticFixture({ settleOnFirstSocketAssert: true })
+      await unexpected.cleanup()
+    },
+    (error) => {
+      const primary = error instanceof AggregateError ? error.errors[0] : error
+      const diagnostic = serializeCliError(primary).cause?.sshPhase?.result?.diagnostic
+      assert.equal(diagnostic?.classification, 'unknown')
+      assert.deepEqual(diagnostic?.milestones, [CHILD, TCP, HOST_KEY, AUTHENTICATED])
+      return true
+    },
+  )
+})
+
+test('post-readiness master stderr fails close with only an updated bounded diagnostic', async () => {
+  const lateBytes = 'Warning: close leaked /Users/admin/.ssh/config\n'
+  const fixture = await openDiagnosticFixture({ diagnosticsOnExit: lateBytes })
+  try {
+    const readinessDiagnostic = fixture.channel.readiness.diagnostic
+    assert.equal(readinessDiagnostic.classification, 'complete')
+    const close = await fixture.channel.close()
+    assert.equal(close.status, 'failed')
+    const serializedFailures = close.failures.map((error) => serializeCliError(error))
+    const diagnostic = serializedFailures
+      .map((error) => error.cause?.sshPhase?.result?.diagnostic)
+      .find(Boolean)
+    assert.equal(diagnostic?.classification, 'unknown')
+    assert.deepEqual(diagnostic?.milestones, [CHILD, TCP, HOST_KEY, AUTHENTICATED])
+    assert.equal(
+      diagnostic?.byteCount,
+      readinessDiagnostic.byteCount + Buffer.byteLength(lateBytes),
+    )
+    assert.notEqual(diagnostic?.sha256, readinessDiagnostic.sha256)
+    const serialized = JSON.stringify(serializedFailures)
+    assert.equal(serialized.includes('/Users/admin'), false)
+    assert.equal(serialized.includes('Warning:'), false)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('diagnostic close brands control-exit failure with only bounded opaque output evidence', async () => {
+  const stdoutSecret = 'credential=control-exit-secret\n'
+  const stderrSecret = 'Warning: /Users/admin/.ssh/private-control\n'
+  const fixture = await openDiagnosticFixture({
+    controlExitResult: {
+      status: 'failed',
+      exitCode: 1,
+      signal: null,
+      stdout: stdoutSecret,
+      stderr: stderrSecret,
+      error: {
+        code: 'SSH_CONTROL_EXIT_ACK_INVALID',
+        message: 'SSH control exit acknowledgement is not canonical.',
+      },
+    },
+  })
+  try {
+    const close = await fixture.channel.close()
+    assert.equal(close.status, 'failed')
+    const controlExit = close.failures
+      .map((error) => serializeCliError(error))
+      .find((error) => error.cause?.sshPhase?.id === 'control-exit')
+    assert.ok(controlExit)
+    const result = controlExit.cause.sshPhase.result
+    assert.equal(result.error.code, 'SSH_CONTROL_EXIT_ACK_INVALID')
+    assert.equal(result.exitCode, 1)
+    assert.equal(result.signal, null)
+    assert.equal(result.stdout, '')
+    assert.equal(result.stderr, '')
+    const opaqueBytes = Buffer.from(`${stdoutSecret}${stderrSecret}`)
+    assert.deepEqual(result.outputDiagnostic, {
+      schemaVersion: 1,
+      classification: 'opaque',
+      byteCount: opaqueBytes.length,
+      sha256: sha256(opaqueBytes),
+    })
+    assert.equal(result.diagnostic.classification, 'complete')
+    const serialized = JSON.stringify(result)
+    assert.equal(serialized.includes('control-exit-secret'), false)
+    assert.equal(serialized.includes('/Users/admin'), false)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('production control-exit hashes distinct invalid UTF-8 bytes without lossy decoding', async () => {
+  const ff = await runDefaultDiagnosticControlExit([], [Buffer.from([0xff])])
+  const fe = await runDefaultDiagnosticControlExit([], [Buffer.from([0xfe])])
+  assert.deepEqual(ff.outputDiagnostic, {
+    schemaVersion: 1,
+    classification: 'opaque',
+    byteCount: 1,
+    sha256: sha256(Buffer.from([0xff])),
+  })
+  assert.deepEqual(fe.outputDiagnostic, {
+    schemaVersion: 1,
+    classification: 'opaque',
+    byteCount: 1,
+    sha256: sha256(Buffer.from([0xfe])),
+  })
+  assert.notEqual(ff.outputDiagnostic.sha256, fe.outputDiagnostic.sha256)
+  assert.equal(ff.stdout, '')
+  assert.equal(ff.stderr, '')
+})
+
+test('production control-exit hashes the exact raw multibyte byte-prefix boundary', async () => {
+  const prefix = Buffer.alloc(65_536, 0x61)
+  const multibyte = Buffer.from('💩')
+  const result = await runDefaultDiagnosticControlExit([prefix, multibyte], [])
+  const expected = Buffer.concat([prefix, multibyte.subarray(0, 1)])
+  assert.deepEqual(result.outputDiagnostic, {
+    schemaVersion: 1,
+    classification: 'opaque',
+    byteCount: 65_537,
+    sha256: sha256(expected),
+  })
+  assert.equal(result.stdout, '')
+  assert.equal(result.stderr, '')
+})
+
+test('diagnostic master early-exit stdout fails with a fixed private error and no raw bytes', async () => {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i53-stdout-exit-'))
+  const child = fakeChild(53601)
+  const secret = 'credential=/Users/admin/.ssh/id_ed25519\nsecond private line\n'
+  setImmediate(() => {
+    child.stdout.write(secret)
+    child.emit('close', 255, null)
+  })
+  try {
+    await assert.rejects(
+      createTartSshControlChannel({
+        controlRoot: path.join(parent, 'control'),
+        controlPath: path.join(parent, 'control', 'control.sock'),
+        master: { executable: '/usr/bin/ssh', args: [], env: {} },
+        masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+        masterChildExecutable: '/usr/bin/ssh',
+        session: { executable: '/usr/bin/ssh', args: [], env: {} },
+        control: { executable: '/usr/bin/ssh', args: [], env: {} },
+        connectReadyTimeoutMs: 50,
+        commandTimeoutMs: 50,
+        terminationGraceMs: 5,
+        killReapTimeoutMs: 5,
+        closeTimeoutMs: 5,
+        pollIntervalMs: 1,
+      }, {
+        spawnProcess: () => child,
+        probeControlProcessIdentity(pid) {
+          return identity(pid, 1, pid, 'stdout-exit-start', '/usr/bin/ssh')
+        },
+        killProcessGroup() {},
+        probeProcessGroup() { return false },
+      }),
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        assert.equal(primary.code, 'SSH_CONTROL_MASTER_STDOUT_INVALID')
+        const serialized = serializeCliError(primary)
+        const result = serialized.cause?.sshPhase?.result
+        assert.equal(result?.stdout, '')
+        assert.equal(result?.diagnostic?.classification, 'unknown')
+        assert.equal(result?.diagnostic?.byteCount, Buffer.byteLength(secret))
+        const json = JSON.stringify(serialized)
+        assert.equal(json.includes('/Users/admin'), false)
+        assert.equal(json.includes('credential='), false)
+        assert.equal(json.includes('second private line'), false)
+        return true
+      },
+    )
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+async function runDiagnosticTimeoutTermination(signal) {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i53-term-diag-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const pid = signal === 'SIGTERM' ? 53701 : 53702
+  const child = fakeChild(pid)
+  const initialBytes = diagnosticLines.tcp
+  const lateBytes = `Warning: ${signal} leaked /Users/admin/.ssh/config\n`
+  let alive = true
+  setImmediate(() => child.stderr.write(initialBytes))
+  try {
+    await assert.rejects(
+      createTartSshControlChannel({
+        controlRoot,
+        controlPath,
+        master: { executable: '/usr/bin/ssh', args: [], env: {} },
+        masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+        masterChildExecutable: '/usr/bin/ssh',
+        session: { executable: '/usr/bin/ssh', args: [], env: {} },
+        control: { executable: '/usr/bin/ssh', args: [], env: {} },
+        connectReadyTimeoutMs: 20,
+        commandTimeoutMs: 20,
+        terminationGraceMs: 5,
+        killReapTimeoutMs: 20,
+        closeTimeoutMs: 20,
+        pollIntervalMs: 1,
+      }, {
+        spawnProcess: () => child,
+        probeControlProcessIdentity() {
+          return identity(pid, 1, pid, 'timeout-start', '/usr/bin/ssh')
+        },
+        killProcessGroup(_groupId, sentSignal) {
+          if (sentSignal !== signal) return
+          child.stderr.write(lateBytes)
+          alive = false
+          setImmediate(() => child.emit('close', null, sentSignal))
+        },
+        probeProcessGroup() { return alive },
+      }),
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        const serialized = serializeCliError(primary)
+        const result = serialized.cause?.sshPhase?.result
+        assert.equal(result?.timedOut, true)
+        assert.equal(result?.diagnostic?.classification, 'unknown')
+        assert.deepEqual(result?.diagnostic?.milestones, [CHILD, TCP])
+        assert.equal(
+          result?.diagnostic?.byteCount,
+          Buffer.byteLength(initialBytes) + Buffer.byteLength(lateBytes),
+        )
+        assert.notEqual(result?.diagnostic?.sha256, sha256(Buffer.from(initialBytes)))
+        assert.equal(result?.termination?.termSent, true)
+        assert.equal(result?.termination?.killSent, signal === 'SIGKILL')
+        const json = JSON.stringify(serialized)
+        assert.equal(json.includes('/Users/admin'), false)
+        assert.equal(json.includes('Warning:'), false)
+        return true
+      },
+    )
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+}
+
+test('readiness-timeout TERM stderr refreshes the final bounded diagnostic', async () => {
+  await runDiagnosticTimeoutTermination('SIGTERM')
+})
+
+test('readiness-timeout forced-KILL stderr refreshes the final bounded diagnostic', async () => {
+  await runDiagnosticTimeoutTermination('SIGKILL')
+})
+
+async function runNonTimeoutDiagnosticTermination(signal, lateStream = 'stderr') {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i53-nontimeout-diag-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const launcherPid = signal === 'SIGTERM' ? 53711 : 53712
+  const masterPid = launcherPid + 100
+  const child = fakeChild(launcherPid)
+  const server = net.createServer()
+  const initialBytes = diagnosticLines.tcp
+  const lateBytes = `Warning: ${signal} cleanup leaked /Users/admin/.ssh/config\n`
+  let alive = true
+  setImmediate(() => {
+    child.stderr.write(initialBytes)
+    server.listen(controlPath)
+  })
+  try {
+    await assert.rejects(
+      createTartSshControlChannel({
+        controlRoot,
+        controlPath,
+        master: { executable: 'sshpass', args: ['-e', '/usr/bin/ssh'], env: {} },
+        masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+        masterChildExecutable: '/usr/bin/ssh',
+        session: { executable: '/usr/bin/ssh', args: [], env: {} },
+        control: { executable: '/usr/bin/ssh', args: [], env: {} },
+        connectReadyTimeoutMs: 100,
+        commandTimeoutMs: 20,
+        terminationGraceMs: 5,
+        killReapTimeoutMs: 20,
+        closeTimeoutMs: 20,
+        pollIntervalMs: 1,
+      }, {
+        spawnProcess: () => child,
+        findControlMasterProcessIdentity() {
+          return identity(masterPid, launcherPid, masterPid, 'non-timeout-master', '/usr/bin/ssh')
+        },
+        probeControlProcessIdentity(pid) {
+          if (pid === launcherPid) {
+            return identity(launcherPid, 1, launcherPid, 'non-timeout-launcher', 'sshpass')
+          }
+          return identity(masterPid, launcherPid, masterPid, 'non-timeout-master', '/usr/bin/ssh')
+        },
+        killProcessGroup(_groupId, sentSignal) {
+          if (!alive || sentSignal !== signal) return
+          child[lateStream].write(lateBytes)
+          alive = false
+          server.close(() => child.emit('close', null, sentSignal))
+        },
+        probeProcessGroup() { return alive },
+      }),
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        assert.equal(primary.code, 'SSH_CONTROL_DIAGNOSTIC_UNKNOWN')
+        const result = serializeCliError(primary).cause?.sshPhase?.result
+        assert.equal(result?.timedOut, undefined)
+        assert.equal(result?.diagnostic?.classification, 'unknown')
+        assert.deepEqual(result?.diagnostic?.milestones, [CHILD, TCP])
+        assert.equal(
+          result?.diagnostic?.byteCount,
+          Buffer.byteLength(initialBytes) + Buffer.byteLength(lateBytes),
+        )
+        assert.equal(result?.termination?.termSent, true)
+        assert.equal(result?.termination?.killSent, signal === 'SIGKILL')
+        const json = JSON.stringify(result)
+        assert.equal(json.includes('/Users/admin'), false)
+        assert.equal(json.includes('Warning:'), false)
+        return true
+      },
+    )
+  } finally {
+    if (server.listening) await new Promise((resolve) => server.close(resolve))
+    rmSync(parent, { recursive: true, force: true })
+  }
+}
+
+test('non-timeout readiness failure refreshes TERM cleanup diagnostics and termination', async () => {
+  await runNonTimeoutDiagnosticTermination('SIGTERM')
+})
+
+test('non-timeout readiness failure refreshes forced-KILL cleanup diagnostics and termination', async () => {
+  await runNonTimeoutDiagnosticTermination('SIGKILL')
+})
+
+test('non-timeout readiness primary survives TERM cleanup stdout while diagnostic refreshes', async () => {
+  await runNonTimeoutDiagnosticTermination('SIGTERM', 'stdout')
+})
+
+test('non-timeout readiness primary survives forced-KILL cleanup stdout while diagnostic refreshes', async () => {
+  await runNonTimeoutDiagnosticTermination('SIGKILL', 'stdout')
+})
+
+test('socket and complete diagnostics arriving during the final sleep remain an unproven timeout', async () => {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i53-deadline-race-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const launcherPid = 53721
+  const masterPid = 53821
+  const child = fakeChild(launcherPid)
+  const server = net.createServer()
+  let alive = true
+  let controlOperationCalled = false
+  setTimeout(() => {
+    child.stderr.write(
+      `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
+    )
+    server.listen(controlPath)
+  }, 1)
+  try {
+    await assert.rejects(
+      createTartSshControlChannel({
+        controlRoot,
+        controlPath,
+        master: { executable: 'sshpass', args: ['-e', '/usr/bin/ssh'], env: {} },
+        masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+        masterChildExecutable: '/usr/bin/ssh',
+        session: { executable: '/usr/bin/ssh', args: [], env: {} },
+        control: { executable: '/usr/bin/ssh', args: [], env: {} },
+        connectReadyTimeoutMs: 5,
+        commandTimeoutMs: 20,
+        terminationGraceMs: 5,
+        killReapTimeoutMs: 20,
+        closeTimeoutMs: 20,
+        pollIntervalMs: 20,
+      }, {
+        spawnProcess: () => child,
+        findControlMasterProcessIdentity() {
+          return identity(masterPid, launcherPid, masterPid, 'deadline-master', '/usr/bin/ssh')
+        },
+        probeControlProcessIdentity(pid) {
+          if (pid === launcherPid) {
+            return identity(launcherPid, 1, launcherPid, 'deadline-launcher', 'sshpass')
+          }
+          return identity(masterPid, launcherPid, masterPid, 'deadline-master', '/usr/bin/ssh')
+        },
+        runControlOperation() {
+          controlOperationCalled = true
+          throw new Error('deadline-expired control operation must not run')
+        },
+        killProcessGroup(_groupId, sentSignal) {
+          if (!alive || sentSignal !== 'SIGTERM') return
+          alive = false
+          server.close(() => child.emit('close', null, 'SIGTERM'))
+        },
+        probeProcessGroup() { return alive },
+      }),
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        assert.equal(primary.code, 'SSH_CONTROL_READY_TIMEOUT')
+        const result = serializeCliError(primary).cause?.sshPhase?.result
+        assert.equal(result?.timedOut, true)
+        assert.equal(result?.diagnostic?.classification, 'unknown')
+        assert.deepEqual(
+          result?.diagnostic?.milestones,
+          [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+        )
+        assert.equal(result?.diagnostic?.milestones.includes(SOCKET), false)
+        assert.equal(controlOperationCalled, false)
+        return true
+      },
+    )
+  } finally {
+    if (server.listening) await new Promise((resolve) => server.close(resolve))
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('a control check crossing the absolute readiness deadline cannot return success', async () => {
+  const startedAt = Date.now()
+  await assert.rejects(
+    async () => {
+      const unexpected = await openDiagnosticFixture({
+        connectReadyTimeoutMs: 15,
+        controlCheckDelayMs: 60,
+      })
+      await unexpected.cleanup()
+    },
+    (error) => {
+      const primary = error instanceof AggregateError ? error.errors[0] : error
+      assert.equal(primary.code, 'SSH_CONTROL_READY_TIMEOUT')
+      const result = serializeCliError(primary).cause?.sshPhase?.result
+      assert.equal(result?.timedOut, true)
+      assert.equal(result?.diagnostic?.classification, 'unknown')
+      assert.deepEqual(
+        result?.diagnostic?.milestones,
+        [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+      )
+      assert.equal(result?.diagnostic?.milestones.includes(SOCKET), false)
+      assert.ok(Date.now() - startedAt < 100, 'control check cleanup exceeded its bounded tail')
+      return true
+    },
+  )
+})
+
+test('a rejecting post-socket identity probe crossing the readiness deadline remains a timeout', async () => {
+  let masterProbeCount = 0
+  const waitBuffer = new Int32Array(new SharedArrayBuffer(4))
+  await assert.rejects(
+    async () => {
+      const unexpected = await openDiagnosticFixture({
+        connectReadyTimeoutMs: 15,
+        probe(pid, { launcher, actualMaster }) {
+          if (pid === launcher.pid) return { ...launcher }
+          masterProbeCount += 1
+          if (masterProbeCount === 2) {
+            Atomics.wait(waitBuffer, 0, 0, 30)
+            throw new Error('late post-socket identity probe rejection')
+          }
+          return { ...actualMaster }
+        },
+      })
+      await unexpected.cleanup()
+    },
+    (error) => {
+      const primary = error instanceof AggregateError ? error.errors[0] : error
+      assert.equal(primary.code, 'SSH_CONTROL_READY_TIMEOUT')
+      const result = serializeCliError(primary).cause?.sshPhase?.result
+      assert.equal(result?.timedOut, true)
+      assert.equal(result?.diagnostic?.classification, 'unknown')
+      assert.deepEqual(
+        result?.diagnostic?.milestones,
+        [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+      )
+      assert.equal(JSON.stringify(result).includes('late post-socket'), false)
+      return true
+    },
+  )
+  assert.equal(masterProbeCount, 2)
+})
+
+test('successful first post-socket liveness crossing the deadline precedes a missing-child failure', async () => {
+  await assert.rejects(
+    async () => {
+      const unexpected = await openDiagnosticFixture({
+        connectReadyTimeoutMs: 15,
+        delayOnPidRead: 2,
+        pidReadDelayMs: 30,
+        finder() {
+          throw Object.assign(new Error('missing child after deadline'), { code: 'ESRCH' })
+        },
+      })
+      await unexpected.cleanup()
+    },
+    (error) => {
+      const primary = error instanceof AggregateError ? error.errors[0] : error
+      assert.equal(primary.code, 'SSH_CONTROL_READY_TIMEOUT')
+      const result = serializeCliError(primary).cause?.sshPhase?.result
+      assert.equal(result?.timedOut, true)
+      assert.equal(result?.diagnostic?.classification, 'unknown')
+      assert.equal(result?.diagnostic?.milestones.includes(SOCKET), false)
+      assert.equal(JSON.stringify(result).includes('missing child after deadline'), false)
+      return true
+    },
+  )
+})
+
+test('post-socket liveness failures cannot replace an expired readiness timeout', async () => {
+  const observations = []
+  for (const scenario of [
+    { name: 'confirmed socket liveness', settleOnPidRead: 4 },
+    { name: 'final socket liveness', settleOnPidRead: 5 },
+  ]) {
+    let caught = null
+    let unexpected = null
+    try {
+      unexpected = await openDiagnosticFixture({
+        connectReadyTimeoutMs: 15,
+        settleOnPidRead: scenario.settleOnPidRead,
+        settleOnPidReadDelayMs: 30,
+      })
+    } catch (error) {
+      caught = error
+    } finally {
+      if (unexpected) await unexpected.cleanup()
+    }
+    assert.ok(caught, `${scenario.name} unexpectedly returned readiness`)
+    const primary = caught instanceof AggregateError ? caught.errors[0] : caught
+    observations.push({
+      ...scenario,
+      code: primary.code,
+      result: serializeCliError(primary).cause?.sshPhase?.result,
+    })
+  }
+  assert.deepEqual(
+    observations.map(({ code }) => code),
+    ['SSH_CONTROL_READY_TIMEOUT', 'SSH_CONTROL_READY_TIMEOUT'],
+  )
+  for (const observation of observations) {
+    assert.equal(observation.result?.timedOut, true, observation.name)
+    assert.equal(observation.result?.diagnostic?.classification, 'unknown', observation.name)
+    assert.deepEqual(
+      observation.result?.diagnostic?.milestones,
+      [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+      observation.name,
+    )
+  }
+})
+
+test('near-deadline default control check finishes owned cleanup before namespace teardown', async () => {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i53-default-check-deadline-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const launcherPid = 53921
+  const masterPid = 53922
+  const child = fakeChild(launcherPid)
+  const server = net.createServer()
+  let masterAlive = true
+  let controlPid = null
+  setImmediate(() => {
+    child.stderr.write(
+      `${diagnosticLines.tcp}${diagnosticLines.hostKey}${diagnosticLines.authenticated}`,
+    )
+    server.listen(controlPath)
+  })
+  try {
+    await assert.rejects(
+      createTartSshControlChannel({
+        controlRoot,
+        controlPath,
+        master: { executable: 'sshpass', args: ['-e', process.execPath], env: {} },
+        masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+        masterChildExecutable: process.execPath,
+        session: { executable: process.execPath, args: [], env: {} },
+        control: {
+          executable: process.execPath,
+          args: ['-e', "process.on('SIGTERM',()=>{});setInterval(()=>{},1000)"],
+          env: {},
+        },
+        connectReadyTimeoutMs: 30,
+        commandTimeoutMs: 20,
+        terminationGraceMs: 10,
+        killReapTimeoutMs: 30,
+        closeTimeoutMs: 100,
+        pollIntervalMs: 1,
+      }, {
+        spawnProcess(executable, args, options) {
+          if (executable === 'sshpass') return child
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15)
+          const spawned = spawnChild(executable, args, options)
+          controlPid = spawned.pid
+          return spawned
+        },
+        findControlMasterProcessIdentity() {
+          return identity(masterPid, launcherPid, masterPid, 'default-deadline-master', process.execPath)
+        },
+        probeControlProcessIdentity(pid) {
+          if (pid === launcherPid) {
+            return identity(launcherPid, 1, launcherPid, 'default-deadline-launcher', 'sshpass')
+          }
+          return identity(masterPid, launcherPid, masterPid, 'default-deadline-master', process.execPath)
+        },
+        killProcessGroup(groupId, signal) {
+          if (groupId === masterPid) {
+            if (!masterAlive || signal !== 'SIGTERM') return
+            masterAlive = false
+            server.close(() => child.emit('close', null, signal))
+            return
+          }
+          process.kill(-groupId, signal)
+        },
+        probeProcessGroup(groupId) {
+          if (groupId === masterPid) return masterAlive
+          try {
+            process.kill(-groupId, 0)
+            return true
+          } catch (error) {
+            if (error.code === 'ESRCH') return false
+            throw error
+          }
+        },
+      }),
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        assert.equal(primary.code, 'SSH_CONTROL_READY_TIMEOUT')
+        assert.ok(controlPid)
+        assert.equal(processExists(controlPid), false)
+        assert.equal(existsSync(controlRoot), false)
+        return true
+      },
+    )
+  } finally {
+    if (controlPid && processExists(controlPid)) {
+      try { process.kill(controlPid, 'SIGKILL') } catch (error) {
+        if (error.code !== 'ESRCH') throw error
+      }
+    }
+    if (server.listening) await new Promise((resolve) => server.close(resolve))
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+async function runDiagnosticStdoutTimeoutTermination(signal, lateBytes) {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i53-stdout-timeout-'))
+  const controlRoot = path.join(parent, 'control')
+  const controlPath = path.join(controlRoot, 'control.sock')
+  const pid = signal === 'SIGTERM' ? 53801 : 53802
+  const child = fakeChild(pid)
+  const initialBytes = diagnosticLines.tcp
+  let alive = true
+  setImmediate(() => child.stderr.write(initialBytes))
+  try {
+    await assert.rejects(
+      createTartSshControlChannel({
+        controlRoot,
+        controlPath,
+        master: { executable: '/usr/bin/ssh', args: [], env: {} },
+        masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+        masterChildExecutable: '/usr/bin/ssh',
+        session: { executable: '/usr/bin/ssh', args: [], env: {} },
+        control: { executable: '/usr/bin/ssh', args: [], env: {} },
+        connectReadyTimeoutMs: 20,
+        commandTimeoutMs: 20,
+        terminationGraceMs: 5,
+        killReapTimeoutMs: 20,
+        closeTimeoutMs: 20,
+        pollIntervalMs: 1,
+      }, {
+        spawnProcess: () => child,
+        probeControlProcessIdentity() {
+          return identity(pid, 1, pid, 'stdout-timeout-start', '/usr/bin/ssh')
+        },
+        killProcessGroup(_groupId, sentSignal) {
+          if (sentSignal !== signal) return
+          child.stdout.write(lateBytes)
+          alive = false
+          setImmediate(() => child.emit('close', null, sentSignal))
+        },
+        probeProcessGroup() { return alive },
+      }),
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        assert.equal(primary.code, 'SSH_CONTROL_READY_TIMEOUT')
+        const serialized = serializeCliError(primary)
+        const result = serialized.cause?.sshPhase?.result
+        assert.equal(serialized.cause?.sshPhase?.id, 'control-readiness-check')
+        assert.equal(result?.timedOut, true)
+        assert.equal(result?.error?.code, 'SSH_CONTROL_READY_TIMEOUT')
+        assert.equal(result?.stdout, '')
+        assert.equal(result?.stderr, '')
+        assert.equal(result?.diagnostic?.classification, 'unknown')
+        assert.equal(result?.diagnostic?.byteCount, 32_769)
+        assert.equal(result?.termination?.termSent, true)
+        assert.equal(result?.termination?.killSent, signal === 'SIGKILL')
+        const json = JSON.stringify(serialized)
+        assert.equal(json.includes('/Users/admin'), false)
+        assert.equal(json.includes('credential='), false)
+        return true
+      },
+    )
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+}
+
+test('readiness-timeout TERM stdout stays private while preserving the timeout primary', async () => {
+  const prefix = 'credential=/Users/admin/.ssh/id_ed25519\n'
+  await runDiagnosticStdoutTimeoutTermination(
+    'SIGTERM',
+    Buffer.concat([Buffer.from(prefix), Buffer.alloc(40_000, 0x41)]),
+  )
+})
+
+test('readiness-timeout forced-KILL stdout stays private while preserving the timeout primary', async () => {
+  const prefix = 'credential=/Users/admin/.ssh/id_ed25519\r\n'
+  await runDiagnosticStdoutTimeoutTermination(
+    'SIGKILL',
+    Buffer.concat([Buffer.from(prefix), Buffer.alloc(40_000, 0x42)]),
+  )
+})
+
+test('post-readiness stdout overflow fails close without raw master output', async () => {
+  const prefix = 'credential=/Users/admin/.ssh/id_ed25519\n'
+  const lateBytes = Buffer.concat([Buffer.from(prefix), Buffer.alloc(40_000, 0x43)])
+  const fixture = await openDiagnosticFixture({ stdoutOnExit: lateBytes })
+  try {
+    const close = await fixture.channel.close()
+    assert.equal(close.status, 'failed')
+    const stdoutFailure = close.failures.find(
+      (error) => error.code === 'SSH_CONTROL_MASTER_STDOUT_INVALID',
+    )
+    assert.ok(stdoutFailure)
+    const serializedFailures = close.failures.map((error) => serializeCliError(error))
+    const result = serializeCliError(stdoutFailure).cause?.sshPhase?.result
+    assert.equal(result?.stdout, '')
+    assert.equal(result?.stderr, '')
+    assert.equal(result?.diagnostic?.classification, 'unknown')
+    assert.equal(result?.diagnostic?.byteCount, 32_769)
+    const serialized = JSON.stringify(serializedFailures)
+    assert.equal(serialized.includes('/Users/admin'), false)
+    assert.equal(serialized.includes('credential='), false)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('empty exit 255 persists only an unknown empty digest and no raw diagnostic or config secret', async () => {
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'i53-exit255-'))
+  const child = fakeChild(53901)
+  setImmediate(() => child.emit('close', 255, null))
+  try {
+    await assert.rejects(
+      createTartSshControlChannel({
+        controlRoot: path.join(parent, 'control'),
+        controlPath: path.join(parent, 'control', 'control.sock'),
+        master: { executable: 'sshpass', args: ['-e', '/usr/bin/ssh'], env: { SSHPASS: 'never-serialize' } },
+        masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+        masterChildExecutable: '/usr/bin/ssh',
+        session: { executable: '/usr/bin/ssh', args: [], env: {} },
+        control: { executable: '/usr/bin/ssh', args: [], env: {} },
+        connectReadyTimeoutMs: 50,
+        commandTimeoutMs: 50,
+        terminationGraceMs: 5,
+        killReapTimeoutMs: 5,
+        closeTimeoutMs: 5,
+        pollIntervalMs: 1,
+      }, {
+        spawnProcess: () => child,
+        probeControlProcessIdentity(pid) {
+          return identity(pid, 1, pid, 'launcher-start', 'sshpass')
+        },
+        findControlMasterProcessIdentity() {
+          throw Object.assign(new Error('child unavailable'), { code: 'ESRCH' })
+        },
+        killProcessGroup() {},
+        probeProcessGroup() { return false },
+      }),
+      (error) => {
+        const primary = error instanceof AggregateError ? error.errors[0] : error
+        assert.equal(primary.code, 'SSH_CHANNEL_LOST')
+        const serialized = serializeCliError(primary)
+        assert.deepEqual(serialized.cause.sshPhase.result.diagnostic, {
+          schemaVersion: 1,
+          classification: 'unknown',
+          milestones: [],
+          byteCount: 0,
+          sha256: sha256(Buffer.alloc(0)),
+        })
+        const json = JSON.stringify(serialized)
+        assert.equal(json.includes('never-serialize'), false)
+        assert.equal(json.includes('/usr/bin/ssh'), false)
+        return true
+      },
+    )
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('serializer rejects contradictory milestone cardinality and impossible zero-byte digests', () => {
+  const impossible = [
+    {
+      schemaVersion: 1,
+      classification: 'unknown',
+      milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED, SOCKET],
+      byteCount: 128,
+      sha256: sha256(Buffer.from('bounded raw bytes')),
+    },
+    {
+      schemaVersion: 1,
+      classification: 'partial',
+      milestones: [],
+      byteCount: 0,
+      sha256: sha256(Buffer.alloc(0)),
+    },
+    {
+      schemaVersion: 1,
+      classification: 'complete',
+      milestones: [CHILD, TCP, HOST_KEY, AUTHENTICATED],
+      byteCount: 128,
+      sha256: sha256(Buffer.from('bounded raw bytes')),
+    },
+    {
+      schemaVersion: 1,
+      classification: 'partial',
+      milestones: [CHILD, TCP],
+      byteCount: 0,
+      sha256: 'sha256-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+    },
+  ]
+  for (const diagnostic of impossible) {
+    const error = createSshPhaseError('control-master', {
+      status: 'failed', exitCode: 255, signal: null, stdout: '', stderr: '', diagnostic,
+      error: { code: 'SSH_CHANNEL_LOST', message: 'SSH control channel was lost.' },
+    }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
+    assert.equal(serializeCliError(error).cause.sshPhase.result.diagnostic, undefined)
+  }
+
+  const childOnly = parse({ observed: [CHILD] })
+  const valid = createSshPhaseError('control-master', {
+    status: 'failed', exitCode: 255, signal: null, stdout: '', stderr: '', diagnostic: childOnly,
+    error: { code: 'SSH_CHANNEL_LOST', message: 'SSH control channel was lost.' },
+  }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
+  assert.deepEqual(serializeCliError(valid).cause.sshPhase.result.diagnostic, childOnly)
+})

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { createSshPhaseError } from '../../scripts/cli-error.mjs'
 import {
   buildGuestEdgeLaunchServicesDiagnosticCommand,
   classifyEdgeLaunchServicesDiagnosticResult,
@@ -418,6 +420,38 @@ test('refuses a replaced frozen known_hosts before opening SSH', async () => {
   }
 })
 
+test('enables bounded milestone diagnostics on the existing single production control-master only', async () => {
+  const diagnosticPlan = plan({ runId: `issue53-config-${process.pid}`, vmName: 'icon-issue53-config' })
+  const fakeHost = async (command) => command.endsWith('/tart')
+    ? { status: 0, signal: null, stdout: '192.0.2.53\n', stderr: '' }
+    : { status: 0, signal: null, stdout: '192.0.2.53 ssh-ed25519 AAAATEST\n', stderr: '# 192.0.2.53:22 SSH-2.0-test\n' }
+  const prepared = await prepareEdgeLaunchServicesDiagnosticHost(diagnosticPlan, { runHostCommand: fakeHost })
+  let captured
+  try {
+    await openEdgeLaunchServicesDiagnosticChannel(diagnosticPlan, prepared, {
+      createControlChannel(config) {
+        captured = config
+        return { readiness: null, run() {}, close() {} }
+      },
+    })
+    assert.deepEqual(captured.masterDiagnostics, {
+      format: 'openssh-control-milestones-v1',
+      maxBytes: 32_768,
+    })
+    assert.equal(captured.masterChildExecutable, '/usr/bin/ssh')
+    assert.equal(captured.master.executable, '/opt/homebrew/bin/sshpass')
+    assert.equal(captured.master.args.filter((argument) => argument === '/usr/bin/ssh').length, 1)
+    assert.equal(captured.master.args.filter((argument) => argument === '-v').length, 1)
+    assert.equal(captured.master.args.includes('LogLevel=ERROR'), false)
+    assert.equal(captured.master.args.includes('IdentityAgent=none'), true)
+    assert.equal(captured.master.args.includes('IdentityFile=none'), true)
+    assert.equal(captured.session.args.includes('LogLevel=ERROR'), true)
+    assert.equal(captured.control.args.includes('LogLevel=ERROR'), true)
+  } finally {
+    await cleanupEdgeLaunchServicesDiagnosticHost(diagnosticPlan, prepared)
+  }
+})
+
 test('binds the opened known_hosts descriptor and keeps the marker on unexpected-child cleanup refusal', async () => {
   const boundaryPlan = plan({ runId: `issue52-khb-${process.pid}`, vmName: 'icon-issue52-khb' })
   const fakeHost = async (command) => command.endsWith('/tart')
@@ -587,4 +621,240 @@ test('CLI emits only the allowlisted planning result', async () => {
     'launchServicesStore', 'registrations',
   ])
   assert.doesNotMatch(stdout, /command|argv|environment|credential|password|rawResponse/)
+})
+
+test('production CLI preserves bounded branded close diagnostics without raw bytes', async () => {
+  const secret = 'Warning: /Users/admin/.ssh/private\n'
+  const diagnostic = {
+    schemaVersion: 1,
+    classification: 'unknown',
+    milestones: [
+      'actual-ssh-child-observed',
+      'tcp-connected',
+      'host-key-verified',
+      'authenticated',
+    ],
+    byteCount: Buffer.byteLength(secret),
+    sha256: `sha256-${createHash('sha256').update(secret).digest('hex')}`,
+  }
+  const closeFailure = createSshPhaseError('control-master-close', {
+    status: 'failed',
+    exitCode: null,
+    signal: 'SIGTERM',
+    stdout: '',
+    stderr: '',
+    diagnostic,
+    termination: {
+      status: 'passed',
+      termSent: true,
+      killSent: false,
+      graceMs: 5,
+      reapMs: 5,
+      failures: [],
+    },
+    error: {
+      code: 'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID',
+      message: 'SSH control master emitted post-readiness diagnostic bytes.',
+    },
+  }, 'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID', 'SSH control master emitted post-readiness diagnostic bytes.')
+  closeFailure.name = 'MUTATED /Users/admin/.ssh/private'
+  closeFailure.message = 'credential=mutated-secret'
+  closeFailure.stack = 'Warning: mutated caller stack'
+  let stdout = ''
+  let stderr = ''
+  const exit = await executeEdgeLaunchServicesDiagnosticCli(plan(), {
+    async prepareHost() {},
+    async openChannel() {
+      return {
+        async run() {
+          return { status: 'passed', exitCode: 0, signal: null, stdout: resultLine(), stderr: '' }
+        },
+        async close() { return { status: 'failed', failures: [closeFailure] } },
+      }
+    },
+    async cleanupHost() {},
+  }, {
+    stdout: { write(value) { stdout += value } },
+    stderr: { write(value) { stderr += value } },
+  })
+  assert.equal(exit, 1)
+  assert.equal(stdout, '')
+  const envelope = JSON.parse(stderr)
+  const serialized = JSON.stringify(envelope)
+  assert.equal(serialized.includes('control-master-close'), true)
+  assert.equal(serialized.includes('SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID'), true)
+  assert.equal(serialized.includes(String(diagnostic.byteCount)), true)
+  assert.equal(serialized.includes(diagnostic.sha256), true)
+  assert.equal(serialized.includes('authenticated'), true)
+  assert.equal(serialized.includes('termSent'), true)
+  assert.equal(serialized.includes('/Users/admin'), false)
+  assert.equal(serialized.includes('Warning:'), false)
+  assert.equal(serialized.includes('mutated-secret'), false)
+})
+
+test('production CLI redacts diagnostic control-exit output into one bounded opaque summary', async () => {
+  const stdoutSecret = 'credential=exit-secret\n'
+  const stderrSecret = 'Warning: /Users/admin/.ssh/private-control\n'
+  const diagnosticBytes = Buffer.from('reviewed diagnostic bytes')
+  const closeFailure = createSshPhaseError('control-exit', {
+    status: 'failed',
+    exitCode: 1,
+    signal: null,
+    stdout: stdoutSecret,
+    stderr: stderrSecret,
+    diagnostic: {
+      schemaVersion: 1,
+      classification: 'complete',
+      milestones: [
+        'actual-ssh-child-observed',
+        'tcp-connected',
+        'host-key-verified',
+        'authenticated',
+        'control-socket-observed',
+      ],
+      byteCount: diagnosticBytes.length,
+      sha256: `sha256-${createHash('sha256').update(diagnosticBytes).digest('hex')}`,
+    },
+    error: {
+      code: 'SSH_CONTROL_EXIT_ACK_INVALID',
+      message: 'SSH control exit acknowledgement is not canonical.',
+    },
+  }, 'SSH_CONTROL_EXIT_ACK_INVALID', 'SSH control exit acknowledgement is not canonical.')
+  let stderr = ''
+  const exit = await executeEdgeLaunchServicesDiagnosticCli(plan(), {
+    async prepareHost() {},
+    async openChannel() {
+      return {
+        async run() {
+          return { status: 'passed', exitCode: 0, signal: null, stdout: resultLine(), stderr: '' }
+        },
+        async close() { return { status: 'failed', failures: [closeFailure] } },
+      }
+    },
+    async cleanupHost() {},
+  }, {
+    stdout: { write() {} },
+    stderr: { write(value) { stderr += value } },
+  })
+  assert.equal(exit, 1)
+  const envelope = JSON.parse(stderr)
+  const serialized = JSON.stringify(envelope)
+  assert.equal(serialized.includes('control-exit'), true)
+  assert.equal(serialized.includes('SSH_CONTROL_EXIT_ACK_INVALID'), true)
+  assert.equal(serialized.includes(stdoutSecret.trim()), false)
+  assert.equal(serialized.includes('/Users/admin'), false)
+  const result = envelope.error.errors[0].cause.sshPhase.result
+  assert.equal(result.stdout, '')
+  assert.equal(result.stderr, '')
+  const opaqueBytes = Buffer.from(`${stdoutSecret}${stderrSecret}`)
+  assert.deepEqual(result.outputDiagnostic, {
+    schemaVersion: 1,
+    classification: 'opaque',
+    byteCount: opaqueBytes.length,
+    sha256: `sha256-${createHash('sha256').update(opaqueBytes).digest('hex')}`,
+  })
+})
+
+test('production CLI preserves ordered mixed close failures without borrowed or mutable surfaces', async () => {
+  const diagnostic = {
+    schemaVersion: 1,
+    classification: 'unknown',
+    milestones: ['actual-ssh-child-observed', 'tcp-connected'],
+    byteCount: 64,
+    sha256: `sha256-${'a'.repeat(64)}`,
+  }
+  const branded = createSshPhaseError('control-master-close', {
+    status: 'failed', exitCode: null, signal: 'SIGTERM', stdout: '', stderr: '',
+    diagnostic,
+    termination: {
+      status: 'passed', termSent: true, killSent: false,
+      graceMs: 5, reapMs: 5, failures: [],
+    },
+    error: {
+      code: 'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID',
+      message: 'SSH control master emitted post-readiness diagnostic bytes.',
+    },
+  }, 'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID', 'SSH control master emitted post-readiness diagnostic bytes.')
+  branded.name = 'MUTATED_BRANDED_SECRET'
+  branded.message = 'credential=mutated-branded'
+  const unbranded = Object.assign(new Error('cleanup leaked /Users/admin/private'), {
+    code: 'UNTRUSTED_CLEANUP',
+  })
+  const borrowed = new Error('borrowed credential=secret', { cause: branded.cause })
+  borrowed.name = 'BORROWED_PHASE_SECRET'
+  let stderr = ''
+  const exit = await executeEdgeLaunchServicesDiagnosticCli(plan(), {
+    async prepareHost() {},
+    async openChannel() {
+      return {
+        async run() {
+          return { status: 'passed', exitCode: 0, signal: null, stdout: resultLine(), stderr: '' }
+        },
+        async close() {
+          return { status: 'failed', failures: [unbranded, branded, borrowed] }
+        },
+      }
+    },
+    async cleanupHost() {},
+  }, {
+    stdout: { write() {} },
+    stderr: { write(value) { stderr += value } },
+  })
+  assert.equal(exit, 1)
+  const closeGraph = JSON.parse(stderr).error.errors[0]
+  assert.deepEqual(closeGraph.errors.map(({ name }) => name), [
+    'SSH_CONTROL_CLOSE_CLEANUP_FAILED',
+    'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID',
+    'SSH_CONTROL_CLOSE_CLEANUP_FAILED',
+  ])
+  assert.equal(closeGraph.errors[1].cause.sshPhase.result.diagnostic.byteCount, 64)
+  const serialized = JSON.stringify(closeGraph)
+  for (const forbidden of [
+    '/Users/admin', 'UNTRUSTED_CLEANUP', 'MUTATED_BRANDED_SECRET',
+    'mutated-branded', 'BORROWED_PHASE_SECRET', 'borrowed credential',
+  ]) assert.equal(serialized.includes(forbidden), false, forbidden)
+})
+
+test('production CLI preserves the ordered sixteen-failure close boundary', async () => {
+  const branded = createSshPhaseError('control-master-close', {
+    status: 'failed', exitCode: null, signal: null, stdout: '', stderr: '',
+    diagnostic: {
+      schemaVersion: 1,
+      classification: 'unknown',
+      milestones: ['actual-ssh-child-observed'],
+      byteCount: 1,
+      sha256: `sha256-${'b'.repeat(64)}`,
+    },
+    error: {
+      code: 'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID',
+      message: 'SSH control master emitted post-readiness diagnostic bytes.',
+    },
+  }, 'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID', 'SSH control master emitted post-readiness diagnostic bytes.')
+  const failures = Array.from({ length: 16 }, (_, index) => index % 2 === 0
+    ? new Error(`untrusted-${index} /Users/admin/private`)
+    : branded)
+  let stderr = ''
+  const exit = await executeEdgeLaunchServicesDiagnosticCli(plan(), {
+    async prepareHost() {},
+    async openChannel() {
+      return {
+        async run() {
+          return { status: 'passed', exitCode: 0, signal: null, stdout: resultLine(), stderr: '' }
+        },
+        async close() { return { status: 'failed', failures } },
+      }
+    },
+    async cleanupHost() {},
+  }, {
+    stdout: { write() {} },
+    stderr: { write(value) { stderr += value } },
+  })
+  assert.equal(exit, 1)
+  const closeGraph = JSON.parse(stderr).error.errors[0]
+  assert.equal(closeGraph.errors.length, 16)
+  assert.deepEqual(closeGraph.errors.map(({ name }) => name),
+    Array.from({ length: 16 }, (_, index) => index % 2 === 0
+      ? 'SSH_CONTROL_CLOSE_CLEANUP_FAILED'
+      : 'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID'))
+  assert.equal(JSON.stringify(closeGraph).includes('/Users/admin'), false)
 })

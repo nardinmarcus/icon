@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   CLI_ERROR_LIMITS,
+  canonicalizeSshPhaseError,
+  createSshCollectedCommandResult,
   createSshPhaseError,
+  createSshPhaseErrorFromCollectedOutput,
   serializeCliError,
 } from '../../scripts/cli-error.mjs'
 
@@ -199,6 +203,127 @@ test('serializes only closed SSH phase evidence and bounded allowlisted result f
     ),
     /closed phase identifier/,
   )
+})
+
+test('bounds diagnostic control-exit output evidence before serialization', () => {
+  const stdout = 'x'.repeat(70_000)
+  const stderr = 'Warning: /Users/admin/.ssh/private-control\n'
+  const bounded = Buffer.from(stdout).subarray(0, 65_537)
+  const failure = createSshPhaseError('control-exit', {
+    status: 'failed',
+    exitCode: 1,
+    signal: null,
+    stdout,
+    stderr,
+    outputDiagnostic: {
+      schemaVersion: 1,
+      classification: 'opaque',
+      byteCount: 0,
+      sha256: 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    },
+    diagnostic: {
+      schemaVersion: 1,
+      classification: 'complete',
+      milestones: [
+        'actual-ssh-child-observed',
+        'tcp-connected',
+        'host-key-verified',
+        'authenticated',
+        'control-socket-observed',
+      ],
+      byteCount: 1,
+      sha256: `sha256-${createHash('sha256').update('d').digest('hex')}`,
+    },
+    error: {
+      code: 'SSH_CONTROL_EXIT_ACK_INVALID',
+      message: 'SSH control exit acknowledgement is not canonical.',
+    },
+  }, 'SSH_CONTROL_EXIT_ACK_INVALID', 'SSH control exit acknowledgement is not canonical.')
+  const result = serializeCliError(failure).cause.sshPhase.result
+  assert.equal(result.stdout, '')
+  assert.equal(result.stderr, '')
+  assert.deepEqual(result.outputDiagnostic, {
+    schemaVersion: 1,
+    classification: 'opaque',
+    byteCount: 65_537,
+    sha256: `sha256-${createHash('sha256').update(bounded).digest('hex')}`,
+  })
+  assert.equal(JSON.stringify(result).includes('/Users/admin'), false)
+  const canonical = canonicalizeSshPhaseError(failure)
+  assert.ok(canonical)
+  assert.deepEqual(
+    serializeCliError(canonical).cause.sshPhase.result.outputDiagnostic,
+    result.outputDiagnostic,
+  )
+})
+
+test('collected control-exit evidence overrides mismatched public raw fields atomically', () => {
+  const collectedBytes = Buffer.from([0xff, 0x00, 0xfe])
+  const collected = createSshCollectedCommandResult({
+    status: 'failed', exitCode: 1, signal: null,
+  }, [collectedBytes], [])
+  const failure = createSshPhaseErrorFromCollectedOutput('control-exit', {
+    status: 'failed',
+    exitCode: 1,
+    signal: null,
+    stdout: 'credential=mismatched-secret',
+    stderr: '/Users/admin/.ssh/private-control',
+    diagnostic: {
+      schemaVersion: 1,
+      classification: 'complete',
+      milestones: [
+        'actual-ssh-child-observed', 'tcp-connected', 'host-key-verified',
+        'authenticated', 'control-socket-observed',
+      ],
+      byteCount: 1,
+      sha256: `sha256-${createHash('sha256').update('d').digest('hex')}`,
+    },
+    error: {
+      code: 'SSH_CONTROL_EXIT_ACK_INVALID',
+      message: 'SSH control exit acknowledgement is not canonical.',
+    },
+  }, collected, 'SSH_CONTROL_EXIT_ACK_INVALID', 'SSH control exit acknowledgement is not canonical.')
+  assert.ok(failure)
+  const result = serializeCliError(failure).cause.sshPhase.result
+  assert.deepEqual(result.outputDiagnostic, {
+    schemaVersion: 1,
+    classification: 'opaque',
+    byteCount: collectedBytes.length,
+    sha256: `sha256-${createHash('sha256').update(collectedBytes).digest('hex')}`,
+  })
+  const serialized = JSON.stringify(result)
+  assert.equal(serialized.includes('mismatched-secret'), false)
+  assert.equal(serialized.includes('/Users/admin'), false)
+})
+
+test('public control-exit fallback hashes the exact UTF-8 byte prefix at a multibyte boundary', () => {
+  const prefix = 'a'.repeat(65_536)
+  const multibyte = Buffer.from('💩')
+  const failure = createSshPhaseError('control-exit', {
+    status: 'failed', exitCode: 1, signal: null,
+    stdout: `${prefix}💩`, stderr: '',
+    diagnostic: {
+      schemaVersion: 1,
+      classification: 'complete',
+      milestones: [
+        'actual-ssh-child-observed', 'tcp-connected', 'host-key-verified',
+        'authenticated', 'control-socket-observed',
+      ],
+      byteCount: 1,
+      sha256: `sha256-${createHash('sha256').update('d').digest('hex')}`,
+    },
+    error: {
+      code: 'SSH_CONTROL_EXIT_ACK_INVALID',
+      message: 'SSH control exit acknowledgement is not canonical.',
+    },
+  }, 'SSH_CONTROL_EXIT_ACK_INVALID', 'SSH control exit acknowledgement is not canonical.')
+  const expected = Buffer.concat([Buffer.from(prefix), multibyte.subarray(0, 1)])
+  assert.deepEqual(serializeCliError(failure).cause.sshPhase.result.outputDiagnostic, {
+    schemaVersion: 1,
+    classification: 'opaque',
+    byteCount: 65_537,
+    sha256: `sha256-${createHash('sha256').update(expected).digest('hex')}`,
+  })
 })
 
 test('charges every structured SSH evidence record to the shared graph budget', () => {

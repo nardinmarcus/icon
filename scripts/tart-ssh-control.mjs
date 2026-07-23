@@ -1,9 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, rmSync, rmdirSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { pipeline } from 'node:stream/promises'
-import { createSshPhaseError, withSshPhaseTerminalResult } from './cli-error.mjs'
+import {
+  createSshCollectedCommandResult,
+  createSshPhaseError,
+  createSshPhaseErrorFromCollectedOutput,
+  withSshPhaseTerminalResult,
+} from './cli-error.mjs'
 
 const DEFAULT_LIMITS = Object.freeze({
   connectReadyTimeoutMs: 20_000,
@@ -20,6 +26,225 @@ const PROCESS_IDENTITY_KEYS = Object.freeze([
   'startedAt',
   'executable',
 ])
+
+export const OPENSSH_CONTROL_MILESTONES = Object.freeze([
+  'actual-ssh-child-observed',
+  'tcp-connected',
+  'host-key-verified',
+  'authenticated',
+  'control-socket-observed',
+])
+
+const OPENSSH_NEUTRAL_DIAGNOSTICS = Object.freeze([
+  /^debug1: OpenSSH_[A-Za-z0-9._-]+, (?:LibreSSL|OpenSSL) [A-Za-z0-9._-]+$/,
+  /^debug1: Reading configuration data \S+$/,
+  /^debug1: Authenticator provider \$SSH_SK_PROVIDER did not resolve; disabling$/,
+  /^debug1: Connecting to \S+ \[[0-9a-fA-F:.]+\] port [1-9][0-9]{0,4}\.$/,
+  /^debug1: fd [0-9]+ clearing O_NONBLOCK$/,
+  /^debug1: no pubkey loaded from \S+$/,
+  /^debug1: no identity pubkey loaded from \S+$/,
+  /^debug1: loaded pubkey from \S+: (?:ED25519|ECDSA|RSA) SHA256:[A-Za-z0-9+/=_-]+$/,
+  /^debug1: identity file \S+ type -?[0-9]+$/,
+  /^debug1: identity file \S+ cert type -?[0-9]+$/,
+  /^debug1: Local version string SSH-2\.0-OpenSSH_[A-Za-z0-9._-]+$/,
+  /^debug1: Remote protocol version 2\.0, remote software version \S+$/,
+  /^debug1: compat_banner: match: \S+ pat \S+ compat 0x[0-9a-fA-F]+$/,
+  /^debug1: Authenticating to \S+ as '[^'\r\n]{1,255}'$/,
+  /^debug1: load_hostkeys: fopen \S+: No such file or directory$/,
+  /^debug1: SSH2_MSG_KEXINIT (?:sent|received)$/,
+  /^debug1: kex: algorithm: [A-Za-z0-9@._,+-]+$/,
+  /^debug1: kex: host key algorithm: [A-Za-z0-9@._,+-]+$/,
+  /^debug1: kex: server->client cipher: [A-Za-z0-9@._,+-]+ MAC: (?:[A-Za-z0-9@._,+-]+|<implicit>) compression: [A-Za-z0-9@._,+-]+$/,
+  /^debug1: kex: client->server cipher: [A-Za-z0-9@._,+-]+ MAC: (?:[A-Za-z0-9@._,+-]+|<implicit>) compression: [A-Za-z0-9@._,+-]+$/,
+  /^debug1: expecting SSH2_MSG_KEX_[A-Z0-9_]+$/,
+  /^debug1: SSH2_MSG_KEX_[A-Z0-9_]+ received$/,
+  /^debug1: Server host key: [A-Za-z0-9@._,+-]+ SHA256:[A-Za-z0-9+/=_-]+$/,
+  /^debug1: Found key in \S+:[1-9][0-9]*$/,
+  /^debug1: rekey (?:in|out) after [0-9]+ blocks$/,
+  /^debug1: SSH2_MSG_NEWKEYS (?:sent|received)$/,
+  /^debug1: expecting SSH2_MSG_NEWKEYS$/,
+  /^debug1: SSH2_MSG_EXT_INFO received$/,
+  /^debug1: kex_input_ext_info: server-sig-algs=<[A-Za-z0-9@._,+-]+>$/,
+  /^debug1: kex_ext_info_check_ver: [A-Za-z0-9@._,+-]+=<[0-9]+>$/,
+  /^debug1: SSH2_MSG_SERVICE_ACCEPT received$/,
+  /^debug1: Authentications that can continue: [a-z,-]+$/,
+  /^debug1: Next authentication method: [a-z-]+$/,
+  /^debug1: setting up multiplex master socket$/,
+  /^debug1: channel [0-9]+: new mux listener \[[^\]\r\n]{1,1024}\] \(inactive timeout: [0-9]+\)$/,
+  /^debug1: control_persist_detach: backgrounding master process$/,
+  /^debug1: forking to background$/,
+  /^debug1: Entering interactive session\.$/,
+  /^debug1: pledge: [a-z ]+$/,
+  /^debug1: muxserver_listen: temporary control path \S+$/,
+])
+
+function freezeMilestoneSummary(classification, milestones, byteCount, sha256) {
+  return Object.freeze({
+    schemaVersion: 1,
+    classification,
+    milestones: Object.freeze([...milestones]),
+    byteCount,
+    sha256,
+  })
+}
+
+export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0 || maxBytes > 65_536) {
+    throw protocolError(
+      'SSH_CONTROL_DIAGNOSTIC_CONFIG_INVALID',
+      'OpenSSH diagnostic byte limit must be a bounded positive integer.',
+    )
+  }
+  const hash = createHash('sha256')
+  const diagnosticMilestones = []
+  let byteCount = 0
+  let pending = Buffer.alloc(0)
+  let invalid = false
+  let childObserved = false
+  let socketObserved = false
+  let summary = null
+
+  const recordDiagnostic = (milestone) => {
+    const expected = OPENSSH_CONTROL_MILESTONES[diagnosticMilestones.length + 1]
+    if (milestone !== expected) {
+      invalid = true
+      return
+    }
+    diagnosticMilestones.push(milestone)
+  }
+
+  const consumeLine = (rawLine) => {
+    if (rawLine.length === 0 || rawLine.length > 4_096) {
+      invalid = true
+      return
+    }
+    let lineBytes = rawLine
+    if (lineBytes.at(-1) === 0x0d) lineBytes = lineBytes.subarray(0, -1)
+    if (
+      lineBytes.length === 0
+      || lineBytes.some((byte) => byte < 0x20 || byte > 0x7e)
+    ) {
+      invalid = true
+      return
+    }
+    const line = lineBytes.toString('ascii')
+    if (line === 'debug1: Connection established.') {
+      recordDiagnostic('tcp-connected')
+      return
+    }
+    if (/^debug1: Host '\S{1,255}' is known and matches the (?:ED25519|ECDSA|RSA) host key\.$/.test(line)) {
+      recordDiagnostic('host-key-verified')
+      return
+    }
+    if (/^Authenticated to \S{1,255} \(\[[0-9a-fA-F:.]+\]:[1-9][0-9]{0,4}\) using "(?:password|publickey|keyboard-interactive)"\.$/.test(line)) {
+      recordDiagnostic('authenticated')
+      return
+    }
+    if (OPENSSH_NEUTRAL_DIAGNOSTICS.some((pattern) => pattern.test(line))) return
+    invalid = true
+  }
+
+  const collectBoundedBytes = (value) => {
+    if (summary) {
+      summary = null
+      invalid = true
+    }
+    const bytes = typeof value === 'string' ? Buffer.from(value, 'utf8') : Buffer.from(value)
+    const remaining = maxBytes + 1 - byteCount
+    if (remaining <= 0) {
+      invalid = true
+      return
+    }
+    const bounded = bytes.subarray(0, remaining)
+    hash.update(bounded)
+    byteCount += bounded.length
+    if (bounded.length !== bytes.length || byteCount > maxBytes) invalid = true
+    return bounded
+  }
+
+  const write = (value) => {
+    const bounded = collectBoundedBytes(value)
+    if (!bounded || (invalid && byteCount > maxBytes)) return
+    pending = Buffer.concat([pending, bounded])
+    while (true) {
+      const newline = pending.indexOf(0x0a)
+      if (newline < 0) break
+      consumeLine(pending.subarray(0, newline))
+      pending = pending.subarray(newline + 1)
+    }
+    if (pending.length > 4_096) invalid = true
+  }
+
+  const rejectOpaque = (value) => {
+    const bytes = typeof value === 'string' ? Buffer.from(value, 'utf8') : Buffer.from(value)
+    if (bytes.length === 0) return
+    invalid = true
+    collectBoundedBytes(bytes)
+  }
+
+  const observe = (milestone) => {
+    if (summary) return
+    if (milestone === 'actual-ssh-child-observed') {
+      if (childObserved || socketObserved) invalid = true
+      childObserved = true
+      return
+    }
+    if (milestone === 'control-socket-observed') {
+      if (socketObserved || !childObserved || diagnosticMilestones.length !== 3) invalid = true
+      socketObserved = true
+      return
+    }
+    if (!OPENSSH_CONTROL_MILESTONES.includes(milestone)) {
+      invalid = true
+      return
+    }
+    invalid = true
+  }
+
+  const finish = () => {
+    if (summary) return summary
+    if (pending.length !== 0) invalid = true
+    const milestones = [
+      ...(childObserved ? ['actual-ssh-child-observed'] : []),
+      ...(childObserved ? diagnosticMilestones : []),
+      ...(socketObserved && !invalid ? ['control-socket-observed'] : []),
+    ]
+    const classification = invalid || milestones.length === 0
+      ? 'unknown'
+      : (milestones.length === OPENSSH_CONTROL_MILESTONES.length ? 'complete' : 'partial')
+    summary = freezeMilestoneSummary(
+      classification,
+      milestones,
+      byteCount,
+      `sha256-${hash.copy().digest('hex')}`,
+    )
+    pending = Buffer.alloc(0)
+    return summary
+  }
+
+  const failClosed = () => {
+    invalid = true
+    if (summary && summary.classification !== 'unknown') {
+      const milestones = summary.milestones.at(-1) === 'control-socket-observed'
+        ? summary.milestones.slice(0, -1)
+        : summary.milestones
+      summary = freezeMilestoneSummary(
+        'unknown',
+        milestones,
+        summary.byteCount,
+        summary.sha256,
+      )
+    }
+    return finish()
+  }
+
+  const preSocketStatus = () => Object.freeze({
+    invalid,
+    ready: !invalid && childObserved && diagnosticMilestones.length === 3,
+  })
+
+  return Object.freeze({ write, rejectOpaque, observe, finish, failClosed, preSocketStatus })
+}
 
 function protocolError(code, message, cause) {
   const error = new Error(message, cause === undefined ? undefined : { cause })
@@ -62,12 +287,34 @@ function normalizeConfig(config) {
       throw protocolError('SSH_CONTROL_CONFIG_INVALID', `${key} must be a bounded positive integer.`)
     }
   }
+  if (normalized.masterDiagnostics !== undefined) {
+    const diagnostic = normalized.masterDiagnostics
+    if (
+      !diagnostic
+      || typeof diagnostic !== 'object'
+      || Array.isArray(diagnostic)
+      || Object.keys(diagnostic).sort().join(',') !== 'format,maxBytes'
+      || diagnostic.format !== 'openssh-control-milestones-v1'
+      || !Number.isSafeInteger(diagnostic.maxBytes)
+      || diagnostic.maxBytes <= 0
+      || diagnostic.maxBytes > 65_536
+      || typeof normalized.masterChildExecutable !== 'string'
+      || !normalized.masterChildExecutable.startsWith('/')
+      || /[\r\n\0]/.test(normalized.masterChildExecutable)
+    ) {
+      throw protocolError(
+        'SSH_CONTROL_DIAGNOSTIC_CONFIG_INVALID',
+        'OpenSSH control-master diagnostics require a closed format, bound, and child executable.',
+      )
+    }
+  }
   return normalized
 }
 
-function collectChild(child) {
+function collectChild(child, diagnosticParser = null) {
   const stdoutChunks = []
   const stderrChunks = []
+  let diagnosticStdoutInvalid = false
   let settled = false
   let terminalResult
   let resolveTerminal
@@ -82,19 +329,39 @@ function collectChild(child) {
   }
   const onError = (error) => finish({ error, exitCode: null, signal: null })
   const onClose = (exitCode, signal) => finish({ error: null, exitCode, signal })
-  child.stdout.on('data', (chunk) => stdoutChunks.push(Buffer.from(chunk)))
-  child.stderr.on('data', (chunk) => stderrChunks.push(Buffer.from(chunk)))
+  child.stdout.on('data', (chunk) => {
+    if (diagnosticParser) {
+      const bytes = Buffer.from(chunk)
+      if (bytes.length > 0) {
+        diagnosticStdoutInvalid = true
+        diagnosticParser.rejectOpaque(bytes)
+      }
+    } else {
+      stdoutChunks.push(Buffer.from(chunk))
+    }
+  })
+  child.stderr.on('data', (chunk) => {
+    if (diagnosticParser) diagnosticParser.write(chunk)
+    else stderrChunks.push(Buffer.from(chunk))
+  })
   child.once('error', onError)
   child.once('close', onClose)
   return {
     terminal,
     get settled() { return settled },
     get terminalResult() { return terminalResult },
+    get diagnosticStdoutInvalid() { return diagnosticStdoutInvalid },
     output() {
       return {
         stdout: Buffer.concat(stdoutChunks).toString('utf8'),
         stderr: Buffer.concat(stderrChunks).toString('utf8'),
       }
+    },
+    diagnostic() {
+      return diagnosticParser?.finish() ?? null
+    },
+    collectedResult(result) {
+      return createSshCollectedCommandResult(result, stdoutChunks, stderrChunks)
     },
     settleWithoutClose(signal = null) {
       child.stdin?.destroy()
@@ -103,6 +370,34 @@ function collectChild(child) {
       finish({ error: null, exitCode: null, signal })
     },
   }
+}
+
+function diagnosticMasterStdoutError(
+  phaseId,
+  master,
+  diagnosticParser,
+  { timedOut = false, termination = null } = {},
+) {
+  const terminal = master.state.terminalResult
+  return createSshPhaseError(
+    phaseId,
+    {
+      status: 'failed',
+      exitCode: terminal?.exitCode ?? null,
+      signal: terminal?.signal ?? null,
+      stdout: '',
+      stderr: '',
+      diagnostic: diagnosticParser.failClosed(),
+      ...(timedOut ? { timedOut: true } : {}),
+      ...(termination ? { termination } : {}),
+      error: {
+        code: 'SSH_CONTROL_MASTER_STDOUT_INVALID',
+        message: 'SSH control master stdout must remain empty while diagnostics are enabled.',
+      },
+    },
+    'SSH_CONTROL_MASTER_STDOUT_INVALID',
+    'SSH control master stdout must remain empty while diagnostics are enabled.',
+  )
 }
 
 async function waitBounded(promise, timeoutMs) {
@@ -193,14 +488,14 @@ function cleanupFailure(code, message, error) {
   }
 }
 
-function spawnOwnedProcess(command, dependencies, label) {
+function spawnOwnedProcess(command, dependencies, label, diagnosticParser = null) {
   const spawnProcess = dependencies.spawnProcess ?? spawn
   const child = spawnProcess(command.executable, [...command.args], {
     detached: true,
     env: command.env,
     stdio: ['pipe', 'pipe', 'pipe'],
   })
-  const state = collectChild(child)
+  const state = collectChild(child, diagnosticParser)
   const pid = child.pid
   if (!Number.isSafeInteger(pid) || pid <= 0) {
     state.settleWithoutClose(null)
@@ -486,7 +781,12 @@ function assertOwnedSocket(controlPath, identity) {
   }
 }
 
-async function runDefaultControlOperation(operation, config, dependencies) {
+async function runDefaultControlOperation(
+  operation,
+  config,
+  dependencies,
+  timeoutMs = config.closeTimeoutMs,
+) {
   if (!config.control) {
     throw protocolError('SSH_CONTROL_CONFIG_INVALID', 'A local control command is required.')
   }
@@ -495,7 +795,10 @@ async function runDefaultControlOperation(operation, config, dependencies) {
     args: [...config.control.args, '-O', operation, ...(config.control.suffixArgs ?? [])],
   }, dependencies, `SSH control ${operation}`)
   owned.child.stdin.end()
-  const bounded = await waitBounded(owned.state.terminal, config.closeTimeoutMs)
+  const bounded = await waitBounded(
+    owned.state.terminal,
+    Math.min(config.closeTimeoutMs, timeoutMs),
+  )
   let termination = null
   if (!bounded.settled) {
     termination = await owned.terminate({
@@ -513,10 +816,10 @@ async function runDefaultControlOperation(operation, config, dependencies) {
       ? controlCheckProcessResult
       : (operation === 'exit' ? controlExitProcessResult : commandResult),
   )
-  return {
+  return owned.state.collectedResult({
     ...result,
     termination: termination ?? result.lifecycleCleanup?.termination ?? null,
-  }
+  })
 }
 
 function failedControlExitResult(value, code, message) {
@@ -879,6 +1182,49 @@ function defaultProbeControlProcessIdentity(pid) {
   }, pid)
 }
 
+function defaultFindControlMasterProcessIdentity(launcherPid) {
+  const probe = spawnSync('/usr/bin/pgrep', ['-P', String(launcherPid)], {
+    encoding: 'utf8',
+    env: { PATH: '/usr/bin:/bin', LC_ALL: 'C', LANG: 'C' },
+    timeout: 1_000,
+    maxBuffer: 4_096,
+  })
+  if (probe.error || probe.signal !== null || probe.stderr !== '') {
+    throw processIdentityError(
+      'SSH_PROCESS_IDENTITY_PROBE_FAILED',
+      'Bounded direct-child discovery failed.',
+      probe.error,
+    )
+  }
+  if (probe.status === 1 && probe.stdout === '') {
+    throw processIdentityError(
+      'SSH_CONTROL_MASTER_CHILD_MISSING',
+      'The actual OpenSSH master child was not observed.',
+    )
+  }
+  if (probe.status !== 0 || typeof probe.stdout !== 'string') {
+    throw processIdentityError(
+      'SSH_PROCESS_IDENTITY_PROBE_FAILED',
+      'Bounded direct-child discovery returned an invalid result.',
+    )
+  }
+  const lines = probe.stdout.trim().split('\n')
+  if (lines.length !== 1 || !/^[1-9][0-9]*$/.test(lines[0])) {
+    throw processIdentityError(
+      'SSH_CONTROL_MASTER_CHILD_AMBIGUOUS',
+      'The owned launcher did not expose exactly one direct child.',
+    )
+  }
+  const pid = Number(lines[0])
+  if (!Number.isSafeInteger(pid)) {
+    throw processIdentityError(
+      'SSH_PROCESS_IDENTITY_INVALID',
+      'The discovered OpenSSH child PID exceeded its bound.',
+    )
+  }
+  return defaultProbeControlProcessIdentity(pid)
+}
+
 function sameProcessIdentity(left, right) {
   return Boolean(
     left
@@ -976,6 +1322,37 @@ function captureOwnedMasterIdentity(
   })
 }
 
+function capturePreSocketMasterProof(config, launcherPid, dependencies) {
+  const probeProcessIdentity = dependencies.probeControlProcessIdentity
+    ?? defaultProbeControlProcessIdentity
+  const launcher = captureOwnedLauncherIdentity(
+    launcherPid,
+    config.master.executable,
+    probeProcessIdentity,
+  )
+  let discovered = launcher
+  if (config.master.executable !== config.masterChildExecutable) {
+    const findProcessIdentity = dependencies.findControlMasterProcessIdentity
+      ?? defaultFindControlMasterProcessIdentity
+    const candidate = findProcessIdentity(launcherPid)
+    discovered = normalizeProcessIdentity(candidate, candidate?.pid)
+  }
+  const proof = captureOwnedMasterIdentity(
+    discovered.pid,
+    launcherPid,
+    config.master.executable,
+    config.masterChildExecutable,
+    probeProcessIdentity,
+  )
+  if (!sameProcessIdentity(discovered, proof.master) || !sameProcessIdentity(launcher, proof.launcher)) {
+    throw processIdentityError(
+      'SSH_CONTROL_MASTER_IDENTITY_CHANGED',
+      'OpenSSH master or launcher identity changed during pre-socket binding.',
+    )
+  }
+  return proof
+}
+
 function sameMasterProof(left, right) {
   if (!sameProcessIdentity(left.master, right.master)) return false
   if (!sameProcessIdentity(left.launcher, right.launcher)) return false
@@ -1050,14 +1427,73 @@ function assertOwnedMasterPid(master, expectedPid) {
   }
 }
 
-async function waitForDefaultControlReady(config, master, runControlOperation, dependencies) {
+async function waitForDefaultControlReady(
+  config,
+  master,
+  runControlOperation,
+  dependencies,
+  diagnosticParser = null,
+) {
   const probeProcessIdentity = dependencies.probeControlProcessIdentity
     ?? defaultProbeControlProcessIdentity
-  const startedAt = Date.now()
-  while (Date.now() - startedAt < config.connectReadyTimeoutMs) {
+  const deadline = Date.now() + config.connectReadyTimeoutMs
+  const failClosedResult = (result) => diagnosticParser
+    ? { ...result, diagnostic: diagnosticParser.failClosed() }
+    : result
+  const readinessTimeoutError = () => createSshPhaseError(
+    'control-readiness-check',
+    {
+      status: 'failed',
+      exitCode: null,
+      signal: null,
+      ...master.state.output(),
+      timedOut: true,
+      error: {
+        code: 'SSH_CONTROL_READY_TIMEOUT',
+        message: 'SSH control master did not become ready.',
+      },
+      ...(diagnosticParser ? { diagnostic: diagnosticParser.failClosed() } : {}),
+    },
+    'SSH_CONTROL_READY_TIMEOUT',
+    'SSH control master did not become ready.',
+  )
+  const assertReadinessDeadline = () => {
+    if (Date.now() >= deadline) throw readinessTimeoutError()
+  }
+  const readReadinessSocket = () => {
+    assertReadinessDeadline()
+    try {
+      const identity = readSocketIdentity(config.controlPath)
+      assertReadinessDeadline()
+      return identity
+    } catch (error) {
+      if (error?.code === 'SSH_CONTROL_READY_TIMEOUT') throw error
+      assertReadinessDeadline()
+      if (!diagnosticParser) throw error
+      const result = failClosedResult(failedControlCheckResult(
+        null,
+        'SSH_CONTROL_SOCKET_INVALID',
+        'Control path could not be proven as an owned Unix socket.',
+      ))
+      throw createSshPhaseError(
+        'control-readiness-check',
+        result,
+        result.error.code,
+        result.error.message,
+      )
+    }
+  }
+  let preSocketProof = null
+  while (Date.now() < deadline) {
+    if (diagnosticParser && master.state.diagnosticStdoutInvalid) {
+      throw diagnosticMasterStdoutError('control-master', master, diagnosticParser)
+    }
     if (master.state.settled) {
       const output = master.state.output()
-      const result = controlMasterResult(master.state.terminalResult, output)
+      const result = {
+        ...controlMasterResult(master.state.terminalResult, output),
+        ...(diagnosticParser ? { diagnostic: master.state.diagnostic() } : {}),
+      }
       throw createSshPhaseError(
         'control-master',
         result,
@@ -1065,10 +1501,123 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
         'SSH control master exited.',
       )
     }
-    const identity = readSocketIdentity(config.controlPath)
+    if (diagnosticParser && !preSocketProof) {
+      try {
+        preSocketProof = capturePreSocketMasterProof(config, master.pid, dependencies)
+        master.adoptProcessGroup(preSocketProof.masterProcessGroupId)
+        diagnosticParser.observe('actual-ssh-child-observed')
+      } catch (error) {
+        assertReadinessDeadline()
+        if (error?.code !== 'SSH_CONTROL_MASTER_CHILD_MISSING' && error?.code !== 'ESRCH') {
+          const result = failClosedResult(
+            failedControlCheckResult(null, error.code, error.message),
+          )
+          throw createSshPhaseError(
+            'control-readiness-check',
+            result,
+            result.error.code,
+            result.error.message,
+          )
+        }
+      }
+      assertReadinessDeadline()
+    }
+    const identity = readReadinessSocket()
     if (identity) {
       const launcherPid = master.pid
-      assertOwnedMasterPid(master, launcherPid)
+      try {
+        assertOwnedMasterPid(master, launcherPid)
+      } catch (error) {
+        assertReadinessDeadline()
+        if (!diagnosticParser) throw error
+        const result = failClosedResult(
+          failedControlCheckResult(null, error.code, error.message),
+        )
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
+        )
+      }
+      assertReadinessDeadline()
+      if (diagnosticParser) {
+        if (!preSocketProof) {
+          const result = failClosedResult(
+            failedControlCheckResult(
+              null,
+              'SSH_CONTROL_MASTER_CHILD_MISSING',
+              'The control socket appeared before the actual OpenSSH child was bound.',
+            ),
+          )
+          throw createSshPhaseError(
+            'control-readiness-check',
+            result,
+            result.error.code,
+            result.error.message,
+          )
+        }
+        let currentProof
+        try {
+          currentProof = captureOwnedMasterIdentity(
+            preSocketProof.master.pid,
+            launcherPid,
+            config.master.executable,
+            config.masterChildExecutable,
+            probeProcessIdentity,
+          )
+          if (!sameMasterProof(preSocketProof, currentProof)) {
+            throw processIdentityError(
+              'SSH_CONTROL_MASTER_IDENTITY_CHANGED',
+              'OpenSSH master or launcher identity changed before socket readiness.',
+            )
+          }
+        } catch (error) {
+          assertReadinessDeadline()
+          const result = failClosedResult(
+            failedControlCheckResult(null, error.code, error.message),
+          )
+          throw createSshPhaseError(
+            'control-readiness-check',
+            result,
+            result.error.code,
+            result.error.message,
+          )
+        }
+        assertReadinessDeadline()
+        const diagnosticStatus = diagnosticParser.preSocketStatus()
+        if (diagnosticStatus.invalid) {
+          const result = failClosedResult(
+            failedControlCheckResult(
+              null,
+              'SSH_CONTROL_DIAGNOSTIC_UNKNOWN',
+              'OpenSSH pre-readiness diagnostics were incomplete or ambiguous.',
+            ),
+          )
+          throw createSshPhaseError(
+            'control-readiness-check',
+            result,
+            result.error.code,
+            result.error.message,
+          )
+        }
+        if (!diagnosticStatus.ready) {
+          const result = failClosedResult(
+            failedControlCheckResult(
+              null,
+              'SSH_CONTROL_DIAGNOSTIC_UNKNOWN',
+              'The control socket appeared before authentication diagnostics were proven.',
+            ),
+          )
+          throw createSshPhaseError(
+            'control-readiness-check',
+            result,
+            result.error.code,
+            result.error.message,
+          )
+        }
+        diagnosticParser.observe('control-socket-observed')
+      }
       let frozenLauncherIdentity
       try {
         frozenLauncherIdentity = captureOwnedLauncherIdentity(
@@ -1077,7 +1626,10 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
           probeProcessIdentity,
         )
       } catch (error) {
-        const result = failedControlCheckResult(null, error.code, error.message)
+        assertReadinessDeadline()
+        const result = failClosedResult(
+          failedControlCheckResult(null, error.code, error.message),
+        )
         throw createSshPhaseError(
           'control-readiness-check',
           result,
@@ -1085,15 +1637,56 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
           result.error.message,
         )
       }
-      const check = await runControlOperation('check')
+      assertReadinessDeadline()
+      let check
+      try {
+        const remainingMs = deadline - Date.now()
+        if (remainingMs <= 0) throw readinessTimeoutError()
+        const checkPromise = Promise.resolve().then(
+          () => runControlOperation('check', remainingMs),
+        )
+        const boundedCheck = await waitBounded(checkPromise, remainingMs)
+        if (!boundedCheck.settled) {
+          try { await checkPromise } catch {
+            // The absolute readiness timeout remains primary after owned operation cleanup.
+          }
+          throw readinessTimeoutError()
+        }
+        check = boundedCheck.value
+        assertReadinessDeadline()
+      } catch (error) {
+        if (error?.code === 'SSH_CONTROL_READY_TIMEOUT') throw error
+        assertReadinessDeadline()
+        const result = failClosedResult(failedControlCheckResult(
+          null,
+          'SSH_CONTROL_CHECK_FAILED',
+          'SSH control check failed.',
+        ))
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
+        )
+      }
       const normalized = normalizeControlCheckResult(check)
+      assertReadinessDeadline()
       let result = normalized.result
+      if (diagnosticParser && normalized.masterPid !== preSocketProof.master.pid) {
+        result = failedControlCheckResult(
+          check,
+          'SSH_CONTROL_MASTER_IDENTITY_CHANGED',
+          'Control check identified a different OpenSSH master than the pre-socket binding.',
+        )
+      }
       try {
         assertOwnedMasterPid(master, launcherPid)
       } catch (error) {
         result = failedControlCheckResult(check, error.code, error.message)
       }
+      assertReadinessDeadline()
       if (result.status !== 'passed') {
+        result = failClosedResult(result)
         throw createSshPhaseError(
           'control-readiness-check',
           result,
@@ -1110,6 +1703,12 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
           config.control.executable,
           probeProcessIdentity,
         )
+        if (diagnosticParser && !sameMasterProof(preSocketProof, processIdentityBefore)) {
+          throw processIdentityError(
+            'SSH_CONTROL_MASTER_IDENTITY_CHANGED',
+            'OpenSSH master or launcher identity changed after socket observation.',
+          )
+        }
         if (!sameProcessIdentity(frozenLauncherIdentity, processIdentityBefore.launcher)) {
           throw processIdentityError(
             'SSH_CONTROL_LAUNCHER_IDENTITY_CHANGED',
@@ -1118,7 +1717,8 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
         }
         master.adoptProcessGroup(processIdentityBefore.masterProcessGroupId)
       } catch (error) {
-        result = failedControlCheckResult(check, error.code, error.message)
+        assertReadinessDeadline()
+        result = failClosedResult(failedControlCheckResult(check, error.code, error.message))
         throw createSshPhaseError(
           'control-readiness-check',
           result,
@@ -1126,7 +1726,8 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
           result.error.message,
         )
       }
-      const confirmed = readSocketIdentity(config.controlPath)
+      assertReadinessDeadline()
+      const confirmed = readReadinessSocket()
       if (!sameIdentity(identity, confirmed)) {
         const socketCode = confirmed ? 'SSH_CONTROL_SOCKET_CHANGED' : 'SSH_CONTROL_SOCKET_LOST'
         result = failedControlCheckResult(
@@ -1136,6 +1737,7 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
             ? 'Control socket changed during readiness proof.'
             : 'Control socket disappeared during readiness proof.',
         )
+        result = failClosedResult(result)
         throw createSshPhaseError(
           'control-readiness-check',
           result,
@@ -1146,7 +1748,8 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
       try {
         assertOwnedMasterPid(master, launcherPid)
       } catch (error) {
-        result = failedControlCheckResult(check, error.code, error.message)
+        assertReadinessDeadline()
+        result = failClosedResult(failedControlCheckResult(check, error.code, error.message))
         throw createSshPhaseError(
           'control-readiness-check',
           result,
@@ -1154,6 +1757,7 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
           result.error.message,
         )
       }
+      assertReadinessDeadline()
       let processIdentityAfter
       try {
         processIdentityAfter = captureOwnedMasterIdentity(
@@ -1176,7 +1780,8 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
           )
         }
       } catch (error) {
-        result = failedControlCheckResult(check, error.code, error.message)
+        assertReadinessDeadline()
+        result = failClosedResult(failedControlCheckResult(check, error.code, error.message))
         throw createSshPhaseError(
           'control-readiness-check',
           result,
@@ -1184,7 +1789,8 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
           result.error.message,
         )
       }
-      const finalSocket = readSocketIdentity(config.controlPath)
+      assertReadinessDeadline()
+      const finalSocket = readReadinessSocket()
       if (!sameIdentity(confirmed, finalSocket)) {
         const socketCode = finalSocket ? 'SSH_CONTROL_SOCKET_CHANGED' : 'SSH_CONTROL_SOCKET_LOST'
         result = failedControlCheckResult(
@@ -1194,6 +1800,7 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
             ? 'Control socket changed during final readiness validation.'
             : 'Control socket disappeared during final readiness validation.',
         )
+        result = failClosedResult(result)
         throw createSshPhaseError(
           'control-readiness-check',
           result,
@@ -1204,7 +1811,27 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
       try {
         assertOwnedMasterPid(master, launcherPid)
       } catch (error) {
-        result = failedControlCheckResult(check, error.code, error.message)
+        assertReadinessDeadline()
+        result = failClosedResult(failedControlCheckResult(check, error.code, error.message))
+        throw createSshPhaseError(
+          'control-readiness-check',
+          result,
+          result.error.code,
+          result.error.message,
+        )
+      }
+      assertReadinessDeadline()
+      const diagnostic = diagnosticParser ? master.state.diagnostic() : null
+      assertReadinessDeadline()
+      if (diagnostic && diagnostic.classification !== 'complete') {
+        result = {
+          ...failedControlCheckResult(
+            check,
+            'SSH_CONTROL_DIAGNOSTIC_UNKNOWN',
+            'OpenSSH readiness diagnostics became incomplete or ambiguous.',
+          ),
+          diagnostic,
+        }
         throw createSshPhaseError(
           'control-readiness-check',
           result,
@@ -1214,6 +1841,7 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
       }
       const socketIdentityBefore = Object.freeze({ ...identity })
       const socketIdentityAfter = Object.freeze({ ...finalSocket })
+      assertReadinessDeadline()
       return Object.freeze({
         socketIdentity: socketIdentityAfter,
         readiness: Object.freeze({
@@ -1233,27 +1861,13 @@ async function waitForDefaultControlReady(config, master, runControlOperation, d
           socketIdentityBefore,
           socketIdentityAfter,
           result,
+          ...(diagnostic ? { diagnostic } : {}),
         }),
       })
     }
-    await sleep(config.pollIntervalMs)
+    await sleep(Math.min(config.pollIntervalMs, Math.max(1, deadline - Date.now())))
   }
-  throw createSshPhaseError(
-    'control-readiness-check',
-    {
-      status: 'failed',
-      exitCode: null,
-      signal: null,
-      ...master.state.output(),
-      timedOut: true,
-      error: {
-        code: 'SSH_CONTROL_READY_TIMEOUT',
-        message: 'SSH control master did not become ready.',
-      },
-    },
-    'SSH_CONTROL_READY_TIMEOUT',
-    'SSH control master did not become ready.',
-  )
+  throw readinessTimeoutError()
 }
 
 function cleanupResultError(value, fallbackCode, fallbackMessage, phaseId = null) {
@@ -1328,12 +1942,16 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
   const config = normalizeConfig(inputConfig)
   const customReady = dependencies.waitForControlReady
   const rootIdentity = createControlNamespace(config)
+  const diagnosticParser = config.masterDiagnostics
+    ? createOpenSshControlMilestoneParser({ maxBytes: config.masterDiagnostics.maxBytes })
+    : null
   let master
   try {
     master = spawnOwnedProcess(
       config.master,
       dependencies,
       'SSH control master',
+      diagnosticParser,
     )
   } catch (error) {
     try {
@@ -1345,15 +1963,31 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
   }
   master.child.stdin.end()
   const runControlOperation = dependencies.runControlOperation
-    ? (operation) => dependencies.runControlOperation(operation, config, master.child)
-    : (operation) => runDefaultControlOperation(operation, config, dependencies)
+    ? (operation, timeoutMs) => dependencies.runControlOperation(
+        operation,
+        config,
+        master.child,
+        timeoutMs,
+      )
+    : (operation, timeoutMs) => runDefaultControlOperation(
+        operation,
+        config,
+        dependencies,
+        timeoutMs,
+      )
   let socketIdentity
   let readiness = null
   try {
     if (customReady) {
       socketIdentity = await customReady(config.controlPath, master.child, master.state.terminal)
     } else {
-      const ready = await waitForDefaultControlReady(config, master, runControlOperation, dependencies)
+      const ready = await waitForDefaultControlReady(
+        config,
+        master,
+        runControlOperation,
+        dependencies,
+        diagnosticParser,
+      )
       socketIdentity = ready.socketIdentity
       readiness = ready.readiness
     }
@@ -1362,12 +1996,21 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
       graceMs: config.terminationGraceMs,
       reapMs: config.killReapTimeoutMs,
     })
-    const primaryWithTermination = withSshPhaseTerminalResult(
-      primary,
-      master.state.terminalResult,
-      master.state.output(),
-      termination,
-    )
+    const primaryWithTermination = diagnosticParser
+      && primary?.code === 'SSH_CONTROL_MASTER_STDOUT_INVALID'
+      ? diagnosticMasterStdoutError(
+          'control-master',
+          master,
+          diagnosticParser,
+          { timedOut: primary?.code === 'SSH_CONTROL_READY_TIMEOUT', termination },
+        )
+      : withSshPhaseTerminalResult(
+          primary,
+          master.state.terminalResult,
+          master.state.output(),
+          termination,
+          diagnosticParser ? master.state.diagnostic() : undefined,
+        )
     const cleanupErrors = termination.failures.map((failure) => cleanupResultError(
       failure,
       'SSH_CONTROL_MASTER_CLEANUP_FAILED',
@@ -1664,14 +2307,26 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
           )
         }
         controlExit = await runControlOperation('exit')
-        const result = normalizeControlExitResult(controlExit)
+        const normalizedExit = normalizeControlExitResult(controlExit)
+        const result = diagnosticParser && normalizedExit.status !== 'passed'
+          ? { ...normalizedExit, diagnostic: master.state.diagnostic() }
+          : normalizedExit
         if (result.status !== 'passed') {
-          failures.push(cleanupResultError(
-            result,
-            'SSH_CONTROL_EXIT_FAILED',
-            'SSH control exit operation failed.',
-            'control-exit',
-          ))
+          failures.push(
+            createSshPhaseErrorFromCollectedOutput(
+              'control-exit',
+              result,
+              controlExit,
+              'SSH_CONTROL_EXIT_FAILED',
+              'SSH control exit operation failed.',
+            )
+            ?? cleanupResultError(
+              result,
+              'SSH_CONTROL_EXIT_FAILED',
+              'SSH control exit operation failed.',
+              'control-exit',
+            ),
+          )
         } else {
           controlExitAcknowledged = true
           assertControlRoot(config.controlRoot, rootIdentity)
@@ -1688,34 +2343,70 @@ export async function createTartSshControlChannel(inputConfig, dependencies = {}
       }
       const graceful = await waitBounded(master.state.terminal, config.closeTimeoutMs)
       if (!graceful.settled) {
+        const stdoutInvalidBeforeTermination = diagnosticParser
+          && master.state.diagnosticStdoutInvalid
         const termination = await master.terminate({
           graceMs: config.terminationGraceMs,
           reapMs: config.killReapTimeoutMs,
         })
         const terminal = master.state.terminalResult
-        failures.push(createSshPhaseError(
-          'control-master-close',
-          {
-            status: 'failed',
-            exitCode: terminal?.exitCode ?? null,
-            signal: terminal?.signal ?? null,
-            ...master.state.output(),
-            timedOut: true,
-            termination,
-            error: {
-              code: 'SSH_CONTROL_CLOSE_TIMEOUT',
-              message: 'SSH control master did not close within its graceful deadline.',
-            },
-          },
-          'SSH_CONTROL_CLOSE_TIMEOUT',
-          'SSH control master did not close within its graceful deadline.',
-        ))
+        failures.push(stdoutInvalidBeforeTermination
+          ? diagnosticMasterStdoutError(
+              'control-master-close',
+              master,
+              diagnosticParser,
+              { timedOut: true, termination },
+            )
+          : createSshPhaseError(
+              'control-master-close',
+              {
+                status: 'failed',
+                exitCode: terminal?.exitCode ?? null,
+                signal: terminal?.signal ?? null,
+                ...master.state.output(),
+                ...(diagnosticParser ? { diagnostic: master.state.diagnostic() } : {}),
+                timedOut: true,
+                termination,
+                error: {
+                  code: 'SSH_CONTROL_CLOSE_TIMEOUT',
+                  message: 'SSH control master did not close within its graceful deadline.',
+                },
+              },
+              'SSH_CONTROL_CLOSE_TIMEOUT',
+              'SSH control master did not close within its graceful deadline.',
+            ))
         failures.push(...termination.failures.map((failure) => cleanupResultError(
           failure,
           'SSH_CONTROL_MASTER_CLEANUP_FAILED',
           'SSH control master cleanup failed.',
         )))
       } else {
+        const closeDiagnostic = diagnosticParser ? master.state.diagnostic() : null
+        if (diagnosticParser && master.state.diagnosticStdoutInvalid) {
+          failures.push(diagnosticMasterStdoutError(
+            'control-master-close',
+            master,
+            diagnosticParser,
+          ))
+        } else if (closeDiagnostic && closeDiagnostic.classification !== 'complete') {
+          failures.push(createSshPhaseError(
+            'control-master-close',
+            {
+              status: 'failed',
+              exitCode: master.state.terminalResult?.exitCode ?? null,
+              signal: master.state.terminalResult?.signal ?? null,
+              stdout: '',
+              stderr: '',
+              diagnostic: closeDiagnostic,
+              error: {
+                code: 'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID',
+                message: 'SSH control master emitted post-readiness diagnostic bytes.',
+              },
+            },
+            'SSH_CONTROL_MASTER_DIAGNOSTIC_INVALID',
+            'SSH control master emitted post-readiness diagnostic bytes.',
+          ))
+        }
         const masterResult = await finalizeOwnedTerminal(
           master,
           master.state.terminalResult,

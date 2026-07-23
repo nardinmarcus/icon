@@ -24,19 +24,33 @@ if (mode === 'launcher') {
   setInterval(() => {}, 1_000)
 } else if (
   mode === 'master'
+  || mode === 'master-diagnostic'
   || mode === 'master-exit-255'
   || mode === 'master-ignore-exit'
   || mode === 'master-success-descendant'
 ) {
   const [socketPath, pidFile] = args
   appendFileSync(pidFile, `${process.pid}\n`)
+  const diagnosticMaster = mode === 'master-diagnostic'
+  if (diagnosticMaster) {
+    process.stderr.write([
+      'debug1: Connection established.\r\n',
+      "debug1: Host '192.0.2.53' is known and matches the ED25519 host key.\r\n",
+      'Authenticated to 192.0.2.53 ([192.0.2.53]:22) using "password".\r\n',
+    ].join(''))
+  }
   const server = net.createServer((connection) => {
     connection.setEncoding('utf8')
     connection.once('data', (operation) => {
       connection.end('ok')
       if (
         operation === 'exit'
-        && (mode === 'master' || mode === 'master-exit-255' || mode === 'master-success-descendant')
+        && (
+          mode === 'master'
+          || mode === 'master-diagnostic'
+          || mode === 'master-exit-255'
+          || mode === 'master-success-descendant'
+        )
       ) {
         if (mode === 'master-success-descendant') {
           spawn(process.execPath, [new URL(import.meta.url).pathname, 'descendant', pidFile], {
@@ -48,7 +62,8 @@ if (mode === 'launcher') {
     })
   })
   if (mode === 'master-ignore-exit') process.on('SIGTERM', () => {})
-  server.listen(socketPath)
+  if (diagnosticMaster) setTimeout(() => server.listen(socketPath), 25)
+  else server.listen(socketPath)
 } else if (mode === 'master-no-socket-late-term') {
   const [pidFile] = args
   appendFileSync(pidFile, `${process.pid}\n`)

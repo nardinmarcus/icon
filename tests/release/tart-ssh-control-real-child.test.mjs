@@ -125,6 +125,24 @@ test('owns the real sshpass launcher and its distinct master process group', () 
   assert.deepEqual(readiness.launcherIdentityAfter, readiness.launcherIdentityBefore)
 })
 
+test('real sshpass child streams a complete private milestone summary before socket readiness', () => {
+  const readiness = runSuccessfulReadinessHarness('sshpass-diagnostic-ready-success')
+  assert.deepEqual(readiness.diagnostic.milestones, [
+    'actual-ssh-child-observed',
+    'tcp-connected',
+    'host-key-verified',
+    'authenticated',
+    'control-socket-observed',
+  ])
+  assert.equal(readiness.diagnostic.classification, 'complete')
+  assert.ok(readiness.diagnostic.byteCount > 0)
+  assert.match(readiness.diagnostic.sha256, /^sha256-[0-9a-f]{64}$/)
+  const serialized = JSON.stringify(readiness)
+  assert.equal(serialized.includes('192.0.2.53'), false)
+  assert.equal(serialized.includes('password'), false)
+  assert.equal(serialized.includes('debug1'), false)
+})
+
 test('actual default control operation accepts the owned OpenSSH-style readiness diagnostic', () => {
   const readiness = runSuccessfulReadinessHarness()
   assert.equal(readiness.status, 'passed')

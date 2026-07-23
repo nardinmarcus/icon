@@ -665,8 +665,13 @@ test('rejects every noncanonical or unbounded control-check diagnostic', async (
       (error) => {
         const primary = error instanceof AggregateError ? error.errors[0] : error
         assert.equal(primary.code, 'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID')
-        assert.equal(serializeCliError(primary).cause.sshPhase.id, 'control-readiness-check')
-        assert.equal(serializeCliError(primary).cause.sshPhase.result.stderr, diagnostic)
+        const phase = serializeCliError(primary).cause.sshPhase
+        assert.equal(phase.id, 'control-readiness-check')
+        assert.equal(phase.result.error.code, 'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID')
+        assert.equal(phase.result.status, 'failed')
+        assert.equal(phase.result.stdout, '')
+        assert.equal(phase.result.stderr, '')
+        assert.equal(phase.result.termination.status, 'passed')
         return true
       },
     )
@@ -1350,15 +1355,22 @@ test('does not delete an unproven same-uid socket after control-check stderr', a
           id: 'control-readiness-check',
           result: {
             status: 'failed',
-            exitCode: 0,
+            exitCode: null,
             signal: null,
             stdout: '',
-            stderr: 'unexpected check diagnostic\n',
+            stderr: '',
             error: {
               code: 'SSH_CONTROL_CHECK_DIAGNOSTIC_INVALID',
               message: 'SSH control check diagnostic is not canonical.',
             },
-            termination: null,
+            termination: {
+              status: 'passed',
+              termSent: false,
+              killSent: false,
+              graceMs: 5,
+              reapMs: 5,
+              failures: [],
+            },
           },
         })
         return true
@@ -1504,6 +1516,14 @@ test('classifies control-master authentication and host-key failures before chan
           error: {
             code: 'SSH_AUTH_FAILED',
             message: 'SSH authentication failed.',
+          },
+          termination: {
+            status: 'passed',
+            termSent: false,
+            killSent: false,
+            graceMs: 5,
+            reapMs: 5,
+            failures: [],
           },
         },
       })

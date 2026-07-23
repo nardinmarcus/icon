@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { types } from 'node:util'
 
 export const CLI_ERROR_LIMITS = Object.freeze({
@@ -18,6 +19,18 @@ const SSH_PHASE_IDS = new Set([
   'guest-cleanup',
 ])
 const sshPhaseEvidence = new WeakMap()
+const sshPhaseFailures = new WeakMap()
+const sshPhaseResults = new WeakSet()
+const sshCollectedCommandResults = new WeakMap()
+const sshTrustedOutputResults = new WeakSet()
+const SSH_CONTROL_MILESTONES = Object.freeze([
+  'actual-ssh-child-observed',
+  'tcp-connected',
+  'host-key-verified',
+  'authenticated',
+  'control-socket-observed',
+])
+const SSH_OPAQUE_OUTPUT_MAX_BYTES = 65_536
 
 function truncation(reason) {
   return { truncated: { reason } }
@@ -196,7 +209,155 @@ function sanitizeCleanupRecord(value, includeNestedTermination = false) {
   return record
 }
 
-function sanitizeSshResult(value, fallbackCode, fallbackMessage) {
+function sanitizeSshDiagnostic(value) {
+  if (!value || typeof value !== 'object' || types.isProxy(value) || Array.isArray(value)) return null
+  const schemaVersion = safeDataProperty(value, 'schemaVersion').value
+  const classification = safeDataProperty(value, 'classification').value
+  const milestonesValue = safeDataProperty(value, 'milestones').value
+  const byteCount = safeDataProperty(value, 'byteCount').value
+  const sha256 = safeDataProperty(value, 'sha256').value
+  const length = readArrayLength(milestonesValue)
+  if (
+    schemaVersion !== 1
+    || !['complete', 'partial', 'unknown'].includes(classification)
+    || !length.found
+    || length.value > SSH_CONTROL_MILESTONES.length
+    || !Number.isSafeInteger(byteCount)
+    || byteCount < 0
+    || byteCount > 65_537
+    || typeof sha256 !== 'string'
+    || !/^sha256-[0-9a-f]{64}$/.test(sha256)
+  ) return null
+  const milestones = []
+  for (let index = 0; index < length.value; index += 1) {
+    const milestone = safeDataProperty(milestonesValue, String(index)).value
+    if (milestone !== SSH_CONTROL_MILESTONES[index]) return null
+    milestones.push(milestone)
+  }
+  const emptySha256 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  if (
+    (classification === 'complete' && milestones.length !== SSH_CONTROL_MILESTONES.length)
+    || (classification === 'partial' && (milestones.length === 0 || milestones.length === SSH_CONTROL_MILESTONES.length))
+    || (classification === 'unknown' && milestones.length === SSH_CONTROL_MILESTONES.length)
+    || (byteCount === 0 && sha256 !== emptySha256)
+    || (byteCount === 0 && milestones.length > 1)
+  ) return null
+  return {
+    schemaVersion: 1,
+    classification,
+    milestones,
+    byteCount,
+    sha256,
+  }
+}
+
+function sanitizeSshOutputDiagnostic(value) {
+  if (!value || typeof value !== 'object' || types.isProxy(value) || Array.isArray(value)) return null
+  const schemaVersion = safeDataProperty(value, 'schemaVersion').value
+  const classification = safeDataProperty(value, 'classification').value
+  const byteCount = safeDataProperty(value, 'byteCount').value
+  const sha256 = safeDataProperty(value, 'sha256').value
+  const emptySha256 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  if (
+    schemaVersion !== 1
+    || classification !== 'opaque'
+    || !Number.isSafeInteger(byteCount)
+    || byteCount < 0
+    || byteCount > SSH_OPAQUE_OUTPUT_MAX_BYTES + 1
+    || typeof sha256 !== 'string'
+    || !/^sha256-[0-9a-f]{64}$/.test(sha256)
+    || (byteCount === 0 && sha256 !== emptySha256)
+  ) return null
+  return { schemaVersion: 1, classification: 'opaque', byteCount, sha256 }
+}
+
+function summarizeSshOpaqueOutput(value) {
+  const hash = createHash('sha256')
+  let byteCount = 0
+  for (const output of [safeString(value, 'stdout'), safeString(value, 'stderr')]) {
+    if (byteCount >= SSH_OPAQUE_OUTPUT_MAX_BYTES + 1) break
+    const remaining = SSH_OPAQUE_OUTPUT_MAX_BYTES + 1 - byteCount
+    const bounded = Buffer.from(output).subarray(0, remaining)
+    hash.update(bounded)
+    byteCount += bounded.length
+  }
+  return {
+    schemaVersion: 1,
+    classification: 'opaque',
+    byteCount,
+    sha256: `sha256-${hash.digest('hex')}`,
+  }
+}
+
+function summarizeSshOpaqueOutputChunks(stdoutChunks, stderrChunks) {
+  if (!Array.isArray(stdoutChunks) || !Array.isArray(stderrChunks)) {
+    throw new Error('Opaque SSH output evidence requires stdout and stderr Buffer arrays.')
+  }
+  const hash = createHash('sha256')
+  let byteCount = 0
+  for (const chunks of [stdoutChunks, stderrChunks]) {
+    for (let index = 0; index < chunks.length; index += 1) {
+      if (byteCount >= SSH_OPAQUE_OUTPUT_MAX_BYTES + 1) break
+      const chunk = chunks[index]
+      if (!Buffer.isBuffer(chunk)) {
+        throw new Error('Opaque SSH output evidence accepts Buffer chunks only.')
+      }
+      const remaining = SSH_OPAQUE_OUTPUT_MAX_BYTES + 1 - byteCount
+      const bounded = chunk.subarray(0, remaining)
+      hash.update(bounded)
+      byteCount += bounded.length
+    }
+    if (byteCount >= SSH_OPAQUE_OUTPUT_MAX_BYTES + 1) break
+  }
+  const diagnostic = deepFreeze({
+    schemaVersion: 1,
+    classification: 'opaque',
+    byteCount,
+    sha256: `sha256-${hash.digest('hex')}`,
+  })
+  return diagnostic
+}
+
+export function createSshCollectedCommandResult(commandResult, stdoutChunks, stderrChunks) {
+  if (!commandResult || typeof commandResult !== 'object' || Array.isArray(commandResult)) {
+    throw new Error('Collected SSH output requires one command result object.')
+  }
+  const collected = Object.freeze({
+    ...commandResult,
+    stdout: Buffer.concat(stdoutChunks).toString('utf8'),
+    stderr: Buffer.concat(stderrChunks).toString('utf8'),
+  })
+  sshCollectedCommandResults.set(collected, Object.freeze({
+    outputDiagnostic: summarizeSshOpaqueOutputChunks(stdoutChunks, stderrChunks),
+  }))
+  return collected
+}
+
+export function createSshPhaseErrorFromCollectedOutput(
+  phaseId,
+  commandResult,
+  collectedCommandResult,
+  fallbackCode,
+  fallbackMessage,
+) {
+  const collected = sshCollectedCommandResults.get(collectedCommandResult)
+  if (!collected) return null
+  const trustedResult = {
+    ...commandResult,
+    stdout: collectedCommandResult.stdout,
+    stderr: collectedCommandResult.stderr,
+    outputDiagnostic: collected.outputDiagnostic,
+  }
+  sshTrustedOutputResults.add(trustedResult)
+  return createSshPhaseError(
+    phaseId,
+    trustedResult,
+    fallbackCode,
+    fallbackMessage,
+  )
+}
+
+function sanitizeSshResult(value, fallbackCode, fallbackMessage, phaseId) {
   const record = {}
   addString(record, 'status', safeString(value, 'status', 'unavailable'))
   record.exitCode = safeNullableInteger(value, 'exitCode')
@@ -206,8 +367,22 @@ function sanitizeSshResult(value, fallbackCode, fallbackMessage) {
   } else {
     addString(record, 'signal', signal)
   }
-  addString(record, 'stdout', safeString(value, 'stdout'))
-  addString(record, 'stderr', safeString(value, 'stderr'))
+  const diagnosticProperty = safeDataProperty(value, 'diagnostic')
+  const diagnostic = diagnosticProperty.found
+    ? sanitizeSshDiagnostic(diagnosticProperty.value)
+    : null
+  if (phaseId === 'control-exit' && diagnostic) {
+    record.stdout = ''
+    record.stderr = ''
+    const outputDiagnostic = safeDataProperty(value, 'outputDiagnostic').value
+    const provided = sshPhaseResults.has(value) || sshTrustedOutputResults.has(value)
+      ? sanitizeSshOutputDiagnostic(outputDiagnostic)
+      : null
+    record.outputDiagnostic = provided ?? summarizeSshOpaqueOutput(value)
+  } else {
+    addString(record, 'stdout', safeString(value, 'stdout'))
+    addString(record, 'stderr', safeString(value, 'stderr'))
+  }
   for (const key of ['timedOut', 'cancelled']) {
     const property = safeDataProperty(value, key)
     if (typeof property.value === 'boolean') record[key] = property.value
@@ -220,6 +395,7 @@ function sanitizeSshResult(value, fallbackCode, fallbackMessage) {
   if (lifecycleCleanup.found) {
     record.lifecycleCleanup = sanitizeCleanupRecord(lifecycleCleanup.value, true)
   }
+  if (diagnostic) record.diagnostic = diagnostic
   return record
 }
 
@@ -236,25 +412,28 @@ export function createSshPhaseError(phaseId, commandResult, fallbackCode, fallba
   if (typeof fallbackCode !== 'string' || typeof fallbackMessage !== 'string') {
     throw new Error('SSH phase evidence requires a fallback code and message.')
   }
-  const result = deepFreeze(sanitizeSshResult(commandResult, fallbackCode, fallbackMessage))
+  const result = deepFreeze(sanitizeSshResult(commandResult, fallbackCode, fallbackMessage, phaseId))
+  sshPhaseResults.add(result)
   const evidence = new Error('Bounded Tart SSH phase result.')
   evidence.name = 'SSH_PHASE_RESULT'
   delete evidence.stack
-  sshPhaseEvidence.set(evidence, deepFreeze({
+  const phaseEvidence = deepFreeze({
     id: phaseId,
     result,
-  }))
+  })
+  sshPhaseEvidence.set(evidence, phaseEvidence)
+  Object.freeze(evidence)
   const failure = new Error(result.error.message, { cause: evidence })
   failure.name = result.error.code
   failure.code = result.error.code
   delete failure.stack
+  sshPhaseFailures.set(failure, phaseEvidence)
   return failure
 }
 
-export function withSshPhaseTerminalResult(error, terminal, output, termination) {
-  const cause = safeDataProperty(error, 'cause')
-  const evidence = sshPhaseEvidence.get(cause.value)
-  if (!evidence || evidence.result.timedOut !== true) return error
+export function withSshPhaseTerminalResult(error, terminal, output, termination, diagnostic) {
+  const evidence = sshPhaseFailures.get(error)
+  if (!evidence) return error
   return createSshPhaseError(
     evidence.id,
     {
@@ -264,10 +443,22 @@ export function withSshPhaseTerminalResult(error, terminal, output, termination)
       stdout: safeString(output, 'stdout'),
       stderr: safeString(output, 'stderr'),
       termination,
+      ...(diagnostic === undefined ? {} : { diagnostic }),
     },
     evidence.result.error.code,
     evidence.result.error.message,
   )
+}
+
+export function canonicalizeSshPhaseError(error) {
+  const evidence = sshPhaseFailures.get(error)
+  if (!evidence) return null
+  return Object.freeze(createSshPhaseError(
+    evidence.id,
+    evidence.result,
+    evidence.result.error.code,
+    evidence.result.error.message,
+  ))
 }
 
 function nonErrorMessage(value) {

@@ -43,9 +43,12 @@ const interruptHandlers = new Map([
 
 try {
   const sshpassTopology = scenario === 'sshpass-ready-success'
+    || scenario === 'sshpass-diagnostic-ready-success'
     || scenario === 'sshpass-close-success-255'
     || scenario === 'sshpass-close-timeout'
-  const masterMode = scenario === 'ready-success'
+  const masterMode = scenario === 'sshpass-diagnostic-ready-success'
+    ? 'master-diagnostic'
+    : (scenario === 'ready-success'
     ? 'launcher'
     : (scenario === 'ready-timeout'
     ? 'master-no-socket-late-term'
@@ -53,7 +56,7 @@ try {
       ? 'master-exit-255'
       : (scenario === 'close-timeout' || scenario === 'sshpass-close-timeout'
           ? 'master-ignore-exit'
-          : (scenario === 'master-success-descendant' ? 'master-success-descendant' : 'master'))))
+          : (scenario === 'master-success-descendant' ? 'master-success-descendant' : 'master')))))
   const masterArgs = masterMode !== 'master-no-socket-late-term'
     ? [childScript, masterMode, socketPath, pidFile]
     : [childScript, masterMode, pidFile]
@@ -67,6 +70,12 @@ try {
           env: { SSHPASS: 'fixture' },
         }
       : { executable: process.execPath, args: masterArgs, env: {} },
+    ...(scenario === 'sshpass-diagnostic-ready-success'
+      ? {
+          masterDiagnostics: { format: 'openssh-control-milestones-v1', maxBytes: 32_768 },
+          masterChildExecutable: process.execPath,
+        }
+      : {}),
     session: {
       executable: process.execPath,
       args: [
@@ -101,6 +110,7 @@ try {
   if (
     scenario === 'ready-success'
     || scenario === 'sshpass-ready-success'
+    || scenario === 'sshpass-diagnostic-ready-success'
     || scenario === 'close-success-255'
     || scenario === 'sshpass-close-success-255'
   ) {
@@ -159,6 +169,7 @@ try {
             : 'SSH_COMMAND_TIMEOUT'))
   const recognized = scenario !== 'ready-success'
     && scenario !== 'sshpass-ready-success'
+    && scenario !== 'sshpass-diagnostic-ready-success'
     && scenario !== 'close-success-255'
     && scenario !== 'sshpass-close-success-255'
     && (error?.code === expected || error?.name === expected)
