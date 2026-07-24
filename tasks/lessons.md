@@ -303,3 +303,4 @@
 - A schema that accepts self-reported hashes proves only structural consistency, not the referenced physical evidence. Brand its output as schema-only, forbid lifecycle/Issue claims from that output, and require an independent evidence rehash before authority publication.
 - Terminal failure labels must bind to a closed phase set, exact completed-stage frontier, and cleanup semantics; otherwise the same payload can be relabelled unavailable, integrity, lifecycle, or generic failure after the fact.
 - Synthetic SHA-256 fixtures must use lowercase hexadecimal characters only. Derive distinct fixture hashes from fixed hex digits rather than human-readable labels so tests reach the intended identity assertion.
+- Never pass dynamic GitHub/Markdown text containing backticks inside a double-quoted shell argument; use single-quoted fields without command-substitution characters, stdin, or a structured API, then read the published body back verbatim.
