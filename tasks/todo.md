@@ -2357,3 +2357,32 @@
 - 五文件逐文件 serial focused 为 CLI 10/10、milestones 70/70、real-child 27/27、control 33/33、Edge adapter 24/24，合计 164/164。lint、typecheck、Vitest 44 files / 428/428、build/public verifier、audit 0 与 diff-check 已通过。
 - 完整 serial release 前两次均为 629 total / 628 pass / 1 fail，但长 TAP 返回未保留失败名；给 runner 独立 PGID 并保留完整日志后，先后精确归因为既有 readiness socket-before-parent-consumption 与 unsupported fingerprint-before-parent-consumption 时序 fixture，各自零代码 targeted 1/1 通过且无 survivor。最终同一单并发全集合为 629/629、exit 0，完整 log 53,521 bytes / SHA-256 `ce8416647893c74b9483010518f50aa16b6c9033f5b873dd917f357d6cd61374`；首轮失败与中止均未隐藏或冒充通过。
 - Standards 与 Spec 对 frozen binary diff SHA-256 `96b5b46d56e68aa5154fee8bed77826cf41a3eca46c6abedc6e3191086f82bc3` 分别返回 ACCEPT / 0 findings；两轴确认 exact identity/order/once/neutrality、拒绝矩阵、privacy/provenance/lifecycle、账本位置与 forbidden scope 全部闭合。
+
+## GitHub Issue #62：准备非 Tart 物理 macOS authority 环境
+
+- [x] 完整读取 AGENTS.md、implement skill、PLAN、#62/#52/#42/#41/#40 与 live `origin/main`
+- [x] 一次性只读检查 Apple silicon、APFS、可用空间、启动卷、完整 installer、Safari、管理员/Secure Token 与启动安全边界
+- [x] RED：锁定 allowlist-only、schema-only authority result shape 的严格字段、顺序、隐私与 fail-closed 分类
+- [x] GREEN：实现最小 validator/schema/runbook，不创建 candidate、browser plan、release evidence、部署或生产状态
+- [ ] 从 Apple 官方渠道获取完整 macOS installer，并验证完整字节 hash、Apple 签名与安装 payload
+- [x] 串行运行 focused、lint/typecheck、Vitest、完整 release、build/public、audit 与 diff-check
+- [x] 完成独立 code review，修复全部 concrete findings 后提交并推送独立分支；不 merge/close #62
+
+### Issue #62 验证计划
+
+1. Environment boundary -> verify：只记录 Apple silicon class、公开机型/芯片、OS/Safari 版本、APFS 容量与布尔权限；不输出序列号、UUID、主机名、账户、网络标识或历史 Tart 状态。
+2. Physical handoff -> verify：runbook 精确分开当前系统可安全完成的准备与必须由人执行的 APFS volume、installer UI、Recovery security、重启/首次启动步骤；任何准备材料都不称作 authority pass。
+3. Result contract -> verify：单一 schema 绑定环境、官方 installer/package、Edge current→previous 顺序、zero LaunchServices baseline、row-local registration/session/helpers/policy/invariance、cleanup 与 terminal classification；unknown/extra/oversized/privacy-risk 字段 fail closed。
+4. Zero retry/lifecycle -> verify：结果只允许一笔 current→previous transaction；失败、完整性失败、lifecycle failure 或 unavailable 都不能组合成 passed，且 terminal cleanup 必须显式闭合。
+5. Safari availability -> verify：当前 26.5.2 与旧 18.6 环境分别以真实系统 Safari 为准；installer 可用性不替代启动后版本 probe。
+6. Repository gates -> verify：focused TDD、lint/typecheck、完整 Vitest/release、build/public、audit、diff-check 与 code review 全通过。
+7. Forbidden scope -> verify：不访问/列出/启动/停止/删除/复用 Tart，不触碰 #61 worktree，不创建 candidate/browser plan/evidence/deploy/production，不创建 APFS volume 或重启。
+
+### Issue #62 Progress Review
+
+- 只读 preflight 确认 M1 Pro/arm64/16 GB、当前 macOS 与 Safari 26.5.2、主 APFS container 约 415 GB 可用、仅一个 System volume、无专用 authority 启动卷、管理员与 Secure Token 可用、SIP/Gatekeeper/FileVault 已启用；启动安全策略须在 Recovery 认证后读取。记录未保留序列号、UUID、主机名、账户或网络标识。
+- Apple Software Update 明确提供完整 Ventura 13.7.8 installer。唯一 `softwareupdate --fetch-full-installer` 尝试从 18% 连续推进至 60% 后以 `An internal error occurred` / exit 1 终止；`/Applications/Install macOS Ventura.app` 不存在。未重试、未创建 APFS volume、未启动 installer、未重启，因此 installer bytes/signature/payload gate 仍未完成。
+- TDD 最终 focused 8/8。schema 固定 Ventura 13.7.8 build 22H730、Safari 18.6、两条 live Microsoft pkg tuple、稳定 terminal phase/frontier、app/registration/manifest/helper/inventory identity、deep/strict signature closure、exact UTC 与隐私边界；CLI 明确输出 `schema-only`，不能单独证明 authority 或改变 Issue 状态。
+- Standards/Spec 首轮对 staged diff `c58bb81a6711e9458e47a45c730273410525a8ceb216b8b2d702f746c91dca17` 均 REQUEST CHANGES。修正了 schema 自报证据冒充 cold verification、OS/build 未固定、终态可互换、UTC 归一化、row/inventory 脱钩、签名闭包、runbook 事务与 ownership freeze 边界。Standards 对后续 `8b75393826196e6014da79a3991b703da3aa60756365903b2c898a2373a66d1a` 确认前三项关闭，仅保留 phase 集合交叠 P2；最终按 Commander 指令将 unavailable/integrity/failed/lifecycle phase 拆成互不相交闭集，并以 baseline/package/row 三组 relabel RED 关闭，不新增 reviewer。
+- 最终 lint、typecheck、focused 8/8、Vitest 44 files / 428 tests、build/public verifier、audit 0、diff-check 均通过。终态分类修正后的完整 serial release 为 636 项中 1 项既有 real-child socket-before-diagnostic 时序 fixture 失败，其余 635 项通过；未重跑长全集，只补同一失败 targeted 1/1，确认 #62 受影响路径与该 fixture 均通过。更早一次遗漏 serial 参数的失败也未被隐藏或冒充通过。
+- 全程未访问/列出/启动/停止/删除/复用 Tart，未触碰 #61 worktree，未创建 candidate、browser plan、release evidence、部署或生产变更，也未 merge/close #62。
