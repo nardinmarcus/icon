@@ -2266,3 +2266,34 @@
 - Warning-token final gate：focused serial 117/117，TAP 27,029 bytes / SHA-256 `8a2e0a0d83b1e20edd6deba7ca8a7539c021fc1395362582d3cbbc4169aff38b`；lint/typecheck 通过。Vitest 首轮唯一失败是 `src/platforms/target-overrides.test.ts` 的 `isolates an enabled Dark patch to the Dark PNG`，在完整并发运行中经过 5,554ms 返回 runner `STACK_TRACE_ERROR`，结果为 92 suites / 427/428，JSON SHA-256 `d141d5c4e47941e55f855a6d7da7467335f8bfc1342f57986ac2d054f8bf454c`；该测试位于 iOS artifact rendering 而非 #57 parser/serializer/real-child 路径，耗时刚越过 Vitest 默认 5s bound。零代码 targeted 在 1,254ms 通过 1/1，log SHA-256 `33627945b70a6b8dcf475f6861291a102a67f634fb5e38ee2c8d11b7e6a5862a`；随后零变更完整 Vitest 为 92 suites / 428/428，JSON SHA-256 `cd64038efe0f6bc64f355c63c2fe27fde40698dd064c2bb06ac91fde4a230fb0`。完整 serial release 为 361 top-level / 615 total / 615 pass / 0 fail，TAP 123,602 bytes / SHA-256 `18e1b4da5a207831f3b5b27bd74d7eb3037b109e53d9e6ea802c4d96441ed24d`；build/public verifier、audit 0、diff-check 与 exact orphan scan 全部通过。首轮失败未被隐藏或当作通过。
 - Final Standards 与 Final Spec 对 code/test frozen diff `ed0e3c0df99aefb82d52d050c31cdbb1857e9036a4679b9e365f3a04d4b3f35f` 均返回 ACCEPT / 0 findings。Standards 确认两个 prefix-family P2、causal TERM P2、raw-byte/privacy/provenance/cardinality 及全部 10 文件闭合；Spec 额外以 95 个 printable-ASCII offset × 5 个 production-exact secondary prefix × 4 个 primary shape 的 1,900/1,900 只读内存矩阵证明全部 mixed occurrence 保守归 `other`，同时 sole leading debug/banner 仍可达；#57 全部验收项闭合。
 - 全程未运行或访问 Tart/VM、#52 authority、release candidate/evidence、deployment 或 production；未修改 #52、PLAN 或公共 MVP 合同。
+
+## GitHub Issue #58：精确接受 OpenSSH 10.2p1 strict-KEX outgoing sequence reset diagnostic
+
+- [x] RED：在已批准的 parser → serializer/adapter → real-child seams 锁定唯一 exact CRLF template 与全部 fail-closed 拒绝面
+- [x] GREEN：只在 exact OpenSSH 10.2p1、post-host-key/pre-auth 状态接受 fixed outgoing seqnr 3；不暴露 raw/template enum，不推进 milestone/authenticationBoundary/success
+- [x] 保留整体 raw byte count/hash、first-invalidating-boundary 与 later unsupported fingerprint handoff，以及 provenance/cardinality/identity/deadline/cleanup/one-master/one-command
+- [x] 串行运行 focused、lint/typecheck、Vitest、完整 release、build/public、audit、diff-check 与 exact orphan scan
+- [ ] 完成独立 Standards / Spec fixed-point review；修复所有 finding 后重跑门禁并复审
+- [ ] commit/push focused branch；不 merge/close #58，不修改 #52，不运行 Tart/authority/candidate/evidence/deploy/production
+
+### Issue #58 验证计划
+
+1. Exact template -> verify：只接受 `debug1: ssh_packet_send2_wrapped: resetting send seqnr 3\r\n`，其 exact 58 bytes / SHA-256 与 Issue #52 fingerprint 一致；LF-only、read/incoming、其他数字、spacing/case/prefix/suffix/version drift 均 fail closed。
+2. State/cardinality -> verify：必须已证明 child/TCP/host-key，且未进入 methods/attempt/authenticated；duplicate、out-of-stage、warning/unknown mixing 均 unknown，neutral line 不增加 milestone、authenticationBoundary 或 success。
+3. Raw proof/handoff -> verify：线路只更新既有 overall byteCount/sha256；被接受行不产生 fingerprint，后续 unsupported 行成为精确首个 fingerprint，stage/class/bytes/hash 全部取后续行。
+4. Provenance/privacy -> verify：不新增 public mint/register/enum/raw field；serializer/adapter 只传递既有 branded bounded summary，clone/Proxy/forgery 与 raw text 均不可达。
+5. Lifecycle -> verify：real-child 仍只有单一 sshpass/OpenSSH control master 与单一 guest command；identity/ancestry/PGID/deadline/TERM/KILL/reap/cleanup 合同不变且零 survivor。
+6. Repository gates -> verify：focused serial、lint/typecheck、44-file Vitest、完整 serial release、build/public、audit、diff-check、exact orphan scan 与独立 Standards/Spec review 全通过。
+7. Forbidden scope -> verify：不访问 Tart/历史 VM，不执行 #52 authority，不触碰 candidate/evidence、deployment、production、PLAN、#52 或公共 MVP 合同。
+
+### Issue #58 Progress Review
+
+- TDD 先将 exact 58-byte CRLF / SHA-256 `ecc7b262f4b6e98b130d138ac0bd5f7decefbf7170a349656339d10266225071` 与 later-fingerprint handoff 锁定为 parser RED，再把同一行注入既有 method-attempted、rejected-exhausted 与 incomplete real-child lifecycle；初始 focused 为 81/86，精确 5 项能力 RED。
+- GREEN 只在 parser 私有 closure 记录从 stream 本身证明的唯一 OpenSSH 10.2p1 client-version envelope 与 strict-KEX seen bit。唯一 exact outgoing seqnr 3 + CRLF 只在 child/TCP/host-key 已证明且 methods/auth 未开始时 neutral return；两项私有状态都不进入 summary/export/serializer。
+- 拒绝矩阵覆盖 LF-only、seqnr 0/1/2/4/30、read/incoming reset、spacing/case/prefix/suffix drift、missing/duplicate/mixed/late version envelope、template duplicate、pre-child/post-child/post-TCP/auth-method/authenticated stage、warning/unknown mixing 与 invalid UTF-8/control bytes；全部 fail closed 且不泄漏 raw text。
+- 被接受行只进入现有 overall byteCount/SHA-256，不增加 milestone/authenticationBoundary/fingerprint。后续 unsupported 行继续成为首个 fingerprint，并以自身 exact post-host-key/class/bytes/hash 交接；既有 parser-produced WeakSet provenance、serializer cardinality 与 lifecycle failClosed 不变。
+- review 前自检新增 late-version replay 攻击：exact 10.2p1 version line 若只在 host-key 后出现，单靠 value/count 会错误授权 neutral template。targeted 以 0/1 RED 证明，随后新增私有 `clientVersionEnvelopeProven` 将版本证据绑定到其实际观察的 pre-TCP stage，并以 1/1 GREEN 关闭；该 bit 同样不序列化。
+- Standards 首轮发现两项 P3：新增 named client-version grammar 使旧 neutral-list regex 变成 unreachable 重复定义，以及搬移 #58 ledger 时在 #56 history 留下无关空行。review-stage 最小修复删除旧 regex 与该空行，不改变 parser 行为或 Issue 历史内容。
+- Fresh Spec 首轮发现一项 P1：`clientVersionEnvelopeProven` 允许在 child proof 之前到达的 exact version bytes 被后续 CHILD→TCP→host-key 转移追认。新单测以 pre-child version、后续 transport、post-child duplicate 与 post-host-key replay 三类 split 序列锁定；初始 0/1 RED，在版本证据条件增加已证明 `childObserved` 后 1/1 GREEN，milestone + real-child 87/87。pre-child bytes 从此永远不能成为后续 template 授权。
+- Spec-fix 最终门禁通过：focused serial 154/154（TAP 35,881 bytes / SHA-256 `33532b8aad364a8637f5a5ede3242babcbabdf63fd7e8fd573c8933429492dd0`）、lint、typecheck、Vitest 44 files / 428/428、完整 serial release 619/619（TAP 124,282 bytes / SHA-256 `4953efb54b9953a5ab0642eafacf3cc7ce9c3f62b8dd24b82e39dacf155ee694`）、build/public verifier、audit 0、diff-check 与 exact relevant-process/open-file scan。
+- 全程未运行或访问 Tart/VM、#52 authority、release candidate/evidence、deployment 或 production；未修改 #52、PLAN 或公共 MVP 合同。

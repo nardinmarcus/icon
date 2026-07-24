@@ -47,7 +47,6 @@ export const OPENSSH_UNSUPPORTED_DIAGNOSTIC_LINE_CLASSES = Object.freeze([
 ])
 
 const OPENSSH_NEUTRAL_DIAGNOSTICS = Object.freeze([
-  /^debug1: OpenSSH_[A-Za-z0-9._-]+, (?:LibreSSL|OpenSSL) [A-Za-z0-9._-]+$/,
   /^debug1: Reading configuration data \S+$/,
   /^debug1: Authenticator provider \$SSH_SK_PROVIDER did not resolve; disabling$/,
   /^debug1: Connecting to \S+ \[[0-9a-fA-F:.]+\] port [1-9][0-9]{0,4}\.$/,
@@ -86,6 +85,9 @@ const OPENSSH_NEUTRAL_DIAGNOSTICS = Object.freeze([
   /^debug1: pledge: [a-z ]+$/,
   /^debug1: muxserver_listen: temporary control path \S+$/,
 ])
+
+const OPENSSH_CLIENT_VERSION_DIAGNOSTIC = /^debug1: OpenSSH_([A-Za-z0-9._-]+), (?:LibreSSL|OpenSSL) [A-Za-z0-9._-]+$/
+const OPENSSH_10_2_P1_STRICT_KEX_SEND_RESET = 'debug1: ssh_packet_send2_wrapped: resetting send seqnr 3'
 
 function protocolError(code, message) {
   const error = new Error(message)
@@ -141,6 +143,10 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
   let authenticationState = 'unproven'
   let attemptedMethod = null
   let methodsAdvertised = false
+  let clientVersion = null
+  let clientVersionEnvelopeCount = 0
+  let clientVersionEnvelopeProven = false
+  let strictKexSendResetSeen = false
   let summary = null
   let unsupportedDiagnosticFingerprint = null
 
@@ -210,6 +216,38 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
       return
     }
     const line = lineBytes.toString('ascii')
+    const clientVersionEnvelope = line.match(OPENSSH_CLIENT_VERSION_DIAGNOSTIC)
+    if (clientVersionEnvelope) {
+      clientVersionEnvelopeCount += 1
+      clientVersion = clientVersionEnvelope[1]
+      clientVersionEnvelopeProven = clientVersionEnvelopeCount === 1
+        && childObserved
+        && diagnosticMilestones.length === 0
+        && !methodsAdvertised
+        && authenticationState === 'unproven'
+        && !strictKexSendResetSeen
+      if (strictKexSendResetSeen) invalidate('evidence-sequence-invalid')
+      return
+    }
+    if (line === OPENSSH_10_2_P1_STRICT_KEX_SEND_RESET) {
+      if (
+        rawLine.at(-1) !== 0x0d
+        || clientVersionEnvelopeCount !== 1
+        || clientVersion !== '10.2p1'
+        || !clientVersionEnvelopeProven
+        || strictKexSendResetSeen
+        || !childObserved
+        || diagnosticMilestones.length !== 2
+        || diagnosticMilestones.at(-1) !== 'host-key-verified'
+        || methodsAdvertised
+        || authenticationState !== 'unproven'
+      ) {
+        invalidate('evidence-sequence-invalid')
+        return
+      }
+      strictKexSendResetSeen = true
+      return
+    }
     if (line === 'debug1: Connection established.') {
       recordDiagnostic('tcp-connected')
       return

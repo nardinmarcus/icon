@@ -10,7 +10,9 @@ const tcpAndHostKeyLines = Object.freeze([
   "debug1: Host '192.0.2.53' is known and matches the ED25519 host key.\r\n",
 ])
 const authenticationAttemptLines = Object.freeze([
+  'debug1: OpenSSH_10.2p1, LibreSSL 3.3.6\r\n',
   ...tcpAndHostKeyLines,
+  'debug1: ssh_packet_send2_wrapped: resetting send seqnr 3\r\n',
   'debug1: Authentications that can continue: publickey,password,keyboard-interactive\r\n',
   'debug1: Next authentication method: password\r\n',
 ])
