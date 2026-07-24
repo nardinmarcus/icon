@@ -2386,3 +2386,33 @@
 - Standards/Spec 首轮对 staged diff `c58bb81a6711e9458e47a45c730273410525a8ceb216b8b2d702f746c91dca17` 均 REQUEST CHANGES。修正了 schema 自报证据冒充 cold verification、OS/build 未固定、终态可互换、UTC 归一化、row/inventory 脱钩、签名闭包、runbook 事务与 ownership freeze 边界。Standards 对后续 `8b75393826196e6014da79a3991b703da3aa60756365903b2c898a2373a66d1a` 确认前三项关闭，仅保留 phase 集合交叠 P2；最终按 Commander 指令将 unavailable/integrity/failed/lifecycle phase 拆成互不相交闭集，并以 baseline/package/row 三组 relabel RED 关闭，不新增 reviewer。
 - 最终 lint、typecheck、focused 8/8、Vitest 44 files / 428 tests、build/public verifier、audit 0、diff-check 均通过。终态分类修正后的完整 serial release 为 636 项中 1 项既有 real-child socket-before-diagnostic 时序 fixture 失败，其余 635 项通过；未重跑长全集，只补同一失败 targeted 1/1，确认 #62 受影响路径与该 fixture 均通过。更早一次遗漏 serial 参数的失败也未被隐藏或冒充通过。
 - 全程未访问/列出/启动/停止/删除/复用 Tart，未触碰 #61 worktree，未创建 candidate、browser plan、release evidence、部署或生产变更，也未 merge/close #62。
+
+## GitHub Issue #63：可靠获取并物化 Ventura 13.7.8 installer
+
+- [x] 完整读取 AGENTS.md、implement/hunt/TDD/code-review skills、PLAN、Issue #63、Issue #62 runbook、package.json 与相关 scripts/tests/tasks
+- [x] 核对 live clean `origin/main`、独立 worktree/owner、无旧下载或安装命令，并创建 `codex/issue-63-resilient-installer-acquisition`
+- [x] 真实 bounded probe：官方 package URL、物理接口、非 fake-IP/utun、1 KiB ceiling、硬超时、control traffic 前后不变
+- [x] RED/GREEN：catalog-bound identity、checkpoint/range/object fail-closed、断线续传、整包验证与 privacy-safe cleanup
+- [x] RED/GREEN：从 verified package hash 物化正常 `/Applications/Install macOS Ventura.app` 并闭合 13.7.8/22H730、manifest、signature、SharedSupport 与 readiness；live 写入因 `/Applications` 管理员权限 fail closed
+- [x] 运行 focused、lint/typecheck、relevant release/full suite、build/public、audit 与 live materialization
+- [x] 执行独立 Standards/Spec code review，修复全部 blocking findings
+- [x] 更新本节 review 与 `tasks/lessons.md`，提交 exact SHA；不 push、merge、close Issue 或触碰 release/candidate/evidence/deploy
+
+### Issue #63 验证计划
+
+1. Probe boundary -> verify：从 `en0` scoped resolver 取得 task-local CDN address，以官方 HTTPS hostname/SNI/certificate 和显式 `en0` socket 绑定读取精确 1 KiB；进程级网络观测必须显示物理接口，且 package bytes/headers/range/total size 全部匹配。
+2. Control/restoration -> verify：Shadowrocket 始终运行，系统代理摘要、非目标 control flow 的接口分类与 temporary-state inventory 前后相同；不改 GUI、DB、route、resolver、proxy 或 unrelated traffic。
+3. Transfer identity -> verify：checkpoint 绑定 product/URL/integrity URL/catalog checksum/size、HTTPS response identity 与已验证 range digests；ETag/Last-Modified/host/range/total/checkpoint drift、gap/overlap/short read/mixed bytes全部 fail closed。
+4. Whole-object gate -> verify：仅在精确 12,205,110,942 bytes、full SHA-256、integrityData/catalog checksum 关系与 Apple pkg authority chain 全部通过后允许 materialize。
+5. Installer gate -> verify：目标起始不存在；仅由已验证 pkg hash 生成，闭合 Ventura 13.7.8 build 22H730、完整 regular-file/relative-symlink manifest、Apple deep/strict code signing、SharedSupport.dmg size/hash/hdiutil 与两个 readiness binary。
+6. Failure/privacy -> verify：probe、recoverable interruption、integrity/materialization/cancellation/signal 各路径均恢复临时状态；持久输出只含官方 identity、normalized physical/tunnel classification、counts/hashes/status/fixed codes。
+7. Repository gates -> verify：每个 vertical slice 先 RED 再 GREEN，最终 focused、lint/typecheck、serial relevant/full release、Vitest、build/public、audit、diff-check 与双轴 review 通过。
+
+### Issue #63 Progress Review
+
+- Live probe 从 `en0` scoped public address 对 Apple 官方对象读取精确 1 KiB，实际完成 socket 的 local address 绑定物理接口且不含 utun/fake-IP；前后系统代理摘要、Shadowrocket 进程数与 control traffic 分类不变。
+- 同一 immutable object 的 194 个 range 已获取并复验；package 精确 12,205,110,942 bytes，SHA-256 `5a5a197dfe87574119bfcdd123db567613999acd5a9d304c936280a31cb0e7c2`，integrityData SHA-256 `f980b92a40845b44c202364d3623a58b7bf839290c04764032814be3dde22193`，1164 个 CNKL chunks、XAR TOC `072098c6b951701714537d333f8e7dded6d64390` 与 Apple pkg signature chain 全部通过。
+- 已验证 package 和 checkpoint 保留在 `/Users/dapeng/Library/Caches/com.namooca.icon/ventura-installer-093-22004`；live materialization 在写入 `/Applications/Install macOS Ventura.app` 前以固定 `MATERIALIZATION_PERMISSION_REQUIRED` fail closed，目标仍不存在，未以镜像、旧 app 或替代版本绕过。
+- TDD 最终 focused 15/15；lint、typecheck、Vitest 44 files / 428 tests、serial release 652/652、build/public verifier 与 `npm audit --omit=dev --audit-level=high` 0 vulnerabilities 全部通过。`npm ci` 的全依赖审计同样报告 0；直接 full audit 的 npm quick endpoint 曾返回 `400 Invalid package tree`，`npm ls --depth=0` 为 clean。
+- Standards/Spec review 对 cancellation、atomic assembly、restoration false、resume authority、destination ownership、最高层 acceptance seam、materialization journal 与 success commit I/O 窗逐项提出 blocking findings；全部按 RED/GREEN 修复，最终两轴均 APPROVE。
+- 修正后的 live materialization 再次逐 chunk/TOC/whole hash/pkg signature 复验后得到同一权限阻断；destination 与 task-private materialization journal 执行后均不存在。全程未改 Shadowrocket GUI/DB/route/proxy、未触碰 APFS/reboot/Tart/#61/candidate/evidence/deploy，也未 push、merge 或 close Issue。

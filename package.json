@@ -36,6 +36,7 @@
     "release:browser:webdriver": "node scripts/run-w3c-browser.mjs",
     "release:diagnostic:edge-ls": "node scripts/run-edge-tart-ls-diagnostic.mjs",
     "authority:physical-macos:verify": "node scripts/verify-physical-macos-authority-result.mjs",
+    "installer:ventura": "node scripts/acquire-ventura-installer.mjs",
     "release:native:android": "node tests/toolchains/run-generated-native.mjs android default --require-candidate",
     "release:native:ios": "node tests/toolchains/run-generated-native.mjs ios ios-appearances --require-candidate",
     "toolchain:android": "node tests/toolchains/android/run.mjs",
