@@ -196,6 +196,7 @@ test('real sshpass child preserves method-attempted exit 255 without raw authent
   ])
   assert.ok(phase.result.diagnostic.byteCount > 0)
   assert.match(phase.result.diagnostic.sha256, /^sha256-[0-9a-f]{64}$/)
+  assert.equal(Object.hasOwn(phase.result.diagnostic, 'unsupportedDiagnosticFingerprint'), false)
   for (const forbidden of ['password', 'fixture', '192.0.2.53', 'debug1']) {
     assert.equal(result.raw.includes(forbidden), false, forbidden)
   }

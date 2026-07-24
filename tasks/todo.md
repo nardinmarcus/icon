@@ -2297,3 +2297,35 @@
 - Fresh Spec 首轮发现一项 P1：`clientVersionEnvelopeProven` 允许在 child proof 之前到达的 exact version bytes 被后续 CHILD→TCP→host-key 转移追认。新单测以 pre-child version、后续 transport、post-child duplicate 与 post-host-key replay 三类 split 序列锁定；初始 0/1 RED，在版本证据条件增加已证明 `childObserved` 后 1/1 GREEN，milestone + real-child 87/87。pre-child bytes 从此永远不能成为后续 template 授权。
 - Spec-fix 最终门禁通过：focused serial 154/154（TAP 35,881 bytes / SHA-256 `33532b8aad364a8637f5a5ede3242babcbabdf63fd7e8fd573c8933429492dd0`）、lint、typecheck、Vitest 44 files / 428/428、完整 serial release 619/619（TAP 124,282 bytes / SHA-256 `4953efb54b9953a5ab0642eafacf3cc7ce9c3f62b8dd24b82e39dacf155ee694`）、build/public verifier、audit 0、diff-check 与 exact relevant-process/open-file scan。
 - 全程未运行或访问 Tart/VM、#52 authority、release candidate/evidence、deployment 或 production；未修改 #52、PLAN 或公共 MVP 合同。
+
+## GitHub Issue #59：精确接受 OpenSSH 10.2p1 direct client EXT_INFO send diagnostic
+
+- [x] RED：在 parser / serializer 与 real-child seam 锁定唯一 exact CRLF direct template、顺序和全部 fail-closed 拒绝面
+- [x] GREEN：只在私有版本证明、accepted unique strict-KEX send reset、post-host-key/pre-auth 状态接受一次；不推进任何 milestone/authentication boundary/success
+- [x] 保留 overall raw byte count/hash、first-invalidating-boundary、later fingerprint handoff、provenance/privacy 与 lifecycle/one-master/one-command
+- [x] 串行运行 focused、lint/typecheck、Vitest、完整 release、build/public、audit、diff-check 与 exact orphan scan
+- [x] 完成独立 Standards / Spec fixed-point review；修复全部 finding 后重跑门禁并复审
+- [ ] commit/push focused branch；不 merge/close #59，不修改 #52，不运行 Tart/authority/candidate/evidence/deploy/production
+
+### Issue #59 验证计划
+
+1. Exact identity -> verify：只接受 template ID `OPENSSH10.2P1/KEX-MAYBE-SEND-EXT-INFO/direct/v1` 对应的 exact `debug1: Sending SSH2_MSG_EXT_INFO\r\n`；固定 35 bytes / live fingerprint SHA-256，LF、server/function variant 与任何 drift 均 fail closed。
+2. Ordered private proof -> verify：必须先由 actual child 后、TCP 前的唯一 exact 10.2p1 version envelope授权 strict-KEX send-reset，再在 post-host-key/pre-auth 接受唯一 direct line；pre-child replay、缺失/乱序/duplicate、before-host-key、method/auth 后全部拒绝。
+3. Neutrality/privacy -> verify：accepted line 只进入 existing overall byteCount/SHA-256，不新增 public export、template/raw/dynamic serialized field，不推进 milestone、authenticationBoundary、socket 或 success；clone/Proxy/forgery surfaces 不变。
+4. First boundary -> verify：accepted line 自身不产生 fingerprint；后续 unsupported line 精确成为第一个 fingerprint，warning/unknown/malformed mixed output 仍按原 first-invalidating reason、raw bytes、stage/class/count/hash fail closed。
+5. Lifecycle -> verify：real-child 经既有 single sshpass/OpenSSH master 与 single guest-command 路径消费 exact line；identity/ancestry/PGID/deadline/TERM/KILL/reap/cleanup 与 zero-survivor 合同不变。
+6. Repository gates -> verify：focused serial、lint/typecheck、44-file Vitest、完整 serial release、build/public、audit、diff-check、exact orphan scan和独立 Standards/Spec fixed-point review全部通过。
+7. Forbidden scope -> verify：不访问 Tart/历史 VM，不执行 #52 authority，不触碰 candidate/evidence、deployment、production、PLAN、#52 或公共 MVP 合同。
+
+### Issue #59 Progress Review
+
+- TDD 先把 exact 35-byte CRLF direct line与 live fingerprint SHA-256 `567d11794ac18f3131cd0a932396f0de66738bf04e3d1d26779e046d71b32368` 锁定在 parser/serializer 和既有 real-child authentication lifecycle；初始 milestone 62/64、real-child 24/27，合计 86/91，精确 5 项能力 RED。
+- GREEN 只新增 module-private exact template constant与 `directExtInfoSendSeen` once bit。接受条件同时绑定未失效 parser、child 后/TCP 前证明的唯一 10.2p1 version、已合法接受的 strict-KEX send reset、post-host-key/pre-auth stage、CRLF 与未重复；server/function variant 仍走既有 unsupported fail-closed，不做 substring 接受。
+- accepted line 只进入既有 overall byteCount/SHA-256，不增加 milestone、authenticationBoundary、socket、success、public export、serializer field或 fingerprint。后续 unsupported line仍以自身 raw CRLF bytes成为首个 fingerprint；pre-child version、missing/out-of-order/duplicate/reset前、host-key前、method/auth后、LF/drift/mixed/invalid bytes以及 failClosed/finish后 replay全部拒绝且不泄漏 raw text。
+- 首轮最小 GREEN 后 milestone 64/64、real-child 27/27；补充 failClosed/finish replay regression 后 milestone 65/65，typecheck通过。
+- 完整 focused serial 为 159/159：CLI 10、milestones 65、real-child 27、control 33、Edge production adapter 24；五份完整 TAP 合计 37,520 bytes且分别保留 SHA-256。lint/typecheck通过；Vitest 44 files / 428/428、exit 0，完整 serial release 624/624、125,923 bytes / SHA-256 `5b9b7f3e9b386b26f8137b9073b47ab91cad4d56a82c7963e5e8836c2e9329db`。
+- build/public verifier通过，audit为 0 vulnerabilities，`git diff --check`通过。首个 open-file probe忠实看见 probe自身 shell/lsof/rg 的 worktree cwd；命令结束后从 worktree外重跑 exact process/open-file scan为 0，没有相关 process、socket或 open owner。
+- 首轮独立 Spec review为 ACCEPT / 0 findings。首轮 Standards发现两项 P3：早期 ledger 移动在 #56 留下无关空行，以及 strict-reset/EXT_INFO 重复 pinned post-host-key/pre-auth predicate；只删除该空行并提取窄私有 shared state proof，两个步骤各自的 CRLF、invalid、prior-step与 once/cardinality检查仍留在本地。
+- Standards review-fix 后 focused serial 159/159、lint/typecheck、Vitest 44 files / 428/428、完整 serial release 624/624（125,922 bytes / SHA-256 `11f5fe823ed30b7709e15c50adf1053c55aca88ad6469f4549f39eec8d06aae5`）、build/public verifier、audit 0、diff-check与 worktree外 exact process/open-file scan全部通过。
+- Final Standards 与 Final Spec 对 amended code/test/ledger fixed point、binary diff SHA-256 `88536e3485749fa458ff8d52887945988238c1b7e0dbf5d6ed1badc914319893` 均为 ACCEPT / 0 findings；确认 shared predicate保持全部八项 pinned-state条件，两个 template-local边界与所有 #59 验收/禁止范围均未改变。
+- 全程未运行或访问 Tart/VM、#52 authority、release candidate/evidence、deployment 或 production；未修改 #52、PLAN 或公共 MVP 合同。

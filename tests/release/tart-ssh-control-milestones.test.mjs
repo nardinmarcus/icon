@@ -40,6 +40,7 @@ const diagnosticLines = Object.freeze({
 })
 const openSsh102p1Line = 'debug1: OpenSSH_10.2p1, LibreSSL 3.3.6\r\n'
 const strictKexSendResetLine = 'debug1: ssh_packet_send2_wrapped: resetting send seqnr 3\r\n'
+const directExtInfoSendLine = 'debug1: Sending SSH2_MSG_EXT_INFO\r\n'
 
 function sha256(bytes) {
   return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
@@ -303,6 +304,146 @@ test('hands the first unsupported fingerprint to the exact later line after the 
     sha256: sha256(laterUnsupported),
   })
   assert.doesNotMatch(JSON.stringify(summary), /later-private|resetting send|seqnr/)
+})
+
+test('accepts only the exact OpenSSH 10.2p1 direct initial-KEX EXT_INFO send after the strict reset', () => {
+  const bytes = Buffer.from([
+    openSsh102p1Line,
+    diagnosticLines.tcp,
+    diagnosticLines.hostKey,
+    strictKexSendResetLine,
+    directExtInfoSendLine,
+  ].join(''), 'ascii')
+  assert.equal(Buffer.byteLength(directExtInfoSendLine), 35)
+  assert.equal(
+    sha256(Buffer.from(directExtInfoSendLine, 'ascii')),
+    'sha256-567d11794ac18f3131cd0a932396f0de66738bf04e3d1d26779e046d71b32368',
+  )
+
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  for (const chunk of [bytes.subarray(0, 19), bytes.subarray(19, 151), bytes.subarray(151)]) {
+    parser.write(chunk)
+  }
+  const summary = parser.finish()
+
+  assert.deepEqual(summary, {
+    schemaVersion: 1,
+    classification: 'partial',
+    authenticationBoundary: 'unproven',
+    invalidationReason: null,
+    milestones: [CHILD, TCP, HOST_KEY],
+    byteCount: bytes.length,
+    sha256: sha256(bytes),
+  })
+  const phaseError = createSshPhaseError('control-master', {
+    status: 'failed', exitCode: 255, signal: null, stdout: '', stderr: '',
+    diagnostic: summary,
+    error: { code: 'SSH_CHANNEL_LOST', message: 'SSH control channel was lost.' },
+  }, 'SSH_CHANNEL_LOST', 'SSH control channel was lost.')
+  assert.deepEqual(serializeCliError(phaseError).cause.sshPhase.result.diagnostic, summary)
+  assert.doesNotMatch(JSON.stringify(summary), /EXT_INFO|Sending|OpenSSH|debug1/)
+})
+
+test('fails direct EXT_INFO send closed on termination, source, order, stage, duplicate, drift, and mixed output', () => {
+  const acceptedPrefix = `${openSsh102p1Line}${diagnosticLines.tcp}${diagnosticLines.hostKey}${strictKexSendResetLine}`
+  const cases = [
+    ['LF-only termination', `${acceptedPrefix}${directExtInfoSendLine.replace('\r\n', '\n')}`],
+    ['server update function variant', `${acceptedPrefix}debug1: kex_server_update_ext_info: Sending SSH2_MSG_EXT_INFO\r\n`],
+    ['maybe-send function variant', `${acceptedPrefix}debug1: kex_maybe_send_ext_info: Sending SSH2_MSG_EXT_INFO\r\n`],
+    ['missing strict reset', `${openSsh102p1Line}${diagnosticLines.tcp}${diagnosticLines.hostKey}${directExtInfoSendLine}`],
+    ['before strict reset', `${openSsh102p1Line}${diagnosticLines.tcp}${diagnosticLines.hostKey}${directExtInfoSendLine}${strictKexSendResetLine}`],
+    ['duplicate', `${acceptedPrefix}${directExtInfoSendLine}${directExtInfoSendLine}`],
+    ['duplicate version envelope', `${openSsh102p1Line}${acceptedPrefix}${directExtInfoSendLine}`],
+    ['before host key', `${openSsh102p1Line}${diagnosticLines.tcp}${strictKexSendResetLine}${directExtInfoSendLine}${diagnosticLines.hostKey}`],
+    ['authentication-method stage', `${acceptedPrefix}${diagnosticLines.methods}${directExtInfoSendLine}`],
+    ['authenticated stage', `${acceptedPrefix}${diagnosticLines.authenticated}${directExtInfoSendLine}`],
+    ['version drift', `${openSsh102p1Line.replace('10.2p1', '10.1p1')}${diagnosticLines.tcp}${diagnosticLines.hostKey}${strictKexSendResetLine}${directExtInfoSendLine}`],
+    ['spacing drift', `${acceptedPrefix}${directExtInfoSendLine.replace('Sending ', 'Sending  ')}`],
+    ['case drift', `${acceptedPrefix}${directExtInfoSendLine.replace('Sending', 'sending')}`],
+    ['prefix drift', `${acceptedPrefix}prefix ${directExtInfoSendLine}`],
+    ['suffix drift', `${acceptedPrefix}${directExtInfoSendLine.replace('\r\n', ' suffix\r\n')}`],
+    ['warning mixed', `${acceptedPrefix}${directExtInfoSendLine}Warning: later-private-warning\r\n`],
+    ['unknown mixed', `${acceptedPrefix}${directExtInfoSendLine}debug2: later-private-unknown\r\n`],
+  ]
+
+  for (const [name, bytes] of cases) {
+    const parser = createOpenSshControlMilestoneParser()
+    parser.observe(CHILD)
+    parser.write(bytes)
+    const summary = parser.finish()
+    assert.equal(summary.classification, 'unknown', name)
+    assert.equal(summary.authenticationBoundary, 'unknown', name)
+    assert.doesNotMatch(JSON.stringify(summary), /later-private|EXT_INFO|Sending|OpenSSH/, name)
+  }
+
+  for (const bytes of [
+    Buffer.concat([Buffer.from(acceptedPrefix), Buffer.from('debug1: Sending SSH2_MSG_EXT_INF'), Buffer.from([0xff, 0x0a])]),
+    Buffer.from(`${acceptedPrefix}debug1: Sending SSH2_MSG_EXT_INFO\u0001\n`),
+  ]) {
+    const summary = parse({ observed: [CHILD], chunks: [bytes] })
+    assert.equal(summary.classification, 'unknown')
+    assert.equal(summary.invalidationReason, 'diagnostic-stream-invalid')
+    assert.equal(Object.hasOwn(summary, 'unsupportedDiagnosticFingerprint'), false)
+  }
+})
+
+test('never authorizes direct EXT_INFO from a client version observed before child proof', () => {
+  const parser = createOpenSshControlMilestoneParser()
+  parser.write(openSsh102p1Line)
+  parser.observe(CHILD)
+  parser.write(`${diagnosticLines.tcp}${diagnosticLines.hostKey}${strictKexSendResetLine}${directExtInfoSendLine}`)
+  const summary = parser.finish()
+  assert.equal(summary.classification, 'unknown')
+  assert.equal(summary.authenticationBoundary, 'unknown')
+  assert.doesNotMatch(JSON.stringify(summary), /EXT_INFO|Sending|OpenSSH/)
+})
+
+test('never replays direct EXT_INFO after fail-closed or a sealed parser boundary', () => {
+  const prefix = `${openSsh102p1Line}${diagnosticLines.tcp}${diagnosticLines.hostKey}${strictKexSendResetLine}`
+  for (const seal of [
+    (parser) => parser.failClosed(),
+    (parser) => parser.finish(),
+  ]) {
+    const parser = createOpenSshControlMilestoneParser()
+    parser.observe(CHILD)
+    parser.write(prefix)
+    seal(parser)
+    parser.write(directExtInfoSendLine)
+    const summary = parser.finish()
+    assert.equal(summary.classification, 'unknown')
+    assert.equal(summary.authenticationBoundary, 'unknown')
+    assert.doesNotMatch(JSON.stringify(summary), /EXT_INFO|Sending|OpenSSH/)
+  }
+})
+
+test('hands the first later unsupported fingerprint through the neutral direct EXT_INFO send', () => {
+  const laterUnsupported = Buffer.from('debug2: later-private-after-ext-info\r\n', 'ascii')
+  const accepted = Buffer.from([
+    openSsh102p1Line,
+    diagnosticLines.tcp,
+    diagnosticLines.hostKey,
+    strictKexSendResetLine,
+    directExtInfoSendLine,
+  ].join(''), 'ascii')
+  const parser = createOpenSshControlMilestoneParser()
+  parser.observe(CHILD)
+  parser.write(accepted)
+  parser.write(laterUnsupported)
+  const summary = parser.finish()
+
+  assert.equal(summary.invalidationReason, 'unsupported-diagnostic')
+  assert.deepEqual(summary.milestones, [CHILD, TCP, HOST_KEY])
+  assert.equal(summary.byteCount, accepted.length + laterUnsupported.length)
+  assert.equal(summary.sha256, sha256(Buffer.concat([accepted, laterUnsupported])))
+  assert.deepEqual(summary.unsupportedDiagnosticFingerprint, {
+    schemaVersion: 1,
+    parserStage: 'post-host-key',
+    lineClass: 'debug2',
+    byteCount: laterUnsupported.length,
+    sha256: sha256(laterUnsupported),
+  })
+  assert.doesNotMatch(JSON.stringify(summary), /later-private|EXT_INFO|Sending|OpenSSH|debug1/)
 })
 
 test('fingerprints the exact first unsupported raw line with original LF or CRLF termination', () => {

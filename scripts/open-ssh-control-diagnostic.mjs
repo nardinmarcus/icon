@@ -88,6 +88,7 @@ const OPENSSH_NEUTRAL_DIAGNOSTICS = Object.freeze([
 
 const OPENSSH_CLIENT_VERSION_DIAGNOSTIC = /^debug1: OpenSSH_([A-Za-z0-9._-]+), (?:LibreSSL|OpenSSL) [A-Za-z0-9._-]+$/
 const OPENSSH_10_2_P1_STRICT_KEX_SEND_RESET = 'debug1: ssh_packet_send2_wrapped: resetting send seqnr 3'
+const OPENSSH_10_2_P1_DIRECT_EXT_INFO_SEND = 'debug1: Sending SSH2_MSG_EXT_INFO'
 
 function protocolError(code, message) {
   const error = new Error(message)
@@ -147,6 +148,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
   let clientVersionEnvelopeCount = 0
   let clientVersionEnvelopeProven = false
   let strictKexSendResetSeen = false
+  let directExtInfoSendSeen = false
   let summary = null
   let unsupportedDiagnosticFingerprint = null
 
@@ -201,6 +203,17 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
     diagnosticMilestones.push(milestone)
   }
 
+  const hasProvenOpenSsh102p1PostHostKeyPreAuthState = () => (
+    clientVersionEnvelopeCount === 1
+    && clientVersion === '10.2p1'
+    && clientVersionEnvelopeProven
+    && childObserved
+    && diagnosticMilestones.length === 2
+    && diagnosticMilestones.at(-1) === 'host-key-verified'
+    && !methodsAdvertised
+    && authenticationState === 'unproven'
+  )
+
   const consumeLine = (rawLine) => {
     if (rawLine.length === 0 || rawLine.length > 4_096) {
       invalidate('diagnostic-stream-invalid')
@@ -232,20 +245,27 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
     if (line === OPENSSH_10_2_P1_STRICT_KEX_SEND_RESET) {
       if (
         rawLine.at(-1) !== 0x0d
-        || clientVersionEnvelopeCount !== 1
-        || clientVersion !== '10.2p1'
-        || !clientVersionEnvelopeProven
+        || !hasProvenOpenSsh102p1PostHostKeyPreAuthState()
         || strictKexSendResetSeen
-        || !childObserved
-        || diagnosticMilestones.length !== 2
-        || diagnosticMilestones.at(-1) !== 'host-key-verified'
-        || methodsAdvertised
-        || authenticationState !== 'unproven'
       ) {
         invalidate('evidence-sequence-invalid')
         return
       }
       strictKexSendResetSeen = true
+      return
+    }
+    if (line === OPENSSH_10_2_P1_DIRECT_EXT_INFO_SEND) {
+      if (
+        rawLine.at(-1) !== 0x0d
+        || invalid
+        || !hasProvenOpenSsh102p1PostHostKeyPreAuthState()
+        || !strictKexSendResetSeen
+        || directExtInfoSendSeen
+      ) {
+        invalidate('evidence-sequence-invalid')
+        return
+      }
+      directExtInfoSendSeen = true
       return
     }
     if (line === 'debug1: Connection established.') {
