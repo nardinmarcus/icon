@@ -14,6 +14,7 @@ const authenticationAttemptLines = Object.freeze([
   ...tcpAndHostKeyLines,
   'debug1: ssh_packet_send2_wrapped: resetting send seqnr 3\r\n',
   'debug1: Sending SSH2_MSG_EXT_INFO\r\n',
+  'debug1: ssh_packet_read_poll2: resetting read seqnr 3\r\n',
   'debug1: Authentications that can continue: publickey,password,keyboard-interactive\r\n',
   'debug1: Next authentication method: password\r\n',
 ])

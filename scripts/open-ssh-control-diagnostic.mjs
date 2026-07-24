@@ -89,6 +89,7 @@ const OPENSSH_NEUTRAL_DIAGNOSTICS = Object.freeze([
 const OPENSSH_CLIENT_VERSION_DIAGNOSTIC = /^debug1: OpenSSH_([A-Za-z0-9._-]+), (?:LibreSSL|OpenSSL) [A-Za-z0-9._-]+$/
 const OPENSSH_10_2_P1_STRICT_KEX_SEND_RESET = 'debug1: ssh_packet_send2_wrapped: resetting send seqnr 3'
 const OPENSSH_10_2_P1_DIRECT_EXT_INFO_SEND = 'debug1: Sending SSH2_MSG_EXT_INFO'
+const OPENSSH_10_2_P1_STRICT_KEX_READ_RESET = 'debug1: ssh_packet_read_poll2: resetting read seqnr 3'
 
 function protocolError(code, message) {
   const error = new Error(message)
@@ -149,6 +150,7 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
   let clientVersionEnvelopeProven = false
   let strictKexSendResetSeen = false
   let directExtInfoSendSeen = false
+  let strictKexReadResetSeen = false
   let summary = null
   let unsupportedDiagnosticFingerprint = null
 
@@ -266,6 +268,21 @@ export function createOpenSshControlMilestoneParser({ maxBytes = 32_768 } = {}) 
         return
       }
       directExtInfoSendSeen = true
+      return
+    }
+    if (line === OPENSSH_10_2_P1_STRICT_KEX_READ_RESET) {
+      if (
+        rawLine.at(-1) !== 0x0d
+        || invalid
+        || !hasProvenOpenSsh102p1PostHostKeyPreAuthState()
+        || !strictKexSendResetSeen
+        || !directExtInfoSendSeen
+        || strictKexReadResetSeen
+      ) {
+        invalidate('evidence-sequence-invalid')
+        return
+      }
+      strictKexReadResetSeen = true
       return
     }
     if (line === 'debug1: Connection established.') {

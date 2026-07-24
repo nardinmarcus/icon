@@ -2329,3 +2329,31 @@
 - Standards review-fix 后 focused serial 159/159、lint/typecheck、Vitest 44 files / 428/428、完整 serial release 624/624（125,922 bytes / SHA-256 `11f5fe823ed30b7709e15c50adf1053c55aca88ad6469f4549f39eec8d06aae5`）、build/public verifier、audit 0、diff-check与 worktree外 exact process/open-file scan全部通过。
 - Final Standards 与 Final Spec 对 amended code/test/ledger fixed point、binary diff SHA-256 `88536e3485749fa458ff8d52887945988238c1b7e0dbf5d6ed1badc914319893` 均为 ACCEPT / 0 findings；确认 shared predicate保持全部八项 pinned-state条件，两个 template-local边界与所有 #59 验收/禁止范围均未改变。
 - 全程未运行或访问 Tart/VM、#52 authority、release candidate/evidence、deployment 或 production；未修改 #52、PLAN 或公共 MVP 合同。
+
+## GitHub Issue #60：精确接受 OpenSSH 10.2p1 strict-KEX incoming sequence reset diagnostic
+
+- [x] RED：在 parser/serializer 与 real-child seam 锁定唯一 exact CRLF incoming/read seqnr-3 template、严格前置顺序和全部 fail-closed 拒绝面
+- [x] GREEN：仅在合法 10.2p1 version、outgoing reset、direct EXT_INFO send 已按序证明后，于 post-host-key/pre-auth 接受一次；保持完全 neutral
+- [x] 保留 stream byte/hash、first invalidation/fingerprint handoff、私有 provenance/privacy、identity/lifecycle 与 one-master/one-command 合同
+- [x] 串行运行 focused、lint/typecheck、Vitest、完整 release、build/public、audit、diff-check 与 exact orphan scan
+- [x] 完成独立 Standards / Spec fixed-point review；修复全部 finding 后重跑门禁并复审
+- [ ] commit/push focused branch；不 merge/close #60，不修改 #52，不运行 Tart/authority/candidate/evidence/deploy/production
+
+### Issue #60 验证计划
+
+1. Exact identity -> verify：只接受 template ID `OPENSSH10.2P1/PKT-READ-STRICT-SEQNR/v1` 对应 exact `debug1: ssh_packet_read_poll2: resetting read seqnr 3\r\n`；固定 55 bytes / SHA-256，LF、send direction、其他序号与任何 drift 均 fail closed。
+2. Ordered private proof -> verify：必须先由 actual child 后/TCP 前唯一 exact 10.2p1 version 授权，再依次接受 outgoing reset 与 direct EXT_INFO send；pre-child/replay、缺失/乱序/duplicate、host-key 前、method/auth 后全部拒绝。
+3. Neutrality/privacy -> verify：accepted line 只进入 existing overall byteCount/SHA-256，不新增 public export、template/raw/dynamic serialized field，不推进 milestone、authenticationBoundary、socket、control 或 success。
+4. First boundary -> verify：accepted line 自身不产生 fingerprint；later unsupported 精确成为首个 fingerprint，warning/unknown/malformed mixed output仍保持 first reason、stage/class/count/hash 与 raw privacy。
+5. Lifecycle -> verify：real-child 经既有 single sshpass/OpenSSH master 与 single guest-command 路径消费 exact line；identity/ancestry/PGID/deadline/TERM/KILL/reap/cleanup 与 zero-survivor 不变。
+6. Repository gates -> verify：focused serial、lint/typecheck、44-file Vitest、完整 serial release、build/public、audit、diff-check、exact orphan scan和独立 Standards/Spec fixed-point review全部通过。
+7. Forbidden scope -> verify：不访问 Tart/历史 VM，不执行 #52 authority，不触碰 candidate/evidence、deployment、production、PLAN、#52 或公共 MVP 合同。
+
+### Issue #60 Progress Review
+
+- RED 在 milestone + real-child 串行集合中为 92/97：exact incoming acceptance、later-fingerprint handoff 与三条真实 authentication lifecycle 精确 5 项失败；其余旧合同和新拒绝矩阵均通过。GREEN 只增加 module-private exact constant、once bit 和有序 consume branch，同一 5 项全部关闭，exact affected 8/8。
+- exact 55-byte CRLF template 的 SHA-256 为 `bfb353d2b413555f426df6630c0e4bafef61ed55e90cefb0395c0b9ba218a273`。只在 child-bound 10.2p1、outgoing seqnr-3 reset、direct EXT_INFO send、post-host-key/pre-auth、未失效状态按序成立时接受一次；只更新 overall byteCount/SHA-256，不新增 milestone、authenticationBoundary、fingerprint、public export 或 serializer field。
+- 拒绝矩阵覆盖 LF、send direction、seqnr 0/1/2/4/30、missing/out-of-order predecessor、duplicate、pre-child/replayed/late/version drift、host-key 前、method/auth 后、spacing/case/prefix/suffix、warning/unknown mixing、invalid UTF-8/control 与 finish/failClosed replay；later unsupported 仍以自身 raw CRLF line 生成首个 post-host-key fingerprint。
+- 五文件逐文件 serial focused 为 CLI 10/10、milestones 70/70、real-child 27/27、control 33/33、Edge adapter 24/24，合计 164/164。lint、typecheck、Vitest 44 files / 428/428、build/public verifier、audit 0 与 diff-check 已通过。
+- 完整 serial release 前两次均为 629 total / 628 pass / 1 fail，但长 TAP 返回未保留失败名；给 runner 独立 PGID 并保留完整日志后，先后精确归因为既有 readiness socket-before-parent-consumption 与 unsupported fingerprint-before-parent-consumption 时序 fixture，各自零代码 targeted 1/1 通过且无 survivor。最终同一单并发全集合为 629/629、exit 0，完整 log 53,521 bytes / SHA-256 `ce8416647893c74b9483010518f50aa16b6c9033f5b873dd917f357d6cd61374`；首轮失败与中止均未隐藏或冒充通过。
+- Standards 与 Spec 对 frozen binary diff SHA-256 `96b5b46d56e68aa5154fee8bed77826cf41a3eca46c6abedc6e3191086f82bc3` 分别返回 ACCEPT / 0 findings；两轴确认 exact identity/order/once/neutrality、拒绝矩阵、privacy/provenance/lifecycle、账本位置与 forbidden scope 全部闭合。
