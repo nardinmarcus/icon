@@ -46,6 +46,11 @@ for (const viewport of VIEWPORTS) {
 
     await importPathOnlySource(page)
     await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
+    const calibrationGuides = page.getByRole('button', { name: 'Calibration guides' })
+    await expect(calibrationGuides).toHaveAttribute('aria-pressed', 'true')
+    const calibrationBounds = await calibrationGuides.boundingBox()
+    expect(calibrationBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
+    expect(calibrationBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
     await expect(page.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Preview Android' })).toHaveAccessibleDescription(
       /Active preview.*Included in Preview and Download.*Diagnostic Ready.*Uses the shared recipe.*preview-only/i,
@@ -165,6 +170,14 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await expect(imageTab).toBeFocused()
 
   await importPathOnlySource(page)
+  const calibrationGuides = page.getByRole('button', { name: 'Calibration guides' })
+  await calibrationGuides.focus()
+  await page.keyboard.press('Space')
+  await expect(calibrationGuides).toHaveAttribute('aria-pressed', 'false')
+  expect(await visibleFocusOutline(page, 'button[aria-label="Calibration guides"]')).toBe(true)
+  await page.keyboard.press('Space')
+  await expect(calibrationGuides).toHaveAttribute('aria-pressed', 'true')
+
   const android = page.getByRole('button', { name: 'Preview Android' })
   const ios = page.getByRole('button', { name: 'Preview iOS' })
   await android.focus()
@@ -215,6 +228,27 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await expect(backgroundImage).toBeFocused()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(backgroundImage).toBeFocused()
+})
+
+test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 450 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await importPathOnlySource(page)
+
+  const guides = page.getByRole('button', { name: 'Calibration guides' })
+  const androidOverlay = page.getByRole('group', { name: 'Android Adaptive calibration guides' })
+  await expect(androidOverlay).toBeVisible()
+  expect(await androidOverlay.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { animation: style.animationName, transition: style.transitionDuration }
+  })).toEqual({ animation: 'none', transition: '0s' })
+
+  await guides.click()
+  await guides.click()
+  await page.getByRole('button', { name: 'Preview Web' }).click()
+  await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(720)
 })
 
 test('keeps public information reachable and accessible on mobile', async ({ page }) => {

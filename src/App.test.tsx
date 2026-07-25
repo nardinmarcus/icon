@@ -1235,6 +1235,16 @@ describe('App', () => {
     expect(continueDownload).toBeDisabled()
     expect(download).not.toHaveBeenCalled()
 
+    const guides = screen.getByRole('button', { name: 'Calibration guides' })
+    fireEvent.click(guides)
+    expect(guides).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', {
+      name: 'Reviewed warning: Maskable icon contains transparency',
+    })).toBeDisabled()
+    expect(continueDownload).toBeDisabled()
+    fireEvent.click(guides)
+    expect(guides).toHaveAttribute('aria-pressed', 'true')
+
     fireEvent.click(secondReview)
     expect(continueDownload).toBeEnabled()
     fireEvent.click(continueDownload)

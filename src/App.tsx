@@ -117,7 +117,11 @@ const sourceTextRule = 'Use 1–12 ASCII characters without leading or trailing 
 const androidFixtures = fixtureCatalog.get('android')
 if (androidFixtures.spec.platform !== 'android') throw new Error('Expected Android fixture.')
 const androidLegacySpec = androidFixtures.spec.spec.legacy
+const androidAdaptiveSpec = androidFixtures.spec.spec.adaptive
 const iosFixtures = fixtureCatalog.get('ios')
+const webFixtures = fixtureCatalog.get('web')
+if (webFixtures.spec.platform !== 'web') throw new Error('Expected Web fixture.')
+const webMaskableSafeZone = webFixtures.spec.spec.maskableSafeZone
 const androidLegacyShapes = ['square', 'squircle', 'circle'] as const satisfies readonly AndroidLegacyShape[]
 const defaultTargetScopes: Readonly<Record<Target, TargetScope>> = {
   android: 'adaptive',
@@ -810,6 +814,7 @@ export function App({
   const [activeTarget, setActiveTarget] = useState<Target>('android')
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
   const [customizeOpen, setCustomizeOpen] = useState(false)
+  const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const backgroundImageInputRef = useRef<HTMLInputElement>(null)
   const sourceTabRefs = useRef<Record<SourceView, HTMLButtonElement | null>>({ image: null, text: null, examples: null })
@@ -873,6 +878,11 @@ export function App({
     }
   }, [activeTarget, singleColumnLayout])
   const activeScope = targetScopes[activeTarget]
+  const calibrationGuideContext = project && activeTarget === 'android' && activeScope === 'adaptive'
+    ? 'android-adaptive'
+    : project && activeTarget === 'web' && activeScope === 'maskable'
+      ? 'web-maskable'
+      : undefined
   const activeContext = targetRecipeContext(activeTarget, activeScope)
   const activeIosAppearance = activeTarget === 'ios' ? iosAppearanceForScope(activeScope) : undefined
   const activeIosAppearanceNode = activeIosAppearance
@@ -3127,19 +3137,89 @@ export function App({
           <span className={styles.step}>{singleColumnLayout ? '02' : '05'}</span>
           <h2>Preview</h2>
         </div>
-        <span className={styles.previewContext}>
-          Preview · {targets.find((target) => target.id === activeTarget)?.name} / {targetScopeLabel(activeScope)}
+        <span className={styles.previewMeta}>
+          <span className={styles.previewContext}>
+            Preview · {targets.find((target) => target.id === activeTarget)?.name} / {targetScopeLabel(activeScope)}
+          </span>
+          {calibrationGuideContext ? (
+            <button
+              className={styles.calibrationToggle}
+              type="button"
+              aria-label="Calibration guides"
+              aria-pressed={calibrationGuidesVisible}
+              onClick={() => setCalibrationGuidesVisible((visible) => !visible)}
+            >
+              <span>Calibration guides</span>
+              <strong>{calibrationGuidesVisible ? 'On' : 'Off'}</strong>
+            </button>
+          ) : null}
         </span>
       </div>
       <div className={styles.stage}>
         {project ? (
-          <canvas
-            ref={canvasRef}
-            className={styles.previewCanvas}
-            role="img"
-            aria-label="Rendered icon preview"
-            aria-describedby={error?.surface === 'preview' ? 'preview-error' : undefined}
-          />
+          <div className={`${styles.previewComposition} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
+            <div className={styles.previewSurface}>
+              <canvas
+                ref={canvasRef}
+                className={styles.previewCanvas}
+                role="img"
+                aria-label="Rendered icon preview"
+                aria-describedby={error?.surface === 'preview' ? 'preview-error' : undefined}
+              />
+              {calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
+                <div className={styles.calibrationOverlay} role="group" aria-label="Android Adaptive calibration guides">
+                  <span
+                    className={`${styles.calibrationShape} ${styles.androidMaskedViewport}`}
+                    role="img"
+                    aria-label="72dp masked viewport guide"
+                    style={{
+                      width: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
+                      height: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
+                    }}
+                  />
+                  <span
+                    className={`${styles.calibrationShape} ${styles.androidSafeZone}`}
+                    role="img"
+                    aria-label="66dp conservative safe zone guide"
+                    style={{
+                      width: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
+                      height: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
+                    }}
+                  />
+                </div>
+              ) : null}
+              {calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
+                <div className={styles.calibrationOverlay} role="group" aria-label="Web Maskable calibration guides">
+                  <span
+                    className={`${styles.calibrationShape} ${styles.webSafeZone}`}
+                    role="img"
+                    aria-label="Centered 80% diameter maskable safe zone guide"
+                    style={{
+                      left: `${webMaskableSafeZone.centerXRatio * 100}%`,
+                      top: `${webMaskableSafeZone.centerYRatio * 100}%`,
+                      width: `${webMaskableSafeZone.radiusOfMinimumDimensionRatio * 200}%`,
+                      height: `${webMaskableSafeZone.radiusOfMinimumDimensionRatio * 200}%`,
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
+            {calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
+              <div className={styles.calibrationLegend} role="note" aria-label="Android Adaptive calibration legend">
+                <span>Android / Adaptive Preview Context · layer canvas 108dp</span>
+                <span><i className={styles.solidKey} />Masked viewport · 72dp · solid</span>
+                <span><i className={styles.dashedKey} />Conservative safe zone · 66dp · dashed</span>
+                <span>Actual launcher masks vary by OEM, launcher, and device and are not certified by this Preview.</span>
+              </div>
+            ) : null}
+            {calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
+              <div className={styles.calibrationLegend} role="note" aria-label="Web Maskable calibration legend">
+                <span>Web / Maskable Preview Context · mask-application guidance</span>
+                <span><i className={styles.dashedKey} />Safe zone · centered 80% diameter · dashed</span>
+                <span>Only the fixture-defined safe zone is presented as geometric authority. User-agent mask shapes vary.</span>
+              </div>
+            ) : null}
+          </div>
         ) : (
           <div className={styles.emptyPreview} aria-hidden="true"><span /></div>
         )}

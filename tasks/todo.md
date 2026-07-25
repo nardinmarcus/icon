@@ -2508,3 +2508,34 @@
 - 最终 lint、typecheck、diff-check、Vitest 44 files / 428 tests、build/public verifier、production dependency audit 0、focused 17/17 与 serial release 654/654 全部通过。最终完整 release TAP 133,084 bytes / SHA-256 `0190845bcd1a2d51f70eb032278912a7646e801852fd69eb58db90f2efcd04ad`。两次既有 SSH deadline/real-child timing fixture 首轮失败均保留日志，并分别 targeted 全绿、随后完整 suite 全绿；没有隐藏或冒充首次通过。`npm ci` 的完整 dev dependency audit 仍报告既有 8 high，未执行 breaking fix。
 - Standards 初审发现 postflight 未显式复核 filesystem type，修复后 APPROVE；Spec 初审发现 compatible result 仍带 generic `status: valid`，拆分 `displayIdentity` 后 APPROVE。fixed-point 两轴均 0 findings / 0 blocking。
 - 全程未执行 installer、sudo、acquisition、cleanup、startosinstall、createinstallmedia、真实 Tart/#61、APFS、restart、candidate/evidence/deployment/production mutation；未 push、merge、close 或改变 #63。
+
+## GitHub Issue #67：为 Android Adaptive 与 Web Maskable Live Preview 增加 fixture-backed calibration guides
+
+- [x] RED/GREEN：从完整性校验后的现有 fixture API 暴露精确 Android 108/72/66 与 Web 0.5/0.5/0.4 guide authority
+- [x] RED/GREEN：在最高用户可见 Preview seam 覆盖默认开启、关闭/开启、supported context switching 与 unsupported stale-overlay 清除
+- [x] RED/GREEN：闭合可访问名称/状态/键盘/焦点/44px、语义实线/虚线标签、四个冻结 viewport、200% zoom、无横向溢出与 reduced motion
+- [x] 证明 guide state 不改变 recipe/override/source/targets/dirty/history/recovery/Save/Doctor/export/artifact/ZIP bytes
+- [x] 运行 focused、lint、typecheck、Vitest、relevant Playwright 与 build/public verifier，并完成 bounded local browser evidence
+- [x] 对 fixed point `306616d16b84ae1cfefce2ae69ce63829b108867` 执行并行 Standards / Spec code review，修复全部 actionable finding 后复验
+- [x] 更新本节 review、提交 exact implementation、评论 #67 并保持 clean；不 push/merge/close/改 labels/deploy/触碰 release infrastructure
+
+### Issue #67 验证计划
+
+1. Fixture authority -> verify：production 和测试只消费 schema-checked、integrity-checked `fixtureCatalog`；独立 literal 测试锁定 Android fixture identity/hash 与 108/72/66，Web identity/hash 与 centered 0.5/0.5、radius 0.4。
+2. User-visible workflow -> verify：确定性 source 导入后 Android / Adaptive 默认显示 canvas、72dp 实线 viewport 与 66dp 虚线 safe zone；关闭后全部消失、重新开启后恢复；切到 Web / Maskable 显示 centered 0.4 radius safe zone与 user-agent variability 文案。
+3. Context lifecycle -> verify：单一 Preview-owned control 在 supported context 间保持 session state；Android Monochrome/Legacy/Play Store、Web Base、iOS Any/Dark/Tinted、empty 与 disabled target 均不渲染 control、label 或 stale overlay。
+4. Presentation/accessibility -> verify：pixel surface 保持 square/unclipped；只移除误导性的 generic 25% presentation；control 暴露 accessible name/state、键盘与 visible focus，命中区至少 44x44，实线/虚线及文本语义不只依赖颜色。
+5. Responsive/motion -> verify：1440x900、768x1024、390x844、360x640 与 200% zoom 均无水平溢出；reduced motion 下 guide/context 切换没有 morph、crossfade 或 layout animation。
+6. Non-mutation -> verify：toggle/context 仅改变 session UI；前后 Project Save bytes、dirty/undo/redo、recovery、Doctor、warning confirmations、artifact path/pixel/hash 与 fixed-clock ZIP bytes保持一致。
+7. Scope -> verify：Product MVP / Web Technical Preview only；不改 fixture、project schema、Doctor/export authority、release contract、candidate/evidence/deployment/production，也不触碰 Tart/#61/APFS/installers/devices/cloud/costs。
+
+### Issue #67 Progress Review
+
+- Primary TDD 首个 RED 在 fixture 11/11 与 production build/public verifier 均通过后，唯一失败为导入确定性 source 后找不到 `Calibration guides`；最小 GREEN 只在 Preview 增加 session-only boolean、fixture-derived overlay 和 square/unclipped canvas wrapper，focused Chromium 1/1 通过。
+- Fixture seam 精确复验 Android `android-launcher-spec` v1.1.2 / `sha256-3dbcce3d755c2740ede6269a23d28ed26fa8b8ef19dfaffacd17ef7d4e3ce809` 的 108/72/66，以及 Web `web-pwa-icons-spec` v1.0.1 / `sha256-b0734b4dcfad43716602acf7671d31b620dacd789aba467dddacf4536d4f1614` 的 0.5/0.5/0.4；未修改 fixture。
+- fixed-clock 非变更 E2E 比较 toggle/context 前后完整 IndexedDB recovery record/bytes、formal Save bytes、dirty/beforeunload、Undo/Redo、Doctor JSON、artifact path/hash map 与 raw ZIP bytes，全部相等；warning-review unit seam 在第一条 confirmation 后切换 guides，最终仍只提交原两条 exact confirmation keys。
+- Chromium accessibility matrix 13/13 覆盖 1440x900、768x1024、390x844、360x640、dark mode、44px、键盘/visible focus、720x450 的 200% zoom 等效 reflow 与 reduced motion；完整三引擎 E2E 为 123/123。
+- Bounded local browser evidence 在最终 production build 上保存 Android Adaptive on/off 1440x900、Web Maskable on 与可读 legend 390x844、iOS unsupported 390x844 五张截图；两种 viewport 均为 horizontal overflow 0。DOM 证明 Android canvas 324x324、1px guide、legend 在 canvas 下且在 Preview note 前，Web canvas 244.8x244.8、legend 在 canvas 下；切到 iOS 后 control/overlay/legend 均为 0。
+- 首轮 Standards review 要求 1px guide 且图例不得覆盖资产；首轮 Spec review 要求完整 108/72/66 与 OEM/non-certified 文案、Web mask-application/唯一几何权威文案、全部 unsupported scope 与 recovery record 证据。全部按新的 RED/GREEN 修复；截图额外发现 fixed-height desktop stage 会覆盖正常流 legend，新增 legend-before-note seam 后把 supported-context surface 上限收敛为 36dvh，On/Off 尺寸保持一致。
+- 首次三引擎 full E2E 为 121/123：Firefox 的 On/Off 高度差 0.000015px、WebKit 的圆心差 0.09375px 超过十进制精度 oracle；改成仍小于可见像素的显式 0.001px/0.125px 容差后，三引擎 focused 3/3 与完整 123/123 通过。最终 lint、typecheck、Vitest 44 files / 429 tests、production build/public verifier 与 Playwright 123/123 全部通过。未运行 release/candidate/native/deployment/production/Tart/APFS/installer/device/cloud/cost 路径。
+- Final Standards 与 Spec review 对 `306616d16b84ae1cfefce2ae69ce63829b108867...48bfea6db1bced7bb325a7a43e8ddde683e558c9` 均为 APPROVE / 0 findings / 0 blocking；确认首轮全部 finding 已关闭，两个 context 的少量 JSX 重复是符合 minimal/surgical 的 judgement call。

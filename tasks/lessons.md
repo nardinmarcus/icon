@@ -178,6 +178,9 @@
 - When multiple native-runner phases produce the same verified outcome envelope, centralize that status transition in one narrowly named helper so fixture hashes, diagnostic fields, and exit semantics cannot drift between callers.
 - Before running a scoped Vitest command, resolve the actual test paths with `rg --files`; toolchain integration code under `tests/` can still have its unit tests under `src/`, and a guessed path only produces a misleading no-tests failure.
 - For external-capability classification, a matching diagnostic anywhere in an aggregated build log is insufficient. Match the complete known fatal diagnostic and reject the classification when any independent compile, link, product, or unknown failure signal is present.
+- A raw ZIP equality test must freeze the application clock before the first export. Fixed entry mtimes do not make a timestamped Doctor report identical; compare semantic report content and artifact hashes before the final wire-byte assertion.
+- Pass browser-eval selectors containing shell metacharacters such as `$=` through `eval --stdin` or base64. A selector that is valid JavaScript can be silently rewritten by the shell before the browser sees it.
+- Inspect line-style semantics against both light and dark preview pixels. A continuous box shadow around a dashed white guide can visually collapse into a solid dark line; shadow the individual dashes instead.
 - A persisted command list proves only that commands were attempted. When evidence claims a specific failing phase, record each command result and require one unique command whose operation, destination, SDK, and nonzero exit code all match the claimed outcome.
 - Xcode DVT can label verified external-capability metadata as `Failure Reason:` inside an otherwise recognized destination envelope. Exempt only the one exact, version-validated metadata line after the full envelope matches, then run the normal mixed product/error scan over every other line.
 - `apply_patch` defaults to the shared thread working directory, so isolated-session patches must use an absolute target path inside an explicitly writable workspace root; a shell-writable external temp worktree can still fall outside that boundary or send a relative patch to the wrong checkout.
@@ -309,3 +312,5 @@
 - macOS live-proof 脚本必须解析实际 native/runtime 路径，不能假设工具都在 `/usr/bin`；对 MobileAsset binary plist 应抽取精确 scalar key path，不应要求整个 plist 可转换成 JSON。
 - 生产兼容常量的完整 hash 必须从当前 Issue 原文与 live 重算值逐字交叉确认；只记住前后缀或让 fixture 复制同一误值，会制造同步 oracle 盲点。
 - Public MVP 的原生、浏览器、真人与设备证据只能阻断 Public MVP 声明；不得把资格路线串成 Product MVP / Web Technical Preview 改进的前置依赖。
+- Preview guide 的几何、可访问性与 viewport 测试全绿仍不能证明图例没有覆盖资产；把辅助说明放在 square pixel surface 的正常流之外，并直接断言 legend bounds 位于 surface 下方、guide computed border 为设计要求的 1px。
+- 跨浏览器比较 DOM bounding box 时应使用小于可见像素、但覆盖布局引擎亚像素量化的显式 CSS-pixel 容差；十进制 `toBeCloseTo` 精度可能把 0.00002px 的 On/Off 差异或 0.1px 内的居中量化误报为产品回归。

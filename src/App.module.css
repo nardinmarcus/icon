@@ -806,6 +806,34 @@
   font-size: var(--type-micro);
 }
 
+.previewMeta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.calibrationToggle {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: var(--type-caption);
+}
+
+.calibrationToggle strong {
+  color: var(--color-action);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+}
+
 .sourceSummary {
   display: grid;
   min-width: 0;
@@ -1459,16 +1487,37 @@
   background-size: 24px 24px;
 }
 
-.previewCanvas,
+.previewComposition,
 .emptyPreview {
   width: min(420px, 72%, 52dvh);
+}
+
+.previewComposition {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.previewCompositionWithCalibration {
+  width: min(420px, 72%, 36dvh);
+}
+
+.previewSurface,
+.emptyPreview {
   aspect-ratio: 1;
-  border-radius: 25%;
   box-shadow: var(--shadow-product);
 }
 
+.previewSurface {
+  position: relative;
+  overflow: visible;
+}
+
 .previewCanvas {
+  display: block;
+  width: 100%;
   height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
   background: var(--color-surface);
 }
 
@@ -1476,8 +1525,69 @@
   display: grid;
   place-items: center;
   border: 1px solid var(--color-hairline-strong);
+  border-radius: 25%;
   background: var(--color-surface-raised);
   box-shadow: none;
+}
+
+.calibrationOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.calibrationShape {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.androidMaskedViewport {
+  border: 1px solid white;
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 92%)) drop-shadow(0 0 1px rgb(0 0 0 / 92%));
+}
+
+.androidSafeZone,
+.webSafeZone {
+  border: 1px dashed white;
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 92%)) drop-shadow(0 0 1px rgb(0 0 0 / 92%));
+}
+
+.webSafeZone {
+  border-radius: var(--radius-round);
+}
+
+.calibrationLegend {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-utility);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--type-micro);
+  line-height: 1.35;
+}
+
+.calibrationLegend > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.calibrationLegend i {
+  width: 18px;
+  flex: 0 0 auto;
+  border-top: 2px solid currentcolor;
+}
+
+.calibrationLegend .solidKey {
+  border-top-style: solid;
+}
+
+.calibrationLegend .dashedKey {
+  border-top-style: dashed;
 }
 
 .emptyPreview span {
@@ -2059,6 +2169,12 @@
   }
 
   .previewHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .previewMeta {
+    width: 100%;
     align-items: flex-start;
     flex-direction: column;
   }

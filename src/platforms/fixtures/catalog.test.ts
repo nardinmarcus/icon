@@ -90,6 +90,40 @@ describe('fixtureCatalog', () => {
     expect(bundle.spec.spec.manifestFragment.replacesWholeManifest).toBe(false)
   })
 
+  it('exposes the exact integrity-checked calibration guide identities and geometry', async () => {
+    const integrity = await fixtureCatalog.verifyIntegrity()
+    const androidIntegrity = integrity.find((result) => result.fixtureId === 'android-launcher-spec')
+    const webIntegrity = integrity.find((result) => result.fixtureId === 'web-pwa-icons-spec')
+    expect(androidIntegrity).toEqual({
+      fixtureId: 'android-launcher-spec',
+      expectedHash: 'sha256-3dbcce3d755c2740ede6269a23d28ed26fa8b8ef19dfaffacd17ef7d4e3ce809',
+      actualHash: 'sha256-3dbcce3d755c2740ede6269a23d28ed26fa8b8ef19dfaffacd17ef7d4e3ce809',
+      valid: true,
+    })
+    expect(webIntegrity).toEqual({
+      fixtureId: 'web-pwa-icons-spec',
+      expectedHash: 'sha256-b0734b4dcfad43716602acf7671d31b620dacd789aba467dddacf4536d4f1614',
+      actualHash: 'sha256-b0734b4dcfad43716602acf7671d31b620dacd789aba467dddacf4536d4f1614',
+      valid: true,
+    })
+
+    const android = fixtureCatalog.get('android')
+    const web = fixtureCatalog.get('web')
+    if (android.spec.platform !== 'android') throw new Error('Expected Android fixture.')
+    if (web.spec.platform !== 'web') throw new Error('Expected Web fixture.')
+    expect(android.spec.spec.adaptive).toMatchObject({
+      layerCanvasDp: 108,
+      maskedViewportDp: 72,
+      guaranteedSafeZoneDp: 66,
+    })
+    expect(web.spec.spec.maskableSafeZone).toEqual({
+      shape: 'circle',
+      centerXRatio: 0.5,
+      centerYRatio: 0.5,
+      radiusOfMinimumDimensionRatio: 0.4,
+    })
+  })
+
   it('resolves typed Slice 1 profiles with closed artifact references', () => {
     const android = fixtureCatalog.resolveArtifacts('android', 'slice1', {
       targetEnabled: true,

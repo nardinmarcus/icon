@@ -224,6 +224,200 @@ async function importPathOnlySource(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
+async function recoverySnapshot(page: Page): Promise<Readonly<{
+  id: string
+  formatVersion: number
+  updatedAt: number
+  byteLength: number
+  sha256: string
+  bytes: readonly number[]
+}>> {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('icon-recovery', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const database = request.result
+      const transaction = database.transaction('snapshots', 'readonly')
+      const getRequest = transaction.objectStore('snapshots').get('current-project')
+      getRequest.onerror = () => reject(getRequest.error)
+      getRequest.onsuccess = () => {
+        const record = getRequest.result as {
+          id: string
+          formatVersion: number
+          updatedAt: number
+          byteLength: number
+          sha256: string
+          bytes: Uint8Array
+        } | undefined
+        if (!record) {
+          reject(new Error('Expected a recovery snapshot.'))
+          return
+        }
+        resolve({ ...record, bytes: Array.from(record.bytes) })
+      }
+      transaction.oncomplete = () => database.close()
+    }
+  }))
+}
+
+test('shows fixture-backed calibration guides only in supported Live Preview contexts', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
+
+  await importPathOnlySource(page)
+  const control = page.getByRole('button', { name: 'Calibration guides' })
+  await expect(control).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toBeVisible()
+  await expect(page.getByText('Android / Adaptive Preview Context · layer canvas 108dp', { exact: true })).toBeVisible()
+  await expect(page.getByText('Masked viewport · 72dp · solid', { exact: true })).toBeVisible()
+  await expect(page.getByText('Conservative safe zone · 66dp · dashed', { exact: true })).toBeVisible()
+  await expect(page.getByText(
+    'Actual launcher masks vary by OEM, launcher, and device and are not certified by this Preview.',
+    { exact: true },
+  )).toBeVisible()
+
+  const surface = page.getByLabel('Rendered icon preview')
+  const surfaceBox = await surface.boundingBox()
+  const viewportBox = await page.getByLabel('72dp masked viewport guide').boundingBox()
+  const safeZoneBox = await page.getByLabel('66dp conservative safe zone guide').boundingBox()
+  expect((surfaceBox?.width ?? 0) / (surfaceBox?.height ?? 1)).toBeCloseTo(1, 5)
+  expect((viewportBox?.width ?? 0) / (surfaceBox?.width ?? 1)).toBeCloseTo(2 / 3, 2)
+  expect((safeZoneBox?.width ?? 0) / (surfaceBox?.width ?? 1)).toBeCloseTo(11 / 18, 2)
+  expect(await surface.evaluate((element) => getComputedStyle(element).borderRadius)).toBe('0px')
+  expect(await page.getByLabel('72dp masked viewport guide').evaluate((element) => getComputedStyle(element).borderWidth)).toBe('1px')
+  const androidLegendBox = await page.getByRole('note', { name: 'Android Adaptive calibration legend' }).boundingBox()
+  const previewNoteBox = await page.getByText(
+    'This canvas shows one resolved scope. Download includes every delivered scope for each enabled target.',
+    { exact: true },
+  ).boundingBox()
+  expect(androidLegendBox?.y ?? 0).toBeGreaterThanOrEqual((surfaceBox?.y ?? 0) + (surfaceBox?.height ?? 0))
+  expect((androidLegendBox?.y ?? 0) + (androidLegendBox?.height ?? 0)).toBeLessThanOrEqual(previewNoteBox?.y ?? 0)
+
+  await control.click()
+  await expect(control).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toHaveCount(0)
+  const guidesOffSurfaceBox = await surface.boundingBox()
+  expect(Math.abs((guidesOffSurfaceBox?.width ?? 0) - (surfaceBox?.width ?? 0))).toBeLessThanOrEqual(0.001)
+  expect(Math.abs((guidesOffSurfaceBox?.height ?? 0) - (surfaceBox?.height ?? 0))).toBeLessThanOrEqual(0.001)
+  await control.click()
+  await expect(control).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('button', { name: 'Customize Android' }).click()
+  const androidScopes = page.getByRole('group', { name: 'Android override scope' })
+  for (const scope of ['Monochrome', 'Legacy', 'Play Store']) {
+    await androidScopes.getByRole('button', { name: scope, exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toHaveCount(0)
+  }
+  await androidScopes.getByRole('button', { name: 'Adaptive', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('button', { name: 'Preview Web' }).click()
+  await page.getByRole('button', { name: 'Customize Web' }).click()
+  const webScopes = page.getByRole('group', { name: 'Web override scope' })
+  await webScopes.getByRole('button', { name: 'Maskable' }).click()
+  await expect(control).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'Web Maskable calibration guides' })).toBeVisible()
+  await expect(page.getByText('Web / Maskable Preview Context · mask-application guidance', { exact: true })).toBeVisible()
+  await expect(page.getByText('Safe zone · centered 80% diameter · dashed', { exact: true })).toBeVisible()
+  await expect(page.getByText(
+    'Only the fixture-defined safe zone is presented as geometric authority. User-agent mask shapes vary.',
+    { exact: true },
+  )).toBeVisible()
+
+  const webGuideBox = await page.getByLabel('Centered 80% diameter maskable safe zone guide').boundingBox()
+  const webSurfaceBox = await surface.boundingBox()
+  expect((webGuideBox?.width ?? 0) / (webSurfaceBox?.width ?? 1)).toBeCloseTo(0.8, 2)
+  const webGuideCenterX = (webGuideBox?.x ?? 0) + (webGuideBox?.width ?? 0) / 2
+  const webGuideCenterY = (webGuideBox?.y ?? 0) + (webGuideBox?.height ?? 0) / 2
+  const webSurfaceCenterX = (webSurfaceBox?.x ?? 0) + (webSurfaceBox?.width ?? 0) / 2
+  const webSurfaceCenterY = (webSurfaceBox?.y ?? 0) + (webSurfaceBox?.height ?? 0) / 2
+  expect(Math.abs(webGuideCenterX - webSurfaceCenterX)).toBeLessThanOrEqual(0.125)
+  expect(Math.abs(webGuideCenterY - webSurfaceCenterY)).toBeLessThanOrEqual(0.125)
+
+  await webScopes.getByRole('button', { name: 'Base' }).click()
+  await expect(control).toHaveCount(0)
+  await expect(page.getByText(/fixture-defined safe zone is presented as geometric authority/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Preview iOS' }).click()
+  await page.getByRole('button', { name: 'Customize iOS' }).click()
+  const iosScopes = page.getByRole('group', { name: 'iOS override scope' })
+  for (const scope of ['Any', 'Dark', 'Tinted']) {
+    await iosScopes.getByRole('button', { name: scope, exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
+    await expect(page.getByLabel('72dp masked viewport guide')).toHaveCount(0)
+    await expect(page.getByLabel('Centered 80% diameter maskable safe zone guide')).toHaveCount(0)
+  }
+
+  await page.getByRole('button', { name: 'Preview Android' }).click()
+  await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('checkbox', { name: 'Include Android in Preview and Download' }).click()
+  await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
+})
+
+test('keeps calibration guide state out of project, history, recovery, Doctor, and fixed ZIP bytes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.clock.setFixedTime(new Date('2026-07-26T00:00:00.000Z'))
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  const firstRecovery = await recoverySnapshot(page)
+
+  const firstSave = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  const firstProjectBytes = await downloadBytes(await firstSave)
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Redo' })).toBeDisabled()
+  expect(await page.evaluate(() => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  })).toBe(false)
+
+  const firstExport = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const firstZipBytes = await downloadBytes(await firstExport)
+  const firstEntries = unzipSync(firstZipBytes)
+  const firstDoctor = new TextDecoder().decode(firstEntries['icon-doctor.json'])
+  const firstArtifactHashes = artifactEntryHashes(firstEntries)
+  await expect(page.getByText('Last export passed')).toBeVisible()
+
+  const guides = page.getByRole('button', { name: 'Calibration guides' })
+  await guides.click()
+  await expect(guides).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Preview Web' }).click()
+  await page.getByRole('button', { name: 'Customize Web' }).click()
+  await page.getByRole('group', { name: 'Web override scope' }).getByRole('button', { name: 'Maskable' }).click()
+  await expect(guides).toHaveAttribute('aria-pressed', 'false')
+  await guides.click()
+  await page.getByRole('button', { name: 'Preview Android' }).click()
+  await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(800)
+  expect(await recoverySnapshot(page)).toEqual(firstRecovery)
+
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Redo' })).toBeDisabled()
+  expect(await page.evaluate(() => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  })).toBe(false)
+
+  const secondSave = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  const secondProjectBytes = await downloadBytes(await secondSave)
+  expect(secondProjectBytes).toEqual(firstProjectBytes)
+
+  const secondExport = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const secondZipBytes = await downloadBytes(await secondExport)
+  const secondEntries = unzipSync(secondZipBytes)
+  expect(new TextDecoder().decode(secondEntries['icon-doctor.json'])).toBe(firstDoctor)
+  expect(artifactEntryHashes(secondEntries)).toEqual(firstArtifactHashes)
+  expect(secondZipBytes).toEqual(firstZipBytes)
+  await expect(page.getByText('Last export passed')).toBeVisible()
+})
+
 test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }) => {
   const consoleErrors: string[] = []
   const failedRequests: string[] = []
