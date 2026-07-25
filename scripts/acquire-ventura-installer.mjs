@@ -5,6 +5,7 @@ import { createReadStream } from 'node:fs'
 import {
   lstat,
   mkdir,
+  mkdtemp,
   readFile,
   rename,
   rm,
@@ -30,8 +31,8 @@ import {
   selectScopedIpv4Resolver,
   validatePackageResultForResume,
   validatePhysicalSocketMetadata,
-  verifyInstallerApplication,
   verifyPackageForMaterialization,
+  verifyVenturaInstallerAcceptance,
 } from './ventura-installer-acquisition.mjs'
 
 const PHYSICAL_INTERFACE = 'en0'
@@ -53,6 +54,7 @@ Commands:
   probe        Run the bounded physical-interface and unrelated-control check.
   run          Probe, resume acquisition, verify, and materialize the installer.
   materialize  Re-verify a completed task-private package and materialize it.
+  verify       Read-only verification of the retained package and existing app.
   cleanup      Remove only Issue #63 task-private transfer state.
 `
 
@@ -111,7 +113,15 @@ function collectChild(child, timeoutMs) {
     child.on('error', () => {
       clearTimeout(timer)
       activeChildren.delete(child)
-      resolve({ status: null, stdout: '', stderr: '', overflow, timedOut, spawnError: true })
+      resolve({
+        status: null,
+        signal: null,
+        stdout: '',
+        stderr: '',
+        overflow,
+        timedOut,
+        spawnError: true,
+      })
     })
     child.on('close', (status, signal) => {
       clearTimeout(timer)
@@ -161,6 +171,18 @@ function commandEvidence(result) {
     status: result.status,
     stdout: result.stdout,
     stderr: result.stderr,
+  }
+}
+
+function commandLifecycleEvidence(result) {
+  return {
+    status: result.status,
+    signal: result.signal ?? null,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    overflow: result.overflow,
+    timedOut: result.timedOut,
+    spawnError: result.spawnError,
   }
 }
 
@@ -450,22 +472,7 @@ function systemAdapter() {
         timeoutMs: 120_000,
       }),
     ),
-    readPlist: async (plistPath) => {
-      const result = await runCommand('/usr/bin/plutil', [
-        '-convert',
-        'json',
-        '-o',
-        '-',
-        plistPath,
-      ])
-      assertCommandSucceeded(result, 'INSTALLER_METADATA_INVALID')
-      try {
-        return JSON.parse(result.stdout)
-      } catch {
-        fixedFailure('INSTALLER_METADATA_INVALID')
-      }
-    },
-    codesignVerify: async (appPath) => commandEvidence(
+    codesignVerify: async (appPath) => commandLifecycleEvidence(
       await runCommand('/usr/bin/codesign', [
         '--verify',
         '--deep',
@@ -474,17 +481,96 @@ function systemAdapter() {
         appPath,
       ], { timeoutMs: 300_000 }),
     ),
-    codesignDisplay: async (appPath) => commandEvidence(
+    codesignVerifyFile: async (filePath) => commandLifecycleEvidence(
+      await runCommand('/usr/bin/codesign', [
+        '--verify',
+        '--strict',
+        '--verbose=2',
+        filePath,
+      ], { timeoutMs: 120_000 }),
+    ),
+    codesignDisplay: async (appPath) => commandLifecycleEvidence(
       await runCommand('/usr/bin/codesign', ['-d', '--verbose=4', appPath]),
     ),
-    hdiutilVerify: async (dmgPath) => commandEvidence(
+    hdiutilVerify: async (dmgPath) => commandLifecycleEvidence(
       await runCommand('/usr/bin/hdiutil', ['verify', dmgPath], {
         timeoutMs: 1_800_000,
       }),
     ),
-    startosinstallUsage: async (binaryPath) => commandEvidence(
-      await runCommand(binaryPath, ['--usage'], { timeoutMs: 60_000 }),
+    architectures: async (filePath) => commandLifecycleEvidence(
+      await runCommand('/usr/bin/lipo', ['-archs', filePath]),
     ),
+    readMobileAssetCatalog: async (dmgPath) => {
+      const probeRoot = await mkdtemp(path.join(os.tmpdir(), 'icon-ventura-catalog-'))
+      const mountPoint = path.join(probeRoot, 'mount')
+      await mkdir(mountPoint, { mode: 0o700 })
+      let attached = false
+      let detachFailed = false
+      try {
+        const attach = await runCommand('/usr/bin/hdiutil', [
+          'attach',
+          '-readonly',
+          '-nobrowse',
+          '-mountpoint',
+          mountPoint,
+          dmgPath,
+        ], { timeoutMs: 1_800_000 })
+        assertCommandSucceeded(attach, 'MOBILE_ASSET_CATALOG_INVALID')
+        attached = true
+        const catalogPath = path.join(
+          mountPoint,
+          'com_apple_MobileAsset_MacSoftwareUpdate',
+          'com_apple_MobileAsset_MacSoftwareUpdate.xml',
+        )
+        const bytes = await readFile(catalogPath)
+        const records = []
+        for (let index = 0; index < 128; index += 1) {
+          const [version, build] = await Promise.all([
+            runCommand('/usr/bin/plutil', [
+              '-extract',
+              `Assets.${index}.OSVersion`,
+              'raw',
+              '-o',
+              '-',
+              catalogPath,
+            ]),
+            runCommand('/usr/bin/plutil', [
+              '-extract',
+              `Assets.${index}.Build`,
+              'raw',
+              '-o',
+              '-',
+              catalogPath,
+            ]),
+          ])
+          if (version.status !== 0 && build.status !== 0
+              && version.signal === null && build.signal === null
+              && !version.overflow && !build.overflow
+              && !version.timedOut && !build.timedOut
+              && !version.spawnError && !build.spawnError) {
+            break
+          }
+          assertCommandSucceeded(version, 'MOBILE_ASSET_CATALOG_INVALID')
+          assertCommandSucceeded(build, 'MOBILE_ASSET_CATALOG_INVALID')
+          records.push({
+            version: version.stdout.trim(),
+            build: build.stdout.trim(),
+          })
+        }
+        return { bytes, records }
+      } finally {
+        if (attached) {
+          const detach = await runCommand('/usr/bin/hdiutil', [
+            'detach',
+            mountPoint,
+          ], { timeoutMs: 120_000, allowAfterCancellation: true })
+          detachFailed = detach.status !== 0 || detach.signal !== null
+            || detach.overflow || detach.timedOut || detach.spawnError
+        }
+        await rm(probeRoot, { recursive: true, force: true })
+        if (detachFailed) fixedFailure('MOBILE_ASSET_CATALOG_INVALID')
+      }
+    },
   }
 }
 
@@ -639,13 +725,14 @@ async function materialize(packagePath, packageEvidence, integrity) {
       fixedFailure('MATERIALIZATION_FAILED')
     }
   }
-  let app
+  let accepted
   try {
-    app = await verifyInstallerApplication({
+    accepted = await verifyVenturaInstallerAcceptance({
       appPath: DESTINATION_APP,
-      product: VENTURA_INSTALLER_PRODUCT,
-      packageSha256: verifiedPackage.sha256,
+      packagePath,
+      integrity,
       system: systemAdapter(),
+      assertActive: () => cancellation.assertActive(),
     })
   } catch {
     if (await destinationExists()) {
@@ -659,7 +746,7 @@ async function materialize(packagePath, packageEvidence, integrity) {
     fixedFailure('MATERIALIZATION_FAILED')
   }
   cancellation.assertActive()
-  return { package: verifiedPackage, app }
+  return accepted
 }
 
 function successfulResult(identity, materialized) {
@@ -778,8 +865,7 @@ async function runAcquisition() {
   })
 }
 
-async function resumeMaterialization() {
-  const packagePath = path.join(SCRATCH_ROOT, 'InstallAssistant.pkg')
+async function readRetainedIntegrity() {
   const integrityBytes = await readFile(
     path.join(SCRATCH_ROOT, 'InstallAssistant.pkg.integrityDataV1'),
   )
@@ -794,6 +880,12 @@ async function resumeMaterialization() {
   } catch {
     fixedFailure('PACKAGE_RESULT_INVALID')
   }
+  return integrity
+}
+
+async function resumeMaterialization() {
+  const packagePath = path.join(SCRATCH_ROOT, 'InstallAssistant.pkg')
+  const integrity = await readRetainedIntegrity()
   const identity = createObjectIdentity(VENTURA_INSTALLER_PRODUCT, integrity)
   const ranges = createRangePlan(integrity.chunks, RANGE_BYTES)
   const packageResult = JSON.parse(
@@ -815,6 +907,33 @@ async function resumeMaterialization() {
   })
   await persistSuccessAndCleanTransfer(result)
   return result
+}
+
+async function runReadOnlyVerification() {
+  const packagePath = path.join(SCRATCH_ROOT, 'InstallAssistant.pkg')
+  const integrity = await readRetainedIntegrity()
+  let accepted
+  try {
+    accepted = await verifyVenturaInstallerAcceptance({
+      appPath: DESTINATION_APP,
+      packagePath,
+      integrity,
+      system: systemAdapter(),
+      assertActive: () => cancellation.assertActive(),
+    })
+  } catch {
+    fixedFailure('INSTALLER_ACCEPTANCE_FAILED')
+  }
+  return {
+    schemaVersion: 1,
+    status: 'passed',
+    operation: 'read-only-verification',
+    productId: VENTURA_INSTALLER_PRODUCT.productId,
+    version: VENTURA_INSTALLER_PRODUCT.version,
+    build: VENTURA_INSTALLER_PRODUCT.build,
+    package: accepted.package,
+    app: accepted.app,
+  }
 }
 
 async function cleanupScratch() {
@@ -847,7 +966,8 @@ async function main() {
     process.stdout.write(HELP)
     return
   }
-  if (extra.length !== 0 || !['probe', 'run', 'materialize', 'cleanup'].includes(command)) {
+  if (extra.length !== 0
+      || !['probe', 'run', 'materialize', 'verify', 'cleanup'].includes(command)) {
     fixedFailure('INVALID_INVOCATION')
   }
   let result
@@ -870,6 +990,8 @@ async function main() {
     result = await runAcquisition()
   } else if (command === 'materialize') {
     result = await resumeMaterialization()
+  } else if (command === 'verify') {
+    result = await runReadOnlyVerification()
   } else {
     result = await cleanupScratch()
   }

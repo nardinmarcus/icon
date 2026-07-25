@@ -891,17 +891,6 @@ export function parseRangeResponseHeaders(headers) {
   return Object.freeze({ status, contentLength, contentRange, etag, lastModified })
 }
 
-function flattenPlistValues(value, values = []) {
-  if (Array.isArray(value)) {
-    value.forEach((entry) => flattenPlistValues(entry, values))
-  } else if (value !== null && typeof value === 'object') {
-    Object.values(value).forEach((entry) => flattenPlistValues(entry, values))
-  } else if (typeof value === 'string' || typeof value === 'number') {
-    values.push(String(value))
-  }
-  return values
-}
-
 async function deterministicAppManifest(appPath) {
   const entries = []
   async function visit(directory, relativeDirectory) {
@@ -954,21 +943,476 @@ function validateCommandResult(result, context) {
   return result
 }
 
-function parseAppSignature(output) {
+function parseSoftwareSignature(output, expectedIdentifier, context) {
+  const identifiers = output
+    .split(/\r?\n/)
+    .map((line) => /^Identifier=(.+?)\s*$/.exec(line)?.[1])
+    .filter(Boolean)
   const authorities = output
     .split(/\r?\n/)
     .map((line) => /^Authority=(.+?)\s*$/.exec(line)?.[1])
     .filter(Boolean)
-  if (authorities.length < 3 || authorities.at(-1) !== 'Apple Root CA'
+  if (identifiers.length !== 1 || identifiers[0] !== expectedIdentifier
+      || authorities.length < 3 || authorities.at(-1) !== 'Apple Root CA'
       || authorities[0] !== 'Software Signing'
       || authorities.slice(1).some((authority) => !authority.startsWith('Apple '))) {
-    fail('installer app Apple authority chain is invalid.')
+    fail(`${context} Apple identity is invalid.`)
   }
   return Object.freeze({
     status: 'valid',
+    identifier: identifiers[0],
     authorities: Object.freeze(authorities),
     authorityChainSha256: digest('sha256', Buffer.from(authorities.join('\n'))).toString('hex'),
-    deepStrict: true,
+  })
+}
+
+const VENTURA_PACKAGE_SHA256 =
+  '5a5a197dfe87574119bfcdd123db567613999acd5a9d304c936280a31cb0e7c2'
+const VENTURA_INTEGRITY_DATA_SHA256 =
+  'f980b92a40845b44c202364d3623a58b7bf839290c04764032814be3dde22193'
+const VENTURA_MOBILE_ASSET_CATALOG_SHA256 =
+  '34fa69bd5426204267bda17d861f7eca7b0184337473a4e7f1fe78709407aebb'
+const VENTURA_APP_MANIFEST_SHA256 =
+  'e15f754bc00a9c0029978fcd6df743bcc646c2302913e9ec72d47a62d622d19d'
+const VENTURA_APP_PATH = '/Applications/Install macOS Ventura.app'
+const LEGACY_RESOURCE_ENVELOPE_DIAGNOSTIC =
+  'resource envelope is obsolete (custom omit rules)'
+const SOFTWARE_SIGNING_AUTHORITIES = Object.freeze([
+  'Software Signing',
+  'Apple Code Signing Certification Authority',
+  'Apple Root CA',
+])
+
+function validateSoftwareSignatureEvidence(value, identifier, context) {
+  assertExactKeys(
+    value,
+    ['status', 'identifier', 'authorities', 'authorityChainSha256'],
+    context,
+  )
+  const expectedAuthorityHash = digest(
+    'sha256',
+    Buffer.from(SOFTWARE_SIGNING_AUTHORITIES.join('\n')),
+  ).toString('hex')
+  if (value.status !== 'valid' || value.identifier !== identifier
+      || !isDeepStrictEqual(value.authorities, SOFTWARE_SIGNING_AUTHORITIES)
+      || value.authorityChainSha256 !== expectedAuthorityHash) {
+    fail(`${context} is invalid.`)
+  }
+}
+
+function validatePackageSignatureEvidence(value) {
+  assertExactKeys(
+    value,
+    ['status', 'authorities', 'authorityChainSha256'],
+    'package signature evidence',
+  )
+  const authorities = [
+    'Software Update',
+    'Apple Software Update Certification Authority',
+    'Apple Root CA',
+  ]
+  if (value.status !== 'valid' || !isDeepStrictEqual(value.authorities, authorities)
+      || value.authorityChainSha256
+        !== digest('sha256', Buffer.from(authorities.join('\n'))).toString('hex')) {
+    fail('package signature evidence is invalid.')
+  }
+}
+
+function validateProtectedIdentity(value, type, context) {
+  assertExactKeys(
+    value,
+    ['type', 'device', 'inode', 'bytes', 'mtimeMs', 'mode', 'uid', 'gid'],
+    context,
+  )
+  if (value.type !== type
+      || !['device', 'inode', 'bytes', 'mtimeMs', 'mode', 'uid', 'gid'].every(
+        (field) => Number.isSafeInteger(value[field]) && value[field] >= 0,
+      )) {
+    fail(`${context} is invalid.`)
+  }
+}
+
+function validateReadinessItem(item, {
+  identifier,
+  architectures,
+  contract,
+  context,
+}) {
+  assertExactKeys(item, ['mode', 'architectures', 'contract', 'signature'], context)
+  if (item.mode !== 0o755 || !isDeepStrictEqual(item.architectures, architectures)
+      || item.contract !== contract) {
+    fail(`${context} is invalid.`)
+  }
+  validateSoftwareSignatureEvidence(item.signature, identifier, `${context} signature`)
+}
+
+export function evaluateVenturaInstallerAcceptance(evidence) {
+  assertExactKeys(evidence, [
+    'appPath',
+    'product',
+    'package',
+    'mobileAssetCatalog',
+    'manifest',
+    'wholeAppCodesign',
+    'appSignature',
+    'sharedSupport',
+    'readiness',
+    'protectedIdentity',
+  ], 'Ventura installer acceptance evidence')
+  assertExactKeys(evidence.product, ['productId', 'version', 'build'], 'product evidence')
+  if (evidence.appPath !== VENTURA_APP_PATH
+      || evidence.product.productId !== VENTURA_INSTALLER_PRODUCT.productId
+      || evidence.product.version !== VENTURA_INSTALLER_PRODUCT.version
+      || evidence.product.build !== VENTURA_INSTALLER_PRODUCT.build) {
+    fail('Ventura installer product evidence is invalid.')
+  }
+
+  assertExactKeys(evidence.package, [
+    'bytes',
+    'sha256',
+    'integrityDataSha256',
+    'verifiedIntegrityChunks',
+    'catalogTocDigestChecksum',
+    'signature',
+  ], 'package acceptance evidence')
+  if (evidence.package.bytes !== VENTURA_INSTALLER_PRODUCT.packageBytes
+      || evidence.package.sha256 !== VENTURA_PACKAGE_SHA256
+      || evidence.package.integrityDataSha256 !== VENTURA_INTEGRITY_DATA_SHA256
+      || evidence.package.verifiedIntegrityChunks !== 1_164
+      || evidence.package.catalogTocDigestChecksum
+        !== VENTURA_INSTALLER_PRODUCT.catalogTocDigestChecksum) {
+    fail('package acceptance evidence is invalid.')
+  }
+  validatePackageSignatureEvidence(evidence.package.signature)
+
+  assertExactKeys(evidence.mobileAssetCatalog, [
+    'bytes',
+    'sha256',
+    'recordCount',
+    'matchingRecordCount',
+    'version',
+    'build',
+  ], 'MobileAsset catalog evidence')
+  if (evidence.mobileAssetCatalog.bytes !== 1_000_633
+      || evidence.mobileAssetCatalog.sha256 !== VENTURA_MOBILE_ASSET_CATALOG_SHA256
+      || evidence.mobileAssetCatalog.recordCount !== 74
+      || evidence.mobileAssetCatalog.matchingRecordCount !== 74
+      || evidence.mobileAssetCatalog.version !== VENTURA_INSTALLER_PRODUCT.version
+      || evidence.mobileAssetCatalog.build !== VENTURA_INSTALLER_PRODUCT.build) {
+    fail('MobileAsset catalog evidence is invalid.')
+  }
+
+  assertExactKeys(
+    evidence.manifest,
+    ['regularFileCount', 'relativeSymlinkCount', 'sha256'],
+    'app manifest evidence',
+  )
+  if (evidence.manifest.regularFileCount !== 721
+      || evidence.manifest.relativeSymlinkCount !== 25
+      || evidence.manifest.sha256 !== VENTURA_APP_MANIFEST_SHA256) {
+    fail('app manifest evidence is invalid.')
+  }
+
+  const wholeAppCodesign = evidence.wholeAppCodesign
+  assertExactKeys(wholeAppCodesign, [
+    'status',
+    'signal',
+    'stdout',
+    'stderr',
+    'overflow',
+    'timedOut',
+    'spawnError',
+  ], 'whole-app codesign evidence')
+  if (!Number.isInteger(wholeAppCodesign.status)
+      || wholeAppCodesign.signal !== null
+      || typeof wholeAppCodesign.stdout !== 'string'
+      || typeof wholeAppCodesign.stderr !== 'string'
+      || Buffer.byteLength(wholeAppCodesign.stdout, 'utf8') > 65_536
+      || Buffer.byteLength(wholeAppCodesign.stderr, 'utf8') > 65_536
+      || typeof wholeAppCodesign.overflow !== 'boolean'
+      || typeof wholeAppCodesign.timedOut !== 'boolean'
+      || typeof wholeAppCodesign.spawnError !== 'boolean'
+      || wholeAppCodesign.overflow || wholeAppCodesign.timedOut
+      || wholeAppCodesign.spawnError || wholeAppCodesign.stdout !== '') {
+    fail('whole-app codesign evidence is invalid.')
+  }
+  let signatureOutcome
+  if (wholeAppCodesign.status === 0) {
+    signatureOutcome = Object.freeze({ outcome: 'verified', deepStrict: true })
+  } else if (wholeAppCodesign.status === 1
+      && wholeAppCodesign.stderr
+        === `${VENTURA_APP_PATH}: ${LEGACY_RESOURCE_ENVELOPE_DIAGNOSTIC}\n`) {
+    signatureOutcome = Object.freeze({
+      outcome: 'apple-legacy-resource-envelope-compatible',
+      deepStrict: false,
+      diagnostic: LEGACY_RESOURCE_ENVELOPE_DIAGNOSTIC,
+    })
+  } else {
+    fail('installer app deep strict code signing failed.')
+  }
+  validateSoftwareSignatureEvidence(
+    evidence.appSignature,
+    'com.apple.InstallAssistant.macOSVentura',
+    'installer app signature evidence',
+  )
+
+  assertExactKeys(
+    evidence.sharedSupport,
+    ['bytes', 'sha256', 'hdiutil'],
+    'SharedSupport evidence',
+  )
+  if (evidence.sharedSupport.bytes !== VENTURA_INSTALLER_PRODUCT.packageBytes
+      || evidence.sharedSupport.sha256 !== VENTURA_PACKAGE_SHA256
+      || evidence.sharedSupport.hdiutil !== 'passed') {
+    fail('SharedSupport evidence is invalid.')
+  }
+
+  assertExactKeys(evidence.readiness, [
+    'startosinstall',
+    'createinstallmedia',
+    'createinstallmediaDylib',
+  ], 'readiness evidence')
+  validateReadinessItem(evidence.readiness.startosinstall, {
+    identifier: 'com.apple.InstallAssistant.startosinstall',
+    architectures: ['x86_64', 'arm64'],
+    contract: 'static-usage-and-volume',
+    context: 'startosinstall readiness evidence',
+  })
+  validateReadinessItem(evidence.readiness.createinstallmedia, {
+    identifier: 'com.apple.InstallAssistant.createinstallmedia',
+    architectures: ['x86_64', 'arm64'],
+    contract: 'static-dylib-reference',
+    context: 'createinstallmedia readiness evidence',
+  })
+  validateReadinessItem(evidence.readiness.createinstallmediaDylib, {
+    identifier: 'com.apple.createinstallmedia',
+    architectures: ['x86_64', 'arm64e'],
+    contract: 'static-usage-and-volume',
+    context: 'createinstallmedia dylib readiness evidence',
+  })
+
+  assertExactKeys(evidence.protectedIdentity, ['app', 'package'], 'protected identity')
+  for (const [name, type] of [['app', 'directory'], ['package', 'file']]) {
+    const pair = evidence.protectedIdentity[name]
+    assertExactKeys(pair, ['before', 'after'], `${name} protected identity`)
+    validateProtectedIdentity(pair.before, type, `${name} identity before`)
+    validateProtectedIdentity(pair.after, type, `${name} identity after`)
+    if (!isDeepStrictEqual(pair.before, pair.after)) {
+      fail(`${name} protected identity changed during acceptance.`)
+    }
+  }
+
+  return Object.freeze({
+    version: evidence.product.version,
+    build: evidence.product.build,
+    package: evidence.package,
+    mobileAssetCatalog: evidence.mobileAssetCatalog,
+    manifest: evidence.manifest,
+    signature: Object.freeze({
+      ...signatureOutcome,
+      displayIdentity: evidence.appSignature,
+    }),
+    sharedSupport: evidence.sharedSupport,
+    readiness: evidence.readiness,
+    protectedIdentity: Object.freeze({ app: 'unchanged', package: 'unchanged' }),
+  })
+}
+
+function validateLifecycleCommandResult(result, context) {
+  assertExactKeys(result, [
+    'status',
+    'signal',
+    'stdout',
+    'stderr',
+    'overflow',
+    'timedOut',
+    'spawnError',
+  ], context)
+  if (!Number.isInteger(result.status) || result.status < 0 || result.status > 255
+      || result.signal !== null
+      || typeof result.stdout !== 'string' || typeof result.stderr !== 'string'
+      || Buffer.byteLength(result.stdout, 'utf8') > 65_536
+      || Buffer.byteLength(result.stderr, 'utf8') > 65_536
+      || typeof result.overflow !== 'boolean'
+      || typeof result.timedOut !== 'boolean'
+      || typeof result.spawnError !== 'boolean') {
+    fail(`${context} result is invalid.`)
+  }
+  return result
+}
+
+function requireSucceededLifecycleCommand(result, context, { emptyStdout = false } = {}) {
+  const validated = validateLifecycleCommandResult(result, context)
+  if (validated.status !== 0 || validated.overflow || validated.timedOut
+      || validated.spawnError || emptyStdout && validated.stdout !== '') {
+    fail(`${context} failed.`)
+  }
+  return validated
+}
+
+function protectedFilesystemIdentity(entryStat, type) {
+  return Object.freeze({
+    type,
+    device: entryStat.dev,
+    inode: entryStat.ino,
+    bytes: entryStat.size,
+    mtimeMs: Math.trunc(entryStat.mtimeMs),
+    mode: entryStat.mode,
+    uid: entryStat.uid,
+    gid: entryStat.gid,
+  })
+}
+
+async function inspectReadinessFile({
+  filePath,
+  identifier,
+  architectures,
+  contract,
+  requiredStrings,
+  system,
+  context,
+}) {
+  const fileStat = await lstat(filePath)
+  if (!fileStat.isFile() || fileStat.isSymbolicLink()
+      || (fileStat.mode & 0o7777) !== 0o755 || fileStat.size < 1
+      || fileStat.size > 8 * 1024 * 1024) {
+    fail(`${context} file identity is invalid.`)
+  }
+  const bytes = await readFile(filePath)
+  if (bytes.length !== fileStat.size
+      || requiredStrings.some((value) => !bytes.includes(Buffer.from(value)))) {
+    fail(`${context} static contract is invalid.`)
+  }
+  requireSucceededLifecycleCommand(
+    await system.codesignVerifyFile(filePath),
+    `${context} codesign verify`,
+    { emptyStdout: true },
+  )
+  const display = requireSucceededLifecycleCommand(
+    await system.codesignDisplay(filePath),
+    `${context} codesign display`,
+  )
+  const architectureResult = requireSucceededLifecycleCommand(
+    await system.architectures(filePath),
+    `${context} architectures`,
+  )
+  const observedArchitectures = architectureResult.stdout.trim().split(/\s+/).filter(Boolean)
+  if (!isDeepStrictEqual(observedArchitectures, architectures)) {
+    fail(`${context} architectures are invalid.`)
+  }
+  return Object.freeze({
+    mode: fileStat.mode & 0o7777,
+    architectures: Object.freeze(observedArchitectures),
+    contract,
+    signature: parseSoftwareSignature(
+      `${display.stdout}\n${display.stderr}`,
+      identifier,
+      context,
+    ),
+  })
+}
+
+async function collectInstallerApplicationEvidence({ appPath, product, system }) {
+  const appStat = await lstat(appPath)
+  if (!appStat.isDirectory() || appStat.isSymbolicLink()) {
+    fail('materialized installer app identity is invalid.')
+  }
+  const contents = path.join(appPath, 'Contents')
+  const wholeAppCodesign = validateLifecycleCommandResult(
+    await system.codesignVerify(appPath),
+    'whole-app codesign verify',
+  )
+  const codesignDisplay = requireSucceededLifecycleCommand(
+    await system.codesignDisplay(appPath),
+    'codesign display',
+  )
+  const appSignature = parseSoftwareSignature(
+    `${codesignDisplay.stdout}\n${codesignDisplay.stderr}`,
+    'com.apple.InstallAssistant.macOSVentura',
+    'installer app',
+  )
+  const sharedSupportPath = path.join(contents, 'SharedSupport', 'SharedSupport.dmg')
+  const sharedSupportStat = await lstat(sharedSupportPath)
+  if (!sharedSupportStat.isFile() || sharedSupportStat.isSymbolicLink()) {
+    fail('SharedSupport.dmg is unavailable.')
+  }
+  requireSucceededLifecycleCommand(
+    await system.hdiutilVerify(sharedSupportPath),
+    'hdiutil verify',
+  )
+  const startosinstallPath = path.join(contents, 'Resources', 'startosinstall')
+  const createinstallmediaPath = path.join(contents, 'Resources', 'createinstallmedia')
+  const createinstallmediaDylibPath = path.join(
+    contents,
+    'Resources',
+    'createinstallmedia.dylib',
+  )
+  const catalog = await system.readMobileAssetCatalog(sharedSupportPath)
+  assertExactKeys(catalog, ['bytes', 'records'], 'MobileAsset catalog')
+  if (!Buffer.isBuffer(catalog.bytes) || catalog.bytes.length < 1
+      || catalog.bytes.length > 2 * 1024 * 1024 || !Array.isArray(catalog.records)
+      || catalog.records.length < 1 || catalog.records.length > 128) {
+    fail('MobileAsset catalog is invalid.')
+  }
+  for (const record of catalog.records) {
+    assertExactKeys(record, ['version', 'build'], 'MobileAsset catalog record')
+    if (typeof record.version !== 'string' || typeof record.build !== 'string') {
+      fail('MobileAsset catalog record is invalid.')
+    }
+  }
+  const matchingRecordCount = catalog.records.filter(
+    (record) => record.version === product.version && record.build === product.build,
+  ).length
+  if (matchingRecordCount !== catalog.records.length) {
+    fail('MobileAsset catalog Ventura version or build is invalid.')
+  }
+  const readiness = Object.freeze({
+    startosinstall: await inspectReadinessFile({
+      filePath: startosinstallPath,
+      identifier: 'com.apple.InstallAssistant.startosinstall',
+      architectures: ['x86_64', 'arm64'],
+      contract: 'static-usage-and-volume',
+      requiredStrings: ['Usage: startosinstall --volume', '--usage, prints this message.'],
+      system,
+      context: 'startosinstall',
+    }),
+    createinstallmedia: await inspectReadinessFile({
+      filePath: createinstallmediaPath,
+      identifier: 'com.apple.InstallAssistant.createinstallmedia',
+      architectures: ['x86_64', 'arm64'],
+      contract: 'static-dylib-reference',
+      requiredStrings: ['createinstallmedia.dylib'],
+      system,
+      context: 'createinstallmedia',
+    }),
+    createinstallmediaDylib: await inspectReadinessFile({
+      filePath: createinstallmediaDylibPath,
+      identifier: 'com.apple.createinstallmedia',
+      architectures: ['x86_64', 'arm64e'],
+      contract: 'static-usage-and-volume',
+      requiredStrings: ['Usage: createinstallmedia --volume'],
+      system,
+      context: 'createinstallmedia dylib',
+    }),
+  })
+  return Object.freeze({
+    mobileAssetCatalog: Object.freeze({
+      bytes: catalog.bytes.length,
+      sha256: digest('sha256', catalog.bytes).toString('hex'),
+      recordCount: catalog.records.length,
+      matchingRecordCount,
+      version: product.version,
+      build: product.build,
+    }),
+    manifest: await deterministicAppManifest(appPath),
+    wholeAppCodesign,
+    appSignature,
+    sharedSupport: Object.freeze({
+      bytes: sharedSupportStat.size,
+      sha256: await digestFile(sharedSupportPath),
+      hdiutil: 'passed',
+    }),
+    readiness,
   })
 }
 
@@ -978,72 +1422,28 @@ export async function verifyInstallerApplication({
   packageSha256,
   system,
 }) {
-  const appStat = await lstat(appPath)
-  if (!appStat.isDirectory() || appStat.isSymbolicLink()
-      || !/^[a-f0-9]{64}$/.test(packageSha256)) {
+  if (!/^[a-f0-9]{64}$/.test(packageSha256)) {
     fail('materialized installer app identity is invalid.')
   }
-  const contents = path.join(appPath, 'Contents')
-  const appInfoPath = path.join(contents, 'Info.plist')
-  const installInfoPath = path.join(contents, 'SharedSupport', 'InstallInfo.plist')
-  const metadataValues = [
-    ...flattenPlistValues(await system.readPlist(appInfoPath)),
-    ...flattenPlistValues(await system.readPlist(installInfoPath)),
-  ]
-  if (!metadataValues.includes(product.version) || !metadataValues.includes(product.build)) {
-    fail('materialized installer app Ventura version or build is invalid.')
-  }
-  const codesignVerify = validateCommandResult(
-    await system.codesignVerify(appPath),
-    'codesign verify',
-  )
-  if (codesignVerify.status !== 0 || codesignVerify.stdout !== '') {
+  const evidence = await collectInstallerApplicationEvidence({ appPath, product, system })
+  const codesign = evidence.wholeAppCodesign
+  if (codesign.status !== 0 || codesign.overflow || codesign.timedOut
+      || codesign.spawnError || codesign.stdout !== '') {
     fail('installer app deep strict code signing failed.')
   }
-  const codesignDisplay = validateCommandResult(
-    await system.codesignDisplay(appPath),
-    'codesign display',
-  )
-  if (codesignDisplay.status !== 0) fail('installer app signature identity is unavailable.')
-  const signature = parseAppSignature(`${codesignDisplay.stdout}\n${codesignDisplay.stderr}`)
-  const sharedSupportPath = path.join(contents, 'SharedSupport', 'SharedSupport.dmg')
-  const sharedSupportStat = await lstat(sharedSupportPath)
-  if (!sharedSupportStat.isFile() || sharedSupportStat.isSymbolicLink()) {
-    fail('SharedSupport.dmg is unavailable.')
-  }
-  const hdiutil = validateCommandResult(
-    await system.hdiutilVerify(sharedSupportPath),
-    'hdiutil verify',
-  )
-  if (hdiutil.status !== 0) fail('SharedSupport.dmg verification failed.')
-  const startosinstallPath = path.join(contents, 'Resources', 'startosinstall')
-  const createinstallmediaPath = path.join(contents, 'Resources', 'createinstallmedia')
-  const startosinstallStat = await lstat(startosinstallPath)
-  const createinstallmediaStat = await lstat(createinstallmediaPath)
-  if (!startosinstallStat.isFile() || startosinstallStat.isSymbolicLink()
-      || !createinstallmediaStat.isFile() || createinstallmediaStat.isSymbolicLink()) {
-    fail('installer readiness binaries are unavailable.')
-  }
-  const startosinstall = validateCommandResult(
-    await system.startosinstallUsage(startosinstallPath),
-    'startosinstall usage',
-  )
-  if (startosinstall.status !== 0) fail('startosinstall usage verification failed.')
   return Object.freeze({
     version: product.version,
     build: product.build,
     packageSha256,
-    manifest: await deterministicAppManifest(appPath),
-    signature,
-    sharedSupport: Object.freeze({
-      bytes: sharedSupportStat.size,
-      sha256: await digestFile(sharedSupportPath),
-      hdiutil: 'passed',
+    manifest: evidence.manifest,
+    mobileAssetCatalog: evidence.mobileAssetCatalog,
+    signature: Object.freeze({
+      ...evidence.appSignature,
+      outcome: 'verified',
+      deepStrict: true,
     }),
-    readiness: Object.freeze({
-      startosinstallUsage: 'passed',
-      createinstallmedia: 'present',
-    }),
+    sharedSupport: evidence.sharedSupport,
+    readiness: evidence.readiness,
   })
 }
 
@@ -1073,8 +1473,76 @@ export async function verifyPackageForMaterialization({
   return Object.freeze({
     bytes: observed.bytes,
     sha256: observed.sha256,
+    integrityDataSha256: observed.integrityDataSha256,
+    verifiedIntegrityChunks: observed.verifiedIntegrityChunks,
+    catalogTocDigestChecksum: observed.catalogTocDigestChecksum,
     signature: parsePackageSignature(
       `${signatureResult.stdout}\n${signatureResult.stderr}`,
     ),
   })
+}
+
+export async function verifyVenturaInstallerAcceptance({
+  appPath,
+  packagePath,
+  integrity,
+  system,
+  assertActive = () => {},
+}) {
+  const [appBeforeStat, packageBeforeStat] = await Promise.all([
+    lstat(appPath),
+    lstat(packagePath),
+  ])
+  if (!appBeforeStat.isDirectory() || appBeforeStat.isSymbolicLink()
+      || !packageBeforeStat.isFile() || packageBeforeStat.isSymbolicLink()) {
+    fail('protected installer identity is invalid.')
+  }
+  const appBefore = protectedFilesystemIdentity(appBeforeStat, 'directory')
+  const packageBefore = protectedFilesystemIdentity(packageBeforeStat, 'file')
+  const packageEvidence = await verifyPackageForMaterialization({
+    packagePath,
+    expectedBytes: VENTURA_INSTALLER_PRODUCT.packageBytes,
+    expectedSha256: VENTURA_PACKAGE_SHA256,
+    integrity,
+    expectedCatalogTocDigestChecksum:
+      VENTURA_INSTALLER_PRODUCT.catalogTocDigestChecksum,
+    system,
+    assertActive,
+  })
+  assertActive()
+  const appEvidence = await collectInstallerApplicationEvidence({
+    appPath,
+    product: VENTURA_INSTALLER_PRODUCT,
+    system,
+  })
+  assertActive()
+  const [appAfterStat, packageAfterStat] = await Promise.all([
+    lstat(appPath),
+    lstat(packagePath),
+  ])
+  if (!appAfterStat.isDirectory() || appAfterStat.isSymbolicLink()
+      || !packageAfterStat.isFile() || packageAfterStat.isSymbolicLink()) {
+    fail('protected installer identity changed during acceptance.')
+  }
+  const app = evaluateVenturaInstallerAcceptance({
+    appPath,
+    product: {
+      productId: VENTURA_INSTALLER_PRODUCT.productId,
+      version: VENTURA_INSTALLER_PRODUCT.version,
+      build: VENTURA_INSTALLER_PRODUCT.build,
+    },
+    package: packageEvidence,
+    ...appEvidence,
+    protectedIdentity: {
+      app: {
+        before: appBefore,
+        after: protectedFilesystemIdentity(appAfterStat, 'directory'),
+      },
+      package: {
+        before: packageBefore,
+        after: protectedFilesystemIdentity(packageAfterStat, 'file'),
+      },
+    },
+  })
+  return Object.freeze({ package: packageEvidence, app })
 }

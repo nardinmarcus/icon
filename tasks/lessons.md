@@ -306,3 +306,5 @@
 - Never pass dynamic GitHub/Markdown text containing backticks inside a double-quoted shell argument; use single-quoted fields without command-substitution characters, stdin, or a structured API, then read the published body back verbatim.
 - 大文件 CDN 重复失败先从系统日志核对真实 interface/proxy path，不能只看顶层 softwareupdate error。
 - 固定 range probe digest 必须由同一官方 live bytes 与完整验明对象的本地对应前缀独立交叉确认；手工抄写的 hash 即使被单测同步复制，也不能成为 catalog identity 的可信 oracle。
+- macOS live-proof 脚本必须解析实际 native/runtime 路径，不能假设工具都在 `/usr/bin`；对 MobileAsset binary plist 应抽取精确 scalar key path，不应要求整个 plist 可转换成 JSON。
+- 生产兼容常量的完整 hash 必须从当前 Issue 原文与 live 重算值逐字交叉确认；只记住前后缀或让 fixture 复制同一误值，会制造同步 oracle 盲点。

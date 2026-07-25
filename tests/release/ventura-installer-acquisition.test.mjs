@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
@@ -16,6 +16,7 @@ import {
   createCancellationGate,
   createObjectIdentity,
   createRangePlan,
+  evaluateVenturaInstallerAcceptance,
   evaluateNetworkPostflight,
   parsePackageSignature,
   parseRangeResponseHeaders,
@@ -31,6 +32,135 @@ import {
 } from '../../scripts/ventura-installer-acquisition.mjs'
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest()
+const sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+const SOFTWARE_SIGNING_AUTHORITIES = Object.freeze([
+  'Software Signing',
+  'Apple Code Signing Certification Authority',
+  'Apple Root CA',
+])
+
+function softwareSignature(identifier) {
+  return {
+    status: 'valid',
+    identifier,
+    authorities: [...SOFTWARE_SIGNING_AUTHORITIES],
+    authorityChainSha256: sha256Hex(Buffer.from(SOFTWARE_SIGNING_AUTHORITIES.join('\n'))),
+  }
+}
+
+function lifecycleResult(overrides = {}) {
+  return {
+    status: 0,
+    signal: null,
+    stdout: '',
+    stderr: '',
+    overflow: false,
+    timedOut: false,
+    spawnError: false,
+    ...overrides,
+  }
+}
+
+function productionVenturaAcceptanceEvidence() {
+  const appPath = '/Applications/Install macOS Ventura.app'
+  const appIdentity = {
+    type: 'directory',
+    device: 1,
+    inode: 451747932,
+    bytes: 96,
+    mtimeMs: 1_784_971_004_000,
+    mode: 0o40755,
+    uid: 0,
+    gid: 0,
+  }
+  const packageIdentity = {
+    type: 'file',
+    device: 1,
+    inode: 450955568,
+    bytes: 12_205_110_942,
+    mtimeMs: 1_784_913_848_000,
+    mode: 0o100600,
+    uid: 501,
+    gid: 20,
+  }
+  return {
+    appPath,
+    product: {
+      productId: '093-22004',
+      version: '13.7.8',
+      build: '22H730',
+    },
+    package: {
+      bytes: 12_205_110_942,
+      sha256: '5a5a197dfe87574119bfcdd123db567613999acd5a9d304c936280a31cb0e7c2',
+      integrityDataSha256: 'f980b92a40845b44c202364d3623a58b7bf839290c04764032814be3dde22193',
+      verifiedIntegrityChunks: 1_164,
+      catalogTocDigestChecksum: '072098c6b951701714537d333f8e7dded6d64390',
+      signature: {
+        status: 'valid',
+        authorities: [
+          'Software Update',
+          'Apple Software Update Certification Authority',
+          'Apple Root CA',
+        ],
+        authorityChainSha256: '77760751d1779774a608b6a30b83c9987d7d1efeb1090ded635c27d17059d1b2',
+      },
+    },
+    mobileAssetCatalog: {
+      bytes: 1_000_633,
+      sha256: '34fa69bd5426204267bda17d861f7eca7b0184337473a4e7f1fe78709407aebb',
+      recordCount: 74,
+      matchingRecordCount: 74,
+      version: '13.7.8',
+      build: '22H730',
+    },
+    manifest: {
+      regularFileCount: 721,
+      relativeSymlinkCount: 25,
+      sha256: 'e15f754bc00a9c0029978fcd6df743bcc646c2302913e9ec72d47a62d622d19d',
+    },
+    wholeAppCodesign: {
+      status: 1,
+      signal: null,
+      stdout: '',
+      stderr: `${appPath}: resource envelope is obsolete (custom omit rules)\n`,
+      overflow: false,
+      timedOut: false,
+      spawnError: false,
+    },
+    appSignature: softwareSignature('com.apple.InstallAssistant.macOSVentura'),
+    sharedSupport: {
+      bytes: 12_205_110_942,
+      sha256: '5a5a197dfe87574119bfcdd123db567613999acd5a9d304c936280a31cb0e7c2',
+      hdiutil: 'passed',
+    },
+    readiness: {
+      startosinstall: {
+        mode: 0o755,
+        architectures: ['x86_64', 'arm64'],
+        contract: 'static-usage-and-volume',
+        signature: softwareSignature('com.apple.InstallAssistant.startosinstall'),
+      },
+      createinstallmedia: {
+        mode: 0o755,
+        architectures: ['x86_64', 'arm64'],
+        contract: 'static-dylib-reference',
+        signature: softwareSignature('com.apple.InstallAssistant.createinstallmedia'),
+      },
+      createinstallmediaDylib: {
+        mode: 0o755,
+        architectures: ['x86_64', 'arm64e'],
+        contract: 'static-usage-and-volume',
+        signature: softwareSignature('com.apple.createinstallmedia'),
+      },
+    },
+    protectedIdentity: {
+      app: { before: appIdentity, after: { ...appIdentity } },
+      package: { before: packageIdentity, after: { ...packageIdentity } },
+    },
+  }
+}
 
 function integrityDataFor(chunks) {
   const header = Buffer.alloc(36)
@@ -576,46 +706,93 @@ test('verifies exact Ventura app identity, complete manifest, Apple signing, dis
     await writeFile(path.join(contents, 'Info.plist'), 'app identity')
     await writeFile(path.join(sharedSupport, 'InstallInfo.plist'), 'system identity')
     await writeFile(path.join(sharedSupport, 'SharedSupport.dmg'), 'verified disk image')
-    await writeFile(path.join(resources, 'startosinstall'), '#!/bin/sh\n')
-    await writeFile(path.join(resources, 'createinstallmedia'), '#!/bin/sh\n')
+    const startosinstallPath = path.join(resources, 'startosinstall')
+    const createinstallmediaPath = path.join(resources, 'createinstallmedia')
+    const createinstallmediaDylibPath = path.join(resources, 'createinstallmedia.dylib')
+    await writeFile(
+      startosinstallPath,
+      'Mach-O fixture\0Usage: startosinstall --volume\0--usage, prints this message.',
+    )
+    await writeFile(
+      createinstallmediaPath,
+      'Mach-O fixture\0createinstallmedia.dylib',
+    )
+    await writeFile(
+      createinstallmediaDylibPath,
+      'Mach-O fixture\0Usage: createinstallmedia --volume',
+    )
+    await Promise.all([
+      chmod(startosinstallPath, 0o755),
+      chmod(createinstallmediaPath, 0o755),
+      chmod(createinstallmediaDylibPath, 0o755),
+    ])
     await symlink('../SharedSupport/SharedSupport.dmg', path.join(resources, 'payload-link'))
+
+    const displayedIdentifier = (filePath) => {
+      if (filePath === appPath) return 'com.apple.InstallAssistant.macOSVentura'
+      if (filePath.endsWith('startosinstall')) {
+        return 'com.apple.InstallAssistant.startosinstall'
+      }
+      if (filePath.endsWith('createinstallmedia.dylib')) return 'com.apple.createinstallmedia'
+      return 'com.apple.InstallAssistant.createinstallmedia'
+    }
+    const system = {
+      readMobileAssetCatalog: async () => ({
+        bytes: Buffer.from('authoritative catalog fixture'),
+        records: [{ version: '13.7.8', build: '22H730' }],
+      }),
+      codesignVerify: async () => lifecycleResult(),
+      codesignVerifyFile: async () => lifecycleResult(),
+      codesignDisplay: async (filePath) => lifecycleResult({
+        stderr: [
+          `Identifier=${displayedIdentifier(filePath)}`,
+          'Authority=Software Signing',
+          'Authority=Apple Code Signing Certification Authority',
+          'Authority=Apple Root CA',
+        ].join('\n'),
+      }),
+      hdiutilVerify: async () => lifecycleResult({ stdout: 'verified' }),
+      architectures: async (filePath) => lifecycleResult({
+        stdout: filePath.endsWith('.dylib') ? 'x86_64 arm64e\n' : 'x86_64 arm64\n',
+      }),
+    }
 
     const verified = await verifyInstallerApplication({
       appPath,
       product: VENTURA_INSTALLER_PRODUCT,
       packageSha256: 'a'.repeat(64),
-      system: {
-        readPlist: async (plistPath) => (
-          plistPath.endsWith('Info.plist') && !plistPath.endsWith('InstallInfo.plist')
-            ? { CFBundleDisplayName: 'Install macOS Ventura' }
-            : { ProductVersion: '13.7.8', ProductBuildVersion: '22H730' }
-        ),
-        codesignVerify: async () => ({ status: 0, stdout: '', stderr: '' }),
-        codesignDisplay: async () => ({
-          status: 0,
-          stdout: '',
-          stderr: [
-            'Authority=Software Signing',
-            'Authority=Apple Code Signing Certification Authority',
-            'Authority=Apple Root CA',
-          ].join('\n'),
-        }),
-        hdiutilVerify: async () => ({ status: 0, stdout: 'verified', stderr: '' }),
-        startosinstallUsage: async () => ({ status: 0, stdout: 'Usage:', stderr: '' }),
-      },
+      system,
     })
     assert.equal(verified.version, '13.7.8')
     assert.equal(verified.build, '22H730')
     assert.equal(verified.packageSha256, 'a'.repeat(64))
-    assert.equal(verified.signature.status, 'valid')
+    assert.equal(verified.signature.outcome, 'verified')
+    assert.equal(verified.signature.deepStrict, true)
     assert.equal(verified.sharedSupport.bytes, 19)
     assert.match(verified.sharedSupport.sha256, /^[a-f0-9]{64}$/)
-    assert.equal(verified.manifest.regularFileCount, 5)
+    assert.equal(verified.manifest.regularFileCount, 6)
     assert.equal(verified.manifest.relativeSymlinkCount, 1)
     assert.deepEqual(verified.readiness, {
-      startosinstallUsage: 'passed',
-      createinstallmedia: 'present',
+      startosinstall: {
+        mode: 0o755,
+        architectures: ['x86_64', 'arm64'],
+        contract: 'static-usage-and-volume',
+        signature: softwareSignature('com.apple.InstallAssistant.startosinstall'),
+      },
+      createinstallmedia: {
+        mode: 0o755,
+        architectures: ['x86_64', 'arm64'],
+        contract: 'static-dylib-reference',
+        signature: softwareSignature('com.apple.InstallAssistant.createinstallmedia'),
+      },
+      createinstallmediaDylib: {
+        mode: 0o755,
+        architectures: ['x86_64', 'arm64e'],
+        contract: 'static-usage-and-volume',
+        signature: softwareSignature('com.apple.createinstallmedia'),
+      },
     })
+    assert.equal('startosinstallUsage' in system, false)
 
     await assert.rejects(
       () => verifyInstallerApplication({
@@ -623,17 +800,112 @@ test('verifies exact Ventura app identity, complete manifest, Apple signing, dis
         product: VENTURA_INSTALLER_PRODUCT,
         packageSha256: 'a'.repeat(64),
         system: {
-          readPlist: async () => ({ ProductVersion: '14.0', ProductBuildVersion: '23A1' }),
-          codesignVerify: async () => ({ status: 0, stdout: '', stderr: '' }),
-          codesignDisplay: async () => ({ status: 0, stdout: '', stderr: '' }),
-          hdiutilVerify: async () => ({ status: 0, stdout: '', stderr: '' }),
-          startosinstallUsage: async () => ({ status: 0, stdout: '', stderr: '' }),
+          ...system,
+          readMobileAssetCatalog: async () => ({
+            bytes: Buffer.from('wrong catalog fixture'),
+            records: [{ version: '14.0', build: '23A1' }],
+          }),
         },
       }),
       /Ventura version or build/i,
     )
   } finally {
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('accepts only the exact production Ventura legacy resource envelope after full closure', () => {
+  const evidence = productionVenturaAcceptanceEvidence()
+  const accepted = evaluateVenturaInstallerAcceptance(evidence)
+  assert.equal(accepted.signature.outcome, 'apple-legacy-resource-envelope-compatible')
+  assert.equal(accepted.signature.deepStrict, false)
+  assert.equal('status' in accepted.signature, false)
+  assert.equal(accepted.signature.displayIdentity.status, 'valid')
+  assert.equal(
+    accepted.signature.displayIdentity.identifier,
+    'com.apple.InstallAssistant.macOSVentura',
+  )
+  assert.equal(
+    accepted.signature.diagnostic,
+    'resource envelope is obsolete (custom omit rules)',
+  )
+  assert.equal(accepted.package.sha256, evidence.package.sha256)
+  assert.equal(accepted.mobileAssetCatalog.matchingRecordCount, 74)
+  assert.deepEqual(accepted.protectedIdentity, {
+    app: 'unchanged',
+    package: 'unchanged',
+  })
+
+  const verifiedEvidence = structuredClone(evidence)
+  verifiedEvidence.wholeAppCodesign = {
+    ...verifiedEvidence.wholeAppCodesign,
+    status: 0,
+    stderr: '',
+  }
+  const verified = evaluateVenturaInstallerAcceptance(verifiedEvidence)
+  assert.equal(verified.signature.outcome, 'verified')
+  assert.equal(verified.signature.deepStrict, true)
+  assert.equal('diagnostic' in verified.signature, false)
+  assert.equal('status' in verified.signature, false)
+})
+
+test('fails closed for every near-miss command and supporting-evidence mutation', () => {
+  const mutations = [
+    ['arbitrary nonzero status', (value) => { value.wholeAppCodesign.status = 2 }],
+    ['diagnostic substring', (value) => { value.wholeAppCodesign.stderr = 'resource envelope is obsolete (custom omit rules)\n' }],
+    ['warning prefix', (value) => { value.wholeAppCodesign.stderr = `warning: ${value.wholeAppCodesign.stderr}` }],
+    ['extra diagnostic output', (value) => { value.wholeAppCodesign.stderr += 'extra\n' }],
+    ['diagnostic spelling drift', (value) => { value.wholeAppCodesign.stderr = value.wholeAppCodesign.stderr.replace('obsolete', 'obsoleted') }],
+    ['alternate obsolete envelope', (value) => { value.wholeAppCodesign.stderr = `${value.appPath}: resource envelope is obsolete\n` }],
+    ['nonempty stdout', (value) => { value.wholeAppCodesign.stdout = 'unexpected' }],
+    ['signal termination', (value) => { value.wholeAppCodesign.signal = 'SIGTERM' }],
+    ['timeout', (value) => { value.wholeAppCodesign.timedOut = true }],
+    ['spawn failure', (value) => { value.wholeAppCodesign.spawnError = true }],
+    ['output overflow', (value) => { value.wholeAppCodesign.overflow = true }],
+    ['missing lifecycle field', (value) => { delete value.wholeAppCodesign.signal }],
+    ['extra lifecycle field', (value) => { value.wholeAppCodesign.pid = 42 }],
+    ['wrong path binding', (value) => { value.wholeAppCodesign.stderr = `/tmp/Install macOS Ventura.app: resource envelope is obsolete (custom omit rules)\n` }],
+    ['product ID drift', (value) => { value.product.productId = '093-22005' }],
+    ['OS version drift', (value) => { value.product.version = '13.7.7' }],
+    ['OS build drift', (value) => { value.product.build = '22H722' }],
+    ['package size drift', (value) => { value.package.bytes -= 1 }],
+    ['package hash drift', (value) => { value.package.sha256 = '0'.repeat(64) }],
+    ['integrity digest drift', (value) => { value.package.integrityDataSha256 = '0'.repeat(64) }],
+    ['integrity chunk drift', (value) => { value.package.verifiedIntegrityChunks -= 1 }],
+    ['TOC digest drift', (value) => { value.package.catalogTocDigestChecksum = '0'.repeat(40) }],
+    ['package signature drift', (value) => { value.package.signature.status = 'invalid' }],
+    ['package authority drift', (value) => { value.package.signature.authorities[1] = 'Example Authority' }],
+    ['catalog byte drift', (value) => { value.mobileAssetCatalog.bytes -= 1 }],
+    ['catalog digest drift', (value) => { value.mobileAssetCatalog.sha256 = '0'.repeat(64) }],
+    ['catalog record drift', (value) => { value.mobileAssetCatalog.recordCount -= 1 }],
+    ['catalog content drift', (value) => { value.mobileAssetCatalog.matchingRecordCount -= 1 }],
+    ['catalog version drift', (value) => { value.mobileAssetCatalog.version = '13.7.7' }],
+    ['catalog build drift', (value) => { value.mobileAssetCatalog.build = '22H722' }],
+    ['manifest file-count drift', (value) => { value.manifest.regularFileCount -= 1 }],
+    ['manifest symlink drift', (value) => { value.manifest.relativeSymlinkCount -= 1 }],
+    ['manifest digest drift', (value) => { value.manifest.sha256 = '0'.repeat(64) }],
+    ['app authority drift', (value) => { value.appSignature.authorities[1] = 'Example Authority' }],
+    ['DMG size drift', (value) => { value.sharedSupport.bytes -= 1 }],
+    ['DMG hash drift', (value) => { value.sharedSupport.sha256 = '0'.repeat(64) }],
+    ['DMG verification drift', (value) => { value.sharedSupport.hdiutil = 'failed' }],
+    ['entrypoint mode drift', (value) => { value.readiness.startosinstall.mode = 0o755 | 0o6000 }],
+    ['entrypoint architecture drift', (value) => { value.readiness.createinstallmedia.architectures = ['arm64'] }],
+    ['dylib architecture drift', (value) => { value.readiness.createinstallmediaDylib.architectures = ['arm64e'] }],
+    ['static contract drift', (value) => { value.readiness.createinstallmedia.contract = 'executed' }],
+    ['individual signature drift', (value) => { value.readiness.startosinstall.signature.status = 'invalid' }],
+    ['individual identifier drift', (value) => { value.readiness.createinstallmediaDylib.signature.identifier = 'com.example.createinstallmedia' }],
+    ['app identity mutation', (value) => { value.protectedIdentity.app.after.mtimeMs += 1 }],
+    ['package identity mutation', (value) => { value.protectedIdentity.package.after.inode += 1 }],
+  ]
+
+  for (const [name, mutate] of mutations) {
+    const evidence = productionVenturaAcceptanceEvidence()
+    mutate(evidence)
+    assert.throws(
+      () => evaluateVenturaInstallerAcceptance(evidence),
+      /Ventura installer acquisition failed/,
+      name,
+    )
   }
 })
 
@@ -880,7 +1152,7 @@ test('top-level acceptance seam orders probe, resumable acquisition, postflight,
   )
 })
 
-test('CLI exposes only bounded probe/run/materialize/cleanup operations and fixed errors', async () => {
+test('CLI exposes bounded operations plus one read-only verifier and fixed errors', async () => {
   const help = spawnSync(process.execPath, [
     'scripts/acquire-ventura-installer.mjs',
     '--help',
@@ -889,6 +1161,7 @@ test('CLI exposes only bounded probe/run/materialize/cleanup operations and fixe
   assert.match(help.stdout, /probe/)
   assert.match(help.stdout, /run/)
   assert.match(help.stdout, /materialize/)
+  assert.match(help.stdout, /verify/)
   assert.match(help.stdout, /cleanup/)
   assert.equal(help.stderr, '')
 
@@ -911,5 +1184,15 @@ test('CLI exposes only bounded probe/run/materialize/cleanup operations and fixe
     cliSource,
     /rm\(DESTINATION_APP/,
     'CLI must never recursively delete an app without ownership proof',
+  )
+  assert.doesNotMatch(
+    cliSource,
+    /runCommand\(binaryPath/,
+    'static readiness must never execute an installer entrypoint',
+  )
+  assert.match(
+    cliSource,
+    /'--verify',\s*'--deep',\s*'--strict'/,
+    'whole-app acceptance must retain both --deep and --strict',
   )
 })

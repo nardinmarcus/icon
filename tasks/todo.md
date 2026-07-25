@@ -2448,3 +2448,34 @@
 - 首轮完整 serial release 为 652 total / 648 pass / 4 fail，完整日志 136,415 bytes / SHA-256 `3601dad3fe4e0c3fd028c218434adf8be3cc3af50d969883f0d6692abb32a1aa`；四项均为既有 `tart-ssh-control-real-child` TERM/KILL 时序 fixture。该单文件随后独立 27/27 且无 orphan，第二次同条件完整 release 652/652，完整日志 132,625 bytes / SHA-256 `fa1e5bd15ec60a719ef756c750251dce12953298fbb93cf129cf769d1aeab540`；首次失败未隐藏或冒充通过。
 - Final Standards 与 Spec review 对 `git diff d7dbd8cb04ddf8cb8c65abb885446561af2223da...HEAD` 均为 APPROVE / 0 findings / 0 blocking；确认测试中的独立 digest oracle 不是应抽取的重复，并确认没有放宽 probe、provenance、restoration 或 forbidden scope。
 - ready-for-human 只需真人在普通终端执行一次 `sudo /usr/sbin/installer -pkg "$HOME/Library/Caches/com.namooca.icon/ventura-installer-093-22004/InstallAssistant.pkg" -target /` 并完成系统管理员或 Touch ID 交互；不得执行 `startosinstall` 或 `createinstallmedia`。命令成功后回复 `done`，由新 successor 只读闭合 app 版本/build、manifest、deep/strict Apple signing、SharedSupport.dmg/hdiutil 与两个工具的 presence/usage readiness；保留 package 不删除、不替换。
+
+## GitHub Issue #64：接受 Apple 精确的 Ventura legacy resource envelope
+
+- [x] 完整读取治理 skills/docs、Issue #64 与 Issue #63 最新 materialization 证据，并确认 clean worktree 精确位于 remote main `1b14157b93540477eaedcfc516d21b9419097223`
+- [x] 在不修改 retained package 或 materialized app 的前提下重现并隔离 live root cause
+- [x] RED：在最高 installer-application acceptance seam 增加 production-shaped positive compatibility fixture 与完整 focused negative matrix
+- [x] GREEN：只实现一个封闭的 Apple legacy-resource-envelope outcome，保留普通 status-zero verification 与共享 codesign 语义
+- [x] 闭合 same-attempt package、catalog、manifest、DMG、entrypoint 与 protected identity；静态 readiness 不执行入口程序
+- [x] 运行 focused/relevant/full tests、lint、typecheck、diff-check、build、audit 与 production-safe read-only live proof
+- [x] 分别按 Standards/Spec 两轴审查 final diff，关闭所有 blocking finding
+- [x] 记录 bounded results、提交 exact changes 并评论 Issue #64；不 push、merge、close 或改变 Issue #63
+
+### Issue #64 验证计划
+
+1. Closed classifier -> verify：status-zero 保持 `verified`；compatibility 必须同时满足 exact status 1、null signal、empty stdout、单条 exact path-bound stderr、无 timeout/spawn/overflow/lifecycle failure；任何近似值失败。
+2. Same-attempt evidence -> verify：compatibility 只能在同一次 verifier call 中闭合 exact package provenance/content/integrity/signature、authoritative MobileAsset catalog、app manifest、SharedSupport DMG、static entrypoint contracts、individual Apple identities与 unchanged protected identities 后到达。
+3. Static readiness -> verify：只检查 mode、Mach-O architectures、signature、identifier 与 bounded embedded contract strings，不执行 `startosinstall` 或 `createinstallmedia`。
+4. Outcome contract -> verify：compatible 显式报告 `deepStrict: false`，不能等同 generic success；verified 保持 `deepStrict: true`；failed 仍为 terminal。
+5. Live boundary -> verify：repository gates 通过后，只对 unchanged retained package 与 existing app 执行 read-only verifier，并前后比较 inode/mtime/size/ownership。
+6. Forbidden scope -> verify：不执行 installer/sudo/acquisition/cleanup/startosinstall/createinstallmedia/Tart/APFS/restart/candidate/evidence/deployment/production mutation；不把 runtime cache 当 source of truth。
+
+### Issue #64 Progress Review
+
+- TDD 首个 RED 是最高验收层 export 缺失；最终 focused 17/17。production-shaped positive fixture 同时覆盖 exact package/product/catalog/manifest/DMG/Apple identity/readiness/protected identity 与精确 legacy diagnostic，并保留 status-zero `verified`；负向矩阵逐项改变 command shape、product/version/build、package/integrity/TOC/signature、catalog、manifest、DMG、entrypoint/dylib 和 protected identity，全部 fail closed。
+- compatibility 只存在于 exact Ventura acceptance seam：whole-app 命令仍是 `codesign --verify --deep --strict --verbose=2`；只有 status 1、null signal、empty stdout、单条 canonical path-bound stderr、无 timeout/spawn/overflow 才能得到 `apple-legacy-resource-envelope-compatible`。结果为 `deepStrict: false`，Apple display chain 独立存放在 `displayIdentity`，不声称 generic signature success；通用 app verifier 仍只接受 status zero。
+- 生产 verifier 在同一次调用内重验 exact 12,205,110,942-byte package、SHA-256 `5a5a197dfe87574119bfcdd123db567613999acd5a9d304c936280a31cb0e7c2`、1,164 integrity chunks、TOC、Apple package chain、authoritative DMG-internal MobileAsset 74/74、721/25 manifest、SharedSupport.dmg，以及三个 readiness 文件的 mode/architectures/Identifier/strict Apple signature/static contract；没有执行 installer entrypoint。
+- live verifier 前两次按设计 fail closed，分别暴露非权威 top-level plist 假设与错误复制的 manifest hash oracle；修正后 final read-only proof passed。最终输出 3,400 bytes / SHA-256 `de208bc7eb1d30fc1a729f1fe347547041bb06ab0d11bf73379bc6c88c67bd04`，stderr 0；outcome 为 compatible、`deepStrict: false`，catalog/manifest/package/DMG/readiness 全部精确闭合。
+- live 前后 app 保持 dev `16777234`、inode `451747932`、size `96`、mtime `1784971004`、mode `40755`、uid/gid `0/0`；package 保持 dev `16777234`、inode `450955568`、size `12205110942`、mtime `1784913848`、mode `100600`、uid/gid `501/20`。没有修改、删除、重签名或调整 xattr。
+- 最终 lint、typecheck、diff-check、Vitest 44 files / 428 tests、build/public verifier、production dependency audit 0、focused 17/17 与 serial release 654/654 全部通过。最终完整 release TAP 133,084 bytes / SHA-256 `0190845bcd1a2d51f70eb032278912a7646e801852fd69eb58db90f2efcd04ad`。两次既有 SSH deadline/real-child timing fixture 首轮失败均保留日志，并分别 targeted 全绿、随后完整 suite 全绿；没有隐藏或冒充首次通过。`npm ci` 的完整 dev dependency audit 仍报告既有 8 high，未执行 breaking fix。
+- Standards 初审发现 postflight 未显式复核 filesystem type，修复后 APPROVE；Spec 初审发现 compatible result 仍带 generic `status: valid`，拆分 `displayIdentity` 后 APPROVE。fixed-point 两轴均 0 findings / 0 blocking。
+- 全程未执行 installer、sudo、acquisition、cleanup、startosinstall、createinstallmedia、真实 Tart/#61、APFS、restart、candidate/evidence/deployment/production mutation；未 push、merge、close 或改变 #63。
