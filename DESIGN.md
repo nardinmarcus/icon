@@ -2,7 +2,7 @@
 version: "1.0"
 name: "Icon — Calibrated Gallery"
 status: "project design source of truth"
-last_updated: "2026-07-19"
+last_updated: "2026-07-25"
 description: "An Apple-influenced, artifact-first workbench for compiling and validating Android, iOS, and Web app icon assets. The icon preview is the exhibit; UI chrome recedes into precise surfaces, hairlines, and one Compiler Blue."
 reference:
   - "/Users/dapeng/design/getdesign-design-md/DESIGN-apple.md"
@@ -83,6 +83,14 @@ Icon 是“校准展台”，不是营销站，也不是通用图形编辑器。
 - Light 与 Dark 是同一设计系统的等价表达，不是两个产品。
 - App theme 与 PreviewContext 独立。预览深色 Home Screen 时必须持续显示
   “Preview · Dark”之类的上下文标签，不能让用户误以为切换了 App theme。
+
+### 1.7 产品交付与发布资格语言
+
+- 工作台对外状态固定使用 **Web Technical Preview**；“limited release”只能作为补充描述，不能代替主标签。
+- Product MVP 的用户可感知改进可以持续进入 Web Technical Preview，不等待 Public MVP Release Qualification。
+- **Public MVP** 只用于同一冻结候选通过 PLAN 全部原生、真实浏览器、真人、用户任务和目标设备证据之后；线上可访问、自动化通过或历史证据都不能触发该文案。
+- 发布资格缺口放在公共信息 footer 或发布说明中，不得变成遮挡 Source、Preview、Doctor 或 Download 的首屏主流程阻断。
+- 产品变更导致资格候选失效时，只更新诚实状态；界面不得把“需要新候选”表达为用户不能继续使用 Web Technical Preview。
 - Square、Squircle、Circle、Home Screen 和 Canvas 都是预览上下文；不暗示其像素级覆盖
   所有 OEM 或真实设备。
 
@@ -476,7 +484,7 @@ AI 不进入 MVP。后续启用时遵守：
 - Preview 内部以 icon 为中心，但 toolbar、target rail 和信息采用左对齐。
 - Doctor 展开状态是 UI preference，不进入 ProjectDocument 或 Undo history。
 - File 收纳 Save / Open / Clear，Undo / Redo 保留为紧凑顶栏动作。Workbench 不显示营销式
-  Hero；limited-release 与认证说明移到配置区末尾的公共信息 footer。
+  Hero；Web Technical Preview 标签与 Public MVP Release Qualification 状态移到配置区末尾的公共信息 footer。
 
 不增加第三个永久侧栏。Layers、A/B 和高级 target override 在 Main 的临时 panel 或 Inspector
 上下文中出现，保持 PLAN 的两列工作台合同。
@@ -717,6 +725,8 @@ prefers-reduced-motion: reduce 时：
 验收时必须证明：
 
 - 三秒功能契约成立。
+- Web Technical Preview 是当前主标签；Public MVP 只在 PLAN 资格合同完整通过后出现。
+- 开放的 Public MVP 资格门禁不会禁用 Web Technical Preview 的正常产品工作流。
 - Download 的视觉和行为范围与全部 enabled targets 一致。
 - Error、Warning、Info、empty、loading、offline、read-only、update 和 success 状态完整。
 - Light / Dark、reduced motion、200% zoom 和固定四视口可用。

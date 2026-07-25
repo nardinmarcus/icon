@@ -19,3 +19,21 @@ _Avoid_: Output image, final icon
 **Icon Doctor**:
 The export-readiness view that reports deterministic errors, reviewable warnings, and informational findings for the current immutable project snapshot.
 _Avoid_: Linter, validation modal
+
+## Delivery Language
+
+**Product MVP**:
+The smallest usable Icon product capability set delivered for continued user learning through the Web Technical Preview. Its progress is independent of Public MVP Release Qualification.
+_Avoid_: Public MVP, qualified release
+
+**Web Technical Preview**:
+The public delivery label for Product MVP while Public MVP Release Qualification remains incomplete.
+_Avoid_: Web MVP, Public MVP preview, certified release
+
+**Public MVP Release Qualification**:
+The evidence gate that determines whether one frozen candidate may receive the Public MVP release claim. It gates that claim, not Product MVP delivery or Web Technical Preview improvements.
+_Avoid_: Product roadmap, preview blocker, infrastructure milestone
+
+**Public MVP**:
+The release claim reserved for a single frozen candidate that has passed the complete product, native, browser, human, task, and device evidence contract.
+_Avoid_: Live site, latest build, technical preview

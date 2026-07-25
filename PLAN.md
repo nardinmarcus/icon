@@ -1,8 +1,8 @@
 # Icon：开发者级 App Icon 资产编译器产品与实施计划
 
-> 日期：2026-07-19  
-> 版本：v2.0（grilling 决策收口版）  
-> 状态：需求与发布合同已冻结；当前线上 Web 仅为 **Web technical preview / limited release**。最近一份持久候选记录了 10 项通过、3 项阻断与 1 项环境不支持，但该候选已与当前 Git 可见源码漂移，只能作为历史审计记录，不能证明当前源码或公共 MVP。公共 MVP 仍等待同一冻结 successor candidate 的全量重建，并关闭 Xcode、实体 iOS Safari、真人读屏与 5–10 人任务观察、目标年份主流笔记本及真实移动设备等开放门禁。
+> 日期：2026-07-25
+> 版本：v2.1（双路线决策版）
+> 状态：产品与发布合同已冻结为两条独立路线。**Product MVP / Web Technical Preview** 可以持续交付和改善，不等待发布资格路线；**Public MVP Release Qualification** 仍要求同一冻结候选完成 Android、iOS、Web、真实浏览器、真人无障碍、用户任务和目标设备的全部证据。旧 #62/#65 macOS 资格路线已停止，不得阻断产品路线，也不得被解释为 Public MVP 已通过。对外冻结边界保持：当前线上 Web 仅为 **Web technical preview / limited release**。
 > 项目目录：`/Users/dapeng/projects/icon`  
 > 内部代号：`Icon`，不作为最终公开品牌
 
@@ -25,6 +25,7 @@
 | 领域 | 硬合同 |
 |---|---|
 | MVP 完整性 | Android、iOS、Web 必须一起达到公共 MVP；单平台只能称技术预览 |
+| 交付路线 | Product MVP 通过 Web Technical Preview 交付；只有 Android、iOS、Web 与全部资格证据在同一候选上闭合后，才可称 Public MVP |
 | 默认项目 | 新项目默认启用 Android、iOS、Web，Android 为当前编辑目标 |
 | 导出原子性 | Download 导出所有已启用目标；任一目标出现阻断错误则不生成任何 ZIP |
 | 编辑模型 | 普通编辑修改共享配方；目标和 appearance 只保存稀疏覆盖 |
@@ -37,6 +38,15 @@
 | Raster/Vector | 栅格正确性始终是硬合同；满足明确白名单的场景还必须通过 VectorDrawable 门禁 |
 | 隐私 | MVP 素材不离开浏览器；无自动错误上报或生产行为分析 |
 | 发布证据 | 结构测试、固定渲染环境、真实工具链和用户任务验证共同决定发布，不凭肉眼判断 |
+
+### 2.1 两条独立交付路线
+
+| 路线 | 目标 | 依赖与声明边界 |
+|---|---|---|
+| Product MVP / Web Technical Preview | 让用户持续获得可用、可感知的浏览器工作台改进 | 只受当前产品变更自身的规格、测试、安全与 Web 交付质量约束；Public MVP 的原生、浏览器、真人和设备资格缺口对本路线明确为非阻断 |
+| Public MVP Release Qualification | 判定一个冻结候选是否可以获得 Public MVP 声明 | 必须保持第 14 节和第 17.1 节的完整证据合同；任何开放门禁只阻断 Public MVP 声明，不阻断 Product MVP / Web Technical Preview 的交付与改进 |
+
+两条路线共享产品合同，但不共享完成状态。产品变更可以使旧资格候选失效，并要求资格路线以后从当时的 clean `main` 冻结新候选；这不构成暂停产品路线的理由。Web Technical Preview 必须持续使用诚实的预览标签，不能把线上可访问、自动测试通过或历史候选证据写成 Public MVP 资格通过。
 
 ## 3. 用户目标与成功指标
 
@@ -484,6 +494,8 @@ tasks/
 
 ## 14. 测试与发布证据
 
+本节是 **Public MVP Release Qualification** 的证据合同，不是 Product MVP / Web Technical Preview 的路线前置条件。产品路线仍须对每次产品变更运行与风险相称的自动化、可访问性和 Web 交付验证；只有 Public MVP 声明才要求本节所有原生、浏览器、真人、用户任务和目标设备证据在同一冻结候选上闭合。
+
 ### 14.1 每次变更的自动测试
 
 - 几何、安全区、contain/cover、scale/position、Trim。
@@ -539,6 +551,8 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 
 在第一个切片完成前不承诺 17–23 天或其他日历排期。范围与质量门槛固定；完成切片后根据实测吞吐重新估算。
 
+当前执行顺序已从单一发布链改为双路线：下一步在全新任务中先运行 `/to-spec`，再在另一个全新任务中运行 `/to-tickets`，恢复 Product MVP / Web Technical Preview 的用户可感知改进；后续第一张可执行 Issue 不得是发布基础设施工作。Public MVP Release Qualification 独立排期，旧 #62/#65 macOS 路线保持停止，且不作为产品切片的依赖。
+
 ### Slice 0：规范与骨架
 
 1. 初始化 React/TypeScript/Vite、lint、Vitest、Playwright 和许可证台账  
@@ -590,7 +604,7 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 4. 实现错误/警告分级、进度、取消和原子打包  
    → verify：错误、确认警告、取消路径均不生成部分交付物。
 
-### Slice 5：公共 MVP 发布硬化
+### Slice 5：Public MVP Release Qualification
 
 1. 完成桌面/移动关键流程和 WCAG 2.2 AA  
    → verify：固定视口、键盘和 screen-reader smoke 通过。
@@ -601,7 +615,7 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 4. 完成隐私、notices、集成帮助与 Cloudflare Pages 线上验证  
    → verify：生产站点无阻断错误，下载物在真实项目再次通过。
 
-只有 Slice 0–5 全部通过，才能称公共 MVP。
+只有 Slice 0–5 全部通过，才能称公共 MVP。Slice 0–4 的产品能力可以作为 Product MVP / Web Technical Preview 持续交付和改善；Slice 5 的 Public MVP Release Qualification 未完成时不得使用 Public MVP 声明。
 
 ## 16. 主要风险与处理
 
@@ -620,7 +634,16 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 
 ## 17. Definition of Done
 
+### 17.0 Product MVP / Web Technical Preview
+
+- [x] 用户可以在浏览器工作台导入或创建 source、编辑共享配方、检查 Android/iOS/Web 预览与 Doctor，并原子下载全部已启用目标。
+- [x] 当前交付明确标记为 **Web Technical Preview**，不暗示原生、真实浏览器、真人或设备资格已经通过。
+- [ ] 每个后续产品增量都有独立规格、用户可感知验收和与风险相称的 Web/产品验证；发布资格基础设施不得成为其前置 Issue。
+- [ ] 推荐的下一条 tracer bullet：让 Preview 对 active Android Adaptive 与 Web Maskable context 显示由 fixture 驱动、带明确标签且不改变导出像素的 platform mask 与 safe-zone 校准叠层。
+
 ### 17.1 公共 MVP
+
+本节是 **Public MVP Release Qualification** 的机器可读硬合同；标题与 14 项顺序保持稳定，不能被 Product MVP / Web Technical Preview 的完成状态替代。
 
 以下勾选记录最近一份持久候选中已经闭合的能力门禁，不代表当前 Git 可见源码已获得 candidate-bound 认证。当前候选身份已经失效；runtime cache、旧候选和线上可访问性均不能补足这一证明。只有 successor candidate 在同一冻结源码上重建全部证据，并让本节 14 项同时通过，才可把当前 Web technical preview / limited release 改称公共 MVP。
 

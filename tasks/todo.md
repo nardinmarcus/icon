@@ -1,4 +1,33 @@
-# PLAN v2 收口任务
+# Icon 任务台账
+
+## 当前双路线决策（2026-07-25）
+
+- [x] 将 Product MVP / Web Technical Preview 与 Public MVP Release Qualification 定义为独立、互不阻断的交付路线
+- [x] 停止 #62/#65 旧 macOS 资格路线；保留 Public MVP 的完整原生、浏览器、真人、用户任务与设备证据合同
+- [x] 对齐 PLAN.md、DESIGN.md、CONTEXT.md，并以 ADR 记录资格门禁只约束 Public MVP 声明的理由
+- [ ] 在合并本文档提交后，于全新独立任务运行 `/to-spec`，只规格化一个用户可感知的 Product MVP 改进
+- [ ] `/to-spec` 完成后，于另一个全新独立任务运行 `/to-tickets`；第一张可执行 Issue 必须交付用户可感知的产品改善，不得是发布基础设施工作
+
+### 推荐的第一条 Product MVP tracer bullet
+
+让 Preview 对 active Android Adaptive 与 Web Maskable context 显示由现有 platform fixture 驱动的 platform mask 与 safe-zone 校准叠层。叠层必须有明确的 context/guide 标签，可读、可关闭，不改变 recipe 或导出像素；这直接闭合 README、PLAN、DESIGN 已承诺而当前固定 25% 圆角 Preview 尚未呈现的用户价值。
+
+### GitHub Issue 生命周期建议（仅供 Commander 合并后执行）
+
+- **Superseded / stopped**：#62、#65 的旧物理 macOS 路线已经停止；#20 的旧单一 successor-candidate 链也被双路线决策取代。关闭时只能说明 superseded/stopped，不能写成资格通过。
+- **Parked**：#39、#40、#41、#42、#52、#61 属于旧 Edge/Tart 资格基础设施链；除非以后为 Public MVP Release Qualification 重新选择该路线，否则不恢复、不重试，也不成为产品路线依赖。
+- **Remain valid for qualification**：#3、#4、#5、#6、#7、#8 继续代表 Public MVP 的 Xcode、实体 iOS Safari、真人辅助技术、首次用户任务、目标设备与最终审计合同；它们对 Product MVP / Web Technical Preview 均为非阻断。资格路线重启时，应把 #3–#7 从旧 #2/#20 候选依赖改绑到当时 clean `main` 产生的全新候选；#8 继续等待 #3–#7 全部闭合。
+- **Historical only**：已关闭的 #1、#2 保留为既有 Web Technical Preview 与历史候选记录，不作为当前产品或资格证据。
+- 本任务不创建、关闭、改标或编辑任何 Issue；上述生命周期变更由 Commander 在文档合并后另行执行。
+
+### Review
+
+- 双路线共享同一产品合同，但不共享完成状态：产品增量可以使资格候选失效，资格缺口不能反向暂停产品增量。
+- Public MVP 硬合同没有缩小；Web Technical Preview 的诚实标签也没有升级为资格声明。
+- 下一执行序列固定为独立 `/to-spec` → 独立 `/to-tickets`，然后才产生第一张用户可感知的实现 Issue。
+- 本节只记录决策、队列与生命周期建议，不恢复旧候选、旧证据、release worktree 或设备路线。
+
+## PLAN v2 收口任务
 
 - [x] 审计 PLAN v1.1 与已确认产品决策的冲突
 - [x] 将产品定位、MVP 边界和后续承诺改写为单一事实源
