@@ -2416,3 +2416,35 @@
 - TDD 最终 focused 15/15；lint、typecheck、Vitest 44 files / 428 tests、serial release 652/652、build/public verifier 与 `npm audit --omit=dev --audit-level=high` 0 vulnerabilities 全部通过。`npm ci` 的全依赖审计同样报告 0；直接 full audit 的 npm quick endpoint 曾返回 `400 Invalid package tree`，`npm ls --depth=0` 为 clean。
 - Standards/Spec review 对 cancellation、atomic assembly、restoration false、resume authority、destination ownership、最高层 acceptance seam、materialization journal 与 success commit I/O 窗逐项提出 blocking findings；全部按 RED/GREEN 修复，最终两轴均 APPROVE。
 - 修正后的 live materialization 再次逐 chunk/TOC/whole hash/pkg signature 复验后得到同一权限阻断；destination 与 task-private materialization journal 执行后均不存在。全程未改 Shadowrocket GUI/DB/route/proxy、未触碰 APFS/reboot/Tart/#61/candidate/evidence/deploy，也未 push、merge 或 close Issue。
+
+## GitHub Issue #63 live acceptance successor
+
+- [x] 从 exact `d7dbd8cb04ddf8cb8c65abb885446561af2223da` 创建全新独立 successor 分支；不读取或修改旧 #63 worktree、本地 divergent `main` 或 root
+- [x] 重新验证保留 package 的精确 size、full SHA-256 与 Apple Software Update signature chain；不重下载、删除或替换
+- [x] fresh 重现 `PHYSICAL_INTERFACE_PROBE_INVALID`，用 allowlist-only 诊断分离 socket、URL、range headers、长度与 probe digest
+- [x] RED/GREEN：将 bounded probe digest 修正为 fresh 官方 1 KiB range 与已验证 package 前缀共同确认的 canonical SHA-256
+- [x] fresh live probe 通过且 temporary network state 恢复；完成 sibling sweep
+- [x] 无密码、无凭据、无交互 materialization 在 package 全量复验后精确阻断；确认管理员或 Touch ID 不可避免并准备 ready-for-human handoff
+- [x] 运行 focused、lint/typecheck、Vitest、serial relevant/full release、build/public、audit、diff-check
+- [x] 执行双轴 Standards/Spec code review，关闭全部 concrete finding
+- [x] 更新 review、评论 #63、提交 exact SHA；不 close、push main、merge 或触碰 Tart/#61/candidate/evidence/deploy/production/APFS/restart/install paths
+
+### Issue #63 live successor 验证计划
+
+1. Root cause -> verify：同一 fresh 官方 `en0` 传输的 socket/URL/206 headers/1 KiB length 全通过，只有旧 pinned digest 与 live bytes 不符；已验证 package 本地前 1 KiB 必须给出同一 canonical digest。
+2. TDD -> verify：先仅更新 product-identity test oracle 并得到单一精确 RED，再只改生产 digest 得到 GREEN；不放宽 interface、URL、range、size、signature 或 restoration 条件。
+3. Live probe -> verify：生产 CLI fresh `probe` 返回 passed，物理接口、control traffic 与 temporary-state restoration 均闭合，probe scratch 清理完成。
+4. Materialization -> verify：重新逐 chunk、TOC、whole hash、pkg signature；目标起始不存在，仅由该 verified package 生成，再验证 13.7.8/22H730、manifest、deep/strict Apple signing、SharedSupport.dmg 与两个工具入口。
+5. Human boundary -> verify：不请求、读取或输入密码/凭据；仅可使用明确 non-interactive 的既有授权。若不可用，目标和 journal 保持安全状态，并给出单条精确人工命令与后续自动复验入口。
+6. Forbidden scope -> verify：不访问或修改旧 #63、root、Tart、#61、release candidate/evidence/deployment/production、APFS、restart、`startosinstall` 或 `createinstallmedia` 执行。
+
+### Issue #63 live successor Progress Review
+
+- fresh production probe 先稳定重现 `PHYSICAL_INTERFACE_PROBE_INVALID`；allowlist-only 分解证明 HTTP 206、零 redirect、official URL、`en0` local socket、public remote、1,024-byte length 与 exact Content-Range 全部通过，只有旧 pinned digest 不符。fresh 官方 bytes 与已验证 retained package 的前 1,024 bytes 均独立得到 canonical SHA-256 `d46bc8cfd508feb65974d7587380a263a501705285b03aa55445a9711aa8003c`。
+- TDD 先仅更新 product-identity oracle，focused 精确 14/15 RED 且唯一差异为旧/新 digest；生产只改同一常量后 focused 15/15 GREEN。随后 production CLI fresh probe passed：physical true、tunnel false、control unchanged、temporary network state restored，probe scratch 已清理。
+- retained package 重新验证为精确 12,205,110,942 bytes、SHA-256 `5a5a197dfe87574119bfcdd123db567613999acd5a9d304c936280a31cb0e7c2`，`pkgutil` 返回 Apple Software Update → Apple Software Update Certification Authority → Apple Root CA。
+- 普通权限 `materialize` 在重新执行 1,164 chunks、TOC、whole hash 与 pkg signature 后返回 `MATERIALIZATION_PERMISSION_REQUIRED`；destination、journal、passed result 均不存在，package 的 path/inode/size 保持不变。一次无提示 `sudo -n -v` 返回 unavailable，确认后续必须由真人完成管理员或 Touch ID 交互。
+- successor 复跑 focused 15/15、lint、typecheck、Vitest 44 files / 428 tests、build/public verifier、production dependency audit 0 与 diff-check 全部通过。`npm ci` 的含 dev 完整依赖树当前报告 8 个 high；未执行越界的 breaking `audit fix`。
+- 首轮完整 serial release 为 652 total / 648 pass / 4 fail，完整日志 136,415 bytes / SHA-256 `3601dad3fe4e0c3fd028c218434adf8be3cc3af50d969883f0d6692abb32a1aa`；四项均为既有 `tart-ssh-control-real-child` TERM/KILL 时序 fixture。该单文件随后独立 27/27 且无 orphan，第二次同条件完整 release 652/652，完整日志 132,625 bytes / SHA-256 `fa1e5bd15ec60a719ef756c750251dce12953298fbb93cf129cf769d1aeab540`；首次失败未隐藏或冒充通过。
+- Final Standards 与 Spec review 对 `git diff d7dbd8cb04ddf8cb8c65abb885446561af2223da...HEAD` 均为 APPROVE / 0 findings / 0 blocking；确认测试中的独立 digest oracle 不是应抽取的重复，并确认没有放宽 probe、provenance、restoration 或 forbidden scope。
+- ready-for-human 只需真人在普通终端执行一次 `sudo /usr/sbin/installer -pkg "$HOME/Library/Caches/com.namooca.icon/ventura-installer-093-22004/InstallAssistant.pkg" -target /` 并完成系统管理员或 Touch ID 交互；不得执行 `startosinstall` 或 `createinstallmedia`。命令成功后回复 `done`，由新 successor 只读闭合 app 版本/build、manifest、deep/strict Apple signing、SharedSupport.dmg/hdiutil 与两个工具的 presence/usage readiness；保留 package 不删除、不替换。

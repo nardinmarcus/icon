@@ -28,7 +28,7 @@ export const VENTURA_INSTALLER_PRODUCT = Object.freeze({
   integrityDataBytes: 41_972,
   catalogTocDigestChecksum: '072098c6b951701714537d333f8e7dded6d64390',
   boundedProbeBytes: 1_024,
-  boundedProbeSha256: 'd46bc8b31af4c20e7113dfdf42b9f6ac3c15833b58e66875a2b40865de0b003c',
+  boundedProbeSha256: 'd46bc8cfd508feb65974d7587380a263a501705285b03aa55445a9711aa8003c',
 })
 
 function fail(message) {

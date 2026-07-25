@@ -305,3 +305,4 @@
 - Synthetic SHA-256 fixtures must use lowercase hexadecimal characters only. Derive distinct fixture hashes from fixed hex digits rather than human-readable labels so tests reach the intended identity assertion.
 - Never pass dynamic GitHub/Markdown text containing backticks inside a double-quoted shell argument; use single-quoted fields without command-substitution characters, stdin, or a structured API, then read the published body back verbatim.
 - 大文件 CDN 重复失败先从系统日志核对真实 interface/proxy path，不能只看顶层 softwareupdate error。
+- 固定 range probe digest 必须由同一官方 live bytes 与完整验明对象的本地对应前缀独立交叉确认；手工抄写的 hash 即使被单测同步复制，也不能成为 catalog identity 的可信 oracle。
