@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { decodeCanonicalRgbaPng } from '../../src/export/png'
 
@@ -20,6 +20,13 @@ const activeStaticServers = new Set<StaticTestServer>()
 async function openFileMenu(page: Page): Promise<void> {
   const fileMenu = page.locator('details').filter({ has: page.getByText('File', { exact: true }) })
   if (!(await fileMenu.evaluate((element) => (element as HTMLDetailsElement).open))) {
+    await fileMenu.locator('summary').click()
+  }
+}
+
+async function closeFileMenu(page: Page): Promise<void> {
+  const fileMenu = page.locator('details').filter({ has: page.getByText('File', { exact: true }) })
+  if (await fileMenu.evaluate((element) => (element as HTMLDetailsElement).open)) {
     await fileMenu.locator('summary').click()
   }
 }
@@ -188,6 +195,19 @@ function artifactEntryHashes(entries: Readonly<Record<string, Uint8Array>>): Rea
     .map(([relativePath, bytes]) => [relativePath, createHash('sha256').update(bytes).digest('hex')]))
 }
 
+function artifactPixelHashes(entries: Readonly<Record<string, Uint8Array>>): Readonly<Record<string, string>> {
+  return Object.fromEntries(Object.entries(entries)
+    .filter(([relativePath]) => relativePath.endsWith('.png'))
+    .map(([relativePath, bytes]) => {
+      const decoded = decodeCanonicalRgbaPng(bytes)
+      const hash = createHash('sha256')
+        .update(`${decoded.width}x${decoded.height}:`)
+        .update(decoded.rgba)
+        .digest('hex')
+      return [relativePath, hash]
+    }))
+}
+
 async function waitForControlledOfflineShell(page: Page): Promise<void> {
   await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) throw new Error('Service Worker is unavailable.')
@@ -224,13 +244,13 @@ async function importPathOnlySource(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
-async function previewPixelEvidence(page: Page): Promise<Readonly<{
+async function canvasPixelEvidence(canvas: Locator): Promise<Readonly<{
   width: number
   height: number
   sha256: string
 }>> {
-  return page.getByLabel('Rendered icon preview').evaluate(async (canvas) => {
-    const preview = canvas as HTMLCanvasElement
+  return canvas.evaluate(async (element) => {
+    const preview = element as HTMLCanvasElement
     const context = preview.getContext('2d')
     if (!context) throw new Error('Preview canvas is unavailable.')
     const pixels = context.getImageData(0, 0, preview.width, preview.height).data
@@ -241,6 +261,14 @@ async function previewPixelEvidence(page: Page): Promise<Readonly<{
       sha256: [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join(''),
     }
   })
+}
+
+async function previewPixelEvidence(page: Page): Promise<Readonly<{
+  width: number
+  height: number
+  sha256: string
+}>> {
+  return canvasPixelEvidence(page.getByLabel('Rendered icon preview'))
 }
 
 async function expectCurrentSource(page: Page, name: string, detail: string): Promise<void> {
@@ -380,6 +408,262 @@ test('keeps choose, drop, and focused paste exactly equivalent through Preview, 
   expect(paste.artifactHashes).toEqual(choose.artifactHashes)
   expect(drop.zipBytes).toEqual(choose.zipBytes)
   expect(paste.zipBytes).toEqual(choose.zipBytes)
+})
+
+test('captures a desktop baseline while Current remains the only editable project', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+
+  const compare = page.getByRole('button', { name: 'Compare' })
+  await expect(compare).toBeVisible()
+  await compare.click()
+
+  const baseline = page.getByRole('group', { name: /A · Baseline · Android · Adaptive · Home Screen · Delivered/ })
+  const current = page.getByRole('group', { name: /B · Current · Android · Adaptive · Home Screen · Delivered/ })
+  await expect(baseline).toBeVisible()
+  await expect(current).toBeVisible()
+  await expect(baseline.getByRole('img', { name: 'A · Baseline rendered icon preview' })).toBeVisible()
+  await expect(current.getByRole('img', { name: 'B · Current rendered icon preview' })).toBeVisible()
+  const capturedPixels = await canvasPixelEvidence(
+    baseline.getByRole('img', { name: 'A · Baseline rendered icon preview' }),
+  )
+  expect(await canvasPixelEvidence(
+    current.getByRole('img', { name: 'B · Current rendered icon preview' }),
+  )).toEqual(capturedPixels)
+  await expect(page.getByText('No project changes since baseline', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
+
+  await page.getByLabel('Foreground scale').fill('0.72')
+  await expect(page.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
+  await expect(page.getByText('No project changes since baseline', { exact: true })).toHaveCount(0)
+  expect(await canvasPixelEvidence(
+    baseline.getByRole('img', { name: 'A · Baseline rendered icon preview' }),
+  )).toEqual(capturedPixels)
+  const editedPixels = await canvasPixelEvidence(
+    current.getByRole('img', { name: 'B · Current rendered icon preview' }),
+  )
+  expect(editedPixels.sha256).not.toBe(capturedPixels.sha256)
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  expect(await canvasPixelEvidence(
+    current.getByRole('img', { name: 'B · Current rendered icon preview' }),
+  )).toEqual(capturedPixels)
+  await page.getByRole('button', { name: 'Redo' }).click()
+  expect(await canvasPixelEvidence(
+    current.getByRole('img', { name: 'B · Current rendered icon preview' }),
+  )).toEqual(editedPixels)
+
+  await page.getByRole('button', { name: 'Update baseline' }).click()
+  await expect(page.getByText('No project changes since baseline', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
+  expect(await canvasPixelEvidence(
+    baseline.getByRole('img', { name: 'A · Baseline rendered icon preview' }),
+  )).toEqual(editedPixels)
+
+  await page.getByRole('button', { name: 'Exit compare' }).click()
+  await expect(compare).toBeFocused()
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+  await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
+})
+
+test('freezes Baseline across sparse scope edits, target enablement, and their history', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const includeIos = page.getByRole('checkbox', { name: 'Include iOS in Preview and Download' })
+  await includeIos.click()
+  await expect(includeIos).not.toBeChecked()
+  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Customize Web' }).click()
+  await page.getByRole('group', { name: 'Web override scope' }).getByRole('button', { name: 'Maskable' }).click()
+
+  const baselineCanvas = page.getByRole('img', { name: 'A · Baseline rendered icon preview' })
+  const currentCanvas = page.getByRole('img', { name: 'B · Current rendered icon preview' })
+  const capturedPixels = await canvasPixelEvidence(baselineCanvas)
+  expect(await canvasPixelEvidence(currentCanvas)).toEqual(capturedPixels)
+
+  await page.getByLabel('Foreground scale').fill('0.61')
+  await expect(page.getByLabel('Web overrides')).toHaveText('Custom · 1')
+  const sparsePixels = await canvasPixelEvidence(currentCanvas)
+  expect(sparsePixels.sha256).not.toBe(capturedPixels.sha256)
+  expect(await canvasPixelEvidence(baselineCanvas)).toEqual(capturedPixels)
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  expect(await canvasPixelEvidence(currentCanvas)).toEqual(capturedPixels)
+  expect(await canvasPixelEvidence(baselineCanvas)).toEqual(capturedPixels)
+  await page.getByRole('button', { name: 'Redo' }).click()
+  expect(await canvasPixelEvidence(currentCanvas)).toEqual(sparsePixels)
+  expect(await canvasPixelEvidence(baselineCanvas)).toEqual(capturedPixels)
+
+  await includeIos.click()
+  await expect(includeIos).toBeChecked()
+  await page.getByRole('button', { name: 'Preview iOS' }).click()
+  await expect(page.getByRole('group', {
+    name: 'A · Baseline · iOS · Any · Home Screen · Preview only',
+  })).toBeVisible()
+  await expect(page.getByRole('group', {
+    name: 'B · Current · iOS · Any · Home Screen · Delivered',
+  })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(includeIos).not.toBeChecked()
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(includeIos).toBeChecked()
+  await page.getByRole('button', { name: 'Preview iOS' }).click()
+  await expect(page.getByRole('group', {
+    name: 'A · Baseline · iOS · Any · Home Screen · Preview only',
+  })).toBeVisible()
+  await expect(page.getByRole('group', {
+    name: 'B · Current · iOS · Any · Home Screen · Delivered',
+  })).toBeVisible()
+})
+
+test('shares every Preview Context and calibration authority across both compare panes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await page.getByRole('button', { name: 'Compare' }).click()
+
+  const contexts = [
+    { target: 'Android', scopes: ['Adaptive', 'Monochrome', 'Legacy', 'Play Store'] },
+    { target: 'iOS', scopes: ['Any', 'Dark', 'Tinted'] },
+    { target: 'Web', scopes: ['Base', 'Maskable'] },
+  ] as const
+
+  for (const context of contexts) {
+    await page.getByRole('button', { name: `Customize ${context.target}` }).click()
+    const scopes = page.getByRole('group', { name: `${context.target} override scope` })
+    for (const scope of context.scopes) {
+      await scopes.getByRole('button', { name: scope, exact: true }).click()
+      const panes = page.getByRole('group', {
+        name: new RegExp(`[AB] · (Baseline|Current) · ${context.target} · ${scope} · Home Screen ·`),
+      })
+      await expect(panes).toHaveCount(2)
+      await expect(panes.getByRole('img', { name: /rendered icon preview/ })).toHaveCount(2)
+      await expect(panes.getByRole('img', { name: /rendered icon preview/ }).first()).toHaveAttribute('width', '512')
+      await expect(panes.getByRole('img', { name: /rendered icon preview/ }).last()).toHaveAttribute('height', '512')
+
+      const supportedGuide = context.target === 'Android' && scope === 'Adaptive'
+        ? 'Android Adaptive calibration guides'
+        : context.target === 'Web' && scope === 'Maskable'
+          ? 'Web Maskable calibration guides'
+          : undefined
+      if (supportedGuide) {
+        await expect(page.getByRole('group', { name: supportedGuide })).toHaveCount(2)
+        await expect(page.getByRole('note', { name: new RegExp(`${context.target} ${scope} calibration legend`) })).toHaveCount(1)
+      } else {
+        await expect(page.getByRole('group', { name: /calibration guides$/ })).toHaveCount(0)
+        await expect(page.getByRole('note', { name: /calibration legend$/ })).toHaveCount(0)
+      }
+    }
+  }
+
+  await page.getByRole('radio', { name: 'Canvas' }).click()
+  await expect(page.getByRole('group', { name: /A · Baseline · Web · Maskable · Canvas ·/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /B · Current · Web · Maskable · Canvas ·/ })).toBeVisible()
+  await expect(page.getByText(/Canvas is the unadorned precision view/)).toBeVisible()
+})
+
+test('keeps captured and current delivery truth separate for iOS appearances', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await page.getByRole('button', { name: 'Customize iOS' }).click()
+  await page.getByRole('group', { name: 'iOS override scope' }).getByRole('button', { name: 'Dark' }).click()
+  await page.getByRole('button', { name: 'Compare' }).click()
+
+  await expect(page.getByRole('group', {
+    name: 'A · Baseline · iOS · Dark · Home Screen · Preview only',
+  })).toBeVisible()
+  await expect(page.getByRole('group', {
+    name: 'B · Current · iOS · Dark · Home Screen · Preview only',
+  })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Enable iOS Dark appearance' }).click()
+  await expect(page.getByRole('group', {
+    name: 'A · Baseline · iOS · Dark · Home Screen · Preview only',
+  })).toBeVisible()
+  await expect(page.getByRole('group', {
+    name: 'B · Current · iOS · Dark · Home Screen · Delivered',
+  })).toBeVisible()
+})
+
+test('discards the session baseline for every source-changing action and desktop breakpoint exit', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+
+  for (const transport of ['choose', 'drop', 'paste'] as const) {
+    await page.getByRole('button', { name: 'Compare' }).click()
+    await importPathOnlySourceVia(page, transport)
+    await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+  }
+
+  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('tab', { name: 'Text', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Text' }).fill('COMPARE')
+  await expect(page.getByText('Coverage complete · 7 characters')).toBeVisible()
+  await page.getByRole('button', { name: 'Use Text' }).click()
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('tab', { name: 'Examples', exact: true }).click()
+  const orbit = page.getByRole('radio', { name: /Orbit/ })
+  await page.locator('label').filter({ has: orbit }).click()
+  await expect(orbit).toBeChecked()
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+
+  await importPathOnlySourceVia(page, 'choose')
+  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.setViewportSize({ width: 1179, height: 900 })
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+  await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(1179)
+
+  await page.setViewportSize({ width: 1180, height: 900 })
+  await expect(page.getByRole('button', { name: 'Compare' })).toBeVisible()
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+})
+
+test('discards baseline on Open and confirmed Clear while Save keeps Compare active', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+
+  const firstSave = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  const projectBytes = await downloadBytes(await firstSave)
+
+  await page.getByRole('button', { name: 'Compare' }).click()
+  const compareSave = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  await downloadBytes(await compareSave)
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toBeVisible()
+
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'compare.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(page.getByRole('status')).toContainText('Opened compare.icon-project')
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Compare' }).click()
+  page.once('dialog', (dialog) => void dialog.accept())
+  await clickProjectAction(page, 'Clear Project')
+  await expect(page.getByRole('status')).toContainText('Project cleared')
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
 })
 
 test('keeps canonical preview pixels identical between Home Screen and Canvas for every target scope', async ({ page }) => {
@@ -588,6 +872,7 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   const firstSave = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
   const firstProjectBytes = await downloadBytes(await firstSave)
+  await closeFileMenu(page)
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Redo' })).toBeDisabled()
   expect(await page.evaluate(() => {
@@ -636,6 +921,7 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   const secondSave = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
   const secondProjectBytes = await downloadBytes(await secondSave)
+  await closeFileMenu(page)
   expect(secondProjectBytes).toEqual(firstProjectBytes)
 
   const secondExport = page.waitForEvent('download')
@@ -646,6 +932,106 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   expect(artifactEntryHashes(secondEntries)).toEqual(firstArtifactHashes)
   expect(secondZipBytes).toEqual(firstZipBytes)
   await expect(page.getByText('Last export passed')).toBeVisible()
+})
+
+test('keeps Compare update and exit out of formal project, recovery, history, Doctor, and ZIP closure', async ({ page }) => {
+  test.slow()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.clock.setFixedTime(new Date('2026-07-26T00:00:00.000Z'))
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await page.getByLabel('Foreground scale').focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  const readSessionAuthority = async () => ({
+    recovery: await recoverySnapshot(page),
+    undoDisabled: await page.getByRole('button', { name: 'Undo' }).isDisabled(),
+    redoDisabled: await page.getByRole('button', { name: 'Redo' }).isDisabled(),
+    beforeUnloadPrevented: await page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }),
+  })
+  const saveFormalProject = async () => {
+    const download = page.waitForEvent('download')
+    await clickProjectAction(page, 'Save Project')
+    const bytes = await downloadBytes(await download)
+    await closeFileMenu(page)
+    return bytes
+  }
+  const readExportClosure = async () => {
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    const zipBytes = await downloadBytes(await download)
+    const entries = unzipSync(zipBytes)
+    await expect(page.getByText('Last export passed')).toBeVisible()
+    return {
+      doctor: new TextDecoder().decode(entries['icon-doctor.json']),
+      artifactHashes: artifactEntryHashes(entries),
+      pixelHashes: artifactPixelHashes(entries),
+      zipBytes,
+    }
+  }
+
+  const projectBeforeEntry = await saveFormalProject()
+  const authorityBeforeEntry = await readSessionAuthority()
+  expect(authorityBeforeEntry).toMatchObject({ undoDisabled: false, redoDisabled: true, beforeUnloadPrevented: false })
+  const closureBeforeEntry = await readExportClosure()
+
+  await page.getByRole('button', { name: 'Compare' }).click()
+  expect(await readSessionAuthority()).toEqual(authorityBeforeEntry)
+  expect(await saveFormalProject()).toEqual(projectBeforeEntry)
+
+  await page.getByRole('button', { name: 'Preview Web' }).click()
+  expect(await readSessionAuthority()).toEqual(authorityBeforeEntry)
+  await page.getByRole('button', { name: 'Customize Web' }).click()
+  await page.getByRole('group', { name: 'Web override scope' }).getByRole('button', { name: 'Maskable' }).click()
+  expect(await readSessionAuthority()).toEqual(authorityBeforeEntry)
+  const baselineCanvas = page.getByRole('img', { name: 'A · Baseline rendered icon preview' })
+  const currentCanvas = page.getByRole('img', { name: 'B · Current rendered icon preview' })
+  const capturedPixels = await canvasPixelEvidence(baselineCanvas)
+  expect(await canvasPixelEvidence(currentCanvas)).toEqual(capturedPixels)
+
+  await page.getByRole('radio', { name: 'Canvas' }).click()
+  expect(await readSessionAuthority()).toEqual(authorityBeforeEntry)
+  const guides = page.getByRole('button', { name: 'Calibration guides' })
+  await guides.click()
+  expect(await readSessionAuthority()).toEqual(authorityBeforeEntry)
+  await guides.click()
+  expect(await readSessionAuthority()).toEqual(authorityBeforeEntry)
+  expect(await saveFormalProject()).toEqual(projectBeforeEntry)
+  expect(await readExportClosure()).toEqual(closureBeforeEntry)
+
+  await page.getByLabel('Foreground scale').fill('0.61')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  expect(await canvasPixelEvidence(baselineCanvas)).toEqual(capturedPixels)
+  const editedPixels = await canvasPixelEvidence(currentCanvas)
+  expect(editedPixels.sha256).not.toBe(capturedPixels.sha256)
+  const projectBeforeUpdate = await saveFormalProject()
+  const authorityBeforeUpdate = await readSessionAuthority()
+  expect(authorityBeforeUpdate).toMatchObject({ undoDisabled: false, redoDisabled: true, beforeUnloadPrevented: false })
+  const closureBeforeUpdate = await readExportClosure()
+
+  await page.getByRole('button', { name: 'Update baseline' }).click()
+  await expect(page.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
+  expect(await canvasPixelEvidence(baselineCanvas)).toEqual(editedPixels)
+  expect(await readSessionAuthority()).toEqual(authorityBeforeUpdate)
+  expect(await saveFormalProject()).toEqual(projectBeforeUpdate)
+  expect(await readExportClosure()).toEqual(closureBeforeUpdate)
+
+  await page.getByRole('button', { name: 'Exit compare' }).click()
+  await expect(page.getByRole('button', { name: 'Compare' })).toBeFocused()
+  expect(await readSessionAuthority()).toEqual(authorityBeforeUpdate)
+  expect(await saveFormalProject()).toEqual(projectBeforeUpdate)
+  expect(await readExportClosure()).toEqual(closureBeforeUpdate)
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByLabel('Foreground scale')).toHaveValue('0.72')
+  await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(page.getByLabel('Foreground scale')).toHaveValue('0.61')
 })
 
 test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }) => {

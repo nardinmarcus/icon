@@ -329,3 +329,11 @@
 - 响应式布局若在 breakpoint 两侧重建 canonical canvas，渲染 effect 必须跟随布局分支重新写入 backing store；同时比较 `width`、`height` 与 RGBA hash，不能只看 CSS 尺寸。
 - 校准 overlay 的几何断言通过不代表 legend 没有越过 stage；生产截图发现问题后，应把 legend bottom 不晚于 Preview note top 写成布局 seam，并只收紧发生溢出的 scene/context 组合。
 - 44px 可点击容器不能证明其子 radio 自身达到 44px；应直接量每个 interactive control，并在 light/dark 分别验证 selected token 对比度。跨引擎 bounding box oracle 要保留小于可见像素的 0.001px 量化容差，避免 Firefox 的 `43.999969px` 假失败。
+
+# Issue #73 desktop A/B Compare lessons
+
+- session-only comparison baseline 应只作为 canonical project 的隔离只读快照存在；用 fixed-clock 同时锁定 formal project、history/recovery、Doctor JSON、PNG RGBA hash、artifact byte hash 与 raw ZIP bytes，才能证明 Compare 没有形成第二条持久化或导出权威。
+- production Preview 的短高度状态应验证 stage 边界不覆盖后续说明、末项可通过内部滚动完整到达，不应把无系统横幅时的 `scrollHeight <= clientHeight` 偶然结果写成响应式契约。
+- Playwright 配置若运行 `vite preview`，源码修正后必须先重建 `dist` 再做浏览器 RED→GREEN；程序化焦点迁移还应在 WebKit 检查实际 computed outline，不能假设 `:focus-visible` 的启发式跨引擎一致。
+- 测试通过 `<details>` 浮层执行 Save/Open 后，若下一个操作离开该菜单，应显式关闭浮层；禁止用 forced click 绕过真实 pointer interception。
+- Recovery snapshot 保存完成不等于 formal project 已保存，也不会清除 dirty/beforeunload；不变性测试若要求 clean 基线，必须先走 canonical Save，再分别比较 formal bytes 与 recovery record。

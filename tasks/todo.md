@@ -2684,6 +2684,39 @@ Blocked by: None — calibration guides、等价 Source intake 与 Home Screen /
 
 ## GitHub Issue #73：交付完整桌面 A/B Compare 纵向切片
 
+### Issue #73 Implementation Progress
+
+- [x] 起点门禁：独立 worktree 从规格提交 `361678990f2f92defd7ee2853f31a6ee02506051` 建立；live `origin/main` 与 merge-base 均为 `465f0020cd70e0733211e38ea1984c675c3baf76`
+- [x] 规格门禁：完整读取 #73/#72 正文与评论；#73 为 Open、`ready-for-agent`、Parent #72、Blocked by None
+- [x] RED：从 Source → Live Preview Compare → Icon Doctor → Download 最高 seam 锁定双 pane、生命周期与 fixed-clock 全闭包不变性
+- [x] GREEN：以纯 session baseline 复用 canonical Preview renderer/context/scene/guides，保持 B 为唯一 ProjectDocument、history、recovery、Doctor、Save 与 Download 权威
+- [x] 补齐 shared/sparse edit、Undo/Redo、delivery truth、source-changing exit、Update/Exit focus 与 unsupported guide 的窄 unit/component seams
+- [x] 验证 1440×900 双列及 900–1179、768、390、360、200% zoom 单预览；完成键盘、读屏、44px、focus、Light/Dark、reduced motion 门禁
+- [x] 运行 focused、lint、typecheck、完整 Vitest、production build/public verifier 与 clean serial Chromium/Firefox/WebKit Playwright（single worker、zero retry）
+- [x] 对最终 fixed point 完成 Standards + Spec 双轴 `/code-review`，关闭全部 blocking findings 并复验
+- [x] 更新本节 Review 并提交 Issue-scoped exact commit；不 push、merge、close/relabel/deploy，不触碰 release/candidate/native/device/cloud/cost 路线
+
+### Issue #73 验证计划
+
+1. Desktop entry → verify：仅 `≥1180px` 的有效、可编辑、非 busy 项目显示 Preview-owned Compare；进入后 A/B 等宽且共享 target/scope/scene。
+2. Frozen baseline → verify：shared/sparse edits、Undo/Redo 与 delivery enablement 只改变 B；A pixels 与捕获时 delivery truth 保持，直到 Update baseline。
+3. Canonical rendering → verify：两侧通过同一 target/scope resolver、512×512 renderer、Home Screen/Canvas 与 calibration overlay；共用说明且 unsupported context 无 stale guide。
+4. Lifecycle → verify：Update 不进入 history/dirty/recovery，equal 时 disabled；Exit 恢复焦点；Source Choose/Drop/Paste/Text/Sample/Open/Clear、source-changing Undo/Redo 与 `<1180px` 退出并丢弃 A；Save 保持 Compare。
+5. Authority closure → verify：fixed clock 下 Compare enter/context/scene/guides/Update/Exit 前后 formal project、recovery、dirty/beforeunload、history、Doctor JSON、artifact pixels/hashes 与 raw ZIP bytes逐字节不变。
+6. Accessibility/responsive → verify：新 native buttons ≥44px、visible focus、polite status、完整 pane accessible names；1440×900 完整双列，其余规定宽度与 200% zoom 单预览且无水平 overflow，normal/reduced motion 无 pixel/layout animation。
+7. Final gates → verify：focused RED→GREEN、lint、typecheck、full Vitest、build/public verifier、三浏览器 serial zero-retry 全部 exit 0；Standards/Spec review 0 blocking。
+
+### Issue #73 Progress Review
+
+- RED→GREEN：Compare 入口初始 E2E RED 已确认；完成后 Chromium 聚焦 Preview/Delivery/Accessibility 56/56。
+- 权威边界：Baseline 只保存在 session state；A/B 共享 canonical resolver、renderer、scene 与 calibration overlay，B 仍是 ProjectDocument、history、recovery、Doctor、Save 和 Download 的唯一输入。
+- 不变性：固定时钟 E2E 逐字节证明 Compare capture/context/scene/guides/update/exit 前后 formal project、recovery、dirty/beforeunload、history、Doctor JSON、artifact PNG RGBA hashes、artifact byte hashes 与 raw ZIP bytes不变。
+- 交互与响应式：真实 production dogfood 发现并关闭 calibration legend 溢出；更新横幅压缩高度时 stage 内滚动且不覆盖 Preview note；1179px 自动丢弃 baseline、保持单 canvas、无横向 overflow。WebKit 程序化焦点可见性 RED→GREEN 已关闭。
+- 自动门禁：lint、typecheck、production build/public verifier、canonical golden 1/1、Vitest 45 files / 446 tests、Chromium 57/57、Firefox 57/57、WebKit 57/57；三浏览器均 single worker、zero retry。
+- 初次双轴 review：Standards 0 blocking / 1 non-blocking（单用途 media hook）；Spec 2 blocking（sparse/target/Redo seam 与 entry/context fixed-clock closure 证据不足）。已收敛 hook、补齐全部 seams，并在最终三浏览器矩阵复验。
+- 最终双轴 review：Spec 0 blocking / 0 non-blocking；Standards 0 blocking / 1 non-blocking judgement call（两个专用 layout hook 的 matchMedia 样板重复）。为避免重新引入单用途通用抽象并保持 Issue #73 surgical scope，该非阻断项保留记录。
+- 边界确认：本地 Issue-scoped commit 完成；未 push、merge、close/relabel、deploy，未进入 release/candidate/native/device/cloud/cost 路线。
+
 ### Title
 
 `Deliver desktop A/B Compare through Preview, Doctor, and Download`

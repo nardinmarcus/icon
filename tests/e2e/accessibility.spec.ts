@@ -57,6 +57,11 @@ for (const viewport of VIEWPORTS) {
     await expectNoWcagViolations(page, `${viewport.label} empty`)
 
     await importPathOnlySource(page)
+    if (viewport.width >= 1180) {
+      await expect(page.getByRole('button', { name: 'Compare' })).toBeVisible()
+    } else {
+      await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+    }
     await expect(intake).toHaveAccessibleDescription(/PNG.*JPEG.*static WebP.*safe SVG.*20 MB.*8192 px.*50 MP/i)
     await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
     const sceneSelector = page.getByRole('radiogroup', { name: 'Preview scene' })
@@ -178,6 +183,83 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
   })
 }
 
+test('keeps desktop Compare accessible, equal-width, focus-visible, and motion-free', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+
+  const compare = page.getByRole('button', { name: 'Compare' })
+  expect(await compare.evaluate((element) => element.tagName)).toBe('BUTTON')
+  const compareBounds = await compare.boundingBox()
+  expect(compareBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
+  expect(compareBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await compare.focus()
+  expect(await compare.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
+  })).toBe(true)
+  await compare.click()
+
+  await expect(page.getByRole('status')).toContainText('Baseline captured')
+  const baseline = page.getByRole('group', { name: 'A · Baseline · Android · Adaptive · Home Screen · Delivered' })
+  const current = page.getByRole('group', { name: 'B · Current · Android · Adaptive · Home Screen · Delivered' })
+  const baselineBox = await baseline.boundingBox()
+  const currentBox = await current.boundingBox()
+  expect(Math.abs((baselineBox?.width ?? 0) - (currentBox?.width ?? 0))).toBeLessThanOrEqual(1)
+  expect(Math.abs((baselineBox?.y ?? 0) - (currentBox?.y ?? 0))).toBeLessThanOrEqual(1)
+  const compareStage = page.locator('[data-workbench-section="preview"] [data-compare="active"]')
+  const deliveryNoteBox = await page.getByText(/Home Screen is a neutral contextual scene/).boundingBox()
+  const compareStageBox = await compareStage.boundingBox()
+  expect((compareStageBox?.y ?? 0) + (compareStageBox?.height ?? 0)).toBeLessThanOrEqual(deliveryNoteBox?.y ?? 0)
+  expect(await compareStage.evaluate((element) => getComputedStyle(element).overflowY)).toBe('auto')
+  await compareStage.evaluate((element) => { element.scrollTop = element.scrollHeight })
+  const legendBox = await page.getByRole('note', { name: 'Android Adaptive calibration legend' }).boundingBox()
+  expect((legendBox?.y ?? 0) + (legendBox?.height ?? 0)).toBeLessThanOrEqual((compareStageBox?.y ?? 0) + (compareStageBox?.height ?? 0))
+
+  const compareActions = page.getByRole('button', { name: /Update baseline|Exit compare/ })
+  await expect(compareActions).toHaveCount(2)
+  expect(await compareActions.evaluateAll((controls) => controls.every((control) => {
+    const bounds = control.getBoundingClientRect()
+    return control.tagName === 'BUTTON' && bounds.width >= 44 && bounds.height >= 44
+  }))).toBe(true)
+  const exit = page.getByRole('button', { name: 'Exit compare' })
+  await expect(exit).toBeFocused()
+  expect(await exit.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
+  })).toBe(true)
+
+  const canvases = page.getByRole('img', { name: /rendered icon preview/ })
+  expect(await canvases.evaluateAll((elements) => elements.map((element) => {
+    const style = getComputedStyle(element)
+    return { animation: style.animationName, transition: style.transitionDuration }
+  }))).toEqual([
+    { animation: 'none', transition: '0s' },
+    { animation: 'none', transition: '0s' },
+  ])
+  await expectNoWcagViolations(page, 'desktop compare light')
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await expectNoWcagViolations(page, 'desktop compare dark reduced motion')
+  expect(await canvases.evaluateAll((elements) => elements.every((element) => {
+    const style = getComputedStyle(element)
+    return style.animationName === 'none' && style.transitionDuration === '0s'
+  }))).toBe(true)
+
+  await exit.click()
+  await expect(compare).toBeFocused()
+})
+
+for (const width of [1179, 900, 768, 390, 360]) {
+  test(`keeps ${width}px on the single Preview path without horizontal overflow`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    await importPathOnlySource(page)
+    await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+    await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toHaveCount(1)
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  })
+}
+
 test('keeps source tabs, target previews, and focus indication keyboard-operable', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
@@ -276,16 +358,29 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
 })
 
 test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduced motion', async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 450 })
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
+  await importPathOnlySource(page)
+  await page.getByRole('button', { name: 'Compare' }).click()
+  await expect(page.getByRole('img', { name: /rendered icon preview/ })).toHaveCount(2)
+  expect(await page.getByRole('img', { name: /rendered icon preview/ }).evaluateAll((elements) => (
+    elements.every((element) => {
+      const style = getComputedStyle(element)
+      return style.animationName === 'none' && style.transitionDuration === '0s'
+    })
+  ))).toBe(true)
+
+  await page.setViewportSize({ width: 720, height: 450 })
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+  await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toHaveCount(1)
   const intake = page.getByRole('group', { name: 'Image source intake' })
   expect(await intake.evaluate((element) => {
     const style = getComputedStyle(element)
     return Math.max(...style.transitionDuration.split(',').map((duration) => Number.parseFloat(duration)))
   })).toBeLessThanOrEqual(0.1)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(720)
-  await importPathOnlySource(page)
 
   const guides = page.getByRole('button', { name: 'Calibration guides' })
   const androidOverlay = page.getByRole('group', { name: 'Android Adaptive calibration guides' })

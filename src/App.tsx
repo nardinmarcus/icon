@@ -27,8 +27,9 @@ import { importPathOnlySvg } from './import/svg'
 import { rasterImporter } from './import/raster'
 import { safeSvgImporter } from './import/safe-svg'
 import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from './import/source-transfer'
-import { createDefaultProject, replaceProjectSource } from './model/project'
+import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
 import { resolveTargetRecipe } from './model/target-recipe'
+import { resolveTargetDeliveryPlan } from './platforms/delivery-plan'
 import type {
   AndroidLegacyShape,
   AndroidTargetOverrides,
@@ -139,6 +140,7 @@ const defaultTargetScopes: Readonly<Record<Target, TargetScope>> = {
 }
 
 const singleColumnQuery = '(max-width: 899px)'
+const compareLayoutQuery = '(min-width: 1180px)'
 const defaultBackgroundColor: Color = { red: 11, green: 107, blue: 211, alpha: 255 }
 
 type ResponsiveFocusTarget = Readonly<{
@@ -233,6 +235,32 @@ function useSingleColumnLayout(onBeforeChange: () => void): boolean {
   }, [])
 
   return singleColumn
+}
+
+function useCompareLayout(onChange: (matches: boolean) => void): boolean {
+  const [matches, setMatches] = useState(() => (
+    typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia(compareLayoutQuery).matches
+  ))
+  const onChangeRef = useRef(onChange)
+
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia(compareLayoutQuery)
+    const handleChange = (event: MediaQueryListEvent) => {
+      onChangeRef.current(event.matches)
+      setMatches(event.matches)
+    }
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
+  }, [])
+
+  return matches
 }
 
 function decodeUtf8(bytes: Uint8Array): string {
@@ -426,6 +454,49 @@ function targetScopeParentLabel(target: Target, scope: TargetScope): string {
 function iosAppearanceForScope(scope: TargetScope): IosAppearance | undefined {
   if (scope === 'dark' || scope === 'tinted') return scope
   return undefined
+}
+
+function previewDeliveryState(
+  project: ProjectDocument,
+  target: Target,
+  scope: TargetScope,
+): 'Delivered' | 'Preview only' {
+  const deliveryScope = target === 'web' && scope === 'base' ? 'regular' : scope
+  const plan = resolveTargetDeliveryPlan(project, target)
+  const resolved = plan.scopes.find((candidate) => candidate.scope === deliveryScope)
+  return resolved?.delivery === 'preview-only' || !resolved ? 'Preview only' : 'Delivered'
+}
+
+function renderPreviewCanvas(
+  canvas: HTMLCanvasElement,
+  project: ProjectDocument,
+  target: Target,
+  scope: TargetScope,
+): void {
+  const size = 512
+  const recipe = resolveTargetRecipe(project, targetRecipeContext(target, scope))
+  const legacyShape = project.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
+  const clip = target === 'android' && scope === 'legacy'
+    ? resolveAndroidLegacyClip(androidFixtures, legacyShape)
+    : undefined
+  const renderProject = createRenderProject(project.source, recipe)
+  const pixels = target === 'ios'
+    ? renderIosAppearancePixels(
+        renderProject,
+        iosAppearanceForScope(scope) ?? 'any',
+        iosFixtures,
+        size,
+      )
+    : renderProjectPixels(renderProject, { size, safeZoneRatio: 1, clip })
+  const context = canvas.getContext('2d', { colorSpace: 'srgb' })
+  if (!context) throw new Error('Canvas is unavailable.')
+  canvas.width = size
+  canvas.height = size
+  context.putImageData(
+    new ImageData(Uint8ClampedArray.from(pixels), size, size, { colorSpace: 'srgb' }),
+    0,
+    0,
+  )
 }
 
 function targetRecipeOverrideAtContext(
@@ -823,7 +894,11 @@ export function App({
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
   const [previewScene, setPreviewScene] = useState<PreviewScene>('home-screen')
+  const [compareBaseline, setCompareBaseline] = useState<ProjectDocument>()
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const baselineCanvasRef = useRef<HTMLCanvasElement>(null)
+  const compareButtonRef = useRef<HTMLButtonElement>(null)
+  const compareExitButtonRef = useRef<HTMLButtonElement>(null)
   const backgroundImageInputRef = useRef<HTMLInputElement>(null)
   const sourceTabRefs = useRef<Record<SourceView, HTMLButtonElement | null>>({ image: null, text: null, examples: null })
   const previewSceneRefs = useRef<Record<PreviewScene, HTMLButtonElement | null>>({
@@ -847,9 +922,15 @@ export function App({
   const recoverySaveEpoch = useRef(0)
   const recoverySaveSuppressed = useRef(false)
   const responsiveFocusTarget = useRef<ResponsiveFocusTarget | undefined>(undefined)
+  const pendingCompareFocus = useRef(false)
+  const pendingCompareEntryFocus = useRef(false)
   const pendingDoctorFocus = useRef(false)
   const pendingImportPerformance = useRef<number | undefined>(undefined)
   const pendingPreviewPerformance = useRef<number | undefined>(undefined)
+  const updateStatus = useCallback((value: string) => {
+    statusGeneration.current += 1
+    setStatus(value)
+  }, [])
 
   useLayoutEffect(() => {
     canExport.current = pwa.canExport
@@ -883,6 +964,11 @@ export function App({
   const project: ProjectDocument | undefined = history?.present
   const singleColumnLayout = useSingleColumnLayout(() => {
     responsiveFocusTarget.current = captureResponsiveFocusTarget()
+  })
+  const compareLayout = useCompareLayout((matches) => {
+    if (matches || !compareBaseline) return
+    setCompareBaseline(undefined)
+    updateStatus('Compare exited · Baseline discarded for this layout')
   })
 
   useLayoutEffect(() => {
@@ -966,6 +1052,18 @@ export function App({
     && !textDraftDirty
     && textCompilation.state !== 'ready'
   const busy = activity !== undefined
+  const compareAvailable = Boolean(
+    compareLayout
+    && project
+    && !readOnlyProject
+    && !busy
+    && !sourceImporting
+    && selectingExampleId === undefined
+    && textCompilation.state !== 'loading',
+  )
+  const compareMatchesCurrent = Boolean(
+    compareBaseline && project && sameProjectDocument(compareBaseline, project),
+  )
   const selectedFontCached = cachedFontIds.has(textFontId)
   const offlineFontChecking = pwa.offline && !fontCacheChecked
   const selectedFontUnavailableOffline = pwa.offline && fontCacheChecked && !selectedFontCached
@@ -984,10 +1082,16 @@ export function App({
               : history?.gestureStart
                 ? 'Finish the active recipe gesture first.'
                 : undefined
-  const updateStatus = useCallback((value: string) => {
-    statusGeneration.current += 1
-    setStatus(value)
-  }, [])
+  useLayoutEffect(() => {
+    if (compareBaseline || !pendingCompareFocus.current) return
+    pendingCompareFocus.current = false
+    compareButtonRef.current?.focus({ preventScroll: true })
+  }, [compareBaseline])
+  useLayoutEffect(() => {
+    if (!compareBaseline || !pendingCompareEntryFocus.current) return
+    pendingCompareEntryFocus.current = false
+    compareExitButtonRef.current?.focus({ preventScroll: true })
+  }, [compareBaseline])
   useEffect(() => {
     if (pwa.updatePolicy.state !== 'blocked') return
     const resolveWarningReview = warningReviewResolver.current
@@ -1145,29 +1249,14 @@ export function App({
 
   useEffect(() => {
     if (!project || !canvasRef.current) return
+    let active = true
     let firstFrame: number | undefined
     let secondFrame: number | undefined
     try {
-      const size = 512
-      const recipe = resolveTargetRecipe(project, targetRecipeContext(activeTarget, activeScope))
-      const legacyShape = project.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
-      const clip = activeTarget === 'android' && activeScope === 'legacy'
-        ? resolveAndroidLegacyClip(androidFixtures, legacyShape)
-        : undefined
-      const renderProject = createRenderProject(project.source, recipe)
-      const pixels = activeTarget === 'ios'
-        ? renderIosAppearancePixels(
-            renderProject,
-            iosAppearanceForScope(activeScope) ?? 'any',
-            iosFixtures,
-            size,
-          )
-        : renderProjectPixels(renderProject, { size, safeZoneRatio: 1, clip })
-      const context = canvasRef.current.getContext('2d', { colorSpace: 'srgb' })
-      if (!context) throw new Error('Canvas is unavailable.')
-      canvasRef.current.width = size
-      canvasRef.current.height = size
-      context.putImageData(new ImageData(Uint8ClampedArray.from(pixels), size, size, { colorSpace: 'srgb' }), 0, 0)
+      renderPreviewCanvas(canvasRef.current, project, activeTarget, activeScope)
+      if (compareBaseline && baselineCanvasRef.current) {
+        renderPreviewCanvas(baselineCanvasRef.current, compareBaseline, activeTarget, activeScope)
+      }
       const importStartedAt = pendingImportPerformance.current
       const previewStartedAt = pendingPreviewPerformance.current
       if (importStartedAt !== undefined || previewStartedAt !== undefined) {
@@ -1185,15 +1274,19 @@ export function App({
         })
       }
     } catch {
-      setError((current) => current?.surface === 'source'
-        ? current
-        : { surface: 'preview', message: 'Preview could not be rendered in this browser.' })
+      queueMicrotask(() => {
+        if (!active) return
+        setError((current) => current?.surface === 'source'
+          ? current
+          : { surface: 'preview', message: 'Preview could not be rendered in this browser.' })
+      })
     }
     return () => {
+      active = false
       if (firstFrame !== undefined) window.cancelAnimationFrame(firstFrame)
       if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame)
     }
-  }, [activeScope, activeTarget, project, singleColumnLayout])
+  }, [activeScope, activeTarget, compareBaseline, project, singleColumnLayout])
 
   function activateSourceView(view: SourceView, focus = false) {
     clearSourceDragState()
@@ -1216,6 +1309,30 @@ export function App({
   function activatePreviewScene(scene: PreviewScene, focus = false) {
     setPreviewScene(scene)
     if (focus) previewSceneRefs.current[scene]?.focus()
+  }
+
+  function discardCompareBaseline() {
+    setCompareBaseline(undefined)
+  }
+
+  function handleStartCompare() {
+    if (!project || !compareAvailable) return
+    pendingCompareEntryFocus.current = true
+    setCompareBaseline(isolateProject(project))
+    updateStatus('Baseline captured · Current remains the only editable project')
+  }
+
+  function handleUpdateCompareBaseline() {
+    if (!project || !compareBaseline || compareMatchesCurrent || busy) return
+    setCompareBaseline(isolateProject(project))
+    updateStatus('Baseline updated · Current project and history unchanged')
+  }
+
+  function handleExitCompare() {
+    if (!compareBaseline) return
+    pendingCompareFocus.current = true
+    setCompareBaseline(undefined)
+    updateStatus('Compare exited · Baseline discarded')
   }
 
   function handlePreviewSceneKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
@@ -1255,6 +1372,7 @@ export function App({
   async function handleSourceFileIntake(file: File, startedAt: number) {
     clearSourceDragState()
     if (busy) return
+    discardCompareBaseline()
     pendingImportPerformance.current = startedAt
     const generation = userActionGeneration.current + 1
     userActionGeneration.current = generation
@@ -1370,6 +1488,7 @@ export function App({
   }
 
   function rejectSourceTransfer(message: string) {
+    discardCompareBaseline()
     userActionGeneration.current += 1
     clearSupersededSourceImport()
     setSelectingExampleId(undefined)
@@ -1380,6 +1499,7 @@ export function App({
 
   async function handleExampleChange(id: string) {
     if (busy || activeSampleId === id) return
+    discardCompareBaseline()
     const generation = userActionGeneration.current + 1
     userActionGeneration.current = generation
     clearSupersededSourceImport()
@@ -1413,6 +1533,7 @@ export function App({
   function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !textDraftDirty || textCompilation.state !== 'ready') return
+    discardCompareBaseline()
     userActionGeneration.current += 1
     clearSupersededSourceImport()
     setSelectingExampleId(undefined)
@@ -1595,6 +1716,7 @@ export function App({
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || busy) return
+    discardCompareBaseline()
     const generation = userActionGeneration.current + 1
     userActionGeneration.current = generation
     clearSupersededSourceImport()
@@ -1659,6 +1781,7 @@ export function App({
     if ((!project && !readOnlyProject && !textDraftDirty) || busy) return
     if (!window.confirm('Clear the current project and its automatic recovery snapshot? Downloaded files are not affected.')) return
 
+    discardCompareBaseline()
     userActionGeneration.current += 1
     sourceViewGeneration.current += 1
     suppressRecoverySave(true)
@@ -1822,6 +1945,7 @@ export function App({
     clearSupersededSourceImport()
     setSelectingExampleId(undefined)
     const next = undoProject(history)
+    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
     setHistory(next)
     if (!next.present.enabledTargets.includes(activeTarget)) {
       setActiveTarget(next.present.enabledTargets[0] ?? 'android')
@@ -1843,6 +1967,7 @@ export function App({
     clearSupersededSourceImport()
     setSelectingExampleId(undefined)
     const next = redoProject(history)
+    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
     setHistory(next)
     if (!next.present.enabledTargets.includes(activeTarget)) {
       setActiveTarget(next.present.enabledTargets[0] ?? 'android')
@@ -3262,6 +3387,108 @@ export function App({
     </div>
   )
 
+  const activeTargetName = targets.find((target) => target.id === activeTarget)?.name ?? activeTarget
+  const activeScopeName = targetScopeLabel(activeScope)
+  const activeSceneName = previewScenes.find((scene) => scene.id === previewScene)?.label ?? previewScene
+  const renderCalibrationOverlay = () => (
+    <>
+      {calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
+        <div className={styles.calibrationOverlay} role="group" aria-label="Android Adaptive calibration guides">
+          <span
+            className={`${styles.calibrationShape} ${styles.androidMaskedViewport}`}
+            role="img"
+            aria-label="72dp masked viewport guide"
+            style={{
+              width: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
+              height: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
+            }}
+          />
+          <span
+            className={`${styles.calibrationShape} ${styles.androidSafeZone}`}
+            role="img"
+            aria-label="66dp conservative safe zone guide"
+            style={{
+              width: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
+              height: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
+            }}
+          />
+        </div>
+      ) : null}
+      {calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
+        <div className={styles.calibrationOverlay} role="group" aria-label="Web Maskable calibration guides">
+          <span
+            className={`${styles.calibrationShape} ${styles.webSafeZone}`}
+            role="img"
+            aria-label="Centered 80% diameter maskable safe zone guide"
+            style={{
+              left: `${webMaskableSafeZone.centerXRatio * 100}%`,
+              top: `${webMaskableSafeZone.centerYRatio * 100}%`,
+              width: `${webMaskableSafeZone.radiusOfMinimumDimensionRatio * 200}%`,
+              height: `${webMaskableSafeZone.radiusOfMinimumDimensionRatio * 200}%`,
+            }}
+          />
+        </div>
+      ) : null}
+    </>
+  )
+  const renderSceneFrame = (
+    reference: typeof canvasRef,
+    canvasLabel: string,
+    testId: string,
+    includeGuidance: boolean,
+  ) => (
+    <div
+      className={`${styles.sceneFrame} ${previewScene === 'home-screen' ? styles.homeScreenScene : styles.canvasScene}`}
+      data-testid={testId}
+    >
+      {previewScene === 'home-screen' ? (
+        <div className={styles.homeScreenContext} aria-hidden="true">
+          {Array.from({ length: 6 }, (_, index) => <span key={index} />)}
+        </div>
+      ) : null}
+      <div className={styles.previewSurface}>
+        <canvas
+          ref={reference}
+          className={styles.previewCanvas}
+          role="img"
+          aria-label={canvasLabel}
+          aria-describedby={error?.surface === 'preview' ? 'preview-error' : undefined}
+        />
+        {renderCalibrationOverlay()}
+      </div>
+      {includeGuidance ? previewScene === 'home-screen' ? (
+        <p
+          className={styles.homeScreenGuidance}
+          role="note"
+          aria-label="Neutral contextual guidance · not device certification."
+        >
+          Neutral contextual guidance · not device certification.
+        </p>
+      ) : (
+        <p
+          className={styles.canvasPrecision}
+          role="note"
+          aria-label="Precision view · canonical 512 × 512 sRGB RGBA."
+        >
+          Precision view · canonical 512 × 512 sRGB RGBA.
+        </p>
+      ) : null}
+    </div>
+  )
+  const calibrationLegend = calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
+    <div className={styles.calibrationLegend} role="note" aria-label="Android Adaptive calibration legend">
+      <span>Android / Adaptive Preview Context · layer canvas 108dp</span>
+      <span><i className={styles.solidKey} />Masked viewport · 72dp · solid</span>
+      <span><i className={styles.dashedKey} />Conservative safe zone · 66dp · dashed</span>
+      <span>Actual launcher masks vary by OEM, launcher, and device and are not certified by this Preview.</span>
+    </div>
+  ) : calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
+    <div className={styles.calibrationLegend} role="note" aria-label="Web Maskable calibration legend">
+      <span>Web / Maskable Preview Context · mask-application guidance</span>
+      <span><i className={styles.dashedKey} />Safe zone · centered 80% diameter · dashed</span>
+      <span>Only the fixture-defined safe zone is presented as geometric authority. User-agent mask shapes vary.</span>
+    </div>
+  ) : null
   const previewPanel = (
     <div className={styles.previewPanel} data-workbench-section="preview">
       <div className={styles.previewHeading}>
@@ -3304,99 +3531,76 @@ export function App({
               <strong>{calibrationGuidesVisible ? 'On' : 'Off'}</strong>
             </button>
           ) : null}
+          {compareBaseline ? (
+            <div className={styles.compareActions}>
+              <button
+                type="button"
+                disabled={busy || compareMatchesCurrent}
+                onClick={handleUpdateCompareBaseline}
+              >
+                Update baseline
+              </button>
+              <button
+                ref={compareExitButtonRef}
+                type="button"
+                disabled={busy}
+                onClick={handleExitCompare}
+              >
+                Exit compare
+              </button>
+            </div>
+          ) : compareAvailable ? (
+            <button
+              ref={compareButtonRef}
+              className={styles.compareButton}
+              type="button"
+              onClick={handleStartCompare}
+            >
+              Compare
+            </button>
+          ) : null}
         </div>
       </div>
-      <div className={styles.stage} data-scene={project ? previewScene : undefined}>
-        {project ? (
-          <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
-            <div
-              className={`${styles.sceneFrame} ${previewScene === 'home-screen' ? styles.homeScreenScene : styles.canvasScene}`}
-              data-testid={`${previewScene}-scene`}
-            >
-              {previewScene === 'home-screen' ? (
-                <div className={styles.homeScreenContext} aria-hidden="true">
-                  {Array.from({ length: 6 }, (_, index) => <span key={index} />)}
-                </div>
-              ) : null}
-              <div className={styles.previewSurface}>
-              <canvas
-                ref={canvasRef}
-                className={styles.previewCanvas}
-                role="img"
-                aria-label="Rendered icon preview"
-                aria-describedby={error?.surface === 'preview' ? 'preview-error' : undefined}
-              />
-              {calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
-                <div className={styles.calibrationOverlay} role="group" aria-label="Android Adaptive calibration guides">
-                  <span
-                    className={`${styles.calibrationShape} ${styles.androidMaskedViewport}`}
-                    role="img"
-                    aria-label="72dp masked viewport guide"
-                    style={{
-                      width: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
-                      height: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
-                    }}
-                  />
-                  <span
-                    className={`${styles.calibrationShape} ${styles.androidSafeZone}`}
-                    role="img"
-                    aria-label="66dp conservative safe zone guide"
-                    style={{
-                      width: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
-                      height: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
-                    }}
-                  />
-                </div>
-              ) : null}
-              {calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
-                <div className={styles.calibrationOverlay} role="group" aria-label="Web Maskable calibration guides">
-                  <span
-                    className={`${styles.calibrationShape} ${styles.webSafeZone}`}
-                    role="img"
-                    aria-label="Centered 80% diameter maskable safe zone guide"
-                    style={{
-                      left: `${webMaskableSafeZone.centerXRatio * 100}%`,
-                      top: `${webMaskableSafeZone.centerYRatio * 100}%`,
-                      width: `${webMaskableSafeZone.radiusOfMinimumDimensionRatio * 200}%`,
-                      height: `${webMaskableSafeZone.radiusOfMinimumDimensionRatio * 200}%`,
-                    }}
-                  />
-                </div>
-              ) : null}
-              </div>
-              {previewScene === 'home-screen' ? (
-                <p
-                  className={styles.homeScreenGuidance}
-                  role="note"
-                  aria-label="Neutral contextual guidance · not device certification."
-                >
-                  Neutral contextual guidance · not device certification.
-                </p>
-              ) : (
-                <p
-                  className={styles.canvasPrecision}
-                  role="note"
-                  aria-label="Precision view · canonical 512 × 512 sRGB RGBA."
-                >
-                  Precision view · canonical 512 × 512 sRGB RGBA.
-                </p>
-              )}
+      <div
+        className={styles.stage}
+        data-scene={project ? previewScene : undefined}
+        data-compare={compareBaseline ? 'active' : undefined}
+      >
+        {project ? compareBaseline ? (
+          <div className={styles.compareStage}>
+            <div className={styles.compareGrid}>
+              {([
+                { id: 'baseline', label: 'A · Baseline', paneProject: compareBaseline, reference: baselineCanvasRef },
+                { id: 'current', label: 'B · Current', paneProject: project, reference: canvasRef },
+              ] as const).map((pane) => {
+                const delivery = previewDeliveryState(pane.paneProject, activeTarget, activeScope)
+                const accessibleName = `${pane.label} · ${activeTargetName} · ${activeScopeName} · ${activeSceneName} · ${delivery}`
+                return (
+                  <div key={pane.id} className={styles.comparePane} role="group" aria-label={accessibleName}>
+                    <div className={styles.comparePaneHeading}>
+                      <h3>{pane.label}</h3>
+                      <p>{activeTargetName} / {activeScopeName} · {activeSceneName}</p>
+                      <strong data-delivery={delivery === 'Delivered' ? 'delivered' : 'preview-only'}>{delivery}</strong>
+                    </div>
+                    <div className={`${styles.previewComposition} ${styles.compareComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
+                      {renderSceneFrame(
+                        pane.reference,
+                        `${pane.label} rendered icon preview`,
+                        `${pane.id}-${previewScene}-scene`,
+                        false,
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
-            {calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
-              <div className={styles.calibrationLegend} role="note" aria-label="Android Adaptive calibration legend">
-                <span>Android / Adaptive Preview Context · layer canvas 108dp</span>
-                <span><i className={styles.solidKey} />Masked viewport · 72dp · solid</span>
-                <span><i className={styles.dashedKey} />Conservative safe zone · 66dp · dashed</span>
-                <span>Actual launcher masks vary by OEM, launcher, and device and are not certified by this Preview.</span>
-              </div>
-            ) : null}
-            {calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
-              <div className={styles.calibrationLegend} role="note" aria-label="Web Maskable calibration legend">
-                <span>Web / Maskable Preview Context · mask-application guidance</span>
-                <span><i className={styles.dashedKey} />Safe zone · centered 80% diameter · dashed</span>
-                <span>Only the fixture-defined safe zone is presented as geometric authority. User-agent mask shapes vary.</span>
-              </div>
-            ) : null}
+            {compareMatchesCurrent ? <p className={styles.compareMatch}>No project changes since baseline</p> : null}
+            {calibrationLegend}
+          </div>
+        ) : (
+          <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
+            {renderSceneFrame(canvasRef, 'Rendered icon preview', `${previewScene}-scene`, true)}
+            {calibrationLegend}
           </div>
         ) : (
           <div className={styles.emptyPreview} aria-hidden="true"><span /></div>

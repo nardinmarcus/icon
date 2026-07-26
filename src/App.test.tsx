@@ -211,6 +211,19 @@ function testPwaRuntime(overrides: Partial<PwaRuntime> = {}): PwaRuntime {
   }
 }
 
+function stubDesktopCompareLayout(): void {
+  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+    matches: query === '(min-width: 1180px)',
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })))
+}
+
 function criticalUpdateRuntime(targetVersion = '9.0.0'): PwaRuntime {
   return testPwaRuntime({
     canExport: () => false,
@@ -556,6 +569,49 @@ describe('App', () => {
     fireEvent.click(androidEnabled)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' }))
     expect(screen.getByRole('checkbox', { name: 'Include iOS in Preview and Download' })).toBeDisabled()
+  })
+
+  it('offers Compare only for an editable desktop project and keeps Doctor/Download bound to Current', async () => {
+    stubDesktopCompareLayout()
+    let resolveExport: ((value: {
+      filename: string
+      bytes: Uint8Array
+      report: { status: 'passed'; artifacts: never[]; issues: never[] }
+    }) => void) | undefined
+    const exportProject = vi.fn((project: ProjectDocument) => {
+      void project
+      return new Promise((resolve) => { resolveExport = resolve })
+    })
+    const exporter = { exportProject } as unknown as typeof ExportService
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+
+    expect(screen.queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument()
+    await uploadSvg(container, 'compare-current')
+    const compare = screen.getByRole('button', { name: 'Compare' })
+    fireEvent.click(compare)
+    expect(screen.getByRole('button', { name: 'Exit compare' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.72' } })
+    expect(screen.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
+    mockZipDownload()
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    await waitFor(() => expect(exportProject).toHaveBeenCalledOnce())
+    const exportedProject = exportProject.mock.calls[0][0] as ProjectDocument
+    expect(exportedProject.recipe.foreground.scale).toBe(0.72)
+    expect(screen.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Exit compare' })).toBeDisabled()
+
+    await act(async () => {
+      resolveExport?.({
+        filename: 'compare-current.zip',
+        bytes: new Uint8Array([1]),
+        report: { status: 'passed', artifacts: [], issues: [] },
+      })
+    })
+    await screen.findByText('Last export passed')
+    expect(screen.getByRole('group', { name: /A · Baseline/ })).toBeVisible()
+    expect(screen.getByRole('group', { name: /B · Current/ })).toBeVisible()
   })
 
   it('defaults a valid source to one keyboard-operable Home Screen scene selection', async () => {
