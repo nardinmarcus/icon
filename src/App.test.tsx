@@ -20,6 +20,33 @@ import { setPathKitFactoryForTests } from './import/pathkit-engine'
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
 const sourceExamples = sourceExampleCatalog.list()
 
+function sourceFile(name: string, contents: string | Promise<string> = svg): File {
+  const file = new File([], name, { type: 'image/svg+xml' })
+  Object.defineProperty(file, 'arrayBuffer', {
+    value: async () => new TextEncoder().encode(await contents).buffer,
+  })
+  return file
+}
+
+function sourceTransfer(
+  files: readonly File[],
+  options: Readonly<{ mixed?: boolean; directory?: boolean }> = {},
+): DataTransfer {
+  const fileItems = files.map((file) => ({
+    kind: 'file',
+    type: file.type,
+    getAsFile: () => file,
+    webkitGetAsEntry: () => ({ isDirectory: Boolean(options.directory), isFile: !options.directory }),
+  }))
+  const items = options.mixed
+    ? [...fileItems, { kind: 'string', type: 'text/plain', getAsFile: () => null }]
+    : fileItems
+  return {
+    items: Object.assign(items, { item: (index: number) => items[index] ?? null }),
+    files: Object.assign([...files], { item: (index: number) => files[index] ?? null }),
+  } as unknown as DataTransfer
+}
+
 function compiledText(text: string, fontId: string): ImportedText {
   const sha256 = 'd'.repeat(64)
   return {
@@ -142,7 +169,15 @@ async function uploadSvg(container: HTMLElement, name: string) {
       }],
     },
   })
-  await screen.findByText(`${name} · 1 paths`)
+  await expectCurrentUpload(name)
+}
+
+function currentSourceSummary(): HTMLElement {
+  return screen.getByRole('group', { name: 'Current source' })
+}
+
+async function expectCurrentUpload(name: string): Promise<void> {
+  await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(new RegExp(`Upload.*${name}.*1 paths`)))
 }
 
 function memoryRecovery() {
@@ -906,7 +941,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'draft.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('draft · 1 paths')
+    await expectCurrentUpload('draft')
     fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
 
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
@@ -933,7 +968,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'before-text.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('before-text · 1 paths')
+    await expectCurrentUpload('before-text')
     fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
 
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
@@ -1022,7 +1057,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'preserved.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('preserved · 1 paths')
+    await expectCurrentUpload('preserved')
 
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'FAIL' } })
@@ -1086,7 +1121,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'uploaded.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('uploaded · 1 paths')
+    await expectCurrentUpload('uploaded')
     fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
 
@@ -1112,7 +1147,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'replacement.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('replacement · 1 paths')
+    await expectCurrentUpload('replacement')
     expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*replacement/)
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
     openDoctorDetails()
@@ -1137,11 +1172,105 @@ describe('App', () => {
     fireEvent.change(input, {
       target: { files: [{ name: 'fast.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('fast · 1 paths')
+    await expectCurrentUpload('fast')
 
     await act(async () => { releaseSlow?.(svg) })
-    await waitFor(() => expect(screen.getByText('fast · 1 paths')).toBeVisible())
-    expect(screen.queryByText('slow · 1 paths')).not.toBeInTheDocument()
+    await expectCurrentUpload('fast')
+    expect(currentSourceSummary()).not.toHaveTextContent('slow')
+  })
+
+  it('keeps the newest source across picker, drop, and focused paste transports', async () => {
+    let releaseSlow: ((value: string) => void) | undefined
+    const slowText = new Promise<string>((resolve) => { releaseSlow = resolve })
+    const { container } = render(<App />)
+    const input = screen.getByLabelText('Choose source image')
+    const intake = screen.getByRole('group', { name: 'Image source intake' })
+
+    fireEvent.change(input, { target: { files: [sourceFile('slow.svg', slowText)] } })
+    fireEvent.drop(intake, { dataTransfer: sourceTransfer([sourceFile('dropped.svg')]) })
+    await expectCurrentUpload('dropped')
+
+    intake.focus()
+    fireEvent.paste(intake, { clipboardData: sourceTransfer([sourceFile('pasted.svg')]) })
+    await expectCurrentUpload('pasted')
+
+    await act(async () => { releaseSlow?.(svg) })
+    await expectCurrentUpload('pasted')
+    expect(currentSourceSummary()).not.toHaveTextContent('slow')
+    expect(currentSourceSummary()).not.toHaveTextContent('dropped')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*dropped/)
+    expect(container.querySelector('input[accept^=".svg"]')).toBe(input)
+  })
+
+  it('preserves recipe edits committed while a shared source intake is reading the file', async () => {
+    let releaseReplacement: ((value: string) => void) | undefined
+    const replacementText = new Promise<string>((resolve) => { releaseReplacement = resolve })
+    render(<App />)
+    const input = screen.getByLabelText('Choose source image')
+
+    fireEvent.change(input, { target: { files: [sourceFile('initial.svg')] } })
+    await expectCurrentUpload('initial')
+    fireEvent.change(input, { target: { files: [sourceFile('replacement.svg', replacementText)] } })
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+
+    await act(async () => { releaseReplacement?.(svg) })
+    await expectCurrentUpload('replacement')
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*initial/)
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+  })
+
+  it('rejects mixed and directory drops atomically while ignoring clipboard text in editable controls', async () => {
+    render(<App />)
+    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    fireEvent.drop(intake, { dataTransfer: sourceTransfer([sourceFile('mixed.svg')], { mixed: true }) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('without text, links, or folders')
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+
+    fireEvent.drop(intake, { dataTransfer: sourceTransfer([sourceFile('folder.svg')], { directory: true }) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Folders are not supported')
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    const textInput = screen.getByRole('textbox', { name: 'Text' })
+    textInput.focus()
+    fireEvent.paste(textInput, {
+      clipboardData: sourceTransfer([], { mixed: true }),
+    })
+    expect(screen.getByRole('tab', { name: 'Text' })).toHaveAttribute('aria-selected', 'true')
+    expect(textInput).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  })
+
+  it('keeps nested drag state stable and clears it on leave, drop, rejection, and completion', async () => {
+    render(<App />)
+    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    const child = screen.getByText(/PNG · JPEG/)
+    const validTransfer = sourceTransfer([sourceFile('dragged.svg')])
+
+    fireEvent.dragEnter(intake, { dataTransfer: validTransfer })
+    fireEvent.dragEnter(child, { dataTransfer: validTransfer })
+    fireEvent.dragLeave(child, { dataTransfer: validTransfer })
+    expect(intake).toHaveAttribute('data-drag-active', 'true')
+
+    fireEvent.dragLeave(intake, { dataTransfer: validTransfer })
+    expect(intake).not.toHaveAttribute('data-drag-active')
+
+    fireEvent.dragEnter(intake, { dataTransfer: validTransfer })
+    fireEvent.drop(intake, { dataTransfer: validTransfer })
+    expect(intake).not.toHaveAttribute('data-drag-active')
+    await expectCurrentUpload('dragged')
+    expect(intake).not.toHaveAttribute('data-drag-active')
+
+    fireEvent.dragEnter(intake, { dataTransfer: sourceTransfer([]) })
+    fireEvent.drop(intake, { dataTransfer: sourceTransfer([]) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Drop exactly one local image file')
+    expect(intake).not.toHaveAttribute('data-drag-active')
   })
 
   it('cancels the active ExportAttempt through its AbortSignal without creating a download', async () => {
@@ -1162,7 +1291,7 @@ describe('App', () => {
     fireEvent.change(input, {
       target: { files: [{ name: 'cancel.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('cancel · 1 paths')
+    await expectCurrentUpload('cancel')
 
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel Export' }))
@@ -1387,7 +1516,7 @@ describe('App', () => {
     fireEvent.change(input, {
       target: { files: [{ name: 'failed.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('failed · 1 paths')
+    await expectCurrentUpload('failed')
     expect(screen.getByText('Ready to validate')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
@@ -1459,7 +1588,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'current.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('current · 1 paths')
+    await expectCurrentUpload('current')
 
     fireEvent.change(screen.getByLabelText('Open Project'), {
       target: {
@@ -1489,7 +1618,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'history.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('history · 1 paths')
+    await expectCurrentUpload('history')
 
     const scale = screen.getByLabelText('Foreground scale')
     expect(screen.getByText('73%', { exact: true })).toBeVisible()
@@ -1517,7 +1646,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'effect.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('effect · 1 paths')
+    await expectCurrentUpload('effect')
 
     const group = screen.getByRole('group', { name: 'Effect' })
     const none = screen.getByRole('radio', { name: 'None' })
@@ -1602,7 +1731,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'background.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('background · 1 paths')
+    await expectCurrentUpload('background')
 
     fireEvent.change(screen.getByLabelText('Background color'), { target: { value: '#ff0000' } })
     expect(screen.getByLabelText('Background hex value')).toHaveValue('#ff0000')
@@ -1624,7 +1753,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'gradient.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('gradient · 1 paths')
+    await expectCurrentUpload('gradient')
 
     fireEvent.click(screen.getByRole('button', { name: 'Linear' }))
     expect(screen.getByLabelText('Gradient start hex value')).toHaveValue('#0b6bd3')
@@ -1649,7 +1778,7 @@ describe('App', () => {
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'framing.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
-    await screen.findByText('framing · 1 paths')
+    await expectCurrentUpload('framing')
     const trim = screen.getByLabelText('Trim transparent edges')
     expect(trim).toBeEnabled()
     expect(screen.getByText('Fit from canonical Skia filled-region bounds.')).toBeVisible()
@@ -1692,7 +1821,7 @@ describe('App', () => {
         }],
       },
     })
-    await screen.findByText('empty · 1 paths')
+    await expectCurrentUpload('empty')
     expect(screen.getByLabelText('Trim transparent edges')).toBeDisabled()
     expect(screen.getByText('Unavailable because this vector has no visible filled region.')).toBeVisible()
   })
@@ -1720,7 +1849,7 @@ describe('App', () => {
         },
       })
       expect(await screen.findByText('Canonical SVG path geometry is unavailable.')).toBeVisible()
-      expect(screen.getByText('current · 1 paths')).toBeVisible()
+      expect(currentSourceSummary()).toHaveTextContent(/Upload.*current.*1 paths/)
       expect(screen.queryByText(/safe SVG uses raster platform fallback/)).not.toBeInTheDocument()
     } finally {
       restorePathKit()
@@ -1748,7 +1877,7 @@ describe('App', () => {
       },
     })
     expect(await screen.findByText(/Turn off Trim in every customized target/)).toBeVisible()
-    expect(screen.getByText('current · 1 paths')).toBeVisible()
+    expect(currentSourceSummary()).toHaveTextContent(/Upload.*current.*1 paths/)
     expect(trim).toBeChecked()
     expect(trim).toBeEnabled()
   })

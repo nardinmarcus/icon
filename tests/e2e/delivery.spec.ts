@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { decodeCanonicalRgbaPng } from '../../src/export/png'
 
@@ -224,6 +224,86 @@ async function importPathOnlySource(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
+type ImageSourceTransport = 'choose' | 'drop' | 'paste'
+
+async function importPathOnlySourceVia(page: Page, transport: ImageSourceTransport): Promise<void> {
+  const name = 'path-only.svg'
+  const mimeType = 'image/svg+xml'
+  const bytes = [...readFileSync(path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'))]
+  if (transport === 'choose') {
+    await page.getByLabel('Choose source image').setInputFiles({ name, mimeType, buffer: Buffer.from(bytes) })
+  } else {
+    const intake = page.getByRole('group', { name: 'Image source intake' })
+    await intake.focus()
+    await intake.evaluate((element, payload) => {
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([Uint8Array.from(payload.bytes)], payload.name, { type: payload.mimeType }))
+      if (payload.transport === 'drop') {
+        for (const type of ['dragenter', 'drop']) {
+          const event = new Event(type, { bubbles: true, cancelable: true })
+          Object.defineProperty(event, 'dataTransfer', { value: transfer })
+          element.dispatchEvent(event)
+        }
+      } else {
+        const event = new Event('paste', { bubbles: true, cancelable: true })
+        Object.defineProperty(event, 'clipboardData', { value: transfer })
+        element.dispatchEvent(event)
+      }
+    }, { bytes, mimeType, name, transport })
+  }
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
+  await expect(page.getByLabel('Foreground scale')).toBeVisible()
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+}
+
+async function sourceTransportEvidence(browser: Browser, transport: ImageSourceTransport) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  try {
+    await page.clock.setFixedTime(new Date('2026-07-26T00:00:00.000Z'))
+    await page.goto('/')
+    await importPathOnlySourceVia(page, transport)
+    await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+    await openDoctorDetails(page)
+    await expect(page.getByText('Source · Uploaded asset')).toBeVisible()
+    const previewSha256 = await page.getByLabel('Rendered icon preview').evaluate(async (canvas) => {
+      const context = (canvas as HTMLCanvasElement).getContext('2d')
+      if (!context) throw new Error('Preview canvas is unavailable.')
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+      const digest = await crypto.subtle.digest('SHA-256', pixels)
+      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+    })
+    const recovery = await recoverySnapshot(page)
+
+    const savePromise = page.waitForEvent('download')
+    await clickProjectAction(page, 'Save Project')
+    const projectBytes = await downloadBytes(await savePromise)
+    const projectEntries = unzipSync(projectBytes)
+    const projectDocument = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
+      source: { sha256: string }
+      sourceOrigin: { kind: string }
+    }
+
+    const exportPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    const zipBytes = await downloadBytes(await exportPromise)
+    const entries = unzipSync(zipBytes)
+    await expect(page.getByText('Last export passed')).toBeVisible()
+    return {
+      artifactHashes: artifactEntryHashes(entries),
+      doctor: new TextDecoder().decode(entries['icon-doctor.json']),
+      projectBytes,
+      projectDocument,
+      previewSha256,
+      recovery,
+      zipBytes,
+    }
+  } finally {
+    await context.close()
+  }
+}
+
 async function recoverySnapshot(page: Page): Promise<Readonly<{
   id: string
   formatVersion: number
@@ -259,6 +339,29 @@ async function recoverySnapshot(page: Page): Promise<Readonly<{
     }
   }))
 }
+
+test('keeps choose, drop, and focused paste exactly equivalent through Preview, Doctor, recovery, and Download', async ({ browser }) => {
+  test.slow()
+  const choose = await sourceTransportEvidence(browser, 'choose')
+  const drop = await sourceTransportEvidence(browser, 'drop')
+  const paste = await sourceTransportEvidence(browser, 'paste')
+
+  expect(choose.projectDocument.sourceOrigin).toEqual({ kind: 'upload' })
+  expect(drop.projectDocument).toEqual(choose.projectDocument)
+  expect(paste.projectDocument).toEqual(choose.projectDocument)
+  expect(drop.previewSha256).toBe(choose.previewSha256)
+  expect(paste.previewSha256).toBe(choose.previewSha256)
+  expect(drop.recovery).toEqual(choose.recovery)
+  expect(paste.recovery).toEqual(choose.recovery)
+  expect(drop.projectBytes).toEqual(choose.projectBytes)
+  expect(paste.projectBytes).toEqual(choose.projectBytes)
+  expect(drop.doctor).toBe(choose.doctor)
+  expect(paste.doctor).toBe(choose.doctor)
+  expect(drop.artifactHashes).toEqual(choose.artifactHashes)
+  expect(paste.artifactHashes).toEqual(choose.artifactHashes)
+  expect(drop.zipBytes).toEqual(choose.zipBytes)
+  expect(paste.zipBytes).toEqual(choose.zipBytes)
+})
 
 test('shows fixture-backed calibration guides only in supported Live Preview contexts', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

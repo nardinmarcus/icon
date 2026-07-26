@@ -2539,3 +2539,37 @@
 - 首轮 Standards review 要求 1px guide 且图例不得覆盖资产；首轮 Spec review 要求完整 108/72/66 与 OEM/non-certified 文案、Web mask-application/唯一几何权威文案、全部 unsupported scope 与 recovery record 证据。全部按新的 RED/GREEN 修复；截图额外发现 fixed-height desktop stage 会覆盖正常流 legend，新增 legend-before-note seam 后把 supported-context surface 上限收敛为 36dvh，On/Off 尺寸保持一致。
 - 首次三引擎 full E2E 为 121/123：Firefox 的 On/Off 高度差 0.000015px、WebKit 的圆心差 0.09375px 超过十进制精度 oracle；改成仍小于可见像素的显式 0.001px/0.125px 容差后，三引擎 focused 3/3 与完整 123/123 通过。最终 lint、typecheck、Vitest 44 files / 429 tests、production build/public verifier 与 Playwright 123/123 全部通过。未运行 release/candidate/native/deployment/production/Tart/APFS/installer/device/cloud/cost 路径。
 - Final Standards 与 Spec review 对 `306616d16b84ae1cfefce2ae69ce63829b108867...48bfea6db1bced7bb325a7a43e8ddde683e558c9` 均为 APPROVE / 0 findings / 0 blocking；确认首轮全部 finding 已关闭，两个 context 的少量 JSX 重复是符合 minimal/surgical 的 judgement call。
+
+## GitHub Issue #69：为 Image Source 提供等价的选择、拖放与粘贴导入
+
+- [x] RED：在最高用户可见 Playwright seam 覆盖 Choose / Drop / focused Paste 到 Live Preview → Icon Doctor → Download 的固定时钟等价性
+- [x] RED：用窄 unit/domain seam 覆盖 transfer 原子解析、editable-control 隔离、跨 transport newest-action-wins 与嵌套 drag 生命周期
+- [x] GREEN：让三种 transport 汇入唯一 Source intake transaction，并复用现有 importer、history、recovery、Preview、Doctor 与 Download 契约
+- [x] 验证安全拒绝、可访问性、四个冻结 viewport、200% zoom、reduced motion、隐私与非持久化边界
+- [x] 运行 focused、lint、typecheck、完整 Vitest、production build/public verifier 与三引擎 Playwright，并完成 bounded local browser proof
+- [x] 对实现 fixed point 并行执行 Standards / Spec code review，关闭全部 blocking finding 后复验
+- [x] 更新本节 review，提交 exact implementation，评论 #69 并保持 clean；不 push/merge/close/改 labels/deploy/触碰 release infrastructure
+
+### Issue #69 验证计划
+
+1. Shared transaction -> verify：Choose、Drop 与 focused clipboard-file Paste 最终都只调用同一个带 request generation 的 intake transaction，并各自产生恰好一个 source replacement Undo step。
+2. Atomic transfer parsing -> verify：单个本地文件可进入 importer；zero-file、multi-file、directory 与 mixed payload 在 mutation 前被具体 inline error 原子拒绝；纯文本/HTML/URL/markup paste 被忽略。
+3. Focus and drag lifecycle -> verify：paste 只由聚焦的 Image Source surface 接收，editable controls 与 Text Source 不受影响；nested dragenter/dragleave 不闪烁，leave/drop/cancel/fail/complete 均清理 drag state。
+4. Race and recovery -> verify：跨 picker/drop/paste 的异步竞态仍由同一递增 generation 保证 newest-action-wins；成功替换复用既有 history/recovery，失败不破坏当前 project 或 recipe。
+5. Exact equivalence -> verify：固定 app clock 下，相同文件经三种 transport 得到相同 source、upload origin、recovery/formal project、Doctor、artifact path/pixel/hash map 与 raw ZIP bytes。
+6. Presentation/accessibility -> verify：surface 显示格式/20 MB/8192px/50MP 边界，有 accessible name、visible focus、键盘与至少 44px target；1440x900、768x1024、390x844、360x640、200% zoom 和 reduced motion 均符合冻结契约。
+7. Scope -> verify：不向 ProjectDocument/schema/provenance 写入 intake method，不改 fixture、RenderPlan、adapter、Doctor rule、artifact closure 或 Download scope；不触碰 candidate/evidence/release/deployment/production/Tart/APFS/installer/device/cloud/cost。
+
+### Issue #69 Progress Review
+
+- 从 clean `origin/main` exact `dfe6138bac50aafcb6f28f90ab542284d660013f` 建立独立 `codex/issue-69-image-source-intake`。Primary RED 先在最高用户可见 E2E 与窄 transfer/App seams 证明缺少 Drop/Paste surface、共享 race 与 drag lifecycle；既有 52 个 App 测试仍通过，新增 seam 按预期 RED。
+- GREEN 新增纯 `DataTransfer` parser，并让 Choose、Drop、focused clipboard-file Paste 汇入唯一 `handleSourceFileIntake` transaction。该 transaction 继续调用现有 SVG/raster importer、request generation、replacement history、recovery、Preview、Doctor 与 Download；`historyRef` 只让异步完成读取最新已提交 history，避免导入期间 recipe 编辑被旧闭包覆盖。
+- transfer 边界只接受恰好一个本地文件；zero/multi/directory/mixed 在任何 project mutation 前以具体 inline error 原子拒绝，`items` 为 string 但 `files` 含文件的 fallback 也拒绝。纯文本/HTML/URL paste 忽略，paste 无 document/window listener、无 clipboard permission，且只在可聚焦 Image intake surface 本身获得焦点时处理；editable controls/Text Source 保持原行为。
+- 嵌套 drag depth 防止子节点 enter/leave 闪烁，并在外层 leave、drop、reject、success/failure、source tab/action 切换时清理。相同 generation 维持 picker/drop/paste 的 newest-action-wins；每次成功替换仍只增加一个既有 Undo step，失败保持当前 project 与 recipe。
+- 固定时钟三 fresh context E2E 对 Choose/Drop/Paste 比较 Preview SHA-256、upload origin、recovery record、formal Save bytes、Doctor、artifact path/pixel/hash map 与 raw ZIP bytes，三引擎 focused 3/3。完整 clean serial Playwright 为 126/126；Chromium accessibility matrix 13/13 覆盖 1440x900、768x1024、390x844、360x640、200% 等效 reflow、44px、visible focus 与 reduced motion。
+- bounded production-build browser proof 在 fresh session 确认桌面 1440x900 的格式/20 MB/8192 px/50 MP 全部可见、focus outline、drag active boundary/`Release to Import`，以及 390x844 自然换行无重叠；console errors 为 0。截图为 `issue-69-image-intake-desktop-fresh.png`、`issue-69-image-intake-focus.png`、`issue-69-image-intake-drag-active.png`、`issue-69-image-intake-mobile-390-source.png`。旧 service worker session 曾显示截断和 update notice，明确丢弃为 runtime cache，fresh session 才作为证据。
+- 最终 lint、typecheck、production build/public verifier 通过；Vitest 45 files / 437/437；focused transfer 4/4、App 56/56、三引擎 equivalence 3/3、Chromium accessibility 13/13、完整 Playwright 126/126。Vitest 的 jsdom canvas `getContext()` 提示为既有环境提示，不影响 exit 0。
+- 首轮 Standards 与 Spec 并行审查均发现两个 blocking finding：成功导入后格式/限制提示消失，以及 `items=[string]`、`files=[image]` mixed fallback 被接受。两项均按窄 RED/GREEN 修复并复验；Final Standards 与 Final Spec 均 APPROVE / 0 findings / 0 blocking。
+- 测试编排中首个 Playwright 长命令被误判为外层 cell 完成，启动了多个 yielded session，出现 `NS_ERROR_NET_ERROR_RESPONSE`/timeout；停止残留 runner 后 clean serial 126/126。新增 equivalence 最初触发默认 timeout 与 Firefox sample radio 既有交互开销，删除重复 Sample/Undo baseline 并仅对该完整工作流使用 `test.slow()` 后三引擎 3/3。WebKit offline notice 有一次既有单例失败，原测试 targeted 1/1 通过。
+- review 修复后第一次全量 Vitest 同样因错误理解外层 cell 与子 session 生命周期而与另一 runner 重叠；随后即使 clean 单跑仍稳定 38 项失败，最终根因是既有 App 测试把完成信号绑定到导入后会被替换的冗余 file hint，而审查要求该处持久显示安全限制。测试统一改为观察权威 `Current source` 可访问区域，App 56/56 与完整 437/437 通过；未为兼容测试回退产品提示。
+- `npm ci` 报告现有 8 个 high severity dev-dependency audit findings，未执行越权 `npm audit fix`。全程未修改 ProjectDocument/schema/provenance、fixture、RenderPlan、adapter、Doctor rules、artifact closure 或 Download scope，也未运行或触碰 candidate/evidence/release plan/deployment/production/Tart/APFS/installer/device/cloud/cost。

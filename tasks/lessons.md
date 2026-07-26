@@ -314,3 +314,9 @@
 - Public MVP 的原生、浏览器、真人与设备证据只能阻断 Public MVP 声明；不得把资格路线串成 Product MVP / Web Technical Preview 改进的前置依赖。
 - Preview guide 的几何、可访问性与 viewport 测试全绿仍不能证明图例没有覆盖资产；把辅助说明放在 square pixel surface 的正常流之外，并直接断言 legend bounds 位于 surface 下方、guide computed border 为设计要求的 1px。
 - 跨浏览器比较 DOM bounding box 时应使用小于可见像素、但覆盖布局引擎亚像素量化的显式 CSS-pixel 容差；十进制 `toBeCloseTo` 精度可能把 0.00002px 的 On/Off 差异或 0.1px 内的居中量化误报为产品回归。
+# Issue #69 Image Source intake lessons
+
+- 组件内共享异步事件事务若需要 performance 起点，优先从直接 transport 事件传入 `event.timeStamp`；不要把 `performance.now()` 搬进普通组件闭包或靠 handler 命名取悦 React purity lint，也不要为此增加无业务价值的 hook/adapter。
+- 可访问描述包含完整限制不等于限制对视觉用户可见；对窄卡片里的格式/尺寸边界必须在 production build 截图中确认没有 `nowrap` / ellipsis 截断，并让次要说明在固定列宽内自然换行。
+- 通过统一 exec 启动任何长测试命令时，外层 cell 结束可能只表示子命令 yielded；必须保存并持续轮询返回的 session id 到明确 exit code，再用 process scan 确认没有残留 runner，绝不能把外层 `functions.wait` 完成当作 Vitest/Playwright 子进程完成。三次完整 export 的等价 E2E 应移除重复历史步骤并用测试级 `slow` 上限，不得放宽全局 timeout。
+- 测试等待 source import 完成时，应观察权威 `Current source` 可访问区域或状态，而不是偶然重复该信息的 file hint；当产品要求安全限制持续可见时，冗余摘要会合法消失，绑定其文本会让全套测试产生同步假失败。

@@ -5,6 +5,8 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ClipboardEvent as ReactClipboardEvent,
+  type DragEvent as ReactDragEvent,
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -24,6 +26,7 @@ import {
 import { importPathOnlySvg } from './import/svg'
 import { rasterImporter } from './import/raster'
 import { safeSvgImporter } from './import/safe-svg'
+import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from './import/source-transfer'
 import { createDefaultProject, replaceProjectSource } from './model/project'
 import { resolveTargetRecipe } from './model/target-recipe'
 import type {
@@ -321,10 +324,6 @@ function sourceAssetDetail(source: ImportedSource): string {
     : source.kind === 'safe-svg'
       ? `${source.elementCount} SVG elements · sRGB work copy`
       : `${source.width}×${source.height} sRGB`
-}
-
-function sourceAssetSummary(source: ImportedSource): string {
-  return `${source.name} · ${sourceAssetDetail(source)}`
 }
 
 const safeSvgFallbackErrorCodes = new Set([
@@ -787,6 +786,7 @@ export function App({
   const contextPwaRuntime = usePwaRuntime()
   const pwa = pwaRuntime ?? contextPwaRuntime
   const [history, setHistory] = useState<ProjectHistory>()
+  const historyRef = useRef<ProjectHistory | undefined>(undefined)
   const [savedProject, setSavedProject] = useState<ProjectDocument>()
   const [readOnlyProject, setReadOnlyProject] = useState<ReadOnlyProjectOpenResult>()
   const [sourceView, setSourceView] = useState<SourceView>('image')
@@ -798,6 +798,7 @@ export function App({
   const textCompositionCommit = useRef<string | undefined>(undefined)
   const [textCompilation, setTextCompilation] = useState<TextCompilationState>({ state: 'idle' })
   const [sourceImporting, setSourceImporting] = useState(false)
+  const [sourceDragActive, setSourceDragActive] = useState(false)
   const [cachedFontIds, setCachedFontIds] = useState<ReadonlySet<string>>(() => new Set())
   const [fontCacheChecked, setFontCacheChecked] = useState(false)
   const [recoverySaveRevision, setRecoverySaveRevision] = useState(0)
@@ -826,6 +827,7 @@ export function App({
   const pendingTargetFocus = useRef<Target | undefined>(undefined)
   const userActionGeneration = useRef(0)
   const sourceImportingRef = useRef(false)
+  const sourceDragDepth = useRef(0)
   const textCompilationGeneration = useRef(0)
   const exportController = useRef<AbortController | undefined>(undefined)
   const canExport = useRef(pwa.canExport)
@@ -841,6 +843,10 @@ export function App({
   useLayoutEffect(() => {
     canExport.current = pwa.canExport
   }, [pwa.canExport])
+
+  useLayoutEffect(() => {
+    historyRef.current = history
+  }, [history])
 
   useEffect(() => () => {
     const resolveWarningReview = warningReviewResolver.current
@@ -1179,6 +1185,7 @@ export function App({
   }, [activeScope, activeTarget, project])
 
   function activateSourceView(view: SourceView, focus = false) {
+    clearSourceDragState()
     sourceViewGeneration.current += 1
     setSourceView(view)
     if (focus) sourceTabRefs.current[view]?.focus()
@@ -1196,17 +1203,28 @@ export function App({
   }
 
   function clearSupersededSourceImport() {
+    clearSourceDragState()
     if (!sourceImportingRef.current) return
     sourceImportingRef.current = false
     pendingImportPerformance.current = undefined
     setSourceImporting(false)
   }
 
-  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file || busy) return
-    pendingImportPerformance.current = performance.now()
+  function clearSourceDragState() {
+    sourceDragDepth.current = 0
+    setSourceDragActive(false)
+  }
+
+  function transferContainsFile(transfer: DataTransfer): boolean {
+    return Array.from({ length: transfer.items.length }, (_, index) => transfer.items[index])
+      .some((item) => item?.kind === 'file')
+      || transfer.files.length > 0
+  }
+
+  async function handleSourceFileIntake(file: File, startedAt: number) {
+    clearSourceDragState()
+    if (busy) return
+    pendingImportPerformance.current = startedAt
     const generation = userActionGeneration.current + 1
     userActionGeneration.current = generation
     sourceImportingRef.current = true
@@ -1235,7 +1253,8 @@ export function App({
             bytes: new Uint8Array(await file.arrayBuffer()),
           })
       if (userActionGeneration.current !== generation) return
-      const nextHistory = replaceSourceHistory(history, source, { kind: 'upload' })
+      const nextHistory = replaceSourceHistory(historyRef.current, source, { kind: 'upload' })
+      historyRef.current = nextHistory
       setHistory(nextHistory)
       setReadOnlyProject(undefined)
       setSourceView('image')
@@ -1262,8 +1281,70 @@ export function App({
       if (userActionGeneration.current === generation) {
         sourceImportingRef.current = false
         setSourceImporting(false)
+        clearSourceDragState()
       }
     }
+  }
+
+  function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file) void handleSourceFileIntake(file, event.timeStamp)
+  }
+
+  function intakeSourceTransfer(transfer: DataTransfer, kind: SourceTransferKind, startedAt: number) {
+    const decision = parseSourceTransfer(transfer, kind)
+    if (decision.kind === 'ignore') return
+    if (decision.kind === 'reject') {
+      rejectSourceTransfer(decision.message)
+      return
+    }
+    void handleSourceFileIntake(decision.file, startedAt)
+  }
+
+  function handleSourceDragEnter(event: ReactDragEvent<HTMLDivElement>) {
+    if (busy || !transferContainsFile(event.dataTransfer)) return
+    event.preventDefault()
+    sourceDragDepth.current += 1
+    setSourceDragActive(true)
+  }
+
+  function handleSourceDragOver(event: ReactDragEvent<HTMLDivElement>) {
+    if (busy || !transferContainsFile(event.dataTransfer)) return
+    event.preventDefault()
+  }
+
+  function handleSourceDragLeave(event: ReactDragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    sourceDragDepth.current = Math.max(0, sourceDragDepth.current - 1)
+    if (sourceDragDepth.current === 0) setSourceDragActive(false)
+  }
+
+  function handleSourceDrop(event: ReactDragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    clearSourceDragState()
+    if (!busy) intakeSourceTransfer(event.dataTransfer, 'drop', event.timeStamp)
+  }
+
+  function handleSourcePaste(event: ReactClipboardEvent<HTMLDivElement>) {
+    if (busy || document.activeElement !== event.currentTarget || isEditableControl(event.target)) return
+    const decision = parseSourceTransfer(event.clipboardData, 'paste')
+    if (decision.kind === 'ignore') return
+    event.preventDefault()
+    if (decision.kind === 'reject') {
+      rejectSourceTransfer(decision.message)
+      return
+    }
+    void handleSourceFileIntake(decision.file, event.timeStamp)
+  }
+
+  function rejectSourceTransfer(message: string) {
+    userActionGeneration.current += 1
+    clearSupersededSourceImport()
+    setSelectingExampleId(undefined)
+    pendingImportPerformance.current = undefined
+    setError({ surface: 'source', sourceControl: 'image', message })
+    updateStatus('Source unchanged · image intake rejected')
   }
 
   async function handleExampleChange(id: string) {
@@ -2311,21 +2392,41 @@ export function App({
         aria-labelledby="source-tab-image"
         hidden={sourceView !== 'image'}
       >
-        <label className={styles.filePicker}>
-          <input
-            type="file"
-            accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
-            aria-label="Choose source image"
-            aria-invalid={error?.surface === 'source' && error.sourceControl === 'image'}
-            aria-describedby={error?.surface === 'source' && error.sourceControl === 'image' ? 'source-error' : undefined}
-            disabled={busy}
-            onChange={handleFile}
-          />
-          <span className={styles.fileAction}>{project ? 'Replace Image' : 'Choose Image'}</span>
-          <span className={styles.fileHint}>
-            {project ? sourceAssetSummary(project.source) : 'PNG · JPEG · static WebP · safe SVG · 20MB maximum'}
-          </span>
-        </label>
+        <div
+          className={styles.imageSourceIntake}
+          role="group"
+          aria-label="Image source intake"
+          aria-busy={sourceImporting}
+          aria-invalid={error?.surface === 'source' && error.sourceControl === 'image'}
+          aria-describedby={error?.surface === 'source' && error.sourceControl === 'image' ? 'source-error' : 'image-source-intake-hint'}
+          data-drag-active={sourceDragActive ? 'true' : undefined}
+          tabIndex={busy ? -1 : 0}
+          onDragEnter={handleSourceDragEnter}
+          onDragOver={handleSourceDragOver}
+          onDragLeave={handleSourceDragLeave}
+          onDragEnd={clearSourceDragState}
+          onDrop={handleSourceDrop}
+          onPaste={handleSourcePaste}
+        >
+          <label className={styles.filePicker}>
+            <input
+              type="file"
+              accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
+              aria-label="Choose source image"
+              aria-invalid={error?.surface === 'source' && error.sourceControl === 'image'}
+              aria-describedby={error?.surface === 'source' && error.sourceControl === 'image' ? 'source-error' : 'image-source-intake-hint'}
+              disabled={busy}
+              onChange={handleFile}
+            />
+            <span className={styles.fileAction} aria-live="polite">
+              {sourceDragActive ? 'Release to Import' : project ? 'Replace Image' : 'Choose Image'}
+            </span>
+            <span className={styles.fileHint} id="image-source-intake-hint">
+              <span>PNG · JPEG · static WebP · safe SVG</span>
+              <small>Choose, drop, or focus here and paste · 20 MB · 8192 px per side · 50 MP</small>
+            </span>
+          </label>
+        </div>
         {!project ? (
           <button className={styles.trySample} type="button" onClick={() => activateSourceView('examples', true)}>
             Try a sample

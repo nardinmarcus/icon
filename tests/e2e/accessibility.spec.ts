@@ -42,9 +42,15 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
+    const intake = page.getByRole('group', { name: 'Image source intake' })
+    await expect(intake).toHaveAccessibleDescription(/PNG.*JPEG.*static WebP.*safe SVG.*20 MB.*8192 px.*50 MP/i)
+    const intakeBounds = await intake.boundingBox()
+    expect(intakeBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
+    expect(intakeBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
     await expectNoWcagViolations(page, `${viewport.label} empty`)
 
     await importPathOnlySource(page)
+    await expect(intake).toHaveAccessibleDescription(/PNG.*JPEG.*static WebP.*safe SVG.*20 MB.*8192 px.*50 MP/i)
     await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
     const calibrationGuides = page.getByRole('button', { name: 'Calibration guides' })
     await expect(calibrationGuides).toHaveAttribute('aria-pressed', 'true')
@@ -169,6 +175,11 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await page.keyboard.press('Home')
   await expect(imageTab).toBeFocused()
 
+  const intake = page.getByRole('group', { name: 'Image source intake' })
+  await intake.focus()
+  await expect(intake).toBeFocused()
+  expect(await visibleFocusOutline(page, '[aria-label="Image source intake"]')).toBe(true)
+
   await importPathOnlySource(page)
   const calibrationGuides = page.getByRole('button', { name: 'Calibration guides' })
   await calibrationGuides.focus()
@@ -234,6 +245,12 @@ test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduce
   await page.setViewportSize({ width: 720, height: 450 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
+  const intake = page.getByRole('group', { name: 'Image source intake' })
+  expect(await intake.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return Math.max(...style.transitionDuration.split(',').map((duration) => Number.parseFloat(duration)))
+  })).toBeLessThanOrEqual(0.1)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(720)
   await importPathOnlySource(page)
 
   const guides = page.getByRole('button', { name: 'Calibration guides' })

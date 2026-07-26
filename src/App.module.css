@@ -1072,6 +1072,23 @@
   opacity: 0.5;
 }
 
+.imageSourceIntake {
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  transition: background var(--motion-color), border-color var(--motion-color);
+}
+
+.imageSourceIntake:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.imageSourceIntake[data-drag-active='true'] {
+  border-color: var(--color-action);
+  background: var(--color-action-soft);
+}
+
 .filePicker {
   display: grid;
   min-height: 92px;
@@ -1115,12 +1132,17 @@
 }
 
 .fileHint {
+  display: grid;
   min-width: 0;
-  overflow: hidden;
   color: var(--color-text-secondary);
   font-size: var(--type-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+}
+
+.fileHint small {
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+  line-height: 1.5;
 }
 
 .trySample {
