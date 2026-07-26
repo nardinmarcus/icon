@@ -1310,7 +1310,7 @@ export function App({
   }
 
   function handleSourceDragOver(event: ReactDragEvent<HTMLDivElement>) {
-    if (busy || !transferContainsFile(event.dataTransfer)) return
+    if (busy) return
     event.preventDefault()
   }
 

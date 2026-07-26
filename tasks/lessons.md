@@ -320,3 +320,4 @@
 - 可访问描述包含完整限制不等于限制对视觉用户可见；对窄卡片里的格式/尺寸边界必须在 production build 截图中确认没有 `nowrap` / ellipsis 截断，并让次要说明在固定列宽内自然换行。
 - 通过统一 exec 启动任何长测试命令时，外层 cell 结束可能只表示子命令 yielded；必须保存并持续轮询返回的 session id 到明确 exit code，再用 process scan 确认没有残留 runner，绝不能把外层 `functions.wait` 完成当作 Vitest/Playwright 子进程完成。三次完整 export 的等价 E2E 应移除重复历史步骤并用测试级 `slow` 上限，不得放宽全局 timeout。
 - 测试等待 source import 完成时，应观察权威 `Current source` 可访问区域或状态，而不是偶然重复该信息的 file hint；当产品要求安全限制持续可见时，冗余摘要会合法消失，绑定其文本会让全套测试产生同步假失败。
+- zsh 探查包含 TypeScript template literal 的测试时，不要把反引号放进双引号命令字符串；拆成 `rg -F` 固定字符串查询，避免 shell 解析错误污染测试 RED/GREEN 证据。

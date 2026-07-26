@@ -224,6 +224,12 @@ async function importPathOnlySource(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
+async function expectCurrentSource(page: Page, name: string, detail: string): Promise<void> {
+  const currentSource = page.getByRole('group', { name: 'Current source' })
+  await expect(currentSource).toContainText(name)
+  await expect(currentSource).toContainText(detail)
+}
+
 type ImageSourceTransport = 'choose' | 'drop' | 'paste'
 
 async function importPathOnlySourceVia(page: Page, transport: ImageSourceTransport): Promise<void> {
@@ -361,6 +367,42 @@ test('keeps choose, drop, and focused paste exactly equivalent through Preview, 
   expect(paste.artifactHashes).toEqual(choose.artifactHashes)
   expect(drop.zipBytes).toEqual(choose.zipBytes)
   expect(paste.zipBytes).toEqual(choose.zipBytes)
+})
+
+test('cancels non-file dragover before atomically rejecting the subsequent drop', async ({ page }) => {
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const intake = page.getByRole('group', { name: 'Image source intake' })
+
+  const dragover = await intake.evaluate((element) => {
+    const transfer = new DataTransfer()
+    transfer.setData('text/uri-list', 'https://example.invalid/icon.png')
+    const event = new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: transfer,
+    })
+    const dispatchResult = element.dispatchEvent(event)
+    return { defaultPrevented: event.defaultPrevented, dispatchResult }
+  })
+
+  expect(dragover).toEqual({ defaultPrevented: true, dispatchResult: false })
+  await expect(intake).not.toHaveAttribute('data-drag-active')
+  await expect(intake).toContainText('Replace Image')
+
+  await intake.evaluate((element) => {
+    const transfer = new DataTransfer()
+    transfer.setData('text/uri-list', 'https://example.invalid/icon.png')
+    element.dispatchEvent(new DragEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: transfer,
+    }))
+  })
+
+  await expect(page.getByRole('alert')).toContainText('Drop exactly one local image file.')
+  await expectCurrentSource(page, 'path-only', '1 paths')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 })
 
 test('shows fixture-backed calibration guides only in supported Live Preview contexts', async ({ page }) => {
@@ -933,7 +975,7 @@ test('imports, exports, saves, and reopens a full safe SVG through the internal 
   await page.goto('/')
   await page.getByLabel('Choose source image').setInputFiles(path.join(process.cwd(), 'tests/e2e/fixtures/full-safe.svg'))
 
-  await expect(page.getByText('full-safe · 12 SVG elements · sRGB work copy')).toBeVisible()
+  await expectCurrentSource(page, 'full-safe', '12 SVG elements · sRGB work copy')
   await expect(page.getByRole('status')).toContainText('safe SVG uses raster platform fallback')
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
 
@@ -980,7 +1022,7 @@ test('imports, exports, saves, and reopens a full safe SVG through the internal 
     mimeType: 'application/vnd.icon-project+zip',
     buffer: projectBytes,
   })
-  await expect(page.getByText('full-safe · 12 SVG elements · sRGB work copy')).toBeVisible()
+  await expectCurrentSource(page, 'full-safe', '12 SVG elements · sRGB work copy')
   await expect(page.getByRole('status')).toContainText('ready to export')
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
 })
@@ -1050,12 +1092,12 @@ test('rejects an unsafe SVG without replacing the current valid project', async 
   await page.goto('/')
   const input = page.locator('input[accept^=".svg"]')
   await importPathOnlySource(page)
-  await expect(page.getByText('path-only · 1 paths')).toBeVisible()
+  await expectCurrentSource(page, 'path-only', '1 paths')
 
   const unsafe = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script>alert(1)</script></svg>')
   await input.setInputFiles({ name: 'unsafe.svg', mimeType: 'image/svg+xml', buffer: unsafe })
   await expect(page.getByRole('alert')).toContainText('outside the safe SVG subset')
-  await expect(page.getByText('path-only · 1 paths')).toBeVisible()
+  await expectCurrentSource(page, 'path-only', '1 paths')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 })
 
@@ -1094,7 +1136,7 @@ test('normalizes PNG, JPEG, and static WebP before exporting raster-safe platfor
       mimeType: format.mediaType,
       buffer,
     })
-    await expect(page.getByText(`browser-${format.extension} · ${format.width}×${format.height} sRGB`)).toBeVisible()
+    await expectCurrentSource(page, `browser-${format.extension}`, `${format.width}×${format.height} sRGB`)
     await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
   }
 
@@ -1407,7 +1449,7 @@ test('intersects and clips path-only Trim to the root SVG viewport', async ({ pa
     mimeType: 'image/svg+xml',
     buffer: Buffer.from(source),
   })
-  await expect(page.getByText('clipped · 1 paths')).toBeVisible()
+  await expectCurrentSource(page, 'clipped', '1 paths')
   const trim = page.getByLabel('Trim transparent edges')
   await expect(trim).toBeEnabled()
   await trim.check()

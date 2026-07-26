@@ -2573,3 +2573,34 @@
 - 测试编排中首个 Playwright 长命令被误判为外层 cell 完成，启动了多个 yielded session，出现 `NS_ERROR_NET_ERROR_RESPONSE`/timeout；停止残留 runner 后 clean serial 126/126。新增 equivalence 最初触发默认 timeout 与 Firefox sample radio 既有交互开销，删除重复 Sample/Undo baseline 并仅对该完整工作流使用 `test.slow()` 后三引擎 3/3。WebKit offline notice 有一次既有单例失败，原测试 targeted 1/1 通过。
 - review 修复后第一次全量 Vitest 同样因错误理解外层 cell 与子 session 生命周期而与另一 runner 重叠；随后即使 clean 单跑仍稳定 38 项失败，最终根因是既有 App 测试把完成信号绑定到导入后会被替换的冗余 file hint，而审查要求该处持久显示安全限制。测试统一改为观察权威 `Current source` 可访问区域，App 56/56 与完整 437/437 通过；未为兼容测试回退产品提示。
 - `npm ci` 报告现有 8 个 high severity dev-dependency audit findings，未执行越权 `npm audit fix`。全程未修改 ProjectDocument/schema/provenance、fixture、RenderPlan、adapter、Doctor rules、artifact closure 或 Download scope，也未运行或触碰 candidate/evidence/release plan/deployment/production/Tart/APFS/installer/device/cloud/cost。
+
+## GitHub Issue #69 successor：关闭 Commander 集成阻断
+
+- [x] RED/GREEN：将 `tests/e2e/delivery.spec.ts` 所有失效的 source-summary readiness locator 迁移到权威 `Current source` 可访问区域，并完成 clean 三引擎全量 Playwright
+- [x] RED/GREEN：证明非 busy 的非文件 dragover 会取消浏览器默认行为、保持 file-only drag-active 视觉，并让后续 drop 到达具体原子拒绝
+- [x] RED/GREEN：覆盖 pending image import 被 Text、Sample、Open、Clear、Undo supersede；释放旧 importer 后新 project 与 Preview/Doctor/recovery/Download 权威不变
+- [x] RED/GREEN：覆盖 drag-enter 后显式取消，以及 async importer failure/corrupt input 后的 drag 文案和 boundary active-state 清理
+- [x] 运行 focused、lint、typecheck、完整 Vitest、production build/public verifier、clean serial Chromium/Firefox/WebKit Playwright 与 diff-check
+- [x] 对最终 fixed point 并行执行 Standards / Spec review；关闭全部 blocking finding 并复验受影响门禁
+- [x] 更新本节 review，提交 exact successor commit，评论 #69 并保持 clean；不 push/merge/close/relabel/deploy/触碰 candidate/evidence/production/Tart/#61/APFS/installers/devices/cloud/costs
+
+### Issue #69 successor 验证计划
+
+1. Baseline -> verify：successor worktree 起点精确为 rejected `6cfffe76a51f3ecd3418537f5119d19728d588b2`，其父与 live `origin/main` 均为 `dfe6138bac50aafcb6f28f90ab542284d660013f`。
+2. Readiness seam -> verify：所有受影响 E2E 只通过 `role=group/name=Current source` 观察导入完成，不恢复已移除的冗余摘要，也不放宽后续 Preview/Doctor/Download 行为断言。
+3. Browser event chain -> verify：真实 cancelable `dragover` 在 non-busy target 上 `dispatchEvent()` 返回 false / `defaultPrevented=true`；非文件 payload 不激活视觉，随后 `drop` 到达精确拒绝且 current project 不变。
+4. Newest action wins -> verify：每个显式 newer action 完成后再释放 delayed importer；旧 completion/error/finally 均不能覆盖新的 project、Preview、Doctor、recovery 或 Download authority，Undo 保留其既有语义。
+5. Drag cleanup -> verify：drag-enter 后 cancellation 与 async importer rejection/corrupt input 都清零 depth/state，恢复静态 action text，并移除 active boundary attribute。
+6. Final gates -> verify：focused tests 先逐项 GREEN；随后 lint、typecheck、full Vitest、build/public verifier 和独占端口的三引擎完整 Playwright 明确 exit 0，且无残留 runner。
+7. Review/scope -> verify：最终 diff 相对 `6cfffe7` 只关闭上述集成阻断；Standards 与 Spec 各自 0 blocking；未改变 schema/fixture/RenderPlan/adapter/Doctor/artifact/Download/release 边界。
+
+### Issue #69 successor Progress Review
+
+- successor worktree 从 rejected `6cfffe76a51f3ecd3418537f5119d19728d588b2` 建立；其父与重新 fetch 后的 live `origin/main` 均为 `dfe6138bac50aafcb6f28f90ab542284d660013f`。未复用 runtime cache、旧候选或旧验证证据。
+- stale readiness locator 的 focused Chromium 首轮 4/4 按预期 RED；新增 `expectCurrentSource()` 后不再拼接依赖 DOM 空白的摘要字符串，而是在 `Current source` group 内分别校验名称与 detail，focused 4/4 GREEN，后续 Preview/Doctor/Download 断言未放宽。
+- 真实浏览器 `DataTransfer` / cancelable `DragEvent` 首轮证明非文件 dragover 为 `defaultPrevented=false`、`dispatchEvent=true`；最小 production GREEN 只让所有 non-busy source-target dragover 调用 `preventDefault()`。file-only drag-active 仍由 dragenter 判定，URL-only 后续 drop 到达精确原子拒绝且保留 current project。
+- pending importer 对 Text、Sample、Open、Clear、Undo 的 5 个新场景全部 GREEN；临时移除 generation guard 的 mutation RED 让 Text/Sample/Open/Undo 4 项失败，证明旧 completion 会夺回 authority，随后立即恢复 production guard。Clear 依赖清空 history/project 的既有 authority，释放旧 importer 后仍无 source/Preview/recovery save 且 Download disabled。
+- drag-enter 后显式 `dragEnd` 与 delayed corrupt SVG importer failure 的 2 个清理回归均 GREEN；临时移除 `onDragEnd` 的 mutation RED 精确留下 `data-drag-active=true`，恢复后两条路径都清除 action text 与 boundary active state。
+- 最终 focused source-transfer/App 为 2 files / 67 tests，新增 newest-action/cleanup 为 7/7，相关三引擎 Playwright 为 15/15；lint、typecheck、production build/public verifier、完整 Vitest 45 files / 444 tests 均 exit 0。独占端口、单 worker、零 retry 的 clean serial Chromium/Firefox/WebKit 全量 Playwright 为 129/129，完成后无残留 runner。
+- 首轮 Standards review 与 Spec review 均为 APPROVE / 0 blocking；台账刷新后的 Spec review 仍为 APPROVE / 0 blocking，Standards refresh 正确阻断了尚未发生的 commit/comment 被提前勾成完成。恢复 pending 后，两轴复审再次 APPROVE / 0 blocking；实际 commit/comment 随后完成并勾选。参数化测试可改 case table 仍仅为非阻塞 judgement call。最终 diff 未修改 schema、fixture、RenderPlan、adapter、Doctor rules、artifact closure、Download 或 release boundary。
+- `npm ci` 仍报告既有 8 个 high severity dev-dependency audit findings；完整 Vitest 仍输出既有 jsdom canvas `getContext()` 环境提示，build 仍有既有大 chunk warning，三者均不影响 exit 0，且未执行越权 audit fix。全程未 push、merge、close、relabel、deploy，也未触碰 candidate/evidence/production/Tart/#61/APFS/installers/devices/cloud/costs。

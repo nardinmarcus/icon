@@ -1204,6 +1204,86 @@ describe('App', () => {
     expect(container.querySelector('input[accept^=".svg"]')).toBe(input)
   })
 
+  it.each(['Text', 'Sample', 'Open', 'Clear', 'Undo'] as const)(
+    'keeps %s authoritative after a superseded image import finishes',
+    async (action) => {
+      const selected = await sourceExampleCatalog.select('orbit')
+      const saved = await saveIconProject(createDefaultProject(selected.source, selected.origin))
+      const { service, save } = memoryRecovery()
+      const compiler = {
+        compile: vi.fn(async (request: Readonly<{ text: string; fontId: string }>) => compiledText(request.text, request.fontId)),
+      }
+      let releaseLate: ((value: string) => void) | undefined
+      const lateText = new Promise<string>((resolve) => { releaseLate = resolve })
+      render(<App recovery={service} textCompiler={compiler as never} />)
+      const input = screen.getByLabelText('Choose source image')
+
+      fireEvent.change(input, { target: { files: [sourceFile('initial.svg')] } })
+      await expectCurrentUpload('initial')
+      if (action === 'Undo') {
+        fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+        expect(screen.getByText('90%', { exact: true })).toBeVisible()
+      }
+      save.mockClear()
+
+      fireEvent.change(input, { target: { files: [sourceFile('late.svg', lateText)] } })
+      expect(screen.getByRole('group', { name: 'Image source intake' })).toHaveAttribute('aria-busy', 'true')
+
+      if (action === 'Text') {
+        fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+        fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'NEW' } })
+        expect(await screen.findByText(/Coverage complete/)).toBeVisible()
+        fireEvent.click(screen.getByRole('button', { name: 'Use Text' }))
+        await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Text.*NEW/))
+      } else if (action === 'Sample') {
+        fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
+        fireEvent.click(screen.getByRole('radio', { name: /Orbit/ }))
+        await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Sample.*Orbit/))
+      } else if (action === 'Open') {
+        fireEvent.change(screen.getByLabelText('Open Project'), {
+          target: {
+            files: [{
+              name: 'orbit.icon-project',
+              arrayBuffer: async () => saved.bytes.slice().buffer,
+            }],
+          },
+        })
+        await screen.findByText(/Opened orbit\.icon-project · ready to export/)
+      } else if (action === 'Clear') {
+        vi.spyOn(window, 'confirm').mockReturnValue(true)
+        fireEvent.click(screen.getByRole('button', { name: 'Clear Project' }))
+        await screen.findByText('Project cleared · automatic recovery snapshot deleted')
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+        expect(screen.getByText('73%', { exact: true })).toBeVisible()
+      }
+
+      await act(async () => { releaseLate?.(svg) })
+
+      if (action === 'Clear') {
+        expect(currentSourceSummary()).toHaveTextContent('No source selected')
+        expect(screen.queryByLabelText('Rendered icon preview')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+        expect(service.clear).toHaveBeenCalledOnce()
+        await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
+        expect(save).not.toHaveBeenCalled()
+        return
+      }
+
+      const expectedSource = action === 'Text' ? /Text.*NEW/ : action === 'Undo' ? /Upload.*initial/ : /Sample.*Orbit/
+      expect(currentSourceSummary()).toHaveTextContent(expectedSource)
+      expect(currentSourceSummary()).not.toHaveTextContent('late')
+      expect(screen.getByLabelText('Rendered icon preview')).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+      openDoctorDetails()
+      expect(screen.getByText(action === 'Text' ? /Source · Text “NEW”/ : action === 'Undo' ? 'Source · Uploaded asset' : /Source · Sample Orbit/)).toBeVisible()
+      await waitFor(() => {
+        const recovered = save.mock.calls.at(-1)?.[0]
+        expect(recovered?.source.name).toBe(action === 'Text' ? 'NEW' : action === 'Undo' ? 'initial' : 'Orbit')
+      }, { timeout: 1_500 })
+    },
+  )
+
   it('preserves recipe edits committed while a shared source intake is reading the file', async () => {
     let releaseReplacement: ((value: string) => void) | undefined
     const replacementText = new Promise<string>((resolve) => { releaseReplacement = resolve })
@@ -1271,6 +1351,41 @@ describe('App', () => {
     fireEvent.drop(intake, { dataTransfer: sourceTransfer([]) })
     expect(await screen.findByRole('alert')).toHaveTextContent('Drop exactly one local image file')
     expect(intake).not.toHaveAttribute('data-drag-active')
+  })
+
+  it('clears drag text and boundary state when a drag session is explicitly cancelled', () => {
+    render(<App />)
+    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    const transfer = sourceTransfer([sourceFile('cancelled.svg')])
+
+    fireEvent.dragEnter(intake, { dataTransfer: transfer })
+    expect(intake).toHaveAttribute('data-drag-active', 'true')
+    expect(intake).toHaveTextContent('Release to Import')
+
+    fireEvent.dragEnd(intake, { dataTransfer: transfer })
+    expect(intake).not.toHaveAttribute('data-drag-active')
+    expect(intake).toHaveTextContent('Choose Image')
+    expect(intake).not.toHaveTextContent('Release to Import')
+  })
+
+  it('keeps drag state cleared after an asynchronous corrupt import fails', async () => {
+    let releaseCorrupt: ((value: string) => void) | undefined
+    const corruptText = new Promise<string>((resolve) => { releaseCorrupt = resolve })
+    render(<App />)
+    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    const transfer = sourceTransfer([sourceFile('corrupt.svg', corruptText)])
+
+    fireEvent.dragEnter(intake, { dataTransfer: transfer })
+    expect(intake).toHaveAttribute('data-drag-active', 'true')
+    expect(intake).toHaveTextContent('Release to Import')
+    fireEvent.drop(intake, { dataTransfer: transfer })
+    expect(intake).not.toHaveAttribute('data-drag-active')
+
+    await act(async () => { releaseCorrupt?.('<svg') })
+    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(intake).not.toHaveAttribute('data-drag-active')
+    expect(intake).toHaveTextContent('Choose Image')
+    expect(intake).not.toHaveTextContent('Release to Import')
   })
 
   it('cancels the active ExportAttempt through its AbortSignal without creating a download', async () => {
