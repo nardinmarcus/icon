@@ -224,6 +224,25 @@ async function importPathOnlySource(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
+async function previewPixelEvidence(page: Page): Promise<Readonly<{
+  width: number
+  height: number
+  sha256: string
+}>> {
+  return page.getByLabel('Rendered icon preview').evaluate(async (canvas) => {
+    const preview = canvas as HTMLCanvasElement
+    const context = preview.getContext('2d')
+    if (!context) throw new Error('Preview canvas is unavailable.')
+    const pixels = context.getImageData(0, 0, preview.width, preview.height).data
+    const digest = await crypto.subtle.digest('SHA-256', pixels)
+    return {
+      width: preview.width,
+      height: preview.height,
+      sha256: [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join(''),
+    }
+  })
+}
+
 async function expectCurrentSource(page: Page, name: string, detail: string): Promise<void> {
   const currentSource = page.getByRole('group', { name: 'Current source' })
   await expect(currentSource).toContainText(name)
@@ -273,13 +292,7 @@ async function sourceTransportEvidence(browser: Browser, transport: ImageSourceT
     await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
     await openDoctorDetails(page)
     await expect(page.getByText('Source · Uploaded asset')).toBeVisible()
-    const previewSha256 = await page.getByLabel('Rendered icon preview').evaluate(async (canvas) => {
-      const context = (canvas as HTMLCanvasElement).getContext('2d')
-      if (!context) throw new Error('Preview canvas is unavailable.')
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
-      const digest = await crypto.subtle.digest('SHA-256', pixels)
-      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-    })
+    const previewSha256 = (await previewPixelEvidence(page)).sha256
     const recovery = await recoverySnapshot(page)
 
     const savePromise = page.waitForEvent('download')
@@ -369,6 +382,46 @@ test('keeps choose, drop, and focused paste exactly equivalent through Preview, 
   expect(paste.zipBytes).toEqual(choose.zipBytes)
 })
 
+test('keeps canonical preview pixels identical between Home Screen and Canvas for every target scope', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+
+  const homeScreen = page.getByRole('radio', { name: 'Home Screen' })
+  const canvas = page.getByRole('radio', { name: 'Canvas' })
+  await expect(homeScreen).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByText('Preview · Android / Adaptive · Home Screen', { exact: true })).toBeVisible()
+
+  const scopes = [
+    { target: 'Android', names: ['Adaptive', 'Monochrome', 'Legacy', 'Play Store'] },
+    { target: 'iOS', names: ['Any', 'Dark', 'Tinted'] },
+    { target: 'Web', names: ['Base', 'Maskable'] },
+  ] as const
+
+  for (const { target, names } of scopes) {
+    await page.getByRole('button', { name: `Preview ${target}` }).click()
+    await page.getByRole('button', { name: `Customize ${target}` }).click()
+    const scopeGroup = page.getByRole('group', { name: `${target} override scope` })
+    for (const scope of names) {
+      await scopeGroup.getByRole('button', { name: scope, exact: true }).click()
+      await homeScreen.click()
+      const homePixels = await previewPixelEvidence(page)
+      expect(homePixels.width).toBe(512)
+      expect(homePixels.height).toBe(512)
+      await canvas.click()
+      const canvasPixels = await previewPixelEvidence(page)
+      expect(canvasPixels).toEqual(homePixels)
+      await expect(page.getByText(`Preview · ${target} / ${scope} · Canvas`, { exact: true })).toBeVisible()
+    }
+  }
+
+  await homeScreen.click()
+  const desktopPixels = await previewPixelEvidence(page)
+  await page.setViewportSize({ width: 360, height: 640 })
+  await expect(page.getByLabel('Rendered icon preview')).toHaveAttribute('width', '512')
+  expect(await previewPixelEvidence(page)).toEqual(desktopPixels)
+})
+
 test('cancels non-file dragover before atomically rejecting the subsequent drop', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)
@@ -433,11 +486,26 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   expect(await page.getByLabel('72dp masked viewport guide').evaluate((element) => getComputedStyle(element).borderWidth)).toBe('1px')
   const androidLegendBox = await page.getByRole('note', { name: 'Android Adaptive calibration legend' }).boundingBox()
   const previewNoteBox = await page.getByText(
-    'This canvas shows one resolved scope. Download includes every delivered scope for each enabled target.',
-    { exact: true },
+    /This canvas shows one resolved scope\. Download includes every delivered scope for each enabled target\./,
   ).boundingBox()
   expect(androidLegendBox?.y ?? 0).toBeGreaterThanOrEqual((surfaceBox?.y ?? 0) + (surfaceBox?.height ?? 0))
   expect((androidLegendBox?.y ?? 0) + (androidLegendBox?.height ?? 0)).toBeLessThanOrEqual(previewNoteBox?.y ?? 0)
+
+  await page.getByRole('radio', { name: 'Canvas' }).click()
+  await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toBeVisible()
+  const canvasSurfaceBox = await surface.boundingBox()
+  const canvasViewportBox = await page.getByLabel('72dp masked viewport guide').boundingBox()
+  const canvasSafeZoneBox = await page.getByLabel('66dp conservative safe zone guide').boundingBox()
+  expect((canvasViewportBox?.width ?? 0) / (canvasSurfaceBox?.width ?? 1)).toBeCloseTo(2 / 3, 2)
+  expect((canvasSafeZoneBox?.width ?? 0) / (canvasSurfaceBox?.width ?? 1)).toBeCloseTo(11 / 18, 2)
+  await expect(page.getByText('Actual launcher masks vary by OEM, launcher, and device and are not certified by this Preview.')).toBeVisible()
+  const canvasLegendBox = await page.getByRole('note', { name: 'Android Adaptive calibration legend' }).boundingBox()
+  const canvasPreviewNoteBox = await page.getByText(
+    /This canvas shows one resolved scope\. Download includes every delivered scope for each enabled target\./,
+  ).boundingBox()
+  expect((canvasLegendBox?.y ?? 0) + (canvasLegendBox?.height ?? 0)).toBeLessThanOrEqual(canvasPreviewNoteBox?.y ?? 0)
+  await page.getByRole('radio', { name: 'Home Screen' }).click()
+  await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toBeVisible()
 
   await control.click()
   await expect(control).toHaveAttribute('aria-pressed', 'false')
@@ -481,6 +549,13 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   expect(Math.abs(webGuideCenterX - webSurfaceCenterX)).toBeLessThanOrEqual(0.125)
   expect(Math.abs(webGuideCenterY - webSurfaceCenterY)).toBeLessThanOrEqual(0.125)
 
+  await page.getByRole('radio', { name: 'Canvas' }).click()
+  await expect(page.getByRole('group', { name: 'Web Maskable calibration guides' })).toBeVisible()
+  const webCanvasSurfaceBox = await surface.boundingBox()
+  const webCanvasGuideBox = await page.getByLabel('Centered 80% diameter maskable safe zone guide').boundingBox()
+  expect((webCanvasGuideBox?.width ?? 0) / (webCanvasSurfaceBox?.width ?? 1)).toBeCloseTo(0.8, 2)
+  await page.getByRole('radio', { name: 'Home Screen' }).click()
+
   await webScopes.getByRole('button', { name: 'Base' }).click()
   await expect(control).toHaveCount(0)
   await expect(page.getByText(/fixture-defined safe zone is presented as geometric authority/)).toHaveCount(0)
@@ -500,12 +575,14 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
 })
 
-test('keeps calibration guide state out of project, history, recovery, Doctor, and fixed ZIP bytes', async ({ page }) => {
+test('keeps scene and calibration UI state out of project, history, recovery, Doctor, and fixed ZIP bytes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.clock.setFixedTime(new Date('2026-07-26T00:00:00.000Z'))
   await page.goto('/')
   await importPathOnlySource(page)
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('radio', { name: 'Home Screen' })).toHaveAttribute('aria-checked', 'true')
+  const firstPreviewPixels = await previewPixelEvidence(page)
   const firstRecovery = await recoverySnapshot(page)
 
   const firstSave = page.waitForEvent('download')
@@ -530,6 +607,13 @@ test('keeps calibration guide state out of project, history, recovery, Doctor, a
   const guides = page.getByRole('button', { name: 'Calibration guides' })
   await guides.click()
   await expect(guides).toHaveAttribute('aria-pressed', 'false')
+  const canvasScene = page.getByRole('radio', { name: 'Canvas' })
+  await page.getByRole('radio', { name: 'Home Screen' }).focus()
+  await page.keyboard.press('End')
+  await expect(canvasScene).toBeFocused()
+  await expect(canvasScene).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByText('Preview · Android / Adaptive · Canvas', { exact: true })).toBeVisible()
+  expect(await previewPixelEvidence(page)).toEqual(firstPreviewPixels)
   await page.getByRole('button', { name: 'Preview Web' }).click()
   await page.getByRole('button', { name: 'Customize Web' }).click()
   await page.getByRole('group', { name: 'Web override scope' }).getByRole('button', { name: 'Maskable' }).click()
@@ -537,6 +621,7 @@ test('keeps calibration guide state out of project, history, recovery, Doctor, a
   await guides.click()
   await page.getByRole('button', { name: 'Preview Android' }).click()
   await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await previewPixelEvidence(page)).toEqual(firstPreviewPixels)
   await page.waitForTimeout(800)
   expect(await recoverySnapshot(page)).toEqual(firstRecovery)
 
@@ -1869,7 +1954,7 @@ test('enables and delivers explicit iOS Dark and Tinted appearance variants', as
   const scopes = page.getByRole('group', { name: 'iOS override scope' })
 
   await scopes.getByRole('button', { name: 'Dark' }).click()
-  await expect(page.getByText('Preview · iOS / Dark')).toBeVisible()
+  await expect(page.getByText('Preview · iOS / Dark · Home Screen')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enable iOS Dark appearance' })).toBeVisible()
   await page.getByRole('button', { name: 'Enable iOS Dark appearance' }).click()
   await expect(page.getByRole('alert')).toContainText('Dark appearance requires a transparent background')

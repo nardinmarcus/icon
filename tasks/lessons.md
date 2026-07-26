@@ -321,3 +321,10 @@
 - 通过统一 exec 启动任何长测试命令时，外层 cell 结束可能只表示子命令 yielded；必须保存并持续轮询返回的 session id 到明确 exit code，再用 process scan 确认没有残留 runner，绝不能把外层 `functions.wait` 完成当作 Vitest/Playwright 子进程完成。三次完整 export 的等价 E2E 应移除重复历史步骤并用测试级 `slow` 上限，不得放宽全局 timeout。
 - 测试等待 source import 完成时，应观察权威 `Current source` 可访问区域或状态，而不是偶然重复该信息的 file hint；当产品要求安全限制持续可见时，冗余摘要会合法消失，绑定其文本会让全套测试产生同步假失败。
 - zsh 探查包含 TypeScript template literal 的测试时，不要把反引号放进双引号命令字符串；拆成 `rg -F` 固定字符串查询，避免 shell 解析错误污染测试 RED/GREEN 证据。
+
+# Issue #71 Live Preview scene lessons
+
+- 空态回归不能只断言 scene selector 或 scene DOM 不存在；还要核对 context label 与说明文案没有宣称尚不存在的 scene/icon，否则结构测试会漏掉用户可见的状态暗示。
+- 响应式布局若在 breakpoint 两侧重建 canonical canvas，渲染 effect 必须跟随布局分支重新写入 backing store；同时比较 `width`、`height` 与 RGBA hash，不能只看 CSS 尺寸。
+- 校准 overlay 的几何断言通过不代表 legend 没有越过 stage；生产截图发现问题后，应把 legend bottom 不晚于 Preview note top 写成布局 seam，并只收紧发生溢出的 scene/context 组合。
+- 44px 可点击容器不能证明其子 radio 自身达到 44px；应直接量每个 interactive control，并在 light/dark 分别验证 selected token 对比度。跨引擎 bounding box oracle 要保留小于可见像素的 0.001px 量化容差，避免 Firefox 的 `43.999969px` 假失败。

@@ -811,7 +811,42 @@
   min-width: 0;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.sceneSelector {
+  display: inline-grid;
+  min-height: 44px;
+  grid-auto-flow: column;
+  padding: 2px;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+}
+
+.sceneSelector button {
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-utility);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: var(--type-caption);
+  font-weight: 600;
+}
+
+.sceneSelector button[aria-checked='true'] {
+  border-color: var(--color-action);
+  background: var(--color-action-soft);
+  color: var(--color-ink);
+}
+
+.sceneSelector button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
 }
 
 .calibrationToggle {
@@ -1509,6 +1544,10 @@
   background-size: 24px 24px;
 }
 
+.stage[data-scene='home-screen'] {
+  background: var(--color-surface-sunken);
+}
+
 .previewComposition,
 .emptyPreview {
   width: min(420px, 72%, 52dvh);
@@ -1519,14 +1558,91 @@
   gap: var(--space-2);
 }
 
+.previewCompositionHome {
+  width: min(480px, 92%, 52dvh);
+}
+
 .previewCompositionWithCalibration {
   width: min(420px, 72%, 36dvh);
+}
+
+.stage[data-scene='canvas'] .previewCompositionWithCalibration {
+  width: min(320px, 64%, 24dvh);
 }
 
 .previewSurface,
 .emptyPreview {
   aspect-ratio: 1;
   box-shadow: var(--shadow-product);
+}
+
+.sceneFrame {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.canvasScene {
+  gap: var(--space-2);
+}
+
+.canvasScene .previewSurface {
+  width: 100%;
+}
+
+.homeScreenScene {
+  isolation: isolate;
+  gap: var(--space-3);
+  overflow: hidden;
+  padding: clamp(var(--space-3), 2.5vw, var(--space-5));
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-container);
+  background: var(--color-surface-raised);
+}
+
+.homeScreenScene .previewSurface {
+  z-index: 1;
+  width: min(72%, 320px);
+}
+
+.homeScreenContext {
+  position: absolute;
+  inset: var(--space-4);
+  z-index: -1;
+}
+
+.homeScreenContext span {
+  position: absolute;
+  width: clamp(28px, 9%, 38px);
+  aspect-ratio: 1;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-utility);
+  background: var(--color-surface);
+}
+
+.homeScreenContext span:nth-child(1) { left: 0; top: 4%; }
+.homeScreenContext span:nth-child(2) { right: 0; top: 4%; }
+.homeScreenContext span:nth-child(3) { left: 0; top: 42%; }
+.homeScreenContext span:nth-child(4) { right: 0; top: 42%; }
+.homeScreenContext span:nth-child(5) { left: 0; bottom: 4%; }
+.homeScreenContext span:nth-child(6) { right: 0; bottom: 4%; }
+
+.homeScreenGuidance,
+.canvasPrecision {
+  z-index: 1;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.homeScreenGuidance {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
 }
 
 .previewSurface {
@@ -2064,6 +2180,10 @@
   .stage {
     min-height: 380px;
   }
+
+  .stage[data-scene='canvas'] .previewCompositionWithCalibration {
+    width: min(320px, 100%);
+  }
 }
 
 @media (max-width: 599px) {
@@ -2199,5 +2319,33 @@
     width: 100%;
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .previewCompositionHome,
+  .previewCompositionHome.previewCompositionWithCalibration {
+    width: min(420px, 100%);
+  }
+}
+
+@media (max-width: 479px) {
+  .sceneSelector {
+    width: 100%;
+  }
+
+  .sceneSelector button {
+    min-width: 0;
+  }
+
+  .homeScreenScene {
+    padding-inline: var(--space-3);
+  }
+
+  .homeScreenScene .previewSurface {
+    width: min(74%, 230px);
+  }
+
+  .homeScreenContext span:nth-child(3),
+  .homeScreenContext span:nth-child(4) {
+    display: none;
   }
 }

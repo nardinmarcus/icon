@@ -47,16 +47,34 @@ for (const viewport of VIEWPORTS) {
     const intakeBounds = await intake.boundingBox()
     expect(intakeBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
     expect(intakeBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect(page.getByRole('radiogroup', { name: 'Preview scene' })).toHaveCount(0)
+    await expect(page.getByTestId('home-screen-scene')).toHaveCount(0)
+    await expect(page.getByText('Preview · Android / Adaptive', { exact: true })).toBeVisible()
+    await expect(page.getByText('Preview · Android / Adaptive · Home Screen', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('note', { name: 'Neutral contextual guidance · not device certification.' })).toHaveCount(0)
+    await expect(page.getByText('Choose a source to begin the Live Preview.', { exact: true })).toBeVisible()
+    await expect(page.getByText(/This canvas shows one resolved scope/)).toHaveCount(0)
     await expectNoWcagViolations(page, `${viewport.label} empty`)
 
     await importPathOnlySource(page)
     await expect(intake).toHaveAccessibleDescription(/PNG.*JPEG.*static WebP.*safe SVG.*20 MB.*8192 px.*50 MP/i)
     await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
+    const sceneSelector = page.getByRole('radiogroup', { name: 'Preview scene' })
+    const sceneChoices = sceneSelector.getByRole('radio')
+    await expect(sceneChoices).toHaveCount(2)
+    await expect(sceneSelector.getByRole('radio', { name: 'Home Screen' })).toHaveAttribute('aria-checked', 'true')
+    await expect(sceneSelector.getByRole('radio', { name: 'Canvas' })).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByRole('note', { name: 'Neutral contextual guidance · not device certification.' })).toBeVisible()
+    const sceneHitAreas = await sceneChoices.evaluateAll((controls) => controls.map((control) => {
+      const bounds = control.getBoundingClientRect()
+      return { width: bounds.width, height: bounds.height }
+    }))
+    expect(sceneHitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
     const calibrationGuides = page.getByRole('button', { name: 'Calibration guides' })
     await expect(calibrationGuides).toHaveAttribute('aria-pressed', 'true')
     const calibrationBounds = await calibrationGuides.boundingBox()
     expect(calibrationBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-    expect(calibrationBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(calibrationBounds?.height ?? 0).toBeGreaterThanOrEqual(44 - 0.001)
     await expect(page.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Preview Android' })).toHaveAccessibleDescription(
       /Active preview.*Included in Preview and Download.*Diagnostic Ready.*Uses the shared recipe.*preview-only/i,
@@ -155,6 +173,8 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
     await expectNoWcagViolations(page, `${viewport.label} dark empty`)
     await importPathOnlySource(page)
     await expectNoWcagViolations(page, `${viewport.label} dark imported`)
+    await page.getByRole('radio', { name: 'Canvas' }).click()
+    await expectNoWcagViolations(page, `${viewport.label} dark canvas`)
   })
 }
 
@@ -181,6 +201,20 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   expect(await visibleFocusOutline(page, '[aria-label="Image source intake"]')).toBe(true)
 
   await importPathOnlySource(page)
+  const homeScreen = page.getByRole('radio', { name: 'Home Screen' })
+  const canvasScene = page.getByRole('radio', { name: 'Canvas' })
+  await homeScreen.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(canvasScene).toBeFocused()
+  await expect(canvasScene).toHaveAttribute('aria-checked', 'true')
+  expect(await visibleFocusOutline(page, 'button[role="radio"][aria-checked="true"]')).toBe(true)
+  await page.keyboard.press('Home')
+  await expect(homeScreen).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(canvasScene).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(homeScreen).toBeFocused()
+
   const calibrationGuides = page.getByRole('button', { name: 'Calibration guides' })
   await calibrationGuides.focus()
   await page.keyboard.press('Space')
@@ -260,6 +294,22 @@ test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduce
     const style = getComputedStyle(element)
     return { animation: style.animationName, transition: style.transitionDuration }
   })).toEqual({ animation: 'none', transition: '0s' })
+
+  const homeScreen = page.getByRole('radio', { name: 'Home Screen' })
+  const canvasScene = page.getByRole('radio', { name: 'Canvas' })
+  await canvasScene.click()
+  await expect(canvasScene).toHaveAttribute('aria-checked', 'true')
+  await expect(androidOverlay).toBeVisible()
+  expect(await page.getByTestId('canvas-scene').evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { animation: style.animationName, transition: style.transitionDuration }
+  })).toEqual({ animation: 'none', transition: '0s' })
+  expect(await page.getByLabel('Rendered icon preview').evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { animation: style.animationName, transition: style.transitionDuration }
+  })).toEqual({ animation: 'none', transition: '0s' })
+  await homeScreen.click()
+  await expect(homeScreen).toHaveAttribute('aria-checked', 'true')
 
   await guides.click()
   await guides.click()

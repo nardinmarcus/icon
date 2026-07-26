@@ -2604,3 +2604,35 @@
 - 最终 focused source-transfer/App 为 2 files / 67 tests，新增 newest-action/cleanup 为 7/7，相关三引擎 Playwright 为 15/15；lint、typecheck、production build/public verifier、完整 Vitest 45 files / 444 tests 均 exit 0。独占端口、单 worker、零 retry 的 clean serial Chromium/Firefox/WebKit 全量 Playwright 为 129/129，完成后无残留 runner。
 - 首轮 Standards review 与 Spec review 均为 APPROVE / 0 blocking；台账刷新后的 Spec review 仍为 APPROVE / 0 blocking，Standards refresh 正确阻断了尚未发生的 commit/comment 被提前勾成完成。恢复 pending 后，两轴复审再次 APPROVE / 0 blocking；实际 commit/comment 随后完成并勾选。参数化测试可改 case table 仍仅为非阻塞 judgement call。最终 diff 未修改 schema、fixture、RenderPlan、adapter、Doctor rules、artifact closure、Download 或 release boundary。
 - `npm ci` 仍报告既有 8 个 high severity dev-dependency audit findings；完整 Vitest 仍输出既有 jsdom canvas `getContext()` 环境提示，build 仍有既有大 chunk warning，三者均不影响 exit 0，且未执行越权 audit fix。全程未 push、merge、close、relabel、deploy，也未触碰 candidate/evidence/production/Tart/#61/APFS/installers/devices/cloud/costs。
+
+## GitHub Issue #71：交付 Live Preview 的 Home Screen 与 Canvas scene modes
+
+- [x] RED：在 Source → Live Preview → Icon Doctor → Download 最高 seam 锁定默认 Home Screen、两场景与 fixed-clock 全闭包不变性
+- [x] RED：锁定 accessible single-selection 的 selected/focus/44px/Arrow/Home/End 行为，以及空 Source 不渲染假场景
+- [x] GREEN：以 session-only Preview UI state 包装同一 canonical 512×512 sRGB RGBA canvas，不进入 project/history/recovery/Doctor/export
+- [x] GREEN：实现原创、平台中性 Home Screen 与精确无 scene chrome 的 Canvas，并在两者保留 fixture-backed calibration guides
+- [x] 验证四个冻结 viewport、Light/Dark、reduced motion、无 overflow、360px icon ≥180px 与无 pixel transition
+- [x] 运行 focused、lint、typecheck、完整 Vitest、production build/public verifier 与 clean serial 三引擎 Playwright；捕获 bounded live browser proof
+- [x] 对 `7e3898c09bc82b3f79ac49e9ffda4c75572c6743...HEAD` 并行执行 Standards/Spec review，关闭全部 blocker
+- [ ] 提交全部 Issue-scoped code/tests/docs，保持 worktree clean 并评论 #71；不 push/merge/close/deploy/触碰 release infrastructure
+
+### Issue #71 验证计划
+
+1. Scene control -> verify：有效 Source 默认 Home Screen；恰好两个 radio 语义 choice，roving focus 支持左右/上下方向键、Home、End，选择立即发生且焦点不丢失。
+2. Canonical pixels -> verify：Android Adaptive/Monochrome/Legacy/Play Store、iOS Any/Dark/Tinted、Web Base/Maskable 在 Home Screen/Canvas 使用同一 512×512 sRGB RGBA canvas，scene 前后 pixel SHA-256 精确相等。
+3. Full non-mutation -> verify：fixed clock 下切换 scene 前后 formal `.icon-project` bytes、recovery record、dirty/beforeunload、Undo/Redo、Doctor JSON、artifact hashes 与 raw ZIP bytes精确相等。
+4. Calibration/context truth -> verify：active target、resolved scope、active scene 同时可见；Android Adaptive 与 Web Maskable guides 在两 scene 对齐且保留现有 limitation wording；Home Screen 持续声明 contextual guidance、非 device certification。
+5. Clean-room presentation -> verify：Home Screen 只用原创中性 CSS composition，不使用品牌、设备图或平台 wallpaper；完整 icon 不裁切且为视觉焦点。Canvas 无 simulated chrome、scene-dependent resampling/treatment。
+6. Responsive/accessibility -> verify：360×640、390×844、768×1024、1440×900 无水平 overflow；360px icon 至少 180px；ready/empty 的 Light/Dark WCAG 继续通过，normal/reduced motion 都无 crossfade/morph/pixel transition。
+7. Scope -> verify：保持 Web technical preview 与 incomplete Public MVP wording、Source transport equivalence、Doctor/Download 闭包；不创建或消费 candidate/evidence/native/deployment/production，不触碰 Tart/#61/APFS/installers/devices/cloud/costs。
+
+### Issue #71 Progress Review
+
+- 独立 worktree 从 exact `7e3898c09bc82b3f79ac49e9ffda4c75572c6743` 开始；该 SHA 与 `origin/main` 一致。实现只引入 session-only `previewScene`，有效 Source 默认 Home Screen；两个 ARIA radio 使用 roving tabindex，支持左右/上下方向键、Home、End，并保持 44px target、visible focus 与立即切换。
+- Home Screen 是无品牌、无平台 artwork/wallpaper 的中性 CSS composition，完整 canonical icon 保持焦点并持续声明 contextual guidance / not device certification；Canvas 只展示同一 canonical square render 与精确视图说明。空态不渲染 selector/scene，也不宣称 resolved canvas，只显示 `Choose a source to begin the Live Preview.`。
+- 最高 seam 遍历 Android Adaptive/Monochrome/Legacy/Play Store、iOS Any/Dark/Tinted、Web Base/Maskable，Home/Canvas 均为 512×512 sRGB RGBA 且 raw pixel SHA-256 精确相等；跨 900px breakpoint 重建 canvas 后 backing store 与 hash 仍不变。fixed clock 下 `.icon-project`、recovery、dirty/history、Doctor JSON、artifact hashes 与 raw ZIP bytes 均精确不变。
+- Android Adaptive 与 Web Maskable calibration overlay/legend 在两 scene 保持 fixture 几何和 truth wording；新增 legend-before-Preview-note 布局 seam。production screenshot 发现 Canvas 校准组合越界后，只收紧该 desktop scene/context 高度预算；Firefox `43.999969px` 量化用不可见的 0.001px oracle 容差处理，三引擎 focused 3/3。
+- 最终 lint、typecheck、production build/public verifier 均 exit 0；Vitest 45 files / 445 tests；clean serial Playwright 为 Chromium 44/44、Firefox 44/44、WebKit 44/44，共 132/132，均单 worker、零 retry。既有 jsdom canvas 提示与 build 大 chunk warning 不影响 exit 0，未执行 audit fix。
+- final production-build browser proof 在 fresh session 验证空态 context/note、桌面 Home/Canvas 与运行中 resize 到 360×640 dark/reduced-motion；三者 canonical hash 均为 `b41c1cf42f8aafbb00a044cf9f4c00e255b9f07c758decec6e092a46193c6cea`，overflow 0、scene target 高 44px、动画/transition 0s、console/page errors 0。四张截图保存在 task-scoped `/private/tmp/icon-issue71-proof.ZPkRMY/`，SHA-256 已记录。
+- 首轮 Spec review 发现空态仍宣称 Home Screen，Standards refresh 进一步发现 inherited resolved-canvas 文案；均按 RED/GREEN 改为 uploader-oriented empty contract。Standards 的 HTML content-model 与 selected hairline 两个 Minor 同步修复。最终 Standards 与 Spec 均 PASS / 0 findings。
+- 未 push、merge、close/relabel、deploy，也未创建/消费 release candidate 或 evidence；未触碰 production、Tart/#61、APFS/installers/devices/cloud/costs。最终 commit 与 Issue comment 尚未执行，本节最后一项保持 pending，防止台账提前声明完成。

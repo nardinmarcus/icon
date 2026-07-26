@@ -109,7 +109,13 @@ const sourceTabs = [
   { id: 'examples', label: 'Examples' },
 ] as const
 
+const previewScenes = [
+  { id: 'home-screen', label: 'Home Screen' },
+  { id: 'canvas', label: 'Canvas' },
+] as const
+
 type SourceView = (typeof sourceTabs)[number]['id']
+type PreviewScene = (typeof previewScenes)[number]['id']
 type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable'
 type IosAppearance = 'dark' | 'tinted'
 
@@ -816,9 +822,14 @@ export function App({
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
+  const [previewScene, setPreviewScene] = useState<PreviewScene>('home-screen')
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const backgroundImageInputRef = useRef<HTMLInputElement>(null)
   const sourceTabRefs = useRef<Record<SourceView, HTMLButtonElement | null>>({ image: null, text: null, examples: null })
+  const previewSceneRefs = useRef<Record<PreviewScene, HTMLButtonElement | null>>({
+    'home-screen': null,
+    canvas: null,
+  })
   const sourceViewGeneration = useRef(0)
   const textDraftGeneration = useRef(0)
   const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
@@ -1182,7 +1193,7 @@ export function App({
       if (firstFrame !== undefined) window.cancelAnimationFrame(firstFrame)
       if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame)
     }
-  }, [activeScope, activeTarget, project])
+  }, [activeScope, activeTarget, project, singleColumnLayout])
 
   function activateSourceView(view: SourceView, focus = false) {
     clearSourceDragState()
@@ -1200,6 +1211,26 @@ export function App({
     if (nextIndex === undefined) return
     event.preventDefault()
     activateSourceView(sourceTabs[nextIndex].id, true)
+  }
+
+  function activatePreviewScene(scene: PreviewScene, focus = false) {
+    setPreviewScene(scene)
+    if (focus) previewSceneRefs.current[scene]?.focus()
+  }
+
+  function handlePreviewSceneKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
+    let nextIndex: number | undefined
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = (currentIndex - 1 + previewScenes.length) % previewScenes.length
+    }
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = (currentIndex + 1) % previewScenes.length
+    }
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = previewScenes.length - 1
+    if (nextIndex === undefined) return
+    event.preventDefault()
+    activatePreviewScene(previewScenes[nextIndex].id, true)
   }
 
   function clearSupersededSourceImport() {
@@ -3238,10 +3269,29 @@ export function App({
           <span className={styles.step}>{singleColumnLayout ? '02' : '05'}</span>
           <h2>Preview</h2>
         </div>
-        <span className={styles.previewMeta}>
+        <div className={styles.previewMeta}>
           <span className={styles.previewContext}>
-            Preview · {targets.find((target) => target.id === activeTarget)?.name} / {targetScopeLabel(activeScope)}
+            {`Preview · ${targets.find((target) => target.id === activeTarget)?.name} / ${targetScopeLabel(activeScope)}${project ? ` · ${previewScenes.find((scene) => scene.id === previewScene)?.label}` : ''}`}
           </span>
+          {project ? (
+            <div className={styles.sceneSelector} role="radiogroup" aria-label="Preview scene">
+              {previewScenes.map((scene, index) => (
+                <button
+                  ref={(node) => { previewSceneRefs.current[scene.id] = node }}
+                  key={scene.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={previewScene === scene.id}
+                  tabIndex={previewScene === scene.id ? 0 : -1}
+                  disabled={busy}
+                  onClick={() => activatePreviewScene(scene.id)}
+                  onKeyDown={(event) => handlePreviewSceneKeyDown(event, index)}
+                >
+                  {scene.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {calibrationGuideContext ? (
             <button
               className={styles.calibrationToggle}
@@ -3254,12 +3304,21 @@ export function App({
               <strong>{calibrationGuidesVisible ? 'On' : 'Off'}</strong>
             </button>
           ) : null}
-        </span>
+        </div>
       </div>
-      <div className={styles.stage}>
+      <div className={styles.stage} data-scene={project ? previewScene : undefined}>
         {project ? (
-          <div className={`${styles.previewComposition} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
-            <div className={styles.previewSurface}>
+          <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
+            <div
+              className={`${styles.sceneFrame} ${previewScene === 'home-screen' ? styles.homeScreenScene : styles.canvasScene}`}
+              data-testid={`${previewScene}-scene`}
+            >
+              {previewScene === 'home-screen' ? (
+                <div className={styles.homeScreenContext} aria-hidden="true">
+                  {Array.from({ length: 6 }, (_, index) => <span key={index} />)}
+                </div>
+              ) : null}
+              <div className={styles.previewSurface}>
               <canvas
                 ref={canvasRef}
                 className={styles.previewCanvas}
@@ -3304,6 +3363,24 @@ export function App({
                   />
                 </div>
               ) : null}
+              </div>
+              {previewScene === 'home-screen' ? (
+                <p
+                  className={styles.homeScreenGuidance}
+                  role="note"
+                  aria-label="Neutral contextual guidance · not device certification."
+                >
+                  Neutral contextual guidance · not device certification.
+                </p>
+              ) : (
+                <p
+                  className={styles.canvasPrecision}
+                  role="note"
+                  aria-label="Precision view · canonical 512 × 512 sRGB RGBA."
+                >
+                  Precision view · canonical 512 × 512 sRGB RGBA.
+                </p>
+              )}
             </div>
             {calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
               <div className={styles.calibrationLegend} role="note" aria-label="Android Adaptive calibration legend">
@@ -3326,9 +3403,16 @@ export function App({
         )}
       </div>
       <p className={styles.previewNote}>
-        {activeIosAppearance && !activeIosAppearanceNode?.enabled
-          ? `This canvas previews the saved iOS ${targetScopeLabel(activeScope)} scope. It is disabled and is not included in Download.`
-          : 'This canvas shows one resolved scope. Download includes every delivered scope for each enabled target.'}
+        {project ? (
+          <>
+            {previewScene === 'home-screen'
+              ? 'Home Screen is a neutral contextual scene, not a device or launcher certification. '
+              : 'Canvas is the unadorned precision view of the canonical rendered pixels. '}
+            {activeIosAppearance && !activeIosAppearanceNode?.enabled
+              ? `This canvas previews the saved iOS ${targetScopeLabel(activeScope)} scope. It is disabled and is not included in Download.`
+              : 'This canvas shows one resolved scope. Download includes every delivered scope for each enabled target.'}
+          </>
+        ) : 'Choose a source to begin the Live Preview.'}
       </p>
       {error?.surface === 'preview' ? <p id="preview-error" className={styles.error} role="alert">{error.message}</p> : null}
     </div>
