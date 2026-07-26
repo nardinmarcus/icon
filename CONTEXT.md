@@ -16,6 +16,10 @@ _Avoid_: Export target, platform mode
 The persistent visual rendering of the active Preview Context while the user edits a recipe.
 _Avoid_: Output image, final icon
 
+**A/B Compare**:
+A desktop Live Preview mode that places a frozen A · Baseline beside the editable B · Current in the same Preview Context. It is a temporary visual comparison, not a second project or export variant.
+_Avoid_: A/B test, experiment, export variant, Compare Versions
+
 **Icon Doctor**:
 The export-readiness view that reports deterministic errors, reviewable warnings, and informational findings for the current immutable project snapshot.
 _Avoid_: Linter, validation modal

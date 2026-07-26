@@ -2,12 +2,12 @@
 version: "1.0"
 name: "Icon — Calibrated Gallery"
 status: "project design source of truth"
-last_updated: "2026-07-25"
+last_updated: "2026-07-26"
 description: "An Apple-influenced, artifact-first workbench for compiling and validating Android, iOS, and Web app icon assets. The icon preview is the exhibit; UI chrome recedes into precise surfaces, hairlines, and one Compiler Blue."
 reference:
   - "/Users/dapeng/design/getdesign-design-md/DESIGN-apple.md"
 product_contract:
-  - "/Users/dapeng/projects/icon/PLAN.md"
+  - "PLAN.md"
 ---
 
 # Icon Design System
@@ -363,8 +363,19 @@ Preview stage 是界面唯一视觉焦点。
 - 参数改变后立即更新低分辨率预览；不做会掩盖像素变化的 crossfade 或 morph。
 - path-only SVG 在 Preview、raster 导出和 VectorDrawable 中都使用同一 canonical float32 根 `viewBox` bounds 做 framing 与裁剪；图形完全填满该 bounds 时，Trim 开关必须是严格几何 no-op。
 - Loading 只覆盖正在重算的局部，保留上一帧预览并显示非阻塞 progress indicator。
-- A/B 与 Layers 只在桌面出现；移动端保留已有数据但不提供编辑入口。
+- A/B Compare 与 Layers 只在对应桌面断点出现；A/B Compare 没有需要移动端保留的项目数据。
 - 无资产时复用 Source uploader 空态，不显示空心设备框。
+
+#### 4.7.1 A/B Compare
+
+- 只在 `≥1180px`、存在有效可编辑项目且当前不 busy 时，在 Preview 标题区显示原生 button `Compare`。空 Source、只读项目与更窄布局不显示入口；进入后焦点保留在原控件位置，并用 polite 状态说明 Baseline 已捕获。
+- 激活后 Preview stage 原位扩展为等宽两列，左侧 heading 为 `A · Baseline`，右侧为 `B · Current`；不新增第三侧栏、modal 或独立编辑器。每个 pane 的可访问名称同时包含 A/B、target、scope、scene 与 `Delivered` / `Preview only` 状态。
+- A 与 B 共享现有 target、scope、Home Screen / Canvas 和 Calibration guides 控件。每侧各有同一完整 scene wrapper、canonical 512×512 surface 与自身 guide overlay；相同 context 的 guide legend、平台变化和非认证说明在双列下方只出现一次。
+- 现有属性、Customize、target enabled 与 iOS appearance enabled 控件只编辑 B；A 不获得 pointer、键盘或表单编辑入口。切换 Preview Context 立即同步重绘两侧，不从 A 或当前 pane 派生 Download scope。
+- 激活后的标题区只增加 `Update baseline` 与 `Exit compare`。前者用当前 B 刷新整个 A；当两份 ProjectDocument 相同时禁用，并在 stage 内持续显示 `No project changes since baseline`。后者丢弃 A 并把焦点返还给 `Compare`。不显示 Restore、Apply、Promote、Swap、差异热图或数值分数。
+- Source 替换、Open、Clear 或有效宽度降到 `1180px` 以下时直接退出，并丢弃 Baseline；不跨重新进入、刷新或断点恢复。Save 保持 A/B 打开但只保存 B；Doctor、warning review 与 Download 只消费 B，A 始终是非权威视觉参照。
+- A/B 开启、退出、scene/context/guides 切换和 Update baseline 都不得触发 dirty、history、recovery、Doctor 失效或 artifact 变化。固定时钟验收必须证明 Compare 前后 formal project、recovery、Doctor JSON、artifact pixels/hashes 与 raw ZIP bytes 完全不变。
+- 两侧像素变化立即呈现，不 crossfade、morph 或动画布局尺寸；reduced motion 下同样直接切换。Compare、Update baseline、Exit compare 的 hit target 至少 44px，键盘顺序按标题控件 → A → B → 共用说明，visible focus 不依赖颜色或 shadow。
 
 ### 4.8 Segmented control、tabs 与 disclosure
 
@@ -481,13 +492,13 @@ AI 不进入 MVP。后续启用时遵守：
 - Inspector 独立纵向滚动；Main 保持在首屏内，普通配置滚动不得带走 Live Preview。
 - Main 使用两行：minmax(0, 1fr) Preview + auto Doctor。Doctor 默认只显示状态摘要与
   Download；Error、Warning 或用户操作可展开详情，详情在 Main 内独立滚动。
-- Preview 内部以 icon 为中心，但 toolbar、target rail 和信息采用左对齐。
+- Preview 内部以 icon 为中心，但 toolbar、target rail 和信息采用左对齐；A/B Compare 只在同一 Preview stage 内临时扩展为等宽双列。
 - Doctor 展开状态是 UI preference，不进入 ProjectDocument 或 Undo history。
 - File 收纳 Save / Open / Clear，Undo / Redo 保留为紧凑顶栏动作。Workbench 不显示营销式
   Hero；Web Technical Preview 标签与 Public MVP Release Qualification 状态移到配置区末尾的公共信息 footer。
 
-不增加第三个永久侧栏。Layers、A/B 和高级 target override 在 Main 的临时 panel 或 Inspector
-上下文中出现，保持 PLAN 的两列工作台合同。
+不增加第三个永久侧栏。Layers 与高级 target override 可在 Main 的临时 panel 或 Inspector
+上下文中出现；A/B Compare 只扩展 Main 中现有 Preview stage，保持 PLAN 的两列工作台合同。
 
 ### 5.3 空项目
 
@@ -598,9 +609,9 @@ Entry → Progress → Result → Exception → Recovery → Exit 必须完整�
 
 | Range | Layout | Key behavior |
 |---|---|---|
-| ≥ 1180px | Full desktop | 328px Inspector + Main；Preview / Doctor 上下布局；完整 Customize、Layers、A/B |
-| 900–1179px | Compact desktop | 288px Inspector；toolbar 收纳次动作；Doctor 默认 180px |
-| 768–899px | Tablet single-column | target rail → Preview → Properties → Doctor；隐藏 Layers / A/B 编辑 |
+| ≥ 1180px | Full desktop | 328px Inspector + Main；Preview / Doctor 上下布局；完整 Customize、Layers、A/B Compare |
+| 900–1179px | Compact desktop | 288px Inspector；toolbar 收纳次动作；Doctor 默认 180px；隐藏 A/B Compare |
+| 768–899px | Tablet single-column | target rail → Preview → Properties → Doctor；隐藏 Layers / A/B Compare |
 | 480–767px | Mobile | 单列、横向 target rail、sticky Download rail、section disclosure |
 | 320–479px | Small mobile | 8px 外边距、全宽控件、简化 toolbar；不删减核心导入/诊断/导出能力 |
 
@@ -617,8 +628,8 @@ Entry → Progress → Result → Exception → Recovery → Exit 必须完整�
 5. Icon Doctor。
 6. Sticky Download rail。
 
-高级 override、Layers 与 A/B 只在桌面编辑；移动端必须读取、保留并用 summary 提示已有覆盖，
-不能在 Save 时丢失。
+高级 override 与 Layers 只在桌面编辑；移动端必须读取、保留并用 summary 提示已有覆盖，
+不能在 Save 时丢失。A/B Compare 是非持久化会话状态，不属于移动端需要保留的项目数据。
 
 ### 8.3 Touch 与输入
 
@@ -648,6 +659,7 @@ Entry → Progress → Result → Exception → Recovery → Exit 必须完整�
 ### 8.6 Accessibility responsive checks
 
 - 200% zoom 时仍可完成 Upload、编辑、Doctor 修复、Save 和 Download。
+- 200% zoom 使有效布局低于 `1180px` 时退出 A/B Compare 并丢弃 Baseline；单预览主流程、焦点与页面无横向 overflow。
 - 键盘顺序跟随可见顺序；响应式重排不使用破坏读屏顺序的 CSS order。
 - screen reader 能读出 target 的 active / enabled / error / override 状态。
 - orientation change 不丢当前字段焦点、未保存更改或 PreviewContext。

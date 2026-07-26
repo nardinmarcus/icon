@@ -157,7 +157,7 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 
 ### 5.3 Undo/Redo 与命名
 
-- Undo/Redo 只覆盖配方与稀疏覆盖；主题、分栏宽度等 UI 偏好不进入历史。
+- Undo/Redo 覆盖 source、配方、启用目标与稀疏覆盖等 ProjectDocument 编辑；主题、分栏宽度、Preview scene 与 A/B Compare 等 UI 状态不进入历史。
 - 连续拖动从 pointer down 到 pointer up 合并成一个历史项。
 - 项目名可空；首次上传后根据文件名提供建议，但不强制采用。
 - 项目名只影响工程文件、ZIP 和报告名称；Android resource、iOS set 和 Web 文件名保持平台稳定值。
@@ -170,9 +170,9 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 
 ### 5.5 桌面与移动
 
-- 桌面提供完整 Customize、Layers、A/B 对比和高级目标覆盖。
+- 桌面提供完整 Customize、Layers、A/B Compare 和高级目标覆盖。
 - 移动端支持导入、共享编辑、预览、诊断、项目 Save/Open 和完整默认三目标导出。
-- 高级覆盖、Layers 与 A/B 编辑仅桌面提供；移动端可读取并保留已有覆盖。
+- 高级覆盖、Layers 与 A/B Compare 仅桌面提供；移动端可读取并保留已有项目覆盖，但不保存临时比较基线。
 - 固定回归视口：360×640、390×844、768×1024、1440×900；点击目标至少 44×44px，移动输入字号至少 16px。
 
 ### 5.6 UI shell 与视觉基线
@@ -182,7 +182,7 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 - 桌面采用两列工作台：左侧固定槽位编辑器，右侧预览与 Doctor；不设置阻挡首次任务的营销首页。
 - 移动顺序为目标列表、预览、属性编辑；Download 始终是唯一高强调操作。
 - 视觉使用自有、克制的工具型系统：实体面板、清晰边框、有限阴影与 150–200ms 短过渡；不使用参考产品品牌、设备图或成套视觉表达。
-- 预览默认 Home Screen，可切换 Canvas；Layers 和 A/B 仅桌面显示。系统外观模拟必须持续标记为 preview，不宣称覆盖所有 OEM 或真机像素。
+- 预览默认 Home Screen，可切换 Canvas；Layers 和 A/B Compare 仅完整桌面显示。系统外观模拟必须持续标记为 preview，不宣称覆盖所有 OEM 或真机像素。
 
 ## 6. 输入、安全与色彩合同
 
@@ -231,7 +231,7 @@ VectorDrawable 资格使用的 path-only 子集由锁定的 PathKit 1.0.0 先按
 状态分为四个边界：
 
 - `ProjectDocument`：`schemaVersion`、项目名、启用目标、source、foreground、background、目标/appearance/maskable/Play Store 稀疏覆盖，以及上次保存时的 spec baseline；不保存派生 SceneTree。
-- `SessionState`：当前目标、PreviewContext、UI 偏好和 Undo/Redo 栈。
+- `SessionState`：当前目标、PreviewContext、UI 偏好、Undo/Redo 栈，以及 A/B Compare 开启时的临时冻结基线。
 - `ExportAttempt`：不可变 ProjectDocument 快照、启用目标、fixture hash、阶段进度，以及仅对当前配方和规则有效的警告确认。
 - `RecoverySnapshot`：IndexedDB 中对 ProjectDocument、素材 Blob 和恢复元数据的可丢弃快照。
 
@@ -245,6 +245,16 @@ Canvas、ImageBitmap、Object URL 和 preview data URL 不进入 ProjectDocument
 - 预览与 raster 导出共享同一 Canvas backend，预览只改变分辨率和外部场景包装。
 - Android VectorDrawable 由同一规范化 RenderPlan 的独立 backend 生成，并用参考 rasterization 与真实 Android 工具链验证语义等价；不得把 Canvas bitmap 包装成“向量输出”。
 - path-only source 在 Canvas 与 VectorDrawable backend 都显式裁剪到根 SVG `viewBox`；Android path 坐标以可 round-trip 的 float32 精度序列化，允许科学计数法，不能把合法微小视口压成零面积。
+
+#### 7.2.1 A/B Compare
+
+- A/B Compare 只在有效、可编辑项目的完整桌面布局（`≥1180px`）提供。Preview 标题区的 `Compare` 是唯一入口；点击即把当前完整 ProjectDocument 冻结为 `A · Baseline`，`B · Current` 继续引用当前可编辑项目。
+- A 与 B 等宽并排，并始终共享同一个 target、scope、Home Screen / Canvas scene 和 Calibration guides 选择。两侧各自渲染完整 scene 与各自的 fixture-backed guide overlay，共用一份图例、平台变化与非认证说明；不把 Home Screen / Canvas 重新解释为 A/B operands。
+- A 是不可编辑的视觉参照，B 是唯一编辑权威。配方编辑、Undo/Redo 与 target / iOS appearance 交付开关只更新 B；两侧分别标明捕获时与当前的 `Delivered` 或 `Preview only` 状态。
+- `Update baseline` 用当前完整 B 替换 A，不创建 history、dirty 或 recovery 变化；A 与 B 的 ProjectDocument 完全相同时禁用该动作并显示 `No project changes since baseline`。`Exit compare` 只丢弃 A；不提供 Apply、Restore、Promote、Swap、pixel diff、difference score 或 overlay-diff 算法。
+- Choose / Drop / Paste、Text Apply、Sample、Open、Clear，或任何导致 source identity 改变的 Undo/Redo 都立即退出 A/B Compare。布局缩窄到 `1180px` 以下同样退出并丢弃基线；重新进入时重新捕获，不跨断点、刷新或重新挂载恢复。
+- A/B Compare 不进入 ProjectDocument、Save/Open、Undo/Redo、dirty、RecoverySnapshot、Icon Doctor、ExportAttempt、artifact graph 或 ZIP。Save、Doctor 与 Download 始终只使用 B；Download 继续表示 B 中全部 enabled targets，而不是当前 pane 或 Preview Context。
+- A/B Compare 不引入第三个永久侧栏，不持久化两个项目分支，也不构成平台/OEM/device 认证或 Public MVP Release Qualification 证据。
 
 ### 7.3 Android monochrome
 
@@ -639,7 +649,7 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 - [x] 用户可以在浏览器工作台导入或创建 source、编辑共享配方、检查 Android/iOS/Web 预览与 Doctor，并原子下载全部已启用目标。
 - [x] 当前交付明确标记为 **Web Technical Preview**，不暗示原生、真实浏览器、真人或设备资格已经通过。
 - [ ] 每个后续产品增量都有独立规格、用户可感知验收和与风险相称的 Web/产品验证；发布资格基础设施不得成为其前置 Issue。
-- [ ] 推荐的下一条 tracer bullet：让 Preview 对 active Android Adaptive 与 Web Maskable context 显示由 fixture 驱动、带明确标签且不改变导出像素的 platform mask 与 safe-zone 校准叠层。
+- [ ] 推荐的下一条 tracer bullet：交付完整桌面 A/B Compare，以同一 Preview Context 并排比较临时冻结的 Baseline 与当前可编辑项目，同时保持 ProjectDocument、Doctor 与 Download 权威不变。
 
 ### 17.1 公共 MVP
 

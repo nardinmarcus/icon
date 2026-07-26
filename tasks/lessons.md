@@ -1,5 +1,6 @@
 # Lessons
 
+- Before publishing a GitHub Issue from a local draft, replace draft-only status language in the body, then read back title, body, labels, and comments before advancing to ticket creation.
 - Moving release-boundary copy must preserve every exact marker enforced by `verify-public-release.mjs`; relocate `Web technical preview`, `limited release`, and certification blockers together instead of paraphrasing only the visible sentence.
 - A flex-column scroll container does not guarantee a viewport-locked workbench: prevent direct panels from shrinking and fix the desktop app root to the viewport, then verify both panel clipping and attempted `window.scrollTo()` in a real browser.
 - Vitest 4 does not accept Jest's `--runInBand`; use the repository's plain `npm test` command or Vitest-native pool options when serialization is actually required.

@@ -1,16 +1,18 @@
 # Icon 任务台账
 
-## 当前双路线决策（2026-07-25）
+## 当前双路线决策（2026-07-26）
 
 - [x] 将 Product MVP / Web Technical Preview 与 Public MVP Release Qualification 定义为独立、互不阻断的交付路线
 - [x] 停止 #62/#65 旧 macOS 资格路线；保留 Public MVP 的完整原生、浏览器、真人、用户任务与设备证据合同
 - [x] 对齐 PLAN.md、DESIGN.md、CONTEXT.md，并以 ADR 记录资格门禁只约束 Public MVP 声明的理由
-- [ ] 在合并本文档提交后，于全新独立任务运行 `/to-spec`，只规格化一个用户可感知的 Product MVP 改进
-- [ ] `/to-spec` 完成后，于另一个全新独立任务运行 `/to-tickets`；第一张可执行 Issue 必须交付用户可感知的产品改善，不得是发布基础设施工作
+- [x] 已用独立规格与实施 Issue 完成 calibration guides、等价 Image Source intake 与 Home Screen / Canvas scene modes
+- [x] 将下一项 Product MVP 改进冻结为完整桌面 A/B Compare，并写入 CONTEXT / PLAN / DESIGN
+- [x] 发布 A/B Compare 产品规格 Issue #72；未创建实施票
+- [x] 以一张无 blockers 的纵向实施票 #73 完成 `/to-tickets`；该票是 #72 的 `ready-for-agent` 子 Issue
 
-### 推荐的第一条 Product MVP tracer bullet
+### 推荐的下一条 Product MVP tracer bullet
 
-让 Preview 对 active Android Adaptive 与 Web Maskable context 显示由现有 platform fixture 驱动的 platform mask 与 safe-zone 校准叠层。叠层必须有明确的 context/guide 标签，可读、可关闭，不改变 recipe 或导出像素；这直接闭合 README、PLAN、DESIGN 已承诺而当前固定 25% 圆角 Preview 尚未呈现的用户价值。
+在 `≥1180px` 的 Preview 标题区提供 A/B Compare：进入时冻结 `A · Baseline`，让 `B · Current` 继续响应现有编辑，并在同一 target、scope、scene 与 Calibration guides 下等宽并排。比较状态必须纯 session-only；Doctor、Download、Save、recovery、history 与 artifact 继续只认 B。
 
 ### GitHub Issue 生命周期建议（仅供 Commander 合并后执行）
 
@@ -2614,7 +2616,7 @@
 - [x] 验证四个冻结 viewport、Light/Dark、reduced motion、无 overflow、360px icon ≥180px 与无 pixel transition
 - [x] 运行 focused、lint、typecheck、完整 Vitest、production build/public verifier 与 clean serial 三引擎 Playwright；捕获 bounded live browser proof
 - [x] 对 `7e3898c09bc82b3f79ac49e9ffda4c75572c6743...HEAD` 并行执行 Standards/Spec review，关闭全部 blocker
-- [ ] 提交全部 Issue-scoped code/tests/docs，保持 worktree clean 并评论 #71；不 push/merge/close/deploy/触碰 release infrastructure
+- [x] 提交全部 Issue-scoped code/tests/docs，保持 worktree clean 并评论 #71；不 push/merge/close/deploy/触碰 release infrastructure
 
 ### Issue #71 验证计划
 
@@ -2635,4 +2637,84 @@
 - 最终 lint、typecheck、production build/public verifier 均 exit 0；Vitest 45 files / 445 tests；clean serial Playwright 为 Chromium 44/44、Firefox 44/44、WebKit 44/44，共 132/132，均单 worker、零 retry。既有 jsdom canvas 提示与 build 大 chunk warning 不影响 exit 0，未执行 audit fix。
 - final production-build browser proof 在 fresh session 验证空态 context/note、桌面 Home/Canvas 与运行中 resize 到 360×640 dark/reduced-motion；三者 canonical hash 均为 `b41c1cf42f8aafbb00a044cf9f4c00e255b9f07c758decec6e092a46193c6cea`，overflow 0、scene target 高 44px、动画/transition 0s、console/page errors 0。四张截图保存在 task-scoped `/private/tmp/icon-issue71-proof.ZPkRMY/`，SHA-256 已记录。
 - 首轮 Spec review 发现空态仍宣称 Home Screen，Standards refresh 进一步发现 inherited resolved-canvas 文案；均按 RED/GREEN 改为 uploader-oriented empty contract。Standards 的 HTML content-model 与 selected hairline 两个 Minor 同步修复。最终 Standards 与 Spec 均 PASS / 0 findings。
-- 未 push、merge、close/relabel、deploy，也未创建/消费 release candidate 或 evidence；未触碰 production、Tart/#61、APFS/installers/devices/cloud/costs。最终 commit 与 Issue comment 尚未执行，本节最后一项保持 pending，防止台账提前声明完成。
+- 实施 exact commit `465f0020cd70e0733211e38ea1984c675c3baf76` 经独立 Commander 验证后集成 main，#71 随后关闭；该完成只属于 Product MVP / Web Technical Preview，不代表 Public MVP Release Qualification。
+
+## GitHub Issue #72：交付完整桌面 A/B Compare
+
+### Title
+
+`Product MVP: deliver desktop A/B Compare in Live Preview`
+
+### Body
+
+#### Summary
+
+在完整桌面 Live Preview 中加入纯会话态 A/B Compare。用户点击 `Compare` 时冻结当前项目为 `A · Baseline`，同时让唯一可编辑、可保存、可验证和可导出的 `B · Current` 继续实时响应现有控件。该能力只服务视觉比较，不创建第二份项目、recipe resolver、export variant 或 release qualification 路线。
+
+#### Product contract
+
+- 只在 `≥1180px`、存在有效可编辑项目且不 busy 时显示 Preview-owned `Compare` 入口；进入即捕获完整 ProjectDocument baseline。
+- A 左、B 右、等宽并排；两侧共享 active target、scope、Home Screen / Canvas scene 与 Calibration guides，分别渲染完整 scene 和各自 overlay，并共用一份图例与平台变化/非认证说明。
+- A 只读且冻结；所有现有编辑、Undo/Redo、target enabled 与 iOS appearance enabled 都只更新 B。两侧分别标明捕获时与当前 `Delivered` / `Preview only` 状态。
+- 只提供 `Update baseline` 与 `Exit compare`。两份 ProjectDocument 相同时显示 `No project changes since baseline` 并禁用 Update；不提供 Apply、Restore、Promote、Swap、pixel diff、difference score 或 overlay-diff。
+- Choose / Drop / Paste、Text Apply、Sample、Open、Clear，以及改变 source identity 的 Undo/Redo 都立即退出；降到 `<1180px` 同样退出。Save 只保存 B 且保持 compare，但不持久化 Baseline；Baseline 不跨退出、断点、刷新、Open 或 recovery 恢复。
+- Save、Icon Doctor、warning review、Download 与 ZIP 只消费 B；Download 仍包含 B 的全部 enabled targets。Compare 不改变 project/history/dirty/recovery/Doctor/artifact/ZIP，也不构成平台认证或 Public MVP 资格证据。
+
+#### User-visible acceptance
+
+1. Valid desktop project -> verify：Preview header 显示可键盘操作的 Compare；激活后 A/B label、同一 target/scope/scene 与两个 canonical surfaces 同时可见。
+2. Live current -> verify：shared 与 sparse target/scope recipe edit、Undo/Redo 只重绘 B；A pixels 保持冻结，直到显式 Update baseline。
+3. Shared context -> verify：遍历 Android Adaptive/Monochrome/Legacy/Play Store、iOS Any/Dark/Tinted、Web Base/Maskable 与 Home Screen/Canvas，A/B 始终使用同一 context；supported calibration 在两侧锚定各自 canonical surface，unsupported context 无 stale guide。
+4. Delivery truth -> verify：target / appearance enablement 改变时 compare 保持，A/B 各自状态标签诚实；active context 不成为 Download scope，disabled appearance 不被暗示为 delivered。
+5. Lifecycle -> verify：Update baseline 后 A 与 B 完全相同且 action disabled；Exit、source change、Open、Clear、source-changing Undo/Redo 与 `<1180px` 都丢弃 baseline，重新进入重新捕获。
+6. Exact non-mutation -> verify：固定时钟下进入、切换 context/scene/guides、Update 和 Exit 前后，formal `.icon-project` bytes、recovery record、dirty/beforeunload、history、Doctor JSON、artifact pixels/hashes 与 raw ZIP bytes完全不变。
+7. Doctor / Download -> verify：Compare 中仍可 Download，warning confirmation 与 Doctor result 只绑定 B 的 immutable ExportAttempt；A 不进入 issue、artifact 或 ZIP closure。
+8. Responsive / accessibility -> verify：1440×900 支持完整双列；900–1179、768、390、360 与 200% zoom 退回现有单预览且无横向 overflow。所有新控件至少 44px、native button 语义、visible focus、polite capture/update 状态；pane 可访问名称包含 A/B、target、scope、scene、delivery state；normal/reduced motion 均无 icon crossfade/morph 或 layout-size animation。
+
+#### Out of scope
+
+- 两份 Source、两个独立 target/scope/scene、双分支编辑器或持久化 variants。
+- Apply/Restore/Promote/Swap、像素差异图、滑动 reveal、difference score 与移动端 A/B。
+- ProjectDocument/schema/migration、第二套 resolver/raster backend、Doctor/export/artifact 语义变化。
+- Public MVP candidate、native/browser/human/device evidence、deployment、production 或 certification 工作。
+
+#### Blocking edge
+
+Blocked by: None — calibration guides、等价 Source intake 与 Home Screen / Canvas 已在 #66–#71 完成并进入当前 Product MVP main。#72 只冻结产品规格；实施票粒度仍需单独批准，且尚未实现、commit、push 或 deploy。
+
+## GitHub Issue #73：交付完整桌面 A/B Compare 纵向切片
+
+### Title
+
+`Deliver desktop A/B Compare through Preview, Doctor, and Download`
+
+### Body
+
+## Parent
+
+#72
+
+## What to build
+
+交付完整桌面 A/B Compare 纵向切片：用户从 Live Preview 捕获只读 `A · Baseline`，同时让唯一项目权威 `B · Current` 继续响应现有编辑；两侧在共享 Preview Context 中并排呈现，且比较状态不改变项目、恢复、Doctor 或 Download 产物。
+
+## Acceptance criteria
+
+- [ ] `≥1180px` 的有效可编辑项目显示 Preview-owned `Compare`；进入时冻结完整 baseline，并以等宽 `A · Baseline` / `B · Current` 双 pane 呈现。空 Source、只读、busy 与更窄布局不提供入口。
+- [ ] A 始终只读且保持捕获像素；shared recipe、sparse target/scope recipe、Undo/Redo 与 delivery enabled 状态只更新 B。两侧明确标注 target、scope、scene 与 `Delivered` / `Preview only`。
+- [ ] A/B 共享 target、scope、Home Screen / Canvas 与 Calibration guides。每侧复用同一 canonical 512×512 render authority、完整 scene 和各自 overlay；supported guide 锚定各自 surface，unsupported context 不残留 stale guide，并共用一份 fixture/非认证说明。
+- [ ] `Update baseline` 用当前完整 B 刷新 A，不进入 history、dirty 或 recovery；A/B ProjectDocument 相同时显示 `No project changes since baseline` 并禁用该动作。`Exit compare` 丢弃 A 并恢复焦点；不提供 Apply、Restore、Promote、Swap 或像素差异算法。
+- [ ] Choose / Drop / Paste、Text Apply、Sample、Open、Clear、source-changing Undo/Redo 与降到 `<1180px` 都立即退出并丢弃 baseline。Save 保持 compare、只保存 B，且不持久化 baseline；重新进入时重新捕获。
+- [ ] Compare 中 target / iOS appearance enablement 可继续变化且只更新 B；A 保留捕获时交付状态。active pane/context 不改变 Download scope，disabled appearance 不被暗示为 delivered。
+- [ ] Icon Doctor、warning review、Save 与 Download 只消费 B；A 不进入 ExportAttempt、issues、artifact graph 或 ZIP。固定时钟下进入、切换 context/scene/guides、Update 与 Exit 前后，formal project、recovery、dirty/beforeunload、history、Doctor JSON、artifact pixels/hashes 与 raw ZIP bytes完全不变。
+- [ ] 1440×900 完整双列；900–1179、768、390、360 与 200% zoom 使用现有单预览且无横向 overflow。新控件为 native button、至少 44px、visible focus、polite 状态；pane 可访问名称完整，normal/reduced motion 均无 icon crossfade/morph 或 layout-size animation。
+- [ ] 以 RED→GREEN 锁定最高用户可见 seam，完成 focused unit/component/E2E、lint、typecheck、完整 Vitest、production build/public verifier 与 clean serial Chromium/Firefox/WebKit Playwright，并对最终 fixed point 完成 Standards + Spec 双轴 review。
+
+## Blocked by
+
+None — can start immediately.
+
+## Scope boundary
+
+- 不引入第二份 Source、独立 pane context、持久化 variant、第二套 resolver/raster backend、diff/score/reveal UI 或移动端 A/B。
+- 不修改 ProjectDocument/schema/migration、Doctor/export/artifact 权威，也不进入 Public MVP candidate、native/browser/human/device evidence、deployment、production 或 certification 路线。
