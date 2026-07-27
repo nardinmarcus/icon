@@ -2758,14 +2758,14 @@ None — can start immediately.
 
 - [x] 起点门禁：fresh worktree 为 clean `d0d93c3b7d0f9cc73e3d551a716fdc55d6d9da72`；live `origin/main` 与固定点相同
 - [x] 规格门禁：完整读取 #74/#75 正文与评论；#75 为 Open、`ready-for-agent`、Parent #74、Blocked by None
-- [ ] RED→GREEN：七个 slider 均有相邻精确数字输入，双向同步且只更新既有 canonical recipe field
-- [ ] RED→GREEN：invalid draft、blur/Enter/Escape、Arrow step 与一次 focus session 一条 Undo 满足正式合同
-- [ ] RED→GREEN：shared/sparse、context switch、busy/export 与 A/B Current-only 保持既有权威边界
-- [ ] RED→GREEN：fixed-clock real-browser Source → exact recipe → Live Preview → Icon Doctor → Download，证明 ProjectDocument/recovery/history/artifacts/raw ZIP 等价
-- [ ] 验证 a11y、Light/Dark、reduced motion、1440×900/768×1024/390×844/360×640/200% reflow
-- [ ] 运行 lint、typecheck、完整 Vitest、production build/public verifier、audit 与 clean serial zero-retry Chromium/Firefox/WebKit Playwright
-- [ ] 对 `d0d93c3b7d0f9cc73e3d551a716fdc55d6d9da72...HEAD` 完成 Standards + Spec 双轴 `/code-review`，修复全部实质发现并复验
-- [ ] 更新本节 Review、提交 Issue-scoped exact commit，保持 worktree clean；不 push/merge/close/relabel/deploy，不进入 release 路线
+- [x] RED→GREEN：七个 slider 均有相邻精确数字输入，双向同步且只更新既有 canonical recipe field
+- [x] RED→GREEN：invalid draft、blur/Enter/Escape、Arrow step 与一次 focus session 一条 Undo 满足正式合同
+- [x] RED→GREEN：shared/sparse、context switch、busy/export 与 A/B Current-only 保持既有权威边界
+- [x] RED→GREEN：fixed-clock real-browser Source → exact recipe → Live Preview → Icon Doctor → Download，证明 ProjectDocument/recovery/history/artifacts/raw ZIP 等价
+- [x] 验证 a11y、Light/Dark、reduced motion、1440×900/768×1024/390×844/360×640/200% reflow
+- [x] 运行 lint、typecheck、完整 Vitest、production build/public verifier、audit 与 clean serial zero-retry Chromium/Firefox/WebKit Playwright
+- [x] 对 `d0d93c3b7d0f9cc73e3d551a716fdc55d6d9da72...HEAD` 完成 Standards + Spec 双轴 `/code-review`，修复全部实质发现并复验
+- [x] 更新本节 Review、提交 Issue-scoped exact commit，保持 worktree clean；不 push/merge/close/relabel/deploy，不进入 release 路线
 
 ### Issue #75 验证计划
 
@@ -2779,4 +2779,10 @@ None — can start immediately.
 
 ### Issue #75 Progress Review
 
-- 待实施完成后填写。
+- RED→GREEN：依次捕获缺少 exact Scale、缺少其余 conditional controls、无 invalid/error association、focus session 未收口、Escape 未恢复、Arrow 无步进、响应式 draft 泄漏/空 gesture、Escape 中间值写 recovery、语义 no-op `072` 重写 recovery，以及 sparse sibling/输出闭环证据不足；每项均先确认失败，再以最小 production/test 变化转绿。
+- UI/interaction：七个既有 range 均保留并新增相邻 text-backed spinbutton，显示 `%`/`°`，复用既有 min/max/1-step canonical field；valid 即时更新 Preview，invalid draft 留在组件边界，blur/Enter 完成一次 gesture，Escape 取消且不留 history/recovery/sparse intent，busy 同时禁用 slider/number。
+- Authority：shared slider 与 number 在固定时钟下得到相同 ProjectDocument、history/recovery、Preview pixels、Doctor、artifact bytes/hashes 与 raw ZIP；Android Play Store sparse exact 90% 只写 `android.subconfigs.playStore.recipe.foreground.scale`，sibling Preview/resolved scopes 与其余 artifact raw bytes 不变，唯一变化路径为 `android/play_store_512.png`。
+- A/B/响应式/a11y：A · Baseline 冻结、B · Current 为唯一编辑/导出权威；valid/invalid context 与 899px layout 切换先结算；四个冻结 viewport、200% reflow、Light/Dark/reduced motion、16px 输入、44px target、focus/invalid/error association 均由三引擎回归覆盖。
+- 门禁：`lint`、`typecheck`、production build/public verifier、build budget 240.9 KiB / 350 KiB、完整 Vitest 45 files / 454 tests、Chromium/Firefox/WebKit serial zero-retry 180/180 全部 exit 0。`npm audit --omit=dev` 为 0 vulnerabilities；完整 dev audit 仍报告基线未改 package/lock 的 `vite-plugin-pwa → workbox-build` 链 8 high，建议 breaking `--force` 降级，未在本票越界处理。
+- 首轮 Standards review 发现台账占位、引用身份代替语义 no-op、可访问文案后缀承担内部类型；首轮 Spec review 同时发现 no-op recovery 与 sparse 外部差分证据不足。代码改用 `sameProjectDocument` 与显式内部标记，新增 no-op/sparse fixed-clock 证据；最终 fixed-point Standards 与 Spec refresh 均 PASS / 0 findings。
+- Scope：未改 schema/migration、resolver、RenderPlan、fixtures、Doctor rules、artifact paths 或 atomic export；未部署、push、merge、close/relabel Issue，也未进入 release candidate/evidence、native/device/human、Tart/APFS/installer、cloud/cost 路线。

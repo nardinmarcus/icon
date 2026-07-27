@@ -484,6 +484,131 @@ test('keeps slider and exact numeric authoring equivalent through Preview, histo
   expect(numeric.zipBytes).toEqual(slider.zipBytes)
 })
 
+test('isolates one exact sparse scale edit through project, recovery, Preview, Doctor, and ZIP outputs', async ({ page }) => {
+  test.slow()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.clock.setFixedTime(new Date('2026-07-27T00:00:00.000Z'))
+  await page.goto('/')
+  await importPathOnlySource(page)
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await page.getByRole('button', { name: 'Play Store', exact: true }).click()
+
+  const previewByTarget = async () => {
+    const evidence: Record<string, Awaited<ReturnType<typeof previewPixelEvidence>>> = {}
+    for (const target of ['Android', 'iOS', 'Web']) {
+      await page.getByRole('button', { name: `Preview ${target}` }).click()
+      evidence[target] = await previewPixelEvidence(page)
+    }
+    await page.getByRole('button', { name: 'Preview Android' }).click()
+    return evidence
+  }
+  const saveProject = async () => {
+    const download = page.waitForEvent('download')
+    await clickProjectAction(page, 'Save Project')
+    const bytes = await downloadBytes(await download)
+    await closeFileMenu(page)
+    return bytes
+  }
+  const downloadClosure = async () => {
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    const zipBytes = await downloadBytes(await download)
+    const entries = unzipSync(zipBytes)
+    await expect(page.getByText('Last export passed')).toBeVisible()
+    return {
+      entries,
+      artifactHashes: artifactEntryHashes(entries),
+      doctor: JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+        resolvedScopes: Array<{
+          target: string
+          scope: string
+          overrideFields: string[]
+          recipe: { foreground: { scale: number } }
+        }>
+        artifacts: Array<{ target: string; path: string; sha256: string }>
+      },
+      zipBytes,
+    }
+  }
+  const projectDocument = (bytes: Uint8Array) => JSON.parse(
+    new TextDecoder().decode(unzipSync(bytes)['project.json']),
+  ) as {
+    source: { sha256: string }
+    enabledTargets: string[]
+    recipe: unknown
+    overrides: Record<string, unknown>
+  }
+
+  const baselinePreview = await previewByTarget()
+  const baselineProjectBytes = await saveProject()
+  const baselineProject = projectDocument(baselineProjectBytes)
+  const baselineRecovery = await recoverySnapshot(page)
+  const baselineClosure = await downloadClosure()
+
+  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await page.getByRole('button', { name: 'Play Store', exact: true }).click()
+  const exactScale = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+  await exactScale.fill('90')
+  await exactScale.press('Enter')
+  await expect(page.getByLabel('Android Play Store scale override status')).toHaveText('Custom')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  const customPreview = await previewByTarget()
+  expect(customPreview.Android.sha256).not.toBe(baselinePreview.Android.sha256)
+  expect(customPreview.iOS).toEqual(baselinePreview.iOS)
+  expect(customPreview.Web).toEqual(baselinePreview.Web)
+
+  const customProjectBytes = await saveProject()
+  const customProject = projectDocument(customProjectBytes)
+  const customRecovery = await recoverySnapshot(page)
+  const recoveredProject = projectDocument(Uint8Array.from(customRecovery.bytes))
+  expect(customProject).toMatchObject({
+    source: baselineProject.source,
+    enabledTargets: baselineProject.enabledTargets,
+    recipe: baselineProject.recipe,
+    overrides: { android: { subconfigs: { playStore: { recipe: { foreground: { scale: 0.9 } } } } } },
+  })
+  expect(recoveredProject).toEqual(customProject)
+  expect(customProjectBytes).not.toEqual(baselineProjectBytes)
+  expect(customRecovery).not.toEqual(baselineRecovery)
+
+  const customClosure = await downloadClosure()
+  const baselineScopes = baselineClosure.doctor.resolvedScopes
+  const customScopes = customClosure.doctor.resolvedScopes
+  const scopeKey = ({ target, scope }: { target: string; scope: string }) => `${target}/${scope}`
+  const baselineSiblingScopes = Object.fromEntries(baselineScopes
+    .filter((scope) => scopeKey(scope) !== 'android/play-store')
+    .map((scope) => [scopeKey(scope), scope]))
+  const customSiblingScopes = Object.fromEntries(customScopes
+    .filter((scope) => scopeKey(scope) !== 'android/play-store')
+    .map((scope) => [scopeKey(scope), scope]))
+  expect(customSiblingScopes).toEqual(baselineSiblingScopes)
+  expect(customScopes.find((scope) => scopeKey(scope) === 'android/play-store')).toMatchObject({
+    overrideFields: ['android.subconfigs.playStore.recipe.foreground.scale'],
+    recipe: { foreground: { scale: 0.9 } },
+  })
+
+  expect(Object.keys(customClosure.artifactHashes).sort()).toEqual(Object.keys(baselineClosure.artifactHashes).sort())
+  const changedPaths = Object.keys(customClosure.artifactHashes)
+    .filter((relativePath) => customClosure.artifactHashes[relativePath] !== baselineClosure.artifactHashes[relativePath])
+    .sort()
+  expect(changedPaths).toEqual(['android/play_store_512.png'])
+  expect(customClosure.entries['android/play_store_512.png'])
+    .not.toEqual(baselineClosure.entries['android/play_store_512.png'])
+  for (const relativePath of Object.keys(customClosure.artifactHashes).filter((path) => !changedPaths.includes(path))) {
+    expect(customClosure.entries[relativePath]).toEqual(baselineClosure.entries[relativePath])
+  }
+  for (const artifact of customClosure.doctor.artifacts.filter(({ target }) => target !== 'android')) {
+    expect(artifact.sha256).toBe(
+      baselineClosure.doctor.artifacts.find(({ target, path }) => (
+        target === artifact.target && path === artifact.path
+      ))?.sha256,
+    )
+  }
+  expect(customClosure.zipBytes).not.toEqual(baselineClosure.zipBytes)
+})
+
 test('settles valid and invalid numeric sessions before Preview Context and responsive layout changes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')

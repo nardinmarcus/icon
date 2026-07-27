@@ -146,6 +146,7 @@ const defaultBackgroundColor: Color = { red: 11, green: 107, blue: 211, alpha: 2
 
 type ResponsiveFocusTarget = Readonly<{
   tagName: string
+  recipeNumeric?: boolean
   id?: string
   ariaLabel?: string
   section?: string
@@ -172,6 +173,7 @@ function captureResponsiveFocusTarget(): ResponsiveFocusTarget | undefined {
   const inputType = active instanceof HTMLInputElement ? active.type : undefined
   return {
     tagName: active.tagName,
+    ...(active.dataset.recipeNumeric === 'true' ? { recipeNumeric: true } : {}),
     ...(active.id ? { id: active.id } : {}),
     ...(active.getAttribute('aria-label') ? { ariaLabel: active.getAttribute('aria-label') ?? undefined } : {}),
     ...(section ? { section } : {}),
@@ -210,6 +212,13 @@ function restoreResponsiveFocusTarget(target: ResponsiveFocusTarget): boolean {
   if (!candidate || candidate.matches(':disabled')) return false
   candidate.focus({ preventScroll: true })
   return document.activeElement === candidate
+}
+
+function hasProjectGestureChange(history: ProjectHistory | undefined): boolean {
+  return Boolean(
+    history?.gestureStart
+    && !sameProjectDocument(history.gestureStart, history.present),
+  )
 }
 
 function useSingleColumnLayout(onBeforeChange: () => void): boolean {
@@ -363,6 +372,7 @@ function RecipeNumericInput({
           type="text"
           role="spinbutton"
           inputMode="text"
+          data-recipe-numeric="true"
           aria-label={label}
           aria-valuemin={min}
           aria-valuemax={max}
@@ -1106,8 +1116,7 @@ export function App({
   const singleColumnLayout = useSingleColumnLayout(() => {
     const focusTarget = captureResponsiveFocusTarget()
     const activeHistory = historyRef.current
-    const changed = activeHistory?.gestureStart !== undefined
-      && activeHistory.gestureStart !== activeHistory.present
+    const changed = hasProjectGestureChange(activeHistory)
     recipeNumericEditing.current = false
     setRecipeNumericDraft(undefined)
     setHistory((current) => current?.gestureStart ? endProjectGesture(current) : current)
@@ -1116,7 +1125,7 @@ export function App({
       setRecoverySaveRevision(recoverySaveEpoch.current)
     }
     if (recipeNumericDraft?.error) updateStatus('Recipe value unchanged · invalid draft discarded before layout change')
-    responsiveFocusTarget.current = focusTarget?.ariaLabel?.endsWith(' exact value') ? undefined : focusTarget
+    responsiveFocusTarget.current = focusTarget?.recipeNumeric ? undefined : focusTarget
   })
   const compareLayout = useCompareLayout((matches) => {
     if (matches || !compareBaseline) return
@@ -2074,8 +2083,7 @@ export function App({
   function finishRecipeNumericEdit(label: string) {
     if (!recipeNumericEditing.current) return
     const activeHistory = historyRef.current
-    const changed = activeHistory?.gestureStart !== undefined
-      && activeHistory.gestureStart !== activeHistory.present
+    const changed = hasProjectGestureChange(activeHistory)
     recipeNumericEditing.current = false
     if (recipeNumericDraft?.error) updateStatus(`${label} unchanged · invalid draft discarded`)
     setRecipeNumericDraft(undefined)

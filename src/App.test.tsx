@@ -718,6 +718,17 @@ describe('App', () => {
     expect(screen.getByLabelText('Android Adaptive scale override status')).toHaveTextContent('Custom')
     expect(screen.getByLabelText('Android Adaptive positionX override status')).toHaveTextContent('Inherited')
 
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    save.mockClear()
+    fireEvent.focus(numeric)
+    fireEvent.change(numeric, { target: { value: '072' } })
+    fireEvent.keyDown(numeric, { key: 'Enter' })
+    await new Promise((resolve) => setTimeout(resolve, 750))
+    expect(save).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+
     fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
     expect(screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toHaveValue('73')
   })

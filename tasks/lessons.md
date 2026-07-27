@@ -345,3 +345,5 @@
 
 - 响应式切换结束数字输入事务后，不能把焦点自动恢复到同一个精确数字框；其 `onFocus` 会立即开启一条新的空历史手势，既让 Undo 错误禁用，也会把后续输入附着到已经变化的 shared/sparse 上下文。
 - 数字 focus session 内的 canonical 更新可以即时驱动 Preview，但 recovery debounce 必须等事务完成；否则用户停留片刻再按 Escape，已取消的中间值仍会被写入恢复存储。Enter/blur 只保存最终值，Escape 则既恢复 focus-entry ProjectDocument，也跳过冗余恢复写入。
+- 数字会话是否产生 recovery/Undo 必须复用 `sameProjectDocument` 的语义比较；快照引用不同不代表 intent 改变，`072` 对 canonical 72% 仍是严格 no-op。
+- sparse 外部闭环要选真正隔离的 subconfiguration（如 Android Play Store），不能把 Android target-level recipe 对 Android sibling scopes 的既有继承误判为泄漏；同时锁定 sibling resolved recipes 与逐项 artifact raw bytes，而不只检查 override path 或 artifact 数量。
