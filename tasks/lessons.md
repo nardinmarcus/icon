@@ -348,3 +348,4 @@
 - 数字 focus session 内的 canonical 更新可以即时驱动 Preview，但 recovery debounce 必须等事务完成；否则用户停留片刻再按 Escape，已取消的中间值仍会被写入恢复存储。Enter/blur 只保存最终值，Escape 则既恢复 focus-entry ProjectDocument，也跳过冗余恢复写入。
 - 数字会话是否产生 recovery/Undo 必须复用 `sameProjectDocument` 的语义比较；快照引用不同不代表 intent 改变，`072` 对 canonical 72% 仍是严格 no-op。
 - sparse 外部闭环要选真正隔离的 subconfiguration（如 Android Play Store），不能把 Android target-level recipe 对 Android sibling scopes 的既有继承误判为泄漏；同时锁定 sibling resolved recipes 与逐项 artifact raw bytes，而不只检查 override path 或 artifact 数量。
+- Product MVP 规划应在一个最小可用纵向切片闭合用户问题后停止；字段级溯源、跨功能联动、完整配置与深度打磨默认留给后续基于真实反馈的迭代，不能把首个可用版本扩成最终系统。
