@@ -351,5 +351,8 @@
 - 数字会话是否产生 recovery/Undo 必须复用 `sameProjectDocument` 的语义比较；快照引用不同不代表 intent 改变，`072` 对 canonical 72% 仍是严格 no-op。
 - sparse 外部闭环要选真正隔离的 subconfiguration（如 Android Play Store），不能把 Android target-level recipe 对 Android sibling scopes 的既有继承误判为泄漏；同时锁定 sibling resolved recipes 与逐项 artifact raw bytes，而不只检查 override path 或 artifact 数量。
 - Product MVP 规划应在一个最小可用纵向切片闭合用户问题后停止；字段级溯源、跨功能联动、完整配置与深度打磨默认留给后续基于真实反馈的迭代，不能把首个可用版本扩成最终系统。
+
+# Issue #78 desktop Layers lessons
+
 - When adding actions to the fixed desktop Preview heading, preserve its single-row 1440px geometry and rerun the existing calibration-layout E2E; header wrapping can shrink the stage and make otherwise ordered guidance overlap.
 - When an existing DOM-control ref registry becomes a shared navigation seam, rename it for the authority it represents instead of leaving a feature-specific name or creating a duplicate registry.
