@@ -1171,7 +1171,7 @@ export function App({
   const textDraftGeneration = useRef(0)
   const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
   const targetCustomizeButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
-  const doctorFixControlRefs = useRef<Record<DoctorFixControl, HTMLElement | null>>({
+  const authoritativeControlRefs = useRef<Record<DoctorFixControl, HTMLElement | null>>({
     background: null,
     effect: null,
     'foreground-scale': null,
@@ -1468,7 +1468,7 @@ export function App({
     }
     const control = singleColumnLayout
       ? previewContextRef.current
-      : doctorFixControlRefs.current[pending.destination.control]
+      : authoritativeControlRefs.current[pending.destination.control]
     if (!control?.isConnected) {
       advance('restore')
       return
@@ -1741,8 +1741,8 @@ export function App({
 
   function focusLayersDestination(destination: 'foreground' | 'background') {
     const control = destination === 'foreground'
-      ? doctorFixControlRefs.current['foreground-scale']
-      : doctorFixControlRefs.current.background
+      ? authoritativeControlRefs.current['foreground-scale']
+      : authoritativeControlRefs.current.background
     control?.focus({ preventScroll: true })
     control?.scrollIntoView?.({ block: 'center' })
   }
@@ -3273,7 +3273,7 @@ export function App({
           </div>
           <div className={styles.recipeInputPair}>
             <input
-              ref={(node) => { doctorFixControlRefs.current['foreground-scale'] = node }}
+              ref={(node) => { authoritativeControlRefs.current['foreground-scale'] = node }}
               data-doctor-fix-destination="foreground-scale"
               id="foreground-scale"
               aria-label="Foreground scale"
@@ -3464,7 +3464,7 @@ export function App({
         ) : null}
         {!editingContext || activeScope === 'base' || activeScope === 'adaptive' || activeScope === 'legacy' ? (
           <fieldset
-            ref={(node) => { doctorFixControlRefs.current.effect = node }}
+            ref={(node) => { authoritativeControlRefs.current.effect = node }}
             data-doctor-fix-destination="effect"
             className={styles.effectControl}
             disabled={busy}
@@ -3582,7 +3582,7 @@ export function App({
         {editingDarkAppearance ? (
           <div className={styles.scopeReadOnly}>
             <button
-              ref={(node) => { doctorFixControlRefs.current['ios-dark-transparent-background'] = node }}
+              ref={(node) => { authoritativeControlRefs.current['ios-dark-transparent-background'] = node }}
               data-doctor-fix-destination="ios-dark-transparent-background"
               className={styles.scopeAction}
               type="button"
@@ -3617,7 +3617,7 @@ export function App({
           </div>
         ) : null}
         <div
-          ref={(node) => { doctorFixControlRefs.current.background = node }}
+          ref={(node) => { authoritativeControlRefs.current.background = node }}
           data-doctor-fix-destination="background"
           className={styles.backgroundModes}
           role="group"
