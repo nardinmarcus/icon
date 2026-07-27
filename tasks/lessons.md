@@ -1,5 +1,6 @@
 # Lessons
 
+- `functions.exec` 的外层 cell 与内层 unified exec session 是两层生命周期；外层返回 `SESSION_ID` 后必须用该内层 id 继续轮询到明确 exit code，再启动下一个串行门禁。
 - A responsive `matchMedia` callback must settle an active recipe transaction from the current history updater, not condition that settlement on captured draft state; the callback can observe an older render while the gesture is already active.
 - When a slider gains a similarly prefixed numeric companion label, browser tests must locate the slider by exact role and accessible name; Playwright label matching can otherwise resolve both controls and fail strict mode.
 - Numeric draft component tests must assert the focused input's `aria-describedby` text rather than query a global alert; jsdom can independently expose the existing Preview canvas alert in the same render.
