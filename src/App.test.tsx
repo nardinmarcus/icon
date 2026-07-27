@@ -634,6 +634,56 @@ describe('App', () => {
     expect(screen.getByRole('group', { name: /B · Current/ })).toBeVisible()
   })
 
+  it('summarizes active desktop Layers and navigates to the existing shared controls', async () => {
+    stubDesktopCompareLayout()
+    const { container } = render(<App recovery={memoryRecovery().service} />)
+
+    expect(screen.queryByRole('button', { name: 'Layers' })).not.toBeInTheDocument()
+    await uploadSvg(container, 'layers-shared')
+
+    const layers = screen.getByRole('button', { name: 'Layers' })
+    fireEvent.click(layers)
+    expect(layers).toHaveAttribute('aria-expanded', 'true')
+    const summary = screen.getByRole('region', { name: 'Layers · Android / Adaptive' })
+    const rows = within(summary).getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent(/Foreground.*Shared.*Source/)
+    expect(rows[1]).toHaveTextContent(/Source.*Shared.*inside Foreground/)
+    expect(rows[2]).toHaveTextContent(/Background.*Shared.*behind Foreground/)
+
+    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Go to Source' }))
+    expect(screen.getByRole('tab', { name: 'Image' })).toHaveFocus()
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Go to Foreground' }))
+    expect(screen.getByRole('slider', { name: 'Foreground scale' })).toHaveFocus()
+    fireEvent.click(within(rows[2]).getByRole('button', { name: 'Go to Background' }))
+    expect(screen.getByRole('group', { name: 'Background type' })).toHaveFocus()
+  })
+
+  it('routes an inherited Customized Layers intent to its authoritative parent scope', async () => {
+    stubDesktopCompareLayout()
+    const { container } = render(<App recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'layers-customized')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
+    fireEvent.change(screen.getByRole('slider', { name: 'Foreground scale' }), { target: { value: '0.9' } })
+    const backgroundHex = screen.getByRole('textbox', { name: 'Background hex value' })
+    fireEvent.change(backgroundHex, { target: { value: '#ff0000' } })
+    fireEvent.blur(backgroundHex)
+    fireEvent.click(within(screen.getByRole('group', { name: 'Android override scope' })).getByRole('button', { name: 'Monochrome' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Layers' }))
+    const summary = screen.getByRole('region', { name: 'Layers · Android / Monochrome' })
+    const rows = within(summary).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent(/Foreground.*Customized/)
+    expect(rows[1]).toHaveTextContent(/Source.*Shared/)
+    expect(rows[2]).toHaveTextContent(/Background.*Customized/)
+
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Go to Foreground' }))
+    expect(screen.getByRole('button', { name: 'Customize Android' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(screen.getByRole('group', { name: 'Android override scope' })).getByRole('button', { name: 'Adaptive' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('slider', { name: 'Foreground scale' })).toHaveFocus()
+  })
+
   it('defaults a valid source to one keyboard-operable Home Screen scene selection', async () => {
     const { container } = render(<App recovery={memoryRecovery().service} />)
 

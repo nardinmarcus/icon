@@ -36,6 +36,7 @@ import type {
   BackgroundRecipe,
   Color,
   ForegroundEffect,
+  ForegroundRecipe,
   ImportedSource,
   ImportedText,
   IosTargetOverrides,
@@ -740,6 +741,34 @@ function targetRecipeOverrideAtContext(
   return project.overrides.ios?.recipe
 }
 
+function recipeOverrideCustomizesIntent(
+  override: RecipeOverride | undefined,
+  intent: 'foreground' | 'background',
+): boolean {
+  return intent === 'foreground'
+    ? Object.keys(override?.foreground ?? {}).length > 0
+    : override?.background !== undefined
+}
+
+function layersIntentOwnerScope(
+  project: ProjectDocument,
+  target: Target,
+  scope: TargetScope,
+  intent: 'foreground' | 'background',
+  state: 'Shared' | 'Customized',
+): TargetScope | undefined {
+  if (state === 'Shared') return undefined
+  const baseScope = defaultTargetScopes[target]
+  if (
+    scope !== baseScope
+    && recipeOverrideCustomizesIntent(
+      targetRecipeOverrideAtContext(project, targetRecipeContext(target, scope)),
+      intent,
+    )
+  ) return scope
+  return baseScope
+}
+
 function sameColor(left: Color, right: Color): boolean {
   return left.red === right.red
     && left.green === right.green
@@ -762,6 +791,15 @@ function sameBackground(left: BackgroundRecipe, right: BackgroundRecipe): boolea
       && left.positionY === right.positionY
   }
   return false
+}
+
+function sameForeground(left: ForegroundRecipe, right: ForegroundRecipe): boolean {
+  return left.scale === right.scale
+    && left.positionX === right.positionX
+    && left.positionY === right.positionY
+    && left.padding === right.padding
+    && left.trim === right.trim
+    && left.effect === right.effect
 }
 
 function recipeOverrideForScope(
@@ -1117,6 +1155,7 @@ export function App({
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
   const [previewScene, setPreviewScene] = useState<PreviewScene>('home-screen')
+  const [layersOpen, setLayersOpen] = useState(false)
   const [compareBaseline, setCompareBaseline] = useState<ProjectDocument>()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const baselineCanvasRef = useRef<HTMLCanvasElement>(null)
@@ -1157,6 +1196,7 @@ export function App({
   const responsiveFocusTarget = useRef<ResponsiveFocusTarget | undefined>(undefined)
   const pendingCompareFocus = useRef(false)
   const pendingCompareEntryFocus = useRef(false)
+  const pendingLayersFocus = useRef<'foreground' | 'background' | undefined>(undefined)
   const pendingDoctorFocus = useRef(false)
   const pendingDoctorFix = useRef<PendingDoctorFix | undefined>(undefined)
   const pendingImportPerformance = useRef<number | undefined>(undefined)
@@ -1211,9 +1251,12 @@ export function App({
     responsiveFocusTarget.current = focusTarget?.recipeNumeric ? undefined : focusTarget
   })
   const compareLayout = useCompareLayout((matches) => {
-    if (matches || !compareBaseline) return
-    setCompareBaseline(undefined)
-    updateStatus('Compare exited · Baseline discarded for this layout')
+    if (matches) return
+    setLayersOpen(false)
+    if (compareBaseline) {
+      setCompareBaseline(undefined)
+      updateStatus('Compare exited · Baseline discarded for this layout')
+    }
   })
 
   useLayoutEffect(() => {
@@ -1225,6 +1268,7 @@ export function App({
       targetButtonRefs.current[activeTarget]?.focus({ preventScroll: true })
     }
   }, [activeTarget, singleColumnLayout])
+
   const activeScope = targetScopes[activeTarget]
   const calibrationGuideContext = project && activeTarget === 'android' && activeScope === 'adaptive'
     ? 'android-adaptive'
@@ -1233,6 +1277,12 @@ export function App({
       : undefined
   const activeContext = targetRecipeContext(activeTarget, activeScope)
   const activeIosAppearance = activeTarget === 'ios' ? iosAppearanceForScope(activeScope) : undefined
+  useLayoutEffect(() => {
+    const destination = pendingLayersFocus.current
+    if (!destination) return
+    pendingLayersFocus.current = undefined
+    focusLayersDestination(destination)
+  }, [activeScope, activeTarget, customizeOpen])
   const activeIosAppearanceNode = activeIosAppearance
     ? project?.overrides.ios?.appearances?.[activeIosAppearance]
     : undefined
@@ -1309,6 +1359,25 @@ export function App({
   const compareMatchesCurrent = Boolean(
     compareBaseline && project && sameProjectDocument(compareBaseline, project),
   )
+  const layersAvailable = Boolean(compareLayout && project && !readOnlyProject)
+  const layersRecipe = project ? resolveTargetRecipe(project, activeContext) : undefined
+  const layersSharedRecipe = project
+    ? resolveTargetRecipe({ ...project, overrides: {} }, activeContext)
+    : undefined
+  const layersForegroundState = layersRecipe && layersSharedRecipe
+    && !sameForeground(layersRecipe.foreground, layersSharedRecipe.foreground)
+    ? 'Customized'
+    : 'Shared'
+  const layersBackgroundState = layersRecipe && layersSharedRecipe
+    && !sameBackground(layersRecipe.background, layersSharedRecipe.background)
+    ? 'Customized'
+    : 'Shared'
+  const layersForegroundOwnerScope = project
+    ? layersIntentOwnerScope(project, activeTarget, activeScope, 'foreground', layersForegroundState)
+    : undefined
+  const layersBackgroundOwnerScope = project
+    ? layersIntentOwnerScope(project, activeTarget, activeScope, 'background', layersBackgroundState)
+    : undefined
   const selectedFontCached = cachedFontIds.has(textFontId)
   const offlineFontChecking = pwa.offline && !fontCacheChecked
   const selectedFontUnavailableOffline = pwa.offline && fontCacheChecked && !selectedFontCached
@@ -1668,6 +1737,42 @@ export function App({
     pendingCompareFocus.current = true
     setCompareBaseline(undefined)
     updateStatus('Compare exited · Baseline discarded')
+  }
+
+  function focusLayersDestination(destination: 'foreground' | 'background') {
+    const control = destination === 'foreground'
+      ? doctorFixControlRefs.current['foreground-scale']
+      : doctorFixControlRefs.current.background
+    control?.focus({ preventScroll: true })
+    control?.scrollIntoView?.({ block: 'center' })
+  }
+
+  function handleLayersNavigation(destination: 'source' | 'foreground' | 'background') {
+    if (!project) return
+    if (destination === 'source') {
+      activateSourceView(sourceViewForProject(project), true)
+      updateStatus('Layers · Source · Shared')
+      return
+    }
+    const state = destination === 'foreground' ? layersForegroundState : layersBackgroundState
+    const ownerScope = destination === 'foreground'
+      ? layersForegroundOwnerScope
+      : layersBackgroundOwnerScope
+    const alreadyAtDestination = ownerScope
+      ? customizeOpen && activeScope === ownerScope
+      : !customizeOpen
+    if (alreadyAtDestination) {
+      focusLayersDestination(destination)
+    } else {
+      pendingLayersFocus.current = destination
+      if (ownerScope) {
+        setTargetScopes((current) => ({ ...current, [activeTarget]: ownerScope }))
+        setCustomizeOpen(true)
+      } else {
+        setCustomizeOpen(false)
+      }
+    }
+    updateStatus(`Layers · ${destination === 'foreground' ? 'Foreground' : 'Background'} · ${state}`)
   }
 
   function handlePreviewSceneKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
@@ -3988,7 +4093,11 @@ export function App({
     </div>
   ) : null
   const previewPanel = (
-    <div className={styles.previewPanel} data-workbench-section="preview">
+    <div
+      className={styles.previewPanel}
+      data-workbench-section="preview"
+      data-layers={layersAvailable && layersOpen ? 'open' : undefined}
+    >
       <div className={styles.previewHeading}>
         <div>
           <span className={styles.step}>{singleColumnLayout ? '02' : '05'}</span>
@@ -4034,6 +4143,18 @@ export function App({
               <strong>{calibrationGuidesVisible ? 'On' : 'Off'}</strong>
             </button>
           ) : null}
+          {layersAvailable ? (
+            <button
+              className={styles.layersButton}
+              type="button"
+              aria-expanded={layersOpen}
+              aria-controls="layers-summary"
+              disabled={busy || sourceImporting || selectingExampleId !== undefined || textCompilation.state === 'loading'}
+              onClick={() => setLayersOpen((open) => !open)}
+            >
+              Layers
+            </button>
+          ) : null}
           {compareBaseline ? (
             <div className={styles.compareActions}>
               <button
@@ -4064,6 +4185,48 @@ export function App({
           ) : null}
         </div>
       </div>
+      {layersAvailable && layersOpen && layersRecipe ? (
+        <section
+          id="layers-summary"
+          className={styles.layersSummary}
+          role="region"
+          aria-label={`Layers · ${activeTargetName} / ${activeScopeName}`}
+        >
+          <div className={styles.layersSummaryHeading}>
+            <div>
+              <strong>{compareBaseline ? 'B · Current · ' : ''}{activeTargetName} / {activeScopeName}</strong>
+              <span>Read-only composition summary</span>
+            </div>
+            <p>Foreground contains the Source and renders above Background.</p>
+          </div>
+          <ol className={styles.layersList}>
+            <li>
+              <div>
+                <strong>Foreground</strong>
+                <span className={styles.layersState}>{layersForegroundState}</span>
+                <p>Frames the Source and applies {foregroundEffectDefinition(layersRecipe.foreground.effect).label}.</p>
+              </div>
+              <button type="button" onClick={() => handleLayersNavigation('foreground')}>Go to Foreground</button>
+            </li>
+            <li>
+              <div>
+                <strong>Source</strong>
+                <span className={styles.layersState}>Shared</span>
+                <p>The selected asset is rendered inside Foreground, not as an independent layer.</p>
+              </div>
+              <button type="button" onClick={() => handleLayersNavigation('source')}>Go to Source</button>
+            </li>
+            <li>
+              <div>
+                <strong>Background</strong>
+                <span className={styles.layersState}>{layersBackgroundState}</span>
+                <p>{layersRecipe.background.kind === 'solid' ? 'Solid' : layersRecipe.background.kind === 'linear-gradient' ? 'Linear gradient' : 'Image'} intent renders behind Foreground.</p>
+              </div>
+              <button type="button" onClick={() => handleLayersNavigation('background')}>Go to Background</button>
+            </li>
+          </ol>
+        </section>
+      ) : null}
       <div
         className={styles.stage}
         data-scene={project ? previewScene : undefined}

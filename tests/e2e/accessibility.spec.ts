@@ -61,8 +61,10 @@ for (const viewport of VIEWPORTS) {
     await importPathOnlySource(page)
     if (viewport.width >= 1180) {
       await expect(page.getByRole('button', { name: 'Compare' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible()
     } else {
       await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0)
     }
     await expect(intake).toHaveAccessibleDescription(/PNG.*JPEG.*static WebP.*safe SVG.*20 MB.*8192 px.*50 MP/i)
     await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
@@ -262,12 +264,43 @@ test('keeps desktop Compare accessible, equal-width, focus-visible, and motion-f
   await expect(compare).toBeFocused()
 })
 
+test('keeps desktop Layers read-only, reachable, and bound to B · Current', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0)
+  await importPathOnlySource(page)
+
+  const layers = page.getByRole('button', { name: 'Layers' })
+  const bounds = await layers.boundingBox()
+  expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(44)
+  expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await layers.focus()
+  expect(await visibleFocusOutline(page, 'button[aria-controls="layers-summary"]')).toBe(true)
+  await layers.click()
+
+  const summary = page.getByRole('region', { name: 'Layers · Android / Adaptive' })
+  await expect(summary.getByRole('listitem')).toHaveCount(3)
+  await expect(summary).toContainText(/Foreground.*Shared.*Source.*Shared.*Background.*Shared/)
+  await expectNoWcagViolations(page, 'desktop Layers light', '#layers-summary')
+
+  await page.getByRole('button', { name: 'Compare' }).click()
+  await expect(summary).toContainText('B · Current · Android / Adaptive')
+  await expect(page.getByRole('group', { name: /A · Baseline/ })).toBeVisible()
+  await summary.getByRole('button', { name: 'Go to Source' }).click()
+  await expect(page.getByRole('tab', { name: 'Image' })).toBeFocused()
+
+  await page.setViewportSize({ width: 1179, height: 900 })
+  await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: /Layers/ })).toHaveCount(0)
+})
+
 for (const width of [1179, 900, 768, 390, 360]) {
   test(`keeps ${width}px on the single Preview path without horizontal overflow`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
     await importPathOnlySource(page)
     await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0)
     await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toHaveCount(1)
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   })

@@ -1,5 +1,7 @@
 # Lessons
 
+- Place a Hook only after every block-scoped value used in its dependency array has been declared; function declarations are hoisted, `const` derivations are not.
+- Testing Library role queries are global helpers; scope a query to an element with `within(element).getByRole(...)` rather than calling `.getByRole(...)` on the DOM element itself.
 - `functions.exec` 的外层 cell 与内层 unified exec session 是两层生命周期；外层返回 `SESSION_ID` 后必须用该内层 id 继续轮询到明确 exit code，再启动下一个串行门禁。
 - A responsive `matchMedia` callback must settle an active recipe transaction from the current history updater, not condition that settlement on captured draft state; the callback can observe an older render while the gesture is already active.
 - When a slider gains a similarly prefixed numeric companion label, browser tests must locate the slider by exact role and accessible name; Playwright label matching can otherwise resolve both controls and fail strict mode.
@@ -349,3 +351,4 @@
 - 数字会话是否产生 recovery/Undo 必须复用 `sameProjectDocument` 的语义比较；快照引用不同不代表 intent 改变，`072` 对 canonical 72% 仍是严格 no-op。
 - sparse 外部闭环要选真正隔离的 subconfiguration（如 Android Play Store），不能把 Android target-level recipe 对 Android sibling scopes 的既有继承误判为泄漏；同时锁定 sibling resolved recipes 与逐项 artifact raw bytes，而不只检查 override path 或 artifact 数量。
 - Product MVP 规划应在一个最小可用纵向切片闭合用户问题后停止；字段级溯源、跨功能联动、完整配置与深度打磨默认留给后续基于真实反馈的迭代，不能把首个可用版本扩成最终系统。
+- When adding actions to the fixed desktop Preview heading, preserve its single-row 1440px geometry and rerun the existing calibration-layout E2E; header wrapping can shrink the stage and make otherwise ordered guidance overlap.
