@@ -121,12 +121,12 @@ function assertProject(bytes) {
   const project = JSON.parse(new TextDecoder().decode(projectBytes))
   const foregroundScale = project.recipe?.foreground?.scale
   if (
-    project.schemaVersion !== 8
+    project.schemaVersion !== 9
     || project.source?.kind !== 'path-only-svg'
     || typeof foregroundScale !== 'number'
     || !Number.isFinite(foregroundScale)
   ) {
-    throw new Error('Saved project does not preserve the current path-only schema v8 source.')
+    throw new Error('Saved project does not preserve the current path-only schema v9 source.')
   }
   return {
     sha256: sha256(bytes),

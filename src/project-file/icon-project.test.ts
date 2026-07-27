@@ -145,7 +145,7 @@ describe('.icon-project', () => {
     expect(Object.keys(entries).sort()).toEqual(['assets/source.svg', 'project.json'])
     expect(new TextDecoder().decode(entries['project.json']).endsWith('\n')).toBe(true)
     expect(JSON.parse(new TextDecoder().decode(entries['project.json']))).toMatchObject({
-      schemaVersion: 8,
+      schemaVersion: 9,
       sourceOrigin: { kind: 'upload' },
       recipe: {
         background: { kind: 'solid', color: { red: 11, green: 107, blue: 211, alpha: 255 } },
@@ -202,7 +202,7 @@ describe('.icon-project', () => {
     }))).rejects.toMatchObject({ code: 'project.empty-vector-trim' })
   })
 
-  it('migrates schema 1 through 7 with empty overrides and only saves schema 8', async () => {
+  it('migrates schema 1 through 8 with empty overrides and only saves schema 9', async () => {
     const input = await project()
     if (input.recipe.background.kind !== 'solid') throw new Error('Expected a solid default background.')
     const legacyForeground = Object.fromEntries(
@@ -210,7 +210,7 @@ describe('.icon-project', () => {
     )
     const current = await saveIconProject(input)
     const entries = unpackZip(current.bytes)
-    for (const schemaVersion of [1, 2, 3, 4, 5, 6, 7]) {
+    for (const schemaVersion of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const legacy = JSON.parse(new TextDecoder().decode(entries['project.json'])) as {
         schemaVersion: number
         recipe: Record<string, unknown>
@@ -219,7 +219,7 @@ describe('.icon-project', () => {
         overrides?: unknown
       }
       legacy.schemaVersion = schemaVersion
-      delete legacy.overrides
+      if (schemaVersion <= 7) delete legacy.overrides
       if (schemaVersion <= 5) delete legacy.sourceOrigin
       if (schemaVersion <= 4) {
         delete legacy.renderingBaselines
@@ -247,7 +247,7 @@ describe('.icon-project', () => {
 
       const resaved = unpackZip((await saveIconProject(opened.project)).bytes)
       const document = JSON.parse(new TextDecoder().decode(resaved['project.json'])) as { schemaVersion: number }
-      expect(document.schemaVersion).toBe(8)
+      expect(document.schemaVersion).toBe(9)
     }
   })
 
@@ -258,7 +258,7 @@ describe('.icon-project', () => {
     await expect(openIconProject(corrupt)).rejects.toMatchObject({ code: 'project.asset-integrity' })
   })
 
-  it('round-trips a schema 8 linear gradient as user intent', async () => {
+  it('round-trips a current linear gradient as user intent', async () => {
     const base = await project()
     const input = snapshotProject({
       ...base,
@@ -280,7 +280,7 @@ describe('.icon-project', () => {
       schemaVersion: number
       recipe: { background: unknown }
     }
-    expect(document.schemaVersion).toBe(8)
+    expect(document.schemaVersion).toBe(9)
     expect(document.recipe.background).toEqual(input.recipe.background)
 
     const entries = unpackZip(saved.bytes)
@@ -406,7 +406,7 @@ describe('.icon-project', () => {
       sourceOrigin: SourceOrigin
     }
     expect(document).toMatchObject({
-      schemaVersion: 8,
+      schemaVersion: 9,
       sourceOrigin: { kind: 'text' },
       source: {
         kind: 'text',
@@ -747,7 +747,7 @@ describe('.icon-project', () => {
 
   it('opens a future schema as read-only and exposes only safe embedded assets', async () => {
     const bytes = packageZip({
-      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 9, name: 'From the future', unknown: true })),
+      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 10, name: 'From the future', unknown: true })),
       'assets/source.svg': new TextEncoder().encode(svg),
       'assets/background.png': new Uint8Array([1, 2, 3]),
       'notes.txt': new TextEncoder().encode('not an asset'),
@@ -755,9 +755,9 @@ describe('.icon-project', () => {
     const opened = await openIconProject(bytes)
     expect(opened.mode).toBe('read-only')
     if (opened.mode !== 'read-only') throw new Error('Expected read-only project.')
-    expect(opened.schemaVersion).toBe(9)
+    expect(opened.schemaVersion).toBe(10)
     expect(opened.name).toBe('From the future')
-    expect(opened.reason).toBe('This project uses schema 9; this app supports schema 8.')
+    expect(opened.reason).toBe('This project uses schema 10; this app supports schema 9.')
     expect(Object.keys(opened.assets).sort()).toEqual(['assets/background.png', 'assets/source.svg'])
     expect(Array.from(opened.assets['assets/source.svg'])).toEqual(Array.from(new TextEncoder().encode(svg)))
     expect(Object.isFrozen(deepFreeze(opened))).toBe(true)

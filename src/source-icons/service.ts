@@ -1,0 +1,415 @@
+import type { CatalogLicense, Color, ImportedCatalog } from '../model/types'
+import type { CatalogIconRecord } from './compiler'
+
+export type SourceIconCategory = 'all' | 'open-source' | 'brands' | 'emoji'
+export type SourceIconResultCategory = Exclude<SourceIconCategory, 'all'>
+export type SourceIconActivity = 'idle' | 'search' | 'select' | 'style' | 'color'
+
+export type SourceIconAssetReference = Readonly<{
+  shardId: string
+  assetKey: string
+}>
+
+export type SourceIconRegistryEntry = Readonly<{
+  provider: string
+  collectionId: string
+  collectionName: string
+  iconId: string
+  name: string
+  searchTerms: readonly string[]
+  colorMode: 'monochrome' | 'preserve-palette'
+  variants: readonly Readonly<{
+    id: string
+    asset: SourceIconAssetReference
+  }>[]
+  author: string
+  license: CatalogLicense
+  sourceUrl: string
+  attribution?: string
+  brand: boolean
+}>
+
+export type SourceIconIdentity = Readonly<{
+  provider: string
+  collectionId: string
+  iconId: string
+  variant: string
+}>
+
+export type SourceIconReplacementIdentity = Omit<SourceIconIdentity, 'variant'>
+
+export type SourceIconResult = Readonly<SourceIconIdentity & {
+  collectionName: string
+  name: string
+  category: SourceIconResultCategory
+  colorMode: SourceIconRegistryEntry['colorMode']
+  author: string
+  license: CatalogLicense
+  sourceUrl: string
+  attribution?: string
+  brand: boolean
+  variants: SourceIconRegistryEntry['variants']
+  asset: SourceIconAssetReference
+  resultIdentity: string
+  sourceReplacementIdentity: string
+}>
+
+export type SourceIconSearchWindow = Readonly<{
+  query: string
+  category: SourceIconCategory
+  results: readonly SourceIconResult[]
+  matchedCount: number
+  retainedCount: number
+  visibleCount: number
+  hasMore: boolean
+  truncated: boolean
+}>
+
+export type SourceIconActionOutcome<T> = Readonly<
+  | { status: 'applied'; generation: number; value: T }
+  | { status: 'superseded'; generation: number }
+  | { status: 'failed'; generation: number; error: Error }
+>
+
+export type SourceIconsRegistry = Readonly<{
+  search(request: Readonly<{
+    query: string
+    provider?: 'material-symbols' | 'twemoji'
+    limit?: number
+  }>): Promise<readonly SourceIconRegistryEntry[]>
+  resolve(identity: SourceIconIdentity): Promise<CatalogIconRecord>
+}>
+
+export type SourceIconResolver = (
+  record: CatalogIconRecord,
+  options: Readonly<{ color?: Color }>,
+) => Promise<ImportedCatalog>
+
+export type SourceIconsServiceSnapshot = Readonly<{
+  generation: number
+  activity: SourceIconActivity
+  search?: SourceIconSearchWindow
+  selection?: ImportedCatalog
+  error?: Error
+}>
+
+type RetainedSearch = Readonly<{
+  query: string
+  category: SourceIconCategory
+  results: readonly SourceIconResult[]
+  matchedCount: number
+  visibleCount: number
+  truncated: boolean
+}>
+
+function identitySegment(value: string): string {
+  return encodeURIComponent(value)
+}
+
+export function sourceIconResultIdentity(identity: SourceIconIdentity): string {
+  return [identity.provider, identity.collectionId, identity.iconId, identity.variant]
+    .map(identitySegment)
+    .join('::')
+}
+
+export function sourceIconReplacementIdentity(identity: SourceIconReplacementIdentity): string {
+  return [identity.provider, identity.collectionId, identity.iconId]
+    .map(identitySegment)
+    .join('::')
+}
+
+export function normalizeSourceIconQuery(value: string): string {
+  return value.normalize('NFKC').trim().toLocaleLowerCase('en-US').replace(/\s+/g, ' ')
+}
+
+function resultCategory(entry: SourceIconRegistryEntry): SourceIconResultCategory {
+  if (entry.brand) return 'brands'
+  if (entry.provider === 'twemoji' || entry.collectionId === 'twemoji') return 'emoji'
+  return 'open-source'
+}
+
+function providerForCategory(
+  category: SourceIconCategory,
+): 'material-symbols' | 'twemoji' | undefined {
+  if (category === 'emoji') return 'twemoji'
+  if (category === 'open-source' || category === 'brands') return 'material-symbols'
+  return undefined
+}
+
+function resultFor(
+  entry: SourceIconRegistryEntry,
+  variant: SourceIconRegistryEntry['variants'][number],
+): SourceIconResult {
+  const variants = Object.freeze(entry.variants.map((candidate) => Object.freeze({
+    id: candidate.id,
+    asset: Object.freeze({ ...candidate.asset }),
+  })))
+  const selectedVariant = variants.find((candidate) => candidate.id === variant.id)
+  if (!selectedVariant) throw new Error(`Source Icons variant is missing: ${variant.id}.`)
+  const identity = {
+    provider: entry.provider,
+    collectionId: entry.collectionId,
+    iconId: entry.iconId,
+    variant: variant.id,
+  }
+  return Object.freeze({
+    ...identity,
+    collectionName: entry.collectionName,
+    name: entry.name,
+    category: resultCategory(entry),
+    colorMode: entry.colorMode,
+    author: entry.author,
+    license: entry.license,
+    sourceUrl: entry.sourceUrl,
+    ...(entry.attribution ? { attribution: entry.attribution } : {}),
+    brand: entry.brand,
+    variants,
+    asset: selectedVariant.asset,
+    resultIdentity: sourceIconResultIdentity(identity),
+    sourceReplacementIdentity: sourceIconReplacementIdentity(identity),
+  })
+}
+
+export function sourceIconResultFromCatalogSource(source: ImportedCatalog): SourceIconResult {
+  const variants = source.provenance.nativeVariants.map((id) => Object.freeze({
+    id,
+    asset: Object.freeze({
+      shardId: 'embedded-project',
+      assetKey: `${source.provenance.rawAssetSha256}:${id}`,
+    }),
+  }))
+  const entry: SourceIconRegistryEntry = Object.freeze({
+    provider: source.intent.provider,
+    collectionId: source.intent.collectionId,
+    collectionName: source.provenance.collectionName,
+    iconId: source.intent.iconId,
+    name: source.name,
+    searchTerms: Object.freeze([]),
+    colorMode: source.intent.colorMode,
+    variants: Object.freeze(variants),
+    author: source.provenance.author,
+    license: source.provenance.license,
+    sourceUrl: source.provenance.sourceUrl,
+    ...(source.provenance.attribution ? { attribution: source.provenance.attribution } : {}),
+    brand: source.provenance.brand,
+  })
+  const selected = entry.variants.find(({ id }) => id === source.intent.variant)
+  if (!selected) throw new Error('Persisted Catalog Source is missing its selected native variant.')
+  return resultFor(entry, selected)
+}
+
+function lexicalCompare(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0
+}
+
+function searchableValues(entry: SourceIconRegistryEntry): readonly string[] {
+  return [entry.name, entry.iconId, entry.collectionName, entry.provider, ...entry.searchTerms]
+    .map(normalizeSourceIconQuery)
+}
+
+function matchRank(entry: SourceIconRegistryEntry, query: string): number | undefined {
+  if (!query) return 0
+  const values = searchableValues(entry)
+  if (values[0] === query || values[1] === query) return 0
+  if (values[0].startsWith(query) || values[1].startsWith(query)) return 1
+  const queryParts = query.split(' ')
+  const tokens = values.flatMap((value) => value.split(/[^\p{L}\p{N}]+/u).filter(Boolean))
+  if (queryParts.every((part) => tokens.some((token) => token.startsWith(part)))) return 2
+  if (queryParts.every((part) => values.some((value) => value.includes(part)))) return 3
+  return undefined
+}
+
+function stableResults(
+  entries: readonly SourceIconRegistryEntry[],
+  query: string,
+  category: SourceIconCategory,
+): readonly SourceIconResult[] {
+  const ranked = entries.flatMap((entry) => {
+    const categoryMatches = category === 'all' || category === resultCategory(entry)
+    if (!categoryMatches) return []
+    const rank = matchRank(entry, query)
+    return rank === undefined ? [] : [{ entry, rank }]
+  })
+  ranked.sort((left, right) => (
+    left.rank - right.rank
+    || lexicalCompare(normalizeSourceIconQuery(left.entry.name), normalizeSourceIconQuery(right.entry.name))
+    || lexicalCompare(left.entry.provider, right.entry.provider)
+    || lexicalCompare(left.entry.collectionId, right.entry.collectionId)
+    || lexicalCompare(left.entry.iconId, right.entry.iconId)
+  ))
+
+  const identities = new Set<string>()
+  const results: SourceIconResult[] = []
+  for (const { entry } of ranked) {
+    for (const variant of [...entry.variants].sort((left, right) => lexicalCompare(left.id, right.id))) {
+      const result = resultFor(entry, variant)
+      if (identities.has(result.resultIdentity)) continue
+      identities.add(result.resultIdentity)
+      results.push(result)
+    }
+  }
+  return Object.freeze(results)
+}
+
+function searchWindow(search: RetainedSearch): SourceIconSearchWindow {
+  const results = Object.freeze(search.results.slice(0, search.visibleCount))
+  return Object.freeze({
+    query: search.query,
+    category: search.category,
+    results,
+    matchedCount: search.matchedCount,
+    retainedCount: search.results.length,
+    visibleCount: results.length,
+    hasMore: results.length < search.results.length,
+    truncated: search.truncated,
+  })
+}
+
+function normalizedError(caught: unknown): Error {
+  return caught instanceof Error ? caught : new Error('Source Icons action failed.')
+}
+
+function positiveInteger(value: number, label: string): number {
+  if (!Number.isInteger(value) || value <= 0) throw new Error(`${label} must be a positive integer.`)
+  return value
+}
+
+function sameIdentity(left: SourceIconIdentity, right: SourceIconIdentity): boolean {
+  return sourceIconResultIdentity(left) === sourceIconResultIdentity(right)
+}
+
+export function createSourceIconsService(dependencies: Readonly<{
+  registry: SourceIconsRegistry
+  resolver: SourceIconResolver
+  resultLimit?: number
+  windowSize?: number
+}>) {
+  const resultLimit = positiveInteger(dependencies.resultLimit ?? 200, 'Source Icons result limit')
+  const windowSize = positiveInteger(dependencies.windowSize ?? 48, 'Source Icons window size')
+  let generation = 0
+  let retainedSearch: RetainedSearch | undefined
+  let snapshot: SourceIconsServiceSnapshot = Object.freeze({ generation, activity: 'idle' })
+
+  function begin(activity: Exclude<SourceIconActivity, 'idle'>): number {
+    generation += 1
+    snapshot = Object.freeze({ ...snapshot, generation, activity, error: undefined })
+    return generation
+  }
+
+  function finish(actionGeneration: number): void {
+    if (generation !== actionGeneration) return
+    snapshot = Object.freeze({ ...snapshot, activity: 'idle' })
+  }
+
+  function superseded(actionGeneration: number): SourceIconActionOutcome<never> {
+    return Object.freeze({ status: 'superseded', generation: actionGeneration })
+  }
+
+  async function resolveAction(
+    activity: 'select' | 'style' | 'color',
+    identity: SourceIconIdentity,
+    color?: Color,
+  ): Promise<SourceIconActionOutcome<ImportedCatalog>> {
+    const actionGeneration = begin(activity)
+    try {
+      const record = await dependencies.registry.resolve(identity)
+      if (generation !== actionGeneration) return superseded(actionGeneration)
+      if (!sameIdentity(record, identity)) throw new Error('Source Icons resolver returned a different result identity.')
+      const source = await dependencies.resolver(record, { ...(color ? { color } : {}) })
+      if (generation !== actionGeneration) return superseded(actionGeneration)
+      snapshot = Object.freeze({ ...snapshot, selection: source, error: undefined })
+      return Object.freeze({ status: 'applied', generation: actionGeneration, value: source })
+    } catch (caught) {
+      if (generation !== actionGeneration) return superseded(actionGeneration)
+      const error = normalizedError(caught)
+      snapshot = Object.freeze({ ...snapshot, error })
+      return Object.freeze({ status: 'failed', generation: actionGeneration, error })
+    } finally {
+      finish(actionGeneration)
+    }
+  }
+
+  return Object.freeze({
+    async preview(result: SourceIconResult): Promise<string> {
+      const record = await dependencies.registry.resolve(result)
+      if (!sameIdentity(record, result)) {
+        throw new Error('Source Icons preview resolver returned a different result identity.')
+      }
+      return record.rawSvg
+    },
+
+    async search(request: Readonly<{
+      query: string
+      category: SourceIconCategory
+    }>): Promise<SourceIconActionOutcome<SourceIconSearchWindow>> {
+      const actionGeneration = begin('search')
+      try {
+        const query = normalizeSourceIconQuery(request.query)
+        const provider = providerForCategory(request.category)
+        const allResults = stableResults(await dependencies.registry.search({
+          query,
+          ...(provider ? { provider } : {}),
+          limit: resultLimit + 1,
+        }), query, request.category)
+        if (generation !== actionGeneration) return superseded(actionGeneration)
+        const results = Object.freeze(allResults.slice(0, resultLimit))
+        retainedSearch = Object.freeze({
+          query,
+          category: request.category,
+          results,
+          matchedCount: allResults.length,
+          visibleCount: Math.min(windowSize, results.length),
+          truncated: allResults.length > resultLimit,
+        })
+        const value = searchWindow(retainedSearch)
+        snapshot = Object.freeze({ ...snapshot, search: value, error: undefined })
+        return Object.freeze({ status: 'applied', generation: actionGeneration, value })
+      } catch (caught) {
+        if (generation !== actionGeneration) return superseded(actionGeneration)
+        const error = normalizedError(caught)
+        snapshot = Object.freeze({ ...snapshot, error })
+        return Object.freeze({ status: 'failed', generation: actionGeneration, error })
+      } finally {
+        finish(actionGeneration)
+      }
+    },
+
+    loadMore(): SourceIconSearchWindow | undefined {
+      if (!retainedSearch) return undefined
+      retainedSearch = Object.freeze({
+        ...retainedSearch,
+        visibleCount: Math.min(retainedSearch.visibleCount + windowSize, retainedSearch.results.length),
+      })
+      const value = searchWindow(retainedSearch)
+      snapshot = Object.freeze({ ...snapshot, search: value })
+      return value
+    },
+
+    select(result: SourceIconResult): Promise<SourceIconActionOutcome<ImportedCatalog>> {
+      return resolveAction('select', result)
+    },
+
+    style(
+      result: SourceIconResult,
+      variant: string,
+      color?: Color,
+    ): Promise<SourceIconActionOutcome<ImportedCatalog>> {
+      return resolveAction('style', { ...result, variant }, color)
+    },
+
+    color(result: SourceIconResult, color: Color): Promise<SourceIconActionOutcome<ImportedCatalog>> {
+      if (result.colorMode !== 'monochrome') {
+        const actionGeneration = begin('color')
+        const error = new Error('Palette-preserving Source Icons cannot be recolored.')
+        snapshot = Object.freeze({ ...snapshot, error })
+        finish(actionGeneration)
+        return Promise.resolve(Object.freeze({ status: 'failed', generation: actionGeneration, error }))
+      }
+      return resolveAction('color', result, color)
+    },
+
+    snapshot(): SourceIconsServiceSnapshot {
+      return snapshot
+    },
+  })
+}

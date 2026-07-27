@@ -435,10 +435,10 @@ function assertClosedDoctorReport(report, label) {
   assertUtcTimestamp(report.exportedAt, `${label} Doctor exportedAt`)
 }
 
-let projectFileV8SchemaPromise
+let projectFileV9SchemaPromise
 
-async function loadProjectFileV8Schema() {
-  projectFileV8SchemaPromise ??= (async () => {
+async function loadProjectFileV9Schema() {
+  projectFileV9SchemaPromise ??= (async () => {
     const server = await createViteServer({
       root,
       appType: 'custom',
@@ -446,13 +446,13 @@ async function loadProjectFileV8Schema() {
       server: { middlewareMode: true },
     })
     try {
-      const { projectFileV8Schema } = await server.ssrLoadModule('/src/project-file/schema.ts')
-      return projectFileV8Schema
+      const { projectFileV9Schema } = await server.ssrLoadModule('/src/project-file/schema.ts')
+      return projectFileV9Schema
     } finally {
       await server.close()
     }
   })()
-  return projectFileV8SchemaPromise
+  return projectFileV9SchemaPromise
 }
 
 function assertSafeRuntimePath(relativePath, label) {
@@ -534,7 +534,7 @@ async function inspectDefaultZip(bytes, label, expectedProject) {
   assertExactKeys(report.project.sourceOrigin, ['kind'], `${label} Doctor source origin`)
   if (
     report.project.name !== physicalIosImportName
-    || report.project.schemaVersion !== 8
+    || report.project.schemaVersion !== 9
     || report.project.sourceSha256 !== expectedProject.sourceSha256
     || report.project.sourceOrigin.kind !== 'upload'
   ) {
@@ -613,9 +613,9 @@ async function inspectSavedProject(bytes, label, sourceFixtureBytes) {
   } catch (error) {
     throw new Error(`${label} has invalid project.json: ${error.message}`)
   }
-  const schemaResult = (await loadProjectFileV8Schema()).safeParse(project)
+  const schemaResult = (await loadProjectFileV9Schema()).safeParse(project)
   if (!schemaResult.success) {
-    throw new Error(`${label} does not match the closed production v8 project schema: ${z.prettifyError(schemaResult.error)}`)
+    throw new Error(`${label} does not match the closed production v9 project schema: ${z.prettifyError(schemaResult.error)}`)
   }
   project = schemaResult.data
   assertExactKeys(project.source, ['kind', 'name', 'originalByteLength', 'asset'], `${label} source`)
@@ -629,7 +629,7 @@ async function inspectSavedProject(bytes, label, sourceFixtureBytes) {
   const sourceSha256 = sha256Hex(sourceBytes)
   const foregroundScale = project.recipe?.foreground?.scale
   if (
-    project.schemaVersion !== 8
+    project.schemaVersion !== 9
     || project.name !== physicalIosImportName
     || project.source?.kind !== 'path-only-svg'
     || project.source.name !== physicalIosImportName
@@ -718,7 +718,7 @@ async function loadWebDriverRun(repositoryRoot, source, run, identity) {
     || typeof browser.versionOutput !== 'string'
     || !browser.versionOutput.includes(identity.version)
     || assertions?.sourceImported !== true
-    || assertions?.projectSaveOpen?.schemaVersion !== 8
+    || assertions?.projectSaveOpen?.schemaVersion !== 9
     || assertions?.cancelledExportCreatedNoFile !== true
     || assertions?.serviceWorkerControlled !== true
     || assertions?.closedOriginNetworkProbeFailed !== true

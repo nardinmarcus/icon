@@ -2,7 +2,11 @@
 
 import { describe, expect, it } from 'vitest'
 import { IconError } from '../core/IconError'
-import { importPathOnlySvg } from './svg'
+import {
+  importEmbeddedProjectPathOnlySvg,
+  importPathOnlySvg,
+  importVerifiedCatalogPathOnlySvg,
+} from './svg'
 
 const valid = `
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
@@ -66,6 +70,29 @@ describe('importPathOnlySvg', () => {
     const d = `M0 0${'L1 1'.repeat(256)}`
     const input = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${d}"/></svg>`
     await expect(importText(input)).rejects.toMatchObject({ code: 'svg.path-geometry-complexity' })
+  })
+
+  it('keeps the upload budget strict while admitting bounded canonical Catalog and project paths', async () => {
+    const d = `M0 0${'L1 1'.repeat(347)}`
+    const text = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${d}"/></svg>`
+    const input = { name: 'verified-catalog.svg', text, byteLength: new TextEncoder().encode(text).byteLength }
+
+    await expect(importPathOnlySvg(input)).rejects.toMatchObject({ code: 'svg.path-geometry-complexity' })
+    await expect(importVerifiedCatalogPathOnlySvg(input)).resolves.toMatchObject({ kind: 'path-only-svg' })
+    await expect(importEmbeddedProjectPathOnlySvg(input)).resolves.toMatchObject({ kind: 'path-only-svg' })
+
+    const overBudgetData = `M0 0${'L1 1'.repeat(512)}`
+    const overBudgetText = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${overBudgetData}"/></svg>`
+    await expect(importVerifiedCatalogPathOnlySvg({
+      name: 'oversized-catalog.svg',
+      text: overBudgetText,
+      byteLength: new TextEncoder().encode(overBudgetText).byteLength,
+    })).rejects.toMatchObject({ code: 'svg.path-geometry-complexity' })
+    await expect(importEmbeddedProjectPathOnlySvg({
+      name: 'oversized-project.svg',
+      text: overBudgetText,
+      byteLength: new TextEncoder().encode(overBudgetText).byteLength,
+    })).rejects.toMatchObject({ code: 'svg.path-geometry-complexity' })
   })
 
   it('handles a maximally budgeted self-intersecting path without bypassing PathOps', async () => {

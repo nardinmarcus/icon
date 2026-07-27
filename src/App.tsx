@@ -34,9 +34,11 @@ import type {
   AndroidLegacyShape,
   AndroidTargetOverrides,
   BackgroundRecipe,
+  CatalogLicense,
   Color,
   ForegroundEffect,
   ForegroundRecipe,
+  ImportedCatalog,
   ImportedSource,
   ImportedText,
   IosTargetOverrides,
@@ -79,6 +81,24 @@ import { sourceTextCompiler } from './source-text/compiler'
 import { isFontAssetCached } from './pwa/font-cache'
 import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
 import { performanceMetricNames, recordPerformanceMeasure } from './performance/metrics'
+import {
+  createSourceIconsService,
+  sourceIconResultFromCatalogSource,
+  sourceIconReplacementIdentity,
+  sourceIconResultIdentity,
+  type SourceIconResult,
+  type SourceIconActionOutcome,
+  type SourceIconSearchWindow,
+} from './source-icons/service'
+import { offlineSourceIconRegistry } from './source-icons/registry'
+import { compileCatalogSource } from './source-icons/compiler'
+
+const defaultSourceIconsService = createSourceIconsService({
+  registry: offlineSourceIconRegistry,
+  resolver: compileCatalogSource,
+})
+
+type SourceIconsService = ReturnType<typeof createSourceIconsService>
 
 const phaseLabels: Readonly<Record<ExportPhase, string>> = {
   render: 'Rendering',
@@ -107,9 +127,17 @@ const targets = [
 ] as const
 
 const sourceTabs = [
+  { id: 'icons', label: 'Icons' },
   { id: 'image', label: 'Image' },
   { id: 'text', label: 'Text' },
   { id: 'examples', label: 'Examples' },
+] as const
+
+const catalogCategories = [
+  { id: 'all', label: 'All' },
+  { id: 'open-source', label: 'Open source' },
+  { id: 'brands', label: 'Brands' },
+  { id: 'emoji', label: 'Emoji' },
 ] as const
 
 const previewScenes = [
@@ -118,6 +146,7 @@ const previewScenes = [
 ] as const
 
 type SourceView = (typeof sourceTabs)[number]['id']
+type CatalogCategory = (typeof catalogCategories)[number]['id']
 type PreviewScene = (typeof previewScenes)[number]['id']
 type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable'
 type IosAppearance = 'dark' | 'tinted'
@@ -217,7 +246,7 @@ type ResponsiveFocusTarget = Readonly<{
 type WorkbenchError = Readonly<{
   surface: 'project' | 'source' | 'preview' | 'doctor'
   message: string
-  sourceControl?: 'image' | 'examples' | 'text'
+  sourceControl?: 'icons' | 'image' | 'examples' | 'text'
   projectControl?: 'save' | 'open' | 'extract' | 'clear'
 }>
 
@@ -370,6 +399,7 @@ type AppProps = Readonly<{
   exporter?: typeof exportService
   recovery?: typeof recoveryService
   textCompiler?: typeof sourceTextCompiler
+  sourceIcons?: ReturnType<typeof createSourceIconsService>
   pwaRuntime?: PwaRuntime
 }>
 
@@ -541,6 +571,13 @@ type TextCompilationState = Readonly<
   | { state: 'error'; message: string }
 >
 
+type CatalogSearchState = Readonly<
+  | { state: 'idle' }
+  | { state: 'loading' }
+  | { state: 'ready'; window: SourceIconSearchWindow }
+  | { state: 'error'; message: string }
+>
+
 const foregroundEffects = [
   { value: 'none', label: 'None', description: 'Use the source without an added foreground effect.' },
   { value: 'drop-shadow', label: 'Drop Shadow', description: 'Add a compact shadow behind the color foreground.' },
@@ -558,7 +595,9 @@ function percentage(value: number, signed = false): string {
 }
 
 function sourceViewForProject(project: ProjectDocument): SourceView {
-  return project.sourceOrigin.kind === 'sample'
+  return project.sourceOrigin.kind === 'catalog'
+    ? 'icons'
+    : project.sourceOrigin.kind === 'sample'
     ? 'examples'
     : project.sourceOrigin.kind === 'text'
       ? 'text'
@@ -566,6 +605,11 @@ function sourceViewForProject(project: ProjectDocument): SourceView {
 }
 
 function sourceAssetDetail(source: ImportedSource): string {
+  if (source.kind === 'catalog') {
+    return source.canonicalAsset.kind === 'path-only-svg'
+      ? `${source.canonicalAsset.paths.length} catalog paths`
+      : `${source.canonicalAsset.elementCount} catalog SVG elements · sRGB work copy`
+  }
   return source.kind === 'path-only-svg'
     ? `${source.paths.length} paths`
     : source.kind === 'text'
@@ -573,6 +617,10 @@ function sourceAssetDetail(source: ImportedSource): string {
     : source.kind === 'safe-svg'
       ? `${source.elementCount} SVG elements · sRGB work copy`
       : `${source.width}×${source.height} sRGB`
+}
+
+function catalogLicenseLabel(license: CatalogLicense): string {
+  return license.status === 'known' ? license.spdxId ?? license.name : 'License unavailable'
 }
 
 const safeSvgFallbackErrorCodes = new Set([
@@ -604,8 +652,60 @@ function examplePreviewUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
+function CatalogIconPreview({
+  result,
+  sourceIcons,
+}: Readonly<{
+  result: SourceIconResult
+  sourceIcons: SourceIconsService
+}>) {
+  const containerRef = useRef<HTMLSpanElement>(null)
+  const [previewUrl, setPreviewUrl] = useState<string>()
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    let active = true
+    let requested = false
+    const load = () => {
+      if (requested) return
+      requested = true
+      void sourceIcons.preview(result)
+        .then((svg) => {
+          if (active) setPreviewUrl(examplePreviewUrl(svg))
+        })
+        .catch(() => {
+          // Preview artwork is decorative; selection will report any resolver failure.
+        })
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      load()
+      return () => { active = false }
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      observer.disconnect()
+      load()
+    }, { rootMargin: '64px' })
+    observer.observe(container)
+    return () => {
+      active = false
+      observer.disconnect()
+    }
+  }, [result, sourceIcons])
+
+  return (
+    <span ref={containerRef} className={styles.iconCatalogGlyph} aria-hidden="true">
+      {previewUrl ? <img src={previewUrl} alt="" loading="lazy" decoding="async" /> : null}
+    </span>
+  )
+}
+
 function sourceIdentityKey(project: ProjectDocument): string {
   const source = project.source
+  if (source.kind === 'catalog') {
+    return `catalog:${sourceIconReplacementIdentity(source.intent)}`
+  }
   const intent = source.kind === 'text'
     ? `${source.intent.text}:${source.intent.font.id}:${source.intent.font.version}:${source.intent.font.fingerprint}`
     : ''
@@ -1117,6 +1217,7 @@ export function App({
   exporter = exportService,
   recovery = recoveryService,
   textCompiler = sourceTextCompiler,
+  sourceIcons = defaultSourceIconsService,
   pwaRuntime,
 }: AppProps = {}) {
   const contextPwaRuntime = usePwaRuntime()
@@ -1125,7 +1226,12 @@ export function App({
   const historyRef = useRef<ProjectHistory | undefined>(undefined)
   const [savedProject, setSavedProject] = useState<ProjectDocument>()
   const [readOnlyProject, setReadOnlyProject] = useState<ReadOnlyProjectOpenResult>()
-  const [sourceView, setSourceView] = useState<SourceView>('image')
+  const [sourceView, setSourceView] = useState<SourceView>('icons')
+  const [catalogCategory, setCatalogCategory] = useState<CatalogCategory>('all')
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [catalogSearch, setCatalogSearch] = useState<CatalogSearchState>({ state: 'idle' })
+  const [catalogAction, setCatalogAction] = useState<'select' | 'style' | 'color'>()
+  const [activeCatalogResult, setActiveCatalogResult] = useState<SourceIconResult>()
   const [selectingExampleId, setSelectingExampleId] = useState<string>()
   const [textDraft, setTextDraft] = useState('')
   const [textFontId, setTextFontId] = useState(defaultSourceFontId)
@@ -1144,7 +1250,7 @@ export function App({
   const [backgroundError, setBackgroundError] = useState<Readonly<{ field: BackgroundColorField; message: string }>>()
   const [backgroundImageError, setBackgroundImageError] = useState<string>()
   const [recipeNumericDraft, setRecipeNumericDraft] = useState<RecipeNumericDraft>()
-  const [status, setStatus] = useState('Choose a source image to begin.')
+  const [status, setStatus] = useState('Choose an icon or another source to begin.')
   const [activity, setActivity] = useState<'export' | 'save' | 'open' | 'background' | 'update' | 'clear'>()
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
@@ -1162,7 +1268,7 @@ export function App({
   const compareButtonRef = useRef<HTMLButtonElement>(null)
   const compareExitButtonRef = useRef<HTMLButtonElement>(null)
   const backgroundImageInputRef = useRef<HTMLInputElement>(null)
-  const sourceTabRefs = useRef<Record<SourceView, HTMLButtonElement | null>>({ image: null, text: null, examples: null })
+  const sourceTabRefs = useRef<Record<SourceView, HTMLButtonElement | null>>({ icons: null, image: null, text: null, examples: null })
   const previewSceneRefs = useRef<Record<PreviewScene, HTMLButtonElement | null>>({
     'home-screen': null,
     canvas: null,
@@ -1213,6 +1319,24 @@ export function App({
   useLayoutEffect(() => {
     historyRef.current = history
   }, [history])
+
+  useEffect(() => {
+    let active = true
+    void Promise.resolve().then(async () => {
+      if (!active) return
+      if (!sourceIcons) {
+        setCatalogSearch({ state: 'idle' })
+        return
+      }
+      setCatalogSearch({ state: 'loading' })
+      const outcome = await sourceIcons.search({ query: catalogQuery, category: catalogCategory })
+      if (!active || outcome.status === 'superseded') return
+      setCatalogSearch(outcome.status === 'applied'
+        ? { state: 'ready', window: outcome.value }
+        : { state: 'error', message: outcome.error.message })
+    })
+    return () => { active = false }
+  }, [catalogCategory, catalogQuery, sourceIcons])
 
   useEffect(() => () => {
     const resolveWarningReview = warningReviewResolver.current
@@ -1296,6 +1420,25 @@ export function App({
   const totalOverrideFields = targets.reduce((total, target) => total + targetOverrideCount(project, target.id), 0)
   const totalOverrideScopes = targetCustomScopeCount(project)
   const activeSampleId = project?.sourceOrigin.kind === 'sample' ? project.sourceOrigin.sampleId : undefined
+  const currentCatalogSource = project?.source.kind === 'catalog' ? project.source : undefined
+  const activeCatalogResultMatchesSource = Boolean(
+    activeCatalogResult
+    && currentCatalogSource
+    && activeCatalogResult.provider === currentCatalogSource.intent.provider
+    && activeCatalogResult.collectionId === currentCatalogSource.intent.collectionId
+    && activeCatalogResult.iconId === currentCatalogSource.intent.iconId
+    && activeCatalogResult.variant === currentCatalogSource.intent.variant,
+  )
+  const currentCatalogResult = currentCatalogSource
+    ? (activeCatalogResultMatchesSource ? activeCatalogResult : undefined) ?? (catalogSearch.state === 'ready'
+        ? catalogSearch.window.results.find((result) => (
+            result.provider === currentCatalogSource.intent.provider
+            && result.collectionId === currentCatalogSource.intent.collectionId
+            && result.iconId === currentCatalogSource.intent.iconId
+            && result.variant === currentCatalogSource.intent.variant
+          ))
+        : undefined) ?? sourceIconResultFromCatalogSource(currentCatalogSource)
+    : undefined
   const foregroundEffect = editingRecipe?.foreground.effect ?? 'none'
   const sharedForegroundEffect = project?.recipe.foreground.effect ?? 'none'
   const doctorState: DoctorState = doctorResult && doctorResult.project === project
@@ -1354,6 +1497,7 @@ export function App({
     && !busy
     && !sourceImporting
     && selectingExampleId === undefined
+    && catalogAction === undefined
     && textCompilation.state !== 'loading',
   )
   const compareMatchesCurrent = Boolean(
@@ -1717,6 +1861,74 @@ export function App({
 
   function discardCompareBaseline() {
     setCompareBaseline(undefined)
+  }
+
+  async function applyCatalogAction(
+    action: 'select' | 'style' | 'color',
+    result: SourceIconResult,
+    operation: () => Promise<SourceIconActionOutcome<ImportedCatalog>>,
+  ) {
+    if (!sourceIcons || busy) return
+    const generation = userActionGeneration.current + 1
+    userActionGeneration.current = generation
+    clearSupersededSourceImport()
+    setSelectingExampleId(undefined)
+    setCatalogAction(action)
+    setError(undefined)
+    setBackgroundImageError(undefined)
+    try {
+      const outcome = await operation()
+      if (userActionGeneration.current !== generation || outcome.status === 'superseded') return
+      if (outcome.status === 'failed') {
+        setError({ surface: 'source', sourceControl: 'icons', message: outcome.error.message })
+        updateStatus('Source unchanged · catalog action failed')
+        return
+      }
+      const previous = historyRef.current?.present
+      if (previous && sourceIdentityKey(previous) !== `catalog:${result.sourceReplacementIdentity}`) {
+        discardCompareBaseline()
+      }
+      const nextHistory = replaceSourceHistory(historyRef.current, outcome.value, { kind: 'catalog' })
+      historyRef.current = nextHistory
+      setHistory(nextHistory)
+      setReadOnlyProject(undefined)
+      setSourceView('icons')
+      syncTextDraftFromProject(undefined)
+      setActiveCatalogResult(result)
+      setBackgroundDraft(undefined)
+      setBackgroundError(undefined)
+      setBackgroundImageError(undefined)
+      updateStatus(`Icon selected · ${outcome.value.name} · ready to export`)
+    } finally {
+      if (userActionGeneration.current === generation) setCatalogAction(undefined)
+    }
+  }
+
+  function handleCatalogSelect(result: SourceIconResult) {
+    if (!sourceIcons) return
+    void applyCatalogAction('select', result, () => sourceIcons.select(result))
+  }
+
+  function handleCatalogStyle(variant: string) {
+    if (!sourceIcons || !currentCatalogResult) return
+    const selectedVariant = currentCatalogResult.variants.find((candidate) => candidate.id === variant)
+    if (!selectedVariant) return
+    const nextResult: SourceIconResult = {
+      ...currentCatalogResult,
+      variant,
+      asset: selectedVariant.asset,
+      resultIdentity: sourceIconResultIdentity({ ...currentCatalogResult, variant }),
+    }
+    const color = project?.source.kind === 'catalog' && project.source.intent.colorMode === 'monochrome'
+      ? project.source.intent.color
+      : undefined
+    void applyCatalogAction('style', nextResult, () => sourceIcons.style(currentCatalogResult, variant, color))
+  }
+
+  function handleCatalogColor(value: string) {
+    if (!sourceIcons || !currentCatalogResult || project?.source.kind !== 'catalog' || project.source.intent.colorMode !== 'monochrome') return
+    const color = colorFromHex(value, project.source.intent.color.alpha)
+    void applyCatalogAction('color', currentCatalogResult, () => sourceIcons.color(currentCatalogResult, color))
   }
 
   function handleStartCompare() {
@@ -2193,7 +2405,7 @@ export function App({
         setHistory(undefined)
         setSavedProject(undefined)
         setReadOnlyProject(opened)
-        setSourceView('image')
+        setSourceView('icons')
         syncTextDraftFromProject(undefined)
         try {
           await recovery.clear()
@@ -2253,7 +2465,7 @@ export function App({
       setHistory(undefined)
       setSavedProject(undefined)
       setReadOnlyProject(undefined)
-      setSourceView('image')
+      setSourceView('icons')
       syncTextDraftFromProject(undefined)
       setActiveTarget('android')
       setTargetScopes(defaultTargetScopes)
@@ -2967,8 +3179,10 @@ export function App({
           <h2>Source</h2>
         </div>
         <span className={styles.fileState}>
-          {project?.source.kind === 'text'
-            ? 'Text'
+          {project?.source.kind === 'catalog'
+            ? 'Catalog'
+            : project?.source.kind === 'text'
+              ? 'Text'
             : project?.sourceOrigin.kind === 'sample'
               ? 'Sample'
               : project
@@ -2977,14 +3191,18 @@ export function App({
         </span>
       </div>
       <div className={styles.sourceSummary} role="group" aria-label="Current source">
-        <span className={project?.source.kind === 'text'
-          ? styles.textBadge
+        <span className={project?.source.kind === 'catalog'
+          ? styles.catalogBadge
+          : project?.source.kind === 'text'
+            ? styles.textBadge
           : project?.sourceOrigin.kind === 'sample'
             ? styles.sampleBadge
             : styles.uploadBadge}
         >
-          {project?.source.kind === 'text'
-            ? 'Text'
+          {project?.source.kind === 'catalog'
+            ? 'Icon'
+            : project?.source.kind === 'text'
+              ? 'Text'
             : project?.sourceOrigin.kind === 'sample'
               ? 'Sample'
               : project
@@ -2993,20 +3211,24 @@ export function App({
         </span>
         <span className={styles.sourceSummaryCopy}>
           <strong>
-            {project?.source.kind === 'text'
-              ? `“${project.source.intent.text}”`
+            {project?.source.kind === 'catalog'
+              ? project.source.name
+              : project?.source.kind === 'text'
+                ? `“${project.source.intent.text}”`
               : project?.sourceOrigin.kind === 'sample'
               ? project.sourceOrigin.sampleName
               : project?.source.name ?? 'No source selected'}
           </strong>
           <small>
             {project
-              ? project.source.kind === 'text'
-                ? `${sourceFontName(project.source.intent.font.id)} · ${sourceAssetDetail(project.source)}${textDraftDirty ? ' · Text draft pending' : ''}`
-                : `${sourceAssetDetail(project.source)}${project.sourceOrigin.kind === 'sample' ? ` · ${project.sourceOrigin.license}` : ''}${textDraftDirty ? ' · Text draft pending' : ''}`
+              ? project.source.kind === 'catalog'
+                ? `${project.source.provenance.collectionName} · ${project.source.intent.variant} · ${catalogLicenseLabel(project.source.provenance.license)}${project.source.provenance.brand ? ' · Brand' : ''} · ${sourceAssetDetail(project.source)}`
+                : project.source.kind === 'text'
+                  ? `${sourceFontName(project.source.intent.font.id)} · ${sourceAssetDetail(project.source)}${textDraftDirty ? ' · Text draft pending' : ''}`
+                  : `${sourceAssetDetail(project.source)}${project.sourceOrigin.kind === 'sample' ? ` · ${project.sourceOrigin.license}` : ''}${textDraftDirty ? ' · Text draft pending' : ''}`
               : textDraftDirty
                 ? 'Text draft pending · Apply before Save or Download.'
-                : 'Upload an image, enter text, or try a built-in sample.'}
+                : 'Choose an icon, upload an image, enter text, or try a built-in sample.'}
           </small>
         </span>
       </div>
@@ -3028,6 +3250,139 @@ export function App({
             {tab.label}
           </button>
         ))}
+      </div>
+      <div
+        id="source-panel-icons"
+        className={styles.sourceTabPanel}
+        role="tabpanel"
+        aria-labelledby="source-tab-icons"
+        hidden={sourceView !== 'icons'}
+      >
+        <div className={styles.iconCatalog}>
+          <div className={styles.iconCatalogSearch}>
+            <label htmlFor="source-icon-search">Search icons</label>
+            <input
+              id="source-icon-search"
+              type="search"
+              value={catalogQuery}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Try home, star, or smile"
+              disabled={busy}
+              onChange={(event) => setCatalogQuery(event.target.value)}
+            />
+          </div>
+          <fieldset className={styles.iconCatalogFilters} disabled={busy}>
+            <legend>Icon category</legend>
+            <div>
+              {catalogCategories.map((category) => (
+                <label key={category.id}>
+                  <input
+                    type="radio"
+                    name="icon-category"
+                    value={category.id}
+                    checked={catalogCategory === category.id}
+                    onChange={() => setCatalogCategory(category.id)}
+                  />
+                  <span>{category.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {catalogSearch.state === 'error' ? (
+            <p className={styles.iconCatalogError} aria-live="polite">{catalogSearch.message}</p>
+          ) : null}
+          {catalogSearch.state === 'ready' && catalogSearch.window.results.length > 0 ? (
+            <div className={styles.iconCatalogResults} aria-label="Icon results">
+              {catalogSearch.window.results.map((result) => {
+                const selected = project?.source.kind === 'catalog'
+                  && project.source.intent.provider === result.provider
+                  && project.source.intent.collectionId === result.collectionId
+                  && project.source.intent.iconId === result.iconId
+                  && project.source.intent.variant === result.variant
+                return (
+                  <button
+                    key={result.resultIdentity}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={busy || catalogAction !== undefined}
+                    onClick={() => handleCatalogSelect(result)}
+                  >
+                    {sourceIcons ? <CatalogIconPreview result={result} sourceIcons={sourceIcons} /> : null}
+                    <span className={styles.iconCatalogResultCopy}>
+                      <strong>{result.name}</strong>
+                      <small>{result.collectionName} · {result.variant}</small>
+                      <small>{catalogLicenseLabel(result.license)}{result.brand ? ' · Brand' : ''}</small>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
+          {catalogSearch.state === 'ready' && catalogSearch.window.hasMore ? (
+            <button
+              className={styles.iconCatalogMore}
+              type="button"
+              disabled={busy || catalogAction !== undefined}
+              onClick={() => {
+                const window = sourceIcons?.loadMore()
+                if (window) setCatalogSearch({ state: 'ready', window })
+              }}
+            >
+              Show more icons
+            </button>
+          ) : null}
+          {project?.source.kind === 'catalog' ? (
+            <div className={styles.iconCatalogSelection} role="group" aria-label="Selected icon controls">
+              <div>
+                <strong>{project.source.provenance.collectionName}</strong>
+                <small>{project.source.provenance.author} · {catalogLicenseLabel(project.source.provenance.license)}{project.source.provenance.brand ? ' · Brand' : ''}</small>
+              </div>
+              {currentCatalogResult && currentCatalogResult.variants.length > 1 ? (
+                <label>
+                  <span>Style</span>
+                  <select
+                    aria-label="Icon style"
+                    value={project.source.intent.variant}
+                    disabled={busy || catalogAction !== undefined}
+                    onChange={(event) => handleCatalogStyle(event.target.value)}
+                  >
+                    {currentCatalogResult.variants.map((variant) => (
+                      <option key={variant.id} value={variant.id}>{variant.id}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {project.source.intent.colorMode === 'monochrome' ? (
+                <label>
+                  <span>Icon color</span>
+                  <input
+                    type="color"
+                    aria-label="Icon color"
+                    value={colorHex(project.source.intent.color)}
+                    disabled={busy || catalogAction !== undefined || !currentCatalogResult}
+                    onChange={(event) => handleCatalogColor(event.target.value)}
+                  />
+                </label>
+              ) : (
+                <small>Original multicolor palette preserved.</small>
+              )}
+            </div>
+          ) : null}
+          <p className={styles.iconCatalogStatus} aria-live="polite" aria-atomic="true">
+            {catalogAction
+              ? `${catalogAction === 'select' ? 'Selecting' : catalogAction === 'style' ? 'Changing style' : 'Changing color'}…`
+              : catalogSearch.state === 'loading'
+                ? 'Searching the verified offline catalog…'
+                : catalogSearch.state === 'ready'
+                  ? catalogSearch.window.results.length === 0
+                    ? `${pwa.offline ? 'Offline · ' : ''}No matching offline-core icons.`
+                    : `${pwa.offline ? 'Offline · ' : ''}${catalogSearch.window.visibleCount} of ${catalogSearch.window.retainedCount} verified results shown.`
+                  : sourceIcons
+                    ? 'Choose an icon from the verified offline catalog.'
+                    : 'Verified offline catalog is loading.'}
+          </p>
+        </div>
       </div>
       <div
         id="source-panel-image"

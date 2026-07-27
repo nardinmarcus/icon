@@ -4,7 +4,7 @@ import { deepFreeze } from '../core/freeze'
 import { sha256Hex, textBytes } from '../export/artifact'
 import { packageZip, unpackZip } from '../export/zip'
 import { decodeCanonicalRgbaPng, encodeRgbaPng } from '../export/png'
-import { importPathOnlySvg } from '../import/svg'
+import { importEmbeddedProjectPathOnlySvg } from '../import/svg'
 import { normalizeSafeSvg } from '../import/safe-svg'
 import { findAlphaBounds } from '../import/alpha-bounds'
 import { isolateProject, snapshotProject } from '../model/project'
@@ -27,6 +27,7 @@ import {
   projectFileV7Schema,
   projectFileV8OverrideBackgroundPaths,
   projectFileV8Schema,
+  projectFileV9Schema,
   type ProjectFileV1,
   type ProjectFileV2,
   type ProjectFileV3,
@@ -35,6 +36,7 @@ import {
   type ProjectFileV6,
   type ProjectFileV7,
   type ProjectFileV8,
+  type ProjectFileV9,
 } from './schema'
 import { foregroundEffectsFixture } from '../render/effects'
 import { sourceExampleCatalog } from '../source-examples/catalog'
@@ -44,7 +46,7 @@ const SOURCE_SVG_PATH = 'assets/source.svg'
 const SOURCE_RASTER_PATH = 'assets/source.png'
 const SAFE_SVG_RENDER_PATH = 'assets/source.render.png'
 const BACKGROUND_IMAGE_PATH = 'assets/background.png'
-const CURRENT_SCHEMA_VERSION = 8
+const CURRENT_SCHEMA_VERSION = 9
 
 type SupportedProjectFile =
   | ProjectFileV1
@@ -55,6 +57,12 @@ type SupportedProjectFile =
   | ProjectFileV6
   | ProjectFileV7
   | ProjectFileV8
+  | ProjectFileV9
+
+type ProjectFileV9EmbeddedSource = Exclude<ProjectFileV9['source'], { kind: 'catalog' }>
+type ProjectFileV9CatalogCanonical =
+  | Extract<ProjectFileV9EmbeddedSource, { kind: 'path-only-svg' }>
+  | Extract<ProjectFileV9EmbeddedSource, { kind: 'safe-svg' }>
 
 export type EditableProjectOpenResult = Readonly<{
   mode: 'editable'
@@ -94,7 +102,7 @@ function safeFilename(name: string): string {
   return `${normalized || 'icon-project'}.icon-project`
 }
 
-function currentFixtureBaselines(): ProjectFileV8['fixtureBaselines'] {
+function currentFixtureBaselines(): ProjectFileV9['fixtureBaselines'] {
   return fixtureCatalog.list()
     .flatMap((bundle) => [
       {
@@ -115,7 +123,7 @@ function currentFixtureBaselines(): ProjectFileV8['fixtureBaselines'] {
     .sort((left, right) => left.fixtureId.localeCompare(right.fixtureId))
 }
 
-function currentRenderingBaselines(): ProjectFileV8['renderingBaselines'] {
+function currentRenderingBaselines(): ProjectFileV9['renderingBaselines'] {
   return [{
     fixtureId: foregroundEffectsFixture.fixtureId,
     fixtureVersion: foregroundEffectsFixture.fixtureVersion,
@@ -144,11 +152,19 @@ function readHeader(value: unknown): Readonly<{ schemaVersion: number; name: str
   }
 }
 
+function embeddedSourceDocument(document: SupportedProjectFile): ProjectFileV9EmbeddedSource {
+  if (document.schemaVersion === 9 && document.source.kind === 'catalog') {
+    return document.source.canonicalAsset
+  }
+  return document.source as ProjectFileV9EmbeddedSource
+}
+
 function expectedEntries(document: SupportedProjectFile): readonly string[] {
+  const canonicalSource = embeddedSourceDocument(document)
   const backgroundAsset = 'kind' in document.recipe.background && document.recipe.background.kind === 'image'
     ? [document.recipe.background.image.asset.path]
     : []
-  const overrideBackgroundAssets = document.schemaVersion === 8
+  const overrideBackgroundAssets = document.schemaVersion === 8 || document.schemaVersion === 9
     ? [
         document.overrides.android?.recipe?.background,
         document.overrides.android?.subconfigs?.legacy?.recipe.background,
@@ -162,8 +178,8 @@ function expectedEntries(document: SupportedProjectFile): readonly string[] {
     : []
   return [
     PROJECT_JSON_PATH,
-    document.source.asset.path,
-    ...(document.source.kind === 'safe-svg' ? [document.source.renderAsset.path] : []),
+    canonicalSource.asset.path,
+    ...(canonicalSource.kind === 'safe-svg' ? [canonicalSource.renderAsset.path] : []),
     ...backgroundAsset,
     ...overrideBackgroundAssets,
     ...document.notices.map((notice) => notice.path),
@@ -186,6 +202,7 @@ function fixtureDifferences(document: SupportedProjectFile): readonly string[] {
     || document.schemaVersion === 6
     || document.schemaVersion === 7
     || document.schemaVersion === 8
+    || document.schemaVersion === 9
   ) {
     const saved = document.renderingBaselines[0]
     const active = currentRenderingBaselines()[0]
@@ -199,7 +216,7 @@ function fixtureDifferences(document: SupportedProjectFile): readonly string[] {
     }
   }
   if (
-    (document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8)
+    (document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9)
     && document.sourceOrigin.kind === 'sample'
   ) {
     const origin = document.sourceOrigin
@@ -693,7 +710,9 @@ export async function openIconProject(bytes: Uint8Array): Promise<ProjectOpenRes
             ? projectFileV6Schema.safeParse(raw)
             : header.schemaVersion === 7
               ? projectFileV7Schema.safeParse(raw)
-              : projectFileV8Schema.safeParse(raw)
+              : header.schemaVersion === 8
+                ? projectFileV8Schema.safeParse(raw)
+                : projectFileV9Schema.safeParse(raw)
   if (!parsed.success) fail('project.invalid-document', `project.json does not match schema ${header.schemaVersion}.`)
   const document = parsed.data
   const actualPaths = Object.keys(entries).sort()
@@ -701,10 +720,11 @@ export async function openIconProject(bytes: Uint8Array): Promise<ProjectOpenRes
     fail('project.entry-set', 'Project entries do not match project.json references.')
   }
 
-  const assetBytes = entries[document.source.asset.path]
+  const canonicalDocument = embeddedSourceDocument(document)
+  const assetBytes = entries[canonicalDocument.asset.path]
   if (
-    assetBytes.byteLength !== document.source.asset.byteLength ||
-    (await sha256Hex(assetBytes)) !== document.source.asset.sha256
+    assetBytes.byteLength !== canonicalDocument.asset.byteLength ||
+    (await sha256Hex(assetBytes)) !== canonicalDocument.asset.sha256
   ) {
     fail('project.asset-integrity', 'The embedded source asset does not match its recorded hash.')
   }
@@ -716,68 +736,68 @@ export async function openIconProject(bytes: Uint8Array): Promise<ProjectOpenRes
   }
 
   let source: ProjectDocument['source']
-  if (document.source.kind === 'path-only-svg') {
+  if (canonicalDocument.kind === 'path-only-svg') {
     const normalizedSource = new TextDecoder('utf-8', { fatal: true }).decode(assetBytes)
-    const imported = await importPathOnlySvg({
-      name: `${document.source.name}.svg`,
+    const imported = await importEmbeddedProjectPathOnlySvg({
+      name: `${canonicalDocument.name}.svg`,
       text: normalizedSource,
       byteLength: assetBytes.byteLength,
     })
-    if (imported.sha256 !== document.source.asset.sha256) {
+    if (imported.sha256 !== canonicalDocument.asset.sha256) {
       fail('project.asset-normalization', 'The embedded SVG is not in canonical form.')
     }
-    source = deepFreeze({ ...imported, byteLength: document.source.originalByteLength })
-  } else if (document.source.kind === 'raster') {
-    source = await decodeEmbeddedRaster(assetBytes, document.source, 'source raster')
-  } else if (document.source.kind === 'text') {
+    source = deepFreeze({ ...imported, byteLength: canonicalDocument.originalByteLength })
+  } else if (canonicalDocument.kind === 'raster') {
+    source = await decodeEmbeddedRaster(assetBytes, canonicalDocument, 'source raster')
+  } else if (canonicalDocument.kind === 'text') {
     const canonicalAsset = await decodeEmbeddedRaster(assetBytes, {
-      name: document.source.name,
-      originalByteLength: document.source.originalByteLength,
+      name: canonicalDocument.name,
+      originalByteLength: canonicalDocument.originalByteLength,
       originalMediaType: 'image/png',
-      width: document.source.width,
-      height: document.source.height,
-      asset: document.source.asset,
+      width: canonicalDocument.width,
+      height: canonicalDocument.height,
+      asset: canonicalDocument.asset,
     }, 'Text canonical raster')
     if (!canonicalAsset.alphaBounds) {
       fail('project.text-empty-raster', 'The embedded Text canonical raster contains no visible pixels.')
     }
     source = deepFreeze({
       kind: 'text' as const,
-      name: document.source.name,
-      intent: document.source.intent,
-      compilation: document.source.compilation,
+      name: canonicalDocument.name,
+      intent: canonicalDocument.intent,
+      compilation: canonicalDocument.compilation,
       canonicalAsset,
-      sha256: document.source.sha256,
+      sha256: canonicalDocument.sha256,
     })
   } else {
     const normalizedSource = new TextDecoder('utf-8', { fatal: true }).decode(assetBytes)
     const normalized = normalizeSafeSvg({
-      name: `${document.source.name}.svg`,
+      name: `${canonicalDocument.name}.svg`,
       text: normalizedSource,
       byteLength: assetBytes.byteLength,
     })
     if (
       normalized.normalizedSource !== normalizedSource ||
-      await sha256Hex(assetBytes) !== document.source.asset.sha256
+      await sha256Hex(assetBytes) !== canonicalDocument.asset.sha256
     ) {
       fail('project.asset-normalization', 'The embedded safe SVG is not in canonical form.')
     }
-    const renderBytes = entries[document.source.renderAsset.path]
+    const renderBytes = entries[canonicalDocument.renderAsset.path]
     if (
       !renderBytes ||
-      renderBytes.byteLength !== document.source.renderAsset.byteLength ||
-      await sha256Hex(renderBytes) !== document.source.renderAsset.sha256
+      renderBytes.byteLength !== canonicalDocument.renderAsset.byteLength ||
+      await sha256Hex(renderBytes) !== canonicalDocument.renderAsset.sha256
     ) {
       fail('project.asset-integrity', 'The safe SVG render work copy does not match its recorded hash.')
     }
     const decoded = decodeCanonicalRgbaPng(renderBytes)
-    if (decoded.width !== document.source.width || decoded.height !== document.source.height) {
+    if (decoded.width !== canonicalDocument.width || decoded.height !== canonicalDocument.height) {
       fail('project.asset-dimensions', 'The safe SVG render dimensions differ from project.json.')
     }
     source = deepFreeze({
       kind: 'safe-svg' as const,
       name: normalized.name,
-      byteLength: document.source.originalByteLength,
+      byteLength: canonicalDocument.originalByteLength,
       viewBox: normalized.viewBox,
       elementCount: normalized.elementCount,
       width: decoded.width,
@@ -786,7 +806,20 @@ export async function openIconProject(bytes: Uint8Array): Promise<ProjectOpenRes
       rgba: decoded.rgba,
       alphaBounds: findAlphaBounds(decoded.rgba, decoded.width, decoded.height),
       normalizedPng: renderBytes.slice(),
-      sha256: document.source.asset.sha256,
+      sha256: canonicalDocument.asset.sha256,
+    })
+  }
+  if (document.schemaVersion === 9 && document.source.kind === 'catalog') {
+    if (source.kind !== 'path-only-svg' && source.kind !== 'safe-svg') {
+      fail('project.catalog-canonical-kind', 'The embedded Catalog canonical asset is not a validated SVG source.')
+    }
+    source = deepFreeze({
+      kind: 'catalog' as const,
+      name: document.source.name,
+      intent: document.source.intent,
+      provenance: document.source.provenance,
+      canonicalAsset: source,
+      sha256: document.source.sha256,
     })
   }
   let background: ProjectDocument['recipe']['background']
@@ -820,20 +853,24 @@ export async function openIconProject(bytes: Uint8Array): Promise<ProjectOpenRes
       || document.schemaVersion === 6
       || document.schemaVersion === 7
       || document.schemaVersion === 8
+      || document.schemaVersion === 9
       ? document.recipe.foreground
       : { ...document.recipe.foreground, effect: 'none' }
   const project = snapshotProject({
-    schemaVersion: 8,
+    schemaVersion: 9,
     name: document.name,
     enabledTargets: document.enabledTargets,
     source,
-    sourceOrigin: document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8
+    sourceOrigin: document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9
       ? document.sourceOrigin
       : { kind: 'upload' },
     recipe: { background, foreground },
-    overrides: document.schemaVersion === 8 ? await decodeOverrides(document.overrides, entries) : {},
+    overrides: document.schemaVersion === 8 || document.schemaVersion === 9
+      ? await decodeOverrides(document.overrides, entries)
+      : {},
   })
-  if (project.source.kind === 'path-only-svg' && !project.source.filledBounds && projectUsesTrim(project)) {
+  const openedCanonicalSource = project.source.kind === 'catalog' ? project.source.canonicalAsset : project.source
+  if (openedCanonicalSource.kind === 'path-only-svg' && !openedCanonicalSource.filledBounds && projectUsesTrim(project)) {
     fail('project.empty-vector-trim', 'The project enables Trim for a vector source with no visible filled region.')
   }
   return deepFreeze({ mode: 'editable' as const, project, fixtureDifferences: fixtureDifferences(document) })
@@ -844,25 +881,37 @@ export async function saveIconProject(
   options: ProjectSaveOptions = {},
 ): Promise<ProjectSaveResult> {
   const snapshot = isolateProject(project)
-  if (snapshot.source.kind === 'path-only-svg' && !snapshot.source.filledBounds && projectUsesTrim(snapshot)) {
+  const canonicalSource = snapshot.source.kind === 'catalog'
+    ? snapshot.source.canonicalAsset
+    : snapshot.source
+  if (canonicalSource.kind === 'path-only-svg' && !canonicalSource.filledBounds && projectUsesTrim(snapshot)) {
     fail('project.empty-vector-trim', 'The project enables Trim for a vector source with no visible filled region.')
   }
   if (snapshot.source.kind === 'text' && snapshot.source.sha256 !== snapshot.source.canonicalAsset.sha256) {
     fail('project.text-asset-mismatch', 'The Text source hash does not match its canonical rendered asset.')
   }
-  const sourceBytes = snapshot.source.kind === 'text'
-    ? snapshot.source.canonicalAsset.normalizedPng.slice()
-    : snapshot.source.kind === 'raster'
-      ? snapshot.source.normalizedPng.slice()
-      : textBytes(snapshot.source.normalizedSource)
+  if (
+    snapshot.source.kind === 'catalog'
+    && (
+      snapshot.source.sha256 !== canonicalSource.sha256
+      || snapshot.source.provenance.normalizedAssetSha256 !== canonicalSource.sha256
+    )
+  ) {
+    fail('project.catalog-asset-mismatch', 'The Catalog source hash does not match its canonical asset.')
+  }
+  const sourceBytes = canonicalSource.kind === 'text'
+    ? canonicalSource.canonicalAsset.normalizedPng.slice()
+    : canonicalSource.kind === 'raster'
+      ? canonicalSource.normalizedPng.slice()
+      : textBytes(canonicalSource.normalizedSource)
   const sourceHash = await sha256Hex(sourceBytes)
-  if (sourceHash !== snapshot.source.sha256) fail('project.source-integrity', 'The current normalized source hash is invalid.')
+  if (sourceHash !== canonicalSource.sha256) fail('project.source-integrity', 'The current normalized source hash is invalid.')
 
-  const sourceDocument: ProjectFileV8['source'] = snapshot.source.kind === 'path-only-svg'
+  const embeddedSourceDocument: ProjectFileV9EmbeddedSource = canonicalSource.kind === 'path-only-svg'
     ? {
         kind: 'path-only-svg',
-        name: snapshot.source.name,
-        originalByteLength: snapshot.source.byteLength,
+        name: canonicalSource.name,
+        originalByteLength: canonicalSource.byteLength,
         asset: {
           path: SOURCE_SVG_PATH,
           mediaType: 'image/svg+xml',
@@ -870,14 +919,14 @@ export async function saveIconProject(
           sha256: sourceHash,
         },
       }
-    : snapshot.source.kind === 'raster'
+    : canonicalSource.kind === 'raster'
       ? {
         kind: 'raster',
-        name: snapshot.source.name,
-        originalByteLength: snapshot.source.byteLength,
-        originalMediaType: snapshot.source.originalMediaType,
-        width: snapshot.source.width,
-        height: snapshot.source.height,
+        name: canonicalSource.name,
+        originalByteLength: canonicalSource.byteLength,
+        originalMediaType: canonicalSource.originalMediaType,
+        width: canonicalSource.width,
+        height: canonicalSource.height,
         asset: {
           path: SOURCE_RASTER_PATH,
           mediaType: 'image/png',
@@ -885,16 +934,16 @@ export async function saveIconProject(
           sha256: sourceHash,
         },
         }
-      : snapshot.source.kind === 'text'
+      : canonicalSource.kind === 'text'
         ? {
             kind: 'text',
-            name: snapshot.source.name,
-            originalByteLength: snapshot.source.canonicalAsset.byteLength,
-            intent: snapshot.source.intent,
-            compilation: snapshot.source.compilation,
-            width: snapshot.source.canonicalAsset.width,
-            height: snapshot.source.canonicalAsset.height,
-            sha256: snapshot.source.sha256,
+            name: canonicalSource.name,
+            originalByteLength: canonicalSource.canonicalAsset.byteLength,
+            intent: canonicalSource.intent,
+            compilation: canonicalSource.compilation,
+            width: canonicalSource.canonicalAsset.width,
+            height: canonicalSource.canonicalAsset.height,
+            sha256: canonicalSource.sha256,
             asset: {
               path: SOURCE_RASTER_PATH,
               mediaType: 'image/png',
@@ -904,10 +953,10 @@ export async function saveIconProject(
           }
         : {
           kind: 'safe-svg',
-          name: snapshot.source.name,
-          originalByteLength: snapshot.source.byteLength,
-          width: snapshot.source.width,
-          height: snapshot.source.height,
+          name: canonicalSource.name,
+          originalByteLength: canonicalSource.byteLength,
+          width: canonicalSource.width,
+          height: canonicalSource.height,
           asset: {
             path: SOURCE_SVG_PATH,
             mediaType: 'image/svg+xml',
@@ -917,18 +966,31 @@ export async function saveIconProject(
           renderAsset: {
             path: SAFE_SVG_RENDER_PATH,
             mediaType: 'image/png',
-            byteLength: snapshot.source.normalizedPng.byteLength,
-            sha256: await sha256Hex(snapshot.source.normalizedPng),
+            byteLength: canonicalSource.normalizedPng.byteLength,
+            sha256: await sha256Hex(canonicalSource.normalizedPng),
           },
         }
+  const sourceDocument: ProjectFileV9['source'] = snapshot.source.kind === 'catalog'
+    ? {
+        kind: 'catalog',
+        name: snapshot.source.name,
+        intent: snapshot.source.intent,
+        provenance: {
+          ...snapshot.source.provenance,
+          nativeVariants: [...snapshot.source.provenance.nativeVariants],
+        },
+        canonicalAsset: embeddedSourceDocument as ProjectFileV9CatalogCanonical,
+        sha256: snapshot.source.sha256,
+      }
+    : embeddedSourceDocument
   const serializedBackground = await serializeBackground(
     snapshot.recipe.background,
     BACKGROUND_IMAGE_PATH,
     'background image',
   )
   const serializedOverrides = await serializeOverrides(snapshot.overrides)
-  const document: ProjectFileV8 = {
-    schemaVersion: 8,
+  const document: ProjectFileV9 = {
+    schemaVersion: 9,
     name: snapshot.name,
     enabledTargets: [...snapshot.enabledTargets],
     recipe: {
@@ -945,10 +1007,10 @@ export async function saveIconProject(
   const projectBytes = textBytes(canonicalJson(document))
   const entries: Record<string, Uint8Array> = {
     [PROJECT_JSON_PATH]: projectBytes,
-    [sourceDocument.asset.path]: sourceBytes,
+    [embeddedSourceDocument.asset.path]: sourceBytes,
   }
-  if (snapshot.source.kind === 'safe-svg' && sourceDocument.kind === 'safe-svg') {
-    entries[sourceDocument.renderAsset.path] = snapshot.source.normalizedPng.slice()
+  if (canonicalSource.kind === 'safe-svg' && embeddedSourceDocument.kind === 'safe-svg') {
+    entries[embeddedSourceDocument.renderAsset.path] = canonicalSource.normalizedPng.slice()
   }
   if (serializedBackground.bytes) entries[BACKGROUND_IMAGE_PATH] = serializedBackground.bytes
   Object.assign(entries, serializedOverrides.assets)

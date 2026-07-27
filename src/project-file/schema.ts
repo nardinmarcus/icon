@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { catalogLicenseMetadataMatchesIncludedText } from '../source-icons/license-corpus-manifest'
 
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/)
 const fixtureHashSchema = z.string().regex(/^sha256-[a-f0-9]{64}$/)
@@ -11,6 +12,30 @@ const safeEntrySchema = z.string().min(1).refine(
     value.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..'),
   'Unsafe project entry path.',
 )
+function catalogManifestScalarIsSafe(value: string): boolean {
+  for (const character of value) {
+    const codePoint = character.codePointAt(0) ?? 0
+    if (
+      codePoint <= 0x1f
+      || (codePoint >= 0x7f && codePoint <= 0x9f)
+      || codePoint === 0x2028
+      || codePoint === 0x2029
+    ) return false
+  }
+  return true
+}
+const catalogManifestScalarSchema = (maxLength: number) => z.string()
+  .min(1)
+  .max(maxLength)
+  .refine(catalogManifestScalarIsSafe, 'Catalog manifest fields must be single-line and contain no control characters.')
+const catalogManifestUrlSchema = z.string()
+  .url()
+  .max(2048)
+  .refine(catalogManifestScalarIsSafe, 'Catalog manifest URLs must be single-line and contain no control characters.')
+const catalogManifestEntrySchema = safeEntrySchema.refine(
+  catalogManifestScalarIsSafe,
+  'Catalog manifest paths must be single-line and contain no control characters.',
+)
 
 const colorSchema = z.object({
   red: z.number().int().min(0).max(255),
@@ -19,8 +44,7 @@ const colorSchema = z.object({
   alpha: z.number().int().min(0).max(255),
 }).strict()
 
-const sourceSchema = z.discriminatedUnion('kind', [
-  z.object({
+const pathOnlySourceSchema = z.object({
     kind: z.literal('path-only-svg'),
     name: z.string().min(1).max(80),
     originalByteLength: z.number().int().positive().max(20 * 1024 * 1024),
@@ -30,8 +54,9 @@ const sourceSchema = z.discriminatedUnion('kind', [
       byteLength: z.number().int().positive(),
       sha256: sha256Schema,
     }).strict(),
-  }).strict(),
-  z.object({
+  }).strict()
+
+const safeSvgSourceSchema = z.object({
     kind: z.literal('safe-svg'),
     name: z.string().min(1).max(80),
     originalByteLength: z.number().int().positive().max(20 * 1024 * 1024),
@@ -49,8 +74,9 @@ const sourceSchema = z.discriminatedUnion('kind', [
       byteLength: z.number().int().positive(),
       sha256: sha256Schema,
     }).strict(),
-  }).strict(),
-  z.object({
+  }).strict()
+
+const rasterSourceSchema = z.object({
     kind: z.literal('raster'),
     name: z.string().min(1).max(80),
     originalByteLength: z.number().int().positive().max(20 * 1024 * 1024),
@@ -63,7 +89,12 @@ const sourceSchema = z.discriminatedUnion('kind', [
       byteLength: z.number().int().positive(),
       sha256: sha256Schema,
     }).strict(),
-  }).strict(),
+  }).strict()
+
+const sourceSchema = z.discriminatedUnion('kind', [
+  pathOnlySourceSchema,
+  safeSvgSourceSchema,
+  rasterSourceSchema,
 ]).superRefine((source, context) => {
   if (source.kind !== 'path-only-svg' && source.width * source.height > MAX_RASTER_PIXELS) {
     context.addIssue({ code: 'custom', message: 'Raster source exceeds the supported pixel boundary.' })
@@ -533,3 +564,126 @@ export const projectFileV8Schema = z.object({
 })
 
 export type ProjectFileV8 = z.infer<typeof projectFileV8Schema>
+
+const catalogIntentSchema = z.intersection(
+  z.object({
+    provider: catalogManifestScalarSchema(80),
+    collectionId: catalogManifestScalarSchema(80),
+    iconId: catalogManifestScalarSchema(160),
+    variant: catalogManifestScalarSchema(80),
+  }).strict(),
+  z.discriminatedUnion('colorMode', [
+    z.object({ colorMode: z.literal('monochrome'), color: colorSchema }).strict(),
+    z.object({ colorMode: z.literal('preserve-palette') }).strict(),
+  ]),
+)
+
+const catalogSourceSchema = z.object({
+  kind: z.literal('catalog'),
+  name: catalogManifestScalarSchema(80),
+  intent: catalogIntentSchema,
+  provenance: z.object({
+    collectionName: catalogManifestScalarSchema(160),
+    nativeVariants: z.array(catalogManifestScalarSchema(80)).min(1).max(20),
+    registryId: catalogManifestScalarSchema(80),
+    registryVersion: catalogManifestScalarSchema(80),
+    registryHash: fixtureHashSchema,
+    resolverId: catalogManifestScalarSchema(80),
+    resolverVersion: catalogManifestScalarSchema(80),
+    resolverHash: fixtureHashSchema,
+    rawAssetSha256: sha256Schema,
+    normalizedAssetSha256: sha256Schema,
+    author: catalogManifestScalarSchema(240),
+    license: z.discriminatedUnion('status', [
+      z.object({
+        status: z.literal('unavailable'),
+        text: z.object({ status: z.literal('unavailable') }).strict(),
+      }).strict(),
+      z.object({
+        status: z.literal('known'),
+        spdxId: catalogManifestScalarSchema(80).optional(),
+        name: catalogManifestScalarSchema(160),
+        url: catalogManifestUrlSchema,
+        text: z.discriminatedUnion('status', [
+          z.object({ status: z.literal('unavailable') }).strict(),
+          z.object({
+            status: z.literal('included'),
+            corpusId: catalogManifestScalarSchema(80),
+            corpusVersion: catalogManifestScalarSchema(80),
+            corpusHash: fixtureHashSchema,
+            textId: catalogManifestScalarSchema(80),
+            archivePath: catalogManifestEntrySchema,
+            textSha256: sha256Schema,
+          }).strict(),
+        ]),
+      }).strict(),
+    ]),
+    sourceUrl: catalogManifestUrlSchema,
+    attribution: catalogManifestScalarSchema(1000).optional(),
+    brand: z.boolean(),
+  }).strict(),
+  canonicalAsset: z.union([pathOnlySourceSchema, safeSvgSourceSchema]),
+  sha256: sha256Schema,
+}).strict().superRefine((source, context) => {
+  const canonicalHash = source.canonicalAsset.asset.sha256
+  if (source.sha256 !== canonicalHash || source.provenance.normalizedAssetSha256 !== canonicalHash) {
+    context.addIssue({ code: 'custom', path: ['sha256'], message: 'Catalog source hashes must match the embedded canonical asset.' })
+  }
+  if (source.intent.colorMode === 'monochrome' && source.canonicalAsset.kind !== 'path-only-svg') {
+    context.addIssue({ code: 'custom', path: ['intent', 'colorMode'], message: 'Monochrome Catalog sources require a path-only canonical asset.' })
+  }
+  if (source.intent.colorMode === 'preserve-palette' && source.canonicalAsset.kind !== 'safe-svg') {
+    context.addIssue({ code: 'custom', path: ['intent', 'colorMode'], message: 'Palette-preserving Catalog sources require a safe SVG canonical asset.' })
+  }
+  if (
+    new Set(source.provenance.nativeVariants).size !== source.provenance.nativeVariants.length
+    || !source.provenance.nativeVariants.includes(source.intent.variant)
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['provenance', 'nativeVariants'],
+      message: 'Catalog native variants must be unique and include the selected variant.',
+    })
+  }
+  const license = source.provenance.license
+  if (license.status === 'known' && !catalogLicenseMetadataMatchesIncludedText(license)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['provenance', 'license', 'text'],
+      message: 'Catalog license metadata must match its included license text.',
+    })
+  }
+})
+
+const sourceOriginV9Schema = z.discriminatedUnion('kind', [
+  uploadSourceOriginSchema,
+  sampleSourceOriginSchema,
+  z.object({ kind: z.literal('text') }).strict(),
+  z.object({ kind: z.literal('catalog') }).strict(),
+])
+
+export const projectFileV9Schema = z.object({
+  ...projectFileV8Schema.shape,
+  schemaVersion: z.literal(9),
+  source: z.union([sourceSchema, textSourceSchema, catalogSourceSchema]),
+  sourceOrigin: sourceOriginV9Schema,
+}).strict().superRefine((document, context) => {
+  if (document.sourceOrigin.kind === 'sample' && document.source.kind !== 'path-only-svg') {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'kind'], message: 'Sample identity requires a path-only SVG source.' })
+  }
+  if (
+    document.sourceOrigin.kind === 'sample'
+    && document.source.kind === 'path-only-svg'
+    && document.sourceOrigin.assetSha256 !== document.source.asset.sha256
+  ) {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'assetSha256'], message: 'Sample identity must match the embedded source asset.' })
+  }
+  if ((document.source.kind === 'text') !== (document.sourceOrigin.kind === 'text')) {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'kind'], message: 'Text source identity must match the embedded Text source.' })
+  }
+  if ((document.source.kind === 'catalog') !== (document.sourceOrigin.kind === 'catalog')) {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'kind'], message: 'Catalog source identity must match the embedded Catalog source.' })
+  }
+})
+
+export type ProjectFileV9 = z.infer<typeof projectFileV9Schema>

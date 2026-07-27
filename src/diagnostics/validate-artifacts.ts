@@ -1,6 +1,14 @@
 import { IconError } from '../core/IconError'
 import type { ProjectDocument } from '../model/types'
-import { sha256Hex, type ArtifactNode } from '../export/artifact'
+import {
+  artifactArchivePath,
+  isAuxiliaryArtifact,
+  isPlatformArtifact,
+  sha256Hex,
+  type ArtifactNode,
+  type StagedArtifactNode,
+} from '../export/artifact'
+import { validateSourceLicenseArtifacts } from '../export/source-license-artifacts'
 import { encodeIco, inspectIco } from '../export/ico'
 import { decodeCanonicalRgbaPng, inspectPng } from '../export/png'
 import type { ArtifactDefinition } from '../platforms/fixtures/schema'
@@ -21,9 +29,15 @@ import { renderIosAppearancePng, type IosAppearance } from '../platforms/ios/app
 import { createIosContentsDocument } from '../platforms/ios/contents'
 import { serializeIosIntegrationReadme } from '../platforms/ios/integration-readme'
 
-function fail(code: string, message: string, node?: ArtifactNode): never {
+function fail(code: string, message: string, node?: StagedArtifactNode): never {
   throw new IconError(code, message, {
-    ...(node ? { target: node.target, path: node.relativePath, artifactId: node.artifactId } : {}),
+    ...(node
+      ? {
+          ...('target' in node ? { target: node.target } : { scope: node.scope }),
+          path: node.relativePath,
+          artifactId: node.artifactId,
+        }
+      : {}),
   })
 }
 
@@ -284,12 +298,14 @@ function artifactKey(artifactId: string, variantId?: string): string {
 
 export async function validateArtifactGraph(
   project: ProjectDocument,
-  nodes: readonly ArtifactNode[],
+  nodes: readonly StagedArtifactNode[],
   plans: readonly TargetDeliveryPlan[],
 ): Promise<void> {
+  const platformNodes = nodes.filter(isPlatformArtifact)
+  const auxiliaryNodes = nodes.filter(isAuxiliaryArtifact)
   const globalPaths = new Set<string>()
   for (const node of nodes) {
-    const globalPath = `${node.target}/${node.relativePath}`
+    const globalPath = artifactArchivePath(node)
     const normalized = globalPath.toLowerCase()
     if (globalPaths.has(normalized)) fail('artifact.duplicate-path', `Duplicate artifact path: ${globalPath}.`, node)
     globalPaths.add(normalized)
@@ -302,7 +318,7 @@ export async function validateArtifactGraph(
     const plan = plans.find((candidate) => candidate.target === target)
     if (!plan) fail('artifact.delivery-plan-missing', `Missing ${target} delivery plan.`)
     const { definitions, fixtures, profile } = plan
-    const targetNodes = nodes.filter((node) => node.target === target)
+    const targetNodes = platformNodes.filter((node) => node.target === target)
     const expectedIds = definitions.flatMap((definition) =>
       definition.variants?.map((variant) => artifactKey(definition.artifactId, variant.variantId)) ?? [definition.artifactId],
     ).sort()
@@ -441,10 +457,10 @@ export async function validateArtifactGraph(
           }
         } else if (definition.kind === 'vector-xml' || definition.kind === 'resource-xml') {
           if (plan.target !== 'android') fail('android.delivery-plan', 'Android XML requires the Android delivery plan.', node)
-          validateAndroidXml(plan, node, definition, nodes)
+          validateAndroidXml(plan, node, definition, platformNodes)
         } else if (definition.kind === 'json') {
           if (plan.target === 'android') fail('artifact.json-target', 'Android delivery does not define JSON artifacts.', node)
-          validateJson(node, nodes, plan)
+          validateJson(node, platformNodes, plan)
         } else if (definition.kind === 'ico') {
           if (plan.target !== 'web') fail('web.delivery-plan', 'Web favicon requires the Web delivery plan.', node)
           const frames = definition.frames
@@ -496,5 +512,5 @@ export async function validateArtifactGraph(
       }
     }
   }
-
+  await validateSourceLicenseArtifacts(project, auxiliaryNodes)
 }

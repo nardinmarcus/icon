@@ -1,0 +1,128 @@
+import { IconError } from '../core/IconError'
+import { deepFreeze } from '../core/freeze'
+import { sha256Hex, textBytes } from '../export/artifact'
+import { safeSvgImporter } from '../import/safe-svg'
+import { importVerifiedCatalogPathOnlySvg, recolorPathOnlySvg } from '../import/svg'
+import type { CatalogLicense, Color, ImportedCatalog } from '../model/types'
+import type { createSafeSvgImporter } from '../import/safe-svg'
+import { catalogLicenseMetadataMatchesIncludedText } from './license-corpus-manifest'
+import { canonicalizeVerifiedTwemojiSvg } from './catalog-safe-svg'
+
+export type CatalogIconRecord = Readonly<{
+  provider: string
+  collectionId: string
+  collectionName: string
+  iconId: string
+  name: string
+  variant: string
+  nativeVariants: readonly string[]
+  colorMode: 'monochrome' | 'preserve-palette'
+  registryId: string
+  registryVersion: string
+  registryHash: string
+  resolverId: string
+  resolverVersion: string
+  resolverHash: string
+  rawAssetSha256: string
+  rawSvg: string
+  author: string
+  license: CatalogLicense
+  sourceUrl: string
+  attribution?: string
+  brand: boolean
+}>
+
+type SafeSvgImporter = ReturnType<typeof createSafeSvgImporter>
+
+export function createCatalogSourceCompiler(
+  dependencies: Readonly<{ safeSvgImporter?: SafeSvgImporter }> = {},
+) {
+  const safeImporter = dependencies.safeSvgImporter ?? safeSvgImporter
+  return Object.freeze({
+    async compileCatalogSource(
+      record: CatalogIconRecord,
+      options: Readonly<{ color?: Color }>,
+    ): Promise<ImportedCatalog> {
+      const nativeVariants = [...record.nativeVariants]
+      if (
+        nativeVariants.length === 0
+        || new Set(nativeVariants).size !== nativeVariants.length
+        || nativeVariants.some((variant) => !variant)
+        || !nativeVariants.includes(record.variant)
+      ) {
+        throw new IconError('catalog.native-variants', 'Catalog native variants must be unique and include the selected variant.')
+      }
+      if (record.license.status === 'known' && !catalogLicenseMetadataMatchesIncludedText(record.license)) {
+        throw new IconError(
+          'catalog.license-metadata-binding',
+          'Catalog license metadata must match its included license text.',
+        )
+      }
+      const rawBytes = textBytes(record.rawSvg)
+      if (await sha256Hex(rawBytes) !== record.rawAssetSha256) {
+        throw new IconError('catalog.asset-integrity', 'Catalog asset bytes do not match the pinned record.')
+      }
+      const consumerSvg = record.provider === 'twemoji'
+        ? canonicalizeVerifiedTwemojiSvg(record.rawSvg)
+        : record.rawSvg
+      const consumerBytes = textBytes(consumerSvg)
+      const color = record.colorMode === 'monochrome'
+        ? options.color ?? { red: 0, green: 0, blue: 0, alpha: 255 }
+        : undefined
+      const canonicalAsset = record.colorMode === 'monochrome'
+        ? await recolorPathOnlySvg(await importVerifiedCatalogPathOnlySvg({
+            name: record.name,
+            text: consumerSvg,
+            byteLength: consumerBytes.byteLength,
+          }), color as Color)
+        : await safeImporter.importSafeSvg({
+            name: record.name,
+            text: consumerSvg,
+            byteLength: consumerBytes.byteLength,
+          })
+      const intent = record.colorMode === 'monochrome'
+        ? {
+            provider: record.provider,
+            collectionId: record.collectionId,
+            iconId: record.iconId,
+            variant: record.variant,
+            colorMode: 'monochrome' as const,
+            color: color as Color,
+          }
+        : {
+            provider: record.provider,
+            collectionId: record.collectionId,
+            iconId: record.iconId,
+            variant: record.variant,
+            colorMode: 'preserve-palette' as const,
+          }
+      return deepFreeze({
+        kind: 'catalog' as const,
+        name: record.name,
+        intent,
+        provenance: {
+          collectionName: record.collectionName,
+          nativeVariants,
+          registryId: record.registryId,
+          registryVersion: record.registryVersion,
+          registryHash: record.registryHash,
+          resolverId: record.resolverId,
+          resolverVersion: record.resolverVersion,
+          resolverHash: record.resolverHash,
+          rawAssetSha256: record.rawAssetSha256,
+          normalizedAssetSha256: canonicalAsset.sha256,
+          author: record.author,
+          license: record.license,
+          sourceUrl: record.sourceUrl,
+          ...(record.attribution ? { attribution: record.attribution } : {}),
+          brand: record.brand,
+        },
+        canonicalAsset,
+        sha256: canonicalAsset.sha256,
+      })
+    },
+  })
+}
+
+export const catalogSourceCompiler = createCatalogSourceCompiler()
+export const compileCatalogSource = catalogSourceCompiler.compileCatalogSource

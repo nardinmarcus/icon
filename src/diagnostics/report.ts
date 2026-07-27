@@ -1,4 +1,4 @@
-import type { ArtifactNode } from '../export/artifact'
+import { artifactArchivePath, isPlatformArtifact, type StagedArtifactNode } from '../export/artifact'
 import type {
   AndroidLegacyShape,
   BackgroundRecipe,
@@ -52,6 +52,11 @@ export type DoctorReport = Readonly<{
     text?: Readonly<{
       intent: Extract<ProjectDocument['source'], { kind: 'text' }>['intent']
       compilation: Extract<ProjectDocument['source'], { kind: 'text' }>['compilation']
+      canonicalAssetSha256: string
+    }>
+    catalog?: Readonly<{
+      intent: Extract<ProjectDocument['source'], { kind: 'catalog' }>['intent']
+      provenance: Extract<ProjectDocument['source'], { kind: 'catalog' }>['provenance']
       canonicalAssetSha256: string
     }>
   }>
@@ -124,7 +129,7 @@ function resolvedScopes(
 
 export async function createDoctorReport(
   project: ProjectDocument,
-  nodes: readonly ArtifactNode[],
+  nodes: readonly StagedArtifactNode[],
   plans: readonly TargetDeliveryPlan[],
   issues: readonly DoctorIssue[],
 ): Promise<DoctorReport> {
@@ -174,6 +179,15 @@ export async function createDoctorReport(
             },
           }
         : {}),
+      ...(project.source.kind === 'catalog'
+        ? {
+            catalog: {
+              intent: project.source.intent,
+              provenance: project.source.provenance,
+              canonicalAssetSha256: project.source.canonicalAsset.sha256,
+            },
+          }
+        : {}),
     },
     status: issues.some((issue) => issue.severity === 'warning') ? 'passed-with-warnings' : 'passed',
     issues: Object.freeze([...issues]),
@@ -192,9 +206,9 @@ export async function createDoctorReport(
     }],
     fixtures,
     artifacts: [...nodes]
-      .sort((left, right) => `${left.target}/${left.relativePath}`.localeCompare(`${right.target}/${right.relativePath}`))
+      .sort((left, right) => artifactArchivePath(left).localeCompare(artifactArchivePath(right)))
       .map((node) => ({
-        target: node.target,
+        target: isPlatformArtifact(node) ? node.target : node.scope,
         path: node.relativePath,
         mediaType: node.mediaType,
         byteLength: node.byteLength,

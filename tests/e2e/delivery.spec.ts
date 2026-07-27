@@ -236,6 +236,7 @@ async function cachedRequestPaths(page: Page): Promise<Readonly<Record<string, r
 }
 
 async function importPathOnlySource(page: Page): Promise<void> {
+  await page.getByRole('tab', { name: 'Image', exact: true }).click()
   await page.getByLabel('Choose source image').setInputFiles(
     path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
   )
@@ -268,7 +269,9 @@ async function previewPixelEvidence(page: Page): Promise<Readonly<{
   height: number
   sha256: string
 }>> {
-  return canvasPixelEvidence(page.getByLabel('Rendered icon preview'))
+  const compareCurrent = page.getByLabel('B · Current rendered icon preview', { exact: true })
+  if (await compareCurrent.count() > 0) return canvasPixelEvidence(compareCurrent)
+  return canvasPixelEvidence(page.getByLabel('Rendered icon preview', { exact: true }))
 }
 
 async function expectCurrentSource(page: Page, name: string, detail: string): Promise<void> {
@@ -283,6 +286,7 @@ async function importPathOnlySourceVia(page: Page, transport: ImageSourceTranspo
   const name = 'path-only.svg'
   const mimeType = 'image/svg+xml'
   const bytes = [...readFileSync(path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'))]
+  await page.getByRole('tab', { name: 'Image', exact: true }).click()
   if (transport === 'choose') {
     await page.getByLabel('Choose source image').setInputFiles({ name, mimeType, buffer: Buffer.from(bytes) })
   } else {
@@ -482,6 +486,223 @@ test('keeps slider and exact numeric authoring equivalent through Preview, histo
   expect(numeric.doctor).toBe(slider.doctor)
   expect(numeric.artifactHashes).toEqual(slider.artifactHashes)
   expect(numeric.zipBytes).toEqual(slider.zipBytes)
+})
+
+test('selects, saves, reopens, recovers, and exports the verified offline icon catalog', async ({ page, browser, context }) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.clock.setFixedTime(new Date('2026-07-28T00:00:00.000Z'))
+  const staticServer = await startStaticTestServer()
+  await page.goto(staticServer.origin)
+
+  const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
+  await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
+  const search = page.getByRole('searchbox', { name: 'Search icons' })
+  await search.fill('home')
+  const materialFilled = page.getByLabel('Icon results').getByRole('button', {
+    name: 'Home Material Symbols · filled Apache-2.0',
+    exact: true,
+  })
+  await expect(materialFilled).toBeVisible()
+  await materialFilled.click()
+  await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
+  await expect(materialFilled.locator('img')).toBeVisible()
+  const filledPreview = await previewPixelEvidence(page)
+  await page.getByRole('button', { name: 'Compare' }).click()
+  const baseline = page.getByRole('group', { name: /A · Baseline/ })
+  await expect(baseline).toContainText('Home')
+
+  const style = page.getByRole('combobox', { name: 'Icon style' })
+  await style.selectOption('round')
+  await expect(style).toHaveValue('round')
+  const color = page.getByLabel('Icon color')
+  await color.fill('#123456')
+  await expect(color).toHaveValue('#123456')
+  const editedPreview = await previewPixelEvidence(page)
+  expect(editedPreview.sha256).not.toBe(filledPreview.sha256)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(color).toHaveValue('#000000')
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(color).toHaveValue('#123456')
+  await expect(baseline).toContainText('Home')
+  await expect(page.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  const savePromise = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  const projectBytes = await downloadBytes(await savePromise)
+  await closeFileMenu(page)
+  const projectEntries = unzipSync(projectBytes)
+  expect(Object.keys(projectEntries).sort()).toEqual(['assets/source.svg', 'project.json'])
+  const projectDocument = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
+    schemaVersion: number
+    sourceOrigin: { kind: string }
+    source: {
+      kind: string
+      intent: { provider: string; collectionId: string; iconId: string; variant: string; colorMode: string }
+      provenance: { license: { status: string; spdxId?: string; text: { status: string } } }
+      canonicalAsset: { asset: { path: string; sha256: string } }
+      sha256: string
+    }
+  }
+  expect(projectDocument).toMatchObject({
+    schemaVersion: 9,
+    sourceOrigin: { kind: 'catalog' },
+    source: {
+      kind: 'catalog',
+      intent: {
+        provider: 'material-symbols',
+        collectionId: 'material-symbols',
+        iconId: 'home',
+        variant: 'round',
+        colorMode: 'monochrome',
+      },
+      provenance: { license: { status: 'known', spdxId: 'Apache-2.0', text: { status: 'included' } } },
+      canonicalAsset: { asset: { path: 'assets/source.svg' } },
+    },
+  })
+  expect(projectDocument.source.canonicalAsset.asset.sha256).toBe(projectDocument.source.sha256)
+
+  const emojiCategory = page.getByRole('radio', { name: 'Emoji' })
+  await page.locator('label').filter({ has: emojiCategory }).click()
+  await expect(emojiCategory).toBeChecked()
+  await search.fill('grinning face')
+  const twemoji = page.getByLabel('Icon results').getByRole('button', {
+    name: 'Grinning face Twemoji · color CC-BY-4.0',
+    exact: true,
+  })
+  await expect(twemoji).toBeVisible()
+  await twemoji.click()
+  await expectCurrentSource(page, 'Icon', 'Twemoji · color · CC-BY-4.0')
+  await expect(page.getByText('Original multicolor palette preserved.')).toBeVisible()
+  await expect(page.getByLabel('Icon color')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Exit compare' })).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  const emojiProjectPromise = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  const emojiProjectBytes = await downloadBytes(await emojiProjectPromise)
+  await closeFileMenu(page)
+  const emojiProjectDocument = JSON.parse(
+    new TextDecoder().decode(unzipSync(emojiProjectBytes)['project.json']),
+  ) as {
+    source: {
+      sha256: string
+      intent: { iconId: string; colorMode: string }
+      provenance: { nativeVariants: string[]; normalizedAssetSha256: string }
+    }
+  }
+  expect(emojiProjectDocument.source).toMatchObject({
+    intent: { iconId: '1f600', colorMode: 'preserve-palette' },
+    provenance: { nativeVariants: ['color'] },
+  })
+  expect(emojiProjectDocument.source.sha256).toBe(emojiProjectDocument.source.provenance.normalizedAssetSha256)
+  const emojiExportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const emojiZip = await downloadBytes(await emojiExportPromise)
+  const emojiEntries = unzipSync(emojiZip)
+  expect(emojiEntries['SOURCE-LICENSES.txt']).toBeDefined()
+  expect(emojiEntries['LICENSES/CC-BY-4.0.txt']).toBeDefined()
+  const emojiReport = JSON.parse(new TextDecoder().decode(emojiEntries['icon-doctor.json'])) as {
+    status: string
+    project: { catalog: { intent: { provider: string; iconId: string; colorMode: string } } }
+  }
+  expect(emojiReport).toMatchObject({
+    status: 'passed',
+    project: { catalog: { intent: { provider: 'twemoji', iconId: '1f600', colorMode: 'preserve-palette' } } },
+  })
+
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'Home.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expectCurrentSource(page, 'Icon', 'Material Symbols · round · Apache-2.0')
+  await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('round')
+  await expect(page.getByLabel('Icon color')).toHaveValue('#123456')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect.poll(async () => {
+    try {
+      const snapshot = await recoverySnapshot(page)
+      const recovered = JSON.parse(
+        new TextDecoder().decode(unzipSync(new Uint8Array(snapshot.bytes))['project.json']),
+      ) as { source: { sha256: string } }
+      return recovered.source.sha256
+    } catch {
+      return undefined
+    }
+  }).toBe(projectDocument.source.sha256)
+
+  const onlineExportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const onlineZip = await downloadBytes(await onlineExportPromise)
+  const onlineEntries = unzipSync(onlineZip)
+  expect(onlineEntries['SOURCE-LICENSES.txt']).toBeDefined()
+  expect(onlineEntries['LICENSES/Apache-2.0.txt']).toBeDefined()
+  await expect(page.getByText('Last export passed')).toBeVisible()
+
+  const selfContainedContext = await browser.newContext()
+  try {
+    const selfContainedPage = await selfContainedContext.newPage()
+    await selfContainedPage.clock.setFixedTime(new Date('2026-07-28T00:00:00.000Z'))
+    await selfContainedPage.route('**/catalog/**', (route) => route.abort())
+    await selfContainedPage.goto(staticServer.origin)
+    await selfContainedPage.getByLabel('Open Project').setInputFiles({
+      name: 'Home.icon-project',
+      mimeType: 'application/vnd.icon-project+zip',
+      buffer: projectBytes,
+    })
+    await expectCurrentSource(selfContainedPage, 'Icon', 'Material Symbols · round · Apache-2.0')
+    await expect(selfContainedPage.getByLabel('Rendered icon preview')).toBeVisible()
+    await expect(selfContainedPage.getByRole('combobox', { name: 'Icon style' })).toHaveValue('round')
+    await openDoctorDetails(selfContainedPage)
+    const containedMaterialDownload = selfContainedPage.waitForEvent('download')
+    await selfContainedPage.getByRole('button', { name: 'Download ZIP' }).click()
+    expect(await downloadBytes(await containedMaterialDownload)).toEqual(onlineZip)
+
+    await selfContainedPage.getByLabel('Open Project').setInputFiles({
+      name: 'Grinning-Face.icon-project',
+      mimeType: 'application/vnd.icon-project+zip',
+      buffer: emojiProjectBytes,
+    })
+    await expectCurrentSource(selfContainedPage, 'Icon', 'Twemoji · color · CC-BY-4.0')
+    await expect(selfContainedPage.getByText('Original multicolor palette preserved.')).toBeVisible()
+    const containedEmojiDownload = selfContainedPage.waitForEvent('download')
+    await selfContainedPage.getByRole('button', { name: 'Download ZIP' }).click()
+    expect(await downloadBytes(await containedEmojiDownload)).toEqual(emojiZip)
+  } finally {
+    await selfContainedContext.close()
+  }
+
+  await waitForControlledOfflineShell(page)
+  await context.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
+  })
+  await staticServer.close()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('region', { name: 'Network status' })).toContainText('Offline')
+  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await expectCurrentSource(page, 'Icon', 'Material Symbols · round · Apache-2.0')
+  await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('round')
+  await expect(page.getByLabel('Icon color')).toHaveValue('#123456')
+  await page.locator('label').filter({ has: page.getByRole('radio', { name: 'Emoji' }) }).click()
+  await page.getByRole('searchbox', { name: 'Search icons' }).fill('grinning face')
+  await expect(page.getByLabel('Icon results').getByRole('button', {
+    name: 'Grinning face Twemoji · color CC-BY-4.0',
+    exact: true,
+  })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Icon style' }).selectOption('outline')
+  await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('outline')
+  await page.getByLabel('Icon color').fill('#654321')
+  await expect(page.getByLabel('Icon color')).toHaveValue('#654321')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByLabel('Icon color')).toHaveValue('#123456')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('round')
+
+  const offlineExportPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const offlineZip = await downloadBytes(await offlineExportPromise)
+  expect(offlineZip).toEqual(onlineZip)
 })
 
 test('isolates one exact sparse scale edit through project, recovery, Preview, Doctor, and ZIP outputs', async ({ page }) => {
@@ -1376,9 +1597,10 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
 
 test('uses one bundled Sample as an ordinary, self-contained project source', async ({ page }) => {
   await page.goto('/')
+  const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
   const examplesTab = page.getByRole('tab', { name: 'Examples', exact: true })
-  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
+  await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
   await examplesTab.click()
   await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('Sample', { exact: true })).toHaveCount(3)
@@ -1445,7 +1667,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
     schemaVersion: number
     sourceOrigin: Record<string, unknown>
   }
-  expect(savedDocument.schemaVersion).toBe(8)
+  expect(savedDocument.schemaVersion).toBe(9)
   expect(savedDocument.sourceOrigin).toMatchObject({
     kind: 'sample',
     sampleId: 'orbit',
@@ -1472,18 +1694,22 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   })
 
   await page.goto('/')
+  const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
   const textTab = page.getByRole('tab', { name: 'Text', exact: true })
   const examplesTab = page.getByRole('tab', { name: 'Examples', exact: true })
-  await imageTab.focus()
-  await imageTab.press('End')
+  await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
+  await iconsTab.focus()
+  await iconsTab.press('End')
   await expect(examplesTab).toBeFocused()
   await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
   await examplesTab.press('ArrowRight')
-  await expect(imageTab).toBeFocused()
-  await imageTab.press('ArrowLeft')
+  await expect(iconsTab).toBeFocused()
+  await iconsTab.press('ArrowLeft')
   await expect(examplesTab).toBeFocused()
   await examplesTab.press('Home')
+  await expect(iconsTab).toBeFocused()
+  await iconsTab.press('ArrowRight')
   await expect(imageTab).toBeFocused()
   await imageTab.press('ArrowRight')
   await expect(textTab).toBeFocused()
@@ -1540,7 +1766,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   }
   expect(textReport.schemaVersion).toBe(7)
   expect(textReport.project).toMatchObject({
-    schemaVersion: 8,
+    schemaVersion: 9,
     sourceOrigin: { kind: 'text' },
     text: {
       intent: { text: 'ICON 42', font: { id: 'press-start-2p', version: '3.000' } },
@@ -1579,7 +1805,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
     }
   }
   expect(savedDocument).toMatchObject({
-    schemaVersion: 8,
+    schemaVersion: 9,
     sourceOrigin: { kind: 'text' },
     source: {
       kind: 'text',
@@ -1751,7 +1977,7 @@ test('clears the current project and its automatic recovery snapshot together', 
   await expect(page.getByLabel('Rendered icon preview')).toHaveCount(0)
 
   await page.reload()
-  await expect(page.getByRole('status')).toContainText('Choose a source image')
+  await expect(page.getByRole('status')).toContainText('Choose an icon or another source')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   await expect(page.getByLabel('Rendered icon preview')).toHaveCount(0)
 })
@@ -1992,7 +2218,7 @@ test('persists normalized position and padding through RenderPlan platform outpu
     schemaVersion: number
     recipe: { foreground: { positionX: number; positionY: number; padding: number; trim: boolean } }
   }
-  expect(projectDocument.schemaVersion).toBe(8)
+  expect(projectDocument.schemaVersion).toBe(9)
   expect(projectDocument.recipe.foreground).toMatchObject({ positionX: 0.25, positionY: 0, padding: 0.1, trim: false })
 
   await page.reload()
@@ -2207,7 +2433,7 @@ test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }
     schemaVersion: number
     recipe: { background: unknown }
   }
-  expect(projectDocument.schemaVersion).toBe(8)
+  expect(projectDocument.schemaVersion).toBe(9)
   expect(projectDocument.recipe.background).toEqual({
     kind: 'linear-gradient',
     startColor: { red: 255, green: 0, blue: 0, alpha: 255 },
@@ -2314,7 +2540,7 @@ test('embeds, positions, restores, and delivers one normalized background image'
     schemaVersion: number
     recipe: { background: Record<string, unknown> }
   }
-  expect(projectDocument.schemaVersion).toBe(8)
+  expect(projectDocument.schemaVersion).toBe(9)
   expect(projectDocument.recipe.background).toMatchObject({
     kind: 'image',
     fit: 'contain',
@@ -2479,7 +2705,7 @@ test('renders, persists, and delivers deterministic foreground effects without c
     recipe: { foreground: { effect: string } }
     renderingBaselines: Array<{ fixtureId: string; fixtureVersion: string }>
   }
-  expect(document.schemaVersion).toBe(8)
+  expect(document.schemaVersion).toBe(9)
   expect(document.recipe.foreground.effect).toBe('score')
   expect(document.renderingBaselines).toEqual([
     expect.objectContaining({ fixtureId: 'foreground-effects', fixtureVersion: '1.0.0' }),
@@ -2613,7 +2839,7 @@ test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP',
     overrides: { android?: { recipe?: { foreground?: { effect?: string } } } }
   }
   expect(correctedProject).toMatchObject({
-    schemaVersion: 8,
+    schemaVersion: 9,
     recipe: { foreground: { effect: 'drop-shadow' } },
     overrides: { android: { recipe: { foreground: { effect: 'none' } } } },
   })

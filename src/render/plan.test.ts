@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultProject, snapshotProject } from '../model/project'
-import type { ImportedRaster, ImportedSvg, ImportedText, ProjectDocument } from '../model/types'
+import type { ImportedCatalog, ImportedRaster, ImportedSvg, ImportedText, ProjectDocument } from '../model/types'
+import { resolveAndroidVectorEligibility } from '../platforms/android/eligibility'
 import { findAlphaBounds } from '../import/alpha-bounds'
 import { createRenderPlan, createRenderProject, type RenderProject } from './plan'
 import { renderPlanPixels } from './raster'
@@ -77,6 +78,46 @@ function textSource(): ImportedText {
       rendererId: 'text-renderer',
       rendererVersion: '1.0.0',
       rendererHash: `sha256-${'c'.repeat(64)}`,
+    },
+    canonicalAsset,
+    sha256: canonicalAsset.sha256,
+  }
+}
+
+function catalogSource(): ImportedCatalog {
+  const canonicalAsset = source()
+  return {
+    kind: 'catalog',
+    name: 'Home',
+    intent: {
+      provider: 'material-symbols',
+      collectionId: 'material-symbols',
+      iconId: 'home',
+      variant: 'filled',
+      colorMode: 'monochrome',
+      color: { red: 255, green: 255, blue: 255, alpha: 255 },
+    },
+    provenance: {
+      collectionName: 'Material Symbols',
+      nativeVariants: ['filled', 'outline', 'round'],
+      registryId: 'material-symbols-400',
+      registryVersion: '0.45.9',
+      registryHash: `sha256-${'1'.repeat(64)}`,
+      resolverId: 'icon-catalog-safe-svg-v1',
+      resolverVersion: '1.0.0',
+      resolverHash: `sha256-${'2'.repeat(64)}`,
+      rawAssetSha256: 'd'.repeat(64),
+      normalizedAssetSha256: canonicalAsset.sha256,
+      author: 'Google',
+      license: {
+        status: 'known',
+        spdxId: 'Apache-2.0',
+        name: 'Apache License 2.0',
+        url: 'https://www.apache.org/licenses/LICENSE-2.0',
+        text: { status: 'unavailable' },
+      },
+      sourceUrl: 'https://fonts.google.com/icons',
+      brand: false,
     },
     canonicalAsset,
     sha256: canonicalAsset.sha256,
@@ -175,6 +216,21 @@ describe('RenderPlan scene builder', () => {
     expect(layer.source.kind).toBe('raster')
     expect(layer.source).toBe(project.source.canonicalAsset)
     expect(layer.source).not.toBe(source.canonicalAsset)
+  })
+
+  it('unwraps a Catalog Source once and retains vector eligibility for every downstream renderer', () => {
+    const source = catalogSource()
+    const project = createDefaultProject(source, { kind: 'catalog' })
+    const resolved = renderProject(project)
+    const plan = createRenderPlan(resolved, { size: 120, safeZoneRatio: 1, composition: 'foreground' })
+    const layer = plan.layers[0]
+
+    if (project.source.kind !== 'catalog') throw new Error('Expected a Catalog project source.')
+    expect(layer).toMatchObject({ kind: 'source', source: project.source.canonicalAsset })
+    expect(resolveAndroidVectorEligibility(resolved)).toMatchObject({
+      foreground: 'eligible',
+      monochrome: 'eligible',
+    })
   })
 
   it('resolves one effect plan for color while keeping monochrome effect-free', () => {

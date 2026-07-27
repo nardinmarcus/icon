@@ -15,6 +15,23 @@ const pathTokenPattern = new RegExp(`[a-zA-Z]|${numberPattern}`, 'g')
 const MAX_PATH_TOKENS = 100_000
 const MAX_PATH_GEOMETRY_OPERATIONS = 256
 const MAX_SVG_GEOMETRY_OPERATIONS = 512
+const CATALOG_MAX_PATH_GEOMETRY_OPERATIONS = 512
+const CATALOG_MAX_SVG_GEOMETRY_OPERATIONS = 1_024
+
+type SvgGeometryLimits = Readonly<{
+  maxPathOperations: number
+  maxSvgOperations: number
+}>
+
+const uploadGeometryLimits: SvgGeometryLimits = Object.freeze({
+  maxPathOperations: MAX_PATH_GEOMETRY_OPERATIONS,
+  maxSvgOperations: MAX_SVG_GEOMETRY_OPERATIONS,
+})
+
+const boundedCanonicalGeometryLimits: SvgGeometryLimits = Object.freeze({
+  maxPathOperations: CATALOG_MAX_PATH_GEOMETRY_OPERATIONS,
+  maxSvgOperations: CATALOG_MAX_SVG_GEOMETRY_OPERATIONS,
+})
 
 function fail(code: string, message: string, details?: Readonly<Record<string, unknown>>): never {
   throw new IconError(code, message, details)
@@ -186,7 +203,23 @@ function escapeAttribute(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
 }
 
-export async function importPathOnlySvg(input: Readonly<{ name: string; text: string; byteLength: number }>): Promise<ImportedSvg> {
+export async function recolorPathOnlySvg(source: ImportedSvg, color: Color): Promise<ImportedSvg> {
+  const paths = source.paths.map((path) => deepFreeze({ ...path, fill: deepFreeze({ ...color }) }))
+  const normalizedSource = `<svg xmlns="${SVG_NAMESPACE}" viewBox="${source.viewBox.minX} ${source.viewBox.minY} ${source.viewBox.width} ${source.viewBox.height}">${paths
+    .map(
+      (path) =>
+        `<path d="${escapeAttribute(path.d)}" fill="${colorToHex(path.fill)}" fill-rule="${path.fillRule}" opacity="${path.opacity}"/>`,
+    )
+    .join('')}</svg>`
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalizedSource))
+  const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return deepFreeze({ ...source, paths, normalizedSource, sha256 })
+}
+
+async function importPathOnlySvgWithLimits(
+  input: Readonly<{ name: string; text: string; byteLength: number }>,
+  geometryLimits: SvgGeometryLimits,
+): Promise<ImportedSvg> {
   if (input.byteLength < 1 || input.byteLength > MAX_FILE_BYTES) {
     fail('svg.file-size', 'SVG file must be between 1 byte and 20MB.', { byteLength: input.byteLength })
   }
@@ -236,18 +269,18 @@ export async function importPathOnlySvg(input: Readonly<{ name: string; text: st
       fail('svg.unsupported-fill-rule', 'Path fill-rule must be nonzero or evenodd.')
     }
     const pathData = analyzePathData(element.getAttribute('d') ?? '')
-    if (pathData.operationCount > MAX_PATH_GEOMETRY_OPERATIONS) {
+    if (pathData.operationCount > geometryLimits.maxPathOperations) {
       fail(
         'svg.path-geometry-complexity',
-        `A path exceeds the ${MAX_PATH_GEOMETRY_OPERATIONS} operation limit.`,
+        `A path exceeds the ${geometryLimits.maxPathOperations} operation limit.`,
         { operationCount: pathData.operationCount },
       )
     }
     geometryOperationCount += pathData.operationCount
-    if (geometryOperationCount > MAX_SVG_GEOMETRY_OPERATIONS) {
+    if (geometryOperationCount > geometryLimits.maxSvgOperations) {
       fail(
         'svg.path-geometry-complexity',
-        `SVG path geometry exceeds the ${MAX_SVG_GEOMETRY_OPERATIONS} operation limit.`,
+        `SVG path geometry exceeds the ${geometryLimits.maxSvgOperations} operation limit.`,
         { operationCount: geometryOperationCount },
       )
     }
@@ -280,4 +313,22 @@ export async function importPathOnlySvg(input: Readonly<{ name: string; text: st
     normalizedSource,
     sha256,
   })
+}
+
+export function importPathOnlySvg(
+  input: Readonly<{ name: string; text: string; byteLength: number }>,
+): Promise<ImportedSvg> {
+  return importPathOnlySvgWithLimits(input, uploadGeometryLimits)
+}
+
+export function importVerifiedCatalogPathOnlySvg(
+  input: Readonly<{ name: string; text: string; byteLength: number }>,
+): Promise<ImportedSvg> {
+  return importPathOnlySvgWithLimits(input, boundedCanonicalGeometryLimits)
+}
+
+export function importEmbeddedProjectPathOnlySvg(
+  input: Readonly<{ name: string; text: string; byteLength: number }>,
+): Promise<ImportedSvg> {
+  return importPathOnlySvgWithLimits(input, boundedCanonicalGeometryLimits)
 }

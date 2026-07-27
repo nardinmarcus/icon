@@ -24,6 +24,37 @@ export type ArtifactNode = Readonly<{
   }>
 }>
 
+export type AuxiliaryArtifactNode = Readonly<{
+  artifactId: string
+  scope: 'export'
+  relativePath: string
+  mediaType: string
+  bytes: Uint8Array
+  byteLength: number
+  sha256: string
+  sourceRuleIds: readonly string[]
+  fixture: Readonly<{
+    authorityId: string
+    authorityVersion: string
+    authorityHash: string
+    profile: string
+  }>
+}>
+
+export type StagedArtifactNode = ArtifactNode | AuxiliaryArtifactNode
+
+export function isPlatformArtifact(node: StagedArtifactNode): node is ArtifactNode {
+  return 'target' in node
+}
+
+export function isAuxiliaryArtifact(node: StagedArtifactNode): node is AuxiliaryArtifactNode {
+  return !isPlatformArtifact(node)
+}
+
+export function artifactArchivePath(node: StagedArtifactNode): string {
+  return isPlatformArtifact(node) ? `${node.target}/${node.relativePath}` : node.relativePath
+}
+
 export type PlatformAdapter<TargetName extends Target = Target> = Readonly<{
   target: TargetName
   render(
@@ -80,6 +111,29 @@ export async function createArtifactNode(input: Readonly<{
       contractHash: input.fixtures.artifacts.fixtureHash,
       profile: input.profile,
     }),
+  })
+}
+
+export async function createAuxiliaryArtifactNode(input: Readonly<{
+  artifactId: string
+  relativePath: string
+  mediaType: string
+  bytes: Uint8Array
+  sourceRuleIds: readonly string[]
+  fixture: AuxiliaryArtifactNode['fixture']
+}>): Promise<AuxiliaryArtifactNode> {
+  assertArtifactPath(input.relativePath)
+  const bytes = input.bytes.slice()
+  return Object.freeze({
+    artifactId: input.artifactId,
+    scope: 'export' as const,
+    relativePath: input.relativePath,
+    mediaType: input.mediaType,
+    bytes,
+    byteLength: bytes.byteLength,
+    sha256: await sha256Hex(bytes),
+    sourceRuleIds: Object.freeze([...input.sourceRuleIds]),
+    fixture: Object.freeze({ ...input.fixture }),
   })
 }
 

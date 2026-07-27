@@ -69,6 +69,24 @@ const fontNotice = await readFile(
   path.join(root, 'fixtures', 'source-text', 'NOTICE.md'),
   'utf8',
 )
+const sourceIconNotice = await readFile(
+  path.join(root, 'fixtures', 'source-icons', 'NOTICE.md'),
+  'utf8',
+)
+const sourceIconLicenseFiles = [
+  'material-symbols-Apache-2.0.txt',
+  'twemoji-MIT.txt',
+  'twemoji-CC-BY-4.0.txt',
+  'unicode-data-Unicode-3.0.txt',
+]
+const sourceIconLicenses = []
+for (const filename of sourceIconLicenseFiles) {
+  sourceIconLicenses.push([
+    `SOURCE ICON LICENSE FILE: ${filename}`,
+    '',
+    (await readFile(path.join(root, 'fixtures', 'source-icons', 'licenses', filename), 'utf8')).trim(),
+  ].join('\n'))
+}
 
 const separator = `\n\n${'='.repeat(80)}\n\n`
 const notice = [
@@ -89,6 +107,12 @@ const notice = [
   fontNotice.trim(),
   separator,
   fontLicenses.join(separator),
+  separator,
+  'OFFLINE SOURCE ICON CATALOGS',
+  '',
+  sourceIconNotice.trim(),
+  separator,
+  sourceIconLicenses.join(separator),
   '',
 ].join('\n')
 

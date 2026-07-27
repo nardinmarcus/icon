@@ -17,7 +17,15 @@ import type { FixtureIntegrityResult } from '../platforms/fixtures'
 import { resolveTargetDeliveryPlan, type TargetDeliveryPlan } from '../platforms/delivery-plan'
 import { verifyForegroundEffectsFixture } from '../render/effects'
 import { sourceExampleCatalog } from '../source-examples/catalog'
-import { sha256Hex, textBytes, type ArtifactNode, type PlatformAdapter } from './artifact'
+import {
+  artifactArchivePath,
+  isPlatformArtifact,
+  sha256Hex,
+  textBytes,
+  type PlatformAdapter,
+  type StagedArtifactNode,
+} from './artifact'
+import { createSourceLicenseArtifacts } from './source-license-artifacts'
 import { packageZip, unpackZip } from './zip'
 
 export type ExportPhase = 'render' | 'validate' | 'review' | 'report' | 'package' | 'verify' | 'complete'
@@ -170,20 +178,21 @@ async function waitForReview<T>(review: Promise<T>, signal?: AbortSignal): Promi
 
 async function verifyPackage(
   bytes: Uint8Array,
-  nodes: readonly ArtifactNode[],
+  nodes: readonly StagedArtifactNode[],
   report: DoctorReport,
   unpack: typeof unpackZip,
 ): Promise<void> {
   const entries = unpack(bytes)
-  const expectedPaths = [...nodes.map((node) => `${node.target}/${node.relativePath}`), 'icon-doctor.json'].sort()
+  const expectedPaths = [...nodes.map(artifactArchivePath), 'icon-doctor.json'].sort()
   const actualPaths = Object.keys(entries).sort()
   if (JSON.stringify(actualPaths) !== JSON.stringify(expectedPaths)) {
     throw new IconError('zip.entry-set', 'ZIP entry set does not match the staged artifact graph.')
   }
   for (const node of nodes) {
-    const bytes = entries[`${node.target}/${node.relativePath}`]
+    const archivePath = artifactArchivePath(node)
+    const bytes = entries[archivePath]
     if (bytes.byteLength !== node.byteLength || (await sha256Hex(bytes)) !== node.sha256) {
-      throw new IconError('zip.artifact-integrity', `ZIP artifact changed: ${node.target}/${node.relativePath}.`)
+      throw new IconError('zip.artifact-integrity', `ZIP artifact changed: ${archivePath}.`)
     }
   }
   const packagedReport = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as DoctorReport
@@ -219,7 +228,7 @@ export function createExportService(overrides: Partial<ExportDependencies> = {})
           })
         }
       })
-      const staged: ArtifactNode[] = []
+      const staged: StagedArtifactNode[] = []
       for (const target of snapshot.enabledTargets) {
         checkAbort(options.signal)
         options.onProgress?.('render', target)
@@ -234,6 +243,12 @@ export function createExportService(overrides: Partial<ExportDependencies> = {})
           () => adapter.render(deliveryPlan, options.signal),
         )))
       }
+      staged.push(...(await runStage(
+        'render',
+        undefined,
+        deliveryPlans,
+        () => createSourceLicenseArtifacts(snapshot),
+      )))
 
       checkAbort(options.signal)
       options.onProgress?.('validate')
@@ -250,7 +265,7 @@ export function createExportService(overrides: Partial<ExportDependencies> = {})
         'review',
         undefined,
         deliveryPlans,
-        () => dependencies.diagnose(snapshot, staged, deliveryPlans),
+        () => dependencies.diagnose(snapshot, staged.filter(isPlatformArtifact), deliveryPlans),
       )
       await runStage('review', undefined, deliveryPlans, () => options.onIssues?.(issues))
       const warnings = issues.filter((issue) => issue.severity === 'warning')
@@ -290,7 +305,7 @@ export function createExportService(overrides: Partial<ExportDependencies> = {})
       checkAbort(options.signal)
       options.onProgress?.('package')
       const entries = Object.fromEntries([
-        ...staged.map((node) => [`${node.target}/${node.relativePath}`, node.bytes] as const),
+        ...staged.map((node) => [artifactArchivePath(node), node.bytes] as const),
         ['icon-doctor.json', reportBytes] as const,
       ])
       const zip = await runStage('package', undefined, deliveryPlans, () => dependencies.package(entries))

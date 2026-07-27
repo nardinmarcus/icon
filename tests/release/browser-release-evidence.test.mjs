@@ -455,7 +455,7 @@ async function writeWebDriverRun(repositoryRoot, candidateId, family = 'firefox'
     },
     assertions: {
       sourceImported: true,
-      projectSaveOpen: { schemaVersion: 8 },
+      projectSaveOpen: { schemaVersion: 9 },
       cancelledExportCreatedNoFile: true,
       serviceWorkerControlled: true,
       closedOriginNetworkProbeFailed: true,
@@ -470,7 +470,7 @@ async function writeWebDriverRun(repositoryRoot, candidateId, family = 'firefox'
 
 function defaultProductZip(seed = 0, project = {
   name: 'icon-validation',
-  schemaVersion: 8,
+  schemaVersion: 9,
   sourceSha256: sha256Hex(normalizedSourceFixtureBytes),
   sourceOrigin: { kind: 'upload' },
 }) {
@@ -594,7 +594,7 @@ async function writePhysicalIosRun(repositoryRoot, candidateId) {
   const offlineZipPath = `${runRoot}/offline.zip`
   const projectBytes = zipSync({
     'project.json': strToU8(JSON.stringify({
-      schemaVersion: 8,
+      schemaVersion: 9,
       name: 'icon-validation',
       enabledTargets: ['android', 'ios', 'web'],
       source: {
@@ -682,7 +682,7 @@ async function writePhysicalIosRun(repositoryRoot, candidateId) {
         saved: true,
         opened: true,
         restored: true,
-        schemaVersion: 8,
+        schemaVersion: 9,
         foregroundScale: 0.7272727272727273,
         restoredForegroundScale: 0.7272727272727273,
       },
@@ -980,14 +980,14 @@ test('rejects malformed or masquerading physical iOS Safari rows before durable 
         delete project.fixtureBaselines
         entries['project.json'] = strToU8(JSON.stringify(project))
       })
-    }, /closed production v8 project schema/],
+    }, /closed production v9 project schema/],
     ['extra saved project envelope field', async (run) => {
       await rewriteRuntimeZip(repositoryRoot, run.artifacts.project, (entries) => {
         const project = JSON.parse(new TextDecoder().decode(entries['project.json']))
         project.sourceLeak = 'path-only.svg'
         entries['project.json'] = strToU8(JSON.stringify(project))
       })
-    }, /closed production v8 project schema/],
+    }, /closed production v9 project schema/],
     ['semantically equivalent but byte-different saved source', async (run) => {
       await rewriteRuntimeZip(repositoryRoot, run.artifacts.project, (entries) => {
         const project = JSON.parse(new TextDecoder().decode(entries['project.json']))

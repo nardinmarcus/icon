@@ -27,7 +27,10 @@ export default defineConfig({
         theme_color: '#f4f4f2',
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,txt,wasm}'],
+        globPatterns: [
+          '**/*.{js,css,html,txt,wasm}',
+          'catalog/offline-core/**/*.json',
+        ],
         globIgnores: ['**/*.ttf'],
         skipWaiting: false,
         clientsClaim: false,

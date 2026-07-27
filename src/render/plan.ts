@@ -127,7 +127,7 @@ function canonicalZero(value: number): number {
 }
 
 function canonicalRenderableSource(source: ImportedSource): RenderableSource {
-  return source.kind === 'text' ? source.canonicalAsset : source
+  return source.kind === 'text' || source.kind === 'catalog' ? source.canonicalAsset : source
 }
 
 function resolveClip(request: RenderClipRequest | undefined, size: number): RenderClip | undefined {

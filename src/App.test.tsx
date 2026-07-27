@@ -16,6 +16,8 @@ import type { PwaRuntime } from './pwa'
 import { sourceTextCatalog } from './source-text/catalog'
 import { saveIconProject } from './project-file/icon-project'
 import { setPathKitFactoryForTests } from './import/pathkit-engine'
+import { createSourceIconsService, type SourceIconRegistryEntry } from './source-icons/service'
+import type { CatalogIconRecord } from './source-icons/compiler'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
 const sourceExamples = sourceExampleCatalog.list()
@@ -78,6 +80,103 @@ function compiledText(text: string, fontId: string): ImportedText {
     },
     sha256,
   }
+}
+
+function testSourceIconsService() {
+  const license = {
+    status: 'known' as const,
+    spdxId: 'Apache-2.0',
+    name: 'Apache License 2.0',
+    url: 'https://www.apache.org/licenses/LICENSE-2.0',
+    text: { status: 'unavailable' as const },
+  }
+  const home: SourceIconRegistryEntry = {
+    provider: 'material-symbols',
+    collectionId: 'material-symbols',
+    collectionName: 'Material Symbols',
+    iconId: 'home',
+    name: 'Home',
+    searchTerms: ['house'],
+    colorMode: 'monochrome',
+    variants: (['filled', 'outline', 'round'] as const).map((id) => ({
+      id,
+      asset: { shardId: 'material-test', assetKey: `home:${id}` },
+    })),
+    author: 'Google',
+    license,
+    sourceUrl: 'https://fonts.google.com/icons',
+    brand: false,
+  }
+  const registry = {
+    search: vi.fn(async () => [home]),
+    resolve: vi.fn(async (identity: { provider: string; collectionId: string; iconId: string; variant: string }): Promise<CatalogIconRecord> => ({
+      ...identity,
+      collectionName: home.collectionName,
+      name: home.name,
+      nativeVariants: home.variants.map(({ id }) => id),
+      colorMode: home.colorMode,
+      registryId: 'source-icons-test',
+      registryVersion: '1.0.0',
+      registryHash: `sha256-${'1'.repeat(64)}`,
+      resolverId: 'source-icons-test-resolver',
+      resolverVersion: '1.0.0',
+      resolverHash: `sha256-${'2'.repeat(64)}`,
+      rawAssetSha256: '3'.repeat(64),
+      rawSvg: svg,
+      author: home.author,
+      license,
+      sourceUrl: home.sourceUrl,
+      brand: false,
+    })),
+  }
+  const service = createSourceIconsService({
+    registry,
+    resolver: async (record, options) => {
+      const color = options.color ?? { red: 0, green: 0, blue: 0, alpha: 255 }
+      const hashCharacter = color.red === 255 ? 'f' : record.variant === 'round' ? 'e' : 'd'
+      const sha256 = hashCharacter.repeat(64)
+      return {
+        kind: 'catalog',
+        name: record.name,
+        intent: {
+          provider: record.provider,
+          collectionId: record.collectionId,
+          iconId: record.iconId,
+          variant: record.variant,
+          colorMode: 'monochrome',
+          color,
+        },
+        provenance: {
+          collectionName: record.collectionName,
+          nativeVariants: [...record.nativeVariants],
+          registryId: record.registryId,
+          registryVersion: record.registryVersion,
+          registryHash: record.registryHash,
+          resolverId: record.resolverId,
+          resolverVersion: record.resolverVersion,
+          resolverHash: record.resolverHash,
+          rawAssetSha256: record.rawAssetSha256,
+          normalizedAssetSha256: sha256,
+          author: record.author,
+          license,
+          sourceUrl: record.sourceUrl,
+          brand: false,
+        },
+        canonicalAsset: {
+          kind: 'path-only-svg',
+          name: record.name,
+          byteLength: svg.length,
+          viewBox: { minX: 0, minY: 0, width: 10, height: 10 },
+          paths: [{ d: 'M0 0h10v10z', fill: color, fillRule: 'nonzero', opacity: 1 }],
+          filledBounds: { minX: 0, minY: 0, width: 10, height: 10 },
+          normalizedSource: svg,
+          sha256,
+        },
+        sha256,
+      }
+    },
+  })
+  return { service, registry }
 }
 
 function testDoctorIssue({
@@ -177,6 +276,11 @@ function currentSourceSummary(): HTMLElement {
   return screen.getByRole('group', { name: 'Current source' })
 }
 
+function imageSourceIntake(): HTMLElement {
+  fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+  return screen.getByRole('group', { name: 'Image source intake' })
+}
+
 async function expectCurrentUpload(name: string): Promise<void> {
   await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(new RegExp(`Upload.*${name}.*1 paths`)))
 }
@@ -273,7 +377,7 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Save Project' })).toBeDisabled()
     expect(screen.getByLabelText('Open Project')).toBeEnabled()
-    expect(screen.getByRole('status')).toHaveTextContent('Choose a source image')
+    expect(screen.getAllByRole('status').some((status) => status.textContent?.includes('Choose an icon'))).toBe(true)
   })
 
   it('warns only for work that differs from the last formal Open or Save baseline', async () => {
@@ -1024,38 +1128,197 @@ describe('App', () => {
     expect(screen.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
   })
 
-  it('exposes Image, Text, and Examples as automatically activated keyboard tabs', () => {
+  it('exposes Icons first and by default with automatically activated keyboard tabs', () => {
     render(<App />)
 
+    const icons = screen.getByRole('tab', { name: 'Icons' })
     const image = screen.getByRole('tab', { name: 'Image' })
     const text = screen.getByRole('tab', { name: 'Text' })
     const examples = screen.getByRole('tab', { name: 'Examples' })
-    expect(image).toHaveAttribute('aria-selected', 'true')
+    expect(icons).toHaveAttribute('aria-selected', 'true')
+    expect(icons).toHaveAttribute('aria-controls', 'source-panel-icons')
+    expect(image).toHaveAttribute('tabindex', '-1')
     expect(image).toHaveAttribute('aria-controls', 'source-panel-image')
     expect(text).toHaveAttribute('tabindex', '-1')
     expect(examples).toHaveAttribute('tabindex', '-1')
 
-    image.focus()
+    icons.focus()
+    fireEvent.keyDown(icons, { key: 'ArrowRight' })
+    expect(image).toHaveFocus()
+    expect(image).toHaveAttribute('aria-selected', 'true')
+
     fireEvent.keyDown(image, { key: 'ArrowRight' })
     expect(text).toHaveFocus()
-    expect(text).toHaveAttribute('aria-selected', 'true')
-
     fireEvent.keyDown(text, { key: 'ArrowRight' })
     expect(examples).toHaveFocus()
     expect(examples).toHaveAttribute('aria-selected', 'true')
 
     fireEvent.keyDown(examples, { key: 'Home' })
-    expect(image).toHaveFocus()
-    fireEvent.keyDown(image, { key: 'End' })
+    expect(icons).toHaveFocus()
+    fireEvent.keyDown(icons, { key: 'End' })
     expect(examples).toHaveFocus()
     fireEvent.keyDown(examples, { key: 'ArrowLeft' })
     expect(text).toHaveFocus()
     fireEvent.keyDown(text, { key: 'ArrowLeft' })
     expect(image).toHaveFocus()
     fireEvent.keyDown(image, { key: 'ArrowLeft' })
+    expect(icons).toHaveFocus()
+    fireEvent.keyDown(icons, { key: 'ArrowLeft' })
     expect(examples).toHaveFocus()
     fireEvent.keyDown(examples, { key: 'ArrowRight' })
-    expect(image).toHaveFocus()
+    expect(icons).toHaveFocus()
+  })
+
+  it('selects, restyles, and recolors a verified Catalog Source while preserving the shared recipe', async () => {
+    const { service, registry } = testSourceIconsService()
+    render(<App sourceIcons={service} />)
+
+    expect(screen.getByRole('tab', { name: 'Icons' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('searchbox', { name: 'Search icons' })).toBeVisible()
+    expect(screen.getByRole('radio', { name: 'All' })).toBeChecked()
+    const home = await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
+    fireEvent.click(home)
+
+    await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home.*Material Symbols.*filled.*Apache-2.0/))
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    expect(registry.resolve).toHaveBeenCalledWith(expect.objectContaining({ iconId: 'home', variant: 'filled' }))
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Icon style' }), { target: { value: 'round' } })
+    await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/round/))
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+
+    const color = screen.getByLabelText('Icon color')
+    fireEvent.change(color, { target: { value: '#ff0000' } })
+    await waitFor(() => expect(color).toHaveValue('#ff0000'))
+    expect(screen.getByRole('tab', { name: 'Icons' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+  })
+
+  it('loads real Catalog artwork only after a result enters the preview boundary', async () => {
+    const callbacks: IntersectionObserverCallback[] = []
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    class TestIntersectionObserver implements IntersectionObserver {
+      readonly root = null
+      readonly rootMargin = '64px'
+      readonly scrollMargin = '0px'
+      readonly thresholds = [0]
+      constructor(next: IntersectionObserverCallback) { callbacks.push(next) }
+      observe = observe
+      disconnect = disconnect
+      takeRecords = () => []
+      unobserve = vi.fn()
+    }
+    vi.stubGlobal('IntersectionObserver', TestIntersectionObserver)
+    const { service, registry } = testSourceIconsService()
+    render(<App sourceIcons={service} />)
+    const home = await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
+
+    expect(observe).toHaveBeenCalledTimes(3)
+    expect(registry.resolve).not.toHaveBeenCalled()
+    const target = observe.mock.calls[0][0] as Element
+    await act(async () => {
+      callbacks[0]?.([{ isIntersecting: true, target } as IntersectionObserverEntry], {} as IntersectionObserver)
+    })
+
+    await waitFor(() => expect(home.querySelector('img')).toHaveAttribute('loading', 'lazy'))
+    expect(home.querySelector('img')).toHaveAttribute('src', expect.stringContaining('data:image/svg+xml'))
+    expect(registry.resolve).toHaveBeenCalledTimes(1)
+    expect(disconnect).toHaveBeenCalled()
+  })
+
+  it('restores Catalog style controls from the embedded project when catalog search is unavailable', async () => {
+    const { service, registry } = testSourceIconsService()
+    const searched = await service.search({ query: 'home', category: 'all' })
+    if (searched.status !== 'applied') throw new Error('Expected the test Catalog search to apply.')
+    const selected = await service.select(searched.value.results[0])
+    if (selected.status !== 'applied') throw new Error('Expected the test Catalog selection to apply.')
+    const project = createDefaultProject(selected.value, { kind: 'catalog' })
+    registry.search.mockClear()
+    registry.resolve.mockClear()
+    registry.search.mockRejectedValue(new Error('catalog unavailable'))
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+
+    render(<App sourceIcons={service} recovery={recovery} />)
+
+    await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home.*filled/))
+    expect(screen.getByRole('combobox', { name: 'Icon style' })).toHaveValue('filled')
+    expect(within(screen.getByRole('combobox', { name: 'Icon style' })).getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['filled', 'outline', 'round'])
+    await waitFor(() => expect(registry.search).toHaveBeenCalledTimes(1))
+    expect(registry.resolve).not.toHaveBeenCalled()
+  })
+
+  it('keeps Source, history, recovery, and export atomic when a Catalog asset action fails', async () => {
+    const { service, registry } = testSourceIconsService()
+    const { service: recovery, save } = memoryRecovery()
+    const exportProject = vi.fn(async (project: ProjectDocument) => ({
+      filename: `${project.name}.zip`,
+      bytes: new Uint8Array([1]),
+      report: { status: 'passed' as const, artifacts: [], issues: [] },
+    }))
+    const exporter = { exportProject } as unknown as typeof ExportService
+    render(<App sourceIcons={service} recovery={recovery} exporter={exporter} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Home.*filled.*Apache-2.0/i }))
+    await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home.*filled/))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Icon style' }), { target: { value: 'round' } })
+    await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/round/))
+    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 1_500 })
+    save.mockClear()
+
+    const originalResolve = registry.resolve.getMockImplementation()
+    if (!originalResolve) throw new Error('Expected a Catalog resolver implementation.')
+    registry.resolve.mockImplementation(async (identity) => {
+      if (identity.variant === 'outline') throw new IconError('catalog.asset-integrity', 'Catalog asset is corrupt.')
+      return originalResolve(identity)
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Home.*outline.*Apache-2.0/i }))
+
+    await screen.findByText('Catalog asset is corrupt.')
+    expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home.*round/)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    await new Promise((resolve) => window.setTimeout(resolve, 800))
+    expect(save).not.toHaveBeenCalled()
+
+    mockZipDownload()
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    await waitFor(() => expect(exportProject).toHaveBeenCalledOnce())
+    const exported = exportProject.mock.calls[0][0] as ProjectDocument
+    expect(exported.source).toMatchObject({
+      kind: 'catalog',
+      intent: { iconId: 'home', variant: 'round' },
+    })
+  })
+
+  it('keeps A Baseline frozen while same-icon Catalog style and color edits update B Current', async () => {
+    stubDesktopCompareLayout()
+    const { service } = testSourceIconsService()
+    render(<App sourceIcons={service} recovery={memoryRecovery().service} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Home.*filled.*Apache-2.0/i }))
+    await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home/))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    const baseline = screen.getByRole('group', { name: /A · Baseline/ })
+    expect(baseline).toHaveTextContent('Home')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Icon style' }), { target: { value: 'round' } })
+    await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/round/))
+    expect(screen.getByRole('button', { name: 'Exit compare' })).toBeVisible()
+    expect(baseline).toHaveTextContent('Home')
+    expect(screen.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText('Icon color'), { target: { value: '#ff0000' } })
+    await waitFor(() => expect(screen.getByLabelText('Icon color')).toHaveValue('#ff0000'))
+    expect(screen.getByRole('button', { name: 'Exit compare' })).toBeVisible()
+    expect(screen.getByRole('group', { name: /B · Current/ })).toHaveTextContent('Home')
   })
 
   it('restores a delayed recovery project without overriding a source tab chosen by the user', async () => {
@@ -1397,7 +1660,7 @@ describe('App', () => {
     const slowText = new Promise<string>((resolve) => { releaseSlow = resolve })
     const { container } = render(<App />)
     const input = screen.getByLabelText('Choose source image')
-    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    const intake = imageSourceIntake()
 
     fireEvent.change(input, { target: { files: [sourceFile('slow.svg', slowText)] } })
     fireEvent.drop(intake, { dataTransfer: sourceTransfer([sourceFile('dropped.svg')]) })
@@ -1520,7 +1783,7 @@ describe('App', () => {
 
   it('rejects mixed and directory drops atomically while ignoring clipboard text in editable controls', async () => {
     render(<App />)
-    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    const intake = imageSourceIntake()
     fireEvent.drop(intake, { dataTransfer: sourceTransfer([sourceFile('mixed.svg')], { mixed: true }) })
     expect(await screen.findByRole('alert')).toHaveTextContent('without text, links, or folders')
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
@@ -1542,7 +1805,7 @@ describe('App', () => {
 
   it('keeps nested drag state stable and clears it on leave, drop, rejection, and completion', async () => {
     render(<App />)
-    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    const intake = imageSourceIntake()
     const child = screen.getByText(/PNG · JPEG/)
     const validTransfer = sourceTransfer([sourceFile('dragged.svg')])
 
@@ -1568,7 +1831,7 @@ describe('App', () => {
 
   it('clears drag text and boundary state when a drag session is explicitly cancelled', () => {
     render(<App />)
-    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    const intake = imageSourceIntake()
     const transfer = sourceTransfer([sourceFile('cancelled.svg')])
 
     fireEvent.dragEnter(intake, { dataTransfer: transfer })
@@ -1585,7 +1848,7 @@ describe('App', () => {
     let releaseCorrupt: ((value: string) => void) | undefined
     const corruptText = new Promise<string>((resolve) => { releaseCorrupt = resolve })
     render(<App />)
-    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    const intake = imageSourceIntake()
     const transfer = sourceTransfer([sourceFile('corrupt.svg', corruptText)])
 
     fireEvent.dragEnter(intake, { dataTransfer: transfer })
@@ -2250,7 +2513,7 @@ describe('App', () => {
       clear: vi.fn(async () => { throw new Error('IndexedDB delete failed') }),
     } as unknown as typeof RecoveryService
     const futureBytes = packageZip({
-      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 9, name: 'Future project' })),
+      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 10, name: 'Future project' })),
       'assets/source.svg': new TextEncoder().encode(svg),
     })
     const { container } = render(<App recovery={recovery} pwaRuntime={criticalUpdateRuntime()} />)

@@ -356,3 +356,9 @@
 
 - When adding actions to the fixed desktop Preview heading, preserve its single-row 1440px geometry and rerun the existing calibration-layout E2E; header wrapping can shrink the stage and make otherwise ordered guidance overlap.
 - When an existing DOM-control ref registry becomes a shared navigation seam, rename it for the authority it represents instead of leaving a feature-specific name or creating a duplicate registry.
+
+# Issue #80 offline icon catalog lessons
+
+- Catalog result tests must bind the complete accessible name exactly; prefix regexes such as `Grinning face.*Twemoji` match multiple valid Unicode names. After fixing a strict-locator collision, sweep the full browser suite for the same selector shape before rerunning expensive cross-engine gates.
+- Do not run `npm run build` concurrently with release tests that inspect generated public artifacts or candidate evidence. Freeze `dist` first, then run release, toolchain, and browser gates serially so each result observes one stable artifact snapshot.
+- A short-timeout real-child release fixture that passes alone but fails only under Node's cross-file test concurrency needs an isolated probe plus a full `--test-concurrency=1` run; preserve the concurrent-wrapper instability as a follow-up instead of hiding it with timeout tuning or unrelated product changes.

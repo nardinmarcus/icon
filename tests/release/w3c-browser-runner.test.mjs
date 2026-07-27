@@ -518,10 +518,10 @@ test('accepts only the closed default three-target ZIP', () => {
   )
 })
 
-test('accepts only a schema v8 path-only project', () => {
+test('accepts only a schema v9 path-only project', () => {
   const valid = zipSync({
     'project.json': strToU8(JSON.stringify({
-      schemaVersion: 8,
+      schemaVersion: 9,
       source: { kind: 'path-only-svg' },
       recipe: { foreground: { scale: 0.7272727272727273 } },
     })),
@@ -531,14 +531,14 @@ test('accepts only a schema v8 path-only project', () => {
     sha256: assertProject(valid).sha256,
     bytes: valid.byteLength,
     entries: 2,
-    schemaVersion: 8,
+    schemaVersion: 9,
     foregroundScale: 0.7272727272727273,
   })
 
   const oldSchema = zipSync({
-    'project.json': strToU8(JSON.stringify({ schemaVersion: 7, source: { kind: 'path-only-svg' } })),
+    'project.json': strToU8(JSON.stringify({ schemaVersion: 8, source: { kind: 'path-only-svg' } })),
   }, { mtime: new Date(2000, 0, 1) })
-  assert.throws(() => assertProject(oldSchema), /schema v8 source/)
+  assert.throws(() => assertProject(oldSchema), /schema v9 source/)
 })
 
 test('acquires Service Worker control through normal navigation', async () => {

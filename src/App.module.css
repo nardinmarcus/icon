@@ -1111,6 +1111,7 @@
   white-space: nowrap;
 }
 
+.catalogBadge,
 .sampleBadge,
 .textBadge,
 .uploadBadge {
@@ -1131,6 +1132,12 @@
   color: var(--color-action);
 }
 
+.catalogBadge {
+  border: 1px solid color-mix(in srgb, var(--color-action) 30%, var(--color-hairline));
+  background: var(--color-action-soft);
+  color: var(--color-action);
+}
+
 .textBadge {
   border: 1px solid color-mix(in srgb, var(--color-action) 24%, var(--color-hairline));
   background: var(--color-action-soft);
@@ -1145,7 +1152,7 @@
 
 .sourceTabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2px;
   margin: 0 var(--space-4);
   padding: 2px;
@@ -1179,6 +1186,272 @@
 
 .sourceTabPanel {
   min-width: 0;
+}
+
+.iconCatalog {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.iconCatalogSearch {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.iconCatalogSearch label,
+.iconCatalogFilters legend {
+  color: var(--color-ink);
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.iconCatalogSearch input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.iconCatalogSearch input:focus-visible {
+  border-color: var(--color-action);
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.iconCatalogFilters {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.iconCatalogFilters legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.iconCatalogFilters > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.iconCatalogFilters label {
+  position: relative;
+  min-width: 0;
+}
+
+.iconCatalogFilters input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+}
+
+.iconCatalogFilters span {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: var(--type-caption);
+  font-weight: 620;
+  text-align: center;
+}
+
+.iconCatalogFilters input:checked + span {
+  border-color: color-mix(in srgb, var(--color-action) 36%, var(--color-hairline));
+  background: var(--color-action-soft);
+  color: var(--color-action);
+}
+
+.iconCatalogFilters input:focus-visible + span {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+}
+
+.iconCatalogStatus {
+  min-height: 20px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+.iconCatalogError {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+.iconCatalogResults {
+  display: grid;
+  max-height: 360px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+
+.iconCatalogResults > button {
+  display: grid;
+  min-width: 0;
+  min-height: 88px;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.iconCatalogResults > button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--color-action) 36%, var(--color-hairline));
+  background: var(--color-action-soft);
+}
+
+.iconCatalogResults > button:focus-visible,
+.iconCatalogMore:focus-visible,
+.iconCatalogSelection select:focus-visible,
+.iconCatalogSelection input:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+}
+
+.iconCatalogResults > button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.iconCatalogGlyph {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-utility);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  font-size: var(--type-title);
+  font-weight: 700;
+}
+
+.iconCatalogGlyph img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.iconCatalogResultCopy,
+.iconCatalogResultCopy strong,
+.iconCatalogResultCopy small {
+  display: block;
+  min-width: 0;
+}
+
+.iconCatalogResultCopy strong {
+  overflow: hidden;
+  font-size: var(--type-control);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconCatalogResultCopy small {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconCatalogMore {
+  min-height: 44px;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 620;
+}
+
+.iconCatalogSelection {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+}
+
+.iconCatalogSelection > div,
+.iconCatalogSelection > div strong,
+.iconCatalogSelection > div small {
+  display: block;
+  min-width: 0;
+}
+
+.iconCatalogSelection > div small,
+.iconCatalogSelection > small {
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.iconCatalogSelection label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.iconCatalogSelection select {
+  min-width: 112px;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.iconCatalogSelection input[type='color'] {
+  width: 52px;
+  min-height: 44px;
+  padding: 3px;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
 }
 
 .textSourceForm {
@@ -2562,6 +2835,23 @@
 
   .exampleGrid {
     grid-template-columns: 1fr;
+  }
+
+  .iconCatalogFilters > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .iconCatalogResults {
+    grid-template-columns: 1fr;
+  }
+
+  .iconCatalogSelection {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .iconCatalogSelection > div,
+  .iconCatalogSelection > small {
+    grid-column: 1 / -1;
   }
 
   .backgroundControls {

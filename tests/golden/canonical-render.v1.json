@@ -19,7 +19,7 @@
   "fixture": {
     "sourcePath": "tests/e2e/fixtures/path-only.svg",
     "sourceSha256": "a3482fb9d336652a76670d198f8a37dfb61949ddc466581e5bf6fd63d7975112",
-    "projectSchemaVersion": 8,
+    "projectSchemaVersion": 9,
     "previewTarget": "android",
     "previewScope": "adaptive",
     "size": 512,

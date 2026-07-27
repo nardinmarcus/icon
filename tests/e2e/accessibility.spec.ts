@@ -11,6 +11,7 @@ const VIEWPORTS = [
 ] as const
 
 async function importPathOnlySource(page: Page): Promise<void> {
+  await page.getByRole('tab', { name: 'Image', exact: true }).click()
   await page.getByLabel('Choose source image').setInputFiles(
     path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
   )
@@ -44,6 +45,37 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Icons', exact: true })).toHaveAttribute('aria-selected', 'true')
+    const catalogSearch = page.getByRole('searchbox', { name: 'Search icons' })
+    const searchBounds = await catalogSearch.boundingBox()
+    expect(searchBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
+    expect(searchBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+    const categoryHitAreas = await page.getByRole('radio', { name: /All|Open source|Brands|Emoji/ })
+      .evaluateAll((radios) => radios.map((radio) => {
+        const bounds = radio.parentElement?.getBoundingClientRect()
+        return { width: bounds?.width ?? 0, height: bounds?.height ?? 0 }
+      }))
+    expect(categoryHitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
+    await expectNoWcagViolations(page, `${viewport.label} empty Icons`)
+
+    await catalogSearch.fill('home')
+    const readyResults = page.getByLabel('Icon results')
+    const firstCatalogResult = readyResults.getByRole('button').first()
+    await expect(firstCatalogResult).toBeVisible()
+    await firstCatalogResult.scrollIntoViewIfNeeded()
+    await expect(firstCatalogResult.locator('img')).toBeVisible()
+    const resultBounds = await firstCatalogResult.boundingBox()
+    expect(resultBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
+    expect(resultBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await firstCatalogResult.focus()
+    await expect(firstCatalogResult).toBeFocused()
+    expect(await firstCatalogResult.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
+    })).toBe(true)
+    await expectNoWcagViolations(page, `${viewport.label} ready Icons`)
+
+    await page.getByRole('tab', { name: 'Image', exact: true }).click()
     const intake = page.getByRole('group', { name: 'Image source intake' })
     await expect(intake).toHaveAccessibleDescription(/PNG.*JPEG.*static WebP.*safe SVG.*20 MB.*8192 px.*50 MP/i)
     const intakeBounds = await intake.boundingBox()
@@ -56,7 +88,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('note', { name: 'Neutral contextual guidance · not device certification.' })).toHaveCount(0)
     await expect(page.getByText('Choose a source to begin the Live Preview.', { exact: true })).toBeVisible()
     await expect(page.getByText(/This canvas shows one resolved scope/)).toHaveCount(0)
-    await expectNoWcagViolations(page, `${viewport.label} empty`)
+    await expectNoWcagViolations(page, `${viewport.label} empty Image`)
 
     await importPathOnlySource(page)
     if (viewport.width >= 1180) {
@@ -198,6 +230,33 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
   })
 }
 
+test('keeps the bounded Catalog result window and Show more focus keyboard-stable', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const results = page.getByLabel('Icon results')
+  await expect(results.getByRole('button')).toHaveCount(48)
+  const showMore = page.getByRole('button', { name: 'Show more icons' })
+  await showMore.focus()
+  await expect(showMore).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  await expect(results.getByRole('button')).toHaveCount(96)
+  await expect(showMore).toBeFocused()
+  expect(await showMore.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
+  })).toBe(true)
+
+  const search = page.getByRole('searchbox', { name: 'Search icons' })
+  await search.fill('face grinning')
+  await expect(search).toBeFocused()
+  await expect(results.getByRole('button', {
+    name: 'Grinning face Twemoji · color CC-BY-4.0',
+    exact: true,
+  })).toBeVisible()
+  await expectNoWcagViolations(page, 'bounded Catalog result window')
+})
+
 test('keeps desktop Compare accessible, equal-width, focus-visible, and motion-free', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
@@ -310,10 +369,14 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
 
+  const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
   const textTab = page.getByRole('tab', { name: 'Text', exact: true })
   const examplesTab = page.getByRole('tab', { name: 'Examples', exact: true })
-  await imageTab.focus()
+  await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
+  await iconsTab.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(imageTab).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(textTab).toBeFocused()
   await expect(textTab).toHaveAttribute('aria-selected', 'true')
@@ -321,6 +384,9 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await page.keyboard.press('End')
   await expect(examplesTab).toBeFocused()
   await page.keyboard.press('Home')
+  await expect(iconsTab).toBeFocused()
+
+  await page.keyboard.press('ArrowRight')
   await expect(imageTab).toBeFocused()
 
   const intake = page.getByRole('group', { name: 'Image source intake' })

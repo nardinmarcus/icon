@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDefaultProject, snapshotProject } from '../model/project'
 import { importPathOnlySvg } from '../import/svg'
-import type { SourceOrigin } from '../model/types'
+import { normalizeSafeSvg } from '../import/safe-svg'
+import type { ImportedCatalog, SourceOrigin } from '../model/types'
 import { encodeRgbaPng } from '../export/png'
-import { sha256Hex } from '../export/artifact'
+import { sha256Hex, textBytes } from '../export/artifact'
+import { packageZip, unpackZip } from '../export/zip'
 import {
   createMemoryRecoveryBackend,
   createIndexedDbRecoveryBackend,
@@ -31,6 +33,86 @@ async function sampleProject() {
     license: 'Icon project original sample',
   }
   return createDefaultProject(source, origin)
+}
+
+async function catalogProject() {
+  const rawSvg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2">',
+    '<rect width="1" height="2" fill="#0b6bd3"/>',
+    '<rect x="1" width="1" height="2" fill="#ffffff"/>',
+    '</svg>',
+  ].join('')
+  const normalized = normalizeSafeSvg({
+    name: 'Offline palette.svg',
+    text: rawSvg,
+    byteLength: textBytes(rawSvg).byteLength,
+  })
+  const rgba = new Uint8ClampedArray([
+    11, 107, 211, 255,
+    255, 255, 255, 255,
+    11, 107, 211, 255,
+    255, 255, 255, 255,
+  ])
+  const normalizedPng = encodeRgbaPng(2, 2, rgba)
+  const normalizedAssetSha256 = await sha256Hex(textBytes(normalized.normalizedSource))
+  const source: ImportedCatalog = {
+    kind: 'catalog',
+    name: 'Offline palette',
+    intent: {
+      provider: 'offline-test',
+      collectionId: 'emoji-test',
+      iconId: 'blue-white-square',
+      variant: 'color',
+      colorMode: 'preserve-palette',
+    },
+    provenance: {
+      collectionName: 'Offline Emoji Test',
+      nativeVariants: ['color'],
+      registryId: 'offline-emoji-test',
+      registryVersion: '1.0.0',
+      registryHash: `sha256-${'a'.repeat(64)}`,
+      resolverId: 'safe-svg-test-resolver',
+      resolverVersion: '1.0.0',
+      resolverHash: `sha256-${'b'.repeat(64)}`,
+      rawAssetSha256: await sha256Hex(textBytes(rawSvg)),
+      normalizedAssetSha256,
+      author: 'Icon test fixtures',
+      license: {
+        status: 'known',
+        spdxId: 'CC-BY-4.0',
+        name: 'Creative Commons Attribution 4.0 International',
+        url: 'https://creativecommons.org/licenses/by/4.0/',
+        text: {
+          status: 'included',
+          corpusId: 'icon-source-licenses',
+          corpusVersion: '1.0.0',
+          corpusHash: `sha256-${'c'.repeat(64)}`,
+          textId: 'cc-by-4.0',
+          archivePath: 'LICENSES/CC-BY-4.0.txt',
+          textSha256: 'd'.repeat(64),
+        },
+      },
+      sourceUrl: 'https://example.test/offline-emoji',
+      attribution: 'Offline Emoji Test by Icon test fixtures.',
+      brand: false,
+    },
+    canonicalAsset: {
+      kind: 'safe-svg',
+      name: normalized.name,
+      byteLength: textBytes(rawSvg).byteLength,
+      viewBox: normalized.viewBox,
+      elementCount: normalized.elementCount,
+      width: 2,
+      height: 2,
+      normalizedSource: normalized.normalizedSource,
+      rgba,
+      alphaBounds: { minX: 0, minY: 0, width: 2, height: 2 },
+      normalizedPng,
+      sha256: normalizedAssetSha256,
+    },
+    sha256: normalizedAssetSha256,
+  }
+  return createDefaultProject(source, { kind: 'catalog' })
 }
 
 async function projectWithOverrideImage() {
@@ -297,6 +379,80 @@ describe('recovery snapshots', () => {
     if (loaded.project?.mode !== 'editable') throw new Error('Expected editable sample recovery project.')
     expect(loaded.project.project).toEqual(input)
     expect(loaded.project.project.sourceOrigin).toMatchObject({ kind: 'sample', sampleId: 'recovery-sample' })
+  })
+
+  it('recovers an exact self-contained Catalog Source without catalog, cache, or network resolution', async () => {
+    const backend = createMemoryRecoveryBackend()
+    const service = createRecoveryService(backend)
+    const input = await catalogProject()
+    const fetchMock = vi.fn(async () => { throw new Error('Network access is forbidden during recovery.') })
+    const cacheOpen = vi.fn(async () => { throw new Error('Cache access is forbidden during recovery.') })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('caches', { open: cacheOpen, match: cacheOpen })
+
+    try {
+      expect(await service.save(input)).toEqual({ mode: 'indexeddb' })
+      const loaded = await service.load()
+      if (loaded.project?.mode !== 'editable') throw new Error('Expected editable Catalog recovery project.')
+      const recovered = loaded.project.project
+      if (input.source.kind !== 'catalog' || recovered.source.kind !== 'catalog') {
+        throw new Error('Expected Catalog Sources.')
+      }
+      if (input.source.canonicalAsset.kind !== 'safe-svg' || recovered.source.canonicalAsset.kind !== 'safe-svg') {
+        throw new Error('Expected embedded Catalog safe SVG assets.')
+      }
+
+      expect(recovered).toEqual(input)
+      expect(recovered.source.intent).toEqual(input.source.intent)
+      expect(recovered.source.provenance).toEqual(input.source.provenance)
+      expect(recovered.source.canonicalAsset.rgba).not.toBe(input.source.canonicalAsset.rgba)
+      expect(recovered.source.canonicalAsset.normalizedPng).not.toBe(input.source.canonicalAsset.normalizedPng)
+      expect(Array.from(recovered.source.canonicalAsset.rgba)).toEqual(Array.from(input.source.canonicalAsset.rgba))
+      expect(Array.from(recovered.source.canonicalAsset.normalizedPng))
+        .toEqual(Array.from(input.source.canonicalAsset.normalizedPng))
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(cacheOpen).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it.each([
+    {
+      label: 'source/origin mismatch',
+      mutate(document: Record<string, unknown>) {
+        document.sourceOrigin = { kind: 'upload' }
+      },
+    },
+    {
+      label: 'canonical hash mismatch',
+      mutate(document: Record<string, unknown>) {
+        const source = document.source as { sha256: string }
+        source.sha256 = '0'.repeat(64)
+      },
+    },
+  ])('discards a Catalog recovery snapshot with $label', async ({ mutate }) => {
+    const backend = createMemoryRecoveryBackend()
+    const service = createRecoveryService(backend)
+    await service.save(await catalogProject())
+    const stored = await backend.get('current-project')
+    if (!stored) throw new Error('Expected a stored Catalog recovery snapshot.')
+    const entries = unpackZip(stored.bytes)
+    const document = JSON.parse(new TextDecoder().decode(entries['project.json'])) as Record<string, unknown>
+    mutate(document)
+    const bytes = packageZip({ ...entries, 'project.json': textBytes(JSON.stringify(document)) })
+    await backend.put({
+      ...stored,
+      bytes,
+      byteLength: bytes.byteLength,
+      sha256: await sha256Hex(bytes),
+    })
+
+    await expect(service.load()).resolves.toEqual({
+      mode: 'indexeddb',
+      warning: 'An unreadable recovery snapshot was discarded.',
+    })
+    await expect(backend.get('current-project')).resolves.toBeUndefined()
   })
 
   it('round-trips target override images through recovery without sharing their buffers', async () => {

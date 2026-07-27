@@ -11,7 +11,8 @@ export type AndroidVectorEligibility = Readonly<Record<
 >>
 
 export function resolveAndroidVectorEligibility(project: RenderProject): AndroidVectorEligibility {
-  const source = project.source.kind === 'path-only-svg'
+  const canonicalSource = project.source.kind === 'catalog' ? project.source.canonicalAsset : project.source
+  const source = canonicalSource.kind === 'path-only-svg'
     ? 'eligible'
     : project.source.kind === 'text'
       ? 'ineligible:text-source'

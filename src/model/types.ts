@@ -101,7 +101,70 @@ export type ImportedText = Readonly<{
   sha256: string
 }>
 
-export type ImportedSource = ImportedSvg | ImportedSafeSvg | ImportedRaster | ImportedText
+export type CatalogLicenseText = Readonly<
+  | { status: 'unavailable' }
+  | {
+      status: 'included'
+      corpusId: string
+      corpusVersion: string
+      corpusHash: string
+      textId: string
+      archivePath: string
+      textSha256: string
+    }
+>
+
+export type CatalogLicense = Readonly<
+  | { status: 'unavailable'; text: Extract<CatalogLicenseText, { status: 'unavailable' }> }
+  | {
+      status: 'known'
+      spdxId?: string
+      name: string
+      url: string
+      text: CatalogLicenseText
+    }
+>
+
+type CatalogIdentity = Readonly<{
+  provider: string
+  collectionId: string
+  iconId: string
+  variant: string
+}>
+
+export type CatalogIntent = Readonly<CatalogIdentity & (
+  | { colorMode: 'monochrome'; color: Color }
+  | { colorMode: 'preserve-palette' }
+)>
+
+export type CatalogProvenance = Readonly<{
+  collectionName: string
+  nativeVariants: readonly string[]
+  registryId: string
+  registryVersion: string
+  registryHash: string
+  resolverId: string
+  resolverVersion: string
+  resolverHash: string
+  rawAssetSha256: string
+  normalizedAssetSha256: string
+  author: string
+  license: CatalogLicense
+  sourceUrl: string
+  attribution?: string
+  brand: boolean
+}>
+
+export type ImportedCatalog = Readonly<{
+  kind: 'catalog'
+  name: string
+  intent: CatalogIntent
+  provenance: CatalogProvenance
+  canonicalAsset: ImportedSvg | ImportedSafeSvg
+  sha256: string
+}>
+
+export type ImportedSource = ImportedSvg | ImportedSafeSvg | ImportedRaster | ImportedText | ImportedCatalog
 
 export type SourceOrigin = Readonly<
   | {
@@ -119,6 +182,9 @@ export type SourceOrigin = Readonly<
     }
   | {
       kind: 'text'
+    }
+  | {
+      kind: 'catalog'
     }
 >
 
@@ -247,7 +313,7 @@ export type TargetRecipeContext = Readonly<
 >
 
 export type ProjectDocument = Readonly<{
-  schemaVersion: 8
+  schemaVersion: 9
   name: string
   enabledTargets: readonly Target[]
   source: ImportedSource

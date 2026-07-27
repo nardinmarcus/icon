@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IconError } from '../core/IconError'
 import type { DoctorIssue } from '../diagnostics/issues'
 import type { ProjectDocument, Target } from '../model/types'
@@ -9,10 +9,11 @@ import { sha256Hex } from './artifact'
 import { createExportService } from './export-project'
 import { packageZip, unpackZip } from './zip'
 import type { TargetDeliveryPlan } from '../platforms/delivery-plan'
+import { sourceLicenseBinding } from '../source-icons/license-corpus-manifest'
 
 function project(): ProjectDocument {
   return {
-    schemaVersion: 8,
+    schemaVersion: 9,
     name: 'Atomic sample',
     enabledTargets: ['android', 'ios', 'web'],
     source: {
@@ -84,6 +85,55 @@ function warningProject(): ProjectDocument {
   }
 }
 
+function catalogProject(): ProjectDocument {
+  const base = project()
+  if (base.source.kind !== 'path-only-svg') throw new Error('Expected a path-only source fixture.')
+  return {
+    ...base,
+    name: 'Catalog home',
+    enabledTargets: ['web'],
+    source: {
+      kind: 'catalog',
+      name: 'Home',
+      intent: {
+        provider: 'material-symbols',
+        collectionId: 'material-symbols',
+        iconId: 'home',
+        variant: 'filled',
+        colorMode: 'monochrome',
+        color: { red: 18, green: 52, blue: 86, alpha: 255 },
+      },
+      provenance: {
+        collectionName: 'Material Symbols',
+        nativeVariants: ['filled', 'outline', 'round'],
+        registryId: 'material-symbols-400',
+        registryVersion: '0.45.9',
+        registryHash: `sha256-${'1'.repeat(64)}`,
+        resolverId: 'icon-catalog-safe-svg-v1',
+        resolverVersion: '1.0.0',
+        resolverHash: `sha256-${'2'.repeat(64)}`,
+        rawAssetSha256: '3'.repeat(64),
+        normalizedAssetSha256: base.source.sha256,
+        author: 'Google',
+        license: {
+          status: 'known',
+          spdxId: 'Apache-2.0',
+          name: 'Apache License 2.0',
+          url: 'https://www.apache.org/licenses/LICENSE-2.0',
+          text: sourceLicenseBinding('apache-2.0'),
+        },
+        sourceUrl: 'https://fonts.google.com/icons',
+        brand: false,
+      },
+      canonicalAsset: base.source,
+      sha256: base.source.sha256,
+    },
+    sourceOrigin: { kind: 'catalog' },
+  }
+}
+
+afterEach(() => vi.useRealTimers())
+
 async function node(target: Target): Promise<ArtifactNode> {
   const bytes = new TextEncoder().encode(target)
   return {
@@ -112,6 +162,140 @@ function adapter(target: Target, render?: PlatformAdapter['render']): PlatformAd
 }
 
 describe('atomic export service', () => {
+  it('closes Catalog provenance and required license text inside the same fixed-clock graph and ZIP', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-07-28T00:00:00.000Z'))
+    const validate = vi.fn(async () => {})
+    const service = createExportService({
+      adapters: [adapter('web')],
+      validate,
+      verifyFixtures: async () => [],
+    })
+
+    const first = await service.exportProject(catalogProject())
+    const second = await service.exportProject(catalogProject())
+    const entries = unpackZip(first.bytes)
+
+    expect(first.bytes).toEqual(second.bytes)
+    expect(Object.keys(entries).sort()).toEqual([
+      'LICENSES/Apache-2.0.txt',
+      'SOURCE-LICENSES.txt',
+      'icon-doctor.json',
+      'web/artifact.txt',
+    ])
+    expect(new TextDecoder().decode(entries['SOURCE-LICENSES.txt'])).toContain([
+      'Provider: material-symbols',
+      'Collection: Material Symbols (material-symbols)',
+      'Icon: Home (home)',
+      'Variant: filled',
+      'License: Apache-2.0 — Apache License 2.0',
+      'License text: LICENSES/Apache-2.0.txt (sha256:8c6db340475136df3c1201d458fa5755698eace76e510471ecc9d857d6083dac)',
+      'Brand: No',
+    ].join('\n'))
+    expect(new TextDecoder().decode(entries['LICENSES/Apache-2.0.txt']))
+      .toContain('Apache License\n                           Version 2.0, January 2004')
+    expect(validate).toHaveBeenCalledWith(
+      expect.objectContaining({ sourceOrigin: { kind: 'catalog' } }),
+      expect.arrayContaining([
+        expect.objectContaining({ scope: 'export', relativePath: 'SOURCE-LICENSES.txt' }),
+        expect.objectContaining({ scope: 'export', relativePath: 'LICENSES/Apache-2.0.txt' }),
+      ]),
+      expect.any(Array),
+    )
+    expect(first.report.artifacts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ target: 'export', path: 'SOURCE-LICENSES.txt' }),
+      expect.objectContaining({ target: 'export', path: 'LICENSES/Apache-2.0.txt' }),
+    ]))
+  })
+
+  it('records unavailable Catalog license metadata without blocking or inventing a license text', async () => {
+    const input = catalogProject()
+    if (input.source.kind !== 'catalog') throw new Error('Expected a Catalog Source.')
+    const source = {
+      ...input.source,
+      provenance: {
+        ...input.source.provenance,
+        license: { status: 'unavailable' as const, text: { status: 'unavailable' as const } },
+      },
+    }
+    const result = await createExportService({
+      adapters: [adapter('web')],
+      validate: async () => {},
+      verifyFixtures: async () => [],
+    }).exportProject({ ...input, source })
+    const entries = unpackZip(result.bytes)
+
+    expect(Object.keys(entries).sort()).toEqual([
+      'SOURCE-LICENSES.txt',
+      'icon-doctor.json',
+      'web/artifact.txt',
+    ])
+    expect(new TextDecoder().decode(entries['SOURCE-LICENSES.txt'])).toContain([
+      'License: unavailable',
+      'License text: unavailable',
+    ].join('\n'))
+  })
+
+  it('stops the whole Catalog export before ZIP handoff when its frozen corpus binding drifts', async () => {
+    const input = catalogProject()
+    if (
+      input.source.kind !== 'catalog'
+      || input.source.provenance.license.status !== 'known'
+      || input.source.provenance.license.text.status !== 'included'
+    ) {
+      throw new Error('Expected an included Catalog license text.')
+    }
+    const license = input.source.provenance.license
+    const packageMock = vi.fn(packageZip)
+    const source = {
+      ...input.source,
+      provenance: {
+        ...input.source.provenance,
+        license: {
+          ...license,
+          text: { ...license.text, textSha256: '0'.repeat(64) },
+        },
+      },
+    }
+
+    await expect(createExportService({
+      adapters: [adapter('web')],
+      package: packageMock,
+      verifyFixtures: async () => [],
+    }).exportProject({ ...input, source })).rejects.toThrow('does not match the versioned corpus')
+    expect(packageMock).not.toHaveBeenCalled()
+  })
+
+  it('stops Catalog export when the license label and included text disagree', async () => {
+    const input = catalogProject()
+    if (
+      input.source.kind !== 'catalog'
+      || input.source.provenance.license.status !== 'known'
+      || input.source.provenance.license.text.status !== 'included'
+    ) {
+      throw new Error('Expected an included Catalog license text.')
+    }
+    const packageMock = vi.fn(packageZip)
+    const license = input.source.provenance.license
+    const source = {
+      ...input.source,
+      provenance: {
+        ...input.source.provenance,
+        license: {
+          ...license,
+          text: { ...license.text, textId: 'cc-by-4.0', archivePath: 'LICENSES/CC-BY-4.0.txt' },
+        },
+      },
+    }
+
+    await expect(createExportService({
+      adapters: [adapter('web')],
+      package: packageMock,
+      verifyFixtures: async () => [],
+    }).exportProject({ ...input, source })).rejects.toThrow('Catalog license metadata must match its included license text')
+    expect(packageMock).not.toHaveBeenCalled()
+  })
+
   it('packages only an immutable snapshot and reopens the final ZIP before returning', async () => {
     const plans: TargetDeliveryPlan[] = []
     const adapters = (['android', 'ios', 'web'] as const).map((target) =>

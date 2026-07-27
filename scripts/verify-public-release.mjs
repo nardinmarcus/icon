@@ -13,6 +13,20 @@ const pages = [
 const releaseStatusLabel = 'Web technical preview'
 const releaseBoundaryMarker = 'Public MVP certification remains incomplete'
 
+function sha256(bytes) {
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
+function canonicalJson(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`
+}
+
+function sameValues(left, right) {
+  return left.length === right.length && left.every((value, index) => value === right[index])
+}
+
 async function mustRead(relativePath) {
   try {
     return await readFile(path.join(distRoot, relativePath), 'utf8')
@@ -217,6 +231,136 @@ for (const sampleName of ['Orbit', 'Spark', 'Brackets']) {
   if (!notices.includes(sampleName)) throw new Error(`Public notice is missing source example ${sampleName}.`)
 }
 
+const sourceIconFixtureBytes = await readFile(path.join(root, 'fixtures', 'source-icons', 'registry.v1.json'))
+const sourceIconAuthority = JSON.parse(await readFile(path.join(root, 'fixtures', 'source-icons', 'authority.v1.json')))
+const sourceIconPublicBytes = await readFile(path.join(root, 'public', 'catalog', 'offline-core', 'registry.v1.json'))
+const sourceIconDistBytes = await readFile(path.join(distRoot, 'catalog', 'offline-core', 'registry.v1.json'))
+if (
+  Buffer.compare(sourceIconFixtureBytes, sourceIconPublicBytes) !== 0
+  || Buffer.compare(sourceIconFixtureBytes, sourceIconDistBytes) !== 0
+) {
+  throw new Error('Offline source-icon fixture, public registry, and production registry must be byte-identical.')
+}
+const sourceIconRegistry = JSON.parse(sourceIconFixtureBytes)
+const { fixtureHash: sourceIconFixtureHash, ...sourceIconRegistryContent } = sourceIconRegistry
+const actualSourceIconFixtureHash = `sha256-${sha256(Buffer.from(`${canonicalJson(sourceIconRegistryContent)}\n`))}`
+if (sourceIconFixtureHash !== actualSourceIconFixtureHash) {
+  throw new Error('Offline source-icon registry hash does not match its canonical versioned content.')
+}
+if (
+  sourceIconRegistry.registryId !== sourceIconAuthority.registryId
+  || sourceIconRegistry.registryVersion !== sourceIconAuthority.registryVersion
+  || sourceIconFixtureHash !== sourceIconAuthority.fixtureHash
+) {
+  throw new Error('Offline source-icon registry is outside the approved root authority.')
+}
+const expectedSourceIconFiles = [
+  'registry.v1.json',
+  path.basename(sourceIconRegistry.search.routing.path),
+  ...sourceIconRegistry.shards.map((descriptor) => path.basename(descriptor.path)),
+].sort()
+const actualSourceIconFiles = (await readdir(path.join(distRoot, 'catalog', 'offline-core'))).sort()
+if (!sameValues(actualSourceIconFiles, expectedSourceIconFiles)) {
+  throw new Error('Production offline source-icon file closure does not match the versioned registry.')
+}
+
+let sourceIconCount = 0
+let sourceIconAssetCount = 0
+let sourceIconAssetProbe
+const sourceIconAssetReferences = new Set()
+const sourceIconRegisteredAssets = new Set()
+for (const descriptor of sourceIconRegistry.shards) {
+  const relativePath = path.join('catalog', 'offline-core', path.basename(descriptor.path))
+  const bytes = await readFile(path.join(distRoot, relativePath))
+  if (
+    bytes.byteLength !== descriptor.byteLength
+    || sha256(bytes) !== descriptor.sha256
+    || bytes.byteLength > sourceIconRegistry.limits.maxShardBytes
+  ) {
+    throw new Error(`Production offline source-icon shard failed integrity or size verification: ${descriptor.id}.`)
+  }
+  const shard = JSON.parse(bytes)
+  if (
+    shard.shardId !== descriptor.id
+    || shard.kind !== descriptor.kind
+    || shard.provider !== descriptor.provider
+    || shard.records.length !== descriptor.recordCount
+  ) {
+    throw new Error(`Production offline source-icon shard identity changed: ${descriptor.id}.`)
+  }
+  if (shard.kind === 'index') {
+    sourceIconCount += shard.records.length
+    for (const record of shard.records) {
+      for (const variant of record.variants) {
+        if (sourceIconAssetReferences.has(variant.asset.assetKey)) {
+          throw new Error(`Production offline source-icon asset reference is duplicated: ${variant.asset.assetKey}.`)
+        }
+        sourceIconAssetReferences.add(variant.asset.assetKey)
+      }
+    }
+  } else {
+    let descriptorAssetCount = 0
+    for (const record of shard.records) {
+      for (const asset of record.assets) {
+        const rawBytes = Buffer.from(asset.rawSvg)
+        if (rawBytes.byteLength !== asset.byteLength || sha256(rawBytes) !== asset.sha256) {
+          throw new Error(`Production offline source-icon asset changed: ${asset.assetKey}.`)
+        }
+        if (sourceIconRegisteredAssets.has(asset.assetKey)) {
+          throw new Error(`Production offline source-icon asset is duplicated: ${asset.assetKey}.`)
+        }
+        sourceIconRegisteredAssets.add(asset.assetKey)
+        sourceIconAssetProbe ??= asset
+        descriptorAssetCount += 1
+      }
+    }
+    if (descriptorAssetCount !== descriptor.assetCount) {
+      throw new Error(`Production offline source-icon asset count changed: ${descriptor.id}.`)
+    }
+    sourceIconAssetCount += descriptorAssetCount
+  }
+}
+if (!sameValues([...sourceIconAssetReferences].sort(), [...sourceIconRegisteredAssets].sort())) {
+  throw new Error('Production offline source-icon index and asset shards do not form an exact bidirectional closure.')
+}
+
+const sourceIconRoutingBytes = await readFile(path.join(
+  distRoot,
+  'catalog',
+  'offline-core',
+  path.basename(sourceIconRegistry.search.routing.path),
+))
+if (
+  sourceIconRoutingBytes.byteLength !== sourceIconRegistry.search.routing.byteLength
+  || sha256(sourceIconRoutingBytes) !== sourceIconRegistry.search.routing.sha256
+  || sourceIconRoutingBytes.byteLength > sourceIconRegistry.limits.maxShardBytes
+) {
+  throw new Error('Production offline source-icon search routing failed integrity or size verification.')
+}
+if (
+  sourceIconCount !== sourceIconRegistry.totals.icons
+  || sourceIconAssetCount !== sourceIconRegistry.totals.assets
+) {
+  throw new Error('Production offline source-icon totals do not match the versioned registry.')
+}
+
+const sourceIconEvidence = [sourceIconRegistry.notices.notice, ...sourceIconRegistry.notices.licenses]
+for (const evidence of sourceIconEvidence) {
+  const evidenceBytes = await verifyVersionedFile(
+    path.join('fixtures', 'source-icons', evidence.relativePath),
+    evidence,
+  )
+  if (!notices.includes(evidenceBytes.toString('utf8').trim())) {
+    throw new Error(`Public notice does not reproduce offline source-icon evidence ${evidence.relativePath}.`)
+  }
+}
+const twemojiCollection = sourceIconRegistry.collections.find((collection) => collection.provider === 'twemoji')
+if (!twemojiCollection?.naming) throw new Error('Offline Twemoji collection is missing its versioned Unicode naming source.')
+await verifyVersionedFile(
+  path.join('fixtures', 'source-icons', twemojiCollection.naming.evidence.relativePath),
+  twemojiCollection.naming.evidence,
+)
+
 const integrationContract = JSON.parse(await readFile(
   path.join(root, 'fixtures', 'public-info', 'integration-copy.v1.json'),
   'utf8',
@@ -278,6 +422,14 @@ for (const publicPath of pages.map((page) => page.path).concat(['public-info.css
     throw new Error(`Service Worker precache is missing ${publicPath}.`)
   }
 }
+for (const publicPath of expectedSourceIconFiles.map((filename) => `catalog/offline-core/${filename}`)) {
+  if (!serviceWorker.includes(`url:"${publicPath}"`)) {
+    throw new Error(`Service Worker precache is missing offline source-icon file ${publicPath}.`)
+  }
+}
+if (!sourceIconAssetProbe || entryBundle.includes(sourceIconAssetProbe.sha256)) {
+  throw new Error('Offline source-icon artwork must ship as catalog data instead of being embedded in the initial JavaScript bundle.')
+}
 
 const distWasmPaths = (await readdir(distRoot, { recursive: true }))
   .filter((relativePath) => relativePath.endsWith('.wasm'))
@@ -310,6 +462,14 @@ console.log(JSON.stringify({
   packages: expectedPackages.length,
   fonts: fontRegistry.fonts.length,
   sourceExamples: 3,
+  sourceIcons: {
+    fixtureHash: sourceIconFixtureHash,
+    icons: sourceIconCount,
+    assets: sourceIconAssetCount,
+    files: expectedSourceIconFiles.length,
+    precached: true,
+    initialJavaScriptArtwork: false,
+  },
   pathKitWasm: {
     url: `/${pathKitWasmUrl}`,
     bytes: distPathKitWasm.byteLength,

@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import type { ImportedRaster, ImportedSafeSvg, ImportedSource, ImportedSvg, ImportedText, ProjectDocument, SourceOrigin } from './types'
+import {
+  commitProject,
+  createProjectHistory,
+  redoProject,
+  undoProject,
+} from '../history/project-history'
+import type {
+  ImportedCatalog,
+  ImportedRaster,
+  ImportedSafeSvg,
+  ImportedSource,
+  ImportedSvg,
+  ImportedText,
+  ProjectDocument,
+  SourceOrigin,
+} from './types'
 import { createDefaultProject, isolateProject, replaceProjectSource, snapshotProject } from './project'
 
 function raster(seed: number, name = 'raster'): ImportedRaster {
@@ -53,6 +68,39 @@ function text(seed: number): ImportedText {
   }
 }
 
+function catalog(seed: number): ImportedCatalog {
+  const canonicalAsset = safeSvg(seed)
+  return {
+    kind: 'catalog',
+    name: `catalog-${seed}`,
+    intent: {
+      provider: 'offline-test',
+      collectionId: 'typed-array-fixtures',
+      iconId: `palette-${seed}`,
+      variant: 'multicolor',
+      colorMode: 'preserve-palette',
+    },
+    provenance: {
+      collectionName: 'Typed-array fixtures',
+      nativeVariants: ['multicolor'],
+      registryId: 'offline-test-registry',
+      registryVersion: '1.0.0',
+      registryHash: `sha256-${'a'.repeat(64)}`,
+      resolverId: 'safe-svg-test-resolver',
+      resolverVersion: '1.0.0',
+      resolverHash: `sha256-${'b'.repeat(64)}`,
+      rawAssetSha256: 'c'.repeat(64),
+      normalizedAssetSha256: canonicalAsset.sha256,
+      author: 'Icon test fixtures',
+      license: { status: 'unavailable', text: { status: 'unavailable' } },
+      sourceUrl: 'https://example.test/catalog',
+      brand: false,
+    },
+    canonicalAsset,
+    sha256: canonicalAsset.sha256,
+  }
+}
+
 function emptyVector(): ImportedSvg {
   return {
     kind: 'path-only-svg',
@@ -73,12 +121,15 @@ function emptyVector(): ImportedSvg {
 
 function binaryAsset(source: ImportedSource): ImportedRaster | ImportedSafeSvg {
   if (source.kind === 'text') return source.canonicalAsset
+  if (source.kind === 'catalog' && source.canonicalAsset.kind === 'safe-svg') return source.canonicalAsset
   if (source.kind === 'raster' || source.kind === 'safe-svg') return source
   throw new Error('Expected a binary source fixture.')
 }
 
 function originFor(source: ImportedSource): SourceOrigin {
-  return source.kind === 'text' ? { kind: 'text' } : { kind: 'upload' }
+  if (source.kind === 'text') return { kind: 'text' }
+  if (source.kind === 'catalog') return { kind: 'catalog' }
+  return { kind: 'upload' }
 }
 
 function expectOwnedBinaryCopy(actualSource: ImportedSource, callerSource: ImportedSource): void {
@@ -110,12 +161,13 @@ const sourceCases = [
   { label: 'raster', create: () => raster(11) },
   { label: 'safe SVG', create: () => safeSvg(22) },
   { label: 'text canonical raster', create: () => text(33) },
+  { label: 'Catalog canonical safe SVG', create: () => catalog(34) },
 ] as const
 
 describe('project binary ownership', () => {
-  it('creates schema 8 projects with no target overrides', () => {
+  it('creates schema 9 projects with no target overrides', () => {
     const project = createDefaultProject(raster(1))
-    expect(project.schemaVersion).toBe(8)
+    expect(project.schemaVersion).toBe(9)
     expect(project.overrides).toEqual({})
     expect(Object.isFrozen(project.overrides)).toBe(true)
   })
@@ -198,6 +250,31 @@ describe('project binary ownership', () => {
     const callerProject = createDefaultProject(callerSource, originFor(callerSource))
     const project = isolateProject(callerProject)
     expectOwnedBinaryCopy(project.source, callerProject.source)
+  })
+
+  it('keeps Catalog Source intent, provenance, and canonical typed arrays exact through history', () => {
+    const initial = createDefaultProject(catalog(151), { kind: 'catalog' })
+    const replacementSource = catalog(152)
+    const replacement = replaceProjectSource(initial, replacementSource, { kind: 'catalog' })
+    const committed = commitProject(createProjectHistory(initial), replacement)
+
+    expect(committed.present.source).toEqual(replacement.source)
+    expect(undoProject(committed).present.source).toEqual(initial.source)
+    expect(redoProject(undoProject(committed)).present.source).toEqual(replacement.source)
+    expect(binaryAsset(committed.present.source).rgba).toBe(binaryAsset(replacement.source).rgba)
+    expect(binaryAsset(committed.present.source).normalizedPng).toBe(binaryAsset(replacement.source).normalizedPng)
+  })
+
+  it('fails closed when Catalog Source origin or canonical hashes disagree', () => {
+    const valid = catalog(160)
+    expect(() => createDefaultProject(valid, { kind: 'upload' })).toThrow('Catalog source identity')
+    expect(() => createDefaultProject(raster(161), { kind: 'catalog' })).toThrow('Catalog source identity')
+    expect(() => createDefaultProject({ ...valid, sha256: 'd'.repeat(64) }, { kind: 'catalog' }))
+      .toThrow('Catalog source identity does not match its canonical asset')
+    expect(() => createDefaultProject({
+      ...valid,
+      provenance: { ...valid.provenance, normalizedAssetSha256: 'e'.repeat(64) },
+    }, { kind: 'catalog' })).toThrow('Catalog source identity does not match its canonical asset')
   })
 
   it('isolateProject owns image background buffers independently of its caller', () => {

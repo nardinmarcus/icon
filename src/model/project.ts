@@ -21,24 +21,49 @@ function snapshotRaster(raster: ImportedRaster): ImportedRaster {
   }
 }
 
+function snapshotSafeSvg(source: Extract<ImportedSource, { kind: 'safe-svg' }>) {
+  return {
+    ...source,
+    viewBox: { ...source.viewBox },
+    rgba: Uint8ClampedArray.from(source.rgba),
+    alphaBounds: source.alphaBounds ? { ...source.alphaBounds } : undefined,
+    normalizedPng: Uint8Array.from(source.normalizedPng),
+  }
+}
+
 function snapshotSource(source: ImportedSource): ImportedSource {
   switch (source.kind) {
     case 'raster':
       return snapshotRaster(source)
     case 'safe-svg':
-      return {
-        ...source,
-        viewBox: { ...source.viewBox },
-        rgba: Uint8ClampedArray.from(source.rgba),
-        alphaBounds: source.alphaBounds ? { ...source.alphaBounds } : undefined,
-        normalizedPng: Uint8Array.from(source.normalizedPng),
-      }
+      return snapshotSafeSvg(source)
     case 'text':
       return {
         ...source,
         intent: { ...source.intent, font: { ...source.intent.font } },
         compilation: { ...source.compilation },
         canonicalAsset: snapshotRaster(source.canonicalAsset),
+      }
+    case 'catalog':
+      return {
+        ...source,
+        intent: {
+          ...source.intent,
+          ...(source.intent.colorMode === 'monochrome' ? { color: { ...source.intent.color } } : {}),
+        },
+        provenance: {
+          ...source.provenance,
+          nativeVariants: [...source.provenance.nativeVariants],
+          license: source.provenance.license.status === 'known'
+            ? {
+                ...source.provenance.license,
+                text: { ...source.provenance.license.text },
+              }
+            : { status: 'unavailable', text: { status: 'unavailable' } },
+        },
+        canonicalAsset: source.canonicalAsset.kind === 'safe-svg'
+          ? snapshotSafeSvg(source.canonicalAsset)
+          : source.canonicalAsset,
       }
     case 'path-only-svg':
       return source
@@ -174,6 +199,18 @@ function snapshotSourceOrigin(source: ImportedSource, origin: SourceOrigin): Sou
   if (source.kind === 'text' && source.sha256 !== source.canonicalAsset.sha256) {
     throw new IconError('project.text-asset-mismatch', 'Text source identity does not match its canonical rendered asset.')
   }
+  if ((source.kind === 'catalog') !== (origin.kind === 'catalog')) {
+    throw new IconError('project.catalog-source-origin', 'Catalog source identity must match the Catalog source asset.')
+  }
+  if (
+    source.kind === 'catalog'
+    && (
+      source.sha256 !== source.canonicalAsset.sha256
+      || source.provenance.normalizedAssetSha256 !== source.canonicalAsset.sha256
+    )
+  ) {
+    throw new IconError('project.catalog-asset-mismatch', 'Catalog source identity does not match its canonical asset.')
+  }
   if (origin.kind === 'sample' && source.kind !== 'path-only-svg') {
     throw new IconError('project.sample-source-kind', 'Sample identity requires a path-only SVG source.')
   }
@@ -188,7 +225,7 @@ export function createDefaultProject(
   origin: SourceOrigin = { kind: 'upload' },
 ): ProjectDocument {
   return deepFreeze({
-    schemaVersion: 8 as const,
+    schemaVersion: 9 as const,
     name: source.name,
     enabledTargets: ['android', 'ios', 'web'] as const,
     source: snapshotSource(source),
