@@ -7,7 +7,7 @@
 - [x] 在本 worktree 从 `d0d93c3` 精确集成 `1cbbc48`、`63ff72a`，禁止 force push 与其他 worktree 依赖
 - [x] 独立验证 Source → exact recipe → Live Preview → Icon Doctor → Download 最高 seam，以及 history/recovery/equivalence/invalid/sparse/A-B/busy/a11y/responsive
 - [x] 串行运行 lint、typecheck、full Vitest、production build/public verifier、build budget、production/dev audit 与 Chromium/Firefox/WebKit zero-retry Playwright
-- [ ] 对最终 fixed point 并行执行 Standards + Spec 两轴 review；任何实质 finding 使用最小 forward fix 并重跑最终门禁
+- [x] 对最终 fixed point 并行执行 Standards + Spec 两轴 review；任何实质 finding 使用最小 forward fix 并重跑最终门禁
 - [ ] 最终 fetch 确认 `origin/main` 未漂移，非 force 推送并实时验证远端 SHA/ancestry
 - [ ] 以精确 commit、门禁、边界证据回写 #75；仅在 #74 全部合同已由 #75 交付时关闭父票
 
@@ -26,7 +26,7 @@
 - Independent gates：lint、typecheck、build/public verifier、build budget `240.93 KiB / 350 KiB`、Vitest `45 files / 454 tests`、canonical golden `1/1`、performance `1/1`、release tests `654/654` 全部 exit 0。production audit 为 0；dev audit 为既有 `vite-plugin-pwa → workbox-build` 链 8 high，修复要求 breaking `--force` 降级，本票未改 package/lock 且不越界处理。
 - Browser matrix：Chromium `60/60`、Firefox `60/60`、WebKit `60/60`，共 `180/180`；每引擎单 worker、零 retry，完整覆盖 exact equivalence、sparse isolation、invalid/context settlement、A/B、recovery、Doctor、atomic ZIP、a11y 与 mobile order。
 - Production browser：实际查看七组 conditional paired controls；验证 `151` inline error/error association、Escape 恢复、精确 `80%` 同步、390px 下 16px/44px 且无水平溢出；Icon Doctor `0 Error / 0 Warning / 2 Info`，Download 完成 `28 verified artifacts`。
-- Standards + Spec 最终双轴待并行审查后收口。
+- Final review：Standards `PASS / 0 findings`，无 hard violation 或成立的 baseline smell；Spec `PASS / 0 findings`，无缺失、错误实现或 scope creep。Spec 审查确认 #75 完整交付 #74 父合同，两票均可在精确 HEAD 推送验证后关闭。
 
 ## 当前双路线决策（2026-07-26）
 
