@@ -592,11 +592,17 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Exit compare' })).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
 
-    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.72' } })
+    const exactScale = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+    fireEvent.focus(exactScale)
+    fireEvent.change(exactScale, { target: { value: '72' } })
+    fireEvent.keyDown(exactScale, { key: 'Enter' })
     expect(screen.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
     mockZipDownload()
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await waitFor(() => expect(exportProject).toHaveBeenCalledOnce())
+    expect(screen.getByRole('slider', { name: 'Foreground scale' })).toBeDisabled()
+    expect(screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel Export' })).toBeEnabled()
     const exportedProject = exportProject.mock.calls[0][0] as ProjectDocument
     expect(exportedProject.recipe.foreground.scale).toBe(0.72)
     expect(screen.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
@@ -676,6 +682,44 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
+  })
+
+  it('materializes sparse intent only after a valid changed numeric value', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'numeric-override')
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    save.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
+    const numeric = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+
+    fireEvent.focus(numeric)
+    fireEvent.change(numeric, { target: { value: '73' } })
+    fireEvent.keyDown(numeric, { key: 'Enter' })
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    await new Promise((resolve) => setTimeout(resolve, 750))
+    expect(save).not.toHaveBeenCalled()
+
+    fireEvent.focus(numeric)
+    fireEvent.keyDown(numeric, { key: 'Enter' })
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+    fireEvent.focus(numeric)
+    fireEvent.change(numeric, { target: { value: '151' } })
+    fireEvent.keyDown(numeric, { key: 'Escape' })
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+
+    fireEvent.focus(numeric)
+    fireEvent.change(numeric, { target: { value: '72' } })
+    fireEvent.keyDown(numeric, { key: 'Enter' })
+    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
+    expect(screen.getByLabelText('Android Adaptive scale override status')).toHaveTextContent('Custom')
+    expect(screen.getByLabelText('Android Adaptive positionX override status')).toHaveTextContent('Inherited')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
+    expect(screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toHaveValue('73')
   })
 
   it('switches among all Android MVP scopes without creating sparse intent', async () => {
@@ -1973,6 +2017,147 @@ describe('App', () => {
     expect(screen.getByLabelText('Gradient end color')).toHaveValue('#0b6bd3')
     fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
     expect(screen.getByLabelText('Gradient end color')).toHaveValue('#0000ff')
+  })
+
+  it('enters an exact foreground scale through the paired numeric control', async () => {
+    const { container } = render(<App recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'exact-scale')
+
+    const slider = screen.getByRole('slider', { name: 'Foreground scale' })
+    const numeric = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+    expect(numeric).toHaveValue('73')
+
+    fireEvent.focus(numeric)
+    fireEvent.change(numeric, { target: { value: '72' } })
+
+    expect(slider).toHaveValue('0.72')
+    expect(screen.getByText('72%', { exact: true })).toBeVisible()
+  })
+
+  it('pairs every applicable foreground and gradient range with an exact numeric control', async () => {
+    const { container } = render(<App recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'paired-controls')
+
+    for (const name of [
+      'Foreground scale exact value',
+      'Foreground position X exact value',
+      'Foreground position Y exact value',
+      'Foreground padding exact value',
+    ]) {
+      expect(screen.getByRole('spinbutton', { name })).toBeVisible()
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Linear' }))
+    expect(screen.getByRole('spinbutton', { name: 'Gradient angle exact value' })).toBeVisible()
+  })
+
+  it('rejects an out-of-range numeric draft without changing the project', async () => {
+    const { container } = render(<App recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'invalid-range')
+    const slider = screen.getByRole('slider', { name: 'Foreground scale' })
+    const numeric = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+    const canonical = slider.getAttribute('value')
+
+    fireEvent.focus(numeric)
+    fireEvent.change(numeric, { target: { value: '151' } })
+
+    expect(slider).toHaveAttribute('value', canonical)
+    expect(numeric).toHaveValue('151')
+    expect(numeric).toHaveAttribute('aria-invalid', 'true')
+    expect(numeric).toHaveAccessibleDescription('Foreground scale accepts 25 to 150% in 1% steps.')
+
+    fireEvent.blur(numeric)
+    expect(numeric).toHaveValue('73')
+    expect(numeric).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Foreground scale unchanged')
+  })
+
+  it('explains incomplete, non-numeric, non-finite, and off-step drafts without changing Preview intent', async () => {
+    const { container } = render(<App recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'invalid-drafts')
+    const slider = screen.getByRole('slider', { name: 'Foreground scale' })
+    const numeric = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+    const canonical = slider.getAttribute('value')
+
+    fireEvent.focus(numeric)
+    for (const [draft, message] of [
+      ['', 'Enter a complete value for Foreground scale.'],
+      ['-', 'Enter a complete value for Foreground scale.'],
+      ['not-a-number', 'Foreground scale requires a numeric value.'],
+      ['1e309', 'Foreground scale requires a finite value.'],
+      ['72.5', 'Foreground scale uses 1% steps; 72.5% is not supported.'],
+    ] as const) {
+      fireEvent.change(numeric, { target: { value: draft } })
+      expect(numeric).toHaveAccessibleDescription(message)
+      expect(slider).toHaveAttribute('value', canonical)
+    }
+  })
+
+  it('coalesces every valid change in one numeric focus session into one Undo step', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'numeric-history')
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    save.mockClear()
+    const numeric = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+
+    fireEvent.focus(numeric)
+    fireEvent.change(numeric, { target: { value: '72' } })
+    fireEvent.change(numeric, { target: { value: '80' } })
+    fireEvent.keyDown(numeric, { key: 'Enter' })
+
+    expect(numeric).toHaveValue('80')
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    expect((save.mock.calls.at(-1)?.[0] as ProjectDocument).recipe.foreground.scale).toBe(0.8)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(numeric).toHaveValue('73')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(numeric).toHaveValue('80')
+  })
+
+  it('restores the focus-entry project on Escape without creating history', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'numeric-escape')
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    save.mockClear()
+    const slider = screen.getByRole('slider', { name: 'Foreground scale' })
+    const numeric = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+    const canonical = slider.getAttribute('value')
+
+    fireEvent.focus(numeric)
+    fireEvent.change(numeric, { target: { value: '72' } })
+    expect(slider).toHaveValue('0.72')
+    await new Promise((resolve) => setTimeout(resolve, 750))
+    expect(save).not.toHaveBeenCalled()
+    fireEvent.keyDown(numeric, { key: 'Escape' })
+
+    expect(slider).toHaveAttribute('value', canonical)
+    expect(numeric).toHaveValue('73')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Foreground scale restored')
+    await new Promise((resolve) => setTimeout(resolve, 750))
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('supports Arrow Up and Arrow Down as one-step numeric edits', async () => {
+    const { container } = render(<App recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'numeric-arrows')
+    const numeric = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+
+    fireEvent.focus(numeric)
+    fireEvent.change(numeric, { target: { value: '72' } })
+    fireEvent.keyDown(numeric, { key: 'ArrowUp' })
+    expect(numeric).toHaveValue('73')
+    expect(screen.getByRole('slider', { name: 'Foreground scale' })).toHaveValue('0.73')
+    fireEvent.keyDown(numeric, { key: 'ArrowDown' })
+    expect(numeric).toHaveValue('72')
+    fireEvent.keyDown(numeric, { key: 'Enter' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(numeric).toHaveValue('73')
   })
 
   it('stores path-only Trim, position, and padding as undoable framing edits', async () => {

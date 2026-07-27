@@ -117,7 +117,7 @@ test('production origin survives a controlled offline reload and exports the def
     await page.getByLabel('Choose source image').setInputFiles(fixturePath)
     await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
     await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-    await page.getByLabel('Foreground scale').fill('0.81')
+    await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.81')
     const onlineZip = await downloadDefault(page)
     await page.waitForTimeout(900)
 
@@ -127,7 +127,7 @@ test('production origin survives a controlled offline reload and exports the def
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
     await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-    await page.getByLabel('Foreground scale').fill('0.82')
+    await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.82')
     const offlineZip = await downloadDefault(page)
 
     verifyCandidateIdentity()

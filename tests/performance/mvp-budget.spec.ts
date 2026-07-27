@@ -120,7 +120,7 @@ async function importSource(page: Page): Promise<number> {
   await clearMetric(page, performanceMetricNames.pathOnlyImport)
   await page.getByLabel('Choose source image').setInputFiles(FIXTURE_PATH)
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
-  await expect(page.getByLabel('Foreground scale')).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   for (const target of ['Android', 'iOS', 'Web']) {
     await expect(page.getByRole('checkbox', { name: `Include ${target} in Preview and Download` })).toBeChecked()
@@ -173,7 +173,7 @@ test('meets the frozen production performance budgets', async ({ browser }) => {
   for (let contextIndex = 0; contextIndex < PREVIEW_CONTEXTS; contextIndex += 1) {
     const run = await freshPage(browser)
     await importSource(run.page)
-    const scale = run.page.getByLabel('Foreground scale')
+    const scale = run.page.getByRole('slider', { name: 'Foreground scale', exact: true })
     for (let sampleIndex = 0; sampleIndex < PREVIEW_SAMPLES_PER_CONTEXT; sampleIndex += 1) {
       await clearMetric(run.page, performanceMetricNames.previewResponse)
       await scale.fill(sampleIndex % 2 === 0 ? '0.81' : '0.82')

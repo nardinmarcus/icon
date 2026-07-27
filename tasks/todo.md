@@ -2751,3 +2751,32 @@ None — can start immediately.
 
 - 不引入第二份 Source、独立 pane context、持久化 variant、第二套 resolver/raster backend、diff/score/reveal UI 或移动端 A/B。
 - 不修改 ProjectDocument/schema/migration、Doctor/export/artifact 权威，也不进入 Public MVP candidate、native/browser/human/device evidence、deployment、production 或 certification 路线。
+
+## GitHub Issue #75：交付 Preview、Doctor 与 Download 的精确 recipe 数值控件
+
+### Issue #75 Implementation Progress
+
+- [x] 起点门禁：fresh worktree 为 clean `d0d93c3b7d0f9cc73e3d551a716fdc55d6d9da72`；live `origin/main` 与固定点相同
+- [x] 规格门禁：完整读取 #74/#75 正文与评论；#75 为 Open、`ready-for-agent`、Parent #74、Blocked by None
+- [ ] RED→GREEN：七个 slider 均有相邻精确数字输入，双向同步且只更新既有 canonical recipe field
+- [ ] RED→GREEN：invalid draft、blur/Enter/Escape、Arrow step 与一次 focus session 一条 Undo 满足正式合同
+- [ ] RED→GREEN：shared/sparse、context switch、busy/export 与 A/B Current-only 保持既有权威边界
+- [ ] RED→GREEN：fixed-clock real-browser Source → exact recipe → Live Preview → Icon Doctor → Download，证明 ProjectDocument/recovery/history/artifacts/raw ZIP 等价
+- [ ] 验证 a11y、Light/Dark、reduced motion、1440×900/768×1024/390×844/360×640/200% reflow
+- [ ] 运行 lint、typecheck、完整 Vitest、production build/public verifier、audit 与 clean serial zero-retry Chromium/Firefox/WebKit Playwright
+- [ ] 对 `d0d93c3b7d0f9cc73e3d551a716fdc55d6d9da72...HEAD` 完成 Standards + Spec 双轴 `/code-review`，修复全部实质发现并复验
+- [ ] 更新本节 Review、提交 Issue-scoped exact commit，保持 worktree clean；不 push/merge/close/relabel/deploy，不进入 release 路线
+
+### Issue #75 验证计划
+
+1. Paired controls → verify：Scale、Foreground X/Y、Padding、Gradient Angle、Background Image X/Y 各有一个带单位、范围、step、可访问名称及 44px target 的 editable number；slider 与 number 双向同步。
+2. Draft boundary → verify：empty/partial/non-numeric/non-finite/out-of-range/off-step 草稿均显示字段级关联错误且不改变 Preview/ProjectDocument；blur/Enter 恢复 canonical display，Escape 恢复 focus-entry 项目且不留历史或 sparse intent。
+3. History/context → verify：一个 focus session 内多次有效更新只产生一条 Undo，Redo 只重放最终值；切换 target/scope/background kind/Source mode/layout 前结束有效会话或拒绝并恢复无效草稿。
+4. Shared/sparse/A-B → verify：shared 精确值传播给 inheriting scopes；Customize 只创建既有当前 field 的 sparse override；focus/no-op/invalid/Escape 不物化 override；A/B 中只更新 B · Current。
+5. Authority closure → verify：busy/ExportAttempt 同时禁用 slider/number；固定时钟下 slider 与 number 的等价值产生相同 formal project、recovery、history、Preview pixels、Doctor、artifact paths/bytes/hashes 与 raw ZIP bytes，draft/session/error 不进入任何持久产物。
+6. Responsive/accessibility → verify：规定的五种布局无横向 overflow，number 至少 16px、visible focus、invalid/error association、native selection/Arrow/Enter/Escape 可用，Light/Dark 与 normal/reduced motion 行为一致且无新增动画。
+7. Final gates → verify：每片保留 RED 证据后最小 GREEN；阶段性 typecheck/focused test 通过；最终 lint、typecheck、full Vitest、build/public verifier、audit、三引擎 serial zero-retry Playwright 全部明确 exit 0，review 两轴无实质发现。
+
+### Issue #75 Progress Review
+
+- 待实施完成后填写。

@@ -49,6 +49,11 @@ export function endProjectGesture(history: ProjectHistory): ProjectHistory {
   return state({ past: [...history.past, history.gestureStart], present: history.present, future: [] })
 }
 
+export function cancelProjectGesture(history: ProjectHistory): ProjectHistory {
+  if (!history.gestureStart) throw new IconError('history.gesture-missing', 'There is no active project gesture to cancel.')
+  return state({ past: history.past, present: history.gestureStart, future: history.future })
+}
+
 export function undoProject(history: ProjectHistory): ProjectHistory {
   if (history.gestureStart) throw new IconError('history.gesture-active', 'Finish the active gesture before undoing.')
   const previous = history.past.at(-1)

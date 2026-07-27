@@ -240,7 +240,7 @@ async function importPathOnlySource(page: Page): Promise<void> {
     path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
   )
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
-  await expect(page.getByLabel('Foreground scale')).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
@@ -305,7 +305,7 @@ async function importPathOnlySourceVia(page: Page, transport: ImageSourceTranspo
     }, { bytes, mimeType, name, transport })
   }
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
-  await expect(page.getByLabel('Foreground scale')).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toBeVisible()
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
@@ -343,6 +343,65 @@ async function sourceTransportEvidence(browser: Browser, transport: ImageSourceT
       projectBytes,
       projectDocument,
       previewSha256,
+      recovery,
+      zipBytes,
+    }
+  } finally {
+    await context.close()
+  }
+}
+
+type RecipeAuthoringSurface = 'slider' | 'numeric'
+
+async function exactScaleEvidence(browser: Browser, authoring: RecipeAuthoringSurface) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  try {
+    await page.clock.setFixedTime(new Date('2026-07-27T00:00:00.000Z'))
+    await page.goto('/')
+    await importPathOnlySource(page)
+    const before = await previewPixelEvidence(page)
+
+    if (authoring === 'slider') {
+      await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.72')
+    } else {
+      const numeric = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+      await numeric.fill('72')
+      await numeric.press('Enter')
+    }
+    await expect(page.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toHaveValue('72')
+    await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.72')
+    const edited = await previewPixelEvidence(page)
+    expect(edited.sha256).not.toBe(before.sha256)
+
+    await page.getByRole('button', { name: 'Undo' }).click()
+    const undone = await previewPixelEvidence(page)
+    expect(undone).toEqual(before)
+    await page.getByRole('button', { name: 'Redo' }).click()
+    const redone = await previewPixelEvidence(page)
+    expect(redone).toEqual(edited)
+    await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+    const recovery = await recoverySnapshot(page)
+
+    const savePromise = page.waitForEvent('download')
+    await clickProjectAction(page, 'Save Project')
+    const projectBytes = await downloadBytes(await savePromise)
+    await closeFileMenu(page)
+    const projectDocument = JSON.parse(
+      new TextDecoder().decode(unzipSync(projectBytes)['project.json']),
+    ) as { recipe: { foreground: { scale: number } } }
+
+    const exportPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    const zipBytes = await downloadBytes(await exportPromise)
+    const entries = unzipSync(zipBytes)
+    await expect(page.getByText('Last export passed')).toBeVisible()
+    return {
+      artifactHashes: artifactEntryHashes(entries),
+      doctor: new TextDecoder().decode(entries['icon-doctor.json']),
+      edited,
+      projectBytes,
+      projectDocument,
       recovery,
       zipBytes,
     }
@@ -410,6 +469,50 @@ test('keeps choose, drop, and focused paste exactly equivalent through Preview, 
   expect(paste.zipBytes).toEqual(choose.zipBytes)
 })
 
+test('keeps slider and exact numeric authoring equivalent through Preview, history, recovery, Doctor, and Download', async ({ browser }) => {
+  test.slow()
+  const slider = await exactScaleEvidence(browser, 'slider')
+  const numeric = await exactScaleEvidence(browser, 'numeric')
+
+  expect(slider.projectDocument.recipe.foreground.scale).toBe(0.72)
+  expect(numeric.projectDocument).toEqual(slider.projectDocument)
+  expect(numeric.edited).toEqual(slider.edited)
+  expect(numeric.recovery).toEqual(slider.recovery)
+  expect(numeric.projectBytes).toEqual(slider.projectBytes)
+  expect(numeric.doctor).toBe(slider.doctor)
+  expect(numeric.artifactHashes).toEqual(slider.artifactHashes)
+  expect(numeric.zipBytes).toEqual(slider.zipBytes)
+})
+
+test('settles valid and invalid numeric sessions before Preview Context and responsive layout changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const exactScale = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+
+  await exactScale.fill('80')
+  await page.getByRole('button', { name: 'Preview iOS' }).click()
+  await expect(exactScale).toHaveValue('80')
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(exactScale).toHaveValue('73')
+
+  await exactScale.fill('151')
+  await expect(exactScale).toHaveAttribute('aria-invalid', 'true')
+  await page.getByRole('button', { name: 'Preview Web' }).click()
+  await expect(exactScale).toHaveValue('73')
+  await expect(exactScale).toHaveAttribute('aria-invalid', 'false')
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Preview Android' }).click()
+  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await exactScale.fill('72')
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await expect(page.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
+  await expect(page.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toHaveValue('73')
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
+})
+
 test('captures a desktop baseline while Current remains the only editable project', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
@@ -434,7 +537,9 @@ test('captures a desktop baseline while Current remains the only editable projec
   await expect(page.getByText('No project changes since baseline', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
 
-  await page.getByLabel('Foreground scale').fill('0.72')
+  const exactScale = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+  await exactScale.fill('72')
+  await exactScale.press('Enter')
   await expect(page.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
   await expect(page.getByText('No project changes since baseline', { exact: true })).toHaveCount(0)
   expect(await canvasPixelEvidence(
@@ -483,7 +588,7 @@ test('freezes Baseline across sparse scope edits, target enablement, and their h
   const capturedPixels = await canvasPixelEvidence(baselineCanvas)
   expect(await canvasPixelEvidence(currentCanvas)).toEqual(capturedPixels)
 
-  await page.getByLabel('Foreground scale').fill('0.61')
+  await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.61')
   await expect(page.getByLabel('Web overrides')).toHaveText('Custom · 1')
   const sparsePixels = await canvasPixelEvidence(currentCanvas)
   expect(sparsePixels.sha256).not.toBe(capturedPixels.sha256)
@@ -940,7 +1045,7 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   await page.clock.setFixedTime(new Date('2026-07-26T00:00:00.000Z'))
   await page.goto('/')
   await importPathOnlySource(page)
-  await page.getByLabel('Foreground scale').focus()
+  await page.getByRole('slider', { name: 'Foreground scale', exact: true }).focus()
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
 
@@ -1004,7 +1109,7 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   expect(await saveFormalProject()).toEqual(projectBeforeEntry)
   expect(await readExportClosure()).toEqual(closureBeforeEntry)
 
-  await page.getByLabel('Foreground scale').fill('0.61')
+  await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.61')
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
   expect(await canvasPixelEvidence(baselineCanvas)).toEqual(capturedPixels)
   const editedPixels = await canvasPixelEvidence(currentCanvas)
@@ -1028,10 +1133,10 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   expect(await readExportClosure()).toEqual(closureBeforeUpdate)
 
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByLabel('Foreground scale')).toHaveValue('0.72')
+  await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.72')
   await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled()
   await page.getByRole('button', { name: 'Redo' }).click()
-  await expect(page.getByLabel('Foreground scale')).toHaveValue('0.61')
+  await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.61')
 })
 
 test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }) => {
@@ -1664,7 +1769,7 @@ test('normalizes PNG, JPEG, and static WebP before exporting raster-safe platfor
 test('coalesces a foreground scale gesture and preserves the edited intent in a project file', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)
-  const scale = page.getByLabel('Foreground scale')
+  const scale = page.getByRole('slider', { name: 'Foreground scale', exact: true })
 
   await scale.dispatchEvent('pointerdown')
   await scale.fill('0.8')
@@ -1742,8 +1847,8 @@ test('edits one solid background through preview, history, recovery, project, an
 test('persists normalized position and padding through RenderPlan platform outputs', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)
-  const positionX = page.getByLabel('Position X')
-  const padding = page.getByLabel('Padding')
+  const positionX = page.getByRole('slider', { name: 'Position X' }).first()
+  const padding = page.getByRole('slider', { name: 'Padding' })
 
   await positionX.fill('0.25')
   await padding.fill('0.1')
@@ -1949,7 +2054,7 @@ test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }
   await page.getByRole('button', { name: 'Linear' }).click()
   await page.getByLabel('Gradient start color').fill('#ff0000')
   await page.getByLabel('Gradient end color').fill('#0000ff')
-  await page.getByLabel('Angle').fill('0')
+  await page.getByRole('slider', { name: 'Angle' }).fill('0')
 
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByLabel('Gradient end color')).toHaveValue('#0b6bd3')
@@ -2052,12 +2157,13 @@ test('embeds, positions, restores, and delivers one normalized background image'
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(page.getByRole('button', { name: 'Contain' })).toHaveAttribute('aria-pressed', 'true')
 
-  const positionY = page.getByLabel('Position Y').last()
-  await positionY.dispatchEvent('pointerdown')
-  await positionY.fill('0.5')
-  await positionY.fill('1')
-  await positionY.dispatchEvent('pointerup')
-  await expect(positionY).toHaveValue('1')
+  await expect(page.getByRole('spinbutton', { name: 'Background image position X exact value' })).toBeVisible()
+  const exactPositionY = page.getByRole('spinbutton', { name: 'Background image position Y exact value' })
+  await exactPositionY.fill('50')
+  await exactPositionY.fill('100')
+  await exactPositionY.press('Enter')
+  await expect(exactPositionY).toHaveValue('100')
+  await expect(page.getByRole('slider', { name: 'Position Y' }).last()).toHaveValue('1')
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
 
   await page.getByLabel('Choose background image').setInputFiles({
@@ -2072,7 +2178,7 @@ test('embeds, positions, restores, and delivers one normalized background image'
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
   await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Contain' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByLabel('Position Y').last()).toHaveValue('1')
+  await expect(page.getByRole('slider', { name: 'Position Y' }).last()).toHaveValue('1')
 
   const savePromise = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
@@ -2099,7 +2205,7 @@ test('embeds, positions, restores, and delivers one normalized background image'
     buffer: projectBytes,
   })
   await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('Position Y').last()).toHaveValue('1')
+  await expect(page.getByRole('slider', { name: 'Position Y' }).last()).toHaveValue('1')
 
   const exportPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download ZIP' }).click()
@@ -2301,7 +2407,10 @@ test('keeps target lifecycle session state separate from sparse project override
   await androidPreview.click()
   await page.getByRole('button', { name: 'Customize Android' }).click()
   await expect(page.getByLabel('Android Adaptive scale override status')).toHaveText('Inherited')
-  await page.getByLabel('Foreground scale').fill('0.9')
+  const exactScale = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+  await exactScale.fill('90')
+  await exactScale.press('Enter')
+  await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.9')
   await expect(page.getByLabel('Android overrides')).toHaveText('Custom · 1')
   await expect(page.getByLabel('Android Adaptive scale override status')).toHaveText('Custom')
 
@@ -2354,10 +2463,10 @@ test('enables and delivers explicit iOS Dark and Tinted appearance variants', as
 
   await scopes.getByRole('button', { name: 'Tinted' }).click()
   await page.getByRole('button', { name: 'Enable iOS Tinted appearance' }).click()
-  await page.getByLabel('Foreground scale').fill('0.83')
+  await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.83')
   await page.getByRole('button', { name: 'Disable iOS Tinted appearance' }).click()
   await expect(page.getByText('Not delivered · iOS / Tinted is disabled')).toBeVisible()
-  await expect(page.getByLabel('Foreground scale')).toHaveValue('0.83')
+  await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.83')
   await page.getByRole('button', { name: 'Enable iOS Tinted appearance' }).click()
 
   const savePromise = page.waitForEvent('download')

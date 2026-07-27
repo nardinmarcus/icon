@@ -15,7 +15,7 @@ async function importPathOnlySource(page: Page): Promise<void> {
     path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
   )
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
-  await expect(page.getByLabel('Foreground scale')).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
@@ -70,6 +70,17 @@ for (const viewport of VIEWPORTS) {
     await expect(sceneSelector.getByRole('radio', { name: 'Home Screen' })).toHaveAttribute('aria-checked', 'true')
     await expect(sceneSelector.getByRole('radio', { name: 'Canvas' })).toHaveAttribute('aria-checked', 'false')
     await expect(page.getByRole('note', { name: 'Neutral contextual guidance · not device certification.' })).toBeVisible()
+    const numericControls = page.getByRole('spinbutton')
+    await expect(numericControls).toHaveCount(4)
+    const numericMetrics = await numericControls.evaluateAll((controls) => controls.map((control) => {
+      const bounds = control.parentElement?.getBoundingClientRect()
+      return {
+        fontSize: Number.parseFloat(getComputedStyle(control).fontSize),
+        height: bounds?.height ?? 0,
+        width: bounds?.width ?? 0,
+      }
+    }))
+    expect(numericMetrics.every(({ fontSize, height, width }) => fontSize >= 16 && height >= 44 && width >= 44)).toBe(true)
     const sceneHitAreas = await sceneChoices.evaluateAll((controls) => controls.map((control) => {
       const bounds = control.getBoundingClientRect()
       return { width: bounds.width, height: bounds.height }
@@ -321,7 +332,7 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
 
   const customizeAndroid = page.getByRole('button', { name: 'Customize Android' })
   await customizeAndroid.click()
-  await page.getByLabel('Foreground scale').fill('0.83')
+  await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.83')
   await page.getByRole('button', { name: 'Reset Android Adaptive to shared' }).click()
   await expect(customizeAndroid).toBeFocused()
 
@@ -485,6 +496,15 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
 
     await page.getByRole('tab', { name: 'Image', exact: true }).click()
     await importPathOnlySource(page)
+    const numeric = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+    await numeric.fill('151')
+    await expect(numeric).toHaveAttribute('aria-invalid', 'true')
+    await expect(numeric).toHaveAccessibleDescription(/25 to 150%.*1% steps/i)
+    await expectNoWcagViolations(page, `${viewport.label} numeric error`)
+    await numeric.blur()
+    await expect(numeric).toHaveAttribute('aria-invalid', 'false')
+    await expect(numeric).toHaveValue('73')
+
     const hexInput = page.getByRole('textbox', { name: 'Background hex value' })
     await hexInput.fill('invalid')
     await hexInput.blur()

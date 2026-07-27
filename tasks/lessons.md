@@ -1,5 +1,8 @@
 # Lessons
 
+- A responsive `matchMedia` callback must settle an active recipe transaction from the current history updater, not condition that settlement on captured draft state; the callback can observe an older render while the gesture is already active.
+- When a slider gains a similarly prefixed numeric companion label, browser tests must locate the slider by exact role and accessible name; Playwright label matching can otherwise resolve both controls and fail strict mode.
+- Numeric draft component tests must assert the focused input's `aria-describedby` text rather than query a global alert; jsdom can independently expose the existing Preview canvas alert in the same render.
 - Before publishing a GitHub Issue from a local draft, replace draft-only status language in the body, then read back title, body, labels, and comments before advancing to ticket creation.
 - Moving release-boundary copy must preserve every exact marker enforced by `verify-public-release.mjs`; relocate `Web technical preview`, `limited release`, and certification blockers together instead of paraphrasing only the visible sentence.
 - A flex-column scroll container does not guarantee a viewport-locked workbench: prevent direct panels from shrinking and fix the desktop app root to the viewport, then verify both panel clipping and attempted `window.scrollTo()` in a real browser.
@@ -337,3 +340,8 @@
 - Playwright 配置若运行 `vite preview`，源码修正后必须先重建 `dist` 再做浏览器 RED→GREEN；程序化焦点迁移还应在 WebKit 检查实际 computed outline，不能假设 `:focus-visible` 的启发式跨引擎一致。
 - 测试通过 `<details>` 浮层执行 Save/Open 后，若下一个操作离开该菜单，应显式关闭浮层；禁止用 forced click 绕过真实 pointer interception。
 - Recovery snapshot 保存完成不等于 formal project 已保存，也不会清除 dirty/beforeunload；不变性测试若要求 clean 基线，必须先走 canonical Save，再分别比较 formal bytes 与 recovery record。
+
+# Issue #75 precise numeric controls lessons
+
+- 响应式切换结束数字输入事务后，不能把焦点自动恢复到同一个精确数字框；其 `onFocus` 会立即开启一条新的空历史手势，既让 Undo 错误禁用，也会把后续输入附着到已经变化的 shared/sparse 上下文。
+- 数字 focus session 内的 canonical 更新可以即时驱动 Preview，但 recovery debounce 必须等事务完成；否则用户停留片刻再按 Escape，已取消的中间值仍会被写入恢复存储。Enter/blur 只保存最终值，Escape 则既恢复 focus-entry ProjectDocument，也跳过冗余恢复写入。

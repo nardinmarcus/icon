@@ -128,7 +128,7 @@ try {
     })
     await page.getByText('generated-background', { exact: true }).waitFor()
     await page.getByRole('button', { name: 'Contain', exact: true }).click()
-    await page.getByLabel('Position Y').last().fill('1')
+    await page.getByRole('slider', { name: 'Position Y' }).last().fill('1')
   }
   if (scenario === 'foreground-effect') {
     await page.getByRole('group', { name: 'Effect' }).getByText('Score', { exact: true }).click()

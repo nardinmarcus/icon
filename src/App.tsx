@@ -62,6 +62,7 @@ import { createRenderProject } from './render/plan'
 import { renderProjectPixels } from './render/raster'
 import {
   beginProjectGesture,
+  cancelProjectGesture,
   commitProject,
   createProjectHistory,
   endProjectGesture,
@@ -306,6 +307,143 @@ type AppProps = Readonly<{
 }>
 
 type ForegroundNumericField = 'scale' | 'positionX' | 'positionY' | 'padding'
+type RecipeNumericField =
+  | 'foreground-scale'
+  | 'foreground-position-x'
+  | 'foreground-position-y'
+  | 'foreground-padding'
+  | 'background-angle'
+  | 'background-image-position-x'
+  | 'background-image-position-y'
+type RecipeNumericDraft = Readonly<{
+  field: RecipeNumericField
+  value: string
+  error?: string
+}>
+type RecipeNumericInputProps = Readonly<{
+  field: RecipeNumericField
+  label: string
+  value: number
+  min: number
+  max: number
+  unit: '%' | '°'
+  draft?: RecipeNumericDraft
+  disabled: boolean
+  onBegin: (field: RecipeNumericField, value: string) => void
+  onDraft: (draft: RecipeNumericDraft) => void
+  onValidChange: (value: number, startedAt: number) => void
+  onFinish: (label: string) => void
+  onCancel: (label: string) => void
+}>
+
+function RecipeNumericInput({
+  field,
+  label,
+  value,
+  min,
+  max,
+  unit,
+  draft,
+  disabled,
+  onBegin,
+  onDraft,
+  onValidChange,
+  onFinish,
+  onCancel,
+}: RecipeNumericInputProps) {
+  const displayedValue = String(Math.round(value))
+  const activeDraft = draft?.field === field ? draft : undefined
+  const errorId = `${field}-numeric-error`
+  const fieldLabel = label.replace(' exact value', '')
+  return (
+    <div className={styles.recipeNumericControl}>
+      <label className={styles.recipeNumericField}>
+        <span className={styles.visuallyHidden}>{label}</span>
+        <input
+          type="text"
+          role="spinbutton"
+          inputMode="text"
+          aria-label={label}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={Math.round(value)}
+          aria-valuetext={`${displayedValue}${unit}`}
+          aria-invalid={Boolean(activeDraft?.error)}
+          aria-describedby={activeDraft?.error ? errorId : undefined}
+          value={activeDraft?.value ?? displayedValue}
+          disabled={disabled}
+          onFocus={(event) => onBegin(field, event.currentTarget.value)}
+          onChange={(event) => {
+            const nextDraft = event.target.value
+            const trimmed = nextDraft.trim()
+            const incomplete = trimmed === ''
+              || /^[+-]$/.test(trimmed)
+              || /^[+-]?\.$/.test(trimmed)
+              || /^[+-]?\d+\.$/.test(trimmed)
+              || /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?$/.test(trimmed)
+            if (incomplete) {
+              onDraft({ field, value: nextDraft, error: `Enter a complete value for ${fieldLabel}.` })
+              return
+            }
+            if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) {
+              onDraft({ field, value: nextDraft, error: `${fieldLabel} requires a numeric value.` })
+              return
+            }
+            const numeric = Number(trimmed)
+            if (!Number.isFinite(numeric)) {
+              onDraft({ field, value: nextDraft, error: `${fieldLabel} requires a finite value.` })
+              return
+            }
+            if (numeric < min || numeric > max) {
+              onDraft({
+                field,
+                value: nextDraft,
+                error: `${fieldLabel} accepts ${min} to ${max}${unit} in 1${unit} steps.`,
+              })
+              return
+            }
+            if (Math.abs(numeric - Math.round(numeric)) > Number.EPSILON) {
+              onDraft({
+                field,
+                value: nextDraft,
+                error: `${fieldLabel} uses 1${unit} steps; ${trimmed}${unit} is not supported.`,
+              })
+              return
+            }
+            onDraft({ field, value: nextDraft })
+            onValidChange(numeric, event.timeStamp)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+              event.preventDefault()
+              const parsed = Number(activeDraft?.value ?? displayedValue)
+              const base = Number.isFinite(parsed) && Number.isInteger(parsed) && parsed >= min && parsed <= max
+                ? parsed
+                : Math.round(value)
+              const next = base + (event.key === 'ArrowUp' ? 1 : -1)
+              if (next < min || next > max) return
+              onDraft({ field, value: String(next) })
+              onValidChange(next, event.timeStamp)
+            }
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              onFinish(fieldLabel)
+              event.currentTarget.blur()
+            }
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              onCancel(fieldLabel)
+              event.currentTarget.blur()
+            }
+          }}
+          onBlur={() => onFinish(fieldLabel)}
+        />
+        <span aria-hidden="true">{unit}</span>
+      </label>
+      {activeDraft?.error ? <p id={errorId} className={styles.fieldError} role="alert">{activeDraft.error}</p> : null}
+    </div>
+  )
+}
 type BackgroundColorField = 'solid' | 'start' | 'end'
 type DoctorState = 'unvalidated' | 'validating' | 'reviewing' | 'passed' | 'passed-with-warnings' | 'failed'
 type DoctorResult = Readonly<{
@@ -884,6 +1022,7 @@ export function App({
   const [backgroundDraft, setBackgroundDraft] = useState<Readonly<{ field: BackgroundColorField; value: string }>>()
   const [backgroundError, setBackgroundError] = useState<Readonly<{ field: BackgroundColorField; message: string }>>()
   const [backgroundImageError, setBackgroundImageError] = useState<string>()
+  const [recipeNumericDraft, setRecipeNumericDraft] = useState<RecipeNumericDraft>()
   const [status, setStatus] = useState('Choose a source image to begin.')
   const [activity, setActivity] = useState<'export' | 'save' | 'open' | 'background' | 'update' | 'clear'>()
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
@@ -921,6 +1060,8 @@ export function App({
   const statusGeneration = useRef(0)
   const recoverySaveEpoch = useRef(0)
   const recoverySaveSuppressed = useRef(false)
+  const recipeNumericEditing = useRef(false)
+  const skipRecipeRecoveryProject = useRef<ProjectDocument | undefined>(undefined)
   const responsiveFocusTarget = useRef<ResponsiveFocusTarget | undefined>(undefined)
   const pendingCompareFocus = useRef(false)
   const pendingCompareEntryFocus = useRef(false)
@@ -963,7 +1104,19 @@ export function App({
 
   const project: ProjectDocument | undefined = history?.present
   const singleColumnLayout = useSingleColumnLayout(() => {
-    responsiveFocusTarget.current = captureResponsiveFocusTarget()
+    const focusTarget = captureResponsiveFocusTarget()
+    const activeHistory = historyRef.current
+    const changed = activeHistory?.gestureStart !== undefined
+      && activeHistory.gestureStart !== activeHistory.present
+    recipeNumericEditing.current = false
+    setRecipeNumericDraft(undefined)
+    setHistory((current) => current?.gestureStart ? endProjectGesture(current) : current)
+    if (changed) {
+      recoverySaveEpoch.current += 1
+      setRecoverySaveRevision(recoverySaveEpoch.current)
+    }
+    if (recipeNumericDraft?.error) updateStatus('Recipe value unchanged · invalid draft discarded before layout change')
+    responsiveFocusTarget.current = focusTarget?.ariaLabel?.endsWith(' exact value') ? undefined : focusTarget
   })
   const compareLayout = useCompareLayout((matches) => {
     if (matches || !compareBaseline) return
@@ -1225,6 +1378,11 @@ export function App({
 
   useEffect(() => {
     if (!project || recoverySaveSuppressed.current) return
+    if (skipRecipeRecoveryProject.current === project) {
+      skipRecipeRecoveryProject.current = undefined
+      return
+    }
+    if (recipeNumericEditing.current) return
     const generation = statusGeneration.current
     const epoch = recoverySaveEpoch.current
     const timer = window.setTimeout(() => {
@@ -1911,6 +2069,37 @@ export function App({
       return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
     })
     updateStatus(`${label} · ${percentage(value, signed)}`)
+  }
+
+  function finishRecipeNumericEdit(label: string) {
+    if (!recipeNumericEditing.current) return
+    const activeHistory = historyRef.current
+    const changed = activeHistory?.gestureStart !== undefined
+      && activeHistory.gestureStart !== activeHistory.present
+    recipeNumericEditing.current = false
+    if (recipeNumericDraft?.error) updateStatus(`${label} unchanged · invalid draft discarded`)
+    setRecipeNumericDraft(undefined)
+    handleForegroundPointerEnd()
+    if (changed) {
+      recoverySaveEpoch.current += 1
+      setRecoverySaveRevision(recoverySaveEpoch.current)
+    }
+  }
+
+  function cancelRecipeNumericEdit(label: string) {
+    if (!recipeNumericEditing.current) return
+    const activeHistory = historyRef.current
+    if (activeHistory?.gestureStart) skipRecipeRecoveryProject.current = activeHistory.gestureStart
+    recipeNumericEditing.current = false
+    setRecipeNumericDraft(undefined)
+    setHistory((current) => current?.gestureStart ? cancelProjectGesture(current) : current)
+    updateStatus(`${label} restored · project unchanged`)
+  }
+
+  function beginRecipeNumericEdit(field: RecipeNumericField, value: string) {
+    recipeNumericEditing.current = true
+    setRecipeNumericDraft({ field, value })
+    handleForegroundPointerDown()
   }
 
   function handleTrimChange(event: ChangeEvent<HTMLInputElement>) {
@@ -2752,6 +2941,15 @@ export function App({
     </div>
   )
 
+  const recipeNumericSharedProps = {
+    draft: recipeNumericDraft,
+    disabled: busy,
+    onBegin: beginRecipeNumericEdit,
+    onDraft: setRecipeNumericDraft,
+    onFinish: finishRecipeNumericEdit,
+    onCancel: cancelRecipeNumericEdit,
+  } satisfies Pick<RecipeNumericInputProps, 'draft' | 'disabled' | 'onBegin' | 'onDraft' | 'onFinish' | 'onCancel'>
+
   const foregroundPanel = project && editingRecipe ? (
     <div className={styles.panel} data-workbench-section="foreground">
       <div className={styles.panelHeading}>
@@ -2774,26 +2972,40 @@ export function App({
               {overrideFieldMarker('foreground', 'scale')}
             </span>
           </div>
-          <input
-            id="foreground-scale"
-            aria-label="Foreground scale"
-            type="range"
-            min="0.25"
-            max="1.5"
-            step="0.01"
-            value={editingRecipe.foreground.scale}
-            disabled={busy}
-            onPointerDown={handleForegroundPointerDown}
-            onPointerUp={handleForegroundPointerEnd}
-            onPointerCancel={handleForegroundPointerEnd}
-            onBlur={handleForegroundPointerEnd}
-            onChange={(event) => handleForegroundChange(
-              'scale',
-              Number(event.target.value),
-              'Foreground scale',
-              event.timeStamp,
-            )}
-          />
+          <div className={styles.recipeInputPair}>
+            <input
+              id="foreground-scale"
+              aria-label="Foreground scale"
+              type="range"
+              min="0.25"
+              max="1.5"
+              step="0.01"
+              value={editingRecipe.foreground.scale}
+              disabled={busy}
+              onPointerDown={handleForegroundPointerDown}
+              onPointerUp={handleForegroundPointerEnd}
+              onPointerCancel={handleForegroundPointerEnd}
+              onBlur={handleForegroundPointerEnd}
+              onChange={(event) => handleForegroundChange(
+                'scale',
+                Number(event.target.value),
+                'Foreground scale',
+                event.timeStamp,
+              )}
+            />
+            <RecipeNumericInput
+              {...recipeNumericSharedProps}
+              field="foreground-scale"
+              label="Foreground scale exact value"
+              value={editingRecipe.foreground.scale * 100}
+              min={25}
+              max={150}
+              unit="%"
+              onValidChange={(value, startedAt) => handleForegroundChange(
+                'scale', value / 100, 'Foreground scale', startedAt,
+              )}
+            />
+          </div>
         </div>
         <div className={styles.framingGrid}>
           <div className={styles.recipeControl}>
@@ -2804,26 +3016,40 @@ export function App({
                 {overrideFieldMarker('foreground', 'positionX')}
               </span>
             </div>
-            <input
-              id="foreground-position-x"
-              type="range"
-              min="-1"
-              max="1"
-              step="0.01"
-              value={editingRecipe.foreground.positionX}
-              disabled={busy}
-              onPointerDown={handleForegroundPointerDown}
-              onPointerUp={handleForegroundPointerEnd}
-              onPointerCancel={handleForegroundPointerEnd}
-              onBlur={handleForegroundPointerEnd}
-              onChange={(event) => handleForegroundChange(
-                'positionX',
-                Number(event.target.value),
-                'Foreground X',
-                event.timeStamp,
-                true,
-              )}
-            />
+            <div className={styles.recipeInputPair}>
+              <input
+                id="foreground-position-x"
+                type="range"
+                min="-1"
+                max="1"
+                step="0.01"
+                value={editingRecipe.foreground.positionX}
+                disabled={busy}
+                onPointerDown={handleForegroundPointerDown}
+                onPointerUp={handleForegroundPointerEnd}
+                onPointerCancel={handleForegroundPointerEnd}
+                onBlur={handleForegroundPointerEnd}
+                onChange={(event) => handleForegroundChange(
+                  'positionX',
+                  Number(event.target.value),
+                  'Foreground X',
+                  event.timeStamp,
+                  true,
+                )}
+              />
+              <RecipeNumericInput
+                {...recipeNumericSharedProps}
+                field="foreground-position-x"
+                label="Foreground position X exact value"
+                value={editingRecipe.foreground.positionX * 100}
+                min={-100}
+                max={100}
+                unit="%"
+                onValidChange={(value, startedAt) => handleForegroundChange(
+                  'positionX', value / 100, 'Foreground X', startedAt, true,
+                )}
+              />
+            </div>
           </div>
           <div className={styles.recipeControl}>
             <div className={styles.recipeHeading}>
@@ -2833,26 +3059,40 @@ export function App({
                 {overrideFieldMarker('foreground', 'positionY')}
               </span>
             </div>
-            <input
-              id="foreground-position-y"
-              type="range"
-              min="-1"
-              max="1"
-              step="0.01"
-              value={editingRecipe.foreground.positionY}
-              disabled={busy}
-              onPointerDown={handleForegroundPointerDown}
-              onPointerUp={handleForegroundPointerEnd}
-              onPointerCancel={handleForegroundPointerEnd}
-              onBlur={handleForegroundPointerEnd}
-              onChange={(event) => handleForegroundChange(
-                'positionY',
-                Number(event.target.value),
-                'Foreground Y',
-                event.timeStamp,
-                true,
-              )}
-            />
+            <div className={styles.recipeInputPair}>
+              <input
+                id="foreground-position-y"
+                type="range"
+                min="-1"
+                max="1"
+                step="0.01"
+                value={editingRecipe.foreground.positionY}
+                disabled={busy}
+                onPointerDown={handleForegroundPointerDown}
+                onPointerUp={handleForegroundPointerEnd}
+                onPointerCancel={handleForegroundPointerEnd}
+                onBlur={handleForegroundPointerEnd}
+                onChange={(event) => handleForegroundChange(
+                  'positionY',
+                  Number(event.target.value),
+                  'Foreground Y',
+                  event.timeStamp,
+                  true,
+                )}
+              />
+              <RecipeNumericInput
+                {...recipeNumericSharedProps}
+                field="foreground-position-y"
+                label="Foreground position Y exact value"
+                value={editingRecipe.foreground.positionY * 100}
+                min={-100}
+                max={100}
+                unit="%"
+                onValidChange={(value, startedAt) => handleForegroundChange(
+                  'positionY', value / 100, 'Foreground Y', startedAt, true,
+                )}
+              />
+            </div>
           </div>
         </div>
         {!editingContext || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
@@ -2864,25 +3104,39 @@ export function App({
                 {overrideFieldMarker('foreground', 'padding')}
               </span>
             </div>
-            <input
-              id="foreground-padding"
-              type="range"
-              min="0"
-              max="0.45"
-              step="0.01"
-              value={editingRecipe.foreground.padding}
-              disabled={busy}
-              onPointerDown={handleForegroundPointerDown}
-              onPointerUp={handleForegroundPointerEnd}
-              onPointerCancel={handleForegroundPointerEnd}
-              onBlur={handleForegroundPointerEnd}
-              onChange={(event) => handleForegroundChange(
-                'padding',
-                Number(event.target.value),
-                'Foreground padding',
-                event.timeStamp,
-              )}
-            />
+            <div className={styles.recipeInputPair}>
+              <input
+                id="foreground-padding"
+                type="range"
+                min="0"
+                max="0.45"
+                step="0.01"
+                value={editingRecipe.foreground.padding}
+                disabled={busy}
+                onPointerDown={handleForegroundPointerDown}
+                onPointerUp={handleForegroundPointerEnd}
+                onPointerCancel={handleForegroundPointerEnd}
+                onBlur={handleForegroundPointerEnd}
+                onChange={(event) => handleForegroundChange(
+                  'padding',
+                  Number(event.target.value),
+                  'Foreground padding',
+                  event.timeStamp,
+                )}
+              />
+              <RecipeNumericInput
+                {...recipeNumericSharedProps}
+                field="foreground-padding"
+                label="Foreground padding exact value"
+                value={editingRecipe.foreground.padding * 100}
+                min={0}
+                max={45}
+                unit="%"
+                onValidChange={(value, startedAt) => handleForegroundChange(
+                  'padding', value / 100, 'Foreground padding', startedAt,
+                )}
+              />
+            </div>
           </div>
         ) : null}
         {!editingContext || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
@@ -3095,20 +3349,32 @@ export function App({
                   {overrideFieldMarker('background', 'background')}
                 </span>
               </div>
-              <input
-                id="background-angle"
-                type="range"
-                min="0"
-                max="359"
-                step="1"
-                value={background.angleDegrees}
-                disabled={busy}
-                onPointerDown={handleForegroundPointerDown}
-                onPointerUp={handleForegroundPointerEnd}
-                onPointerCancel={handleForegroundPointerEnd}
-                onBlur={handleForegroundPointerEnd}
-                onChange={(event) => handleBackgroundAngleChange(Number(event.target.value))}
-              />
+              <div className={styles.recipeInputPair}>
+                <input
+                  id="background-angle"
+                  type="range"
+                  min="0"
+                  max="359"
+                  step="1"
+                  value={background.angleDegrees}
+                  disabled={busy}
+                  onPointerDown={handleForegroundPointerDown}
+                  onPointerUp={handleForegroundPointerEnd}
+                  onPointerCancel={handleForegroundPointerEnd}
+                  onBlur={handleForegroundPointerEnd}
+                  onChange={(event) => handleBackgroundAngleChange(Number(event.target.value))}
+                />
+                <RecipeNumericInput
+                  {...recipeNumericSharedProps}
+                  field="background-angle"
+                  label="Gradient angle exact value"
+                  value={background.angleDegrees}
+                  min={0}
+                  max={359}
+                  unit="°"
+                  onValidChange={(value) => handleBackgroundAngleChange(value)}
+                />
+              </div>
               <small className={styles.controlHint}>0° runs left to right; 90° runs top to bottom.</small>
             </div>
           </div>
@@ -3162,20 +3428,32 @@ export function App({
                     {overrideFieldMarker('background', 'background')}
                   </span>
                 </div>
-                <input
-                  id="background-image-position-x"
-                  type="range"
-                  min="-1"
-                  max="1"
-                  step="0.01"
-                  value={background.positionX}
-                  disabled={busy}
-                  onPointerDown={handleForegroundPointerDown}
-                  onPointerUp={handleForegroundPointerEnd}
-                  onPointerCancel={handleForegroundPointerEnd}
-                  onBlur={handleForegroundPointerEnd}
-                  onChange={(event) => handleBackgroundPositionChange('positionX', Number(event.target.value))}
-                />
+                <div className={styles.recipeInputPair}>
+                  <input
+                    id="background-image-position-x"
+                    type="range"
+                    min="-1"
+                    max="1"
+                    step="0.01"
+                    value={background.positionX}
+                    disabled={busy}
+                    onPointerDown={handleForegroundPointerDown}
+                    onPointerUp={handleForegroundPointerEnd}
+                    onPointerCancel={handleForegroundPointerEnd}
+                    onBlur={handleForegroundPointerEnd}
+                    onChange={(event) => handleBackgroundPositionChange('positionX', Number(event.target.value))}
+                  />
+                  <RecipeNumericInput
+                    {...recipeNumericSharedProps}
+                    field="background-image-position-x"
+                    label="Background image position X exact value"
+                    value={background.positionX * 100}
+                    min={-100}
+                    max={100}
+                    unit="%"
+                    onValidChange={(value) => handleBackgroundPositionChange('positionX', value / 100)}
+                  />
+                </div>
               </div>
               <div className={styles.recipeControl}>
                 <div className={styles.recipeHeading}>
@@ -3185,20 +3463,32 @@ export function App({
                     {overrideFieldMarker('background', 'background')}
                   </span>
                 </div>
-                <input
-                  id="background-image-position-y"
-                  type="range"
-                  min="-1"
-                  max="1"
-                  step="0.01"
-                  value={background.positionY}
-                  disabled={busy}
-                  onPointerDown={handleForegroundPointerDown}
-                  onPointerUp={handleForegroundPointerEnd}
-                  onPointerCancel={handleForegroundPointerEnd}
-                  onBlur={handleForegroundPointerEnd}
-                  onChange={(event) => handleBackgroundPositionChange('positionY', Number(event.target.value))}
-                />
+                <div className={styles.recipeInputPair}>
+                  <input
+                    id="background-image-position-y"
+                    type="range"
+                    min="-1"
+                    max="1"
+                    step="0.01"
+                    value={background.positionY}
+                    disabled={busy}
+                    onPointerDown={handleForegroundPointerDown}
+                    onPointerUp={handleForegroundPointerEnd}
+                    onPointerCancel={handleForegroundPointerEnd}
+                    onBlur={handleForegroundPointerEnd}
+                    onChange={(event) => handleBackgroundPositionChange('positionY', Number(event.target.value))}
+                  />
+                  <RecipeNumericInput
+                    {...recipeNumericSharedProps}
+                    field="background-image-position-y"
+                    label="Background image position Y exact value"
+                    value={background.positionY * 100}
+                    min={-100}
+                    max={100}
+                    unit="%"
+                    onValidChange={(value) => handleBackgroundPositionChange('positionY', value / 100)}
+                  />
+                </div>
               </div>
             </div>
             <small className={styles.controlHint}>Position aligns the normalized image inside the square. Contain may leave transparent margins.</small>
