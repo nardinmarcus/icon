@@ -2511,6 +2511,133 @@ test('cancels an ExportAttempt while a warning is awaiting review', async ({ pag
   expect(downloads).toBe(0)
 })
 
+test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP', async ({ page }) => {
+  test.slow()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.clock.setFixedTime(new Date('2026-07-27T00:00:00.000Z'))
+  const zipDownloads: import('@playwright/test').Download[] = []
+  page.on('download', (download) => {
+    if (download.suggestedFilename().endsWith('.zip')) zipDownloads.push(download)
+  })
+
+  await page.goto('/')
+  await importPathOnlySource(page)
+  const effect = page.getByRole('group', { name: 'Effect' })
+  await effect.getByText('Drop Shadow', { exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  const firstSave = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  const projectBeforeFix = await downloadBytes(await firstSave)
+  await closeFileMenu(page)
+  await page.getByRole('button', { name: 'Compare' }).click()
+  const baselineCanvas = page.getByRole('img', { name: 'A · Baseline rendered icon preview' })
+  const currentCanvas = page.getByRole('img', { name: 'B · Current rendered icon preview' })
+  const warningPixels = await canvasPixelEvidence(baselineCanvas)
+  expect(await canvasPixelEvidence(currentCanvas)).toEqual(warningPixels)
+  const recoveryBeforeFix = await recoverySnapshot(page)
+  const authorityBeforeFix = {
+    undoDisabled: await page.getByRole('button', { name: 'Undo' }).isDisabled(),
+    redoDisabled: await page.getByRole('button', { name: 'Redo' }).isDisabled(),
+    beforeUnloadPrevented: await page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }),
+    enabledTargets: await page.getByRole('checkbox', { name: /in Preview and Download/ }).evaluateAll((inputs) => (
+      inputs.map((input) => (input as HTMLInputElement).checked)
+    )),
+  }
+
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const shadowIssue = page.getByRole('listitem').filter({ hasText: 'android.play.icon.no-outer-shadow' })
+  await expect(shadowIssue).toBeVisible()
+  const doctorIdentityBeforeFix = await shadowIssue.getAttribute('data-doctor-issue')
+  await shadowIssue.getByRole('button', { name: 'Fix: Google Play outer-shadow review' }).click()
+
+  await expect(page.getByRole('button', { name: 'Cancel Export' })).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('Fix · Android / Adaptive / Effect · make the correction')
+  await expect(effect).toBeFocused()
+  expect(zipDownloads).toHaveLength(0)
+  await expect(page.getByRole('group', { name: /A · Baseline · Android · Adaptive/ })).toBeVisible()
+  expect(await canvasPixelEvidence(baselineCanvas)).toEqual(warningPixels)
+  expect(await canvasPixelEvidence(currentCanvas)).toEqual(warningPixels)
+  await expect(shadowIssue).toHaveAttribute('data-doctor-issue', doctorIdentityBeforeFix ?? '')
+  expect(await recoverySnapshot(page)).toEqual(recoveryBeforeFix)
+  expect({
+    undoDisabled: await page.getByRole('button', { name: 'Undo' }).isDisabled(),
+    redoDisabled: await page.getByRole('button', { name: 'Redo' }).isDisabled(),
+    beforeUnloadPrevented: await page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }),
+    enabledTargets: await page.getByRole('checkbox', { name: /in Preview and Download/ }).evaluateAll((inputs) => (
+      inputs.map((input) => (input as HTMLInputElement).checked)
+    )),
+  }).toEqual(authorityBeforeFix)
+  const secondSave = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  expect(await downloadBytes(await secondSave)).toEqual(projectBeforeFix)
+  await closeFileMenu(page)
+
+  await effect.getByText('None', { exact: true }).click()
+  const correctedPixels = await canvasPixelEvidence(currentCanvas)
+  expect(correctedPixels.sha256).not.toBe(warningPixels.sha256)
+  expect(await canvasPixelEvidence(baselineCanvas)).toEqual(warningPixels)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(effect.getByRole('radio', { name: 'Drop Shadow', exact: true })).toBeChecked()
+  expect(await canvasPixelEvidence(currentCanvas)).toEqual(warningPixels)
+  await page.getByRole('button', { name: 'Redo' }).click()
+  await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+  expect(await canvasPixelEvidence(currentCanvas)).toEqual(correctedPixels)
+  await expect.poll(async () => {
+    const snapshot = await recoverySnapshot(page)
+    const recoveredProject = JSON.parse(new TextDecoder().decode(
+      unzipSync(Uint8Array.from(snapshot.bytes))['project.json'],
+    )) as { overrides: { android?: { recipe?: { foreground?: { effect?: string } } } } }
+    return recoveredProject.overrides.android?.recipe?.foreground?.effect
+  }).toBe('none')
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+  const correctedProjectSave = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  const correctedProjectBytes = await downloadBytes(await correctedProjectSave)
+  const correctedProject = JSON.parse(new TextDecoder().decode(
+    unzipSync(correctedProjectBytes)['project.json'],
+  )) as {
+    schemaVersion: number
+    recipe: { foreground: { effect: string } }
+    overrides: { android?: { recipe?: { foreground?: { effect?: string } } } }
+  }
+  expect(correctedProject).toMatchObject({
+    schemaVersion: 8,
+    recipe: { foreground: { effect: 'drop-shadow' } },
+    overrides: { android: { recipe: { foreground: { effect: 'none' } } } },
+  })
+  await closeFileMenu(page)
+  await effect.getByText('Drop Shadow', { exact: true }).click()
+  await openFileMenu(page)
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'doctor-fix-corrected.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: correctedProjectBytes,
+  })
+  await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+
+  const correctedDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const entries = unzipSync(await downloadBytes(await correctedDownload))
+  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+    issues: Array<{ ruleId: string }>
+  }
+  expect(report.issues.some((issue) => issue.ruleId === 'android.play.icon.no-outer-shadow')).toBe(false)
+  expect(zipDownloads).toHaveLength(1)
+  expect(Object.keys(entries)).toContain('icon-doctor.json')
+})
+
 test('keeps target lifecycle session state separate from sparse project overrides', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)

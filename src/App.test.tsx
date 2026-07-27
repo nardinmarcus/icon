@@ -82,16 +82,17 @@ function compiledText(text: string, fontId: string): ImportedText {
 
 function testDoctorIssue({
   issueId,
+  ruleId = `test.${issueId}`,
   severity,
   target = 'web',
   title,
 }: Readonly<{
   issueId: string
+  ruleId?: string
   severity: DoctorSeverity
   target?: 'android' | 'ios' | 'web' | 'export'
   title: string
 }>): DoctorIssue {
-  const ruleId = `test.${issueId}`
   const targetForConfirmation = target === 'export' ? 'web' : target
   return {
     schemaVersion: 1,
@@ -214,6 +215,19 @@ function testPwaRuntime(overrides: Partial<PwaRuntime> = {}): PwaRuntime {
 function stubDesktopCompareLayout(): void {
   vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
     matches: query === '(min-width: 1180px)',
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })))
+}
+
+function stubNarrowLayout(): void {
+  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+    matches: query === '(max-width: 899px)',
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
@@ -1690,6 +1704,349 @@ describe('App', () => {
     expect(screen.getByText('Ready to validate')).toBeVisible()
     expect(screen.queryByText('Last export passed')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toHaveFocus()
+  })
+
+  it('offers Fix only for the five approved warning rule identities', async () => {
+    const warnings = [
+      testDoctorIssue({
+        issueId: 'adaptive-safe-zone',
+        ruleId: 'android.launcher.adaptive.safe-zone',
+        severity: 'warning',
+        target: 'android',
+        title: 'Android adaptive safe zone',
+      }),
+      testDoctorIssue({
+        issueId: 'play-pre-mask',
+        ruleId: 'android.play.icon.no-pre-mask',
+        severity: 'warning',
+        target: 'android',
+        title: 'Google Play pre-mask',
+      }),
+      testDoctorIssue({
+        issueId: 'play-outer-shadow',
+        ruleId: 'android.play.icon.no-outer-shadow',
+        severity: 'warning',
+        target: 'android',
+        title: 'Google Play outer shadow',
+      }),
+      testDoctorIssue({
+        issueId: 'maskable-safe-zone',
+        ruleId: 'web.maskable.safe-zone',
+        severity: 'warning',
+        target: 'web',
+        title: 'Web maskable safe zone',
+      }),
+      testDoctorIssue({
+        issueId: 'maskable-transparency',
+        ruleId: 'web.maskable.transparency',
+        severity: 'warning',
+        target: 'web',
+        title: 'Web maskable transparency',
+      }),
+    ]
+    const noFixIssues = [
+      testDoctorIssue({
+        issueId: 'integration-info',
+        severity: 'info',
+        target: 'web',
+        title: 'External integration guidance',
+      }),
+      testDoctorIssue({
+        issueId: 'structural-error',
+        severity: 'error',
+        target: 'android',
+        title: 'Structural validator error',
+      }),
+      testDoctorIssue({
+        issueId: 'generic-export',
+        severity: 'error',
+        target: 'export',
+        title: 'Generic export failure',
+      }),
+      testDoctorIssue({
+        issueId: 'unknown-warning',
+        severity: 'warning',
+        target: 'web',
+        title: 'Unknown warning',
+      }),
+      testDoctorIssue({
+        issueId: 'wrong-severity',
+        ruleId: 'android.play.icon.no-outer-shadow',
+        severity: 'info',
+        target: 'android',
+        title: 'Info with an approved rule id',
+      }),
+    ]
+    const issues = [...warnings, ...noFixIssues]
+    const exporter = {
+      exportProject: vi.fn(async (_project, options) => {
+        options?.onIssues?.(issues)
+        const decision = await options?.reviewWarnings?.(warnings)
+        if (!decision || decision.kind === 'cancel') throw new DOMException('Cancelled.', 'AbortError')
+        throw new Error('This test does not continue the warning review.')
+      }),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'fix-warning-matrix')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    await screen.findByRole('button', { name: 'Review warning: Android adaptive safe zone' })
+
+    expect(screen.getAllByRole('button', { name: /^Fix:/ }).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Fix: Android adaptive safe zone',
+      'Fix: Google Play pre-mask',
+      'Fix: Google Play outer shadow',
+      'Fix: Web maskable safe zone',
+      'Fix: Web maskable transparency',
+    ])
+    for (const issue of noFixIssues) {
+      expect(screen.queryByRole('button', { name: `Fix: ${issue.title}` })).not.toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel Export' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export cancelled'))
+  })
+
+  it('offers Fix for the approved iOS Dark error and no structural error', async () => {
+    const darkError = testDoctorIssue({
+      issueId: 'ios-dark-transparency',
+      ruleId: 'ios.appicon.dark-has-transparency',
+      severity: 'error',
+      target: 'ios',
+      title: 'iOS Dark transparency',
+    })
+    const exporter = {
+      exportProject: vi.fn(async () => {
+        throw new IconError('ios.appicon.validation', 'iOS Dark validation failed.', {
+          doctorIssue: darkError,
+        })
+      }),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'fix-ios-error')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+
+    const fix = await screen.findByRole('button', { name: 'Fix: iOS Dark transparency' })
+    expect(fix).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Fix: Export failed/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save Project' }))
+    expect(fix).toBeDisabled()
+    fireEvent.click(fix)
+    expect(screen.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(fix).toBeEnabled())
+    fireEvent.click(fix)
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(
+      'Fix · iOS / Dark / Use transparent background · make the correction',
+    ))
+    expect(screen.getByRole('button', { name: 'Preview iOS' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(screen.getByRole('group', { name: 'iOS override scope' })).getByRole('button', { name: 'Dark' }))
+      .toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Use transparent background' })).toHaveFocus()
+    expect(screen.getByText('Dark appearance requires a transparent background for iOS delivery.')).toBeVisible()
+    expect(exporter.exportProject).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    {
+      ruleId: 'android.launcher.adaptive.safe-zone',
+      target: 'android' as const,
+      title: 'Android adaptive safe zone destination',
+      scope: 'Adaptive',
+      property: 'Foreground Scale',
+      focusRole: 'slider' as const,
+      focusName: 'Foreground scale',
+      alternative: ' · Position X/Y is an alternative.',
+    },
+    {
+      ruleId: 'android.play.icon.no-pre-mask',
+      target: 'android' as const,
+      title: 'Google Play background destination',
+      scope: 'Play Store',
+      property: 'Background',
+      focusRole: 'group' as const,
+      focusName: 'Background type',
+      alternative: '',
+    },
+    {
+      ruleId: 'web.maskable.safe-zone',
+      target: 'web' as const,
+      title: 'Web maskable scale destination',
+      scope: 'Maskable',
+      property: 'Foreground Scale',
+      focusRole: 'slider' as const,
+      focusName: 'Foreground scale',
+      alternative: ' · Position X/Y is an alternative.',
+    },
+    {
+      ruleId: 'web.maskable.transparency',
+      target: 'web' as const,
+      title: 'Web maskable background destination',
+      scope: 'Maskable',
+      property: 'Background',
+      focusRole: 'group' as const,
+      focusName: 'Background type',
+      alternative: '',
+    },
+  ])('navigates $ruleId to its exact visible control without editing', async ({
+    ruleId,
+    target,
+    title,
+    scope,
+    property,
+    focusRole,
+    focusName,
+    alternative,
+  }) => {
+    const warning = testDoctorIssue({
+      issueId: `navigate-${ruleId}`,
+      ruleId,
+      severity: 'warning',
+      target,
+      title,
+    })
+    let reviewDecision: WarningReviewDecision | undefined
+    const exporter = {
+      exportProject: vi.fn(async (_project, options) => {
+        options?.onIssues?.([warning])
+        reviewDecision = await options?.reviewWarnings?.([warning])
+        throw new DOMException('Cancelled.', 'AbortError')
+      }),
+    } as unknown as typeof ExportService
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, `fix-${target}-${scope}`)
+    const authorityBeforeFix = {
+      beforeUnloadPrevented: beforeUnloadPrevented(),
+      undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
+      recoverySaves: save.mock.calls.length,
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    fireEvent.click(await screen.findByRole('button', { name: `Fix: ${title}` }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(
+      `Fix · ${target === 'android' ? 'Android' : 'Web'} / ${scope} / ${property} · make the correction${alternative}`,
+    ))
+    expect(reviewDecision).toEqual({ kind: 'cancel' })
+    expect(screen.getByRole('button', { name: `Preview ${target === 'android' ? 'Android' : 'Web'}` }))
+      .toHaveAttribute('aria-pressed', 'true')
+    expect(within(screen.getByRole('group', { name: `${target === 'android' ? 'Android' : 'Web'} override scope` }))
+      .getByRole('button', { name: scope })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole(focusRole, { name: focusName })).toHaveFocus()
+    expect({
+      beforeUnloadPrevented: beforeUnloadPrevented(),
+      undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
+      recoverySaves: save.mock.calls.length,
+    }).toEqual(authorityBeforeFix)
+  })
+
+  it('fails closed when a mapped warning target is no longer enabled', async () => {
+    const warning = testDoctorIssue({
+      issueId: 'stale-android-shadow',
+      ruleId: 'android.play.icon.no-outer-shadow',
+      severity: 'warning',
+      target: 'android',
+      title: 'Stale Android shadow destination',
+    })
+    let reviewDecision: WarningReviewDecision | undefined
+    const exporter = {
+      exportProject: vi.fn(async (_project, options) => {
+        options?.onIssues?.([warning])
+        reviewDecision = await options?.reviewWarnings?.([warning])
+        throw new DOMException('Cancelled.', 'AbortError')
+      }),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'fix-disabled-target')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' }))
+    expect(screen.getByRole('button', { name: 'Preview iOS' })).toHaveAttribute('aria-pressed', 'true')
+    const authorityBeforeFix = {
+      beforeUnloadPrevented: beforeUnloadPrevented(),
+      undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
+      enabledTargets: screen.getAllByRole('checkbox', { name: /in Preview and Download/ })
+        .map((checkbox) => (checkbox as HTMLInputElement).checked),
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Fix: Stale Android shadow destination' }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Fix destination unavailable · follow Next action'))
+    expect(reviewDecision).toEqual({ kind: 'cancel' })
+    expect(screen.getByRole('button', { name: 'Preview iOS' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Stale Android shadow destination').closest('li')).toHaveFocus()
+    expect({
+      beforeUnloadPrevented: beforeUnloadPrevented(),
+      undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
+      enabledTargets: screen.getAllByRole('checkbox', { name: /in Preview and Download/ })
+        .map((checkbox) => (checkbox as HTMLInputElement).checked),
+    }).toEqual(authorityBeforeFix)
+  })
+
+  it('fails closed and restores Doctor item focus when the mapped control is missing', async () => {
+    const warning = testDoctorIssue({
+      issueId: 'missing-effect-control',
+      ruleId: 'android.play.icon.no-outer-shadow',
+      severity: 'warning',
+      target: 'android',
+      title: 'Missing Effect destination',
+    })
+    let reviewDecision: WarningReviewDecision | undefined
+    const exporter = {
+      exportProject: vi.fn(async (_project, options) => {
+        options?.onIssues?.([warning])
+        reviewDecision = await options?.reviewWarnings?.([warning])
+        throw new DOMException('Cancelled.', 'AbortError')
+      }),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'fix-missing-control')
+    const previewBeforeFix = screen.getByText('Preview · Android / Adaptive · Home Screen')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    const fix = await screen.findByRole('button', { name: 'Fix: Missing Effect destination' })
+    screen.getByRole('group', { name: 'Effect' }).remove()
+    fireEvent.click(fix)
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Fix destination unavailable · follow Next action'))
+    expect(reviewDecision).toEqual({ kind: 'cancel' })
+    expect(screen.getByText('Preview · Android / Adaptive · Home Screen')).toBe(previewBeforeFix)
+    expect(screen.getByText('Missing Effect destination').closest('li')).toHaveFocus()
+  })
+
+  it('uses the visible Preview Context as the narrow-layout Fix destination', async () => {
+    stubNarrowLayout()
+    const warning = testDoctorIssue({
+      issueId: 'narrow-maskable-scale',
+      ruleId: 'web.maskable.safe-zone',
+      severity: 'warning',
+      target: 'web',
+      title: 'Narrow Web maskable destination',
+    })
+    const exporter = {
+      exportProject: vi.fn(async (_project, options) => {
+        options?.onIssues?.([warning])
+        await options?.reviewWarnings?.([warning])
+        throw new DOMException('Cancelled.', 'AbortError')
+      }),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'fix-narrow-layout')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Fix: Narrow Web maskable destination' }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(
+      'Fix · Web / Maskable / Foreground Scale · requires a window at least 900px wide; make the correction · Position X/Y is an alternative.',
+    ))
+    expect(screen.getByRole('button', { name: 'Preview Web' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Customize Web' })).not.toBeInTheDocument()
+    expect(screen.getByText('Preview · Web / Maskable · Home Screen')).toHaveFocus()
+    expect(screen.queryByRole('group', { name: 'Web override scope' })).not.toBeInTheDocument()
   })
 
   it('cancels and aborts a pending warning review on unmount without downloading a late result', async () => {

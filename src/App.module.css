@@ -2156,6 +2156,7 @@
 }
 
 .reviewWarning,
+.doctorFix,
 .warningReviewActions button,
 .copyDiagnostics {
   min-height: 44px;
@@ -2170,11 +2171,23 @@
   font-weight: 650;
 }
 
-.reviewWarning {
+.reviewWarning,
+.doctorFix {
   justify-self: start;
 }
 
+.doctorFix {
+  min-width: 44px;
+}
+
+[data-doctor-fix-destination]:focus,
+[data-doctor-issue]:focus {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+}
+
 .reviewWarning:disabled,
+.doctorFix:disabled,
 .warningReviewActions button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
@@ -2472,6 +2485,7 @@
   }
 
   .reviewWarning,
+  .doctorFix,
   .warningReviewActions button,
   .copyDiagnostics {
     width: 100%;

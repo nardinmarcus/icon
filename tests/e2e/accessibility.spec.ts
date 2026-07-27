@@ -19,8 +19,10 @@ async function importPathOnlySource(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
-async function expectNoWcagViolations(page: Page, state: string): Promise<void> {
-  const results = await new AxeBuilder({ page }).withTags([...WCAG_TAGS]).analyze()
+async function expectNoWcagViolations(page: Page, state: string, include?: string): Promise<void> {
+  let builder = new AxeBuilder({ page }).withTags([...WCAG_TAGS])
+  if (include) builder = builder.include(include)
+  const results = await builder.analyze()
   const summary = results.violations.map((violation) => ({
     id: violation.id,
     impact: violation.impact,
@@ -546,6 +548,78 @@ test('moves export completion focus to Doctor and returns Cancel to Download', a
   await expect(page.getByRole('status')).toContainText('Export cancelled')
   const downloadButton = page.getByRole('button', { name: 'Download ZIP' })
   await expect(downloadButton).toBeFocused()
+})
+
+test('keeps Doctor Fix reachable and focus-visible across responsive and zoom-equivalent layouts', async ({ page }) => {
+  const scenarios = [
+    { label: 'desktop light', width: 1440, height: 900, colorScheme: 'light', reducedMotion: 'no-preference' },
+    { label: '900px dark reduced', width: 900, height: 900, colorScheme: 'dark', reducedMotion: 'reduce' },
+    { label: '899px light', width: 899, height: 900, colorScheme: 'light', reducedMotion: 'no-preference' },
+    { label: 'mobile light reduced', width: 390, height: 844, colorScheme: 'light', reducedMotion: 'reduce' },
+    { label: 'compact dark', width: 360, height: 640, colorScheme: 'dark', reducedMotion: 'no-preference' },
+    { label: '200% zoom-equivalent dark reduced', width: 720, height: 450, colorScheme: 'dark', reducedMotion: 'reduce' },
+  ] as const
+
+  let downloads = 0
+  page.on('download', () => { downloads += 1 })
+
+  for (const scenario of scenarios) {
+    downloads = 0
+    await page.emulateMedia({ colorScheme: scenario.colorScheme, reducedMotion: scenario.reducedMotion })
+    await page.setViewportSize({ width: scenario.width, height: scenario.height })
+    await page.goto('/')
+    await importPathOnlySource(page)
+    await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
+    await page.getByRole('button', { name: 'Download ZIP' }).click()
+
+    const issue = page.getByRole('listitem').filter({ hasText: 'android.play.icon.no-outer-shadow' })
+    const fix = issue.getByRole('button', { name: 'Fix: Google Play outer-shadow review' })
+    const issueActions = issue.getByRole('button')
+    await expect(issueActions).toHaveCount(2)
+    await expect(issueActions.first()).toHaveAccessibleName('Review warning: Google Play outer-shadow review')
+    await expect(issueActions.last()).toHaveAccessibleName('Fix: Google Play outer-shadow review')
+    await expect(fix).toHaveJSProperty('tagName', 'BUTTON')
+    const fixBounds = await fix.boundingBox()
+    expect(fixBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
+    expect(fixBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await fix.scrollIntoViewIfNeeded()
+    await expect(fix).toBeInViewport()
+    await expectNoWcagViolations(page, `${scenario.label} Doctor Fix`, '[data-doctor-issue]')
+    await issueActions.first().focus()
+    await page.keyboard.press('Tab')
+    await expect(fix).toBeFocused()
+    expect(await visibleFocusOutline(page, 'button[aria-label="Fix: Google Play outer-shadow review"]')).toBe(true)
+
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: 'Cancel Export' })).toHaveCount(0)
+    expect(downloads).toBe(0)
+
+    const destination = page.locator(
+      `[data-doctor-fix-destination="${scenario.width >= 900 ? 'effect' : 'preview-context'}"]`,
+    )
+    await expect(destination).toBeFocused()
+    await expect(destination).toBeInViewport()
+    expect(await visibleFocusOutline(
+      page,
+      `[data-doctor-fix-destination="${scenario.width >= 900 ? 'effect' : 'preview-context'}"]`,
+    )).toBe(true)
+
+    if (scenario.width >= 900) {
+      await expect(page.getByRole('button', { name: 'Customize Android' })).toHaveAttribute('aria-expanded', 'true')
+      await expect(page.getByRole('status')).toContainText('Fix · Android / Adaptive / Effect · make the correction')
+    } else {
+      await expect(page.getByRole('button', { name: 'Customize Android' })).toHaveCount(0)
+      await expect(page.getByRole('status')).toContainText('requires a window at least 900px wide')
+    }
+
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(scenario.width)
+
+    if (scenario.width === 720) {
+      await page.setViewportSize({ width: 900, height: 450 })
+      await expect(page.getByRole('button', { name: 'Customize Android' })).toHaveAttribute('aria-expanded', 'false')
+      await expect(page.locator('[data-doctor-fix-destination="preview-context"]')).toBeFocused()
+    }
+  }
 })
 
 test('exposes the offline notice as a named reachable status', async ({ page, context }) => {

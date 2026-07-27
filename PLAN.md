@@ -649,7 +649,9 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 - [x] 用户可以在浏览器工作台导入或创建 source、编辑共享配方、检查 Android/iOS/Web 预览与 Doctor，并原子下载全部已启用目标。
 - [x] 当前交付明确标记为 **Web Technical Preview**，不暗示原生、真实浏览器、真人或设备资格已经通过。
 - [ ] 每个后续产品增量都有独立规格、用户可感知验收和与风险相称的 Web/产品验证；发布资格基础设施不得成为其前置 Issue。
-- [ ] 推荐的下一条 tracer bullet：交付完整桌面 A/B Compare，以同一 Preview Context 并排比较临时冻结的 Baseline 与当前可编辑项目，同时保持 ProjectDocument、Doctor 与 Download 权威不变。
+- [x] 已交付完整桌面 A/B Compare：以同一 Preview Context 并排比较临时冻结的 Baseline 与当前可编辑项目，同时保持 ProjectDocument、Doctor 与 Download 权威不变。
+- [x] 已交付 deterministic Icon Doctor Fix navigation：从 Doctor 返回获批的 Preview 目标、scope 与控件，由用户修正 B · Current 后重新发起 Download，且不改变 ProjectDocument、A · Baseline 或原子 ZIP 权威。
+- 后续 Product MVP 增量以 GitHub Issue tracker 中经批准的票据为事实源；本计划不硬编码尚未批准的后继。
 
 ### 17.1 公共 MVP
 

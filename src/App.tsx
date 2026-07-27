@@ -120,6 +120,16 @@ type SourceView = (typeof sourceTabs)[number]['id']
 type PreviewScene = (typeof previewScenes)[number]['id']
 type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable'
 type IosAppearance = 'dark' | 'tinted'
+type DoctorFixControl = 'background' | 'effect' | 'foreground-scale' | 'ios-dark-transparent-background'
+
+type DoctorFixDestination = Readonly<{
+  target: Target
+  scope: TargetScope
+  control: DoctorFixControl
+  property: string
+  severity: DoctorIssue['severity']
+  alternative?: string
+}>
 
 const sourceExamples = sourceExampleCatalog.list()
 const sourceFonts = sourceTextCatalog.list()
@@ -139,6 +149,53 @@ const defaultTargetScopes: Readonly<Record<Target, TargetScope>> = {
   ios: 'any',
   web: 'base',
 }
+
+const doctorFixDestinations: Readonly<Record<string, DoctorFixDestination>> = Object.freeze({
+  'android.launcher.adaptive.safe-zone': Object.freeze({
+    target: 'android',
+    scope: 'adaptive',
+    control: 'foreground-scale',
+    property: 'Foreground Scale',
+    severity: 'warning',
+    alternative: 'Position X/Y is an alternative',
+  }),
+  'android.play.icon.no-pre-mask': Object.freeze({
+    target: 'android',
+    scope: 'play-store',
+    control: 'background',
+    property: 'Background',
+    severity: 'warning',
+  }),
+  'android.play.icon.no-outer-shadow': Object.freeze({
+    target: 'android',
+    scope: 'adaptive',
+    control: 'effect',
+    property: 'Effect',
+    severity: 'warning',
+  }),
+  'web.maskable.safe-zone': Object.freeze({
+    target: 'web',
+    scope: 'maskable',
+    control: 'foreground-scale',
+    property: 'Foreground Scale',
+    severity: 'warning',
+    alternative: 'Position X/Y is an alternative',
+  }),
+  'web.maskable.transparency': Object.freeze({
+    target: 'web',
+    scope: 'maskable',
+    control: 'background',
+    property: 'Background',
+    severity: 'warning',
+  }),
+  'ios.appicon.dark-has-transparency': Object.freeze({
+    target: 'ios',
+    scope: 'dark',
+    control: 'ios-dark-transparent-background',
+    property: 'Use transparent background',
+    severity: 'error',
+  }),
+})
 
 const singleColumnQuery = '(max-width: 899px)'
 const compareLayoutQuery = '(min-width: 1180px)'
@@ -462,6 +519,15 @@ type DoctorResult = Readonly<{
   issues: readonly DoctorIssue[]
   phase: ExportPhase
 }>
+type PendingDoctorFix = Readonly<{
+  phase: 'focus' | 'navigate' | 'refocus' | 'restore'
+  destination: DoctorFixDestination
+  doctorResult: DoctorResult
+  issueId: string
+  previousTarget: Target
+  previousScopes: Readonly<Record<Target, TargetScope>>
+  previousCustomizeOpen: boolean
+}>
 type WarningReviewState = Readonly<{
   project: ProjectDocument
   warnings: readonly DoctorIssue[]
@@ -591,6 +657,13 @@ function targetScopeLabel(scope: TargetScope): string {
   if (scope === 'tinted') return 'Tinted'
   if (scope === 'maskable') return 'Maskable'
   return 'Base'
+}
+
+function doctorFixDestination(issue: DoctorIssue): DoctorFixDestination | undefined {
+  const destination = doctorFixDestinations[issue.ruleId]
+  return destination?.target === issue.target && destination.severity === issue.severity
+    ? destination
+    : undefined
 }
 
 function targetScopeParentLabel(target: Target, scope: TargetScope): string {
@@ -1038,6 +1111,7 @@ export function App({
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [warningReview, setWarningReview] = useState<WarningReviewState>()
+  const [doctorFixRevision, setDoctorFixRevision] = useState(0)
   const [activeTarget, setActiveTarget] = useState<Target>('android')
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
   const [customizeOpen, setCustomizeOpen] = useState(false)
@@ -1058,6 +1132,14 @@ export function App({
   const textDraftGeneration = useRef(0)
   const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
   const targetCustomizeButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
+  const doctorFixControlRefs = useRef<Record<DoctorFixControl, HTMLElement | null>>({
+    background: null,
+    effect: null,
+    'foreground-scale': null,
+    'ios-dark-transparent-background': null,
+  })
+  const doctorIssueRefs = useRef<Record<string, HTMLLIElement | null>>({})
+  const previewContextRef = useRef<HTMLSpanElement>(null)
   const doctorHeadingRef = useRef<HTMLHeadingElement>(null)
   const pendingTargetFocus = useRef<Target | undefined>(undefined)
   const userActionGeneration = useRef(0)
@@ -1076,6 +1158,7 @@ export function App({
   const pendingCompareFocus = useRef(false)
   const pendingCompareEntryFocus = useRef(false)
   const pendingDoctorFocus = useRef(false)
+  const pendingDoctorFix = useRef<PendingDoctorFix | undefined>(undefined)
   const pendingImportPerformance = useRef<number | undefined>(undefined)
   const pendingPreviewPerformance = useRef<number | undefined>(undefined)
   const updateStatus = useCallback((value: string) => {
@@ -1249,6 +1332,91 @@ export function App({
     pendingCompareFocus.current = false
     compareButtonRef.current?.focus({ preventScroll: true })
   }, [compareBaseline])
+  useLayoutEffect(() => {
+    const pending = pendingDoctorFix.current
+    if (!pending || activity !== undefined) return
+    const advance = (phase: PendingDoctorFix['phase']) => {
+      pendingDoctorFix.current = { ...pending, phase }
+      setDoctorFixRevision((current) => current + 1)
+    }
+
+    if (project !== pending.doctorResult.project) {
+      pendingDoctorFix.current = undefined
+      const issueItem = doctorIssueRefs.current[pending.issueId]
+      const fallback = issueItem?.isConnected ? issueItem : doctorHeadingRef.current
+      fallback?.focus({ preventScroll: true })
+      updateStatus('Fix destination unavailable · follow Next action')
+      return
+    }
+    const restore = () => {
+      setActiveTarget(pending.previousTarget)
+      setTargetScopes(pending.previousScopes)
+      setCustomizeOpen(pending.previousCustomizeOpen)
+      setDoctorResult(pending.doctorResult)
+      advance('refocus')
+    }
+
+    if (pending.phase === 'navigate') {
+      const destinationAvailable = Boolean(
+        project?.enabledTargets.includes(pending.destination.target)
+        && targetScopeOptions(pending.destination.target).includes(pending.destination.scope),
+      )
+      if (!destinationAvailable) {
+        advance('restore')
+        return
+      }
+      pendingDoctorFix.current = { ...pending, phase: 'focus' }
+      setActiveTarget(pending.destination.target)
+      setTargetScopes((current) => ({
+        ...current,
+        [pending.destination.target]: pending.destination.scope,
+      }))
+      setCustomizeOpen(!singleColumnLayout)
+      setDoctorFixRevision((current) => current + 1)
+      return
+    }
+
+    if (pending.phase === 'restore') {
+      restore()
+      return
+    }
+
+    if (pending.phase === 'refocus') {
+      const issueItem = doctorIssueRefs.current[pending.issueId]
+      if (!issueItem?.isConnected) return
+      pendingDoctorFix.current = undefined
+      issueItem.focus({ preventScroll: true })
+      updateStatus('Fix destination unavailable · follow Next action')
+      return
+    }
+
+    const destinationContextReady = activeTarget === pending.destination.target
+      && activeScope === pending.destination.scope
+      && customizeOpen === !singleColumnLayout
+    if (!destinationContextReady) {
+      advance('restore')
+      return
+    }
+    const control = singleColumnLayout
+      ? previewContextRef.current
+      : doctorFixControlRefs.current[pending.destination.control]
+    if (!control?.isConnected) {
+      advance('restore')
+      return
+    }
+    control.focus()
+    if (document.activeElement !== control) {
+      advance('restore')
+      return
+    }
+    control.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    pendingDoctorFix.current = undefined
+    setDoctorResult(pending.doctorResult)
+    const alternative = pending.destination.alternative ? ` · ${pending.destination.alternative}.` : ''
+    updateStatus(singleColumnLayout
+      ? `Fix · ${targets.find((target) => target.id === pending.destination.target)?.name} / ${targetScopeLabel(pending.destination.scope)} / ${pending.destination.property} · requires a window at least 900px wide; make the correction${alternative}`
+      : `Fix · ${targets.find((target) => target.id === pending.destination.target)?.name} / ${targetScopeLabel(pending.destination.scope)} / ${pending.destination.property} · make the correction${alternative}`)
+  }, [activity, activeScope, activeTarget, customizeOpen, doctorFixRevision, project, singleColumnLayout, targetScopes, updateStatus])
   useLayoutEffect(() => {
     if (!compareBaseline || !pendingCompareEntryFocus.current) return
     pendingCompareEntryFocus.current = false
@@ -1845,6 +2013,24 @@ export function App({
     setWarningReview(undefined)
     updateStatus('Warnings reviewed · continuing the same export')
     resolve({ kind: 'confirm', confirmationKeys: warningConfirmationKeys })
+  }
+
+  function handleDoctorFix(issue: DoctorIssue) {
+    const destination = doctorFixDestination(issue)
+    if (!destination || !doctorResult || (activity !== undefined && activity !== 'export')) return
+    pendingDoctorFix.current = {
+      phase: 'navigate',
+      destination,
+      doctorResult,
+      issueId: issue.issueId,
+      previousTarget: activeTarget,
+      previousScopes: targetScopes,
+      previousCustomizeOpen: customizeOpen,
+    }
+    setDoctorFixRevision((current) => current + 1)
+    warningReviewResolver.current?.({ kind: 'cancel' })
+    warningReviewResolver.current = undefined
+    exportController.current?.abort()
   }
 
   async function handleCopyDiagnostics() {
@@ -2982,6 +3168,8 @@ export function App({
           </div>
           <div className={styles.recipeInputPair}>
             <input
+              ref={(node) => { doctorFixControlRefs.current['foreground-scale'] = node }}
+              data-doctor-fix-destination="foreground-scale"
               id="foreground-scale"
               aria-label="Foreground scale"
               type="range"
@@ -3171,8 +3359,11 @@ export function App({
         ) : null}
         {!editingContext || activeScope === 'base' || activeScope === 'adaptive' || activeScope === 'legacy' ? (
           <fieldset
+            ref={(node) => { doctorFixControlRefs.current.effect = node }}
+            data-doctor-fix-destination="effect"
             className={styles.effectControl}
             disabled={busy}
+            tabIndex={-1}
             aria-describedby="foreground-effect-help"
           >
             <legend><span>Effect</span>{overrideFieldMarker('foreground', 'effect')}</legend>
@@ -3286,6 +3477,8 @@ export function App({
         {editingDarkAppearance ? (
           <div className={styles.scopeReadOnly}>
             <button
+              ref={(node) => { doctorFixControlRefs.current['ios-dark-transparent-background'] = node }}
+              data-doctor-fix-destination="ios-dark-transparent-background"
               className={styles.scopeAction}
               type="button"
               disabled={busy || (background.kind === 'solid' && background.color.alpha === 0)}
@@ -3318,7 +3511,14 @@ export function App({
             {overrideFieldMarker('background', 'background')}
           </div>
         ) : null}
-        <div className={styles.backgroundModes} role="group" aria-label="Background type">
+        <div
+          ref={(node) => { doctorFixControlRefs.current.background = node }}
+          data-doctor-fix-destination="background"
+          className={styles.backgroundModes}
+          role="group"
+          aria-label="Background type"
+          tabIndex={-1}
+        >
           <button
             type="button"
             aria-pressed={background.kind === 'solid'}
@@ -3795,7 +3995,12 @@ export function App({
           <h2>Preview</h2>
         </div>
         <div className={styles.previewMeta}>
-          <span className={styles.previewContext}>
+          <span
+            ref={previewContextRef}
+            className={styles.previewContext}
+            data-doctor-fix-destination="preview-context"
+            tabIndex={-1}
+          >
             {`Preview · ${targets.find((target) => target.id === activeTarget)?.name} / ${targetScopeLabel(activeScope)}${project ? ` · ${previewScenes.find((scene) => scene.id === previewScene)?.label}` : ''}`}
           </span>
           {project ? (
@@ -4040,8 +4245,16 @@ export function App({
                       const canReview = issue.severity === 'warning'
                         && Boolean(activeWarningReview)
                         && Boolean(confirmationKey)
+                      const fixDestination = doctorFixDestination(issue)
                       return (
-                        <li className={styles.doctorIssue} data-severity={issue.severity} key={issue.issueId}>
+                        <li
+                          ref={(node) => { doctorIssueRefs.current[issue.issueId] = node }}
+                          className={styles.doctorIssue}
+                          data-doctor-issue={issue.issueId}
+                          data-severity={issue.severity}
+                          key={issue.issueId}
+                          tabIndex={-1}
+                        >
                           <div className={styles.doctorIssueHeader}>
                             <span>{issue.severity}</span>
                             <code>{issue.target} · {issue.ruleId}</code>
@@ -4075,6 +4288,17 @@ export function App({
                               onClick={() => { if (confirmationKey) handleReviewWarning(confirmationKey) }}
                             >
                               {reviewed ? 'Reviewed' : 'Review warning'}
+                            </button>
+                          ) : null}
+                          {fixDestination ? (
+                            <button
+                              className={styles.doctorFix}
+                              type="button"
+                              aria-label={`Fix: ${issue.title}`}
+                              disabled={activity !== undefined && activity !== 'export'}
+                              onClick={() => handleDoctorFix(issue)}
+                            >
+                              Fix
                             </button>
                           ) : null}
                         </li>
