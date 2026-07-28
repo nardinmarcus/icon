@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "status": "success",
+  "observedAt": "2026-07-28T16:02:30Z",
+  "provider": "Cloudflare Pages",
+  "accountName": "nardinmarcus",
+  "accountFingerprint": "sha256:946a0222b2ac",
+  "project": "icon",
+  "productionBranch": "main",
+  "sourceCommit": "e809024d490a525ba9f00144fbf690ebb4de2207",
+  "candidateId": "sha256-6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6",
+  "attemptCount": 1,
+  "exitCode": 0,
+  "deployment": {
+    "id": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+    "url": "https://d26f323a.icon-ai0.pages.dev",
+    "canonicalUrl": "https://icon.namooca.com",
+    "previousProductionDeploymentId": "d190496d-4355-4a54-87c3-56bc72226530"
+  },
+  "command": {
+    "shape": "wrangler pages deploy dist --project-name icon --branch main --commit-hash <source> --commit-message <candidate> --commit-dirty=false --no-bundle",
+    "stdoutBytes": 362,
+    "stdoutSha256": "sha256-fe4fbdcfbe28cddc4ab2bb9ac1931204a1f4229522b6d4548e94cf2fed6ba2cd",
+    "stderrBytes": 187,
+    "stderrSha256": "sha256-692c3cd70bf4137d084605b7f0c87403d6a0f8781c9498358f51433ec6b534bb"
+  },
+  "artifact": {
+    "preUploadVerified": true,
+    "postUploadVerified": true,
+    "manifestIdentity": "sha256-9df8c1a7c88b7863fd86b2e88f91db7e8fe1271b889b154ff1a0a9a58b334230",
+    "limitsIdentity": "sha256-8c7ecb0a3a0fe843dfc1f50a9d602f4fe735ad5b760fbd38f9a654e12a7a5289",
+    "fileCount": 259,
+    "totalBytes": 51350839
+  }
+}

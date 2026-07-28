@@ -2,10 +2,10 @@
   "schemaVersion": 2,
   "identityFormat": "icon-release-candidate/v2",
   "hashAlgorithm": "sha256",
-  "candidateId": "sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628",
-  "generatedAt": "2026-07-28T14:55:54.039Z",
+  "candidateId": "sha256-6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6",
+  "generatedAt": "2026-07-28T15:41:53.222Z",
   "fileCount": 633,
-  "totalBytes": 55467496,
+  "totalBytes": 55467768,
   "exclusions": {
     "ignoredByGit": true,
     "exactPaths": [
@@ -19,7 +19,7 @@
   "browserReleasePlan": {
     "path": "tasks/release-evidence/browser-release-plan.json",
     "bytes": 2088363,
-    "sha256": "sha256-20ad66c1dd7a27991a10fe895f815ef86527704e48838b8faa07bbc5cba586b3",
+    "sha256": "sha256-97ccc8ccf3a8fe9dd3308ad9f8a3cbb75cf7f68e41e295100eb3853926517760",
     "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6"
   },
   "files": [
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "scripts/run-automated-release-evidence.mjs",
-      "bytes": 23153,
-      "sha256": "sha256-04cdbd2974600259c7a24bbbd6904909a23fbe3d6a2ba7fb6eaf930c75d35528"
+      "bytes": 23177,
+      "sha256": "sha256-4e52b264ba7b33a0171c846e41c01f189433f1b849b754211ca92e67cd919ddc"
     },
     {
       "path": "scripts/run-edge-tart-ls-diagnostic.mjs",
@@ -2780,8 +2780,8 @@
     },
     {
       "path": "tests/release/automated-release-evidence.test.mjs",
-      "bytes": 15176,
-      "sha256": "sha256-18ee7ac526ba967035e04d790bfb9d7a415c75558c2eebd9a2539af693ca343e"
+      "bytes": 15424,
+      "sha256": "sha256-14a26e6f8a282e8f82823b1385aa500a3e81458963486158c10b657be0e6bf4c"
     },
     {
       "path": "tests/release/browser-release-evidence.test.mjs",

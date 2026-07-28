@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "checkedAt": "2026-07-28T16:05:32.331Z",
+  "candidateId": "sha256-6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6",
+  "origin": "https://d26f323a.icon-ai0.pages.dev",
+  "browser": {
+    "engine": "chromium",
+    "version": "149.0.7827.55"
+  },
+  "message": "Service Worker activation failed: [{\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"https://d26f323a.icon-ai0.pages.dev/\",\"controller\":null,\"registrations\":[]}},{\"phase\":\"activation-failed\",\"elapsedMs\":10036,\"state\":{\"available\":true,\"href\":\"https://d26f323a.icon-ai0.pages.dev/\",\"controller\":null,\"registrations\":[{\"scope\":\"https://d26f323a.icon-ai0.pages.dev/\",\"installing\":{\"scriptURL\":\"https://d26f323a.icon-ai0.pages.dev/sw.js\",\"state\":\"installing\"},\"waiting\":null,\"active\":null}]}}]",
+  "serviceWorkerReadiness": [
+    {
+      "phase": "before-ready",
+      "elapsedMs": 0,
+      "state": {
+        "available": true,
+        "href": "https://d26f323a.icon-ai0.pages.dev/",
+        "controller": null,
+        "registrations": []
+      }
+    },
+    {
+      "phase": "activation-failed",
+      "elapsedMs": 10036,
+      "state": {
+        "available": true,
+        "href": "https://d26f323a.icon-ai0.pages.dev/",
+        "controller": null,
+        "registrations": [
+          {
+            "scope": "https://d26f323a.icon-ai0.pages.dev/",
+            "installing": {
+              "scriptURL": "https://d26f323a.icon-ai0.pages.dev/sw.js",
+              "state": "installing"
+            },
+            "waiting": null,
+            "active": null
+          }
+        ]
+      }
+    }
+  ],
+  "phases": [
+    {
+      "phase": "initial-navigation-started",
+      "elapsedMs": 1323
+    },
+    {
+      "phase": "initial-navigation-completed",
+      "elapsedMs": 2929
+    }
+  ],
+  "serverLifecycle": {
+    "kind": "remote-deployed-origin",
+    "managedByTest": false
+  }
+}

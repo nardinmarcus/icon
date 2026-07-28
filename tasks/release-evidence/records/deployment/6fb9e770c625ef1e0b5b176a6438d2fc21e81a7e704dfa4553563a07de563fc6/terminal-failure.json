@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "classification": "TERMINAL_FAILURE",
+  "releaseState": "RELEASE_UNVERIFIED",
+  "phase": "post-upload-production-browser-acceptance",
+  "recordedAt": "2026-07-28T16:08:48Z",
+  "executorThreadId": "019fa95b-af22-7353-b9f9-73ec94120515",
+  "sourceCommit": "e809024d490a525ba9f00144fbf690ebb4de2207",
+  "candidateId": "sha256-6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6",
+  "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6",
+  "formalLocalGates": {
+    "status": "passed",
+    "runRecord": "tasks/release-evidence/records/automated/6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6/run.json",
+    "lint": "passed",
+    "typecheck": "passed",
+    "unit": {
+      "files": 55,
+      "tests": 594,
+      "workers": 1,
+      "status": "passed"
+    },
+    "buildAndPublicVerifier": "passed",
+    "buildBudget": {
+      "gzipBytes": 270764,
+      "budgetBytes": 358400,
+      "status": "passed"
+    },
+    "browserE2e": {
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "tests": 207,
+      "workers": 1,
+      "retries": 0,
+      "status": "passed"
+    },
+    "webGenerated": "passed",
+    "canonicalGolden": "passed",
+    "dependencyAudit": {
+      "vulnerabilities": 0,
+      "status": "passed"
+    }
+  },
+  "upload": {
+    "attemptCount": 1,
+    "exitCode": 0,
+    "status": "success",
+    "deploymentId": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+    "deploymentUrl": "https://d26f323a.icon-ai0.pages.dev",
+    "canonicalUrl": "https://icon.namooca.com",
+    "sourceCommit": "e809024d490a525ba9f00144fbf690ebb4de2207",
+    "branch": "main"
+  },
+  "httpVerification": {
+    "immutable": "passed",
+    "canonical": "passed",
+    "threeWayBodyClosure": "passed",
+    "criticalHeaders": "passed",
+    "webManifest": "passed"
+  },
+  "firstFailure": {
+    "gate": "browser-immutable-chromium",
+    "origin": "https://d26f323a.icon-ai0.pages.dev",
+    "browser": {
+      "engine": "chromium",
+      "version": "149.0.7827.55"
+    },
+    "commandExitCode": 1,
+    "commandElapsedSeconds": 13.5,
+    "failedAt": "2026-07-28T16:05:32.331Z",
+    "reason": "Service Worker activation timed out after 10036 ms.",
+    "lastObservedState": {
+      "controller": null,
+      "installingScript": "https://d26f323a.icon-ai0.pages.dev/sw.js",
+      "installingState": "installing",
+      "waiting": null,
+      "active": null
+    },
+    "record": "tasks/release-evidence/records/deployment/6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6/browser-immutable-chromium-failed.json"
+  },
+  "productionBrowserMatrix": {
+    "immutable": {
+      "chromium": "failed-once",
+      "firefox": "not-run-fail-closed",
+      "webkit": "not-run-fail-closed"
+    },
+    "canonical": {
+      "chromium": "not-run-fail-closed",
+      "firefox": "not-run-fail-closed",
+      "webkit": "not-run-fail-closed"
+    }
+  },
+  "issue87FirefoxOfflineSeam": {
+    "formalFullSuite": "passed",
+    "formalStrategy": "exact-route",
+    "production": "not-run-fail-closed",
+    "productionClaim": false
+  },
+  "terminalAction": {
+    "uploadRetryAttempted": false,
+    "browserRetryAttempted": false,
+    "rollbackAttempted": false,
+    "projectOrAccountChanged": false,
+    "remainingBrowserGatesAttempted": false,
+    "releaseVerified": false,
+    "issue88MayClose": false
+  }
+}

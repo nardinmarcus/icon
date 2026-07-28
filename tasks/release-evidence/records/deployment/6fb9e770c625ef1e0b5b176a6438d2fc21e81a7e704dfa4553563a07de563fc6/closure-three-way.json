@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "scope": "post-upload HTTP byte and critical-header closure",
+  "recordedAt": "2026-07-28T16:08:48Z",
+  "candidateId": "sha256-6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6",
+  "sourceCommit": "e809024d490a525ba9f00144fbf690ebb4de2207",
+  "origins": {
+    "immutable": "https://d26f323a.icon-ai0.pages.dev",
+    "canonical": "https://icon.namooca.com"
+  },
+  "formalHttpRecords": {
+    "immutable": {
+      "path": "tasks/release-evidence/records/deployment/6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6/http-immutable.json",
+      "checkedAt": "2026-07-28T16:03:01.844Z",
+      "status": "passed"
+    },
+    "canonical": {
+      "path": "tasks/release-evidence/records/deployment/6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6/http-canonical.json",
+      "checkedAt": "2026-07-28T16:03:06.345Z",
+      "status": "passed"
+    }
+  },
+  "bodyClosure": {
+    "resourceCount": 11,
+    "allImmutableCanonicalLocalEqual": true,
+    "root": {
+      "path": "/",
+      "sha256": "sha256-3213b2235f19e9bac6fb7b9208c99915a1c1818ab1fe51b8fce85d0c90ce3922"
+    },
+    "entry": {
+      "path": "/assets/index-DZsPM_qy.js",
+      "sha256": "sha256-89b19a0fd537ed668a108216794351d119f2f5f3eb56c4c4a2673d7c3a2db1db"
+    },
+    "serviceWorker": {
+      "path": "/sw.js",
+      "sha256": "sha256-9dc33e39d18eb2187a49404ddbac532c2c5085fcf64e4f03aefa09f70ccd439f"
+    },
+    "webManifest": {
+      "path": "/manifest.webmanifest",
+      "sha256": "sha256-9ce63058aad6c4e2d58ad18541d3094045fe315ea9f7f5906485ba3385d440ad",
+      "immutableMatchesLocal": true,
+      "canonicalMatchesLocal": true
+    }
+  },
+  "criticalHeaders": {
+    "status": "passed",
+    "rootEntryServiceWorkerAndManifestMatchedExpectedPolicy": true,
+    "rootCacheControl": "public, max-age=0, must-revalidate",
+    "entryCacheControl": "public, max-age=31536000, immutable",
+    "serviceWorkerCacheControl": "public, max-age=0, must-revalidate",
+    "manifestCacheControl": "public, max-age=0, must-revalidate",
+    "contentSecurityPolicyIncludesIconifyOnCriticalResources": true
+  },
+  "observedNonCriticalHeaderDelta": {
+    "path": "/assets/pathkit-YgGYQQVe.js",
+    "bodyThreeWayEqual": true,
+    "cacheControlAndContentTypeEqual": true,
+    "immutableCspIncludesIconify": true,
+    "canonicalCspIncludesIconify": false,
+    "classification": "unchanged tiny versioned asset CSP edge-cache delta; excluded from the critical document, entry, Service Worker, and manifest header contract"
+  },
+  "boundary": "This record proves HTTP bytes and critical headers only. Service Worker activation, offline behavior, and the product flow require the production browser gate."
+}
