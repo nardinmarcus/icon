@@ -286,6 +286,92 @@ describe('Source Icons service', () => {
     expect(complete.results).toHaveLength(7)
   })
 
+  it('keeps deterministic provider fairness through initial and retained public windows without weakening rank, category, or native variants', async () => {
+    const material = Array.from({ length: 20 }, (_, index) => entry({
+      iconId: `alpha-${String(index).padStart(3, '0')}`,
+      name: `Alpha ${String(index).padStart(3, '0')}`,
+    }))
+    const providerEntries = (provider: 'lucide' | 'tabler' | 'heroicons', collectionName: string, variant: string) => (
+      Array.from({ length: 4 }, (_, index) => entry({
+        provider,
+        collectionId: provider,
+        collectionName,
+        iconId: `${provider}-${index}`,
+        name: `Zulu ${collectionName} ${index}`,
+        variant,
+      }))
+    )
+    const phosphorVariants = ['thin', 'light', 'regular', 'bold', 'fill', 'duotone'].map((id) => ({
+      id,
+      asset: { shardId: 'phosphor-assets', assetKey: `phosphor-0:${id}` },
+    }))
+    const browseEntries = [
+      ...material,
+      ...providerEntries('lucide', 'Lucide', 'outline'),
+      ...providerEntries('tabler', 'Tabler Icons', 'outline'),
+      entry({
+        provider: 'phosphor',
+        collectionId: 'phosphor',
+        collectionName: 'Phosphor Icons',
+        iconId: 'phosphor-0',
+        name: 'Zulu Phosphor',
+        variants: phosphorVariants,
+      }),
+      ...providerEntries('heroicons', 'Heroicons', '24-outline'),
+    ]
+    const service = createSourceIconsService({
+      registry: {
+        async search(request) {
+          if (request.category === 'brands') {
+            return [entry({ provider: 'simple-icons', collectionId: 'simple-icons', collectionName: 'Simple Icons', iconId: 'brand-only', name: 'Brand only', brand: true })]
+          }
+          if (request.query.length > 0) {
+            return [
+              entry({ provider: 'tabler', collectionId: 'tabler', collectionName: 'Tabler Icons', iconId: 'exact-target', name: 'Exact target', variant: 'outline' }),
+              entry({ provider: 'heroicons', collectionId: 'heroicons', collectionName: 'Heroicons', iconId: 'exact-target-extra', name: 'Exact target extra', variant: '24-outline' }),
+            ]
+          }
+          return browseEntries
+        },
+        async resolve() { throw new Error('not used') },
+      },
+      async resolver() { throw new Error('not used') },
+      resultLimit: 20,
+      windowSize: 10,
+    })
+
+    const browsed = await service.search({ query: '', category: 'all' })
+    if (browsed.status !== 'applied') throw new Error('Expected an applied browse.')
+    const pinnedProviders = ['material-symbols', 'lucide', 'tabler', 'phosphor', 'heroicons']
+    expect(browsed.value.results.map(({ provider }) => provider)).toEqual([
+      ...pinnedProviders,
+      ...pinnedProviders,
+    ])
+    let retained = browsed.value
+    while (retained.hasMore) retained = service.loadMore() ?? retained
+    expect(retained.retainedCount).toBe(20)
+    expect(Object.fromEntries(pinnedProviders.map((provider) => [
+      provider,
+      retained.results.filter((result) => result.provider === provider).length,
+    ]))).toEqual(Object.fromEntries(pinnedProviders.map((provider) => [provider, 4])))
+    expect(retained.results.filter(({ provider }) => provider === 'phosphor').every(({ variants }) => (
+      variants.map(({ id }) => id).join(',') === phosphorVariants.map(({ id }) => id).join(',')
+    ))).toBe(true)
+    const repeated = await service.search({ query: '', category: 'all' })
+    if (repeated.status !== 'applied') throw new Error('Expected a repeated applied browse.')
+    expect(repeated.value.results.map(({ resultIdentity }) => resultIdentity)).toEqual(
+      browsed.value.results.map(({ resultIdentity }) => resultIdentity),
+    )
+
+    const ranked = await service.search({ query: 'exact target', category: 'all' })
+    if (ranked.status !== 'applied') throw new Error('Expected an applied ranked search.')
+    expect(ranked.value.results.slice(0, 2).map(({ iconId }) => iconId)).toEqual(['exact-target', 'exact-target-extra'])
+
+    const brands = await service.search({ query: '', category: 'brands' })
+    if (brands.status !== 'applied') throw new Error('Expected an applied brand search.')
+    expect(brands.value.results.map(({ iconId }) => iconId)).toEqual(['brand-only'])
+  })
+
   it('routes category searches through one bounded registry-agnostic request', async () => {
     const requests: Array<{ query: string; category: string; limit?: number; signal?: AbortSignal }> = []
     const service = createSourceIconsService({

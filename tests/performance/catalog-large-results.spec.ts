@@ -30,6 +30,18 @@ test('keeps the complete pinned catalog browse bounded and incrementally rendere
   await expect.poll(() => new Set(
     finishedCatalogRequests.filter((pathname) => /-index-\d{3}\.json$/.test(pathname)),
   ).size).toBe(4)
+  await expect.poll(() => results.evaluateAll((buttons) => Object.fromEntries(
+    ['Material Symbols', 'Lucide', 'Tabler Icons', 'Phosphor Icons', 'Heroicons'].map((collection) => [
+      collection,
+      buttons.filter((button) => button.textContent?.includes(`${collection} ·`)).length,
+    ]),
+  ))).toEqual({
+    'Material Symbols': 10,
+    Lucide: 10,
+    'Tabler Icons': 10,
+    'Phosphor Icons': 9,
+    Heroicons: 9,
+  })
   await expect(status).toHaveText('48 of 200 verified results shown.')
   await page.waitForFunction(() => performance.getEntriesByName('icon.catalog-browse-ready', 'measure').length === 1)
   const browseMeasure = await page.evaluate(() => {
@@ -79,5 +91,10 @@ test('keeps the complete pinned catalog browse bounded and incrementally rendere
   const indexRequests = [...uniqueRequests].filter((pathname) => /-index-\d{3}\.json$/.test(pathname))
   const assetRequests = [...uniqueRequests].filter((pathname) => /-assets-\d{3}\.json$/.test(pathname))
   expect(indexRequests).toHaveLength(4)
-  expect(assetRequests).toEqual([])
+  expect(assetRequests.sort()).toEqual([
+    '/catalog/open-source/heroicons-assets-000.json',
+    '/catalog/open-source/lucide-assets-000.json',
+    '/catalog/open-source/phosphor-assets-000.json',
+    '/catalog/open-source/tabler-assets-000.json',
+  ])
 })

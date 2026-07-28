@@ -240,6 +240,7 @@ function stableResults(
     const rank = matchRank(entry, query)
     return rank === undefined ? [] : [{ entry, rank }]
   })
+  const providerOrder = [...new Set(ranked.map(({ entry }) => entry.provider))]
   ranked.sort((left, right) => (
     left.rank - right.rank
     || lexicalCompare(normalizeSourceIconQuery(left.entry.name), normalizeSourceIconQuery(right.entry.name))
@@ -258,7 +259,20 @@ function stableResults(
       results.push(result)
     }
   }
-  return Object.freeze(results)
+  if (query.length > 0) return Object.freeze(results)
+
+  const byProvider = new Map(providerOrder.map((provider) => [
+    provider,
+    results.filter((result) => result.provider === provider),
+  ]))
+  const fair: SourceIconResult[] = []
+  for (let index = 0; fair.length < results.length; index += 1) {
+    for (const provider of providerOrder) {
+      const candidate = byProvider.get(provider)?.[index]
+      if (candidate) fair.push(candidate)
+    }
+  }
+  return Object.freeze(fair)
 }
 
 function searchWindow(search: RetainedSearch): SourceIconSearchWindow {

@@ -350,15 +350,24 @@ export function createOpenSourceIconRegistry(dependencies: Readonly<{
   type LoadConsumer = Readonly<{ signal?: AbortSignal; notices?: Set<string> }>
   type PendingLoad = {
     consumers: Set<LoadConsumer>
+    controller: AbortController
+    generation: number
     promise: Promise<unknown>
   }
   const pendingLoads = new Map<string, PendingLoad>()
+  const cacheWrites = new Map<string, Map<number, Promise<void>>>()
+  const cacheRollbacks = new Map<string, Promise<void>>()
+  const authorizedCacheGenerations = new Map<string, number>()
+  let nextPendingGeneration = 0
 
-  function throwIfAborted(signal?: AbortSignal): void {
-    if (!signal?.aborted) return
-    throw signal.reason instanceof Error
+  function abortError(signal?: AbortSignal): Error {
+    return signal?.reason instanceof Error
       ? signal.reason
       : new DOMException('Open-source icon catalog request was superseded.', 'AbortError')
+  }
+
+  function throwIfAborted(signal?: AbortSignal): void {
+    if (signal?.aborted) throw abortError(signal)
   }
 
   function throwSuperseded(): never {
@@ -367,6 +376,58 @@ export function createOpenSourceIconRegistry(dependencies: Readonly<{
 
   function hasActiveConsumer(pending: PendingLoad): boolean {
     return [...pending.consumers].some(({ signal }) => !signal?.aborted)
+  }
+
+  async function persistVerifiedBytes(pending: PendingLoad, url: string, bytes: Uint8Array): Promise<void> {
+    const rollback = cacheRollbacks.get(url)
+    if (rollback) await rollback
+    const writes = cacheWrites.get(url) ?? new Map<number, Promise<void>>()
+    cacheWrites.set(url, writes)
+    const write = (async () => {
+      await cache.put(url, bytes)
+      if (hasActiveConsumer(pending)) {
+        authorizedCacheGenerations.set(
+          url,
+          Math.max(authorizedCacheGenerations.get(url) ?? 0, pending.generation),
+        )
+      }
+    })()
+    writes.set(pending.generation, write)
+    try {
+      await write
+    } finally {
+      if (writes.get(pending.generation) === write) writes.delete(pending.generation)
+      if (writes.size === 0 && cacheWrites.get(url) === writes) cacheWrites.delete(url)
+    }
+  }
+
+  async function rollbackPersistedBytes(pending: PendingLoad, url: string): Promise<void> {
+    while (true) {
+      const rollback = cacheRollbacks.get(url)
+      if (rollback) {
+        await rollback
+        continue
+      }
+      const newerWrites = [...(cacheWrites.get(url)?.entries() ?? [])]
+        .filter(([generation]) => generation > pending.generation)
+        .map(([, write]) => write)
+      if (newerWrites.length > 0) {
+        await Promise.allSettled(newerWrites)
+        continue
+      }
+      if ((authorizedCacheGenerations.get(url) ?? 0) > pending.generation) return
+      const ownedRollback = cache.delete(url).catch(() => undefined)
+      cacheRollbacks.set(url, ownedRollback)
+      try {
+        await ownedRollback
+      } finally {
+        if (cacheRollbacks.get(url) === ownedRollback) cacheRollbacks.delete(url)
+      }
+      if ((authorizedCacheGenerations.get(url) ?? 0) <= pending.generation) {
+        authorizedCacheGenerations.delete(url)
+      }
+      return
+    }
   }
 
   async function runVerifiedLoad<T>(
@@ -390,13 +451,13 @@ export function createOpenSourceIconRegistry(dependencies: Readonly<{
       }
     }
     if (!allowNetwork) return undefined
-    const networkBytes = await fetchBytes(url)
+    const networkBytes = await fetchBytes(url, pending.controller.signal)
     if (!hasActiveConsumer(pending)) throwSuperseded()
     const verified = await verify(networkBytes)
     if (!hasActiveConsumer(pending)) throwSuperseded()
     let persisted = false
     try {
-      await cache.put(url, networkBytes)
+      await persistVerifiedBytes(pending, url, networkBytes)
       persisted = true
     } catch {
       for (const consumer of pending.consumers) {
@@ -406,7 +467,7 @@ export function createOpenSourceIconRegistry(dependencies: Readonly<{
       }
     }
     if (!hasActiveConsumer(pending)) {
-      if (persisted) await cache.delete(url).catch(() => undefined)
+      if (persisted) await rollbackPersistedBytes(pending, url)
       throwSuperseded()
     }
     verifiedValues.set(url, verified)
@@ -429,21 +490,49 @@ export function createOpenSourceIconRegistry(dependencies: Readonly<{
     }
     let pending = pendingLoads.get(key)
     if (!pending) {
-      pending = { consumers: new Set(), promise: Promise.resolve(undefined) }
+      pending = {
+        consumers: new Set([consumer]),
+        controller: new AbortController(),
+        generation: ++nextPendingGeneration,
+        promise: Promise.resolve(undefined),
+      }
       const ownedPending = pending
       pendingLoads.set(key, ownedPending)
       ownedPending.promise = runVerifiedLoad(ownedPending, url, verify, allowNetwork)
         .finally(() => {
           if (pendingLoads.get(key) === ownedPending) pendingLoads.delete(key)
         })
+      void ownedPending.promise.catch(() => undefined)
+    } else {
+      pending.consumers.add(consumer)
     }
-    pending.consumers.add(consumer)
+    const ownedPending = pending
+    const releaseConsumer = () => {
+      if (!ownedPending.consumers.delete(consumer)) return
+      if (!hasActiveConsumer(ownedPending) && pendingLoads.get(key) === ownedPending) {
+        pendingLoads.delete(key)
+        ownedPending.controller.abort(signal?.reason)
+      }
+    }
+    let removeAbortListener: () => void = () => undefined
+    const consumerAbort = signal
+      ? new Promise<never>((_resolve, reject) => {
+          const onAbort = () => {
+            releaseConsumer()
+            reject(abortError(signal))
+          }
+          signal.addEventListener('abort', onAbort, { once: true })
+          removeAbortListener = () => signal.removeEventListener('abort', onAbort)
+        })
+      : undefined
     try {
-      const value = await pending.promise as T | undefined
+      const shared = ownedPending.promise as Promise<T | undefined>
+      const value = await (consumerAbort ? Promise.race([shared, consumerAbort]) : shared)
       throwIfAborted(signal)
       return value
     } finally {
-      pending.consumers.delete(consumer)
+      removeAbortListener()
+      releaseConsumer()
     }
   }
 

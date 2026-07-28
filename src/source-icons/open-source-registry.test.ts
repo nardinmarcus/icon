@@ -6,6 +6,7 @@ import { createSafeSvgImporter } from '../import/safe-svg'
 import { createCatalogSourceCompiler } from './compiler'
 import {
   createOpenSourceIconRegistry,
+  OPEN_SOURCE_ICON_REGISTRY_URL,
   parseOpenSourceRegistry,
   readBoundedOpenSourceResponse,
   verifyOpenSourceShard,
@@ -243,6 +244,165 @@ describe('pinned open-source icon registry', () => {
 
     await expect(pending).rejects.toBeDefined()
     expect([...stored.keys()].some((url) => /lucide-index-/.test(url))).toBe(false)
+  })
+
+  it('aborts the shared transport when its last consumer is cancelled', async () => {
+    let releaseRegistry!: () => void
+    let markRegistryStarted!: () => void
+    const registryStarted = new Promise<void>((resolve) => { markRegistryStarted = resolve })
+    const registryGate = new Promise<void>((resolve) => { releaseRegistry = resolve })
+    let transportSignal: AbortSignal | undefined
+    const registry = createOpenSourceIconRegistry({
+      fetchBytes: async (url, signal) => {
+        if (url === OPEN_SOURCE_ICON_REGISTRY_URL) {
+          transportSignal = signal
+          markRegistryStarted()
+          await registryGate
+        }
+        return publicBytes(url)
+      },
+    })
+    const controller = new AbortController()
+    const pending = registry.search({ query: 'air vent', limit: 24, signal: controller.signal })
+    await registryStarted
+
+    controller.abort(new DOMException('superseded', 'AbortError'))
+    await Promise.resolve()
+    const transportWasAborted = transportSignal?.aborted ?? false
+    releaseRegistry()
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(transportWasAborted).toBe(true)
+  })
+
+  it('keeps a shared transport alive when one consumer is cancelled and another remains active', async () => {
+    let releaseRegistry!: () => void
+    let markRegistryStarted!: () => void
+    const registryStarted = new Promise<void>((resolve) => { markRegistryStarted = resolve })
+    const registryGate = new Promise<void>((resolve) => { releaseRegistry = resolve })
+    let registryRequests = 0
+    let transportSignal: AbortSignal | undefined
+    const registry = createOpenSourceIconRegistry({
+      fetchBytes: async (url, signal) => {
+        if (url === OPEN_SOURCE_ICON_REGISTRY_URL) {
+          registryRequests += 1
+          transportSignal = signal
+          markRegistryStarted()
+          await registryGate
+        }
+        return publicBytes(url)
+      },
+    })
+    const cancelledController = new AbortController()
+    const activeController = new AbortController()
+    const cancelled = registry.search({ query: 'air vent', limit: 24, signal: cancelledController.signal })
+    await registryStarted
+    const active = registry.search({ query: 'air vent', limit: 24, signal: activeController.signal })
+    await Promise.resolve()
+
+    cancelledController.abort(new DOMException('superseded', 'AbortError'))
+    await Promise.resolve()
+    const transportWasAborted = transportSignal?.aborted ?? false
+    releaseRegistry()
+
+    await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(active).resolves.toMatchObject({
+      entries: expect.arrayContaining([expect.objectContaining({ provider: 'lucide', iconId: 'air-vent' })]),
+    })
+    expect(registryRequests).toBe(1)
+    expect(transportSignal).toBeInstanceOf(AbortSignal)
+    expect(transportWasAborted).toBe(false)
+  })
+
+  it('starts a fresh transport for a replacement consumer while the aborted transport is still settling', async () => {
+    let releaseFirstRegistry!: () => void
+    let markFirstRegistryStarted!: () => void
+    const firstRegistryStarted = new Promise<void>((resolve) => { markFirstRegistryStarted = resolve })
+    const firstRegistryGate = new Promise<void>((resolve) => { releaseFirstRegistry = resolve })
+    let registryRequests = 0
+    const registry = createOpenSourceIconRegistry({
+      fetchBytes: async (url) => {
+        if (url === OPEN_SOURCE_ICON_REGISTRY_URL) {
+          registryRequests += 1
+          if (registryRequests === 1) {
+            markFirstRegistryStarted()
+            await firstRegistryGate
+          }
+        }
+        return publicBytes(url)
+      },
+    })
+    const supersededController = new AbortController()
+    const superseded = registry.search({ query: 'air vent', limit: 24, signal: supersededController.signal })
+    await firstRegistryStarted
+
+    supersededController.abort(new DOMException('old superseded', 'AbortError'))
+    const replacement = registry.search({ query: 'air vent', limit: 24 })
+
+    await expect(superseded).rejects.toMatchObject({ name: 'AbortError' })
+    await Promise.resolve()
+    const requestsBeforeOldTransportSettled = registryRequests
+    releaseFirstRegistry()
+    await expect(replacement).resolves.toMatchObject({
+      entries: expect.arrayContaining([expect.objectContaining({ provider: 'lucide', iconId: 'air-vent' })]),
+    })
+    expect(requestsBeforeOldTransportSettled).toBe(2)
+    expect(registryRequests).toBe(2)
+  })
+
+  it('does not let a superseded deferred cache write delete replacement persistence', async () => {
+    const stored = new Map<string, Uint8Array>()
+    let releaseFirstManifestPut!: () => void
+    let markFirstManifestPutStarted!: () => void
+    let markFirstManifestPutSettled!: () => void
+    const firstManifestPutStarted = new Promise<void>((resolve) => { markFirstManifestPutStarted = resolve })
+    const firstManifestPutGate = new Promise<void>((resolve) => { releaseFirstManifestPut = resolve })
+    const firstManifestPutSettled = new Promise<void>((resolve) => { markFirstManifestPutSettled = resolve })
+    let manifestPuts = 0
+    const cache: OpenSourceIconByteCache = {
+      async get(url) { return stored.get(url)?.slice() },
+      async put(url, bytes) {
+        let manifestPut = 0
+        if (url === OPEN_SOURCE_ICON_REGISTRY_URL) {
+          manifestPuts += 1
+          manifestPut = manifestPuts
+          if (manifestPut === 1) {
+            markFirstManifestPutStarted()
+            await firstManifestPutGate
+          }
+        }
+        stored.set(url, bytes.slice())
+        if (manifestPut === 1) markFirstManifestPutSettled()
+      },
+      async delete(url) { stored.delete(url) },
+    }
+    const registry = createOpenSourceIconRegistry({ cache, fetchBytes: publicBytes })
+    const supersededController = new AbortController()
+    const superseded = registry.search({ query: 'air vent', limit: 24, signal: supersededController.signal })
+    await firstManifestPutStarted
+
+    supersededController.abort(new DOMException('old superseded', 'AbortError'))
+    const replacement = registry.search({ query: 'air vent', limit: 24 })
+
+    await expect(superseded).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(replacement).resolves.toMatchObject({
+      entries: expect.arrayContaining([expect.objectContaining({ provider: 'lucide', iconId: 'air-vent' })]),
+    })
+    expect(stored.has(OPEN_SOURCE_ICON_REGISTRY_URL)).toBe(true)
+    releaseFirstManifestPut()
+    await firstManifestPutSettled
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(manifestPuts).toBe(2)
+    expect(stored.has(OPEN_SOURCE_ICON_REGISTRY_URL)).toBe(true)
+    const offline = createOpenSourceIconRegistry({
+      cache,
+      async fetchBytes() { throw new Error('network unavailable') },
+    })
+    await expect(offline.search({ query: 'air vent', limit: 24 })).resolves.toMatchObject({
+      entries: expect.arrayContaining([expect.objectContaining({ provider: 'lucide', iconId: 'air-vent' })]),
+    })
   })
 
   it('deduplicates concurrent resolution of the same verified asset shard', async () => {

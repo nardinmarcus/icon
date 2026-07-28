@@ -2,6 +2,9 @@ import { IconError } from '../core/IconError'
 import { buildSafeSvgScene, type SceneNode, type ScenePaint } from '../import/safe-svg-scene'
 import type { Color } from '../model/types'
 
+// Maximum observed across all 18,282 open-source variants: Chromium 1044, Firefox 1245, WebKit 678.
+const premultipliedChannelTolerance = 1_245
+
 function sameColor(paint: readonly number[], color: Color): boolean {
   return paint[0] === color.red
     && paint[1] === color.green
@@ -40,11 +43,20 @@ export function assertMonochromeCatalogSafeSvg(input: Readonly<{
   if (!validateNode(scene.root, input.color)) {
     throw new IconError('project.catalog-monochrome-color', 'Monochrome Catalog SVG has no visible paint bound to its color intent.')
   }
-  if (!input.rgba) return
+  const rgba = input.rgba
+  if (!rgba) return
   let visiblePixels = 0
-  for (let index = 0; index < input.rgba.byteLength; index += 4) {
-    if (input.rgba[index + 3] === 0) continue
+  for (let index = 0; index < rgba.byteLength; index += 4) {
+    const alpha = rgba[index + 3]
+    if (alpha === 0) continue
     visiblePixels += 1
+    const matchesIntent = alpha <= input.color.alpha
+      && [input.color.red, input.color.green, input.color.blue].every((channel, channelIndex) => (
+        Math.abs(rgba[index + channelIndex] * alpha - channel * alpha) <= premultipliedChannelTolerance
+      ))
+    if (!matchesIntent) {
+      throw new IconError('project.catalog-monochrome-render-color', 'Monochrome Catalog render work copy differs from its color intent.')
+    }
   }
   if (visiblePixels === 0) {
     throw new IconError('project.catalog-monochrome-render-color', 'Monochrome Catalog render work copy has no visible pixels.')

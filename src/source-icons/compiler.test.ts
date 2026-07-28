@@ -119,6 +119,85 @@ describe('Catalog Source compiler', () => {
     expect(source.provenance.normalizedAssetSha256).toBe(source.canonicalAsset.sha256)
   })
 
+  it('rejects a monochrome safe-SVG renderer that returns visible pixels in another color', async () => {
+    const record = {
+      ...await materialRecord(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>',
+      ),
+      provider: 'lucide',
+      collectionId: 'lucide',
+      collectionName: 'Lucide',
+      registryId: 'source-icons-open-source',
+      registryVersion: '1.0.0',
+      geometryMode: 'safe-svg' as const,
+    }
+    const compiler = createCatalogSourceCompiler({
+      safeSvgImporter: createSafeSvgImporter(async (_source, width, height) => ({
+        width,
+        height,
+        rgba: Uint8ClampedArray.from({ length: width * height * 4 }, (_, index) => (
+          [101, 67, 33, 255][index % 4]
+        )),
+      })),
+    })
+
+    await expect(compiler.compileCatalogSource(record, {
+      color: { red: 18, green: 52, blue: 86, alpha: 255 },
+    })).rejects.toMatchObject({ code: 'project.catalog-monochrome-render-color' })
+  })
+
+  it('accepts low-alpha antialiasing within the measured premultiplied ceiling', async () => {
+    const record = {
+      ...await materialRecord(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>',
+      ),
+      provider: 'lucide',
+      collectionId: 'lucide',
+      collectionName: 'Lucide',
+      registryId: 'source-icons-open-source',
+      registryVersion: '1.0.0',
+      geometryMode: 'safe-svg' as const,
+    }
+    const compiler = createCatalogSourceCompiler({
+      safeSvgImporter: createSafeSvgImporter(async (_source, width, height) => {
+        const rgba = new Uint8ClampedArray(width * height * 4)
+        rgba.set([18, 52, 86, 255], 0)
+        rgba.set([255, 0, 255, 1], 4)
+        return { width, height, rgba }
+      }),
+    })
+
+    await expect(compiler.compileCatalogSource(record, {
+      color: { red: 18, green: 52, blue: 86, alpha: 255 },
+    })).resolves.toMatchObject({ canonicalAsset: { kind: 'safe-svg' } })
+  })
+
+  it('accepts the measured cross-browser premultiplied ceiling and rejects the next channel unit', async () => {
+    const record = {
+      ...await materialRecord(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>',
+      ),
+      provider: 'heroicons',
+      collectionId: 'heroicons',
+      collectionName: 'Heroicons',
+      registryId: 'source-icons-open-source',
+      registryVersion: '1.0.0',
+      geometryMode: 'safe-svg' as const,
+    }
+    const compilePixel = (pixel: readonly number[]) => createCatalogSourceCompiler({
+      safeSvgImporter: createSafeSvgImporter(async (_source, width, height) => ({
+        width,
+        height,
+        rgba: Uint8ClampedArray.from({ length: width * height * 4 }, (_, index) => pixel[index % 4]),
+      })),
+    }).compileCatalogSource(record, {
+      color: { red: 18, green: 52, blue: 86, alpha: 255 },
+    })
+
+    await expect(compilePixel([33, 52, 86, 83])).resolves.toMatchObject({ canonicalAsset: { kind: 'safe-svg' } })
+    await expect(compilePixel([25, 52, 86, 178])).rejects.toMatchObject({ code: 'project.catalog-monochrome-render-color' })
+  })
+
   it('rejects catalog bytes that do not match the pinned record', async () => {
     const record = await materialRecord(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M 2 2 L 22 2 L 22 22 L 2 22 Z"/></svg>',
