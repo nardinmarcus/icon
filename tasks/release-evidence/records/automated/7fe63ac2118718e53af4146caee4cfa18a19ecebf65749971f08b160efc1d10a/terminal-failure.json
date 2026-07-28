@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "evidenceStatus": "FAILED",
+  "classification": "TERMINAL_LOCAL_GATE_FAILURE",
+  "releaseState": "RELEASE_NOT_ATTEMPTED",
+  "phase": "formal-evidence-e2e-three-engine",
+  "recordedAt": "2026-07-28T20:23:18.319Z",
+  "source": {
+    "productCommit": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+    "latestVerifierMain": "181ad854fb603d408264d3a1110c13f2a6acb2f6",
+    "frozenHead": "181ad854fb603d408264d3a1110c13f2a6acb2f6",
+    "frozenOriginMain": "181ad854fb603d408264d3a1110c13f2a6acb2f6",
+    "productCommitIsAncestor": true
+  },
+  "candidate": {
+    "candidateId": "sha256-7fe63ac2118718e53af4146caee4cfa18a19ecebf65749971f08b160efc1d10a",
+    "candidateManifestSha256": "sha256-22c44c13b3071ec71d5fc1f2f783580d33ecc56c42fca99727d7826955dc48ad",
+    "fileCount": 635,
+    "totalBytes": 55490413,
+    "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6",
+    "planManifestSha256": "sha256-678fa99a9c9674b16225df9e4b9a9b3610ac480b3a3c725ffb89cd3d9c63457e",
+    "candidateVerifier": "passed",
+    "planVerifier": "passed"
+  },
+  "formalRun": {
+    "command": "npm run release:evidence:auto",
+    "invocationCount": 1,
+    "exitCode": 1,
+    "failedStep": "e2e-three-engine",
+    "requiredStepCount": 9,
+    "attemptedStepCount": 6,
+    "passedStepCount": 5,
+    "failedStepCount": 1,
+    "notRunStepCount": 3,
+    "notRunSteps": [
+      "web-generated",
+      "canonical-golden",
+      "dependency-audit"
+    ],
+    "buildBudget": "not-run-fail-closed",
+    "runRecord": "tasks/release-evidence/records/automated/7fe63ac2118718e53af4146caee4cfa18a19ecebf65749971f08b160efc1d10a/run.json",
+    "runRecordSha256": "sha256-211bf64d7bd2a92de60ae497f3ad8de8da5e8ee2dedddfd237ffec937c86fd03",
+    "e2eLog": "tasks/release-evidence/records/automated/7fe63ac2118718e53af4146caee4cfa18a19ecebf65749971f08b160efc1d10a/06-e2e-three-engine.log",
+    "e2eLogSha256": "sha256-8ebabd182cc3aa6446fa76dd271ed9d3eea0d7ceaaacb0815609f37536918854"
+  },
+  "passedBeforeFailure": {
+    "lint": "passed",
+    "typecheck": "passed",
+    "unit": {
+      "status": "passed",
+      "files": 55,
+      "testsPassed": 594,
+      "testsTotal": 594,
+      "workers": 1
+    },
+    "freshBuild": "passed",
+    "publicReleaseVerifier": {
+      "status": "passed",
+      "serviceWorkerPrecacheEntries": 112,
+      "fixedCatalogIcons": 7904,
+      "openSourceCatalogIcons": 8704
+    }
+  },
+  "threeEngineE2e": {
+    "status": "failed",
+    "workers": 1,
+    "retries": 0,
+    "testsPassed": 205,
+    "testsFailed": 2,
+    "testsTotal": 207,
+    "engines": {
+      "chromium": {
+        "failures": 0
+      },
+      "firefox": {
+        "failures": 1,
+        "test": "tests/e2e/delivery.spec.ts:692:1",
+        "title": "fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline",
+        "assertion": "expect(currentSource).toContainText(detail)",
+        "expected": "Material Symbols · filled · Apache-2.0",
+        "received": "Icon Air Vent Lucide · outline · ISC · 6 catalog SVG elements · sRGB work copy",
+        "followUpIssue": 97
+      },
+      "webkit": {
+        "failures": 1,
+        "test": "tests/e2e/delivery.spec.ts:692:1",
+        "title": "fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline",
+        "assertion": "expect(observedPaths).toEqual(expect.arrayContaining(requiredAuthorityPaths))",
+        "timeoutMs": 10000,
+        "requiredAuthorityPaths": [
+          "/catalog/open-source/registry.v1.json",
+          "/catalog/open-source/search-routes.v1.json"
+        ],
+        "observed": "open-source shard paths were observed; both required authority paths were absent",
+        "followUpIssue": 98
+      }
+    }
+  },
+  "provider": {
+    "provider": "Cloudflare Pages",
+    "accountFingerprint": "sha256:946a0222b2ac",
+    "project": "icon",
+    "productionBranch": "main",
+    "productionBaselineDeploymentId": "90335a08-a709-4a41-9a2a-f294e830d1b4",
+    "productionBaselineSourceCommitShort": "0687098",
+    "preflightMatched": true,
+    "postFailureReadbackMatched": true,
+    "providerDrift": false,
+    "productionUploadAttemptCount": 0,
+    "artifactSealCreated": false,
+    "productionHttpVerification": "not-run-fail-closed",
+    "productionBrowserVerification": "not-run-fail-closed"
+  },
+  "issues": {
+    "remainOpen": [
+      88,
+      93,
+      94
+    ],
+    "closedBeforeRun": [
+      95,
+      96
+    ],
+    "readyForAgentFollowUps": [
+      97,
+      98
+    ]
+  },
+  "terminalActions": {
+    "formalEvidenceRetryAttempted": false,
+    "individualGateRetryAttempted": false,
+    "uploadAttempted": false,
+    "rollbackAttempted": false,
+    "projectAccountBranchDomainDnsTlsOrSecretsChanged": false,
+    "privateProviderOutputDeleted": true
+  }
+}

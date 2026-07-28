@@ -1,0 +1,10 @@
+$ npm run typecheck
+startedAt=2026-07-28T20:10:56.288Z
+
+> icon@0.1.0 typecheck
+> tsc -b
+
+
+finishedAt=2026-07-28T20:11:01.952Z
+exitCode=0
+signal=
