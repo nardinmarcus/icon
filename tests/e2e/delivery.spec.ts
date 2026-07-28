@@ -674,6 +674,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   }
 
   await waitForControlledOfflineShell(page)
+  await expect(page.getByRole('status')).not.toContainText('Choose an icon or another source to begin.')
   await context.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
   })
@@ -716,10 +717,9 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     const url = new URL(request.url())
     if (url.pathname.startsWith('/catalog/open-source/')) catalogRequests.push(request.url())
   })
-  await page.goto(staticServer.origin)
+  await page.goto(`${staticServer.origin}/privacy.html`)
   await page.evaluate(async (cacheName) => { await caches.delete(cacheName) }, openSourceCacheName)
   expect(catalogRequests).toEqual([])
-  const initialSource = await page.getByRole('group', { name: 'Current source' }).textContent()
   let tamperedIndexPath = ''
   const tamperedIndexPattern = '**/catalog/open-source/lucide-index-*.json'
   await page.route(tamperedIndexPattern, async (route) => {
@@ -729,6 +729,8 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     tamperedIndexPath = new URL(route.request().url()).pathname
     await route.fulfill({ response, body })
   })
+  await page.goto(staticServer.origin)
+  const initialSource = await page.getByRole('group', { name: 'Current source' }).textContent()
 
   const openSourceCategory = page.getByRole('radio', { name: 'Open source' })
   await page.locator('label').filter({ has: openSourceCategory }).click()
@@ -859,6 +861,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
 
   await waitForControlledOfflineShell(page)
+  await expect(page.getByRole('status')).not.toContainText('Choose an icon or another source to begin.')
   await context.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
   })
