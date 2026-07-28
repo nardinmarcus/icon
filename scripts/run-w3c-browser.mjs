@@ -162,7 +162,6 @@ async function startStaticServer() {
       const bytes = await readFile(path.join(distRoot, normalized))
       response.writeHead(200, {
         'Cache-Control': 'no-cache',
-        'Connection': 'close',
         'Content-Length': bytes.byteLength,
         'Content-Type': mediaTypes[path.extname(normalized)] ?? 'application/octet-stream',
         'Content-Security-Policy': "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
@@ -170,7 +169,7 @@ async function startStaticServer() {
       })
       response.end(bytes)
     } catch {
-      response.writeHead(404, { Connection: 'close' }).end()
+      response.writeHead(404).end()
     }
   })
   await new Promise((resolve, reject) => {
@@ -185,7 +184,6 @@ async function startStaticServer() {
     async close() {
       if (closed) return
       closed = true
-      server.closeAllConnections()
       await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
     },
   }

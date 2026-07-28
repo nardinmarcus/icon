@@ -5,6 +5,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
+import {
+  waitForControlledServiceWorker,
+  type ServiceWorkerReadinessEvent,
+} from '../e2e/helpers/service-worker-readiness'
 
 const candidatePattern = /^sha256-[0-9a-f]{64}$/
 const candidateId = process.env.ICON_RELEASE_CANDIDATE_ID ?? ''
@@ -68,7 +72,6 @@ test('production origin survives a controlled offline reload and exports the def
   context,
   page,
 }) => {
-  test.slow()
   await mkdir(path.dirname(evidencePath), { recursive: true })
   await writeFile(evidencePath, `${JSON.stringify({
     schemaVersion: 1,
@@ -79,6 +82,10 @@ test('production origin survives a controlled offline reload and exports the def
   }, null, 2)}\n`)
 
   let offlineEnabled = false
+  const startedAt = performance.now()
+  const phases: Readonly<{ phase: string; elapsedMs: number }>[] = []
+  const serviceWorkerReadiness: ServiceWorkerReadinessEvent[] = []
+  const recordPhase = (phase: string) => phases.push({ phase, elapsedMs: Math.round(performance.now() - startedAt) })
   try {
     if (!candidatePattern.test(candidateId)) throw new Error('ICON_RELEASE_CANDIDATE_ID must identify the exact release candidate.')
     verifyCandidateIdentity()
@@ -102,33 +109,38 @@ test('production origin survives a controlled offline reload and exports the def
       throw new Error('ICON_DEPLOYED_ORIGIN must be the exact HTTPS origin.')
     }
 
+    recordPhase('initial-navigation-started')
     const response = await page.goto('/', { waitUntil: 'domcontentloaded' })
     expect(response?.status()).toBe(200)
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
-    await page.evaluate(async () => {
-      if (!('serviceWorker' in navigator)) throw new Error('Service Worker is unavailable at the deployed origin.')
-      await navigator.serviceWorker.ready
+    recordPhase('initial-navigation-completed')
+    await waitForControlledServiceWorker(page, {
+      onEvent: (event) => serviceWorkerReadiness.push(event),
     })
-    if (!await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) {
-      await page.reload({ waitUntil: 'domcontentloaded' })
-    }
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+    recordPhase('service-worker-controlled')
 
     await page.getByLabel('Choose source image').setInputFiles(fixturePath)
     await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
     await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
     await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.81')
+    recordPhase('online-download-started')
     const onlineZip = await downloadDefault(page)
+    recordPhase('online-download-completed')
     await page.waitForTimeout(900)
 
     await context.setOffline(true)
     offlineEnabled = true
+    recordPhase('offline-enabled')
+    recordPhase('offline-reload-started')
     await page.reload({ waitUntil: 'domcontentloaded' })
+    recordPhase('offline-reload-completed')
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
     await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
     await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.82')
+    recordPhase('offline-download-started')
     const offlineZip = await downloadDefault(page)
+    recordPhase('offline-download-completed')
 
     verifyCandidateIdentity()
 
@@ -144,6 +156,9 @@ test('production origin survives a controlled offline reload and exports the def
         userAgent: await page.evaluate(() => navigator.userAgent),
       },
       serviceWorkerControlled: await page.evaluate(() => Boolean(navigator.serviceWorker.controller)),
+      serviceWorkerReadiness,
+      phases,
+      serverLifecycle: { kind: 'remote-deployed-origin', managedByTest: false },
       onlineZip,
       offlineZip,
       boundary: 'Browser deployment smoke; real Safari/iOS Safari and the full two-version support matrix remain separate gates.',
@@ -158,6 +173,9 @@ test('production origin survives a controlled offline reload and exports the def
       origin: configuredOrigin || null,
       browser: { engine: browserName, version: browser.version() },
       message: error instanceof Error ? error.message : 'Deployment browser readback failed.',
+      serviceWorkerReadiness,
+      phases,
+      serverLifecycle: { kind: 'remote-deployed-origin', managedByTest: false },
     }, null, 2)}\n`)
     throw error
   } finally {

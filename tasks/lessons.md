@@ -389,6 +389,7 @@
 # Issue #82 Iconify discovery lessons
 
 - When a user-visible status string is also a readiness seam for filtering, pagination, or performance tests, search the whole repository for the old contract and update every phase before rerunning an expensive gate; fixing only the first failing assertion turns one semantic change into repeated false regressions.
+- After offline recovery, do not use transient live-region copy as a completion oracle; assert stable source identity, rendered output, zero remote requests, and byte-stable save/export behavior instead.
 - A mutable remote icon cache must bind resolved artwork to the successful discovery generation, not only provider/collection/icon/variant; rediscovering the same identity must invalidate old metadata, bytes, and provenance while already embedded Catalog Sources remain independent.
 - Remote Catalog thumbnails are an SVG consumer and must cross the same compiler/safe-vector boundary before entering a data URL; validating only after selection leaves the result grid as an earlier unsafe DOM boundary.
 - Pagination is a user action in the shared newest-action-wins generation. A synchronous local window expansion must still abort and supersede an older complete search so its success, failure, or cleanup cannot reset the visible window.
@@ -402,3 +403,6 @@
 # Issue #83 dependency audit lessons
 
 - A cross-major transitive audit repair must scope the override at the exact requesting parent (for example `jake@10.9.4 -> filelist@2.0.2`); a version-qualified self override does not replace an already out-of-range child, while audit can appear partially improved because unrelated in-range packages still refresh. Lock the complete old and new node paths in a RED test before trusting the regenerated lockfile.
+- A long gate is serial only after a process scan proves it has exclusive access to heavy resources; coordinators must not start a sibling release, browser, or full-unit load until the executor's gate has reached an explicit terminal exit.
+- Firefox offline emulation can reject navigation before a controlled Service Worker handles it; stopped-origin acceptance should keep the context online, install one exact-document fast-fail route whose callback count must stay zero, then use an explicit no-Service-Worker control to prove the sentinel fires.
+- Playwright stopped-origin semantics are engine-specific: validate each strategy with a controlled-Service-Worker positive and no-Service-Worker negative, require `browserName` at the helper type boundary, and reject unknown engines instead of silently sharing a route or offline protocol assumption.

@@ -4,8 +4,13 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
-import { expect, test, type Browser, type Page, type Route } from '@playwright/test'
+import { expect, test, type Browser, type BrowserContext, type Page, type Route, type TestInfo } from '@playwright/test'
 import { unzipSync } from 'fflate'
+import {
+  reloadFromStoppedServerOffline,
+  waitForControlledOfflineShell,
+  type ServiceWorkerReadinessEvent,
+} from './helpers/service-worker-readiness'
 
 const fixedTime = new Date('2026-07-28T00:00:00.000Z')
 const fixture = (name: string) => JSON.parse(readFileSync(
@@ -35,6 +40,59 @@ type SourceEvidence = Readonly<{
   iconId: string
   brand: boolean
 }>
+
+type TimedEvent = Readonly<{ phase: string; elapsedMs: number }>
+
+type RuntimeRunEvidence = {
+  name: string
+  status: 'running' | 'passed' | 'failed'
+  error?: string
+  timeline: TimedEvent[]
+  phases: TimedEvent[]
+  serviceWorkerReadiness: ServiceWorkerReadinessEvent[]
+  serverLifecycle: TimedEvent[]
+}
+
+type RunRecorder = Readonly<{
+  evidence: RuntimeRunEvidence
+  phase: (phase: string) => void
+  serviceWorker: (event: ServiceWorkerReadinessEvent) => void
+  server: (phase: string) => void
+  pass: () => void
+  fail: (error: unknown) => void
+}>
+
+function createRunRecorder(name: string): RunRecorder {
+  const startedAt = performance.now()
+  const elapsedMs = () => Math.round(performance.now() - startedAt)
+  const evidence: RuntimeRunEvidence = {
+    name,
+    status: 'running',
+    timeline: [],
+    phases: [],
+    serviceWorkerReadiness: [],
+    serverLifecycle: [],
+  }
+  const record = (events: TimedEvent[], phase: string) => {
+    const event = { phase, elapsedMs: elapsedMs() }
+    events.push(event)
+    evidence.timeline.push(event)
+  }
+  return {
+    evidence,
+    phase: (phase) => record(evidence.phases, phase),
+    serviceWorker: (event) => {
+      evidence.serviceWorkerReadiness.push(event)
+      evidence.timeline.push({ phase: `service-worker-${event.phase}`, elapsedMs: elapsedMs() })
+    },
+    server: (phase) => record(evidence.serverLifecycle, `server-${phase}`),
+    pass: () => { evidence.status = 'passed' },
+    fail: (error) => {
+      evidence.status = 'failed'
+      evidence.error = error instanceof Error ? error.message : 'Unknown test failure.'
+    },
+  }
+}
 
 function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex')
@@ -72,7 +130,7 @@ type StaticTestServer = Readonly<{
   close: () => Promise<void>
 }>
 
-async function startStaticTestServer(): Promise<StaticTestServer> {
+async function startStaticTestServer(run: RunRecorder): Promise<StaticTestServer> {
   const distRoot = path.join(process.cwd(), 'dist')
   const mediaTypes: Readonly<Record<string, string>> = {
     '.css': 'text/css; charset=utf-8',
@@ -97,7 +155,6 @@ async function startStaticTestServer(): Promise<StaticTestServer> {
       const bytes = await readFile(path.join(distRoot, normalized))
       response.writeHead(200, {
         'Cache-Control': 'no-cache',
-        'Connection': 'close',
         'Content-Length': bytes.byteLength,
         'Content-Type': mediaTypes[path.extname(normalized)] ?? 'application/octet-stream',
         'Content-Security-Policy': "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
@@ -105,7 +162,7 @@ async function startStaticTestServer(): Promise<StaticTestServer> {
       })
       response.end(bytes)
     } catch {
-      response.writeHead(404, { 'Connection': 'close' }).end()
+      response.writeHead(404).end()
     }
   })
   await new Promise<void>((resolve, reject) => {
@@ -113,16 +170,18 @@ async function startStaticTestServer(): Promise<StaticTestServer> {
     server.listen(0, '127.0.0.1', resolve)
   })
   const address = server.address() as AddressInfo
+  run.server('started')
   let closed = false
   return Object.freeze({
     origin: `http://127.0.0.1:${address.port}`,
     async close() {
       if (closed) return
       closed = true
+      run.server('close-started')
       await new Promise<void>((resolve, reject) => {
         server.close((error) => error ? reject(error) : resolve())
-        server.closeAllConnections()
       })
+      run.server('closed')
     },
   })
 }
@@ -163,21 +222,6 @@ async function exportZip(page: Page): Promise<Buffer> {
 async function openDoctorDetails(page: Page): Promise<void> {
   const disclosure = page.getByRole('button', { name: 'Show details' })
   if (await disclosure.count()) await disclosure.click()
-}
-
-async function waitForControlledOfflineShell(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise<never>((_resolve, reject) => {
-        window.setTimeout(() => reject(new Error('Service Worker registration timed out.')), 10_000)
-      }),
-    ])
-  })
-  if (!await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) {
-    await page.reload({ waitUntil: 'domcontentloaded' })
-  }
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
 }
 
 async function fulfillIconify(
@@ -240,16 +284,24 @@ function inspectClosedZip(bytes: Buffer, expectedBrand: boolean): void {
 
 async function selectAndProveRecovery(
   browser: Browser,
+  browserName: string,
   mode: 'generic' | 'brand',
+  run: RunRecorder,
 ): Promise<SourceEvidence> {
-  const staticServer = await startStaticTestServer()
-  const context = await browser.newContext({ baseURL: staticServer.origin })
-  const page = await context.newPage()
+  let staticServer: StaticTestServer | undefined
+  let context: BrowserContext | undefined
   const requests: RequestEvidence[] = []
-  await page.clock.setFixedTime(fixedTime)
-  await page.route('https://api.iconify.design/**', (route) => fulfillIconify(route, mode, requests))
+  let result: SourceEvidence | undefined
+  let failure: unknown
   try {
+    staticServer = await startStaticTestServer(run)
+    context = await browser.newContext({ baseURL: staticServer.origin })
+    const page = await context.newPage()
+    await page.clock.setFixedTime(fixedTime)
+    await page.route('https://api.iconify.design/**', (route) => fulfillIconify(route, mode, requests))
+    run.phase('initial-navigation-started')
     await page.goto('/')
+    run.phase('initial-navigation-completed')
     const search = page.getByRole('searchbox', { name: 'Search icons' })
     if (mode === 'brand') {
       await page.locator('label').filter({ has: page.getByRole('radio', { name: 'Brands' }) }).click()
@@ -257,15 +309,15 @@ async function selectAndProveRecovery(
     } else {
       await search.fill('  HOME   ')
     }
-    const result = page.getByLabel('Icon results').getByRole('button', {
+    const catalogResult = page.getByLabel('Icon results').getByRole('button', {
       name: mode === 'brand'
         ? 'Github iconify · Simple Icons · default CC0-1.0 · Brand Simple Icons by Simple Icons Collaborators'
         : 'Home iconify · Material Design Icons · default Apache-2.0 Material Design Icons by Pictogrammers',
       exact: true,
     })
-    await expect(result).toBeVisible()
-    await expect(result).toBeEnabled()
-    await result.click()
+    await expect(catalogResult).toBeVisible()
+    await expect(catalogResult).toBeEnabled()
+    await catalogResult.click()
     await expect(page.getByRole('group', { name: 'Current source' })).toContainText(
       mode === 'brand' ? 'Simple Icons · default · CC0-1.0 · Brand' : 'Material Design Icons · default · Apache-2.0',
     )
@@ -277,8 +329,10 @@ async function selectAndProveRecovery(
       await expect(page.getByText('Brand identity · selection does not grant trademark rights.')).toBeVisible()
     }
     await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+    run.phase('online-downloads-started')
     const projectBytes = await saveProject(page)
     const zipBytes = await exportZip(page)
+    run.phase('online-downloads-completed')
     inspectClosedZip(zipBytes, mode === 'brand')
 
     const project = JSON.parse(
@@ -330,26 +384,26 @@ async function selectAndProveRecovery(
     }
     expect(requests.map(({ url }) => url).join('\n')).not.toMatch(/project|recovery|recipe|diagnostic|export|source\.svg/i)
 
-    await waitForControlledOfflineShell(page)
+    await waitForControlledOfflineShell(page, run.serviceWorker)
+    run.phase('service-worker-controlled')
     const requestCount = requests.length
-    await context.addInitScript(() => {
-      Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
+    await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), {
+      browserName,
+      onEvent: ({ phase }) => run.phase(`offline-${phase}`),
     })
-    await staticServer.close()
-    await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('region', { name: 'Network status' })).toContainText('Offline')
-    await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
     await expect(page.getByRole('group', { name: 'Current source' })).toContainText(
       mode === 'brand' ? 'Simple Icons · default · CC0-1.0 · Brand' : 'Material Design Icons · default · Apache-2.0',
     )
     await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
     expect(requests).toHaveLength(requestCount)
+    run.phase('offline-downloads-started')
     expect(await saveProject(page)).toEqual(projectBytes)
     await openDoctorDetails(page)
     await expect(page.getByText(new RegExp(`Source · Catalog iconify · .* · ${mode === 'brand' ? 'github' : 'home'} ·`))).toBeVisible()
     expect(await exportZip(page)).toEqual(zipBytes)
-
-    return {
+    run.phase('offline-downloads-completed')
+    result = {
       projectBytes,
       zipBytes,
       sourceSha256: project.source.sha256,
@@ -359,32 +413,58 @@ async function selectAndProveRecovery(
       iconId: mode === 'brand' ? 'github' : 'home',
       brand: mode === 'brand',
     }
-  } finally {
-    await staticServer.close()
-    await context.close()
+  } catch (error) {
+    failure = error
   }
+  try {
+    await staticServer?.close()
+  } catch (error) {
+    failure ??= error
+  }
+  try {
+    await context?.close()
+  } catch (error) {
+    failure ??= error
+  }
+  if (failure) {
+    run.fail(failure)
+    throw failure
+  }
+  run.pass()
+  return result as SourceEvidence
 }
 
-async function proveFreshOfflineOpen(browser: Browser, evidence: readonly SourceEvidence[]): Promise<void> {
-  const staticServer = await startStaticTestServer()
-  const context = await browser.newContext({ baseURL: staticServer.origin })
-  const page = await context.newPage()
+async function proveFreshOfflineOpen(
+  browser: Browser,
+  browserName: string,
+  evidence: readonly SourceEvidence[],
+  run: RunRecorder,
+): Promise<void> {
+  let staticServer: StaticTestServer | undefined
+  let context: BrowserContext | undefined
   let iconifyRequestCount = 0
-  await page.clock.setFixedTime(fixedTime)
-  await page.route('https://**', (route) => {
-    if (new URL(route.request().url()).origin === 'https://api.iconify.design') iconifyRequestCount += 1
-    return route.abort('internetdisconnected')
-  })
+  let failure: unknown
   try {
-    await page.goto('/')
-    await waitForControlledOfflineShell(page)
-    await context.addInitScript(() => {
-      Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
+    staticServer = await startStaticTestServer(run)
+    context = await browser.newContext({ baseURL: staticServer.origin })
+    const page = await context.newPage()
+    await page.clock.setFixedTime(fixedTime)
+    await page.route('https://**', (route) => {
+      if (new URL(route.request().url()).origin === 'https://api.iconify.design') iconifyRequestCount += 1
+      return route.abort('internetdisconnected')
     })
-    await staticServer.close()
-    await page.reload({ waitUntil: 'domcontentloaded' })
+    run.phase('initial-navigation-started')
+    await page.goto('/')
+    run.phase('initial-navigation-completed')
+    await waitForControlledOfflineShell(page, run.serviceWorker)
+    run.phase('service-worker-controlled')
+    await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), {
+      browserName,
+      onEvent: ({ phase }) => run.phase(`offline-${phase}`),
+    })
     await expect(page.getByRole('region', { name: 'Network status' })).toContainText('Offline')
     for (const source of evidence) {
+      run.phase(`offline-${source.iconId}-open-started`)
       await page.getByLabel('Open Project').setInputFiles({
         name: `${source.iconId}.icon-project`,
         mimeType: 'application/vnd.icon-project+zip',
@@ -396,25 +476,57 @@ async function proveFreshOfflineOpen(browser: Browser, evidence: readonly Source
       await expect(page.getByText(new RegExp(`Source · Catalog iconify · .* · ${source.iconId} ·`))).toBeVisible()
       expect(await saveProject(page)).toEqual(source.projectBytes)
       expect(await exportZip(page)).toEqual(source.zipBytes)
+      run.phase(`offline-${source.iconId}-downloads-completed`)
     }
     expect(iconifyRequestCount).toBe(0)
-  } finally {
-    await staticServer.close()
-    await context.close()
+  } catch (error) {
+    failure = error
   }
+  try {
+    await staticServer?.close()
+  } catch (error) {
+    failure ??= error
+  }
+  try {
+    await context?.close()
+  } catch (error) {
+    failure ??= error
+  }
+  if (failure) {
+    run.fail(failure)
+    throw failure
+  }
+  run.pass()
 }
 
-test('keeps generic and Brand Iconify selections byte-stable through offline recovery, fresh Open, Doctor, and atomic Download', async ({ browser, browserName }) => {
+test('keeps generic and Brand Iconify selections byte-stable through offline recovery, fresh Open, Doctor, and atomic Download', async ({ browser, browserName }, testInfo: TestInfo) => {
   test.setTimeout(240_000)
-  const generic = await selectAndProveRecovery(browser, 'generic')
-  const brand = await selectAndProveRecovery(browser, 'brand')
-  await proveFreshOfflineOpen(browser, [generic, brand])
-  expect({
-    genericSource: generic.sourceSha256,
-    genericProject: sha256(generic.projectBytes),
-    genericZip: sha256(generic.zipBytes),
-    brandSource: brand.sourceSha256,
-    brandProject: sha256(brand.projectBytes),
-    brandZip: sha256(brand.zipBytes),
-  }).toEqual(expectedHashes[browserName])
+  const runs: RunRecorder[] = []
+  const newRun = (name: string) => {
+    const run = createRunRecorder(name)
+    runs.push(run)
+    return run
+  }
+  try {
+    const generic = await selectAndProveRecovery(browser, browserName, 'generic', newRun('generic-recovery'))
+    const brand = await selectAndProveRecovery(browser, browserName, 'brand', newRun('brand-recovery'))
+    await proveFreshOfflineOpen(browser, browserName, [generic, brand], newRun('fresh-offline-open'))
+    expect({
+      genericSource: generic.sourceSha256,
+      genericProject: sha256(generic.projectBytes),
+      genericZip: sha256(generic.zipBytes),
+      brandSource: brand.sourceSha256,
+      brandProject: sha256(brand.projectBytes),
+      brandZip: sha256(brand.zipBytes),
+    }).toEqual(expectedHashes[browserName])
+  } finally {
+    await testInfo.attach('issue-87-service-worker-lifecycle.json', {
+      body: Buffer.from(JSON.stringify({
+        schemaVersion: 1,
+        browser: { engine: browserName, version: browser.version() },
+        runs: runs.map(({ evidence }) => evidence),
+      }, null, 2)),
+      contentType: 'application/json',
+    })
+  }
 })

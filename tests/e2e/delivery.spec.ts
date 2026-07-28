@@ -7,6 +7,7 @@ import path from 'node:path'
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { decodeCanonicalRgbaPng } from '../../src/export/png'
+import { reloadFromStoppedServerOffline, waitForControlledOfflineShell } from './helpers/service-worker-readiness'
 
 const packageVersion = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version
 
@@ -70,7 +71,6 @@ async function startStaticTestServer(): Promise<StaticTestServer> {
       const bytes = await readFile(path.join(distRoot, normalized))
       response.writeHead(200, {
         'Cache-Control': 'no-cache',
-        'Connection': 'close',
         'Content-Length': bytes.byteLength,
         'Content-Type': mediaTypes[path.extname(normalized)] ?? 'application/octet-stream',
         'Content-Security-Policy': "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
@@ -78,7 +78,7 @@ async function startStaticTestServer(): Promise<StaticTestServer> {
       })
       response.end(bytes)
     } catch {
-      response.writeHead(404, { 'Connection': 'close' }).end()
+      response.writeHead(404).end()
     }
   })
   await new Promise<void>((resolve, reject) => {
@@ -95,7 +95,6 @@ async function startStaticTestServer(): Promise<StaticTestServer> {
       activeStaticServers.delete(instance)
       await new Promise<void>((resolve, reject) => {
         server.close((error) => error ? reject(error) : resolve())
-        server.closeAllConnections()
       })
     },
   }
@@ -210,22 +209,6 @@ function artifactPixelHashes(entries: Readonly<Record<string, Uint8Array>>): Rea
         .digest('hex')
       return [relativePath, hash]
     }))
-}
-
-async function waitForControlledOfflineShell(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    if (!('serviceWorker' in navigator)) throw new Error('Service Worker is unavailable.')
-    await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise<never>((_resolve, reject) => {
-        window.setTimeout(() => reject(new Error('Service Worker registration timed out.')), 10_000)
-      }),
-    ])
-  })
-  if (!await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) {
-    await page.reload({ waitUntil: 'domcontentloaded' })
-  }
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
 }
 
 async function cachedRequestPaths(page: Page): Promise<Readonly<Record<string, readonly string[]>>> {
@@ -492,7 +475,7 @@ test('keeps slider and exact numeric authoring equivalent through Preview, histo
   expect(numeric.zipBytes).toEqual(slider.zipBytes)
 })
 
-test('selects, saves, reopens, recovers, and exports the verified offline icon catalog', async ({ page, browser, context }) => {
+test('selects, saves, reopens, recovers, and exports the verified offline icon catalog', async ({ page, browser, browserName, context }) => {
   test.setTimeout(180_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.clock.setFixedTime(new Date('2026-07-28T00:00:00.000Z'))
@@ -679,11 +662,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
 
   await waitForControlledOfflineShell(page)
   await expect(page.getByRole('status')).not.toContainText('Choose an icon or another source to begin.')
-  await context.addInitScript(() => {
-    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
-  })
-  await staticServer.close()
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), { browserName })
   await expect(page.getByRole('region', { name: 'Network status' })).toContainText('Offline')
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
   await expectCurrentSource(page, 'Icon', 'Material Symbols · round · Apache-2.0')
@@ -710,7 +689,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   expect(offlineZip).toEqual(onlineZip)
 })
 
-test('fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline', async ({ page, browser, context }) => {
+test('fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline', async ({ page, browser, browserName, context }) => {
   test.setTimeout(180_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.clock.setFixedTime(new Date('2026-07-28T00:00:00.000Z'))
@@ -866,11 +845,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
 
   await waitForControlledOfflineShell(page)
   await expect(page.getByRole('status')).not.toContainText('Choose an icon or another source to begin.')
-  await context.addInitScript(() => {
-    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
-  })
-  await staticServer.close()
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), { browserName })
   await expect(page.getByRole('region', { name: 'Network status' })).toContainText('Offline')
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
   await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
@@ -3279,7 +3254,7 @@ test('keeps the mobile workflow DOM order aligned with its fixed export rail', a
   expect(Math.round((compactRail?.y ?? 0) + (compactRail?.height ?? 0))).toBe(640)
 })
 
-test('reloads the recovered workbench offline and exports the default three targets', async ({ page, context }) => {
+test('reloads the recovered workbench offline and exports the default three targets', async ({ page, browserName, context }) => {
   test.slow()
   const consoleErrors: string[] = []
   const failedRequests: string[] = []
@@ -3290,7 +3265,7 @@ test('reloads the recovered workbench offline and exports the default three targ
   const staticServer = await startStaticTestServer()
   await page.goto(staticServer.origin)
   await importPathOnlySource(page)
-  await expect(page.getByRole('status')).toContainText('Ready to export')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 5_000 })
   await waitForControlledOfflineShell(page)
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
@@ -3298,11 +3273,7 @@ test('reloads the recovered workbench offline and exports the default three targ
   const onlineCaches = await cachedRequestPaths(page)
   expect(Object.values(onlineCaches).flat().some((requestPath) => requestPath.endsWith('.ttf'))).toBe(false)
 
-  await context.addInitScript(() => {
-    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
-  })
-  await staticServer.close()
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), { browserName })
   const offlinePage = page
   await expect(offlinePage.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
   await expect(offlinePage.getByRole('region', { name: 'Network status' })).toContainText('Offline')
@@ -3348,7 +3319,7 @@ test('reloads the recovered workbench offline and exports the default three targ
   expect(offlineVector).toContain('android:scaleX="0.6"')
 })
 
-test('keeps a known critical update blocked after an offline reload and project clear', async ({ page, context }) => {
+test('keeps a known critical update blocked after an offline reload and project clear', async ({ page, browserName, context }) => {
   test.slow()
   const staticServer = await startStaticTestServer()
   await page.goto(staticServer.origin)
@@ -3359,11 +3330,7 @@ test('keeps a known critical update blocked after an offline reload and project 
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
   await seedCriticalUpdate(page, '9.0.0')
 
-  await context.addInitScript(() => {
-    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
-  })
-  await staticServer.close()
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), { browserName })
 
   await expect(page.getByRole('alert', { name: 'Critical update required' })).toContainText('Version 9.0.0 or later')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
@@ -3390,7 +3357,7 @@ test('keeps a known critical update blocked after an offline reload and project 
   expect(storedTarget).toBe('9.0.0')
 })
 
-test('edits with one verified cached font and exports while offline', async ({ page, context }) => {
+test('edits with one verified cached font and exports while offline', async ({ page, browserName, context }) => {
   test.slow()
   const staticServer = await startStaticTestServer()
   await page.goto(staticServer.origin)
@@ -3413,11 +3380,7 @@ test('edits with one verified cached font and exports while offline', async ({ p
     .filter((requestPath) => requestPath.endsWith('.ttf'))
   expect(precacheFontPaths).toEqual([])
 
-  await context.addInitScript(() => {
-    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
-  })
-  await staticServer.close()
-  await page.reload({ waitUntil: 'domcontentloaded' })
+  await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), { browserName })
   const offlinePage = page
   await expect(offlinePage.getByRole('status')).toContainText('Restored recovery snapshot')
   await offlinePage.getByRole('tab', { name: 'Text', exact: true }).click()
