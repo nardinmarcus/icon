@@ -2,10 +2,10 @@
   "schemaVersion": 2,
   "identityFormat": "icon-release-candidate/v2",
   "hashAlgorithm": "sha256",
-  "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
-  "generatedAt": "2026-07-28T06:46:19.353Z",
-  "fileCount": 631,
-  "totalBytes": 55423236,
+  "candidateId": "sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628",
+  "generatedAt": "2026-07-28T14:55:54.039Z",
+  "fileCount": 633,
+  "totalBytes": 55467496,
   "exclusions": {
     "ignoredByGit": true,
     "exactPaths": [
@@ -18,9 +18,9 @@
   },
   "browserReleasePlan": {
     "path": "tasks/release-evidence/browser-release-plan.json",
-    "bytes": 2088325,
-    "sha256": "sha256-6ed9f6dc0eca8a2ad30cda4cb3e683250600f7b7871af83895686b769d9242a0",
-    "planId": "sha256-6ab4ccc52ec072357db3af41a0c4443ea9407ad2254728d0bf7cc878ad11beab"
+    "bytes": 2088363,
+    "sha256": "sha256-20ad66c1dd7a27991a10fe895f815ef86527704e48838b8faa07bbc5cba586b3",
+    "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6"
   },
   "files": [
     {
@@ -1930,8 +1930,8 @@
     },
     {
       "path": "scripts/run-w3c-browser.mjs",
-      "bytes": 29294,
-      "sha256": "sha256-e1ff2b83ee2f36017103268c4492b0d78e33347b488d0392389cf9def25cb164"
+      "bytes": 29203,
+      "sha256": "sha256-8765d73b3f110bb0cbb8821ce3d2f133270e975539a4cb761abcdf52afbc9934"
     },
     {
       "path": "scripts/tart-ssh-control.mjs",
@@ -2165,8 +2165,8 @@
     },
     {
       "path": "src/import/safe-svg-scene.ts",
-      "bytes": 28407,
-      "sha256": "sha256-9894726b6ad3151620d44067501a3675d3b786c1e0ad530abac74e59039d68b3"
+      "bytes": 28442,
+      "sha256": "sha256-7de8697ed2873361f13766def5ab184e3ce629edca002d91b6f10189ba13f19a"
     },
     {
       "path": "src/import/safe-svg.test.ts",
@@ -2175,8 +2175,8 @@
     },
     {
       "path": "src/import/safe-svg.ts",
-      "bytes": 23925,
-      "sha256": "sha256-67da4c7b1f8eb380ab5f55a4ecbd33c34bde436b77386e6dbfd5a6612134724f"
+      "bytes": 23976,
+      "sha256": "sha256-882d8f7c7cfd5dafa5b9a5ee12d62dcddc0b59b1e69fff4eced08445d5bdbfc2"
     },
     {
       "path": "src/import/source-transfer.test.ts",
@@ -2195,8 +2195,8 @@
     },
     {
       "path": "src/import/svg.ts",
-      "bytes": 15134,
-      "sha256": "sha256-6127485d1845053d4664718780330a834653e90003ac892c736b08efcecef165"
+      "bytes": 15180,
+      "sha256": "sha256-bc5dd322bf1e9bc573145d11705b308983696824831560d65298dec4d9e88b73"
     },
     {
       "path": "src/main.tsx",
@@ -2535,8 +2535,8 @@
     },
     {
       "path": "src/source-icons/compiler.ts",
-      "bytes": 7524,
-      "sha256": "sha256-98256707fdc65afcfcd1e356c77bb52e8caa8ae5285e4f680a0dea27bf0b7d33"
+      "bytes": 7564,
+      "sha256": "sha256-6f486862d81c690287a91f62276ca933b264d21c26238293359d74717e6abfe1"
     },
     {
       "path": "src/source-icons/composite-registry.test.ts",
@@ -2590,8 +2590,8 @@
     },
     {
       "path": "src/source-icons/registry.test.ts",
-      "bytes": 12898,
-      "sha256": "sha256-8325194498dd8218daeffbba0f1a61dea7903d25280ca0457628f72a6f1e5f33"
+      "bytes": 15291,
+      "sha256": "sha256-1614503c00edd75494852f2d1ea53b514f1e668d7ae64e39951977dfccabf52f"
     },
     {
       "path": "src/source-icons/registry.ts",
@@ -2680,8 +2680,8 @@
     },
     {
       "path": "tasks/lessons.md",
-      "bytes": 97012,
-      "sha256": "sha256-e75b3e03837214f40f7c13a39a246fbadd50ec4643172619ecdee7a67cc05308"
+      "bytes": 98069,
+      "sha256": "sha256-c49561eb5e201264321840dd95cdf837154231241e14922f54a0271b5507f0c6"
     },
     {
       "path": "tasks/slice5b-acceptance-matrix.md",
@@ -2710,8 +2710,13 @@
     },
     {
       "path": "tests/deployment/deployed-browser.spec.ts",
-      "bytes": 6923,
-      "sha256": "sha256-8ade93b339141fe07b51f2c8b1c7103b1e531c6b3bbb8f0e95cabd72d8c6cf02"
+      "bytes": 7703,
+      "sha256": "sha256-f28638ce41aca1ea24825d4a54fc2999f91f097840f1911d174a55ea669e6d6c"
+    },
+    {
+      "path": "tests/deployment/service-worker-readiness.test.mjs",
+      "bytes": 23649,
+      "sha256": "sha256-6f649bc617c2f618107e57e29f2534e57ddb86e81c1533c5bbed9f885e94a44e"
     },
     {
       "path": "tests/deployment/verify-deployed-release.test.mjs",
@@ -2725,8 +2730,8 @@
     },
     {
       "path": "tests/e2e/delivery.spec.ts",
-      "bytes": 172011,
-      "sha256": "sha256-1e6ecf747a66409fe674677a5583e7f2e084e93da962f075489436ad330d3d70"
+      "bytes": 170785,
+      "sha256": "sha256-583e92dfc3b534e007ada42a71ac8d9f8d4f709fcf83887e088781c020c4fbd1"
     },
     {
       "path": "tests/e2e/fixtures/full-safe.svg",
@@ -2739,9 +2744,14 @@
       "sha256": "sha256-a3482fb9d336652a76670d198f8a37dfb61949ddc466581e5bf6fd63d7975112"
     },
     {
+      "path": "tests/e2e/helpers/service-worker-readiness.ts",
+      "bytes": 14413,
+      "sha256": "sha256-3f6c04930ad799aed8565cec292c3a00c4cbb23039610a08dd3b69d08171b491"
+    },
+    {
       "path": "tests/e2e/iconify-offline.spec.ts",
-      "bytes": 18426,
-      "sha256": "sha256-352a7fb67fb7cd7f9770925b264b41b4bbfc73b54baf848473f33648aa62d53d"
+      "bytes": 21539,
+      "sha256": "sha256-7cba5174733c679e81ea335a032d58dbdd664f22bb731b535c9f01b850c8e567"
     },
     {
       "path": "tests/golden/README.md",

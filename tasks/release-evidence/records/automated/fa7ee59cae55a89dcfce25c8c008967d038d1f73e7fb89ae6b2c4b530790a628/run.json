@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628",
+  "status": "failed",
+  "startedAt": "2026-07-28T14:56:12.554Z",
+  "finishedAt": "2026-07-28T14:57:22.369Z",
+  "exitCode": 1,
+  "failedStep": "unit",
+  "failure": "npm test exited with 1.",
+  "steps": [
+    {
+      "id": "lint",
+      "command": "npm run lint",
+      "startedAt": "2026-07-28T14:56:12.556Z",
+      "finishedAt": "2026-07-28T14:56:21.876Z",
+      "durationMs": 9321.34,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628/01-lint.log",
+        "bytes": 137,
+        "sha256": "sha256-b00840106e6ba9132e31249f3fc4cd758f745562e08b400479b0ad9999874131"
+      }
+    },
+    {
+      "id": "typecheck",
+      "command": "npm run typecheck",
+      "startedAt": "2026-07-28T14:56:21.878Z",
+      "finishedAt": "2026-07-28T14:56:27.706Z",
+      "durationMs": 5829.92,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628/02-typecheck.log",
+        "bytes": 145,
+        "sha256": "sha256-b3dd8985845575ec7c2851d1dba4e4a3f0fab70a46f7856be384202a032c58ed"
+      }
+    },
+    {
+      "id": "unit",
+      "command": "npm test",
+      "startedAt": "2026-07-28T14:56:27.708Z",
+      "finishedAt": "2026-07-28T14:57:22.366Z",
+      "durationMs": 54660.58,
+      "exitCode": 1,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628/03-unit.log",
+        "bytes": 20846,
+        "sha256": "sha256-71afd0af72ac5944614ac95a0ac114a996bfed99a9236092f691a399dfc55963"
+      }
+    }
+  ]
+}

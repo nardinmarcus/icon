@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
+  "candidateId": "sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628",
   "planSection": "PLAN.md#17.1",
-  "generatedAt": "2026-07-28T06:46:19.353Z",
+  "generatedAt": "2026-07-28T14:55:54.039Z",
   "overallStatus": "incomplete",
   "requirements": [
     {
@@ -29,7 +29,7 @@
     {
       "id": "atomic-download",
       "planText": "Download 对全部启用目标保持原子性，取消和错误不留下部分 ZIP。",
-      "status": "passed",
+      "status": "pending",
       "commands": [
         "npm run test:e2e -- --grep \"Download|cancel|atomic\" --workers=1 --retries=0"
       ],
@@ -37,16 +37,9 @@
         "Production build in Chromium, Firefox, and WebKit",
         "Fresh browser contexts with retries disabled"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/gate-atomic-download.json",
-          "bytes": 1665,
-          "sha256": "sha256-1d662e8632ae54b73a0f13a87ff59ca7bafb00b0ee13ce205026cff9e3551531",
-          "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc"
-        }
-      ],
+      "evidence": [],
       "blockers": [],
-      "note": "Candidate-bound automated release gates passed; see the hashed persistent record."
+      "note": "Automated candidate-bound evidence was cleared before the current run."
     },
     {
       "id": "android-artifact-contract",
@@ -89,28 +82,21 @@
     {
       "id": "web-minimal-pwa",
       "planText": "Web regular/maskable/ICO 和 manifest fragment 通过最小 PWA。",
-      "status": "passed",
+      "status": "pending",
       "commands": [
         "npm run toolchain:web:generated"
       ],
       "requiredEnvironment": [
         "Pinned Node dependencies and installed Playwright Chromium"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/gate-web-minimal-pwa.json",
-          "bytes": 1263,
-          "sha256": "sha256-ec86c5bac592fb505894a22452b9f0a986e4750baf58943d98dd42ff69f10c0d",
-          "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc"
-        }
-      ],
+      "evidence": [],
       "blockers": [],
-      "note": "Candidate-bound automated release gates passed; see the hashed persistent record."
+      "note": "Automated candidate-bound evidence was cleared before the current run."
     },
     {
       "id": "icon-doctor",
       "planText": "Icon Doctor 的 Error/Warning/Info 分级、确认记录和根级报告正确。",
-      "status": "passed",
+      "status": "pending",
       "commands": [
         "npm test -- --run",
         "npm run test:e2e -- --workers=1 --retries=0"
@@ -118,21 +104,14 @@
       "requiredEnvironment": [
         "Pinned Vitest and Playwright browser versions"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/gate-icon-doctor.json",
-          "bytes": 1862,
-          "sha256": "sha256-d58043da7f5a680c585f4b2a0a4b8f1085a7fc750171bb465ebe5ad66f5e948e",
-          "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc"
-        }
-      ],
+      "evidence": [],
       "blockers": [],
-      "note": "Candidate-bound automated release gates passed; see the hashed persistent record."
+      "note": "Automated candidate-bound evidence was cleared before the current run."
     },
     {
       "id": "project-roundtrip",
       "planText": "`.icon-project` 完整往返、全历史迁移和未来 schema 只读恢复通过。",
-      "status": "passed",
+      "status": "pending",
       "commands": [
         "npm test -- --run",
         "npm run test:e2e -- --workers=1 --retries=0"
@@ -141,16 +120,9 @@
         "Pinned Vitest and Playwright browser versions",
         "Versioned migration fixtures"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/gate-project-roundtrip.json",
-          "bytes": 1562,
-          "sha256": "sha256-1d7fa92ea5e1fd7dc1365108a549393f651f37bf4f828f3046f91e47484e71a4",
-          "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc"
-        }
-      ],
+      "evidence": [],
       "blockers": [],
-      "note": "Candidate-bound automated release gates passed; see the hashed persistent record."
+      "note": "Automated candidate-bound evidence was cleared before the current run."
     },
     {
       "id": "shared-rendering",
@@ -167,18 +139,11 @@
         "Chromium, Firefox, and WebKit structural matrix",
         "Android framework or Skia reference raster environment"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/gate-shared-rendering.json",
-          "bytes": 1729,
-          "sha256": "sha256-c5e5a7b7e653a4ffe6343c4f4899d3dcefd6bd0da3f03ba8d59774cd5092756a",
-          "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc"
-        }
-      ],
+      "evidence": [],
       "blockers": [
         "Android API 37.0 framework VectorDrawable reference raster evidence has not been recorded for this candidate."
       ],
-      "note": "Cross-browser structure and the canonical bitmap golden passed; Android framework VectorDrawable reference raster remains blocking."
+      "note": "Previous-candidate partial evidence was cleared; the listed current environment blockers still apply."
     },
     {
       "id": "offline-browser-matrix",
@@ -186,7 +151,7 @@
       "status": "unsupported",
       "commands": [
         "npm run test:e2e -- --workers=1 --retries=0",
-        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
+        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
         "npm run release:evidence:browser",
         "curl -sS -f -L https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=40&offset=0",
         "curl -sS -f -L https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json",
@@ -210,7 +175,7 @@
       "planText": "桌面 3 分钟任务、性能、移动功能和 WCAG 2.2 AA 有证据。",
       "status": "blocked",
       "commands": [
-        "ICON_RELEASE_CANDIDATE_ID=sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc npm run test:performance -- --workers=1 --retries=0",
+        "ICON_RELEASE_CANDIDATE_ID=sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628 npm run test:performance -- --workers=1 --retries=0",
         "npm run test:a11y -- --workers=1 --retries=0"
       ],
       "requiredEnvironment": [
@@ -228,7 +193,7 @@
     {
       "id": "local-only-privacy",
       "planText": "文件不离开浏览器，无生产分析和自动错误上报。",
-      "status": "passed",
+      "status": "pending",
       "commands": [
         "npm run build",
         "npm run test:e2e -- --workers=1 --retries=0"
@@ -237,21 +202,14 @@
         "Production build with browser network capture",
         "Offline and import/export flows"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/gate-local-only-privacy.json",
-          "bytes": 2217,
-          "sha256": "sha256-6918206f630fce8c8a8fb41bc81396cef3e72822dad41fc28dcd37fa6cf5d142",
-          "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc"
-        }
-      ],
+      "evidence": [],
       "blockers": [],
-      "note": "Candidate-bound automated release gates passed; see the hashed persistent record."
+      "note": "Automated candidate-bound evidence was cleared before the current run."
     },
     {
       "id": "hostile-input-safety",
       "planText": "危险 SVG、多帧/损坏/超限 raster 不会破坏当前项目。",
-      "status": "passed",
+      "status": "pending",
       "commands": [
         "npm test -- --run",
         "npm run test:e2e -- --workers=1 --retries=0"
@@ -260,16 +218,9 @@
         "Versioned hostile-input fixtures",
         "Pinned Vitest and Playwright browser versions"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/gate-hostile-input-safety.json",
-          "bytes": 1599,
-          "sha256": "sha256-f2f40610b4547ab7b816bd69a199c65a599f4b2a43273ee4f3fcb5ab5def986b",
-          "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc"
-        }
-      ],
+      "evidence": [],
       "blockers": [],
-      "note": "Candidate-bound automated release gates passed; see the hashed persistent record."
+      "note": "Automated candidate-bound evidence was cleared before the current run."
     },
     {
       "id": "public-information",
@@ -277,9 +228,9 @@
       "status": "pending",
       "commands": [
         "npm run build",
-        "wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message \"Release candidate sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc\"",
-        "npm run release:deployment:http -- --origin https://icon.namooca.com --candidate-id sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
-        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
+        "wrangler pages deploy dist --project-name icon --branch main --commit-dirty=true --commit-message \"Release candidate sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628\"",
+        "npm run release:deployment:http -- --origin https://icon.namooca.com --candidate-id sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628",
+        "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628 ICON_DEPLOYMENT_BROWSER=chrome npm run release:deployment:browser",
         "wrangler pages deployment list --project-name icon --environment production --json",
         "wrangler pages project list"
       ],
@@ -294,7 +245,7 @@
     {
       "id": "asset-authorization",
       "planText": "不包含参考产品品牌、文案、代码或未授权素材。",
-      "status": "passed",
+      "status": "pending",
       "commands": [
         "npm run prepare:public-release",
         "npm run verify:public-release"
@@ -302,16 +253,9 @@
       "requiredEnvironment": [
         "Candidate source, versioned asset registries, generated public notices, and dependency audit"
       ],
-      "evidence": [
-        {
-          "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/gate-asset-authorization.json",
-          "bytes": 2267,
-          "sha256": "sha256-cb17e97a0b2c3ad80b349442cfe84e3d2eb32d7ef98b0c64dc38e46513184a90",
-          "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc"
-        }
-      ],
+      "evidence": [],
       "blockers": [],
-      "note": "Candidate-bound automated release gates passed; see the hashed persistent record."
+      "note": "Automated candidate-bound evidence was cleared before the current run."
     }
   ]
 }

@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "classification": "RELEASE_BLOCKED_BEFORE_DEPLOYMENT",
+  "phase": "formal-automated-gates/unit",
+  "checkedAt": "2026-07-28T15:00:38Z",
+  "executorThreadId": "019fa930-5e5b-72b2-aac4-c357cf80f718",
+  "sourceCommit": "e33a7b22046c07eae6fd09c626feccca2373b9ae",
+  "candidate": {
+    "candidateId": "sha256-fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628",
+    "fileCount": 633,
+    "totalBytes": 55467496
+  },
+  "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6",
+  "platform": {
+    "provider": "Cloudflare Pages",
+    "accountFingerprint": "sha256:946a0222b2ac",
+    "project": "icon",
+    "productionBranch": "main",
+    "pagesOrigin": "https://icon-ai0.pages.dev",
+    "canonicalUrl": "https://icon.namooca.com",
+    "bindingAuthority": "repository release documentation and prior committed evidence",
+    "liveProviderPreflight": "not-run-after-mandatory-local-gate-failure"
+  },
+  "candidateChecks": {
+    "headMatchesSourceCommit": true,
+    "originMainMatchedSourceCommitBeforeRun": true,
+    "remoteMainMatchedSourceCommitBeforeRun": true,
+    "remoteMainMatchedSourceCommitAfterFailure": true,
+    "browserPlanVerified": true,
+    "candidateVerified": true
+  },
+  "dependencyInstallation": {
+    "command": "npm ci",
+    "exitCode": 0,
+    "auditedPackages": 539,
+    "reportedVulnerabilities": 0,
+    "formalDependencyAuditGateStatus": "not-run"
+  },
+  "automatedGate": {
+    "command": "npm run release:evidence:auto",
+    "record": "tasks/release-evidence/records/automated/fa7ee59cae55a89dcfce25c8c008967d038d1f73e7fb89ae6b2c4b530790a628/run.json",
+    "status": "failed",
+    "startedAt": "2026-07-28T14:56:12.554Z",
+    "finishedAt": "2026-07-28T14:57:22.369Z",
+    "durationMs": 69815,
+    "failedStep": "unit",
+    "exitCode": 1,
+    "steps": [
+      {
+        "id": "lint",
+        "status": "passed",
+        "durationMs": 9321.34
+      },
+      {
+        "id": "typecheck",
+        "status": "passed",
+        "durationMs": 5829.92
+      },
+      {
+        "id": "unit",
+        "status": "failed",
+        "durationMs": 54660.58,
+        "testFiles": {
+          "passed": 54,
+          "failed": 1,
+          "total": 55
+        },
+        "tests": {
+          "passed": 593,
+          "failed": 1,
+          "total": 594
+        },
+        "failure": {
+          "test": "src/App.test.tsx > App > loads real Catalog artwork only after a result enters the preview boundary",
+          "location": "src/App.test.tsx:1249",
+          "assertion": "expected observe to be called 3 times, received 0"
+        }
+      }
+    ],
+    "notRunAfterFailure": [
+      "build",
+      "public-release",
+      "e2e-three-engine",
+      "web-generated",
+      "canonical-golden",
+      "dependency-audit"
+    ],
+    "firefoxNativeReloadContract": "not-run-and-unverified"
+  },
+  "deploymentAcceptance": {
+    "immutableUrl": "not-created",
+    "canonicalUrl": "not-checked-for-this-candidate",
+    "deploymentMetadata": "not-run",
+    "headersCspMime": "not-run",
+    "manifestServiceWorkerPrecacheOffline": "not-run",
+    "chromium": "not-run",
+    "firefox": "not-run",
+    "webkit": "not-run",
+    "productJourney": "not-run",
+    "iconifyOnlineAndOffline": "not-run"
+  },
+  "followUp": {
+    "issue": 90,
+    "url": "https://github.com/nardinmarcus/icon/issues/90",
+    "issue88": "left-open-contract-not-proven"
+  },
+  "worktreeCorrection": {
+    "occurredBeforeCandidateFreeze": true,
+    "duplicateWorktreeRemoved": true,
+    "temporaryBranchRemoved": true,
+    "candidateOrProviderMutationFromDuplicate": false
+  },
+  "terminalAction": {
+    "providerContactAttempted": false,
+    "productionUploadAttempted": false,
+    "productionDeploymentAttemptCount": 0,
+    "retryAttempted": false,
+    "rollbackAttempted": false,
+    "projectOrAccountChanged": false,
+    "releaseVerified": false,
+    "reason": "The mandatory full Vitest step failed on its first run. The executor stopped before all later gates and before Cloudflare preflight or upload."
+  }
+}
