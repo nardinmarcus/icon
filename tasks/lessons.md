@@ -398,3 +398,7 @@
 - Remote attribution must be derived from validated collection/author metadata and stored in Catalog provenance so the result card, selected-source UI, project roundtrip, Doctor, and `SOURCE-LICENSES.txt` cannot diverge.
 - Exact request privacy tests must inspect the raw application `RequestInit` header allowlist as well as final URLs and bodies; checking only auth/cookie misses newly added custom headers that could leak project state.
 - Never expand a short commit SHA by hand in tracker or integration evidence; copy the full object name from `git rev-parse HEAD`, then verify the remote branch resolves to the same value before reporting readiness.
+
+# Issue #83 dependency audit lessons
+
+- A cross-major transitive audit repair must scope the override at the exact requesting parent (for example `jake@10.9.4 -> filelist@2.0.2`); a version-qualified self override does not replace an already out-of-range child, while audit can appear partially improved because unrelated in-range packages still refresh. Lock the complete old and new node paths in a RED test before trusting the regenerated lockfile.
