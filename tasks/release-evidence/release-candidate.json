@@ -2,10 +2,10 @@
   "schemaVersion": 2,
   "identityFormat": "icon-release-candidate/v2",
   "hashAlgorithm": "sha256",
-  "candidateId": "sha256-6fb9e770c625ef1e0b5b176a6438d2fc21e81a7e704dfa4553563a07de563fc6",
-  "generatedAt": "2026-07-28T15:41:53.222Z",
+  "candidateId": "sha256-691a58da01d55cdd6d0318390a64d8ca2a8c60f87c10911f5aa9f51199217b00",
+  "generatedAt": "2026-07-28T16:39:48.273Z",
   "fileCount": 633,
-  "totalBytes": 55467768,
+  "totalBytes": 55469422,
   "exclusions": {
     "ignoredByGit": true,
     "exactPaths": [
@@ -19,7 +19,7 @@
   "browserReleasePlan": {
     "path": "tasks/release-evidence/browser-release-plan.json",
     "bytes": 2088363,
-    "sha256": "sha256-97ccc8ccf3a8fe9dd3308ad9f8a3cbb75cf7f68e41e295100eb3853926517760",
+    "sha256": "sha256-66277b52e400a417801a5fb28c2ae15048bf885b174a5e2d88f8318f39cbf7a6",
     "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6"
   },
   "files": [
@@ -2715,8 +2715,8 @@
     },
     {
       "path": "tests/deployment/service-worker-readiness.test.mjs",
-      "bytes": 23649,
-      "sha256": "sha256-6f649bc617c2f618107e57e29f2534e57ddb86e81c1533c5bbed9f885e94a44e"
+      "bytes": 25214,
+      "sha256": "sha256-b9ffa4542926caf2b0bd3d3aff677d2226ea940fa0e2090bf75b1ade8c51517f"
     },
     {
       "path": "tests/deployment/verify-deployed-release.test.mjs",
@@ -2745,8 +2745,8 @@
     },
     {
       "path": "tests/e2e/helpers/service-worker-readiness.ts",
-      "bytes": 14413,
-      "sha256": "sha256-3f6c04930ad799aed8565cec292c3a00c4cbb23039610a08dd3b69d08171b491"
+      "bytes": 14502,
+      "sha256": "sha256-4e64eec68961661d99f6a02b91d061209dd22b734896a656f8df8fc20d04ce24"
     },
     {
       "path": "tests/e2e/iconify-offline.spec.ts",

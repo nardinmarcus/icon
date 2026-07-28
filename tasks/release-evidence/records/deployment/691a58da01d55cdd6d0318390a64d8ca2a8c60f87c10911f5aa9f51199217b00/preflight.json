@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "classification": "RELEASE_BLOCKED_BEFORE_DEPLOYMENT",
+  "releaseState": "RELEASE_UNVERIFIED",
+  "phase": "formal-automated-gates/e2e-three-engine",
+  "checkedAt": "2026-07-28T16:52:59.572Z",
+  "executorThreadId": "019fa990-760c-7a60-bf94-079c534ec75e",
+  "sourceCommit": "2cb079a8c29e0456d1a0ab2e664d6a0eda681755",
+  "candidate": {
+    "candidateId": "sha256-691a58da01d55cdd6d0318390a64d8ca2a8c60f87c10911f5aa9f51199217b00",
+    "fileCount": 633,
+    "totalBytes": 55469422
+  },
+  "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6",
+  "platform": {
+    "provider": "Cloudflare Pages",
+    "project": "icon",
+    "productionBranch": "main",
+    "pagesOrigin": "https://icon-ai0.pages.dev",
+    "canonicalUrl": "https://icon.namooca.com",
+    "liveProviderPreflight": {
+      "status": "passed-before-candidate-freeze",
+      "latestDeploymentId": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+      "latestDeploymentUrl": "https://d26f323a.icon-ai0.pages.dev",
+      "sourceCommitShort": "e809024",
+      "branch": "main",
+      "environment": "Production"
+    }
+  },
+  "ownership": {
+    "uniqueReleaseWriter": true,
+    "activeReleaseProcessCountBeforeFreeze": 0,
+    "priorReleaseExecutors": "idle-or-not-loaded",
+    "coordinator": "read-only"
+  },
+  "candidateChecks": {
+    "headMatchesSourceCommit": true,
+    "originMainMatchedSourceCommitBeforeRun": true,
+    "remoteMainMatchedSourceCommitBeforeRun": true,
+    "remoteMainMatchedSourceCommitAfterFailure": true,
+    "browserPlanVerified": true,
+    "candidateVerified": true
+  },
+  "dependencyInstallation": {
+    "command": "npm ci",
+    "exitCode": 0,
+    "auditedPackages": 539,
+    "reportedVulnerabilities": 0,
+    "formalDependencyAuditGateStatus": "not-run-after-e2e-failure"
+  },
+  "automatedGate": {
+    "command": "npm run release:evidence:auto",
+    "record": "tasks/release-evidence/records/automated/691a58da01d55cdd6d0318390a64d8ca2a8c60f87c10911f5aa9f51199217b00/run.json",
+    "status": "failed",
+    "startedAt": "2026-07-28T16:40:17.236Z",
+    "finishedAt": "2026-07-28T16:52:59.572Z",
+    "durationMs": 762336,
+    "failedStep": "e2e-three-engine",
+    "exitCode": 1,
+    "steps": [
+      {
+        "id": "lint",
+        "status": "passed",
+        "durationMs": 10146.79
+      },
+      {
+        "id": "typecheck",
+        "status": "passed",
+        "durationMs": 6083.15
+      },
+      {
+        "id": "unit",
+        "status": "passed",
+        "durationMs": 118539.53,
+        "testFiles": 55,
+        "tests": 594,
+        "workers": 1
+      },
+      {
+        "id": "build",
+        "status": "passed",
+        "durationMs": 10688.98,
+        "serviceWorkerPrecacheEntries": 112
+      },
+      {
+        "id": "public-release",
+        "status": "passed",
+        "durationMs": 707.63
+      },
+      {
+        "id": "e2e-three-engine",
+        "status": "failed",
+        "durationMs": 616125.28,
+        "workers": 1,
+        "retries": 0,
+        "tests": {
+          "passed": 206,
+          "failed": 1,
+          "total": 207
+        },
+        "engines": {
+          "chromium": "passed-69-of-69",
+          "firefox": "passed-69-of-69",
+          "webkit": "failed-68-of-69"
+        },
+        "failure": {
+          "test": "fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline",
+          "location": "tests/e2e/delivery.spec.ts:692",
+          "assertionLocation": "tests/e2e/delivery.spec.ts:756",
+          "expectedMissingCachePaths": [
+            "/catalog/open-source/registry.v1.json",
+            "/catalog/open-source/search-routes.v1.json"
+          ]
+        }
+      }
+    ],
+    "notRunAfterFailure": [
+      "web-generated",
+      "canonical-golden",
+      "dependency-audit",
+      "verify:build-budget",
+      "artifact-seal",
+      "pre-upload-cas",
+      "production-upload",
+      "production-http-closure",
+      "production-browser-matrix"
+    ]
+  },
+  "deploymentAcceptance": {
+    "immutableUrl": "not-created-for-this-candidate",
+    "canonicalUrl": "not-checked-for-this-candidate",
+    "deploymentMetadata": "not-run",
+    "headersEntryServiceWorkerManifestClosure": "not-run",
+    "chromium": "not-run",
+    "firefox": "not-run",
+    "webkit": "not-run",
+    "productJourney": "not-run",
+    "exactRouteOfflineZeroOriginFallback": "not-run"
+  },
+  "terminalAction": {
+    "providerReadOnlyPreflightAttempted": true,
+    "productionProviderMutationAttempted": false,
+    "productionDeploymentAttemptCount": 0,
+    "formalGateRetryAttempted": false,
+    "uploadRetryAttempted": false,
+    "rollbackAttempted": false,
+    "projectOrAccountChanged": false,
+    "releaseVerified": false,
+    "issue88MayClose": false,
+    "reason": "The mandatory three-engine E2E gate failed on its first zero-retry run. The executor stopped before build-budget verification, artifact sealing, provider mutation, and production acceptance."
+  }
+}
