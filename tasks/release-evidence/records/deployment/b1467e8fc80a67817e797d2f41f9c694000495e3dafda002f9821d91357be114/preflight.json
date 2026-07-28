@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-b1467e8fc80a67817e797d2f41f9c694000495e3dafda002f9821d91357be114",
+  "planId": "sha256-6ab4ccc52ec072357db3af41a0c4443ea9407ad2254728d0bf7cc878ad11beab",
+  "sourceCommit": "ebbce8772a22174b444c6007f5a6a90e59cd2fe7",
+  "status": "failed",
+  "phase": "pre-deployment",
+  "observedAt": "2026-07-28T05:27:58.000Z",
+  "executorThreadId": "019fa712-da23-7bf2-986e-85d9740f9c25",
+  "platform": {
+    "provider": "Cloudflare Pages",
+    "accountFingerprint": "sha256:946a0222b2ac",
+    "project": "icon",
+    "productionBranch": "main",
+    "canonicalUrl": "https://icon.namooca.com"
+  },
+  "productionBaseline": {
+    "classification": "pre-existing-legitimate-baseline",
+    "deploymentId": "2d0b9980-4ce3-4068-a162-7fede327fb50",
+    "deploymentUrl": "https://2d0b9980.icon-ai0.pages.dev",
+    "sourceCommit": "413cdfec79a3eb04fd96176ccb9354591d3037ab",
+    "createdAt": "2026-07-27T16:35:10.631034Z",
+    "finishedAt": "2026-07-27T16:35:11.962567Z",
+    "status": "success",
+    "strictAncestorOfCandidateSource": true,
+    "latestAtExecutorStart": true,
+    "latestAtCorrectedPreflight": true
+  },
+  "finalStabilityCheck": {
+    "observedAt": "2026-07-28T05:29:30.000Z",
+    "latestDeploymentId": "2d0b9980-4ce3-4068-a162-7fede327fb50",
+    "latestSourceCommitPrefix": "413cdfe",
+    "headOriginAndRemoteMainMatchSourceCommit": true,
+    "releaseProcessCount": 0
+  },
+  "baselineCorrection": {
+    "initialClassification": "external-drift",
+    "correctedClassification": "pre-existing-legitimate-baseline",
+    "reason": "The historical a93df75f/36db7b1 deployment was stale context. Live Cloudflare metadata and the completed prior executor bind 2d0b9980/413cdfec to a successful deployment about twelve hours before this executor started.",
+    "lesson": "Establish the production baseline from live platform state during the current preflight. Historical memory is a discovery clue only and must never be treated as the current production baseline."
+  },
+  "candidateChecks": {
+    "headMatchesSourceCommit": true,
+    "originMainMatchesSourceCommit": true,
+    "remoteMainMatchesSourceCommit": true,
+    "browserPlanVerified": true,
+    "candidateVerified": true
+  },
+  "automatedGate": {
+    "record": "tasks/release-evidence/records/automated/b1467e8fc80a67817e797d2f41f9c694000495e3dafda002f9821d91357be114/run.json",
+    "status": "failed",
+    "failedStep": "dependency-audit",
+    "exitCode": 1,
+    "command": "npm audit --audit-level=low",
+    "finding": "8 high severity vulnerabilities",
+    "remediationOfferedByNpm": "npm audit fix --force would introduce a breaking dependency change and is outside the frozen exact-source release scope."
+  },
+  "terminalAction": {
+    "productionUploadAttempted": false,
+    "productionDeploymentAttemptCount": 0,
+    "rollbackAttempted": false,
+    "projectOrAccountChanged": false,
+    "releaseVerified": false,
+    "reason": "The mandatory dependency-audit gate failed. The frozen candidate was not deployed."
+  }
+}

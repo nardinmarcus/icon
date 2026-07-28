@@ -1,0 +1,41 @@
+$ npm audit --audit-level=low
+startedAt=2026-07-28T05:27:03.436Z
+# npm audit report
+
+brace-expansion  <=5.0.7
+Severity: high
+brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash - https://github.com/advisories/GHSA-mh99-v99m-4gvg
+fix available via `npm audit fix --force`
+Will install vite-plugin-pwa@1.2.0, which is a breaking change
+node_modules/brace-expansion
+node_modules/filelist/node_modules/brace-expansion
+  minimatch  2.0.0 - 10.0.2
+  Depends on vulnerable versions of brace-expansion
+  node_modules/filelist/node_modules/minimatch
+    filelist  0.0.5 - 1.0.6
+    Depends on vulnerable versions of minimatch
+    node_modules/filelist
+      jake  10.6.1 - 10.9.4
+      Depends on vulnerable versions of filelist
+      node_modules/jake
+        ejs  3.1.2 - 4.0.1
+        Depends on vulnerable versions of jake
+        node_modules/ejs
+          @trickfilm400/rollup-plugin-off-main-thread  <=3.1.0-pre2
+          Depends on vulnerable versions of ejs
+          node_modules/@trickfilm400/rollup-plugin-off-main-thread
+            workbox-build  >=7.4.1
+            Depends on vulnerable versions of @trickfilm400/rollup-plugin-off-main-thread
+            node_modules/workbox-build
+              vite-plugin-pwa  >=1.3.0
+              Depends on vulnerable versions of workbox-build
+              node_modules/vite-plugin-pwa
+
+8 high severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+finishedAt=2026-07-28T05:27:05.833Z
+exitCode=1
+signal=
