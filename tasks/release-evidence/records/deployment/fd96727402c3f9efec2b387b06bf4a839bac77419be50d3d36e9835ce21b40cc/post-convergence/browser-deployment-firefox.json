@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "checkedAt": "2026-07-28T07:38:03.982Z",
+  "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
+  "origin": "https://icon.namooca.com",
+  "browser": {
+    "engine": "firefox",
+    "version": "151.0"
+  },
+  "message": "page.reload: Test ended.\nCall log:\n\u001b[2m  - waiting for navigation until \"domcontentloaded\"\u001b[22m\n\u001b[2m    - navigated to \"https://icon.namooca.com/\"\u001b[22m\n"
+}

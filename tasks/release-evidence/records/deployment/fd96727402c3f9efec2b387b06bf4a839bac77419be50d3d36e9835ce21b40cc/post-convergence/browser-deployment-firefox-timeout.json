@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "classification": "timeout-interrupted",
+  "acceptanceBoundary": "post-convergence-current-state",
+  "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
+  "origin": "https://icon.namooca.com",
+  "command": "ICON_DEPLOYED_ORIGIN=https://icon.namooca.com ICON_RELEASE_CANDIDATE_ID=sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc ICON_DEPLOYMENT_BROWSER=firefox npm run release:deployment:browser -- --workers=1 --retries=0",
+  "startedAt": "2026-07-28T07:32:02.066Z",
+  "externalTimeoutLimitMs": 180000,
+  "externalTimeoutReachedAt": "2026-07-28T07:35:02.066Z",
+  "terminatedAt": "2026-07-28T07:38:03.982Z",
+  "observedDurationMs": 361916,
+  "exitCode": 130,
+  "workers": 1,
+  "retries": 0,
+  "attempts": 1,
+  "playwrightSummary": "1 interrupted",
+  "browser": {
+    "engine": "firefox",
+    "version": "151.0"
+  },
+  "lastObservedStep": "Waiting for the first Service Worker controller reload to reach domcontentloaded.",
+  "reason": "The only Firefox deployment run exceeded the task's explicit 180000 ms acceptance boundary. It was terminated after the coordinator classified it as timed out/hung; an interrupted result is not a pass and was not rerun.",
+  "rawRecord": {
+    "path": "tasks/release-evidence/records/deployment/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/post-convergence/browser-deployment-firefox.json",
+    "bytes": 487,
+    "sha256": "sha256-1072a5cff56fe92c2052698e30f8afc800da82868b59aac2b0cc10d82cf40462"
+  },
+  "temporaryDiagnostics": [
+    {
+      "kind": "trace",
+      "bytes": 65977618,
+      "sha256": "sha256-074a96aa57b252aa731cd6342efb77c24cc5dd37ab216ddeb4b01413fb7f088f",
+      "retained": false
+    },
+    {
+      "kind": "error-context",
+      "bytes": 8215,
+      "sha256": "sha256-411581a63ddc5681714304eb9d29dad5e14d76ef4b816f09a396dc8dc7ce6bc1",
+      "retained": false
+    }
+  ],
+  "temporaryDiagnosticsRemovedAt": "2026-07-28T07:39:09Z",
+  "retryAttempted": false
+}

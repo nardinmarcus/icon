@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "classification": "CURRENT_STATE_UNVERIFIED",
+  "acceptanceType": "post-convergence-current-state",
+  "checkedAt": "2026-07-28T07:39:09Z",
+  "executorThreadId": "019fa798-f34a-7ff2-8b3d-609d67b11646",
+  "sourceCommit": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+  "evidenceBaseCommit": "c17707993cce5a5855b96d0de69be82a90911e5f",
+  "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
+  "planId": "sha256-6ab4ccc52ec072357db3af41a0c4443ea9407ad2254728d0bf7cc878ad11beab",
+  "dist": {
+    "identityFormat": "icon-dist/v1",
+    "distId": "sha256-bc2ca807935948af8bda4623aadebda9a8d1b73928d27ee7e8379066da46e990",
+    "fileCount": 259,
+    "totalBytes": 51350727
+  },
+  "historicalTerminalFailure": {
+    "preserved": true,
+    "path": "tasks/release-evidence/records/deployment/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/terminal-failure.json",
+    "bytes": 3488,
+    "sha256": "sha256-6d07694f4a93aa611285cfe1214dfc855c4fead4bec896c8eb068aeca73c5e9e",
+    "firstFormalHttpCheckedAt": "2026-07-28T07:09:22.052Z",
+    "terminalFailureCheckedAt": "2026-07-28T07:10:37.000Z",
+    "result": "mixed-version",
+    "reason": "The first custom-domain attribution exposed the previous HTML and entry asset with the new Service Worker. This record is unchanged and remains the historical release judgment."
+  },
+  "production": {
+    "provider": "Cloudflare Pages",
+    "accountName": "nardinmarcus",
+    "project": "icon",
+    "productionBranch": "main",
+    "customDomain": "https://icon.namooca.com",
+    "immutableDeploymentUrl": "https://d190496d.icon-ai0.pages.dev",
+    "deploymentId": "d190496d-4355-4a54-87c3-56bc72226530",
+    "deploymentStatus": "success",
+    "deploymentSourceCommit": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+    "uploadAttempt": 1,
+    "newUploadAttempted": false,
+    "redeployAttempted": false,
+    "rollbackAttempted": false,
+    "projectAccountOrDomainMutationAttempted": false
+  },
+  "preflight": {
+    "status": "passed",
+    "oldReleaseExecutorIdle": true,
+    "oldReleaseExecutorThreadId": "019fa771-5826-76e2-ace8-dc35be16c387",
+    "candidateVerified": true,
+    "browserPlanVerified": true,
+    "headOriginAndRemoteMain": "c17707993cce5a5855b96d0de69be82a90911e5f",
+    "cloudflareCanonicalDeploymentMatched": true,
+    "freshNpmCiExitCode": 0,
+    "freshProductionBuildExitCode": 0,
+    "rebuiltDistMatchedFrozenClosure": true
+  },
+  "threeWayClosure": {
+    "status": "passed",
+    "checkedAt": "2026-07-28T07:28:18.858Z",
+    "pathCount": 16,
+    "customDomainImmutableDeploymentAndFrozenDistBytesEqual": true,
+    "rootSha256": "sha256-2c3aed8490431eadaa373f1fbc388af815c8cff3fdb4954a142c459e8bd39cd7",
+    "entryPath": "/assets/index-INaKRIiS.js",
+    "entrySha256": "sha256-092f9066c949452f0fcebc34721947e53539e6b381e0f91e5ca22bcc1bd6bfae",
+    "manifestSha256": "sha256-9ce63058aad6c4e2d58ad18541d3094045fe315ea9f7f5906485ba3385d440ad",
+    "serviceWorkerSha256": "sha256-d50ea88d2b93a105c0e33a6f63d4626acc24687137a592382a5e1bc0a117dacf",
+    "record": {
+      "path": "tasks/release-evidence/records/deployment/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/post-convergence/closure-three-way.json",
+      "bytes": 41999,
+      "sha256": "sha256-db3edff0651a214ed1c7ec4f9975be0fd0f0aaeebbfe28af3911b77914722791"
+    }
+  },
+  "http": {
+    "customDomain": {
+      "status": "passed",
+      "exitCode": 0,
+      "record": {
+        "path": "tasks/release-evidence/records/deployment/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/post-convergence/http-custom-domain.json",
+        "bytes": 10360,
+        "sha256": "sha256-113c67bff6789d316bf323f2b6492bc71829b9830e6b6d051ddedf45419097b7"
+      }
+    },
+    "immutableDeployment": {
+      "status": "passed",
+      "exitCode": 0,
+      "record": {
+        "path": "tasks/release-evidence/records/deployment/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/post-convergence/http-immutable-deployment.json",
+        "bytes": 10398,
+        "sha256": "sha256-1302b044991f83946e8634dcb9b23d1f8b1cdc6a8359d1b439003dfb7ebba2c6"
+      }
+    },
+    "assertions": [
+      "CSP includes connect-src self and https://api.iconify.design.",
+      "HTML and Service Worker use max-age=0, must-revalidate; fingerprinted assets are immutable.",
+      "X-Content-Type-Options nosniff, Referrer-Policy no-referrer, and Permissions-Policy are present.",
+      "PathKit WASM bytes, application/wasm MIME, and Service Worker precache binding passed.",
+      "Manifest, update metadata, and public privacy, notices, sources, and integration pages passed."
+    ]
+  },
+  "deploymentBrowser": {
+    "workers": 1,
+    "retries": 0,
+    "chromium": {
+      "status": "passed",
+      "exitCode": 0,
+      "attempts": 1,
+      "version": "149.0.7827.55",
+      "serviceWorkerControlled": true,
+      "onlineZip": {
+        "sha256": "sha256-02df1b51b36e8a0a1ec30a0a9d931d994f1a171dd386e05fc56bcc713c44b522",
+        "artifacts": 28,
+        "entries": 29
+      },
+      "offlineZip": {
+        "sha256": "sha256-852577ac87752a0b18af3aaecdf87f602b0b0ee0d564c9fb992d3dee8a2b58af",
+        "artifacts": 28,
+        "entries": 29
+      },
+      "record": {
+        "path": "tasks/release-evidence/records/deployment/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/post-convergence/browser-deployment-chromium.json",
+        "bytes": 900,
+        "sha256": "sha256-b473af557d56a9f63f0f778bf6ea2f63129bb0260b09218f7e2ebf44ca388b61"
+      }
+    },
+    "firefox": {
+      "status": "failed",
+      "classification": "timeout-interrupted",
+      "exitCode": 130,
+      "attempts": 1,
+      "version": "151.0",
+      "externalTimeoutLimitMs": 180000,
+      "observedDurationMs": 361916,
+      "retryAttempted": false,
+      "record": "tasks/release-evidence/records/deployment/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/post-convergence/browser-deployment-firefox-timeout.json"
+    },
+    "webkit": {
+      "status": "not-run",
+      "reason": "The first Firefox run exceeded the explicit acceptance timeout; fail-closed execution stopped before WebKit."
+    }
+  },
+  "productBrowserAcceptance": {
+    "agentBrowserRealChrome": {
+      "status": "not-run",
+      "realIconifyNetwork": "not-run",
+      "sourcePreviewSaveOpenDoctorDownload": "not-run"
+    },
+    "firefoxExistingProductionSpecs": "not-run",
+    "webkitExistingProductionSpecs": "not-run",
+    "reason": "The deployment browser sequence failed at Firefox, so all later product browser acceptance was deliberately not started."
+  },
+  "temporaryArtifacts": {
+    "projectZipDoctorPayloadsRetained": false,
+    "firefoxTraceRetained": false,
+    "firefoxErrorContextRetained": false,
+    "removedAt": "2026-07-28T07:39:09Z"
+  },
+  "finalCas": {
+    "checkedAt": "2026-07-28T07:41:08Z",
+    "head": "c17707993cce5a5855b96d0de69be82a90911e5f",
+    "originMain": "c17707993cce5a5855b96d0de69be82a90911e5f",
+    "remoteMain": "c17707993cce5a5855b96d0de69be82a90911e5f",
+    "candidateVerified": true,
+    "browserPlanVerified": true,
+    "terminalFailureUnchanged": true,
+    "cloudflareLatestDeploymentId": "d190496d-4355-4a54-87c3-56bc72226530",
+    "cloudflareLatestStatus": "success",
+    "cloudflareLatestSourceCommit": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+    "cloudflareLatestBranch": "main",
+    "customDomainAliasPresent": true,
+    "otherReleaseOrCloudflareWriterCount": 0,
+    "residualBrowserBuildOrCloudflareCommandCount": 0
+  },
+  "conclusion": "The custom domain currently matches the immutable deployment and frozen dist for the bounded closure, and both formal HTTP gates plus Chromium passed. The only Firefox deployment run exceeded the explicit 180-second acceptance boundary and was interrupted without retry. Therefore the complete three-engine and product-browser acceptance contract is not proven, WebKit and subsequent product paths were not run, and the current state remains unverified."
+}

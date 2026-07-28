@@ -1,0 +1,779 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-28T07:28:18.858Z",
+  "cacheBypass": {
+    "cacheMode": "no-store",
+    "requestHeaders": {
+      "cache-control": "no-cache, no-store, max-age=0",
+      "pragma": "no-cache"
+    },
+    "uniqueQuery": true
+  },
+  "origins": [
+    "https://icon.namooca.com",
+    "https://d190496d.icon-ai0.pages.dev"
+  ],
+  "paths": [
+    {
+      "path": "/",
+      "localPath": "index.html",
+      "local": {
+        "bytes": 750,
+        "sha256": "sha256-2c3aed8490431eadaa373f1fbc388af815c8cff3fdb4954a142c459e8bd39cd7"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 750,
+          "sha256": "sha256-2c3aed8490431eadaa373f1fbc388af815c8cff3fdb4954a142c459e8bd39cd7",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "DYNAMIC",
+            "age": null,
+            "etag": null,
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 750,
+          "sha256": "sha256-2c3aed8490431eadaa373f1fbc388af815c8cff3fdb4954a142c459e8bd39cd7",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"98f2987abbb58eba426343ec10e9b8e0\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/assets/index-INaKRIiS.js",
+      "localPath": "assets/index-INaKRIiS.js",
+      "local": {
+        "bytes": 999029,
+        "sha256": "sha256-092f9066c949452f0fcebc34721947e53539e6b381e0f91e5ca22bcc1bd6bfae"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 999029,
+          "sha256": "sha256-092f9066c949452f0fcebc34721947e53539e6b381e0f91e5ca22bcc1bd6bfae",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "MISS",
+            "age": null,
+            "etag": "W/\"52da558cd39a41bce0a203e8336d8f56\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 999029,
+          "sha256": "sha256-092f9066c949452f0fcebc34721947e53539e6b381e0f91e5ca22bcc1bd6bfae",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"52da558cd39a41bce0a203e8336d8f56\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/assets/index-rC-9uXEq.css",
+      "localPath": "assets/index-rC-9uXEq.css",
+      "local": {
+        "bytes": 59614,
+        "sha256": "sha256-a54899e9b95a08cdfa60975679db132f24db67243a34b438704e878d41ec69d8"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 59614,
+          "sha256": "sha256-a54899e9b95a08cdfa60975679db132f24db67243a34b438704e878d41ec69d8",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/css; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "MISS",
+            "age": null,
+            "etag": "W/\"b94eedb4a9ca090712cebc8c74b5d2b4\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 59614,
+          "sha256": "sha256-a54899e9b95a08cdfa60975679db132f24db67243a34b438704e878d41ec69d8",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/css; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"b94eedb4a9ca090712cebc8c74b5d2b4\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/assets/license-corpus-CHUlizQm.js",
+      "localPath": "assets/license-corpus-CHUlizQm.js",
+      "local": {
+        "bytes": 37808,
+        "sha256": "sha256-32b1cb0f3b9949107666791c48c0d0f4b3f2d091de3ef3ce8c0d606a771c2562"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 37808,
+          "sha256": "sha256-32b1cb0f3b9949107666791c48c0d0f4b3f2d091de3ef3ce8c0d606a771c2562",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "MISS",
+            "age": null,
+            "etag": "W/\"c9a6d6010f1ab2160f78ea3ce724fe72\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 37808,
+          "sha256": "sha256-32b1cb0f3b9949107666791c48c0d0f4b3f2d091de3ef3ce8c0d606a771c2562",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"c9a6d6010f1ab2160f78ea3ce724fe72\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/assets/pathkit-CBfyHzMy.js",
+      "localPath": "assets/pathkit-CBfyHzMy.js",
+      "local": {
+        "bytes": 32567,
+        "sha256": "sha256-80fad193e8a4934a103d369de35b41fe73d41a3df12ecb46da9b08e00c405515"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 32567,
+          "sha256": "sha256-80fad193e8a4934a103d369de35b41fe73d41a3df12ecb46da9b08e00c405515",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "MISS",
+            "age": null,
+            "etag": "W/\"92c19ecd25c3560df4ef07648f13eb10\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 32567,
+          "sha256": "sha256-80fad193e8a4934a103d369de35b41fe73d41a3df12ecb46da9b08e00c405515",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"92c19ecd25c3560df4ef07648f13eb10\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/assets/pathkit-TvCMI01v.wasm",
+      "localPath": "assets/pathkit-TvCMI01v.wasm",
+      "local": {
+        "bytes": 324290,
+        "sha256": "sha256-1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 324290,
+          "sha256": "sha256-1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/wasm",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "DYNAMIC",
+            "age": null,
+            "etag": "W/\"ea34d2ed9ba3d099654bf80b596e7278\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 324290,
+          "sha256": "sha256-1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/wasm",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"ea34d2ed9ba3d099654bf80b596e7278\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/assets/pathkit-YgGYQQVe.js",
+      "localPath": "assets/pathkit-YgGYQQVe.js",
+      "local": {
+        "bytes": 59,
+        "sha256": "sha256-1f2fd4f16397f85fd2b92fdc64b66962a5e7effbfd164605fed218773d43f63d"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 59,
+          "sha256": "sha256-1f2fd4f16397f85fd2b92fdc64b66962a5e7effbfd164605fed218773d43f63d",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "MISS",
+            "age": null,
+            "etag": "W/\"94ff39ff46e0f1dc3dcad2a4b89e72d4\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 59,
+          "sha256": "sha256-1f2fd4f16397f85fd2b92fdc64b66962a5e7effbfd164605fed218773d43f63d",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"94ff39ff46e0f1dc3dcad2a4b89e72d4\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/assets/workbox-window.prod.es5-Bd17z0YL.js",
+      "localPath": "assets/workbox-window.prod.es5-Bd17z0YL.js",
+      "local": {
+        "bytes": 5653,
+        "sha256": "sha256-17bcc17d60dc78f927834b880c39649b03af46fd1f5cdbb8c42c5ae2b515dce9"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 5653,
+          "sha256": "sha256-17bcc17d60dc78f927834b880c39649b03af46fd1f5cdbb8c42c5ae2b515dce9",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "MISS",
+            "age": null,
+            "etag": "W/\"b42ace29ae00ef486eae332d4e76070f\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 5653,
+          "sha256": "sha256-17bcc17d60dc78f927834b880c39649b03af46fd1f5cdbb8c42c5ae2b515dce9",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"b42ace29ae00ef486eae332d4e76070f\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/integration",
+      "localPath": "integration.html",
+      "local": {
+        "bytes": 5736,
+        "sha256": "sha256-b761554275596ec75fcff5137d2f4be89192f74d2906e5a4bc06241dacab4e8c"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 5736,
+          "sha256": "sha256-b761554275596ec75fcff5137d2f4be89192f74d2906e5a4bc06241dacab4e8c",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "DYNAMIC",
+            "age": null,
+            "etag": null,
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 5736,
+          "sha256": "sha256-b761554275596ec75fcff5137d2f4be89192f74d2906e5a4bc06241dacab4e8c",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"59562dc6cbbeadd55778150793731611\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/manifest.webmanifest",
+      "localPath": "manifest.webmanifest",
+      "local": {
+        "bytes": 238,
+        "sha256": "sha256-9ce63058aad6c4e2d58ad18541d3094045fe315ea9f7f5906485ba3385d440ad"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 238,
+          "sha256": "sha256-9ce63058aad6c4e2d58ad18541d3094045fe315ea9f7f5906485ba3385d440ad",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/manifest+json",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "DYNAMIC",
+            "age": null,
+            "etag": "W/\"69450d7ff94a81b011fc957a26a9e0cf\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 238,
+          "sha256": "sha256-9ce63058aad6c4e2d58ad18541d3094045fe315ea9f7f5906485ba3385d440ad",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/manifest+json",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"69450d7ff94a81b011fc957a26a9e0cf\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/notices",
+      "localPath": "notices.html",
+      "local": {
+        "bytes": 4890,
+        "sha256": "sha256-ea07b9606276f73289137277c901f357146d891d4fefe12c7002c2092e9d7581"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 4890,
+          "sha256": "sha256-ea07b9606276f73289137277c901f357146d891d4fefe12c7002c2092e9d7581",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "DYNAMIC",
+            "age": null,
+            "etag": null,
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 4890,
+          "sha256": "sha256-ea07b9606276f73289137277c901f357146d891d4fefe12c7002c2092e9d7581",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"f5ad214c2c02f8874b46a624a61de184\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/privacy",
+      "localPath": "privacy.html",
+      "local": {
+        "bytes": 5100,
+        "sha256": "sha256-cc0b54776ca1c4c05ec058ff8878f4b8e968930f2fa13391fcf09c6ee4efa085"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 5100,
+          "sha256": "sha256-cc0b54776ca1c4c05ec058ff8878f4b8e968930f2fa13391fcf09c6ee4efa085",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "DYNAMIC",
+            "age": null,
+            "etag": null,
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 5100,
+          "sha256": "sha256-cc0b54776ca1c4c05ec058ff8878f4b8e968930f2fa13391fcf09c6ee4efa085",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"1774faec88594c7fdc49174372023d08\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/sources",
+      "localPath": "sources.html",
+      "local": {
+        "bytes": 6670,
+        "sha256": "sha256-6c4950bcef95f8aaad86ff403c1745bcf736b3c9ddcfea88fe9c64eb526507c1"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 6670,
+          "sha256": "sha256-6c4950bcef95f8aaad86ff403c1745bcf736b3c9ddcfea88fe9c64eb526507c1",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "DYNAMIC",
+            "age": null,
+            "etag": null,
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 6670,
+          "sha256": "sha256-6c4950bcef95f8aaad86ff403c1745bcf736b3c9ddcfea88fe9c64eb526507c1",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "text/html; charset=utf-8",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"37aedb907687f0d3d77554bb1b143742\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/sw.js",
+      "localPath": "sw.js",
+      "local": {
+        "bytes": 11805,
+        "sha256": "sha256-d50ea88d2b93a105c0e33a6f63d4626acc24687137a592382a5e1bc0a117dacf"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 11805,
+          "sha256": "sha256-d50ea88d2b93a105c0e33a6f63d4626acc24687137a592382a5e1bc0a117dacf",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "MISS",
+            "age": null,
+            "etag": "W/\"2f8959b656cee6817667d94df22424ed\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 11805,
+          "sha256": "sha256-d50ea88d2b93a105c0e33a6f63d4626acc24687137a592382a5e1bc0a117dacf",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"2f8959b656cee6817667d94df22424ed\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/update.json",
+      "localPath": "update.json",
+      "local": {
+        "bytes": 49,
+        "sha256": "sha256-9f8af057ff66d25fc623d4e04b4231a3cfa6346db79a6bff08b8a24275a6aa5c"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 49,
+          "sha256": "sha256-9f8af057ff66d25fc623d4e04b4231a3cfa6346db79a6bff08b8a24275a6aa5c",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "no-store",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/json",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "DYNAMIC",
+            "age": null,
+            "etag": "\"8edf00aa75bc6fc0bc01a8e0d3c640db\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 49,
+          "sha256": "sha256-9f8af057ff66d25fc623d4e04b4231a3cfa6346db79a6bff08b8a24275a6aa5c",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "no-store",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/json",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "\"8edf00aa75bc6fc0bc01a8e0d3c640db\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    },
+    {
+      "path": "/workbox-271d3e69.js",
+      "localPath": "workbox-271d3e69.js",
+      "local": {
+        "bytes": 21777,
+        "sha256": "sha256-d88028613a86bbae28c2f19a29da8730c065cd4af7993b496ec7451ed1d6e68e"
+      },
+      "origins": {
+        "https://icon.namooca.com": {
+          "status": 200,
+          "bytes": 21777,
+          "sha256": "sha256-d88028613a86bbae28c2f19a29da8730c065cd4af7993b496ec7451ed1d6e68e",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=14400, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": "MISS",
+            "age": null,
+            "etag": "W/\"5403d27b80d655dc6971ccff43aa7020\"",
+            "last-modified": null
+          }
+        },
+        "https://d190496d.icon-ai0.pages.dev": {
+          "status": 200,
+          "bytes": 21777,
+          "sha256": "sha256-d88028613a86bbae28c2f19a29da8730c065cd4af7993b496ec7451ed1d6e68e",
+          "matchesLocal": true,
+          "headers": {
+            "cache-control": "public, max-age=0, must-revalidate",
+            "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+            "content-type": "application/javascript",
+            "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            "referrer-policy": "no-referrer",
+            "x-content-type-options": "nosniff",
+            "cf-cache-status": null,
+            "age": null,
+            "etag": "W/\"5403d27b80d655dc6971ccff43aa7020\"",
+            "last-modified": null
+          }
+        }
+      },
+      "threeWayEqual": true
+    }
+  ],
+  "summary": {
+    "pathCount": 16,
+    "allThreeWayEqual": true,
+    "rootSha256": "sha256-2c3aed8490431eadaa373f1fbc388af815c8cff3fdb4954a142c459e8bd39cd7",
+    "entryPath": "/assets/index-INaKRIiS.js",
+    "manifestSha256": "sha256-9ce63058aad6c4e2d58ad18541d3094045fe315ea9f7f5906485ba3385d440ad",
+    "serviceWorkerSha256": "sha256-d50ea88d2b93a105c0e33a6f63d4626acc24687137a592382a5e1bc0a117dacf"
+  }
+}
