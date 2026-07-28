@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "evidenceStatus": "FAILED",
+  "classification": "TERMINAL_FAILURE",
+  "releaseState": "RELEASE_UNVERIFIED",
+  "phase": "one-shot-cloudflare-pages-upload",
+  "recordedAt": "2026-07-28T18:01:09Z",
+  "sourceCommit": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+  "evidenceBaseCommit": "0413cdb2cc9d538a4ae075b1412a84b06ccb22ec",
+  "candidateId": "sha256-1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4",
+  "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6",
+  "committedFormalRun": {
+    "status": "passed-and-reverified",
+    "stepCount": 9,
+    "exitZeroStepCount": 9,
+    "verifiedLogIdentityCount": 9,
+    "unitTests": 594,
+    "threeEngineE2eTests": 207,
+    "workers": 1,
+    "retries": 0,
+    "webGeneratedTests": 3,
+    "canonicalGoldenTests": 1,
+    "dependencyAuditVulnerabilities": 0
+  },
+  "freshArtifactGates": {
+    "build": "passed",
+    "publicVerifier": "passed",
+    "buildBudget": {
+      "status": "passed",
+      "gzipBytes": 270764,
+      "budgetBytes": 358400
+    }
+  },
+  "artifactSeal": {
+    "physicalEvidenceRootVerified": true,
+    "createInvocationCount": 1,
+    "status": "CREATED",
+    "manifestSha256": "sha256-5b28b486ef1c589ed6f7f94088d6f60fdc441540aa3a39c551f4badf2e0515a9",
+    "limitsSha256": "sha256-8c7ecb0a3a0fe843dfc1f50a9d602f4fe735ad5b760fbd38f9a654e12a7a5289",
+    "fileCount": 259,
+    "directoryCount": 6,
+    "totalBytes": 51350839,
+    "preUploadVerify": "ARTIFACT_VERIFIED",
+    "postUploadVerify": "ARTIFACT_VERIFIED"
+  },
+  "preUploadCas": {
+    "liveRemoteMain": "0413cdb2cc9d538a4ae075b1412a84b06ccb22ec",
+    "candidate": "matched",
+    "plan": "matched",
+    "account": "matched",
+    "project": "matched",
+    "domains": "matched",
+    "productionBranch": "matched",
+    "providerBaselineDeploymentId": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+    "providerBaselineSourceShort": "e809024",
+    "status": "passed"
+  },
+  "firstFailure": {
+    "gate": "pages-production-deploy",
+    "reasonCode": "WRANGLER_EXIT_1_PROVIDER_REVISION_UNCHANGED",
+    "commandExitCode": 1,
+    "productionDeploymentAttemptCount": 1,
+    "newProductionDeploymentObserved": false,
+    "providerLatestDeploymentIdAfterCommand": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+    "providerLatestSourceShortAfterCommand": "e809024",
+    "record": "tasks/release-evidence/records/deployment/1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4/provider-upload-failed.json"
+  },
+  "productionAcceptance": {
+    "immutableHttpClosure": "not-run-fail-closed",
+    "canonicalHttpClosure": "not-run-fail-closed",
+    "chromium": "not-run-fail-closed",
+    "firefox": "not-run-fail-closed",
+    "webkit": "not-run-fail-closed"
+  },
+  "terminalAction": {
+    "artifactSealRetryAttempted": false,
+    "uploadRetryAttempted": false,
+    "rollbackAttempted": false,
+    "projectOrAccountChanged": false,
+    "releaseVerified": false,
+    "issue93MayClose": false,
+    "issue88MayClose": false
+  }
+}

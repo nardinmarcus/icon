@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-through-artifact-seal",
+  "phase": "successor-pre-upload",
+  "recordedAt": "2026-07-28T18:01:09Z",
+  "authority": {
+    "issues": [
+      93,
+      88
+    ],
+    "mode": "mutation-authorized",
+    "productionDeploymentAttemptBudget": 1,
+    "productionDeploymentAttemptCountAtSeal": 0,
+    "forbiddenActions": [
+      "retry upload",
+      "rollback",
+      "create or relink a Cloudflare project",
+      "change account, branch, domains, DNS, TLS, or secrets",
+      "modify candidate-visible product source"
+    ]
+  },
+  "source": {
+    "productCommit": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+    "evidenceBaseCommit": "0413cdb2cc9d538a4ae075b1412a84b06ccb22ec",
+    "liveRemoteMain": "0413cdb2cc9d538a4ae075b1412a84b06ccb22ec",
+    "worktreeCleanBeforeSeal": true,
+    "issue91Commit": "2cb079a8c29e0456d1a0ab2e664d6a0eda681755",
+    "issue91AncestorOfProductSource": true,
+    "issue92Commit": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+    "issue92MatchesProductSource": true
+  },
+  "candidate": {
+    "candidateId": "sha256-1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4",
+    "candidateVerifier": "passed",
+    "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6",
+    "planVerifier": "passed"
+  },
+  "committedFormalRun": {
+    "record": "tasks/release-evidence/records/automated/1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4/run.json",
+    "status": "passed",
+    "exitCode": 0,
+    "stepCount": 9,
+    "exitZeroStepCount": 9,
+    "verifiedLogIdentityCount": 9,
+    "unit": {
+      "files": 55,
+      "tests": 594,
+      "workers": 1,
+      "status": "passed"
+    },
+    "browserE2e": {
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "tests": 207,
+      "workers": 1,
+      "retries": 0,
+      "status": "passed"
+    },
+    "webGeneratedTests": 3,
+    "canonicalGoldenTests": 1,
+    "dependencyAuditVulnerabilities": 0
+  },
+  "freshArtifactGates": {
+    "build": "passed",
+    "publicVerifier": {
+      "status": "passed",
+      "serviceWorkerPrecacheEntries": 112,
+      "fixedCatalogIcons": 7904,
+      "openSourceCatalogIcons": 8704
+    },
+    "buildBudget": {
+      "status": "passed",
+      "gzipBytes": 270764,
+      "budgetBytes": 358400,
+      "bundleSha256": "sha256-4eee92cc2cd20322125e4247c2d54b83fbc69926dcd28b746440124cee4cd179"
+    }
+  },
+  "providerAdapter": {
+    "reusePolicy": "user-authorized committed Wrangler adapter reuse",
+    "wranglerPath": "/Users/dapeng/.local/state/fnm_multishells/5812_1785252788975/bin/wrangler",
+    "wranglerVersion": "4.93.0",
+    "wranglerSha256": "sha256-72d02815cbffc9ad14e1667188296e7126e13f0d90bfbb6046db8e6c4b6ff39a",
+    "wranglerPackageManifestSha256": "sha256-9b9519f27ccef79b176e2a43cb6a5db5c5d7706c02415474e933ac812cbfa688",
+    "nodePath": "/Users/dapeng/.local/state/fnm_multishells/5812_1785252788975/bin/node",
+    "nodeVersion": "v24.14.0",
+    "nodeSha256": "sha256-20a18709f0154d668f1bd6f6ea8c2a7ae001447b4b2c339732f22e57a8767a55",
+    "profileConfigSha256AtPreUploadCas": "sha256-eb760c3d033f6d4022345aeb601aea475650527ebb45358730e3c32b55cf6532",
+    "commandShapes": [
+      "wrangler whoami --json",
+      "wrangler pages project list --json",
+      "wrangler pages deployment list --project-name icon --environment production --json"
+    ],
+    "whoamiJsonKeys": [
+      "accounts",
+      "authType",
+      "email",
+      "loggedIn",
+      "tokenPermissions"
+    ],
+    "projectJsonKeys": [
+      "Git Provider",
+      "Last Modified",
+      "Project Domains",
+      "Project Name"
+    ],
+    "deploymentJsonKeys": [
+      "Branch",
+      "Build",
+      "Deployment",
+      "Environment",
+      "Id",
+      "Source",
+      "Status"
+    ]
+  },
+  "providerTarget": {
+    "provider": "Cloudflare Pages",
+    "accountName": "nardinmarcus",
+    "accountFingerprint": "sha256:946a0222b2ac",
+    "project": "icon",
+    "integration": "Direct Upload",
+    "productionBranch": "main",
+    "pagesDomain": "https://icon-ai0.pages.dev",
+    "canonicalUrl": "https://icon.namooca.com",
+    "productionBaseline": {
+      "deploymentId": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+      "deploymentUrl": "https://d26f323a.icon-ai0.pages.dev",
+      "sourceCommitShort": "e809024",
+      "environment": "Production"
+    }
+  },
+  "artifactSeal": {
+    "createInvocationCount": 1,
+    "status": "CREATED",
+    "artifactManifestHelper": "/Users/dapeng/.agents/skills/namoo-deploy/scripts/artifact_manifest.py",
+    "artifactManifestHelperSha256": "sha256-42365392c33caeff7fae91632ea0c2f8c42fb7f146e9cc3f32817637ac553daa",
+    "pythonPath": "/usr/bin/python3",
+    "pythonVersion": "Python 3.9.6",
+    "pythonSha256": "sha256-179301dcb41ea78accc3fa0048a7e6f6710d891945a751a34addd622020c1818",
+    "physicalEvidenceRoot": "/private/tmp/icon-issue93-release.QuTSr3",
+    "evidenceRootMode": "0700",
+    "snapshotRoot": "/private/tmp/icon-issue93-release.QuTSr3/1427e954da4949e8.artifact.sealed",
+    "snapshotMode": "0500",
+    "snapshotLayout": "static",
+    "stagingProfile": "static-pages",
+    "providerUploadRoot": "/private/tmp/icon-issue93-release.QuTSr3/1427e954da4949e8.artifact.sealed/static",
+    "manifestMode": "0600",
+    "manifestSha256": "sha256-5b28b486ef1c589ed6f7f94088d6f60fdc441540aa3a39c551f4badf2e0515a9",
+    "limitsSha256": "sha256-8c7ecb0a3a0fe843dfc1f50a9d602f4fe735ad5b760fbd38f9a654e12a7a5289",
+    "entryCount": 265,
+    "fileCount": 259,
+    "directoryCount": 6,
+    "totalBytes": 51350839,
+    "manifestRecordCount": 265,
+    "manifestBytes": 46476,
+    "preUploadVerify": "ARTIFACT_VERIFIED",
+    "entry": {
+      "path": "assets/index-DZsPM_qy.js",
+      "bytes": 999141,
+      "sha256": "sha256-89b19a0fd537ed668a108216794351d119f2f5f3eb56c4c4a2673d7c3a2db1db"
+    },
+    "serviceWorker": {
+      "path": "sw.js",
+      "bytes": 11805,
+      "sha256": "sha256-9dc33e39d18eb2187a49404ddbac532c2c5085fcf64e4f03aefa09f70ccd439f"
+    },
+    "webManifest": {
+      "path": "manifest.webmanifest",
+      "bytes": 238,
+      "sha256": "sha256-9ce63058aad6c4e2d58ad18541d3094045fe315ea9f7f5906485ba3385d440ad"
+    },
+    "headers": {
+      "path": "_headers",
+      "bytes": 1020,
+      "sha256": "sha256-bff0de7e59172762906cbd2f529ffcf42ae87edad02f6a98a85c5ef304f84460"
+    }
+  }
+}

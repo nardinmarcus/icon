@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "evidenceStatus": "FAILED",
+  "phase": "cloudflare-pages-production-upload",
+  "recordedAt": "2026-07-28T18:01:09Z",
+  "provider": "Cloudflare Pages",
+  "accountName": "nardinmarcus",
+  "accountFingerprint": "sha256:946a0222b2ac",
+  "project": "icon",
+  "productionBranch": "main",
+  "sourceCommit": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+  "candidateId": "sha256-1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4",
+  "attemptCount": 1,
+  "exitCode": 1,
+  "reasonCode": "WRANGLER_EXIT_1_PROVIDER_REVISION_UNCHANGED",
+  "command": {
+    "shape": "wrangler pages deploy <sealed-snapshot>/static --project-name icon --branch main --commit-hash <source> --commit-message <candidate> --commit-dirty=false --no-bundle",
+    "workingDirectoryRole": "sealed-snapshot-envelope-root",
+    "artifactArgumentRole": "sealed-snapshot-static-root",
+    "stdoutBytes": 84,
+    "stdoutSha256": "sha256-01ed88424b0eaf964997a047a3a7e8dd0b83d05849d29217693bc9d202881591",
+    "stderrBytes": 555,
+    "stderrSha256": "sha256-a358d15c506fd9d31db36c0b1698d62d0e792dba7d9444a2f0f41e70dd423ae3"
+  },
+  "artifact": {
+    "manifestSha256": "sha256-5b28b486ef1c589ed6f7f94088d6f60fdc441540aa3a39c551f4badf2e0515a9",
+    "limitsSha256": "sha256-8c7ecb0a3a0fe843dfc1f50a9d602f4fe735ad5b760fbd38f9a654e12a7a5289",
+    "preUploadVerify": "ARTIFACT_VERIFIED",
+    "postUploadVerify": "ARTIFACT_VERIFIED",
+    "fileCount": 259,
+    "directoryCount": 6,
+    "totalBytes": 51350839
+  },
+  "providerBefore": {
+    "deploymentId": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+    "deploymentUrl": "https://d26f323a.icon-ai0.pages.dev",
+    "sourceCommitShort": "e809024",
+    "branch": "main",
+    "environment": "Production"
+  },
+  "providerAfter": {
+    "deploymentListExitCode": 0,
+    "deploymentId": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+    "deploymentUrl": "https://d26f323a.icon-ai0.pages.dev",
+    "sourceCommitShort": "e809024",
+    "branch": "main",
+    "environment": "Production",
+    "baselineUnchanged": true,
+    "newProductionDeploymentObserved": false
+  },
+  "boundary": "The one-shot provider-capable command consumed attempt 1 and returned exit 1. The immediate read-only production list still showed the exact prior deployment. No broader claim is made about provider-side work that is not represented by a production deployment revision.",
+  "terminalAction": {
+    "uploadRetryAttempted": false,
+    "rollbackAttempted": false,
+    "projectOrAccountChanged": false,
+    "httpVerificationAttempted": false,
+    "productionBrowserVerificationAttempted": false
+  }
+}
