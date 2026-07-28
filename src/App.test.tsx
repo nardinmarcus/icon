@@ -109,8 +109,14 @@ function testSourceIconsService() {
   }
   const registry = {
     search: vi.fn(async () => [home]),
-    resolve: vi.fn(async (identity: { provider: string; collectionId: string; iconId: string; variant: string }): Promise<CatalogIconRecord> => ({
-      ...identity,
+    searchCached: vi.fn(async () => [home]),
+    resolve: vi.fn(async (
+      identity: { provider: string; collectionId: string; iconId: string; variant: string },
+      options?: Readonly<{ signal?: AbortSignal }>,
+    ): Promise<CatalogIconRecord> => {
+      void options
+      return {
+        ...identity,
       collectionName: home.collectionName,
       name: home.name,
       nativeVariants: home.variants.map(({ id }) => id),
@@ -126,8 +132,9 @@ function testSourceIconsService() {
       author: home.author,
       license,
       sourceUrl: home.sourceUrl,
-      brand: false,
-    })),
+        brand: false,
+      }
+    }),
   }
   const service = createSourceIconsService({
     registry,
@@ -1181,7 +1188,10 @@ describe('App', () => {
 
     await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home.*Material Symbols.*filled.*Apache-2.0/))
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-    expect(registry.resolve).toHaveBeenCalledWith(expect.objectContaining({ iconId: 'home', variant: 'filled' }))
+    expect(registry.resolve).toHaveBeenCalledWith(
+      expect.objectContaining({ iconId: 'home', variant: 'filled' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
 
     fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
@@ -1229,6 +1239,26 @@ describe('App', () => {
     expect(disconnect).toHaveBeenCalled()
   })
 
+  it('cancels a removed lazy preview and announces its integrity failure accessibly', async () => {
+    let rejectPending!: (error: Error) => void
+    const pending = new Promise<CatalogIconRecord>((_resolve, reject) => { rejectPending = reject })
+    const { service, registry } = testSourceIconsService()
+    registry.resolve.mockImplementation(() => pending)
+    const rendered = render(<App sourceIcons={service} />)
+    await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
+    await waitFor(() => expect(registry.resolve).toHaveBeenCalled())
+    const signal = registry.resolve.mock.calls[0]?.[1]?.signal
+    expect(signal).toBeInstanceOf(AbortSignal)
+    rendered.unmount()
+    expect(signal?.aborted).toBe(true)
+    rejectPending(new Error('superseded preview'))
+
+    registry.resolve.mockRejectedValue(new Error('catalog hash mismatch'))
+    render(<App sourceIcons={service} />)
+    await expect(screen.findAllByRole('status', { name: /preview unavailable/i }))
+      .resolves.not.toHaveLength(0)
+  })
+
   it('restores Catalog style controls from the embedded project when catalog search is unavailable', async () => {
     const { service, registry } = testSourceIconsService()
     const searched = await service.search({ query: 'home', category: 'all' })
@@ -1236,8 +1266,10 @@ describe('App', () => {
     const selected = await service.select(searched.value.results[0])
     if (selected.status !== 'applied') throw new Error('Expected the test Catalog selection to apply.')
     const project = createDefaultProject(selected.value, { kind: 'catalog' })
+    registry.searchCached.mockClear()
     registry.search.mockClear()
     registry.resolve.mockClear()
+    registry.searchCached.mockRejectedValue(new Error('catalog cache unavailable'))
     registry.search.mockRejectedValue(new Error('catalog unavailable'))
     const recovery = {
       load: vi.fn(async () => ({
@@ -1254,6 +1286,7 @@ describe('App', () => {
     expect(screen.getByRole('combobox', { name: 'Icon style' })).toHaveValue('filled')
     expect(within(screen.getByRole('combobox', { name: 'Icon style' })).getAllByRole('option').map((option) => option.textContent))
       .toEqual(['filled', 'outline', 'round'])
+    await waitFor(() => expect(registry.searchCached).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(registry.search).toHaveBeenCalledTimes(1))
     expect(registry.resolve).not.toHaveBeenCalled()
   })

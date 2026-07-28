@@ -705,6 +705,213 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   expect(offlineZip).toEqual(onlineZip)
 })
 
+test('fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline', async ({ page, browser, context }) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.clock.setFixedTime(new Date('2026-07-28T00:00:00.000Z'))
+  const staticServer = await startStaticTestServer()
+  const openSourceCacheName = 'icon-source-icons-open-source-v1'
+  const catalogRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/catalog/open-source/')) catalogRequests.push(request.url())
+  })
+  await page.goto(staticServer.origin)
+  await page.evaluate(async (cacheName) => { await caches.delete(cacheName) }, openSourceCacheName)
+  expect(catalogRequests).toEqual([])
+  const initialSource = await page.getByRole('group', { name: 'Current source' }).textContent()
+  let tamperedIndexPath = ''
+  const tamperedIndexPattern = '**/catalog/open-source/lucide-index-*.json'
+  await page.route(tamperedIndexPattern, async (route) => {
+    const response = await route.fetch()
+    const body = Buffer.from(await response.body())
+    body[Math.max(0, body.length - 2)] ^= 1
+    tamperedIndexPath = new URL(route.request().url()).pathname
+    await route.fulfill({ response, body })
+  })
+
+  const openSourceCategory = page.getByRole('radio', { name: 'Open source' })
+  await page.locator('label').filter({ has: openSourceCategory }).click()
+  await expect(page.getByText('Open-source catalogs unavailable · verified cached results remain available.')).toBeVisible()
+  expect(tamperedIndexPath).toMatch(/\/catalog\/open-source\/lucide-index-\d{3}\.json$/)
+  expect(await page.getByRole('group', { name: 'Current source' }).textContent()).toBe(initialSource)
+  expect(catalogRequests.some((request) => /\/lucide-assets-\d{3}\.json$/.test(new URL(request).pathname))).toBe(false)
+  const tamperedCachePaths = await cachedRequestPaths(page)
+  expect(tamperedCachePaths[openSourceCacheName] ?? []).not.toContain(tamperedIndexPath)
+  await page.unroute(tamperedIndexPattern)
+
+  const search = page.getByRole('searchbox', { name: 'Search icons' })
+  await search.fill('air vent')
+  const lucide = page.getByLabel('Icon results').getByRole('button', {
+    name: 'Air Vent Lucide · outline ISC',
+    exact: true,
+  })
+  await expect(lucide).toBeVisible()
+  await expect(lucide.locator('img')).toBeVisible()
+  await lucide.click()
+  await expectCurrentSource(page, 'Icon', 'Lucide · outline · ISC')
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+  await page.getByLabel('Icon color').fill('#654321')
+  await expect(page.getByLabel('Icon color')).toHaveValue('#654321')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  const requestUrls = catalogRequests.map((request) => new URL(request))
+  expect(requestUrls.length).toBeGreaterThanOrEqual(4)
+  expect(requestUrls.every((url) => url.origin === staticServer.origin)).toBe(true)
+  expect(requestUrls.map((url) => url.pathname)).toEqual(expect.arrayContaining([
+    '/catalog/open-source/registry.v1.json',
+    '/catalog/open-source/search-routes.v1.json',
+  ]))
+  expect(requestUrls.some((url) => /\/lucide-index-\d{3}\.json$/.test(url.pathname))).toBe(true)
+  expect(requestUrls.some((url) => /\/lucide-assets-\d{3}\.json$/.test(url.pathname))).toBe(true)
+
+  const cachePaths = await cachedRequestPaths(page)
+  const verifiedPaths = cachePaths[openSourceCacheName]
+  expect(verifiedPaths).toBeDefined()
+  expect(verifiedPaths).toEqual(expect.arrayContaining([
+    '/catalog/open-source/registry.v1.json',
+    '/catalog/open-source/search-routes.v1.json',
+  ]))
+  expect(verifiedPaths.some((pathname) => /\/lucide-index-\d{3}\.json$/.test(pathname))).toBe(true)
+  expect(verifiedPaths.some((pathname) => /\/lucide-assets-\d{3}\.json$/.test(pathname))).toBe(true)
+  expect(Object.entries(cachePaths)
+    .filter(([name]) => name !== openSourceCacheName)
+    .flatMap(([, paths]) => paths)
+    .some((pathname) => pathname.startsWith('/catalog/open-source/'))).toBe(false)
+
+  const projectDownload = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  const projectBytes = await downloadBytes(await projectDownload)
+  await closeFileMenu(page)
+  const projectEntries = unzipSync(projectBytes)
+  expect(Object.keys(projectEntries).sort()).toEqual([
+    'assets/source.render.png',
+    'assets/source.svg',
+    'project.json',
+  ])
+  const projectDocument = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
+    source: {
+      sha256: string
+      intent: { provider: string; iconId: string; variant: string; color: { red: number; green: number; blue: number } }
+      provenance: { nativeVariants: string[]; license: { spdxId?: string; text: { textId?: string } } }
+      canonicalAsset: { kind: string; asset: { path: string; sha256: string } }
+    }
+  }
+  expect(projectDocument.source).toMatchObject({
+    intent: {
+      provider: 'lucide',
+      iconId: 'air-vent',
+      variant: 'outline',
+      color: { red: 101, green: 67, blue: 33 },
+    },
+    provenance: {
+      nativeVariants: ['outline'],
+      license: { spdxId: 'ISC', text: { textId: 'lucide-1.27.0' } },
+    },
+    canonicalAsset: { kind: 'safe-svg', asset: { path: 'assets/source.svg' } },
+  })
+  expect(projectDocument.source.canonicalAsset.asset.sha256).toBe(projectDocument.source.sha256)
+
+  const onlineDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const onlineZip = await downloadBytes(await onlineDownload)
+  const onlineEntries = unzipSync(onlineZip)
+  expect(onlineEntries['SOURCE-LICENSES.txt']).toBeDefined()
+  expect(onlineEntries['LICENSES/Lucide-1.27.0-ISC-MIT.txt']).toBeDefined()
+  const onlineDoctor = JSON.parse(new TextDecoder().decode(onlineEntries['icon-doctor.json'])) as {
+    status: string
+    project: { catalog: { intent: { provider: string; iconId: string; variant: string } } }
+  }
+  expect(onlineDoctor).toMatchObject({
+    status: 'passed',
+    project: { catalog: { intent: { provider: 'lucide', iconId: 'air-vent', variant: 'outline' } } },
+  })
+
+  const selfContainedContext = await browser.newContext()
+  try {
+    const selfContainedPage = await selfContainedContext.newPage()
+    await selfContainedPage.clock.setFixedTime(new Date('2026-07-28T00:00:00.000Z'))
+    await selfContainedPage.route('**/catalog/**', (route) => route.abort())
+    await selfContainedPage.goto(staticServer.origin)
+    await selfContainedPage.getByLabel('Open Project').setInputFiles({
+      name: 'Air-Vent.icon-project',
+      mimeType: 'application/vnd.icon-project+zip',
+      buffer: projectBytes,
+    })
+    await expectCurrentSource(selfContainedPage, 'Icon', 'Lucide · outline · ISC')
+    await expect(selfContainedPage.getByLabel('Rendered icon preview')).toBeVisible()
+    await openDoctorDetails(selfContainedPage)
+    const selfContainedDownload = selfContainedPage.waitForEvent('download')
+    await selfContainedPage.getByRole('button', { name: 'Download ZIP' }).click()
+    expect(await downloadBytes(await selfContainedDownload)).toEqual(onlineZip)
+  } finally {
+    await selfContainedContext.close()
+  }
+
+  await search.fill('home')
+  const material = page.getByLabel('Icon results').getByRole('button', {
+    name: 'Home Material Symbols · filled Apache-2.0',
+    exact: true,
+  })
+  await expect(material).toBeVisible()
+  await material.click()
+  await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  await waitForControlledOfflineShell(page)
+  await context.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false })
+  })
+  await staticServer.close()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('region', { name: 'Network status' })).toContainText('Offline')
+  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
+
+  await page.getByRole('searchbox', { name: 'Search icons' }).fill('air vent')
+  const cachedLucide = page.getByLabel('Icon results').getByRole('button', {
+    name: 'Air Vent Lucide · outline ISC',
+    exact: true,
+  })
+  await expect(cachedLucide).toBeVisible()
+  await cachedLucide.click()
+  await expectCurrentSource(page, 'Icon', 'Lucide · outline · ISC')
+  await page.getByLabel('Icon color').fill('#654321')
+  await expect(page.getByLabel('Icon color')).toHaveValue('#654321')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect.poll(async () => {
+    const snapshot = await recoverySnapshot(page)
+    const recovered = JSON.parse(
+      new TextDecoder().decode(unzipSync(new Uint8Array(snapshot.bytes))['project.json']),
+    ) as { source: { intent: { provider: string; iconId: string } } }
+    return `${recovered.source.intent.provider}:${recovered.source.intent.iconId}`
+  }).toBe('lucide:air-vent')
+
+  const offlineProjectDownload = page.waitForEvent('download')
+  await clickProjectAction(page, 'Save Project')
+  const offlineProjectBytes = await downloadBytes(await offlineProjectDownload)
+  await closeFileMenu(page)
+  expect(offlineProjectBytes).toEqual(projectBytes)
+
+  await page.getByRole('searchbox', { name: 'Search icons' }).fill('home')
+  await page.getByLabel('Icon results').getByRole('button', {
+    name: 'Home Material Symbols · filled Apache-2.0',
+    exact: true,
+  }).click()
+  await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'Air-Vent.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: offlineProjectBytes,
+  })
+  await expectCurrentSource(page, 'Icon', 'Lucide · outline · ISC')
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+  await openDoctorDetails(page)
+  const offlineDownload = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  expect(await downloadBytes(await offlineDownload)).toEqual(onlineZip)
+})
+
 test('isolates one exact sparse scale edit through project, recovery, Preview, Doctor, and ZIP outputs', async ({ page }) => {
   test.slow()
   await page.setViewportSize({ width: 1440, height: 900 })

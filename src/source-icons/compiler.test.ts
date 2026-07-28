@@ -84,6 +84,41 @@ describe('Catalog Source compiler', () => {
     expect(Object.isFrozen(source)).toBe(true)
   })
 
+  it('preserves verified stroke geometry while recoloring a monochrome catalog Source', async () => {
+    const record = {
+      ...await materialRecord(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M 8 12 H 16"/></svg>',
+      ),
+      provider: 'lucide',
+      collectionId: 'lucide',
+      collectionName: 'Lucide',
+      registryId: 'source-icons-open-source',
+      registryVersion: '1.0.0',
+      geometryMode: 'safe-svg' as const,
+    }
+    const renderer = async (_source: string, width: number, height: number) => ({
+        width,
+        height,
+        rgba: Uint8ClampedArray.from({ length: width * height * 4 }, (_, index) => (
+          [18, 52, 86, 255][index % 4]
+        )),
+      })
+    const compiler = createCatalogSourceCompiler({
+      safeSvgImporter: createSafeSvgImporter(renderer),
+    })
+
+    const source = await compiler.compileCatalogSource(record, {
+      color: { red: 18, green: 52, blue: 86, alpha: 255 },
+    })
+
+    expect(source.canonicalAsset).toMatchObject({ kind: 'safe-svg', width: 24, height: 24 })
+    expect(source.canonicalAsset.normalizedSource).toContain('stroke="#123456ff"')
+    expect(source.canonicalAsset.normalizedSource).toContain('<circle')
+    expect(source.canonicalAsset.normalizedSource).toContain('<path')
+    expect(source.provenance.rawAssetSha256).toBe(record.rawAssetSha256)
+    expect(source.provenance.normalizedAssetSha256).toBe(source.canonicalAsset.sha256)
+  })
+
   it('rejects catalog bytes that do not match the pinned record', async () => {
     const record = await materialRecord(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M 2 2 L 22 2 L 22 22 L 2 22 Z"/></svg>',

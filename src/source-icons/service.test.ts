@@ -149,6 +149,26 @@ function deferred<T>() {
 }
 
 describe('Source Icons service', () => {
+  it('publishes a verified cached search before the complete same-origin search', async () => {
+    const cached = entry({ provider: 'lucide', collectionId: 'lucide', collectionName: 'Lucide', iconId: 'home-lucide', name: 'Home Lucide', variant: 'outline' })
+    const network = entry({ provider: 'tabler', collectionId: 'tabler', collectionName: 'Tabler Icons', iconId: 'home', name: 'Home', variant: 'outline' })
+    const service = createSourceIconsService({
+      registry: {
+        async searchCached() { return [cached] },
+        async search() { return [cached, network] },
+        async resolve() { throw new Error('not used') },
+      },
+      async resolver() { throw new Error('not used') },
+    })
+
+    const immediate = await service.searchCached({ query: 'home', category: 'all' })
+    expect(immediate.status).toBe('applied')
+    if (immediate.status === 'applied') expect(immediate.value.results.map(({ provider }) => provider)).toEqual(['lucide'])
+    const complete = await service.search({ query: 'home', category: 'all' })
+    expect(complete.status).toBe('applied')
+    if (complete.status === 'applied') expect(complete.value.results.map(({ provider }) => provider)).toEqual(['tabler', 'lucide'])
+  })
+
   it('normalizes search, filters every category, and returns a stable local order', async () => {
     const entries = [
       entry({ iconId: 'home-work', name: 'Home Work' }),
@@ -266,8 +286,8 @@ describe('Source Icons service', () => {
     expect(complete.results).toHaveLength(7)
   })
 
-  it('routes category searches through a bounded provider-specific registry request', async () => {
-    const requests: Array<{ query: string; provider?: string; limit?: number }> = []
+  it('routes category searches through one bounded registry-agnostic request', async () => {
+    const requests: Array<{ query: string; category: string; limit?: number; signal?: AbortSignal }> = []
     const service = createSourceIconsService({
       registry: {
         async search(request) {
@@ -285,12 +305,33 @@ describe('Source Icons service', () => {
     await service.search({ query: 'logo', category: 'brands' })
     await service.search({ query: '', category: 'all' })
 
-    expect(requests).toEqual([
-      { query: 'grinning face', provider: 'twemoji', limit: 8 },
-      { query: 'home', provider: 'material-symbols', limit: 8 },
-      { query: 'logo', provider: 'material-symbols', limit: 8 },
-      { query: '', limit: 8 },
+    expect(requests.map(({ query, category, limit }) => ({ query, category, limit }))).toEqual([
+      { query: 'grinning face', category: 'emoji', limit: 8 },
+      { query: 'home', category: 'open-source', limit: 8 },
+      { query: 'logo', category: 'brands', limit: 8 },
+      { query: '', category: 'all', limit: 8 },
     ])
+    expect(requests.every(({ signal }) => signal instanceof AbortSignal)).toBe(true)
+  })
+
+  it('passes lazy-preview cancellation ownership to the registry resolver', async () => {
+    const home = entry({ iconId: 'home', name: 'Home' })
+    let previewSignal: AbortSignal | undefined
+    const service = createSourceIconsService({
+      registry: {
+        async search() { return [home] },
+        async resolve(_identity, options) {
+          previewSignal = options?.signal
+          return record(searchedResult(home))
+        },
+      },
+      async resolver() { throw new Error('not used') },
+    })
+    const controller = new AbortController()
+
+    await expect(service.preview(searchedResult(home), { signal: controller.signal }))
+      .resolves.toContain('<svg')
+    expect(previewSignal).toBe(controller.signal)
   })
 
   it('shares one generation across search, select, style, and color', async () => {
@@ -404,9 +445,13 @@ describe('Source Icons service', () => {
     const home = entry({ iconId: 'home', name: 'Home' })
     const staleSearch = deferred<readonly SourceIconRegistryEntry[]>()
     const result = searchedResult(home)
+    let staleSignal: AbortSignal | undefined
     const service = createSourceIconsService({
       registry: {
-        search() { return staleSearch.promise },
+        search(request) {
+          staleSignal = request.signal
+          return staleSearch.promise
+        },
         async resolve() { return record(result) },
       },
       async resolver(iconRecord, options) {
@@ -419,6 +464,7 @@ describe('Source Icons service', () => {
     staleSearch.resolve([home])
 
     await expect(searching).resolves.toMatchObject({ status: 'superseded', generation: 1 })
+    expect(staleSignal?.aborted).toBe(true)
     await expect(selecting).resolves.toMatchObject({ status: 'applied', generation: 2 })
     expect(service.snapshot()).toMatchObject({ generation: 2, activity: 'idle', selection: { intent: { iconId: 'home' } } })
     expect(service.snapshot()).not.toHaveProperty('search')

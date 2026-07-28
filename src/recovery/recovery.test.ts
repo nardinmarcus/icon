@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDefaultProject, snapshotProject } from '../model/project'
 import { importPathOnlySvg } from '../import/svg'
-import { normalizeSafeSvg } from '../import/safe-svg'
+import { normalizeSafeSvg, type SafeSvgDecoder } from '../import/safe-svg'
 import type { ImportedCatalog, SourceOrigin } from '../model/types'
 import { encodeRgbaPng } from '../export/png'
 import { sha256Hex, textBytes } from '../export/artifact'
@@ -15,6 +15,17 @@ import {
 } from './recovery'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg>'
+const catalogRgba = () => new Uint8ClampedArray([
+  11, 107, 211, 255,
+  255, 255, 255, 255,
+  11, 107, 211, 255,
+  255, 255, 255, 255,
+])
+const catalogSafeSvgRenderer: SafeSvgDecoder = async (_source, width, height) => ({
+  width,
+  height,
+  rgba: catalogRgba(),
+})
 
 async function project() {
   return createDefaultProject(await importPathOnlySvg({ name: 'Recovery.svg', text: svg, byteLength: svg.length }))
@@ -47,12 +58,7 @@ async function catalogProject() {
     text: rawSvg,
     byteLength: textBytes(rawSvg).byteLength,
   })
-  const rgba = new Uint8ClampedArray([
-    11, 107, 211, 255,
-    255, 255, 255, 255,
-    11, 107, 211, 255,
-    255, 255, 255, 255,
-  ])
+  const rgba = catalogRgba()
   const normalizedPng = encodeRgbaPng(2, 2, rgba)
   const normalizedAssetSha256 = await sha256Hex(textBytes(normalized.normalizedSource))
   const source: ImportedCatalog = {
@@ -383,7 +389,7 @@ describe('recovery snapshots', () => {
 
   it('recovers an exact self-contained Catalog Source without catalog, cache, or network resolution', async () => {
     const backend = createMemoryRecoveryBackend()
-    const service = createRecoveryService(backend)
+    const service = createRecoveryService(backend, { safeSvgRenderer: catalogSafeSvgRenderer })
     const input = await catalogProject()
     const fetchMock = vi.fn(async () => { throw new Error('Network access is forbidden during recovery.') })
     const cacheOpen = vi.fn(async () => { throw new Error('Cache access is forbidden during recovery.') })
@@ -433,7 +439,7 @@ describe('recovery snapshots', () => {
     },
   ])('discards a Catalog recovery snapshot with $label', async ({ mutate }) => {
     const backend = createMemoryRecoveryBackend()
-    const service = createRecoveryService(backend)
+    const service = createRecoveryService(backend, { safeSvgRenderer: catalogSafeSvgRenderer })
     await service.save(await catalogProject())
     const stored = await backend.get('current-project')
     if (!stored) throw new Error('Expected a stored Catalog recovery snapshot.')

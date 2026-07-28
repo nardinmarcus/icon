@@ -10,6 +10,9 @@ if (typeof packageMetadata.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(packa
 }
 
 export default defineConfig({
+  build: {
+    manifest: true,
+  },
   define: {
     __APP_VERSION__: JSON.stringify(packageMetadata.version),
   },

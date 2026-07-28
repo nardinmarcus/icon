@@ -1,9 +1,17 @@
 import { createHash } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const root = process.cwd()
 const distRoot = path.join(root, 'dist')
+const {
+  hasExactOpenSourceIntegrity,
+  openSourceAssetShardSchema,
+  openSourceIndexShardSchema,
+  openSourceRegistrySchema,
+  openSourceSearchRoutesSchema,
+} = await import(pathToFileURL(path.join(root, 'src/source-icons/open-source-schema.ts')).href)
 const pages = [
   { path: 'privacy.html', heading: 'Privacy', marker: 'Files stay in your browser' },
   { path: 'notices.html', heading: 'Third-party notices', marker: 'Complete license text' },
@@ -113,6 +121,20 @@ if (!shellHtml.includes(releaseStatusLabel)) {
 const entryMatch = shellHtml.match(/<script[^>]+src="\/(assets\/[^"?]+\.js)"/)
 if (!entryMatch) throw new Error('Production workbench is missing its fingerprinted entry bundle.')
 const entryBundle = await mustRead(entryMatch[1])
+const viteManifest = JSON.parse(await readFile(path.join(distRoot, '.vite', 'manifest.json'), 'utf8'))
+const initialChunkKeys = Object.entries(viteManifest)
+  .filter(([, chunk]) => chunk.isEntry)
+  .map(([key]) => key)
+const initialChunkFiles = new Set()
+while (initialChunkKeys.length > 0) {
+  const key = initialChunkKeys.pop()
+  const chunk = viteManifest[key]
+  if (!chunk || initialChunkFiles.has(chunk.file)) continue
+  initialChunkFiles.add(chunk.file)
+  initialChunkKeys.push(...(chunk.imports ?? []))
+}
+if (initialChunkFiles.size === 0) throw new Error('Vite manifest is missing the initial JavaScript graph.')
+const initialGraph = (await Promise.all([...initialChunkFiles].map((file) => mustRead(file)))).join('\n')
 for (const marker of [
   releaseStatusLabel,
   'limited release',
@@ -266,9 +288,12 @@ if (!sameValues(actualSourceIconFiles, expectedSourceIconFiles)) {
 
 let sourceIconCount = 0
 let sourceIconAssetCount = 0
-let sourceIconAssetProbe
 const sourceIconAssetReferences = new Set()
 const sourceIconRegisteredAssets = new Set()
+const catalogPayloadHashes = new Set([
+  sourceIconRegistry.search.routing.sha256,
+  ...sourceIconRegistry.shards.map(({ sha256: hash }) => hash),
+])
 for (const descriptor of sourceIconRegistry.shards) {
   const relativePath = path.join('catalog', 'offline-core', path.basename(descriptor.path))
   const bytes = await readFile(path.join(distRoot, relativePath))
@@ -310,7 +335,7 @@ for (const descriptor of sourceIconRegistry.shards) {
           throw new Error(`Production offline source-icon asset is duplicated: ${asset.assetKey}.`)
         }
         sourceIconRegisteredAssets.add(asset.assetKey)
-        sourceIconAssetProbe ??= asset
+        catalogPayloadHashes.add(asset.sha256)
         descriptorAssetCount += 1
       }
     }
@@ -360,6 +385,156 @@ await verifyVersionedFile(
   path.join('fixtures', 'source-icons', twemojiCollection.naming.evidence.relativePath),
   twemojiCollection.naming.evidence,
 )
+
+const openSourceIconFixtureBytes = await readFile(path.join(root, 'fixtures', 'source-icons', 'open-source-registry.v1.json'))
+const openSourceIconAuthority = JSON.parse(await readFile(path.join(root, 'fixtures', 'source-icons', 'open-source-authority.v1.json')))
+const openSourceIconPublicBytes = await readFile(path.join(root, 'public', 'catalog', 'open-source', 'registry.v1.json'))
+const openSourceIconDistBytes = await readFile(path.join(distRoot, 'catalog', 'open-source', 'registry.v1.json'))
+if (
+  Buffer.compare(openSourceIconFixtureBytes, openSourceIconPublicBytes) !== 0
+  || Buffer.compare(openSourceIconFixtureBytes, openSourceIconDistBytes) !== 0
+) {
+  throw new Error('Pinned open-source fixture, public registry, and production registry must be byte-identical.')
+}
+const openSourceIconRegistry = openSourceRegistrySchema.parse(JSON.parse(openSourceIconFixtureBytes))
+const { fixtureHash: openSourceIconFixtureHash, ...openSourceIconRegistryContent } = openSourceIconRegistry
+const actualOpenSourceIconFixtureHash = `sha256-${sha256(Buffer.from(`${canonicalJson(openSourceIconRegistryContent)}\n`))}`
+if (openSourceIconFixtureHash !== actualOpenSourceIconFixtureHash) {
+  throw new Error('Pinned open-source registry hash does not match its canonical versioned content.')
+}
+if (
+  openSourceIconRegistry.registryId !== openSourceIconAuthority.registryId
+  || openSourceIconRegistry.registryVersion !== openSourceIconAuthority.registryVersion
+  || openSourceIconFixtureHash !== openSourceIconAuthority.fixtureHash
+  || openSourceIconAuthority.registry?.path !== '/catalog/open-source/registry.v1.json'
+  || openSourceIconAuthority.registry.byteLength !== openSourceIconFixtureBytes.byteLength
+  || openSourceIconAuthority.registry.sha256 !== sha256(openSourceIconFixtureBytes)
+) {
+  throw new Error('Pinned open-source registry is outside the approved root authority.')
+}
+const expectedOpenSourceIconFiles = [
+  'registry.v1.json',
+  path.basename(openSourceIconRegistry.search.routing.path),
+  ...openSourceIconRegistry.shards.map((descriptor) => path.basename(descriptor.path)),
+].sort()
+const actualOpenSourceIconFiles = (await readdir(path.join(distRoot, 'catalog', 'open-source'))).sort()
+if (!sameValues(actualOpenSourceIconFiles, expectedOpenSourceIconFiles)) {
+  throw new Error('Production pinned open-source file closure does not match the versioned registry.')
+}
+
+let openSourceIconCount = 0
+let openSourceIconAssetCount = 0
+const openSourceIconAssetReferences = new Set()
+const openSourceIconRegisteredAssets = new Set()
+const openSourceCanonicalIconIds = new Set()
+catalogPayloadHashes.add(openSourceIconRegistry.search.routing.sha256)
+for (const descriptor of openSourceIconRegistry.shards) catalogPayloadHashes.add(descriptor.sha256)
+for (const descriptor of openSourceIconRegistry.shards) {
+  const relativePath = path.join('catalog', 'open-source', path.basename(descriptor.path))
+  const publicBytes = await readFile(path.join(root, 'public', relativePath))
+  const distBytes = await readFile(path.join(distRoot, relativePath))
+  if (Buffer.compare(publicBytes, distBytes) !== 0) {
+    throw new Error(`Pinned open-source public and production shard bytes differ: ${descriptor.id}.`)
+  }
+  if (
+    !hasExactOpenSourceIntegrity(distBytes.byteLength, sha256(distBytes), descriptor)
+    || distBytes.byteLength > openSourceIconRegistry.limits.maxShardBytes
+  ) {
+    throw new Error(`Production pinned open-source shard failed integrity or size verification: ${descriptor.id}.`)
+  }
+  const shard = descriptor.kind === 'index'
+    ? openSourceIndexShardSchema.parse(JSON.parse(distBytes))
+    : openSourceAssetShardSchema.parse(JSON.parse(distBytes))
+  if (
+    shard.shardId !== descriptor.id
+    || shard.kind !== descriptor.kind
+    || shard.provider !== descriptor.provider
+    || shard.records.length !== descriptor.recordCount
+  ) {
+    throw new Error(`Production pinned open-source shard identity changed: ${descriptor.id}.`)
+  }
+  if (shard.kind === 'index') {
+    openSourceIconCount += shard.records.length
+    for (const record of shard.records) {
+      openSourceCanonicalIconIds.add(`${record.provider}:${record.iconId}`)
+      for (const variant of record.variants) {
+        if (openSourceIconAssetReferences.has(variant.asset.assetKey)) {
+          throw new Error(`Production pinned open-source asset reference is duplicated: ${variant.asset.assetKey}.`)
+        }
+        openSourceIconAssetReferences.add(variant.asset.assetKey)
+      }
+    }
+  } else {
+    let descriptorAssetCount = 0
+    for (const record of shard.records) {
+      for (const asset of record.assets) {
+        const rawBytes = Buffer.from(asset.rawSvg)
+        if (rawBytes.byteLength !== asset.byteLength || sha256(rawBytes) !== asset.sha256) {
+          throw new Error(`Production pinned open-source asset changed: ${asset.assetKey}.`)
+        }
+        if (openSourceIconRegisteredAssets.has(asset.assetKey)) {
+          throw new Error(`Production pinned open-source asset is duplicated: ${asset.assetKey}.`)
+        }
+        openSourceIconRegisteredAssets.add(asset.assetKey)
+        catalogPayloadHashes.add(asset.sha256)
+        descriptorAssetCount += 1
+      }
+    }
+    if (descriptorAssetCount !== descriptor.assetCount) {
+      throw new Error(`Production pinned open-source asset count changed: ${descriptor.id}.`)
+    }
+    openSourceIconAssetCount += descriptorAssetCount
+  }
+}
+if (!sameValues([...openSourceIconAssetReferences].sort(), [...openSourceIconRegisteredAssets].sort())) {
+  throw new Error('Production pinned open-source index and asset shards do not form an exact bidirectional closure.')
+}
+const compatibilityAliases = openSourceIconRegistry.compatibilityAliases
+if (
+  compatibilityAliases.count !== compatibilityAliases.entries.length
+  || compatibilityAliases.mappingSha256 !== sha256(Buffer.from(`${canonicalJson(compatibilityAliases.entries)}\n`))
+  || compatibilityAliases.entries.some(({ canonicalIconId }) => !openSourceCanonicalIconIds.has(`lucide:${canonicalIconId}`))
+) {
+  throw new Error('Production Lucide compatibility aliases do not close over the canonical registry.')
+}
+
+const openSourceIconRoutingRelativePath = path.join(
+  'catalog',
+  'open-source',
+  path.basename(openSourceIconRegistry.search.routing.path),
+)
+const openSourceIconPublicRoutingBytes = await readFile(path.join(root, 'public', openSourceIconRoutingRelativePath))
+const openSourceIconDistRoutingBytes = await readFile(path.join(distRoot, openSourceIconRoutingRelativePath))
+if (
+  Buffer.compare(openSourceIconPublicRoutingBytes, openSourceIconDistRoutingBytes) !== 0
+  || !hasExactOpenSourceIntegrity(
+    openSourceIconDistRoutingBytes.byteLength,
+    sha256(openSourceIconDistRoutingBytes),
+    openSourceIconRegistry.search.routing,
+  )
+  || openSourceIconDistRoutingBytes.byteLength > openSourceIconRegistry.limits.maxShardBytes
+) {
+  throw new Error('Production pinned open-source search routing failed integrity, size, or source-byte verification.')
+}
+openSourceSearchRoutesSchema.parse(JSON.parse(openSourceIconDistRoutingBytes))
+if (
+  openSourceIconCount !== openSourceIconRegistry.totals.icons
+  || openSourceIconAssetCount !== openSourceIconRegistry.totals.assets
+  || expectedOpenSourceIconFiles.length !== openSourceIconRegistry.totals.publicFiles
+) {
+  throw new Error('Production pinned open-source totals do not match the versioned registry.')
+}
+
+const openSourceIconEvidence = [openSourceIconRegistry.notices.notice, ...openSourceIconRegistry.notices.licenses]
+for (const evidence of openSourceIconEvidence) {
+  const evidenceBytes = await verifyVersionedFile(
+    path.join('fixtures', 'source-icons', evidence.relativePath),
+    evidence,
+  )
+  if (!notices.includes(evidenceBytes.toString('utf8').trim())) {
+    throw new Error(`Public notice does not reproduce pinned open-source evidence ${evidence.relativePath}.`)
+  }
+}
 
 const integrationContract = JSON.parse(await readFile(
   path.join(root, 'fixtures', 'public-info', 'integration-copy.v1.json'),
@@ -427,8 +602,23 @@ for (const publicPath of expectedSourceIconFiles.map((filename) => `catalog/offl
     throw new Error(`Service Worker precache is missing offline source-icon file ${publicPath}.`)
   }
 }
-if (!sourceIconAssetProbe || entryBundle.includes(sourceIconAssetProbe.sha256)) {
-  throw new Error('Offline source-icon artwork must ship as catalog data instead of being embedded in the initial JavaScript bundle.')
+for (const publicPath of expectedOpenSourceIconFiles.map((filename) => `catalog/open-source/${filename}`)) {
+  if (serviceWorker.includes(`url:"${publicPath}"`)) {
+    throw new Error(`Service Worker must leave pinned open-source file ${publicPath} to the verified app cache.`)
+  }
+}
+const initialHexTokens = new Set(initialGraph.match(/[a-f0-9]{64}/g) ?? [])
+const leakedPayloadHashes = [...catalogPayloadHashes].filter((hash) => initialHexTokens.has(hash))
+const catalogAssetKeys = new Set([...sourceIconRegisteredAssets, ...openSourceIconRegisteredAssets])
+const initialAssetKeys = new Set(initialGraph.match(/(?:material-symbols|twemoji|lucide|tabler|phosphor|heroicons):[a-z0-9][a-z0-9+_-]*:[a-z0-9][a-z0-9-]*/g) ?? [])
+const leakedAssetKeys = [...initialAssetKeys].filter((key) => catalogAssetKeys.has(key))
+const catalogShardFilenames = [
+  ...sourceIconRegistry.shards.map(({ path: shardPath }) => path.basename(shardPath)),
+  ...openSourceIconRegistry.shards.map(({ path: shardPath }) => path.basename(shardPath)),
+]
+const leakedShardFilenames = catalogShardFilenames.filter((filename) => initialGraph.includes(filename))
+if (leakedPayloadHashes.length > 0 || leakedAssetKeys.length > 0 || leakedShardFilenames.length > 0) {
+  throw new Error('Source-icon catalog payload leaked into the complete initial JavaScript graph.')
 }
 
 const distWasmPaths = (await readdir(distRoot, { recursive: true }))
@@ -468,6 +658,15 @@ console.log(JSON.stringify({
     assets: sourceIconAssetCount,
     files: expectedSourceIconFiles.length,
     precached: true,
+    initialJavaScriptArtwork: false,
+  },
+  openSourceIcons: {
+    fixtureHash: openSourceIconFixtureHash,
+    icons: openSourceIconCount,
+    assets: openSourceIconAssetCount,
+    files: expectedOpenSourceIconFiles.length,
+    precachedByServiceWorker: false,
+    verifiedAppCache: true,
     initialJavaScriptArtwork: false,
   },
   pathKitWasm: {

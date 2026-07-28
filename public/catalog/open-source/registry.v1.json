@@ -1,0 +1,3011 @@
+{
+  "schemaVersion": 1,
+  "registryId": "source-icons-open-source",
+  "registryVersion": "1.0.0",
+  "checkedAt": "2026-07-28",
+  "baseUrl": "/catalog/open-source/",
+  "cacheName": "icon-source-icons-open-source-v1",
+  "limits": {
+    "maxShardBytes": 524288,
+    "indexEntriesPerShard": 256,
+    "assetIconsPerShard": 96
+  },
+  "search": {
+    "defaultLimit": 512,
+    "routing": {
+      "id": "open-source-ngram-v1",
+      "path": "/catalog/open-source/search-routes.v1.json",
+      "byteLength": 145294,
+      "sha256": "06938fda4561b1276f79768d4eb0690bde813f56dd57e36d74aa39a31a77bb71",
+      "ngramLengths": [
+        1,
+        2,
+        3
+      ],
+      "indexShardCount": 35,
+      "defaultShardCount": 4
+    }
+  },
+  "resolver": {
+    "id": "icon-catalog-safe-svg-v1",
+    "version": "1.0.0",
+    "hash": "sha256-4f0357b1ff178b52a85602f39ec629b12701e0827e61b03d7969a6b9908f84d6"
+  },
+  "collections": [
+    {
+      "provider": "lucide",
+      "collectionId": "lucide",
+      "collectionName": "Lucide",
+      "version": "1.27.0",
+      "snapshot": {
+        "kind": "npm",
+        "package": "lucide-static",
+        "version": "1.27.0",
+        "integrity": "sha512-ev1Wufm+RsKpQ6CfmS0PgYF+NTB1aaltfE+jUgBYGB8PV5b5qqHpzsTLPsMWFRFdpVMv66eIK8/Xf9d8cl3HhA==",
+        "shasum": "73194bcc81697110053a6b6fe30db30803605190",
+        "tarballSha256": "706bc3cd84574409b25a06e28598eadf8076a7792e5a7708162111aba008ef84",
+        "repository": "https://github.com/lucide-icons/lucide",
+        "icons": 1756,
+        "assets": 1756
+      },
+      "author": "Lucide Icons contributors and Cole Bemis",
+      "license": {
+        "spdxId": "ISC",
+        "name": "ISC License with bundled Feather MIT notice",
+        "url": "https://github.com/lucide-icons/lucide/blob/1.27.0/LICENSE",
+        "attributionRequired": true,
+        "evidence": {
+          "relativePath": "licenses/lucide-1.27.0-ISC-MIT.txt",
+          "byteLength": 3208,
+          "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+          "sourceUrl": "https://github.com/lucide-icons/lucide/blob/1.27.0/LICENSE"
+        }
+      },
+      "sourceUrl": "https://github.com/lucide-icons/lucide",
+      "colorMode": "monochrome",
+      "brand": false
+    },
+    {
+      "provider": "tabler",
+      "collectionId": "tabler",
+      "collectionName": "Tabler Icons",
+      "version": "3.45.0",
+      "snapshot": {
+        "kind": "npm",
+        "package": "@tabler/icons",
+        "version": "3.45.0",
+        "integrity": "sha512-jiATwV8+zGYLTZ7gMLGivCic+KtsMZXcDmufIG8umlLxoHhI6902hGYIEt0Oa9Y9SXblNzUlrisHm5jOFMxOQA==",
+        "shasum": "0eae44189827b8426796a74afa8219c2e597b847",
+        "tarballSha256": "be37aa0f2037449c1c381794b33ce4b77bea21f3ec333f14d7030136b89bf4e5",
+        "repository": "https://github.com/tabler/tabler-icons",
+        "icons": 5112,
+        "assets": 6166
+      },
+      "author": "Paweł Kuna and Tabler Icons contributors",
+      "license": {
+        "spdxId": "MIT",
+        "name": "MIT License (Tabler Icons 3.45.0)",
+        "url": "https://github.com/tabler/tabler-icons/blob/v3.45.0/LICENSE",
+        "attributionRequired": true,
+        "evidence": {
+          "relativePath": "licenses/tabler-icons-3.45.0-MIT.txt",
+          "byteLength": 1073,
+          "sha256": "b740a1d46122672da62833e97f7e7c8a13fa85cbc7445b584b297cc00dde93db",
+          "sourceUrl": "https://github.com/tabler/tabler-icons/blob/v3.45.0/LICENSE"
+        }
+      },
+      "sourceUrl": "https://github.com/tabler/tabler-icons",
+      "colorMode": "monochrome",
+      "brand": false
+    },
+    {
+      "provider": "phosphor",
+      "collectionId": "phosphor",
+      "collectionName": "Phosphor Icons",
+      "version": "2.1.1",
+      "snapshot": {
+        "kind": "npm",
+        "package": "@phosphor-icons/core",
+        "version": "2.1.1",
+        "integrity": "sha512-v4ARvrip4qBCImOE5rmPUylOEK4iiED9ZyKjcvzuezqMaiRASCHKcRIuvvxL/twvLpkfnEODCOJp5dM4eZilxQ==",
+        "shasum": "62a4cfbec9772f1a613a647da214fbb96f3ad39d",
+        "tarballSha256": "313332be6190b724da24107addd781799b48bf76b13963f24501112ffe1baadd",
+        "repository": "https://github.com/phosphor-icons/core",
+        "icons": 1512,
+        "assets": 9072
+      },
+      "author": "Tobias Fried and Phosphor Icons contributors",
+      "license": {
+        "spdxId": "MIT",
+        "name": "MIT License (Phosphor Icons 2.1.1)",
+        "url": "https://www.npmjs.com/package/@phosphor-icons/core/v/2.1.1",
+        "attributionRequired": true,
+        "evidence": {
+          "relativePath": "licenses/phosphor-icons-2.1.1-MIT.txt",
+          "byteLength": 1092,
+          "sha256": "ddbe6082ec3cf979db47e5af549d2849c5d6182b3e005ef91ce1dbb9eb122f11",
+          "sourceUrl": "https://www.npmjs.com/package/@phosphor-icons/core/v/2.1.1"
+        }
+      },
+      "sourceUrl": "https://github.com/phosphor-icons/core",
+      "colorMode": "monochrome",
+      "brand": false
+    },
+    {
+      "provider": "heroicons",
+      "collectionId": "heroicons",
+      "collectionName": "Heroicons",
+      "version": "2.2.0",
+      "snapshot": {
+        "kind": "npm",
+        "package": "heroicons",
+        "version": "2.2.0",
+        "integrity": "sha512-yOwvztmNiBWqR946t+JdgZmyzEmnRMC2nxvHFC90bF1SUttwB6yJKYeme1JeEcBfobdOs827nCyiWBS2z/brog==",
+        "shasum": "f1f554155152b4ec4d1b7165363d7c583690f77d",
+        "tarballSha256": "6c3e9d04b8495c9512a91b0b08804f2c3614a8e5d7df39bbfe02b6450fb7c640",
+        "repository": "https://github.com/tailwindlabs/heroicons",
+        "icons": 324,
+        "assets": 1288
+      },
+      "author": "Tailwind Labs, Inc.",
+      "license": {
+        "spdxId": "MIT",
+        "name": "MIT License (Heroicons 2.2.0)",
+        "url": "https://github.com/tailwindlabs/heroicons/blob/v2.2.0/LICENSE",
+        "attributionRequired": true,
+        "evidence": {
+          "relativePath": "licenses/heroicons-2.2.0-MIT.txt",
+          "byteLength": 1071,
+          "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985",
+          "sourceUrl": "https://github.com/tailwindlabs/heroicons/blob/v2.2.0/LICENSE"
+        }
+      },
+      "sourceUrl": "https://github.com/tailwindlabs/heroicons",
+      "colorMode": "monochrome",
+      "brand": false
+    }
+  ],
+  "notices": {
+    "notice": {
+      "relativePath": "open-source-NOTICE.md",
+      "byteLength": 859,
+      "sha256": "bdb1ec5dc3e0f45ecf143bae7f159e94409417b2318d95b351e1d282c9d166a0",
+      "sourceUrl": "generated from pinned upstream npm evidence"
+    },
+    "licenses": [
+      {
+        "relativePath": "licenses/lucide-1.27.0-ISC-MIT.txt",
+        "byteLength": 3208,
+        "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+        "sourceUrl": "https://github.com/lucide-icons/lucide/blob/1.27.0/LICENSE"
+      },
+      {
+        "relativePath": "licenses/tabler-icons-3.45.0-MIT.txt",
+        "byteLength": 1073,
+        "sha256": "b740a1d46122672da62833e97f7e7c8a13fa85cbc7445b584b297cc00dde93db",
+        "sourceUrl": "https://github.com/tabler/tabler-icons/blob/v3.45.0/LICENSE"
+      },
+      {
+        "relativePath": "licenses/phosphor-icons-2.1.1-MIT.txt",
+        "byteLength": 1092,
+        "sha256": "ddbe6082ec3cf979db47e5af549d2849c5d6182b3e005ef91ce1dbb9eb122f11",
+        "sourceUrl": "https://www.npmjs.com/package/@phosphor-icons/core/v/2.1.1"
+      },
+      {
+        "relativePath": "licenses/heroicons-2.2.0-MIT.txt",
+        "byteLength": 1071,
+        "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985",
+        "sourceUrl": "https://github.com/tailwindlabs/heroicons/blob/v2.2.0/LICENSE"
+      }
+    ]
+  },
+  "compatibilityAliases": {
+    "provider": "lucide",
+    "count": 251,
+    "mappingSha256": "86d00e93475103cd6a98af43adfeeb69d598fe90dc5be15e8217a4206343f949",
+    "entries": [
+      {
+        "alias": "activity-square",
+        "canonicalIconId": "square-activity",
+        "rawAssetSha256": "c3c2c602381daa7c7b4793779c8c62336f49d766807956a588d368bb091e5e90"
+      },
+      {
+        "alias": "alarm-check",
+        "canonicalIconId": "alarm-clock-check",
+        "rawAssetSha256": "5a4b229041dc84fb0c0303203c3ae30cc49428c54627b393e9af4de8c58dd889"
+      },
+      {
+        "alias": "alarm-minus",
+        "canonicalIconId": "alarm-clock-minus",
+        "rawAssetSha256": "fb9698c409cd05369f287a94cf6fa7e7358355653b3443c0fa723e507659c24e"
+      },
+      {
+        "alias": "alarm-plus",
+        "canonicalIconId": "alarm-clock-plus",
+        "rawAssetSha256": "0d89bcd0c305f505f884e84a2574b1a047c96087928760d6227481dacc795a7e"
+      },
+      {
+        "alias": "alert-circle",
+        "canonicalIconId": "circle-alert",
+        "rawAssetSha256": "fc1b73cd1a7797da14b108c97998efcf4d9d9d08b0c2b5284555498f1a2df014"
+      },
+      {
+        "alias": "alert-octagon",
+        "canonicalIconId": "octagon-alert",
+        "rawAssetSha256": "e945fbca2775d7222a6253c738756c36fb09ce6c661c6b052ba9420d53620b18"
+      },
+      {
+        "alias": "alert-triangle",
+        "canonicalIconId": "triangle-alert",
+        "rawAssetSha256": "b149a510695e8db96e25a2de39ed6f24e2f63a8fa549ec1df8b1198057be500e"
+      },
+      {
+        "alias": "align-center",
+        "canonicalIconId": "text-align-center",
+        "rawAssetSha256": "fb53accfe6ee1154cc68ee3c11c36c7396f3154956cb69c4459b8966819db604"
+      },
+      {
+        "alias": "align-justify",
+        "canonicalIconId": "text-align-justify",
+        "rawAssetSha256": "7825c26061efeaac82fce0c51bf789587c04487a83272d01816643acb9439ac0"
+      },
+      {
+        "alias": "align-left",
+        "canonicalIconId": "text-align-start",
+        "rawAssetSha256": "1c30bdabd066fdc3dbece57128be90ebb6e4d3367357c1ce880cfaadedd40cb2"
+      },
+      {
+        "alias": "align-right",
+        "canonicalIconId": "text-align-end",
+        "rawAssetSha256": "bfc935c4d8f85f041fe7c5a8d4e7ac7b0fce2469bda7f1b8d9d0bbed7932c151"
+      },
+      {
+        "alias": "area-chart",
+        "canonicalIconId": "chart-area",
+        "rawAssetSha256": "45fc0fd11ea622890533d7a70ae9a862e3a0a1747c7cab4f99b72a5a90ea37e5"
+      },
+      {
+        "alias": "arrow-down-01",
+        "canonicalIconId": "arrow-down-0-1",
+        "rawAssetSha256": "5ad93c2a4e399d17de4230293c091a27d0e8edd06d793d6067411b5fdd1dcae9"
+      },
+      {
+        "alias": "arrow-down-10",
+        "canonicalIconId": "arrow-down-1-0",
+        "rawAssetSha256": "23b2d22fd8a1bff7a6ca5313b02fa77f90c60e3381cffd8771ff9f32bb2253ae"
+      },
+      {
+        "alias": "arrow-down-az",
+        "canonicalIconId": "arrow-down-a-z",
+        "rawAssetSha256": "09b41080adc19a6cc8c92d53266cacb2b40d40d7b4707c6145b80d8958e48898"
+      },
+      {
+        "alias": "arrow-down-circle",
+        "canonicalIconId": "circle-arrow-down",
+        "rawAssetSha256": "cf5bff3a0b7643b8ddf3e4dabb7f52a25f630d358dc3378e5d0d8588f59046eb"
+      },
+      {
+        "alias": "arrow-down-left-from-circle",
+        "canonicalIconId": "circle-arrow-out-down-left",
+        "rawAssetSha256": "43cd05b795ea43d944333271fb4a37d5f791206f3ccf6bc5b38dc38f1a74a477"
+      },
+      {
+        "alias": "arrow-down-left-from-square",
+        "canonicalIconId": "square-arrow-out-down-left",
+        "rawAssetSha256": "731d7f2cf7bfc2f963669304ac746dc006fc81fb0d883e18443e1bf608092de9"
+      },
+      {
+        "alias": "arrow-down-left-square",
+        "canonicalIconId": "square-arrow-down-left",
+        "rawAssetSha256": "d01284c9d9b15a64df61f2be6ae23a7e11834f14430011406f31cf62bbf5585e"
+      },
+      {
+        "alias": "arrow-down-right-from-circle",
+        "canonicalIconId": "circle-arrow-out-down-right",
+        "rawAssetSha256": "ea930d15fb55c216cf87c3f29f99c40ae1980f18b32f4e7520da5d7695f94f4e"
+      },
+      {
+        "alias": "arrow-down-right-from-square",
+        "canonicalIconId": "square-arrow-out-down-right",
+        "rawAssetSha256": "337778497b251df7e4700797134cc28b140bffeb4e43e8353bb6111a4290a98f"
+      },
+      {
+        "alias": "arrow-down-right-square",
+        "canonicalIconId": "square-arrow-down-right",
+        "rawAssetSha256": "dddf7642f291484d8cdf1b69d72cb7d1c5ccd1e99b15123158db71cb9e8dce30"
+      },
+      {
+        "alias": "arrow-down-square",
+        "canonicalIconId": "square-arrow-down",
+        "rawAssetSha256": "43d10c24a93f2f2cdc796cda12f2218c2978c84c1f7a4d9c589768bd2879512c"
+      },
+      {
+        "alias": "arrow-down-za",
+        "canonicalIconId": "arrow-down-z-a",
+        "rawAssetSha256": "7ba5609422dc8e91feb0128878442fb284e3b5411b8ddf948cfccdf9d629d072"
+      },
+      {
+        "alias": "arrow-left-circle",
+        "canonicalIconId": "circle-arrow-left",
+        "rawAssetSha256": "c12aa48abaa311f11119ea76806e20aa15166043d2b5424deed8c2ca38ecb3cc"
+      },
+      {
+        "alias": "arrow-left-square",
+        "canonicalIconId": "square-arrow-left",
+        "rawAssetSha256": "dce201bd1a8196ae478f85a6a2e788ff24bbddcf3360485ea581faf22b0c9524"
+      },
+      {
+        "alias": "arrow-right-circle",
+        "canonicalIconId": "circle-arrow-right",
+        "rawAssetSha256": "6819bdb690dad8263e281fe1d0eb6bd767f859f7ac7bb0eac4385b6e4de08edc"
+      },
+      {
+        "alias": "arrow-right-square",
+        "canonicalIconId": "square-arrow-right",
+        "rawAssetSha256": "25100f8bf9f36de38061cbd9466f601eac804c28b842ab3d92c242c89b71f865"
+      },
+      {
+        "alias": "arrow-up-01",
+        "canonicalIconId": "arrow-up-0-1",
+        "rawAssetSha256": "afc425e1392b29f3753d7498dfa01d3370ac0425266401b8bcff7635eb91dde4"
+      },
+      {
+        "alias": "arrow-up-10",
+        "canonicalIconId": "arrow-up-1-0",
+        "rawAssetSha256": "3139e05d5c99db9d347eebd3437061f06ef7a9d16f54db9d8b20fec789ecabc2"
+      },
+      {
+        "alias": "arrow-up-az",
+        "canonicalIconId": "arrow-up-a-z",
+        "rawAssetSha256": "47ec37c9340d30d49fa41265bc250c0833147ce31f92403085eb912eb5dbdf28"
+      },
+      {
+        "alias": "arrow-up-circle",
+        "canonicalIconId": "circle-arrow-up",
+        "rawAssetSha256": "dc7ffaa211553ef12a7a4629b72d3b6b77b9ce4c22484c512705b4c01cdd3f7d"
+      },
+      {
+        "alias": "arrow-up-left-from-circle",
+        "canonicalIconId": "circle-arrow-out-up-left",
+        "rawAssetSha256": "6d32e5bf54a9126a2c06b53cad516744f2fb979539b674c8860cfd1ace44094b"
+      },
+      {
+        "alias": "arrow-up-left-from-square",
+        "canonicalIconId": "square-arrow-out-up-left",
+        "rawAssetSha256": "75f96b3257b5e1b87d8d5cdd85e19d3c47614806e30d049db8b2a41b891e40be"
+      },
+      {
+        "alias": "arrow-up-left-square",
+        "canonicalIconId": "square-arrow-up-left",
+        "rawAssetSha256": "1d427227b8ffe2a91bdd74e500ff01341b39da530e0ed9804349b30ce6f5e1d4"
+      },
+      {
+        "alias": "arrow-up-right-from-circle",
+        "canonicalIconId": "circle-arrow-out-up-right",
+        "rawAssetSha256": "8b67bce115d393637c93e6438d2e27093f3d70cd915efa1d5ace2b7bf8433cbd"
+      },
+      {
+        "alias": "arrow-up-right-from-square",
+        "canonicalIconId": "square-arrow-out-up-right",
+        "rawAssetSha256": "68d242cd618f6757b440e7e22b858957aa086f14d418f3197952ccd0fca249ba"
+      },
+      {
+        "alias": "arrow-up-right-square",
+        "canonicalIconId": "square-arrow-up-right",
+        "rawAssetSha256": "4d4ed144f77f1168ce91ad85d648acdfaab2b840b3c7e94dc275ade52a131294"
+      },
+      {
+        "alias": "arrow-up-square",
+        "canonicalIconId": "square-arrow-up",
+        "rawAssetSha256": "39454d76520be864b791776e9831c6ccecf518ddd8246572ca0355b514e841d3"
+      },
+      {
+        "alias": "arrow-up-za",
+        "canonicalIconId": "arrow-up-z-a",
+        "rawAssetSha256": "75e27cb10813e97d529c0078ceb4a263c7daa7ec7cfe9b95488410e4299754a3"
+      },
+      {
+        "alias": "asterisk-square",
+        "canonicalIconId": "square-asterisk",
+        "rawAssetSha256": "4fb84af6b430d1c866c59ebcf9d7d04c0a6a0204ec312702181a8f59193bc17b"
+      },
+      {
+        "alias": "axis-3-d",
+        "canonicalIconId": "axis-3d",
+        "rawAssetSha256": "b5102e8792678a4748dd04d57293a5cfcfafdf67f33967a95d6292e03c2b2b68"
+      },
+      {
+        "alias": "badge-help",
+        "canonicalIconId": "badge-question-mark",
+        "rawAssetSha256": "45023c3dbd3276aa878497c57cce8d262793b006db69bbcb10106139c35426fd"
+      },
+      {
+        "alias": "bar-chart",
+        "canonicalIconId": "chart-no-axes-column-increasing",
+        "rawAssetSha256": "e9f98efee275a42fad2e121241fbd5d397d5e1f274fefbb046e1b84c2a9e8024"
+      },
+      {
+        "alias": "bar-chart-2",
+        "canonicalIconId": "chart-no-axes-column",
+        "rawAssetSha256": "db24c9a5cc98b78b5acbc0ad2b29c17b2b56de85b043af7890ac51f709831925"
+      },
+      {
+        "alias": "bar-chart-3",
+        "canonicalIconId": "chart-column",
+        "rawAssetSha256": "d54c31f673824d52aeafc0b895b1ebb77e2d2651836783e3b83bcca0c666422b"
+      },
+      {
+        "alias": "bar-chart-4",
+        "canonicalIconId": "chart-column-increasing",
+        "rawAssetSha256": "f451fd355cc0f6d2a93bd76fa2305a6a101e9602e8e71f39c08b9b40a15ff905"
+      },
+      {
+        "alias": "bar-chart-big",
+        "canonicalIconId": "chart-column-big",
+        "rawAssetSha256": "69fd66370c986d179be5042185645d449ec35e9389f1e802cd0708233c732ad2"
+      },
+      {
+        "alias": "bar-chart-horizontal",
+        "canonicalIconId": "chart-bar",
+        "rawAssetSha256": "2a95ff48408ec3843bff31d757a849b4e96db9bafe88da0b704726973e052c9e"
+      },
+      {
+        "alias": "bar-chart-horizontal-big",
+        "canonicalIconId": "chart-bar-big",
+        "rawAssetSha256": "d463d1a980c07e0dc73f82ce9d6b258aaa0d49d880d21faffd3ba32cfbe233e3"
+      },
+      {
+        "alias": "between-horizonal-end",
+        "canonicalIconId": "between-horizontal-end",
+        "rawAssetSha256": "fc63e40c0afa92c09e34470b95956fb2b423dc464f8e3ecb8254681dc98dbcbb"
+      },
+      {
+        "alias": "between-horizonal-start",
+        "canonicalIconId": "between-horizontal-start",
+        "rawAssetSha256": "cd0985b3f73cfd070b37a75d0b368937dce429046b254202a76334c82a3c3b6a"
+      },
+      {
+        "alias": "book-template",
+        "canonicalIconId": "book-dashed",
+        "rawAssetSha256": "ad5c33c072093707167aa2b07d83095deabe5c565bfda2e8c4200ff97617b03f"
+      },
+      {
+        "alias": "box-select",
+        "canonicalIconId": "square-dashed",
+        "rawAssetSha256": "afb13985dfd20002a48651569456ad5f8cc00316762476f9763fb25b7fbee0e5"
+      },
+      {
+        "alias": "candlestick-chart",
+        "canonicalIconId": "chart-candlestick",
+        "rawAssetSha256": "c3280dbf1bfbddc05fac0c859ba526e60c064eb18ef4473f6d83afab6d905cc7"
+      },
+      {
+        "alias": "check-circle",
+        "canonicalIconId": "circle-check-big",
+        "rawAssetSha256": "52ae1eff5f3b8ce5a54ea601f896e57e3fdb0820c8a384fdd5585b9506788eb4"
+      },
+      {
+        "alias": "check-circle-2",
+        "canonicalIconId": "circle-check",
+        "rawAssetSha256": "0aab1ecc301cafb110d2c2204bcfa75d8a82a0be842fae67b252b8bd5c88de1a"
+      },
+      {
+        "alias": "check-square",
+        "canonicalIconId": "square-check-big",
+        "rawAssetSha256": "717768d217ae30c5d8e2b59d3f0290e0a5dcf2da30d22128106fc874d217f47e"
+      },
+      {
+        "alias": "check-square-2",
+        "canonicalIconId": "square-check",
+        "rawAssetSha256": "605a684722c0c9d7383a33a9d2f52631c33a32f162b9f9e8d6e67041ad9bd431"
+      },
+      {
+        "alias": "chevron-down-circle",
+        "canonicalIconId": "circle-chevron-down",
+        "rawAssetSha256": "e5188a45ad0db4d008148aebb6c9676499792f20c453f073c8132edf4182bc68"
+      },
+      {
+        "alias": "chevron-down-square",
+        "canonicalIconId": "square-chevron-down",
+        "rawAssetSha256": "b1271371dabcfce78ec381e67021263d8c468434ff1fc7466c289a28aa3b1836"
+      },
+      {
+        "alias": "chevron-left-circle",
+        "canonicalIconId": "circle-chevron-left",
+        "rawAssetSha256": "932e2066faf4b2081b07e7d5fb53af5dbc7dafb8e6ef0e0885f0c628621b1838"
+      },
+      {
+        "alias": "chevron-left-square",
+        "canonicalIconId": "square-chevron-left",
+        "rawAssetSha256": "d9a5772f9617490e4f56a0152da313b7ca2694518c414652170b79e15fe9a43b"
+      },
+      {
+        "alias": "chevron-right-circle",
+        "canonicalIconId": "circle-chevron-right",
+        "rawAssetSha256": "df20d25ae5a7eca3e0057913fdcc7a5af59e222664afc29880faf055f6eec70e"
+      },
+      {
+        "alias": "chevron-right-square",
+        "canonicalIconId": "square-chevron-right",
+        "rawAssetSha256": "d6fc25e01c6d7275fc1f37e1a4a62020da880482afa2509d08b3aebc69096640"
+      },
+      {
+        "alias": "chevron-up-circle",
+        "canonicalIconId": "circle-chevron-up",
+        "rawAssetSha256": "90934d16bfbfe4e8bb14ea1672d3b217e7661001f399f41dc78bf1073a0b3bf1"
+      },
+      {
+        "alias": "chevron-up-square",
+        "canonicalIconId": "square-chevron-up",
+        "rawAssetSha256": "c358b8e5d2be7a4e5b0a0f9b287974c8a29650842a861b1c34d72b3b015005f0"
+      },
+      {
+        "alias": "circle-help",
+        "canonicalIconId": "circle-question-mark",
+        "rawAssetSha256": "3e995d6038adeea1b597ac14fe3153db76114a7a8ecda26b032c5af1d9d480bf"
+      },
+      {
+        "alias": "circle-slashed",
+        "canonicalIconId": "circle-slash-2",
+        "rawAssetSha256": "b6310a5dcccf5bb90d56d23d8c26c7804560d0f3d0ff1212ac5052c7103ac7d8"
+      },
+      {
+        "alias": "clipboard-edit",
+        "canonicalIconId": "clipboard-pen",
+        "rawAssetSha256": "6a66c83f1597e5297dc23b9516f80202c402900dd25e984b5b17a664f09eca48"
+      },
+      {
+        "alias": "clipboard-signature",
+        "canonicalIconId": "clipboard-pen-line",
+        "rawAssetSha256": "a202ff13fa78a5953712cc9e08bd732c9ecb65e5448a2bc0e49e2a9fc28e9c26"
+      },
+      {
+        "alias": "code-2",
+        "canonicalIconId": "code-xml",
+        "rawAssetSha256": "8ebb0a7ddefcaf44fae9500b870c8cad6d7c5ff6fb074aac7617687238449e4a"
+      },
+      {
+        "alias": "code-square",
+        "canonicalIconId": "square-code",
+        "rawAssetSha256": "cb91bd2052fde0c4d6e023a9909cd167d702362a5d97040a558bb50a42524147"
+      },
+      {
+        "alias": "columns",
+        "canonicalIconId": "columns-2",
+        "rawAssetSha256": "83ef0135ee739a0364c12b8cb033a200dd8d02f0e6f5e6c18d0e818cae9cb902"
+      },
+      {
+        "alias": "columns-settings",
+        "canonicalIconId": "columns-3-cog",
+        "rawAssetSha256": "4db286487f06f6e972e3cce920d867b9cb229a0e608b57d53bcaba137ee1fced"
+      },
+      {
+        "alias": "contact-2",
+        "canonicalIconId": "contact-round",
+        "rawAssetSha256": "4778d4b9c46f3b574708e6d542eacaa0c94cd1a1295d884f90447832910ba93e"
+      },
+      {
+        "alias": "curly-braces",
+        "canonicalIconId": "braces",
+        "rawAssetSha256": "c62996e96a25d414b011129b823115f1acc6d4cb584514b0a8369b300914766f"
+      },
+      {
+        "alias": "divide-circle",
+        "canonicalIconId": "circle-divide",
+        "rawAssetSha256": "43c74ce169b0541729c4cd5cbd09a7be4e31849c223c08e59c3f384b6e8846a0"
+      },
+      {
+        "alias": "divide-square",
+        "canonicalIconId": "square-divide",
+        "rawAssetSha256": "522cf620b523ae0a059e96f687ca6523396c1d1b9b9d6e0e38b1b6c913234057"
+      },
+      {
+        "alias": "dot-square",
+        "canonicalIconId": "square-dot",
+        "rawAssetSha256": "dbbeb45a961f7ff78e60a177ad0760de1e0c114812bc0ab9168480b8ba2ed3d7"
+      },
+      {
+        "alias": "download-cloud",
+        "canonicalIconId": "cloud-download",
+        "rawAssetSha256": "03ec1ab45d21830bbb45fefb2d95dac3c4472513681c32e0c003f7f75d36fc89"
+      },
+      {
+        "alias": "edit",
+        "canonicalIconId": "square-pen",
+        "rawAssetSha256": "f917c47c3fb04713114cb637ee25029646f0d751e9a74cd270d97068ec00389a"
+      },
+      {
+        "alias": "edit-2",
+        "canonicalIconId": "pen",
+        "rawAssetSha256": "94f2659a349598ebc5aeed6114210c45b84ca887f691f95dc27bcc50a27ceee8"
+      },
+      {
+        "alias": "edit-3",
+        "canonicalIconId": "pen-line",
+        "rawAssetSha256": "d9d6a9c85d2e93e54d6ceb00f78f8279b15f5bac7f5d29db5c55a93f336e9d8f"
+      },
+      {
+        "alias": "equal-square",
+        "canonicalIconId": "square-equal",
+        "rawAssetSha256": "55d6233087d58f428002778cb79530702cef0ae4f8e2ef43a8fe68ebac314c61"
+      },
+      {
+        "alias": "file-audio",
+        "canonicalIconId": "file-headphone",
+        "rawAssetSha256": "4cce3d11b28bf16d3a55225ac9c80d5df2fb632044ca11b31e26debcb0b18a71"
+      },
+      {
+        "alias": "file-audio-2",
+        "canonicalIconId": "file-headphone",
+        "rawAssetSha256": "e0168602f98d0f3d04f1d5070d8db2dc7bd51a22b23ef8d07c8e3d44c8f38c4f"
+      },
+      {
+        "alias": "file-axis-3-d",
+        "canonicalIconId": "file-axis-3d",
+        "rawAssetSha256": "3c298f2f1be53c13af528932a8dc393257202fa8ab5f9b33dcd3678410593ff4"
+      },
+      {
+        "alias": "file-badge-2",
+        "canonicalIconId": "file-badge",
+        "rawAssetSha256": "44181899c0fe22c9666701fd28220cea0cf6f7a26c49f485efb3662ba701a343"
+      },
+      {
+        "alias": "file-bar-chart",
+        "canonicalIconId": "file-chart-column-increasing",
+        "rawAssetSha256": "fc1ba7720de5f9b215f17c7f80b25577024c666e937a7230951623dc0e8ff680"
+      },
+      {
+        "alias": "file-bar-chart-2",
+        "canonicalIconId": "file-chart-column",
+        "rawAssetSha256": "4b2940a325cc5e8af3d7bb507edde49e782b4b6e3a0e2fd7e782c5eec98035d8"
+      },
+      {
+        "alias": "file-check-2",
+        "canonicalIconId": "file-check-corner",
+        "rawAssetSha256": "90f2aef8a18b5d1f8f74e44b8dd2bb58d97a3945ff663b052432877e2909001e"
+      },
+      {
+        "alias": "file-code-2",
+        "canonicalIconId": "file-code-corner",
+        "rawAssetSha256": "980caa7d2ae890266dd7cd937e6c4d9e76b2457180b09595c7cfe77771247873"
+      },
+      {
+        "alias": "file-cog-2",
+        "canonicalIconId": "file-cog",
+        "rawAssetSha256": "ad2dc26866fbfae476831a6d851588ffbff15d5b0a83795321467245f1bfabdf"
+      },
+      {
+        "alias": "file-edit",
+        "canonicalIconId": "file-pen",
+        "rawAssetSha256": "7902bb7a25f1a744c81d726e7cb3e066eb4265fc1878551cbed716c6b9069188"
+      },
+      {
+        "alias": "file-json",
+        "canonicalIconId": "file-braces",
+        "rawAssetSha256": "dfce71896236f7ca1422ebd1eee9bcfe767d41b076725bc46a9c56014352192b"
+      },
+      {
+        "alias": "file-json-2",
+        "canonicalIconId": "file-braces-corner",
+        "rawAssetSha256": "d471240c86cf472ad2b02d90ae915b99ef7de808e1cc9c0d639fc6ef16b9a178"
+      },
+      {
+        "alias": "file-key-2",
+        "canonicalIconId": "file-key",
+        "rawAssetSha256": "097822ab1422527d8572a22320ca1d50f5fbecbcf94f86b18a4832f58034fd1a"
+      },
+      {
+        "alias": "file-line-chart",
+        "canonicalIconId": "file-chart-line",
+        "rawAssetSha256": "c406e54f9d4bc3cadd4548b1390820cc689a8f05380400e2e5391ec2e2f6a7b1"
+      },
+      {
+        "alias": "file-lock-2",
+        "canonicalIconId": "file-lock",
+        "rawAssetSha256": "b93663495eeef86dfe484d7adde26359f9bf6adc1194836b7330a8b48be8feb1"
+      },
+      {
+        "alias": "file-minus-2",
+        "canonicalIconId": "file-minus-corner",
+        "rawAssetSha256": "b97d475757cd7a361859645db783e00ba2334cb0dd0ee5e4afb038ac4a91b494"
+      },
+      {
+        "alias": "file-pie-chart",
+        "canonicalIconId": "file-chart-pie",
+        "rawAssetSha256": "6c68c75b68b8a285bf9a6841cf4d13bd4b9c232c3177feae24ca039881a7c80e"
+      },
+      {
+        "alias": "file-plus-2",
+        "canonicalIconId": "file-plus-corner",
+        "rawAssetSha256": "3b2d593a15a4496cda4b4e2648882acf72e58d04a6fe55a5a66e14ca9cfcd8a3"
+      },
+      {
+        "alias": "file-question",
+        "canonicalIconId": "file-question-mark",
+        "rawAssetSha256": "f229b8da99d85431eb79e082b5a40b768e2243193337c93d31245d90edee9419"
+      },
+      {
+        "alias": "file-search-2",
+        "canonicalIconId": "file-search-corner",
+        "rawAssetSha256": "eb46a69d786427bba0e18e344c522d5475f69bb3f7c8c92a500287edc386c673"
+      },
+      {
+        "alias": "file-signature",
+        "canonicalIconId": "file-pen-line",
+        "rawAssetSha256": "e1bfd38f48742c555caf0d374af88b2f6dc7a732d9cd4a8d9e61fd336d3dd1eb"
+      },
+      {
+        "alias": "file-type-2",
+        "canonicalIconId": "file-type-corner",
+        "rawAssetSha256": "cdf6641d9a27e9cd162586967de46e60d6a3166c84695866e767dbf1a0d5a2c4"
+      },
+      {
+        "alias": "file-video",
+        "canonicalIconId": "file-play",
+        "rawAssetSha256": "f67bf67502074dd7e157c6a3814e7025cd178540a60214562d7d721c51cc4bd4"
+      },
+      {
+        "alias": "file-video-2",
+        "canonicalIconId": "file-video-camera",
+        "rawAssetSha256": "40c2475d19622c0b0423bef52a658a3d81c0b89c38639e0b5b7286ffda937cac"
+      },
+      {
+        "alias": "file-volume-2",
+        "canonicalIconId": "file-signal",
+        "rawAssetSha256": "ced91fc31b329da27ef80a6baedac6016e30db1384d12d36cf0e6d615640d00a"
+      },
+      {
+        "alias": "file-warning",
+        "canonicalIconId": "file-exclamation-point",
+        "rawAssetSha256": "bb4af3315511b1554f43403f348f9333b66ab4202832bacd00eb4ee7c9702763"
+      },
+      {
+        "alias": "file-x-2",
+        "canonicalIconId": "file-x-corner",
+        "rawAssetSha256": "f69d95acd155cc666ff458b6e7b8ea9e0ee09fd76e920275ebbfcf345b0f5b0a"
+      },
+      {
+        "alias": "filter",
+        "canonicalIconId": "funnel",
+        "rawAssetSha256": "c83fd6ad19589e5d2029de0a62d49f4d679661ad6b6964c26e2322ba27b55a80"
+      },
+      {
+        "alias": "filter-x",
+        "canonicalIconId": "funnel-x",
+        "rawAssetSha256": "8c67bb9557e89511c41ee4cee827f12bce56762e274efe830c1287447d7a164b"
+      },
+      {
+        "alias": "fingerprint",
+        "canonicalIconId": "fingerprint-pattern",
+        "rawAssetSha256": "162295ab4acd6709c5bcee61634da741c6bf55f42ea0ecd0b8e75f89b69e9a50"
+      },
+      {
+        "alias": "flip-horizontal",
+        "canonicalIconId": "square-centerline-dashed-horizontal",
+        "rawAssetSha256": "be4e843dbcb12f62972e51d15ec408516ecd9be7f7a7a904d38d3bb96b597614"
+      },
+      {
+        "alias": "flip-vertical",
+        "canonicalIconId": "square-centerline-dashed-vertical",
+        "rawAssetSha256": "43af522f486c850fd9db4878f8caa27cc39d5cef366d99cf10056f46fd5be32a"
+      },
+      {
+        "alias": "folder-cog-2",
+        "canonicalIconId": "folder-cog",
+        "rawAssetSha256": "8076230e029a3ca4697db54d156a58a0ca39745b66ece25bec16c582af8f6c07"
+      },
+      {
+        "alias": "folder-edit",
+        "canonicalIconId": "folder-pen",
+        "rawAssetSha256": "9cc2fcbe7a6251eaf9d0a03c3857759f25c323db611906cec015387afdd5d174"
+      },
+      {
+        "alias": "fork-knife",
+        "canonicalIconId": "utensils",
+        "rawAssetSha256": "d66f4c7af9f478e9438ff907c149fdde42948dcd40e31e3e24e53f649206cded"
+      },
+      {
+        "alias": "fork-knife-crossed",
+        "canonicalIconId": "utensils-crossed",
+        "rawAssetSha256": "ad3fac3a5f94fd8cdb20fd3a85b8710d1fd8c3a1c3b303dc797213cf379d2985"
+      },
+      {
+        "alias": "form-input",
+        "canonicalIconId": "rectangle-ellipsis",
+        "rawAssetSha256": "4ccdc7d11bf147061391cfb8550eed86c3c6b67207910c3712baaf0db79ffc70"
+      },
+      {
+        "alias": "function-square",
+        "canonicalIconId": "square-function",
+        "rawAssetSha256": "6c375500d5c1a958e1aab125b66756a803d4c02b46e46d70b204baa9b9da6697"
+      },
+      {
+        "alias": "gantt-chart",
+        "canonicalIconId": "chart-no-axes-gantt",
+        "rawAssetSha256": "7d421cfc20ab603d5199a98ed8002693740517f7332a091793423f4b5c052d32"
+      },
+      {
+        "alias": "gantt-chart-square",
+        "canonicalIconId": "square-chart-gantt",
+        "rawAssetSha256": "439859f9abafbbb67ac1e0e86d2a522407d08e17fd4d4e571581f9ce973d100a"
+      },
+      {
+        "alias": "gauge-circle",
+        "canonicalIconId": "circle-gauge",
+        "rawAssetSha256": "b8e53581f98ac979a121f92279cac4eb8071e906df730843e759d703a500aed8"
+      },
+      {
+        "alias": "git-commit",
+        "canonicalIconId": "git-commit-horizontal",
+        "rawAssetSha256": "6c30240b21ee0935b6353724492a4d6221086538d0d222d96372f191a4f43df5"
+      },
+      {
+        "alias": "globe-2",
+        "canonicalIconId": "earth",
+        "rawAssetSha256": "20e52b99c2455042687c2634681d7a19592f5b1c6f3ee4df26859ee4f29a2b18"
+      },
+      {
+        "alias": "grab",
+        "canonicalIconId": "hand-grab",
+        "rawAssetSha256": "457b52a1de35eff2b44191bbe199dede687a169536ed10111c1780c2bc545277"
+      },
+      {
+        "alias": "grid",
+        "canonicalIconId": "grid-3x3",
+        "rawAssetSha256": "50b6fbf026eb5b89c83551debdbe21696406b4345cf0ff73ba953ecb727cfcfb"
+      },
+      {
+        "alias": "grid-2-x-2",
+        "canonicalIconId": "grid-2x2",
+        "rawAssetSha256": "6fd839c26fa4d2a79e1989d6f464c4114bccf206ede105269b91354a06a7bfa2"
+      },
+      {
+        "alias": "grid-2-x-2-check",
+        "canonicalIconId": "grid-2x2-check",
+        "rawAssetSha256": "9bca7efb562243297eb040d8328b51134014cbfd46688ad4f98ac500b9def623"
+      },
+      {
+        "alias": "grid-2-x-2-plus",
+        "canonicalIconId": "grid-2x2-plus",
+        "rawAssetSha256": "152f938ee536c3ef55bfabb255835addcab8dff2d2298a20009f2d0d5602bb0b"
+      },
+      {
+        "alias": "grid-2-x-2-x",
+        "canonicalIconId": "grid-2x2-x",
+        "rawAssetSha256": "62f4ad768ddb401441c1b5b8307a167f6fe5c1858bfa376f42befbab84d31d91"
+      },
+      {
+        "alias": "grid-3-x-3",
+        "canonicalIconId": "grid-3x3",
+        "rawAssetSha256": "e689513dedc75ed0544ea318099c7113905e795e57c4b3f1a8ffb0d9943ba14b"
+      },
+      {
+        "alias": "help-circle",
+        "canonicalIconId": "circle-question-mark",
+        "rawAssetSha256": "fd8f6cc327e40a03639a3d0d15a20c831c357999b6c66f73d21a6201fd1e8ace"
+      },
+      {
+        "alias": "helping-hand",
+        "canonicalIconId": "hand-helping",
+        "rawAssetSha256": "fdd8b11d24103c17646c3109e730773b399a97c6e64bf5406fb5db181cd9152a"
+      },
+      {
+        "alias": "history",
+        "canonicalIconId": "rotate-ccw-clock",
+        "rawAssetSha256": "18f83d9896c01e1672eaa47f08b5e422d8ef9ab9b08a91c359d64b67db360b94"
+      },
+      {
+        "alias": "home",
+        "canonicalIconId": "house",
+        "rawAssetSha256": "93232c4cccbe6e764eb35ba98d65aecba635f3b3b442d3958d89b4be5b96eda2"
+      },
+      {
+        "alias": "ice-cream",
+        "canonicalIconId": "ice-cream-cone",
+        "rawAssetSha256": "e7de9f2084dc30237ee9a6c516ec25039a5d9ee7ee01449cdb9736a687545411"
+      },
+      {
+        "alias": "ice-cream-2",
+        "canonicalIconId": "ice-cream-bowl",
+        "rawAssetSha256": "255d3398d8bb69f76af340ccd2e38ce68fdaae526db6ec5203d21e9a5a555bc8"
+      },
+      {
+        "alias": "indent",
+        "canonicalIconId": "list-indent-increase",
+        "rawAssetSha256": "857716491318e8d5e9866a63d0bf4de47c73b5436320506bec3ed4b8637cf64e"
+      },
+      {
+        "alias": "indent-decrease",
+        "canonicalIconId": "list-indent-decrease",
+        "rawAssetSha256": "885e0b794d870be653d99badaa13081d85abedd42667681a65465595b4eeb0f4"
+      },
+      {
+        "alias": "indent-increase",
+        "canonicalIconId": "list-indent-increase",
+        "rawAssetSha256": "de1b9040055042ba6eccb1d4e1a4e1aa6c84a3bd7a0352e808008f14ad6cef64"
+      },
+      {
+        "alias": "inspect",
+        "canonicalIconId": "square-mouse-pointer",
+        "rawAssetSha256": "af874c7943970d48b31d7bc4e7d9f19861002eb52041e44ce13a6dd3a18b3406"
+      },
+      {
+        "alias": "kanban-square",
+        "canonicalIconId": "square-kanban",
+        "rawAssetSha256": "6317d864a20aabdcfde1fab1d7414d780068e2a8085be64da39df356a092a239"
+      },
+      {
+        "alias": "kanban-square-dashed",
+        "canonicalIconId": "square-dashed-kanban",
+        "rawAssetSha256": "b0df9c101cf42d56d4e98a70ed75404cba7235bc941790123f78e3006f4b7b9e"
+      },
+      {
+        "alias": "laptop-2",
+        "canonicalIconId": "laptop-minimal",
+        "rawAssetSha256": "8f4f4580826805d029843b5fdc0c50cd9cabe240153b46f64eb3f9a354301a60"
+      },
+      {
+        "alias": "layers-3",
+        "canonicalIconId": "layers",
+        "rawAssetSha256": "4c057aa4dbde76bee2210cf41fc7075aeaa4dfa209f7d7cdb71dadfdb3fc4ab0"
+      },
+      {
+        "alias": "layout",
+        "canonicalIconId": "panels-top-left",
+        "rawAssetSha256": "766f755298b4b0b51782acd1fd07ca785f7d8f5b7890543fd686e0a8f2e73ef6"
+      },
+      {
+        "alias": "letter-text",
+        "canonicalIconId": "text-initial",
+        "rawAssetSha256": "ad889e806758960fd2892883470d9dcb05fc32db6185a8346e51726ee22404ab"
+      },
+      {
+        "alias": "library-square",
+        "canonicalIconId": "square-library",
+        "rawAssetSha256": "9be50a3effa6552f5eeba6ad5ddde341fba0ab120a154648ef97738cc50f2bb2"
+      },
+      {
+        "alias": "line-chart",
+        "canonicalIconId": "chart-line",
+        "rawAssetSha256": "368cf9039f53a97f9725d50c2f6fc801520473102408c76354246e28f033d44b"
+      },
+      {
+        "alias": "loader-2",
+        "canonicalIconId": "loader-circle",
+        "rawAssetSha256": "51b8fcc406faf370f7b20f15b317ce3f481622436bc5fbc29e2e82412c18344b"
+      },
+      {
+        "alias": "location-edit",
+        "canonicalIconId": "map-pin-pen",
+        "rawAssetSha256": "aec3365a6b0438d80762b4f50435d17ac41d01242fd8dbc7744a93062f828cbc"
+      },
+      {
+        "alias": "m-square",
+        "canonicalIconId": "square-m",
+        "rawAssetSha256": "e7c3022fb9baaa491241fac814e2eb3abbf2c32c3a197664f938650779b28896"
+      },
+      {
+        "alias": "mail-question",
+        "canonicalIconId": "mail-question-mark",
+        "rawAssetSha256": "c7f96495b177a0161798a66bfe351187c1ab0e94e043cd781ea0dc4edda70257"
+      },
+      {
+        "alias": "menu-square",
+        "canonicalIconId": "square-menu",
+        "rawAssetSha256": "9bdcc543a82a0e49f09afe25033b5d29cab9e377a339a1d529398a68c64aed3d"
+      },
+      {
+        "alias": "message-circle-question",
+        "canonicalIconId": "message-circle-question-mark",
+        "rawAssetSha256": "6ed0d0f8f33b3684f0d033e4436c1f9447c3b75cc7b6b014a8e3a3b232239ced"
+      },
+      {
+        "alias": "mic-2",
+        "canonicalIconId": "mic-vocal",
+        "rawAssetSha256": "0874f8dc1fbc0f8f85c4245636b246b66232fbdd7179c0035c7bee4959cc54cf"
+      },
+      {
+        "alias": "minus-circle",
+        "canonicalIconId": "circle-minus",
+        "rawAssetSha256": "2d1edfd518b15dcba6a4f7e8a3fa837d74debc54c5ca2a467539d9fcf210852a"
+      },
+      {
+        "alias": "minus-square",
+        "canonicalIconId": "square-minus",
+        "rawAssetSha256": "c6d55656676c24874e8f662258b8a1c8fb47a6594053c1c748f416d0a528912e"
+      },
+      {
+        "alias": "more-horizontal",
+        "canonicalIconId": "ellipsis",
+        "rawAssetSha256": "e2f77be215759bdeb18de0c5ef0bbd0d6bc04d8ab3bd4507ccdee832908df189"
+      },
+      {
+        "alias": "more-vertical",
+        "canonicalIconId": "ellipsis-vertical",
+        "rawAssetSha256": "db34bd6bef89ddb37f42d7c83e36116548400919335038f17246bf121e3a3fd0"
+      },
+      {
+        "alias": "mouse-pointer-square-dashed",
+        "canonicalIconId": "square-dashed-mouse-pointer",
+        "rawAssetSha256": "5ffc4c7bc7d144ff60db0da10a928c2436460f46b63ecf3d31159b27ff9d8523"
+      },
+      {
+        "alias": "move-3-d",
+        "canonicalIconId": "move-3d",
+        "rawAssetSha256": "2512000cb1e88aff36522a203c5aff916d159c89ee932af0eb42a066c08ab665"
+      },
+      {
+        "alias": "outdent",
+        "canonicalIconId": "list-indent-decrease",
+        "rawAssetSha256": "2a2dee5fadfccf705ba38dc3d999a9a3e1396b84177fee40b3ee080cd436b892"
+      },
+      {
+        "alias": "paintbrush-2",
+        "canonicalIconId": "paintbrush-vertical",
+        "rawAssetSha256": "df5f06c5f3165806354723fb293b484e4ce1a4be7eed41195578047aef09cb6a"
+      },
+      {
+        "alias": "palmtree",
+        "canonicalIconId": "tree-palm",
+        "rawAssetSha256": "4d16ee2ce4ff7b30c66dec4b930208da72044e127737f0c0ea97a6dc6ed75520"
+      },
+      {
+        "alias": "panel-bottom-inactive",
+        "canonicalIconId": "panel-bottom-dashed",
+        "rawAssetSha256": "8cb1fea320e1eca69330a4bfc94528eade0d4ef028502533d33b0318ff7d2923"
+      },
+      {
+        "alias": "panel-left-inactive",
+        "canonicalIconId": "panel-left-dashed",
+        "rawAssetSha256": "b6d9ca134438fc24a2807b1b76480edabf99e1232843e97f5b9c549c5b1e8442"
+      },
+      {
+        "alias": "panel-right-inactive",
+        "canonicalIconId": "panel-right-dashed",
+        "rawAssetSha256": "3a549d1a8bd29cf99a947dbba44e281cc3d72e3eebc4d5ec80527a64004fa279"
+      },
+      {
+        "alias": "panel-top-inactive",
+        "canonicalIconId": "panel-top-dashed",
+        "rawAssetSha256": "9db44d504dcb3b83177b6cf74ae93db0121393621605b7d573b03676af1dd342"
+      },
+      {
+        "alias": "panels-left-right",
+        "canonicalIconId": "columns-3",
+        "rawAssetSha256": "43ed146b5a6f307f74676ae646d9d0163b3d0da5167f67417c1ac5f46bdbbb65"
+      },
+      {
+        "alias": "panels-top-bottom",
+        "canonicalIconId": "rows-3",
+        "rawAssetSha256": "d77d9b6d00ef9f47e4f6239ded1e2f360e406a6c6c5c805c0e8ebf441cce683d"
+      },
+      {
+        "alias": "parking-circle",
+        "canonicalIconId": "circle-parking",
+        "rawAssetSha256": "376152e8297a8779b9216e214b5eb978acf1a5cfe29cc3b658e020b6380e893a"
+      },
+      {
+        "alias": "parking-circle-off",
+        "canonicalIconId": "circle-parking-off",
+        "rawAssetSha256": "a3201dfd4d1b668260a5853de1b9d985dbb27a9a36e8a408d8b700dc9f615b89"
+      },
+      {
+        "alias": "parking-square",
+        "canonicalIconId": "square-parking",
+        "rawAssetSha256": "dce36aeb641cc218d0cf4243936b1696c65cfb63410a0c43b6632f416bd19413"
+      },
+      {
+        "alias": "parking-square-off",
+        "canonicalIconId": "square-parking-off",
+        "rawAssetSha256": "20f299053ea79bcef6c96e97968212bacf1c98ca6bcb408d69e176c99e669c43"
+      },
+      {
+        "alias": "pause-circle",
+        "canonicalIconId": "circle-pause",
+        "rawAssetSha256": "63601245053bce9dce91087c2f24c163b3d9858240b0b4df2e52431d22ac7ebd"
+      },
+      {
+        "alias": "pause-octagon",
+        "canonicalIconId": "octagon-pause",
+        "rawAssetSha256": "3eee6ba5f9162f44247963abdc67c2945b8ee1a12d4e794822d29ca7ed56906d"
+      },
+      {
+        "alias": "pen-box",
+        "canonicalIconId": "square-pen",
+        "rawAssetSha256": "0462e068159cfba3e678ecc4a73e710c591eb1871c9c381e4cc3ad6b0af8594c"
+      },
+      {
+        "alias": "pen-square",
+        "canonicalIconId": "square-pen",
+        "rawAssetSha256": "2c64e3be0c5273167c2251d907ff6a8d0ed58c79a21443d9f8e4e1968b46874d"
+      },
+      {
+        "alias": "percent-circle",
+        "canonicalIconId": "circle-percent",
+        "rawAssetSha256": "7a044eb603f4eb2bd3cffd021167067fc3d5cb50123e2632c71e6fd169f1330e"
+      },
+      {
+        "alias": "percent-diamond",
+        "canonicalIconId": "diamond-percent",
+        "rawAssetSha256": "c460910f2d767e9d6636da9de30a490b53654956d3f857c0260871c4b2c8c8dc"
+      },
+      {
+        "alias": "percent-square",
+        "canonicalIconId": "square-percent",
+        "rawAssetSha256": "93742d5075a3a3c1acea224cdcbb56f174617561d4d547e0b1f7c436e1fa413c"
+      },
+      {
+        "alias": "pi-square",
+        "canonicalIconId": "square-pi",
+        "rawAssetSha256": "28cb1ecd2d67bd22e053351e92be3f082bb02bda7cf723a8b03fabee89a64ac5"
+      },
+      {
+        "alias": "pie-chart",
+        "canonicalIconId": "chart-pie",
+        "rawAssetSha256": "398772f7830192b86f3c2322f1cb5a4cbe152164979d1dfb6e55ca938e94212c"
+      },
+      {
+        "alias": "pilcrow-square",
+        "canonicalIconId": "square-pilcrow",
+        "rawAssetSha256": "fe33ea91ad5659473abd5f270c7ae81b2a427d5a1ea6450e9c133ce69bee2252"
+      },
+      {
+        "alias": "play-circle",
+        "canonicalIconId": "circle-play",
+        "rawAssetSha256": "326dd21ad338ae2f46089ff8046994bddfd24bcc29bffcbf5d26759e69268666"
+      },
+      {
+        "alias": "play-square",
+        "canonicalIconId": "square-play",
+        "rawAssetSha256": "455fd7048a85e503bd3ab79a8ec9c38ea6c77305fec9ea6b0155d5729b5cdc0e"
+      },
+      {
+        "alias": "plug-zap-2",
+        "canonicalIconId": "plug-zap",
+        "rawAssetSha256": "7c5389170971e96ab21b6f3419c530cb3c57daa6681ba92b405fe3e7c676e0d8"
+      },
+      {
+        "alias": "plus-circle",
+        "canonicalIconId": "circle-plus",
+        "rawAssetSha256": "4d5d6e00bd62ea090b529abee2834303d1450a4d912d54121ea41da36a2ced5f"
+      },
+      {
+        "alias": "plus-square",
+        "canonicalIconId": "square-plus",
+        "rawAssetSha256": "36e27d52b2490b32b9ebd876d9cc46a8c3a0ff926a8653e2659efe106cc74adc"
+      },
+      {
+        "alias": "podcast",
+        "canonicalIconId": "mic-signal",
+        "rawAssetSha256": "852c55ca8e93e60589ea4215714a5451062160efda638053e49f8dceb47ef7ed"
+      },
+      {
+        "alias": "power-circle",
+        "canonicalIconId": "circle-power",
+        "rawAssetSha256": "d41540d4cc99bcf4052566804286d99c0a28c47bbdc45499068ca26f68d264af"
+      },
+      {
+        "alias": "power-square",
+        "canonicalIconId": "square-power",
+        "rawAssetSha256": "5577aeaaf2311f1bee3d92df36454961aac115b8e267849b868fb22389f2c650"
+      },
+      {
+        "alias": "rotate-3-d",
+        "canonicalIconId": "rotate-3d",
+        "rawAssetSha256": "2b209428dba605536ec937a0f89e91c78241dbb8352824330387442a1bc9ecdc"
+      },
+      {
+        "alias": "rows",
+        "canonicalIconId": "rows-2",
+        "rawAssetSha256": "33626a9ec87243fd2ddaad98e5dac7a8d4e25a0e4de8640650ff2268d4d6d584"
+      },
+      {
+        "alias": "scale-3-d",
+        "canonicalIconId": "scale-3d",
+        "rawAssetSha256": "8ccdb3de3de107d61fe98a017937933a10f505bf01450c9fb6086f2cb3bc4c52"
+      },
+      {
+        "alias": "scatter-chart",
+        "canonicalIconId": "chart-scatter",
+        "rawAssetSha256": "aff96f95303a1c5f88ece7fbd09a60f1fe4f52e2b426429a3f3dadf30fb3f6eb"
+      },
+      {
+        "alias": "school-2",
+        "canonicalIconId": "university",
+        "rawAssetSha256": "dfaf5d25cc3d5c9b577e865874e3fe017a91011bef383201cf9fa2b375701cd4"
+      },
+      {
+        "alias": "scissors-square",
+        "canonicalIconId": "square-scissors",
+        "rawAssetSha256": "99993cd33ac47b0b80ce3be99cedb3998dc19b7008fbc158d528161b67e9433f"
+      },
+      {
+        "alias": "scissors-square-dashed-bottom",
+        "canonicalIconId": "square-bottom-dashed-scissors",
+        "rawAssetSha256": "801254b7917340cee02fcec69f9ca008f4fb13f06e01923ea9d841ac48593ae6"
+      },
+      {
+        "alias": "send-horizonal",
+        "canonicalIconId": "send-horizontal",
+        "rawAssetSha256": "5e2b14b3004ff06da9ebb021f179d1384d17add87e828bb7646c1c7110a0fcc9"
+      },
+      {
+        "alias": "shield-close",
+        "canonicalIconId": "shield-x",
+        "rawAssetSha256": "20161cea0ffbf7037c66e9e7d9fa19c7b9ae0e5577aa4cfd516ae7a2f8e93339"
+      },
+      {
+        "alias": "shield-question",
+        "canonicalIconId": "shield-question-mark",
+        "rawAssetSha256": "620c8014f199bd2fd30e53416ca55b1d915621cd262c633dbe4035689239dba6"
+      },
+      {
+        "alias": "sidebar",
+        "canonicalIconId": "panel-left",
+        "rawAssetSha256": "4813cfda007956b675fc55b5374875830679afe178f8a9585dfca40301dbf13a"
+      },
+      {
+        "alias": "sidebar-close",
+        "canonicalIconId": "panel-left-close",
+        "rawAssetSha256": "d25607efa3b1fb422406866373505e594c62285ffcf4c9b796ec7270e5be21ba"
+      },
+      {
+        "alias": "sidebar-open",
+        "canonicalIconId": "panel-left-open",
+        "rawAssetSha256": "2e81d05e977f3f934b34a973c7b12e45b4edef68f0b1771b4c5822b675969251"
+      },
+      {
+        "alias": "sigma-square",
+        "canonicalIconId": "square-sigma",
+        "rawAssetSha256": "39f12ec623bf9511fb8f399e1c47ef9c1d19bfc0204fec99c9c24d872e22f267"
+      },
+      {
+        "alias": "slash-square",
+        "canonicalIconId": "square-slash",
+        "rawAssetSha256": "2f728f4cbca4749dc6a6f4a081b70acb6ca984f62fcad946dc0d84531da1f422"
+      },
+      {
+        "alias": "sliders",
+        "canonicalIconId": "sliders-vertical",
+        "rawAssetSha256": "5c73e3e49d7df7408bc5383db1a392c8904ea9fa60f7bae16da30ee366d94982"
+      },
+      {
+        "alias": "sort-asc",
+        "canonicalIconId": "arrow-up-narrow-wide",
+        "rawAssetSha256": "9ff7c0187049c1778e18cadbce22f0d94276375c16ae9a5aad2b9be7965a6bf2"
+      },
+      {
+        "alias": "sort-desc",
+        "canonicalIconId": "arrow-down-wide-narrow",
+        "rawAssetSha256": "4a74344aff50d141c01226a4f55b38e1b072e6752302d2b080d607acb181d6f8"
+      },
+      {
+        "alias": "split-square-horizontal",
+        "canonicalIconId": "square-split-horizontal",
+        "rawAssetSha256": "77abd8121fc9e1f4cd94b93a02c45c7ab8d7321c9913be7f69105da12910d63f"
+      },
+      {
+        "alias": "split-square-vertical",
+        "canonicalIconId": "square-split-vertical",
+        "rawAssetSha256": "5bac024589575853720fed3a4fbbb0747a0d056898fa14b5e4f052ee38d27e33"
+      },
+      {
+        "alias": "square-gantt-chart",
+        "canonicalIconId": "square-chart-gantt",
+        "rawAssetSha256": "4956d1fd19dfc1f67038823b4ae67c87a6548955a72360d101769cf9bdef5f9d"
+      },
+      {
+        "alias": "stars",
+        "canonicalIconId": "sparkles",
+        "rawAssetSha256": "f47655e1b7db67e1fbe9ce6f2f2b3686f6e0eaea9a03c61aee3f580724f08306"
+      },
+      {
+        "alias": "stop-circle",
+        "canonicalIconId": "circle-stop",
+        "rawAssetSha256": "56687d35bcf9ae9ebecd343797f53c34009474ff6265d3cb0d8f506dd708db16"
+      },
+      {
+        "alias": "subtitles",
+        "canonicalIconId": "captions",
+        "rawAssetSha256": "ed2117a77c1059995625b685cd1c6701cc66911ac35bbf8e99bbdc1646026218"
+      },
+      {
+        "alias": "table-config",
+        "canonicalIconId": "columns-3-cog",
+        "rawAssetSha256": "d354f9a8bce98253deb0bbbd537645dd84ed30beec3ddfe88adcfe0a48d16a32"
+      },
+      {
+        "alias": "terminal-square",
+        "canonicalIconId": "square-terminal",
+        "rawAssetSha256": "559db21ccc31f1f7976cf745306317d5ad06f800be10272928365cb7619eef77"
+      },
+      {
+        "alias": "test-tube-2",
+        "canonicalIconId": "test-tube-diagonal",
+        "rawAssetSha256": "ee71e5751014a2f1b28bee42268fd5270b214acc0881d79936588b734f8b3e00"
+      },
+      {
+        "alias": "text",
+        "canonicalIconId": "text-align-start",
+        "rawAssetSha256": "7c60ed388f780fbdda0e3fbf784a2b5802e91d6730b8c6abf12c6b6ee8cd4b9d"
+      },
+      {
+        "alias": "text-select",
+        "canonicalIconId": "square-dashed-text",
+        "rawAssetSha256": "5577ef53b2a0c6f60b9d131d48e6a55c674127a1632c1e2b86d93e7cb285a53c"
+      },
+      {
+        "alias": "text-selection",
+        "canonicalIconId": "square-dashed-text",
+        "rawAssetSha256": "1370af5d6b6b9a6de0b9bbb2e672ed0bf99c7bf850f06c15c4062fb64ee9ba55"
+      },
+      {
+        "alias": "train",
+        "canonicalIconId": "tram-front",
+        "rawAssetSha256": "58574c642a853554f0cf74f37764e1dd532ea648055a6922a25f06b7cbd5a617"
+      },
+      {
+        "alias": "tv-2",
+        "canonicalIconId": "tv-minimal",
+        "rawAssetSha256": "f724469c48d5824d20ec93764fed9365b8ddf8ae0348ae8d7a934250bccef875"
+      },
+      {
+        "alias": "unlock",
+        "canonicalIconId": "lock-open",
+        "rawAssetSha256": "d7b77d2a31897736d805bafa6ff7dc1abdfd672dc712bd621255d040e6e4d1e7"
+      },
+      {
+        "alias": "unlock-keyhole",
+        "canonicalIconId": "lock-keyhole-open",
+        "rawAssetSha256": "47c90531ad2871aab4ac227482204923eea2af654ae5f73ab3f5785297f2473b"
+      },
+      {
+        "alias": "upload-cloud",
+        "canonicalIconId": "cloud-upload",
+        "rawAssetSha256": "55b71ad34ff612ac8fa74b8bde164bfcc1ab5eb47772bd19f49329e1b22499b7"
+      },
+      {
+        "alias": "user-2",
+        "canonicalIconId": "user-round",
+        "rawAssetSha256": "661638656a940a43d219bad4b437f87e2ce8438ace05c0feca607bcc7d0c3b6b"
+      },
+      {
+        "alias": "user-check-2",
+        "canonicalIconId": "user-round-check",
+        "rawAssetSha256": "efcd3c3d0abe1afaa62ef43f31d6384e64f49054a488300d9111181c54eb9798"
+      },
+      {
+        "alias": "user-circle",
+        "canonicalIconId": "circle-user",
+        "rawAssetSha256": "02a3b5d89aca85196f8198e43b18f7d539cc31bb875e8c9d809ee5c6c110b4d2"
+      },
+      {
+        "alias": "user-circle-2",
+        "canonicalIconId": "circle-user-round",
+        "rawAssetSha256": "fceab335130fd973564ae0978aca1d9f7e23a4cec742c6f9e9139dc7913b5103"
+      },
+      {
+        "alias": "user-cog-2",
+        "canonicalIconId": "user-round-cog",
+        "rawAssetSha256": "330ac1d0cc3e23534a45e4d29f1beb31993297b6abae5d9fab4844fb6a99945e"
+      },
+      {
+        "alias": "user-minus-2",
+        "canonicalIconId": "user-round-minus",
+        "rawAssetSha256": "f9590c5bfe0b6cb9e2a37f51ff18699c0e1ec733d52ab2139b1a089823e0202c"
+      },
+      {
+        "alias": "user-plus-2",
+        "canonicalIconId": "user-round-plus",
+        "rawAssetSha256": "ee298267a4cf6a695f661572634bdbd15eb82e32a22572fa28194e11084d1a58"
+      },
+      {
+        "alias": "user-square",
+        "canonicalIconId": "square-user",
+        "rawAssetSha256": "877e331d283db9576918c0e028005b64e407266ac655ff781cc196f57ed50123"
+      },
+      {
+        "alias": "user-square-2",
+        "canonicalIconId": "square-user-round",
+        "rawAssetSha256": "07f838d399db6cf874d274a0abc36b0f1919b7b47155815a4c652555f3e247d9"
+      },
+      {
+        "alias": "user-x-2",
+        "canonicalIconId": "user-round-x",
+        "rawAssetSha256": "a00b0dc890cd80285a218772911aef42d39e44b9a6b3e4c2a7fc68b217b6b40f"
+      },
+      {
+        "alias": "users-2",
+        "canonicalIconId": "users-round",
+        "rawAssetSha256": "2ec12399abae2d369fd34e0e1684fbe0057e70d320b24642e14f20054691d313"
+      },
+      {
+        "alias": "verified",
+        "canonicalIconId": "badge-check",
+        "rawAssetSha256": "41529fc9cf98448cda91264aa9e964c9bc00d95902f276a65535319cba4794cd"
+      },
+      {
+        "alias": "wallet-2",
+        "canonicalIconId": "wallet-minimal",
+        "rawAssetSha256": "3aa78898cf5f506f652119d7fa0470e86e6587986b88c5183d0138330f4a4b29"
+      },
+      {
+        "alias": "wand-2",
+        "canonicalIconId": "wand-sparkles",
+        "rawAssetSha256": "5f5ca46d58e996cf378d885476fa5c9d5c29e810a886e2db5a8d58b993d8d11f"
+      },
+      {
+        "alias": "waves",
+        "canonicalIconId": "waves-horizontal",
+        "rawAssetSha256": "68085c818ba813a7c615ca9be1393b1d67b69036073a0ec75038f7957356f209"
+      },
+      {
+        "alias": "wrap-text",
+        "canonicalIconId": "text-wrap",
+        "rawAssetSha256": "877c8837e2e03a0e36f71059f1e447a5cfedac49c77911a89fb33791b93ecb85"
+      },
+      {
+        "alias": "x-circle",
+        "canonicalIconId": "circle-x",
+        "rawAssetSha256": "cb96bba60ecf6e72ab63d0bf1c49883549ce1e92859f87153a62a315e7335cb8"
+      },
+      {
+        "alias": "x-octagon",
+        "canonicalIconId": "octagon-x",
+        "rawAssetSha256": "23dbcb069aecd474fd07f722f430990b184d11dcbec7070f2010addada9301be"
+      },
+      {
+        "alias": "x-square",
+        "canonicalIconId": "square-x",
+        "rawAssetSha256": "466a09ae8892a5559ce77e48130caa0692fd68a05a6007c38481a709f1c5332c"
+      }
+    ]
+  },
+  "totals": {
+    "icons": 8704,
+    "assets": 18282,
+    "indexShards": 35,
+    "assetShards": 93,
+    "routingFiles": 1,
+    "publicFiles": 130
+  },
+  "shards": [
+    {
+      "id": "heroicons-assets-000",
+      "kind": "assets",
+      "provider": "heroicons",
+      "path": "/catalog/open-source/heroicons-assets-000.json",
+      "recordCount": 96,
+      "assetCount": 378,
+      "byteLength": 262648,
+      "sha256": "b9e281c8bac0080bb3e55c989002306fc7979312d660466da035f1fced7f2983",
+      "firstId": "academic-cap",
+      "lastId": "calendar-date-range"
+    },
+    {
+      "id": "heroicons-assets-001",
+      "kind": "assets",
+      "provider": "heroicons",
+      "path": "/catalog/open-source/heroicons-assets-001.json",
+      "recordCount": 96,
+      "assetCount": 384,
+      "byteLength": 292260,
+      "sha256": "daaa34ae520996a349744c32fcb5b937b783bbb3fc2254a090808398a30acfc8",
+      "firstId": "calendar-days",
+      "lastId": "gif"
+    },
+    {
+      "id": "heroicons-assets-002",
+      "kind": "assets",
+      "provider": "heroicons",
+      "path": "/catalog/open-source/heroicons-assets-002.json",
+      "recordCount": 96,
+      "assetCount": 382,
+      "byteLength": 294315,
+      "sha256": "679d0c780a3a112993a79962d9d55a396b6dbdd8281f7321298052e99ad8211e",
+      "firstId": "gift",
+      "lastId": "speaker-x-mark"
+    },
+    {
+      "id": "heroicons-assets-003",
+      "kind": "assets",
+      "provider": "heroicons",
+      "path": "/catalog/open-source/heroicons-assets-003.json",
+      "recordCount": 36,
+      "assetCount": 144,
+      "byteLength": 107297,
+      "sha256": "2a05252e6f1eb5d7299e981dca92718cc31fa1e33b96ad05b4d7b2d26dfa7cbc",
+      "firstId": "square-2-stack",
+      "lastId": "x-mark"
+    },
+    {
+      "id": "heroicons-index-000",
+      "kind": "index",
+      "provider": "heroicons",
+      "path": "/catalog/open-source/heroicons-index-000.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 236739,
+      "sha256": "d98909fedf8575186bf447b61f3933cd85a5f362721a536ee53e4bfc83f9e633",
+      "firstId": "academic-cap",
+      "lastId": "plus"
+    },
+    {
+      "id": "heroicons-index-001",
+      "kind": "index",
+      "provider": "heroicons",
+      "path": "/catalog/open-source/heroicons-index-001.json",
+      "recordCount": 68,
+      "assetCount": 0,
+      "byteLength": 61199,
+      "sha256": "82e87b5e93520beea74b03f75da339d212abe3a744fcf3517c8e12f0068dd668",
+      "firstId": "plus-circle",
+      "lastId": "x-mark"
+    },
+    {
+      "id": "lucide-assets-000",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-000.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 67794,
+      "sha256": "9bafce84ae75341645c2cb5886b8981c249e37d1d79a516891b21f35a7bdfdf8",
+      "firstId": "a-arrow-down",
+      "lastId": "arrow-up-z-a"
+    },
+    {
+      "id": "lucide-assets-001",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-001.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 71399,
+      "sha256": "d4f11678aff2baff2279b98bac5ebc58caef704830d7a07640749b98e2bfcade",
+      "firstId": "arrows-up-from-line",
+      "lastId": "book-a"
+    },
+    {
+      "id": "lucide-assets-002",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-002.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 75902,
+      "sha256": "89f97b3e8ab01c51d151e436d1578c859c50daf496153e917b087ecf82e96c06",
+      "firstId": "book-alert",
+      "lastId": "cannabis-off"
+    },
+    {
+      "id": "lucide-assets-003",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-003.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 67460,
+      "sha256": "5e63d2379df70ea5d6113e39b9b56f0155f368f8449230fe559a5bacfede4f27",
+      "firstId": "captions",
+      "lastId": "circle-gauge"
+    },
+    {
+      "id": "lucide-assets-004",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-004.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 67359,
+      "sha256": "0bf09bb279c3a1fa5a4d33f15770afbcc1d3110b64feb9d5e79f75c286136cd7",
+      "firstId": "circle-minus",
+      "lastId": "cone"
+    },
+    {
+      "id": "lucide-assets-005",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-005.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 69680,
+      "sha256": "4257ec97f46be76d00e714d602e47419b9a4122384cb99c092111a2da9c5022a",
+      "firstId": "construction",
+      "lastId": "egg-fried"
+    },
+    {
+      "id": "lucide-assets-006",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-006.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 74102,
+      "sha256": "3fbd91c1f3bf43297371a68121b0306543995cdd0af52ef95aa7bc156974aa5f",
+      "firstId": "egg-off",
+      "lastId": "flask-conical"
+    },
+    {
+      "id": "lucide-assets-007",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-007.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 70968,
+      "sha256": "1aa612fe714a54b20879a4ce8c9e6bba705bd3d67e6c4c62bc5cd049726c95e6",
+      "firstId": "flask-conical-off",
+      "lastId": "grid-2x2-check"
+    },
+    {
+      "id": "lucide-assets-008",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-008.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 73012,
+      "sha256": "2290a5ebd53ce1e46b963f43ae3532b35e292a6a18fe57569f29f2f972f218d6",
+      "firstId": "grid-2x2-plus",
+      "lastId": "lamp"
+    },
+    {
+      "id": "lucide-assets-009",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-009.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 68745,
+      "sha256": "f8cdeecdd3d63d89a141752f769a78239904eee6a092c335d5c9d8e1e7707fc1",
+      "firstId": "lamp-ceiling",
+      "lastId": "map-pin-check"
+    },
+    {
+      "id": "lucide-assets-010",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-010.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 71365,
+      "sha256": "3d7477090d0e49b271b3e15ea935308c2c30282e9c893652492d65e267c80eb5",
+      "firstId": "map-pin-check-inside",
+      "lastId": "mouse-pointer"
+    },
+    {
+      "id": "lucide-assets-011",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-011.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 69985,
+      "sha256": "69dd13cecca70f01cbae02e2d03b416d4ded4d8a9de83cd826d707b2620fde2e",
+      "firstId": "mouse-pointer-2",
+      "lastId": "pen-tool"
+    },
+    {
+      "id": "lucide-assets-012",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-012.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 74696,
+      "sha256": "29245bb4b3f0bde526a3a3c25a1d1f9c3b49374baebb097afa72000637a42bbd",
+      "firstId": "pencil",
+      "lastId": "refrigerator"
+    },
+    {
+      "id": "lucide-assets-013",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-013.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 71268,
+      "sha256": "c9c45eb77e91e5f98a398f29f627a2760ed2294cbd9e782d1c5d5041990aff63",
+      "firstId": "regex",
+      "lastId": "shield-alert"
+    },
+    {
+      "id": "lucide-assets-014",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-014.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 70767,
+      "sha256": "5bf2f77cf61f4a7e3bef2e532e88fb60a8875b734a3b1c1369d49642d5e9396b",
+      "firstId": "shield-ban",
+      "lastId": "square-chevron-right"
+    },
+    {
+      "id": "lucide-assets-015",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-015.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 71745,
+      "sha256": "6a900fe483d2ed20e1381234d7dff4dcb42f59b18816b6c996f7db3f94841030",
+      "firstId": "square-chevron-up",
+      "lastId": "table-cells-split"
+    },
+    {
+      "id": "lucide-assets-016",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-016.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 68944,
+      "sha256": "b2d9aa31953b04be3ed334ba5a253ad0a6bb2a3f1a2530f87050186808af34b0",
+      "firstId": "table-columns-split",
+      "lastId": "type"
+    },
+    {
+      "id": "lucide-assets-017",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-017.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 72300,
+      "sha256": "29dde8eb8bcfd152911d042f5f4e6432cbb2eb127fe4c0c02ce09e24c246b063",
+      "firstId": "type-outline",
+      "lastId": "wifi-sync"
+    },
+    {
+      "id": "lucide-assets-018",
+      "kind": "assets",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-assets-018.json",
+      "recordCount": 28,
+      "assetCount": 28,
+      "byteLength": 19458,
+      "sha256": "22ad53ca7e548f28ce06dc9c4407688b145a1d6f46f84204f6b7400d8bfc1324",
+      "firstId": "wifi-zero",
+      "lastId": "zoom-out"
+    },
+    {
+      "id": "lucide-index-000",
+      "kind": "index",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-index-000.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 177971,
+      "sha256": "cc913e760caa675f3da7d9fab64804dbfa6d4b783b3ea6451cd037b5044b5d4a",
+      "firstId": "a-arrow-down",
+      "lastId": "cable-car"
+    },
+    {
+      "id": "lucide-index-001",
+      "kind": "index",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-index-001.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 169827,
+      "sha256": "27130aa44d719bbb63a7c13bdd635292c870908191dd0acfe01acbcfd03bf528",
+      "firstId": "cake",
+      "lastId": "cuboid"
+    },
+    {
+      "id": "lucide-index-002",
+      "kind": "index",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-index-002.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 169477,
+      "sha256": "28e06edae59c44d2ebbf39b0175999b2cc611f146d89b6fd729ad3b458794e3f",
+      "firstId": "cup-soda",
+      "lastId": "grid-2x2-check"
+    },
+    {
+      "id": "lucide-index-003",
+      "kind": "index",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-index-003.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 171022,
+      "sha256": "637e677eeb01665e5846463af49b50a5bdb2e3d3353a48d80ebcc8a94d75cf4b",
+      "firstId": "grid-2x2-plus",
+      "lastId": "microwave"
+    },
+    {
+      "id": "lucide-index-004",
+      "kind": "index",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-index-004.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 170724,
+      "sha256": "31eea80c8ca4ff90dba8d1ae23fe678372544bc2810968c69bd48080e326315b",
+      "firstId": "milestone",
+      "lastId": "rss"
+    },
+    {
+      "id": "lucide-index-005",
+      "kind": "index",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-index-005.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 175724,
+      "sha256": "c5d0a1ce97ad6d495b2ecc2cb89d78a23ddd0b9693439f4e476bbd3a1b8da193",
+      "firstId": "ruler",
+      "lastId": "table-cells-split"
+    },
+    {
+      "id": "lucide-index-006",
+      "kind": "index",
+      "provider": "lucide",
+      "path": "/catalog/open-source/lucide-index-006.json",
+      "recordCount": 220,
+      "assetCount": 0,
+      "byteLength": 146705,
+      "sha256": "73585a80fc955369816e3d8e7c58a7634fff9d66409a3f143496292f300a19d7",
+      "firstId": "table-columns-split",
+      "lastId": "zoom-out"
+    },
+    {
+      "id": "phosphor-assets-000",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-000.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 335028,
+      "sha256": "033bc13648a4c7edbf3754bc85916601d40c3bce39999bccfa649e6829ab5320",
+      "firstId": "acorn",
+      "lastId": "arrow-line-up-right"
+    },
+    {
+      "id": "phosphor-assets-001",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-001.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 377019,
+      "sha256": "3654efa1066291e965f5bfad90142b7f482481cf327e9c44019e5b2e1223eb06",
+      "firstId": "arrow-right",
+      "lastId": "bell-simple-slash"
+    },
+    {
+      "id": "phosphor-assets-002",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-002.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 422011,
+      "sha256": "09e2d8d1dea633d4d6341351126b874fc28f8034ce64ac563eb95178bc40ae51",
+      "firstId": "bell-simple-z",
+      "lastId": "caret-circle-right"
+    },
+    {
+      "id": "phosphor-assets-003",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-003.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 364682,
+      "sha256": "540e630eebff57031fb32493db46de5b3244b8adb3ec7c35235dc98448b61059",
+      "firstId": "caret-circle-up",
+      "lastId": "clock-user"
+    },
+    {
+      "id": "phosphor-assets-004",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-004.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 394564,
+      "sha256": "0aacf17c8c81228bc7eec370d0c8227b733450f93bafa677ccadc62dbb5ea840",
+      "firstId": "closed-captioning",
+      "lastId": "device-tablet"
+    },
+    {
+      "id": "phosphor-assets-005",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-005.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 413036,
+      "sha256": "12189f2ab5b2b210f252c3201f225bc6c381089643697fd9c7beb12d8c97dfb6",
+      "firstId": "device-tablet-camera",
+      "lastId": "file-css"
+    },
+    {
+      "id": "phosphor-assets-006",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-006.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 468549,
+      "sha256": "a215f7c6d01383174602699a43f3e3578447552cd6364c04718c20f33aed35a1",
+      "firstId": "file-csv",
+      "lastId": "gauge"
+    },
+    {
+      "id": "phosphor-assets-007",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-007.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 467402,
+      "sha256": "1bdf342e145ea23bd7f5808ab6b19c57dd58a2e6c409a9647d56842c0eaef26c",
+      "firstId": "gavel",
+      "lastId": "high-definition"
+    },
+    {
+      "id": "phosphor-assets-008",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-008.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 391143,
+      "sha256": "7c4410f421333bd0327ae03d70c59c413ce68d6b8293f36491b5fb07a7805b47",
+      "firstId": "high-heel",
+      "lastId": "lock-laminated-open"
+    },
+    {
+      "id": "phosphor-assets-009",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-009.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 387195,
+      "sha256": "d4dc8f67694887cbf8623133867af488921f1a69f3fb28d63821a84967db420e",
+      "firstId": "lock-open",
+      "lastId": "number-circle-eight"
+    },
+    {
+      "id": "phosphor-assets-010",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-010.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 393690,
+      "sha256": "d4fc14ff7e61341b2c57a92ddd69a67532532434a97bd0529ddc92c5e084f44e",
+      "firstId": "number-circle-five",
+      "lastId": "phone"
+    },
+    {
+      "id": "phosphor-assets-011",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-011.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 439122,
+      "sha256": "0577e0bc567266dc733e7b1fd312e38502084227aff7eda996dbf36b7ca57ffc",
+      "firstId": "phone-call",
+      "lastId": "rows-plus-top"
+    },
+    {
+      "id": "phosphor-assets-012",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-012.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 463200,
+      "sha256": "b80f82a1f2d5d6dc8d90854e9e28572acbcdf8fbd7968330bc5823da50090ccb",
+      "firstId": "rss",
+      "lastId": "soundcloud-logo"
+    },
+    {
+      "id": "phosphor-assets-013",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-013.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 394235,
+      "sha256": "88fadf104cc3128f4377c12fe2f0e73677a0f557ca0e5b8061b874674a9c01d4",
+      "firstId": "spade",
+      "lastId": "text-aa"
+    },
+    {
+      "id": "phosphor-assets-014",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-014.json",
+      "recordCount": 96,
+      "assetCount": 576,
+      "byteLength": 386553,
+      "sha256": "3a37e0d55edcfd8ed935b6fc4b98116c6bb1312de0684ef92ff3890ed23f1852",
+      "firstId": "text-align-center",
+      "lastId": "user-circle-dashed"
+    },
+    {
+      "id": "phosphor-assets-015",
+      "kind": "assets",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-assets-015.json",
+      "recordCount": 72,
+      "assetCount": 432,
+      "byteLength": 308820,
+      "sha256": "3467a5d42e99308292bbcb1dc05acd10d31c23be05fa322208e7955c29107497",
+      "firstId": "user-circle-gear",
+      "lastId": "youtube-logo"
+    },
+    {
+      "id": "phosphor-index-000",
+      "kind": "index",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-index-000.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 307044,
+      "sha256": "74def51dce517a672ee84c70c61532ac371389b6962c4d7dbaad90c100569d44",
+      "firstId": "acorn",
+      "lastId": "cake"
+    },
+    {
+      "id": "phosphor-index-001",
+      "kind": "index",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-index-001.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 304114,
+      "sha256": "b1f2455c8f68c87edc251aa1300334a6b2f85ba88a4afb3d44e410c2f883f39d",
+      "firstId": "calculator",
+      "lastId": "download-simple"
+    },
+    {
+      "id": "phosphor-index-002",
+      "kind": "index",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-index-002.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 300265,
+      "sha256": "4efb39970aaee501ffbc220618ac3dee6679cdeb4cb9a845a23a59df191e6caf",
+      "firstId": "dress",
+      "lastId": "high-definition"
+    },
+    {
+      "id": "phosphor-index-003",
+      "kind": "index",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-index-003.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 305159,
+      "sha256": "3baaa9130794ea74a916eb4ec06e98e84eb441e0c4970d0d3300511897bf514d",
+      "firstId": "high-heel",
+      "lastId": "paw-print"
+    },
+    {
+      "id": "phosphor-index-004",
+      "kind": "index",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-index-004.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 301202,
+      "sha256": "8f78ed3f245409f510fdea46c62ee0ec24335dafbcc9650565c75b7674b6010d",
+      "firstId": "paypal-logo",
+      "lastId": "stack-minus"
+    },
+    {
+      "id": "phosphor-index-005",
+      "kind": "index",
+      "provider": "phosphor",
+      "path": "/catalog/open-source/phosphor-index-005.json",
+      "recordCount": 232,
+      "assetCount": 0,
+      "byteLength": 272111,
+      "sha256": "b7698f0df10d1c2fc26b8fde94067d22bafff12a6ca5b1edfddf2d189cc9de75",
+      "firstId": "stack-overflow-logo",
+      "lastId": "youtube-logo"
+    },
+    {
+      "id": "tabler-assets-000",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-000.json",
+      "recordCount": 96,
+      "assetCount": 128,
+      "byteLength": 112494,
+      "sha256": "0be1fc4126b244e58397d4c0bd08582c1627cdac0206ebea17e78632de2880dd",
+      "firstId": "a-b",
+      "lastId": "align-center"
+    },
+    {
+      "id": "tabler-assets-001",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-001.json",
+      "recordCount": 96,
+      "assetCount": 122,
+      "byteLength": 95450,
+      "sha256": "237d91351538acbabb299effa0d9685f5519ff09052228b1f862c6563b4d9181",
+      "firstId": "align-justified",
+      "lastId": "arrow-big-up"
+    },
+    {
+      "id": "tabler-assets-002",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-002.json",
+      "recordCount": 96,
+      "assetCount": 114,
+      "byteLength": 83128,
+      "sha256": "24adcb5b51f8c138ed43280dcdad9267fee77cc6beab82f5ceae8fe12cca8ac4",
+      "firstId": "arrow-big-up-line",
+      "lastId": "arrow-up-right-circle"
+    },
+    {
+      "id": "tabler-assets-003",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-003.json",
+      "recordCount": 96,
+      "assetCount": 113,
+      "byteLength": 91974,
+      "sha256": "00b7809ead81ee89ab480081d0db73c73eeda4c5de032573f53ef419979abb07",
+      "firstId": "arrow-up-square",
+      "lastId": "badge-ar"
+    },
+    {
+      "id": "tabler-assets-004",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-004.json",
+      "recordCount": 96,
+      "assetCount": 127,
+      "byteLength": 107783,
+      "sha256": "ee941c5ba95563f2293b8848f896ad88d4b2821c14fcb62c9dc3af2965b65cbe",
+      "firstId": "badge-cc",
+      "lastId": "bell-bolt"
+    },
+    {
+      "id": "tabler-assets-005",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-005.json",
+      "recordCount": 96,
+      "assetCount": 118,
+      "byteLength": 103469,
+      "sha256": "2cfaaea2cfba674c9b0f1506756e19ec1d5284a908462816de52dffe555fd5b1",
+      "firstId": "bell-cancel",
+      "lastId": "border-right-plus"
+    },
+    {
+      "id": "tabler-assets-006",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-006.json",
+      "recordCount": 96,
+      "assetCount": 114,
+      "byteLength": 103356,
+      "sha256": "d7c09841bbf86df66c2f7a6d635bc91d29e5a0f6b4a40d9cdb825464c2699415",
+      "firstId": "border-sides",
+      "lastId": "brand-bandlab"
+    },
+    {
+      "id": "tabler-assets-007",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-007.json",
+      "recordCount": 96,
+      "assetCount": 101,
+      "byteLength": 86986,
+      "sha256": "07c597921e3becd92a4fe52fe85f2feb0175e1e09d2398570ff96ed385fd71f9",
+      "firstId": "brand-beats",
+      "lastId": "brand-gitlab"
+    },
+    {
+      "id": "tabler-assets-008",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-008.json",
+      "recordCount": 96,
+      "assetCount": 105,
+      "byteLength": 89836,
+      "sha256": "a4bcf6f581b147f20b8a8f82a80a2aa7c243b74f4cff0cfe8d5da42677211cc3",
+      "firstId": "brand-gmail",
+      "lastId": "brand-peanut"
+    },
+    {
+      "id": "tabler-assets-009",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-009.json",
+      "recordCount": 96,
+      "assetCount": 108,
+      "byteLength": 100846,
+      "sha256": "b514283b65ad247359c3c0816933ed52e8d19f9cfba7e10f1f5e7afa397e6cb8",
+      "firstId": "brand-pepsi",
+      "lastId": "brand-upwork"
+    },
+    {
+      "id": "tabler-assets-010",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-010.json",
+      "recordCount": 96,
+      "assetCount": 115,
+      "byteLength": 96633,
+      "sha256": "930905db054a3d8668b7124bc18e461008457d3c802485255641e271e0ec371e",
+      "firstId": "brand-valorant",
+      "lastId": "building-community"
+    },
+    {
+      "id": "tabler-assets-011",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-011.json",
+      "recordCount": 96,
+      "assetCount": 106,
+      "byteLength": 93045,
+      "sha256": "72fc04567e6c5efec5cb2b2d394bef2905da2ec12756fcabce11d36214dc6f7c",
+      "firstId": "building-cottage",
+      "lastId": "camera-up"
+    },
+    {
+      "id": "tabler-assets-012",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-012.json",
+      "recordCount": 96,
+      "assetCount": 124,
+      "byteLength": 105630,
+      "sha256": "9cc1ed452a92d555774a955302a780cb44c496746a773ca6623459bb29ee6b42",
+      "firstId": "camera-x",
+      "lastId": "chart-arrows"
+    },
+    {
+      "id": "tabler-assets-013",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-013.json",
+      "recordCount": 96,
+      "assetCount": 140,
+      "byteLength": 107057,
+      "sha256": "928ece2118ac9b982f33001beabcf20ff6ef84bb109bc0b0f9a379dc2393daf1",
+      "firstId": "chart-arrows-vertical",
+      "lastId": "circle-chevrons-left"
+    },
+    {
+      "id": "tabler-assets-014",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-014.json",
+      "recordCount": 96,
+      "assetCount": 120,
+      "byteLength": 109888,
+      "sha256": "288bc9e86b0c5a6988eea87add106645904e53dfb9e9371c92fc4c500cfed15f",
+      "firstId": "circle-chevrons-right",
+      "lastId": "circle-letter-t"
+    },
+    {
+      "id": "tabler-assets-015",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-015.json",
+      "recordCount": 96,
+      "assetCount": 137,
+      "byteLength": 103648,
+      "sha256": "a6629bfdcb05d2fa5eabcce913a3a0486fc05dc82e5c724fa0eb6c8701eb21a3",
+      "firstId": "circle-letter-u",
+      "lastId": "clock-hour-6"
+    },
+    {
+      "id": "tabler-assets-016",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-016.json",
+      "recordCount": 96,
+      "assetCount": 118,
+      "byteLength": 96911,
+      "sha256": "5fdae85f90517d768b7a549a5ffae1370fec917f02aeeb3533912890e215d7a7",
+      "firstId": "clock-hour-7",
+      "lastId": "columns-off"
+    },
+    {
+      "id": "tabler-assets-017",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-017.json",
+      "recordCount": 96,
+      "assetCount": 122,
+      "byteLength": 97470,
+      "sha256": "3e2485ed8bbf3d0107d387986dfa67db2da1ad24bef17609f65e5b095a899c47",
+      "firstId": "comet",
+      "lastId": "cube-spark"
+    },
+    {
+      "id": "tabler-assets-018",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-018.json",
+      "recordCount": 96,
+      "assetCount": 99,
+      "byteLength": 75931,
+      "sha256": "0459b55ebea7ea44c3fe1f4c4ca720f07ac641fcccc2c23e94f4f32ca20ba611",
+      "firstId": "cube-unfolded",
+      "lastId": "database-off"
+    },
+    {
+      "id": "tabler-assets-019",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-019.json",
+      "recordCount": 96,
+      "assetCount": 105,
+      "byteLength": 88056,
+      "sha256": "59e161b168f777c9d01337c3cddb2024e639cf694e448fa957f78be9e258c308",
+      "firstId": "database-plus",
+      "lastId": "device-ipad-horizontal-down"
+    },
+    {
+      "id": "tabler-assets-020",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-020.json",
+      "recordCount": 96,
+      "assetCount": 106,
+      "byteLength": 87068,
+      "sha256": "abf5799282631be9f5617c7b589ba8cddaa6da49e3d33a3242e9124d3e09b9e9",
+      "firstId": "device-ipad-horizontal-exclamation",
+      "lastId": "device-watch-check"
+    },
+    {
+      "id": "tabler-assets-021",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-021.json",
+      "recordCount": 96,
+      "assetCount": 114,
+      "byteLength": 95969,
+      "sha256": "7561a8b2dc70797c9b929e4bb1f6798ed172c074fa1f03c4ee7ed58b3c07f4ae",
+      "firstId": "device-watch-code",
+      "lastId": "drag-drop"
+    },
+    {
+      "id": "tabler-assets-022",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-022.json",
+      "recordCount": 96,
+      "assetCount": 121,
+      "byteLength": 99531,
+      "sha256": "5d04d277cd1846704665dd0a7ef1bba58692f61aab0de8f71302329a51e9ecea",
+      "firstId": "drag-drop-2",
+      "lastId": "eye-cog"
+    },
+    {
+      "id": "tabler-assets-023",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-023.json",
+      "recordCount": 96,
+      "assetCount": 138,
+      "byteLength": 117233,
+      "sha256": "0574e9f35c344c70610cf843ecdaf69c81abfaf1058117782fae037f9c63ff44",
+      "firstId": "eye-discount",
+      "lastId": "file-symlink"
+    },
+    {
+      "id": "tabler-assets-024",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-024.json",
+      "recordCount": 96,
+      "assetCount": 107,
+      "byteLength": 90730,
+      "sha256": "d74ad0893fc852e26257b47c86d8ff640e4cd621863b621b23651fa59f973d4e",
+      "firstId": "file-text",
+      "lastId": "fish-bone"
+    },
+    {
+      "id": "tabler-assets-025",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-025.json",
+      "recordCount": 96,
+      "assetCount": 110,
+      "byteLength": 87242,
+      "sha256": "3878d29846ac1320bb5296e5202fba049db18bd368c4da4be41df14ea00eadc6",
+      "firstId": "fish-christianity",
+      "lastId": "fridge-off"
+    },
+    {
+      "id": "tabler-assets-026",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-026.json",
+      "recordCount": 96,
+      "assetCount": 113,
+      "byteLength": 93735,
+      "sha256": "017038f1fb446c3286c9c8c037e92bbb284260f865b135f938a26caa5d6b3cc7",
+      "firstId": "friends",
+      "lastId": "hammer-drill"
+    },
+    {
+      "id": "tabler-assets-027",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-027.json",
+      "recordCount": 96,
+      "assetCount": 126,
+      "byteLength": 109074,
+      "sha256": "ccd2c24bc05992ea8e2788a509fcc86808280aeeaf7b5edb33638e77a3c570e3",
+      "firstId": "hammer-off",
+      "lastId": "hexagon-letter-o"
+    },
+    {
+      "id": "tabler-assets-028",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-028.json",
+      "recordCount": 96,
+      "assetCount": 123,
+      "byteLength": 107246,
+      "sha256": "abd636a35accc961d68145194c7f81502dfb46302e73246b816e2cbcdd6b6dd8",
+      "firstId": "hexagon-letter-p",
+      "lastId": "http-get-off"
+    },
+    {
+      "id": "tabler-assets-029",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-029.json",
+      "recordCount": 96,
+      "assetCount": 127,
+      "byteLength": 104049,
+      "sha256": "9bf8b18035720eab2a5a99a842fc3f1193fe29830281b4e3406fcb52c00526f7",
+      "firstId": "http-head",
+      "lastId": "label"
+    },
+    {
+      "id": "tabler-assets-030",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-030.json",
+      "recordCount": 96,
+      "assetCount": 134,
+      "byteLength": 114351,
+      "sha256": "c2c3a6d74c928c338def5fe2ab9d57ca34d70a4553f890011ff2185e7b9b6925",
+      "firstId": "label-important",
+      "lastId": "letter-g-small"
+    },
+    {
+      "id": "tabler-assets-031",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-031.json",
+      "recordCount": 96,
+      "assetCount": 106,
+      "byteLength": 81422,
+      "sha256": "ed19d2e21a04db3aed14c46dee2ae4b65a94616ea0acb2ec2dad3b321a6a97bc",
+      "firstId": "letter-h",
+      "lastId": "location-x"
+    },
+    {
+      "id": "tabler-assets-032",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-032.json",
+      "recordCount": 96,
+      "assetCount": 105,
+      "byteLength": 85682,
+      "sha256": "9d23fcf30f647edfbc08312e43e043740cb6da5a72cf6edab4d9dfed231b3882",
+      "firstId": "lock",
+      "lastId": "map-east"
+    },
+    {
+      "id": "tabler-assets-033",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-033.json",
+      "recordCount": 96,
+      "assetCount": 97,
+      "byteLength": 76032,
+      "sha256": "7fcd2d0303b0b670c91bacf965db60eb673c1958dd858c3f02c837dc1cae26b3",
+      "firstId": "map-exclamation",
+      "lastId": "meat-off"
+    },
+    {
+      "id": "tabler-assets-034",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-034.json",
+      "recordCount": 96,
+      "assetCount": 108,
+      "byteLength": 90203,
+      "sha256": "c6f56226fbecbd7cdc6d651bde3e6d91d7aff9d156297a83695cbb73cce1bafa",
+      "firstId": "medal",
+      "lastId": "michelin-star"
+    },
+    {
+      "id": "tabler-assets-035",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-035.json",
+      "recordCount": 96,
+      "assetCount": 116,
+      "byteLength": 93370,
+      "sha256": "423c3a7b9dd907e0ee6d643078f70430a8b47fb0436ab87032a5d6fc0fb191bc",
+      "firstId": "michelin-star-green",
+      "lastId": "mouse-off"
+    },
+    {
+      "id": "tabler-assets-036",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-036.json",
+      "recordCount": 96,
+      "assetCount": 99,
+      "byteLength": 77352,
+      "sha256": "578664cc8e031d0113560a96341d06b69b509272f5d139336c03ffa37180522b",
+      "firstId": "moustache",
+      "lastId": "number-13-small"
+    },
+    {
+      "id": "tabler-assets-037",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-037.json",
+      "recordCount": 96,
+      "assetCount": 96,
+      "byteLength": 72263,
+      "sha256": "b96f3cacf1e3a524daa7c0c8434ca1246faaa85296c363cd3ef1da28e7125f8b",
+      "firstId": "number-14-small",
+      "lastId": "number-93-small"
+    },
+    {
+      "id": "tabler-assets-038",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-038.json",
+      "recordCount": 96,
+      "assetCount": 113,
+      "byteLength": 94340,
+      "sha256": "41b42ded537fb945fc80d9cb33894ab7e0308eef4021dd3eb219dfcbd5e644c2",
+      "firstId": "number-94-small",
+      "lastId": "pentagon-number-1"
+    },
+    {
+      "id": "tabler-assets-039",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-039.json",
+      "recordCount": 96,
+      "assetCount": 105,
+      "byteLength": 87493,
+      "sha256": "f3fb4b1cb8daa119ebebca08e9c2cf6744c09ae4190f2e7577efc007cdc658fe",
+      "firstId": "pentagon-number-2",
+      "lastId": "pig-off"
+    },
+    {
+      "id": "tabler-assets-040",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-040.json",
+      "recordCount": 96,
+      "assetCount": 133,
+      "byteLength": 103020,
+      "sha256": "7efeecec76ae6fd2d4ba6c6d1546eb6c1b46e983eae7591008f5e0d82dc64978",
+      "firstId": "pilcrow",
+      "lastId": "pointer-off"
+    },
+    {
+      "id": "tabler-assets-041",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-041.json",
+      "recordCount": 96,
+      "assetCount": 112,
+      "byteLength": 99281,
+      "sha256": "bdf7bec98cd74c022c42bd8663d4c9dfcc1ad0083b8961e2d9af8a3fc6749e07",
+      "firstId": "pointer-pause",
+      "lastId": "rectangle"
+    },
+    {
+      "id": "tabler-assets-042",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-042.json",
+      "recordCount": 96,
+      "assetCount": 108,
+      "byteLength": 96524,
+      "sha256": "ea62c01f088cd76acf1957e03f59a1d1cb64e23b32f23b3c32f28f0785f1af6d",
+      "firstId": "rectangle-rounded-bottom",
+      "lastId": "route-alt-left"
+    },
+    {
+      "id": "tabler-assets-043",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-043.json",
+      "recordCount": 96,
+      "assetCount": 105,
+      "byteLength": 86168,
+      "sha256": "5d77531e58e647fe2025aece9f9f066068fb5a3851cdbdd333b851e334353a75",
+      "firstId": "route-alt-right",
+      "lastId": "server-spark"
+    },
+    {
+      "id": "tabler-assets-044",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-044.json",
+      "recordCount": 96,
+      "assetCount": 104,
+      "byteLength": 94426,
+      "sha256": "66efd628166de5e23bd9e129ec93edd376b6983fbdb001c104a2cb6bf8065dac",
+      "firstId": "serverless",
+      "lastId": "shopping-cart-pin"
+    },
+    {
+      "id": "tabler-assets-045",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-045.json",
+      "recordCount": 96,
+      "assetCount": 109,
+      "byteLength": 91955,
+      "sha256": "0fcc7b230ca355387e9563765898dc5d99fce8ef94bc940b55e191bbb2ad9d23",
+      "firstId": "shopping-cart-plus",
+      "lastId": "spiral"
+    },
+    {
+      "id": "tabler-assets-046",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-046.json",
+      "recordCount": 96,
+      "assetCount": 170,
+      "byteLength": 142793,
+      "sha256": "add8cc0a5bf3b006f0af9675d8cd20cd9a86758c1e2c5eedb5b425ca4248458c",
+      "firstId": "spiral-off",
+      "lastId": "square-rounded-chevron-up"
+    },
+    {
+      "id": "tabler-assets-047",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-047.json",
+      "recordCount": 96,
+      "assetCount": 148,
+      "byteLength": 130078,
+      "sha256": "4698450c3de0b7286121a834ec4ebf788fca74b5a86c5d25f9fe7b5b9ff887ca",
+      "firstId": "square-rounded-chevrons-down",
+      "lastId": "subtitles-edit"
+    },
+    {
+      "id": "tabler-assets-048",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-048.json",
+      "recordCount": 96,
+      "assetCount": 114,
+      "byteLength": 91067,
+      "sha256": "85b2eca0392438db45a86a2ea36fc570e0af75e8fbf19bed8e5d7ba32b4357dc",
+      "firstId": "subtitles-off",
+      "lastId": "text-increase"
+    },
+    {
+      "id": "tabler-assets-049",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-049.json",
+      "recordCount": 96,
+      "assetCount": 105,
+      "byteLength": 89481,
+      "sha256": "1743ce2c95e9051a4329ca336111d524e7bba85de19c1811d7f875ae6ae084f5",
+      "firstId": "text-orientation",
+      "lastId": "transaction-pound"
+    },
+    {
+      "id": "tabler-assets-050",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-050.json",
+      "recordCount": 96,
+      "assetCount": 112,
+      "byteLength": 90404,
+      "sha256": "7d783e327ee8432649a23b650c2bad4441ac2cf733288b3f4b0a5da9abed3cb9",
+      "firstId": "transaction-rupee",
+      "lastId": "user-screen"
+    },
+    {
+      "id": "tabler-assets-051",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-051.json",
+      "recordCount": 96,
+      "assetCount": 100,
+      "byteLength": 84091,
+      "sha256": "90471a35c75d8190c752abe47ea263775fc67c86a2967e7c1745db216fc47608",
+      "firstId": "user-search",
+      "lastId": "wash-machine"
+    },
+    {
+      "id": "tabler-assets-052",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-052.json",
+      "recordCount": 96,
+      "assetCount": 109,
+      "byteLength": 91924,
+      "sha256": "f9b395b126d80a77811e0754062d373dcde7a00b236043d334ba325b004dce03",
+      "firstId": "wash-off",
+      "lastId": "zodiac-gemini"
+    },
+    {
+      "id": "tabler-assets-053",
+      "kind": "assets",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-assets-053.json",
+      "recordCount": 24,
+      "assetCount": 37,
+      "byteLength": 29434,
+      "sha256": "95895ac67be8216e14a797eb722147b56b5558a8c9db0aac3df440fab54e08e3",
+      "firstId": "zodiac-leo",
+      "lastId": "zzz-off"
+    },
+    {
+      "id": "tabler-index-000",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-000.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 186708,
+      "sha256": "f68ae5c160e6d3847e36707431b2fcb5a0ee2fd9792cc854b7aa4819b9ff2293",
+      "firstId": "a-b",
+      "lastId": "arrow-ramp-right"
+    },
+    {
+      "id": "tabler-index-001",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-001.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 183596,
+      "sha256": "afa4fec29faf76bbeec941690354faa669b56c8e42acbcafbb94b73c94fb4459",
+      "firstId": "arrow-ramp-right-2",
+      "lastId": "binoculars"
+    },
+    {
+      "id": "tabler-index-002",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-002.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 180773,
+      "sha256": "d37e1a155e956b53b3c45490cf3719cdab49e4a43ebe0b57061b0ae3cf41fe87",
+      "firstId": "biohazard",
+      "lastId": "brand-gitlab"
+    },
+    {
+      "id": "tabler-index-003",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-003.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 180617,
+      "sha256": "43df43a183aa552b0aa76df8d02386ca4dc9827b35d2ab38fb8c5152c3f88542",
+      "firstId": "brand-gmail",
+      "lastId": "browser-minus"
+    },
+    {
+      "id": "tabler-index-004",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-004.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 185143,
+      "sha256": "e812e0221fbb38ec21b74ec19537ff031d55dc9210955942c5bb9a324ed84b0d",
+      "firstId": "browser-off",
+      "lastId": "chart-scatter-3d"
+    },
+    {
+      "id": "tabler-index-005",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-005.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 191265,
+      "sha256": "7b1f7531a8ade561bfc9e1ab4d987127f107601da024a5a5454a9bb28f3b8f74",
+      "firstId": "chart-treemap",
+      "lastId": "clock-hour-6"
+    },
+    {
+      "id": "tabler-index-006",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-006.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 182552,
+      "sha256": "9c7ec7a790d5b6e262208c726ad9f6477aba5623397e5069d5f5082ba27519b7",
+      "firstId": "clock-hour-7",
+      "lastId": "currency-som"
+    },
+    {
+      "id": "tabler-index-007",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-007.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 186898,
+      "sha256": "88ac3c72acba4586fe329cb162367b3cd5cc1cf95a3e43aabed821ed3be604ff",
+      "firstId": "currency-taka",
+      "lastId": "devices-minus"
+    },
+    {
+      "id": "tabler-index-008",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-008.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 183151,
+      "sha256": "0dfad5f77e969a03d3ac1bbdb2419c016b046bb717102b23b19f087caec0f430",
+      "firstId": "devices-off",
+      "lastId": "file-symlink"
+    },
+    {
+      "id": "tabler-index-009",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-009.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 180160,
+      "sha256": "0ac6dac56036fb14951a64ee3bedba9f15ba57e34888b54c8e6a99499c696393",
+      "firstId": "file-text",
+      "lastId": "golf"
+    },
+    {
+      "id": "tabler-index-010",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-010.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 183108,
+      "sha256": "06ea8a7ad0b8ae2171b2c7000ee2854c87e3fc7b26bfa38b7f4ed6df7f711937",
+      "firstId": "golf-off",
+      "lastId": "inbox-off"
+    },
+    {
+      "id": "tabler-index-011",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-011.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 184920,
+      "sha256": "aa57b088c3be85ad8a4c9ac6b6d48a5ca2417100448026e1305b3760c236d96c",
+      "firstId": "indent-decrease",
+      "lastId": "location-x"
+    },
+    {
+      "id": "tabler-index-012",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-012.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 179561,
+      "sha256": "40430d5926e3fc933efac6880ac870151399a8488cff0119c4cbfd22dc46ff88",
+      "firstId": "lock",
+      "lastId": "message-circle-x"
+    },
+    {
+      "id": "tabler-index-013",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-013.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 180272,
+      "sha256": "914b40cb15eb9704bffd33e5c10799f770a40b2ce2be19a1023757b612226849",
+      "firstId": "message-code",
+      "lastId": "number-4-small"
+    },
+    {
+      "id": "tabler-index-014",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-014.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 181979,
+      "sha256": "3573837757f3bde1538bb8e9270499b26ff0fe0ef3c2fd42e32a215ad1f1e421",
+      "firstId": "number-40-small",
+      "lastId": "pig-off"
+    },
+    {
+      "id": "tabler-index-015",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-015.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 182379,
+      "sha256": "cd8de7dc7998f0cccb4f5c264f90616f7c9f01b0608a683a6cf20f5182376362",
+      "firstId": "pilcrow",
+      "lastId": "rocket"
+    },
+    {
+      "id": "tabler-index-016",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-016.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 180978,
+      "sha256": "90a1ee9acf93003a55fc9f98011c5c87633037377ddfc69de8572e00ba89ca9f",
+      "firstId": "rocket-off",
+      "lastId": "skew-x"
+    },
+    {
+      "id": "tabler-index-017",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-017.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 192944,
+      "sha256": "615c91241c05bd563604364e253e11d63c179113522e765f839bf03ca2c54e33",
+      "firstId": "skew-y",
+      "lastId": "subtitles-edit"
+    },
+    {
+      "id": "tabler-index-018",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-018.json",
+      "recordCount": 256,
+      "assetCount": 0,
+      "byteLength": 181421,
+      "sha256": "c48890a6d8f88623c53658079b7f51923414d9ad25bcb55f4a1a8be6c56ccea9",
+      "firstId": "subtitles-off",
+      "lastId": "umbrella-off"
+    },
+    {
+      "id": "tabler-index-019",
+      "kind": "index",
+      "provider": "tabler",
+      "path": "/catalog/open-source/tabler-index-019.json",
+      "recordCount": 248,
+      "assetCount": 0,
+      "byteLength": 172862,
+      "sha256": "4446ab3eb0e712ef8be29e1dfd44923bb152a4a511b51d4f8d036b1a67fd5c26",
+      "firstId": "underline",
+      "lastId": "zzz-off"
+    }
+  ],
+  "fixtureHash": "sha256-04c87759da50894818e83f48903e67e5de386c47932df789a7c29e0081d62d73"
+}

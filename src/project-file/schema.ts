@@ -629,9 +629,6 @@ const catalogSourceSchema = z.object({
   if (source.sha256 !== canonicalHash || source.provenance.normalizedAssetSha256 !== canonicalHash) {
     context.addIssue({ code: 'custom', path: ['sha256'], message: 'Catalog source hashes must match the embedded canonical asset.' })
   }
-  if (source.intent.colorMode === 'monochrome' && source.canonicalAsset.kind !== 'path-only-svg') {
-    context.addIssue({ code: 'custom', path: ['intent', 'colorMode'], message: 'Monochrome Catalog sources require a path-only canonical asset.' })
-  }
   if (source.intent.colorMode === 'preserve-palette' && source.canonicalAsset.kind !== 'safe-svg') {
     context.addIssue({ code: 'custom', path: ['intent', 'colorMode'], message: 'Palette-preserving Catalog sources require a safe SVG canonical asset.' })
   }

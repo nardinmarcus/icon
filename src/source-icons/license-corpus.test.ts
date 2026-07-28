@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { sourceLicenseBinding } from './license-corpus-manifest'
-import { resolveSourceLicenseText, verifySourceLicenseCorpus } from './license-corpus'
+import {
+  resolveSourceLicenseText,
+  verifyOpenSourceLicenseCorpus,
+  verifySourceLicenseCorpus,
+} from './license-corpus'
 
 describe('versioned source license corpus', () => {
   it('verifies the exact corpus closure and resolves only a fully pinned binding', async () => {
@@ -18,5 +22,19 @@ describe('versioned source license corpus', () => {
     })
     await expect(resolveSourceLicenseText({ ...binding, textSha256: '0'.repeat(64) }))
       .rejects.toThrow('does not match the versioned corpus')
+  })
+
+  it('keeps the existing corpus immutable and verifies the four exact open-source release notices separately', async () => {
+    await expect(verifyOpenSourceLicenseCorpus()).resolves.toMatchObject({
+      corpusId: 'icon-open-source-licenses',
+      corpusVersion: '1.0.0',
+      entryCount: 4,
+    })
+
+    const binding = sourceLicenseBinding('lucide-1.27.0')
+    await expect(resolveSourceLicenseText(binding)).resolves.toMatchObject({
+      archivePath: 'LICENSES/Lucide-1.27.0-ISC-MIT.txt',
+      textSha256: 'b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57',
+    })
   })
 })

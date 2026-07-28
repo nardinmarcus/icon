@@ -1,5 +1,11 @@
 # Lessons
 
+- Catalog compatibility aliases may be uniquely resolvable even when multiple canonical names share identical geometry; enforce uniqueness at the alias-to-canonical mapping boundary, not across the entire canonical artwork set.
+- A self-consistent project mutation test must preserve asset descriptor identity fields such as path and media type while updating only byte length and hashes; otherwise the schema gate masks the trust boundary the test intends to exercise.
+- Monochrome Canvas work-copy validation must compare color in premultiplied-alpha space; direct RGB tolerances falsely reject legitimate low-alpha antialiasing pixels even though their composited color energy matches the intent.
+- Browser Canvas RGBA is not a cross-engine persistent identity, even for the same normalized SVG. Keep the SVG as authority and regenerate derived render work copies at Compiler, Save, and Open boundaries instead of comparing antialiased pixels across browsers.
+- A performance measure that ends before React state commits excludes the DOM work it claims to cover. Finish user-visible result measures only after the matching committed state and a compositor-settling frame boundary, including every incremental window.
+
 - Place a Hook only after every block-scoped value used in its dependency array has been declared; function declarations are hoisted, `const` derivations are not.
 - Testing Library role queries are global helpers; scope a query to an element with `within(element).getByRole(...)` rather than calling `.getByRole(...)` on the DOM element itself.
 - `functions.exec` 的外层 cell 与内层 unified exec session 是两层生命周期；外层返回 `SESSION_ID` 后必须用该内层 id 继续轮询到明确 exit code，再启动下一个串行门禁。
@@ -362,3 +368,14 @@
 - Catalog result tests must bind the complete accessible name exactly; prefix regexes such as `Grinning face.*Twemoji` match multiple valid Unicode names. After fixing a strict-locator collision, sweep the full browser suite for the same selector shape before rerunning expensive cross-engine gates.
 - Do not run `npm run build` concurrently with release tests that inspect generated public artifacts or candidate evidence. Freeze `dist` first, then run release, toolchain, and browser gates serially so each result observes one stable artifact snapshot.
 - A short-timeout real-child release fixture that passes alone but fails only under Node's cross-file test concurrency needs an isolated probe plus a full `--test-concurrency=1` run; preserve the concurrent-wrapper instability as a follow-up instead of hiding it with timeout tuning or unrelated product changes.
+
+# Issue #81 pinned open-source catalog lessons
+
+- Search-route bitsets accumulated in a `Set` must use iterable reduction or an explicit loop; `Set` does not implement `Array.prototype.reduce`, and a generator that reaches routing only after downloading and parsing every pinned package should exercise that helper with a focused unit fixture before the expensive full run.
+- Cache-tamper tests should import the production UTF-8 byte helper when constructing corrupt payloads; an undeclared convenience call fails before the integrity boundary and does not provide RED evidence about cache validation.
+- Progressive Catalog failure tests must make both the verified-cache stage and the complete network stage unavailable; failing only the latter legitimately leaves cached results visible and lets preview resolution continue.
+- A verified runtime catalog should reuse parsed manifest and shard values within the same registry instance, while cache failures remain uncached and fresh instances revalidate persisted bytes. Keep exhaustive asset integrity as a byte/hash/reference closure and exercise the real DOM/raster compiler across every provider-native variant template; 18,282 jsdom normalizations ran for more than 11 minutes, and timed-out async loops leaked work into later tests without adding a distinct integrity assertion.
+- Saved monochrome Catalog Sources backed by safe SVG embed both the canonical `assets/source.svg` and deterministic `assets/source.render.png` work copy; do not reuse the path-only Catalog project's two-file archive expectation for stroke-capable open-source icons.
+- Focus-ring browser tests must enter the control through real keyboard Tab order after pointer interactions; calling `locator.focus()` while Chromium remains in pointer modality can correctly suppress `:focus-visible` and does not prove keyboard reachability.
+- Radio-group Tab steps differ across Chromium, Firefox, and WebKit; traverse a small bounded number of real Tab presses until the target is active instead of asserting one engine's exact intermediate focus count.
+- A Playwright `Locator` is a live query, not a captured element identity. When async Catalog shards can prepend results after focus moves, assert the unique `button:focus` inside the results container rather than reusing `.first()` and accidentally checking a different, unfocused result.

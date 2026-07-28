@@ -73,8 +73,16 @@ const sourceIconNotice = await readFile(
   path.join(root, 'fixtures', 'source-icons', 'NOTICE.md'),
   'utf8',
 )
+const openSourceIconNotice = await readFile(
+  path.join(root, 'fixtures', 'source-icons', 'open-source-NOTICE.md'),
+  'utf8',
+)
 const sourceIconLicenseFiles = [
+  'heroicons-2.2.0-MIT.txt',
+  'lucide-1.27.0-ISC-MIT.txt',
   'material-symbols-Apache-2.0.txt',
+  'phosphor-icons-2.1.1-MIT.txt',
+  'tabler-icons-3.45.0-MIT.txt',
   'twemoji-MIT.txt',
   'twemoji-CC-BY-4.0.txt',
   'unicode-data-Unicode-3.0.txt',
@@ -111,6 +119,10 @@ const notice = [
   'OFFLINE SOURCE ICON CATALOGS',
   '',
   sourceIconNotice.trim(),
+  separator,
+  'PINNED OPEN-SOURCE ICON CATALOGS',
+  '',
+  openSourceIconNotice.trim(),
   separator,
   sourceIconLicenses.join(separator),
   '',

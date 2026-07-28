@@ -147,6 +147,20 @@ function analyzePathData(data: string): Readonly<{ normalizedData: string; opera
 
     const values: number[] = []
     while (index < tokens.length && !/^[a-zA-Z]$/.test(tokens[index])) {
+      const parameterIndex = values.length % groupSize
+      if (upper === 'A' && (parameterIndex === 3 || parameterIndex === 4)) {
+        const compactArcParameters = tokens[index]
+        if (!/^[01]/.test(compactArcParameters)) {
+          fail('svg.invalid-arc-flag', 'Arc flags must be 0 or 1.')
+        }
+        tokens[index] = compactArcParameters[0]
+        if (compactArcParameters.length > 1) {
+          tokens.splice(index + 1, 0, compactArcParameters.slice(1))
+          if (tokens.length > MAX_PATH_TOKENS) {
+            fail('svg.path-complexity', `Path data exceeds the ${MAX_PATH_TOKENS} token limit.`)
+          }
+        }
+      }
       const value = parseFiniteNumber(tokens[index], 'path coordinate')
       if (Math.abs(value) > 1_000_000_000) fail('svg.coordinate-limit', 'Path coordinate exceeds the supported range.')
       values.push(value)

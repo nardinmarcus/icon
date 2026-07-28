@@ -68,8 +68,9 @@ for (const viewport of VIEWPORTS) {
     expect(resultBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
     expect(resultBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
     await firstCatalogResult.focus()
-    await expect(firstCatalogResult).toBeFocused()
-    expect(await firstCatalogResult.evaluate((element) => {
+    const focusedCatalogResult = readyResults.locator('button:focus')
+    await expect(focusedCatalogResult).toHaveCount(1)
+    expect(await focusedCatalogResult.evaluate((element) => {
       const style = getComputedStyle(element)
       return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
     })).toBe(true)
@@ -255,6 +256,39 @@ test('keeps the bounded Catalog result window and Show more focus keyboard-stabl
     exact: true,
   })).toBeVisible()
   await expectNoWcagViolations(page, 'bounded Catalog result window')
+})
+
+test('keeps a pinned open-source Catalog result reachable and named on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const openSourceCategory = page.getByRole('radio', { name: 'Open source' })
+  await page.locator('label').filter({ has: openSourceCategory }).click()
+  const search = page.getByRole('searchbox', { name: 'Search icons' })
+  await search.fill('air vent')
+  const result = page.getByLabel('Icon results').getByRole('button', {
+    name: 'Air Vent Lucide · outline ISC',
+    exact: true,
+  })
+  await expect(result).toBeVisible()
+  await result.scrollIntoViewIfNeeded()
+  await expect(result.locator('img')).toBeVisible()
+  const bounds = await result.boundingBox()
+  expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(44)
+  expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await search.focus()
+  for (let step = 0; step < 8 && !await result.evaluate((element) => element === document.activeElement); step += 1) {
+    await page.keyboard.press('Tab')
+  }
+  await expect(result).toBeFocused()
+  expect(await result.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
+  })).toBe(true)
+  await result.click()
+  await expect(page.getByLabel('Current source')).toContainText('Lucide · outline · ISC')
+  await expect(page.getByLabel('Icon color')).toBeVisible()
+  await expectNoWcagViolations(page, 'pinned open-source Catalog result')
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })
 
 test('keeps desktop Compare accessible, equal-width, focus-visible, and motion-free', async ({ page }) => {

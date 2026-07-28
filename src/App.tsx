@@ -91,10 +91,16 @@ import {
   type SourceIconSearchWindow,
 } from './source-icons/service'
 import { offlineSourceIconRegistry } from './source-icons/registry'
+import { openSourceIconRegistry } from './source-icons/open-source-registry'
+import { createCompositeSourceIconRegistry } from './source-icons/composite-registry'
 import { compileCatalogSource } from './source-icons/compiler'
 
+const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
+  offlineCore: offlineSourceIconRegistry,
+  openSource: openSourceIconRegistry,
+})
 const defaultSourceIconsService = createSourceIconsService({
-  registry: offlineSourceIconRegistry,
+  registry: defaultSourceIconRegistry,
   resolver: compileCatalogSource,
 })
 
@@ -661,26 +667,33 @@ function CatalogIconPreview({
 }>) {
   const containerRef = useRef<HTMLSpanElement>(null)
   const [previewUrl, setPreviewUrl] = useState<string>()
+  const [previewFailed, setPreviewFailed] = useState(false)
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
+    const controller = new AbortController()
     let active = true
     let requested = false
+    setPreviewFailed(false)
     const load = () => {
       if (requested) return
       requested = true
-      void sourceIcons.preview(result)
+      void sourceIcons.preview(result, { signal: controller.signal })
         .then((svg) => {
           if (active) setPreviewUrl(examplePreviewUrl(svg))
         })
         .catch(() => {
-          // Preview artwork is decorative; selection will report any resolver failure.
+          if (active && !controller.signal.aborted) setPreviewFailed(true)
         })
+    }
+    const cleanup = () => {
+      active = false
+      controller.abort()
     }
     if (typeof IntersectionObserver === 'undefined') {
       load()
-      return () => { active = false }
+      return cleanup
     }
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return
@@ -689,14 +702,19 @@ function CatalogIconPreview({
     }, { rootMargin: '64px' })
     observer.observe(container)
     return () => {
-      active = false
+      cleanup()
       observer.disconnect()
     }
   }, [result, sourceIcons])
 
   return (
-    <span ref={containerRef} className={styles.iconCatalogGlyph} aria-hidden="true">
+    <span ref={containerRef} className={styles.iconCatalogGlyph}>
       {previewUrl ? <img src={previewUrl} alt="" loading="lazy" decoding="async" /> : null}
+      {previewFailed ? (
+        <span className={styles.visuallyHidden} role="status" aria-label={`${result.name} preview unavailable`}>
+          {result.name} preview unavailable.
+        </span>
+      ) : null}
     </span>
   )
 }
@@ -1230,6 +1248,11 @@ export function App({
   const [catalogCategory, setCatalogCategory] = useState<CatalogCategory>('all')
   const [catalogQuery, setCatalogQuery] = useState('')
   const [catalogSearch, setCatalogSearch] = useState<CatalogSearchState>({ state: 'idle' })
+  const catalogPerformanceMeasure = useRef<Readonly<{
+    name: string
+    startedAt: number
+    visibleCount: number
+  }> | undefined>(undefined)
   const [catalogAction, setCatalogAction] = useState<'select' | 'style' | 'color'>()
   const [activeCatalogResult, setActiveCatalogResult] = useState<SourceIconResult>()
   const [selectingExampleId, setSelectingExampleId] = useState<string>()
@@ -1322,6 +1345,8 @@ export function App({
 
   useEffect(() => {
     let active = true
+    const catalogBrowseStartedAt = performance.now()
+    catalogPerformanceMeasure.current = undefined
     void Promise.resolve().then(async () => {
       if (!active) return
       if (!sourceIcons) {
@@ -1329,14 +1354,56 @@ export function App({
         return
       }
       setCatalogSearch({ state: 'loading' })
+      const cachedOutcome = await sourceIcons.searchCached({ query: catalogQuery, category: catalogCategory })
+      if (!active || cachedOutcome.status === 'superseded') return
+      const cachedWindow = cachedOutcome.status === 'applied' ? cachedOutcome.value : undefined
+      if (cachedWindow && (cachedWindow.results.length > 0 || pwa.offline)) {
+        setCatalogSearch({ state: 'ready', window: cachedWindow })
+      }
+      if (pwa.offline) {
+        if (!cachedWindow && cachedOutcome.status === 'failed') {
+          setCatalogSearch({ state: 'error', message: cachedOutcome.error.message })
+        }
+        return
+      }
       const outcome = await sourceIcons.search({ query: catalogQuery, category: catalogCategory })
       if (!active || outcome.status === 'superseded') return
+      if (outcome.status === 'applied') {
+        catalogPerformanceMeasure.current = Object.freeze({
+          name: performanceMetricNames.catalogBrowseReady,
+          startedAt: catalogBrowseStartedAt,
+          visibleCount: outcome.value.visibleCount,
+        })
+      }
       setCatalogSearch(outcome.status === 'applied'
         ? { state: 'ready', window: outcome.value }
-        : { state: 'error', message: outcome.error.message })
+        : cachedWindow
+          ? { state: 'ready', window: cachedWindow }
+          : { state: 'error', message: outcome.error.message })
     })
     return () => { active = false }
-  }, [catalogCategory, catalogQuery, sourceIcons])
+  }, [catalogCategory, catalogQuery, pwa.offline, sourceIcons])
+
+  useEffect(() => {
+    const pending = catalogPerformanceMeasure.current
+    if (
+      !pending
+      || catalogSearch.state !== 'ready'
+      || catalogSearch.window.visibleCount !== pending.visibleCount
+    ) return
+    let secondFrame: number | undefined
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        if (catalogPerformanceMeasure.current !== pending) return
+        recordPerformanceMeasure(pending.name, pending.startedAt)
+        catalogPerformanceMeasure.current = undefined
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(firstFrame)
+      if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame)
+    }
+  }, [catalogSearch])
 
   useEffect(() => () => {
     const resolveWarningReview = warningReviewResolver.current
@@ -3292,6 +3359,9 @@ export function App({
           {catalogSearch.state === 'error' ? (
             <p className={styles.iconCatalogError} aria-live="polite">{catalogSearch.message}</p>
           ) : null}
+          {catalogSearch.state === 'ready' ? catalogSearch.window.notices.map((notice) => (
+            <p key={notice} className={styles.iconCatalogError} aria-live="polite">{notice}</p>
+          )) : null}
           {catalogSearch.state === 'ready' && catalogSearch.window.results.length > 0 ? (
             <div className={styles.iconCatalogResults} aria-label="Icon results">
               {catalogSearch.window.results.map((result) => {
@@ -3325,8 +3395,16 @@ export function App({
               type="button"
               disabled={busy || catalogAction !== undefined}
               onClick={() => {
+                const startedAt = performance.now()
                 const window = sourceIcons?.loadMore()
-                if (window) setCatalogSearch({ state: 'ready', window })
+                if (window) {
+                  catalogPerformanceMeasure.current = Object.freeze({
+                    name: performanceMetricNames.catalogWindowReady,
+                    startedAt,
+                    visibleCount: window.visibleCount,
+                  })
+                  setCatalogSearch({ state: 'ready', window })
+                }
               }}
             >
               Show more icons
@@ -3373,14 +3451,14 @@ export function App({
             {catalogAction
               ? `${catalogAction === 'select' ? 'Selecting' : catalogAction === 'style' ? 'Changing style' : 'Changing color'}…`
               : catalogSearch.state === 'loading'
-                ? 'Searching the verified offline catalog…'
+                ? 'Searching verified icon catalogs…'
                 : catalogSearch.state === 'ready'
                   ? catalogSearch.window.results.length === 0
-                    ? `${pwa.offline ? 'Offline · ' : ''}No matching offline-core icons.`
+                    ? `${pwa.offline ? 'Offline · ' : ''}No matching verified icons.`
                     : `${pwa.offline ? 'Offline · ' : ''}${catalogSearch.window.visibleCount} of ${catalogSearch.window.retainedCount} verified results shown.`
                   : sourceIcons
-                    ? 'Choose an icon from the verified offline catalog.'
-                    : 'Verified offline catalog is loading.'}
+                    ? 'Choose an icon from the verified catalogs.'
+                    : 'Verified icon catalogs are loading.'}
           </p>
         </div>
       </div>

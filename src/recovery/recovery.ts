@@ -4,6 +4,7 @@ import { sha256Hex } from '../export/artifact'
 import { isolateProject } from '../model/project'
 import { openIconProject, saveIconProject, type ProjectOpenResult } from '../project-file/icon-project'
 import type { ProjectDocument } from '../model/types'
+import type { SafeSvgDecoder } from '../import/safe-svg'
 
 const RECORD_ID = 'current-project'
 const DATABASE_NAME = 'icon-recovery'
@@ -161,8 +162,18 @@ function sameRecord(left: RecoveryRecord, right: RecoveryRecord): boolean {
   )
 }
 
-async function recoveryRecord(project: ProjectDocument): Promise<RecoveryRecord> {
-  const saved = await saveIconProject(project, { verifyRoundTrip: false })
+type RecoveryDependencies = Readonly<{
+  safeSvgRenderer?: SafeSvgDecoder
+}>
+
+async function recoveryRecord(
+  project: ProjectDocument,
+  dependencies: RecoveryDependencies,
+): Promise<RecoveryRecord> {
+  const saved = await saveIconProject(project, {
+    verifyRoundTrip: false,
+    ...(dependencies.safeSvgRenderer ? { safeSvgRenderer: dependencies.safeSvgRenderer } : {}),
+  })
   const bytes = saved.bytes.slice()
   return {
     id: RECORD_ID,
@@ -178,6 +189,7 @@ async function verifiedCheckpointReadback(
   expected: RecoveryRecord,
   readback: RecoveryRecord | undefined,
   project: ProjectDocument,
+  dependencies: RecoveryDependencies,
 ): Promise<boolean> {
   if (!readback || !(readback.bytes instanceof Uint8Array)) return false
   try {
@@ -186,14 +198,19 @@ async function verifiedCheckpointReadback(
       readback.byteLength !== readback.bytes.byteLength ||
       readback.sha256 !== await sha256Hex(readback.bytes)
     ) return false
-    const reopened = await openIconProject(readback.bytes)
+    const reopened = await openIconProject(readback.bytes, dependencies.safeSvgRenderer
+      ? { safeSvgRenderer: dependencies.safeSvgRenderer }
+      : {})
     return reopened.mode === 'editable' && sameValue(reopened.project, project)
   } catch {
     return false
   }
 }
 
-export function createRecoveryService(primary: RecoveryBackend | undefined = defaultPrimaryBackend()) {
+export function createRecoveryService(
+  primary: RecoveryBackend | undefined = defaultPrimaryBackend(),
+  dependencies: RecoveryDependencies = {},
+) {
   const memory = createMemoryRecoveryBackend()
   let operationTail: Promise<void> = Promise.resolve()
 
@@ -215,7 +232,12 @@ export function createRecoveryService(primary: RecoveryBackend | undefined = def
       return { mode, warning: 'A damaged recovery snapshot was discarded.' }
     }
     try {
-      return deepFreeze({ mode, project: await openIconProject(record.bytes) })
+      return deepFreeze({
+        mode,
+        project: await openIconProject(record.bytes, dependencies.safeSvgRenderer
+          ? { safeSvgRenderer: dependencies.safeSvgRenderer }
+          : {}),
+      })
     } catch {
       await backend.delete(RECORD_ID)
       return { mode, warning: 'An unreadable recovery snapshot was discarded.' }
@@ -226,7 +248,7 @@ export function createRecoveryService(primary: RecoveryBackend | undefined = def
     async save(project: ProjectDocument): Promise<RecoveryOutcome> {
       const captured = isolateProject(project)
       return serialize(async () => {
-        const record = await recoveryRecord(captured)
+        const record = await recoveryRecord(captured, dependencies)
         if (primary) {
           try {
             await primary.put(record)
@@ -245,7 +267,7 @@ export function createRecoveryService(primary: RecoveryBackend | undefined = def
       return serialize(async () => {
         let record: RecoveryRecord
         try {
-          record = await recoveryRecord(captured)
+          record = await recoveryRecord(captured, dependencies)
         } catch {
           return { ok: false, reason: 'write-failed', message: CHECKPOINT_WRITE_FAILED_MESSAGE }
         }
@@ -266,7 +288,7 @@ export function createRecoveryService(primary: RecoveryBackend | undefined = def
           await memory.put(record)
           return { ok: false, reason: 'readback-mismatch', message: CHECKPOINT_READBACK_FAILED_MESSAGE }
         }
-        if (!await verifiedCheckpointReadback(record, readback, captured)) {
+        if (!await verifiedCheckpointReadback(record, readback, captured, dependencies)) {
           await memory.put(record)
           try {
             await primary.delete(RECORD_ID)

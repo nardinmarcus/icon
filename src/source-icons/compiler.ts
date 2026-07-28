@@ -7,6 +7,7 @@ import type { CatalogLicense, Color, ImportedCatalog } from '../model/types'
 import type { createSafeSvgImporter } from '../import/safe-svg'
 import { catalogLicenseMetadataMatchesIncludedText } from './license-corpus-manifest'
 import { canonicalizeVerifiedTwemojiSvg } from './catalog-safe-svg'
+import { assertMonochromeCatalogSafeSvg } from './catalog-monochrome-integrity'
 
 export type CatalogIconRecord = Readonly<{
   provider: string
@@ -17,6 +18,7 @@ export type CatalogIconRecord = Readonly<{
   variant: string
   nativeVariants: readonly string[]
   colorMode: 'monochrome' | 'preserve-palette'
+  geometryMode?: 'path-only' | 'safe-svg'
   registryId: string
   registryVersion: string
   registryHash: string
@@ -33,6 +35,46 @@ export type CatalogIconRecord = Readonly<{
 }>
 
 type SafeSvgImporter = ReturnType<typeof createSafeSvgImporter>
+
+function colorHex(color: Color): string {
+  return `#${[color.red, color.green, color.blue, color.alpha]
+    .map((channel) => channel.toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
+function recolorMonochromeSafeSvg(rawSvg: string, color: Color): string {
+  const document = new DOMParser().parseFromString(rawSvg, 'image/svg+xml')
+  if (document.querySelector('parsererror')) {
+    throw new IconError('catalog.safe-svg-parse', 'Catalog monochrome SVG is not well-formed XML.')
+  }
+  const root = document.documentElement
+  const rootPresentationAttributes = [
+    'opacity', 'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width',
+    'stroke-opacity', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit',
+  ] as const
+  const inheritedPresentation = rootPresentationAttributes.flatMap((name) => {
+    const value = root.getAttribute(name)
+    root.removeAttribute(name)
+    return value === null ? [] : [[name, value] as const]
+  })
+  if (inheritedPresentation.length > 0) {
+    const group = document.createElementNS(root.namespaceURI, 'g')
+    for (const [name, value] of inheritedPresentation) group.setAttribute(name, value)
+    for (const child of [...root.children].filter((element) => element.localName !== 'defs')) group.append(child)
+    root.append(group)
+  }
+  for (const element of [root, ...root.querySelectorAll('*')]) {
+    for (const attribute of ['class', 'aria-hidden', 'data-slot', 'clip-rule']) element.removeAttribute(attribute)
+  }
+  const paint = colorHex(color)
+  for (const element of [root, ...root.querySelectorAll('*')]) {
+    for (const attribute of ['fill', 'stroke'] as const) {
+      const value = element.getAttribute(attribute)
+      if (value !== null && value.trim().toLowerCase() !== 'none') element.setAttribute(attribute, paint)
+    }
+  }
+  return root.outerHTML
+}
 
 export function createCatalogSourceCompiler(
   dependencies: Readonly<{ safeSvgImporter?: SafeSvgImporter }> = {},
@@ -70,11 +112,20 @@ export function createCatalogSourceCompiler(
         ? options.color ?? { red: 0, green: 0, blue: 0, alpha: 255 }
         : undefined
       const canonicalAsset = record.colorMode === 'monochrome'
-        ? await recolorPathOnlySvg(await importVerifiedCatalogPathOnlySvg({
-            name: record.name,
-            text: consumerSvg,
-            byteLength: consumerBytes.byteLength,
-          }), color as Color)
+        ? record.geometryMode === 'safe-svg'
+          ? await (() => {
+              const recolored = recolorMonochromeSafeSvg(consumerSvg, color as Color)
+              return safeImporter.importSafeSvg({
+                name: record.name,
+                text: recolored,
+                byteLength: textBytes(recolored).byteLength,
+              })
+            })()
+          : await recolorPathOnlySvg(await importVerifiedCatalogPathOnlySvg({
+              name: record.name,
+              text: consumerSvg,
+              byteLength: consumerBytes.byteLength,
+            }), color as Color)
         : await safeImporter.importSafeSvg({
             name: record.name,
             text: consumerSvg,
@@ -96,6 +147,15 @@ export function createCatalogSourceCompiler(
             variant: record.variant,
             colorMode: 'preserve-palette' as const,
           }
+      if (record.colorMode === 'monochrome' && canonicalAsset.kind === 'safe-svg') {
+        assertMonochromeCatalogSafeSvg({
+          normalizedSource: canonicalAsset.normalizedSource,
+          width: canonicalAsset.width,
+          height: canonicalAsset.height,
+          color: color as Color,
+          rgba: canonicalAsset.rgba,
+        })
+      }
       return deepFreeze({
         kind: 'catalog' as const,
         name: record.name,

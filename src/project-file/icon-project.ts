@@ -5,7 +5,12 @@ import { sha256Hex, textBytes } from '../export/artifact'
 import { packageZip, unpackZip } from '../export/zip'
 import { decodeCanonicalRgbaPng, encodeRgbaPng } from '../export/png'
 import { importEmbeddedProjectPathOnlySvg } from '../import/svg'
-import { normalizeSafeSvg } from '../import/safe-svg'
+import {
+  createSafeSvgImporter,
+  normalizeSafeSvg,
+  safeSvgImporter,
+  type SafeSvgDecoder,
+} from '../import/safe-svg'
 import { findAlphaBounds } from '../import/alpha-bounds'
 import { isolateProject, snapshotProject } from '../model/project'
 import { projectUsesTrim } from '../model/target-recipe'
@@ -40,6 +45,7 @@ import {
 } from './schema'
 import { foregroundEffectsFixture } from '../render/effects'
 import { sourceExampleCatalog } from '../source-examples/catalog'
+import { assertMonochromeCatalogSafeSvg } from '../source-icons/catalog-monochrome-integrity'
 
 const PROJECT_JSON_PATH = 'project.json'
 const SOURCE_SVG_PATH = 'assets/source.svg'
@@ -87,10 +93,19 @@ export type ProjectSaveResult = Readonly<{
 
 export type ProjectSaveOptions = Readonly<{
   verifyRoundTrip?: boolean
+  safeSvgRenderer?: SafeSvgDecoder
+}>
+
+export type ProjectOpenOptions = Readonly<{
+  safeSvgRenderer?: SafeSvgDecoder
 }>
 
 function fail(code: string, message: string): never {
   throw new IconError(code, message)
+}
+
+function projectSafeSvgImporter(renderer?: SafeSvgDecoder) {
+  return renderer ? createSafeSvgImporter(renderer) : safeSvgImporter
 }
 
 function safeFilename(name: string): string {
@@ -674,7 +689,10 @@ async function decodeOverrides(
   }
 }
 
-export async function openIconProject(bytes: Uint8Array): Promise<ProjectOpenResult> {
+export async function openIconProject(
+  bytes: Uint8Array,
+  options: ProjectOpenOptions = {},
+): Promise<ProjectOpenResult> {
   const entries = unpackZip(bytes)
   const projectBytes = entries[PROJECT_JSON_PATH]
   if (!projectBytes) fail('project.missing-json', 'The project container is missing project.json.')
@@ -794,6 +812,9 @@ export async function openIconProject(bytes: Uint8Array): Promise<ProjectOpenRes
     if (decoded.width !== canonicalDocument.width || decoded.height !== canonicalDocument.height) {
       fail('project.asset-dimensions', 'The safe SVG render dimensions differ from project.json.')
     }
+    if (await sha256Hex(encodeRgbaPng(decoded.width, decoded.height, decoded.rgba)) !== canonicalDocument.renderAsset.sha256) {
+      fail('project.asset-normalization', 'The safe SVG render work copy is not in canonical PNG form.')
+    }
     source = deepFreeze({
       kind: 'safe-svg' as const,
       name: normalized.name,
@@ -812,6 +833,22 @@ export async function openIconProject(bytes: Uint8Array): Promise<ProjectOpenRes
   if (document.schemaVersion === 9 && document.source.kind === 'catalog') {
     if (source.kind !== 'path-only-svg' && source.kind !== 'safe-svg') {
       fail('project.catalog-canonical-kind', 'The embedded Catalog canonical asset is not a validated SVG source.')
+    }
+    if (source.kind === 'safe-svg') {
+      source = await projectSafeSvgImporter(options.safeSvgRenderer).importSafeSvg({
+        name: source.name,
+        text: source.normalizedSource,
+        byteLength: source.byteLength,
+      })
+    }
+    if (document.source.intent.colorMode === 'monochrome' && source.kind === 'safe-svg') {
+      assertMonochromeCatalogSafeSvg({
+        normalizedSource: source.normalizedSource,
+        width: source.width,
+        height: source.height,
+        color: document.source.intent.color,
+        rgba: source.rgba,
+      })
     }
     source = deepFreeze({
       kind: 'catalog' as const,
@@ -881,7 +918,7 @@ export async function saveIconProject(
   options: ProjectSaveOptions = {},
 ): Promise<ProjectSaveResult> {
   const snapshot = isolateProject(project)
-  const canonicalSource = snapshot.source.kind === 'catalog'
+  let canonicalSource = snapshot.source.kind === 'catalog'
     ? snapshot.source.canonicalAsset
     : snapshot.source
   if (canonicalSource.kind === 'path-only-svg' && !canonicalSource.filledBounds && projectUsesTrim(snapshot)) {
@@ -898,6 +935,26 @@ export async function saveIconProject(
     )
   ) {
     fail('project.catalog-asset-mismatch', 'The Catalog source hash does not match its canonical asset.')
+  }
+  if (snapshot.source.kind === 'catalog' && canonicalSource.kind === 'safe-svg') {
+    canonicalSource = await projectSafeSvgImporter(options.safeSvgRenderer).importSafeSvg({
+      name: canonicalSource.name,
+      text: canonicalSource.normalizedSource,
+      byteLength: canonicalSource.byteLength,
+    })
+  }
+  if (
+    snapshot.source.kind === 'catalog'
+    && snapshot.source.intent.colorMode === 'monochrome'
+    && canonicalSource.kind === 'safe-svg'
+  ) {
+    assertMonochromeCatalogSafeSvg({
+      normalizedSource: canonicalSource.normalizedSource,
+      width: canonicalSource.width,
+      height: canonicalSource.height,
+      color: snapshot.source.intent.color,
+      rgba: canonicalSource.rgba,
+    })
   }
   const sourceBytes = canonicalSource.kind === 'text'
     ? canonicalSource.canonicalAsset.normalizedPng.slice()
@@ -1016,7 +1073,9 @@ export async function saveIconProject(
   Object.assign(entries, serializedOverrides.assets)
   const bytes = packageZip(entries)
   if (options.verifyRoundTrip !== false) {
-    const reopened = await openIconProject(bytes)
+    const reopened = await openIconProject(bytes, options.safeSvgRenderer
+      ? { safeSvgRenderer: options.safeSvgRenderer }
+      : {})
     if (reopened.mode !== 'editable' || JSON.stringify(reopened.project) !== JSON.stringify(snapshot)) {
       fail('project.roundtrip', 'The saved project failed its final round-trip verification.')
     }

@@ -60,6 +60,16 @@ describe('importPathOnlySvg', () => {
     await expect(importText(input)).rejects.toBeInstanceOf(IconError)
   })
 
+  it('accepts compact arc flags while keeping arc flags grammar-strict', async () => {
+    const compactArc = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 3a41 41 0 000 18"/></svg>'
+    await expect(importText(compactArc)).resolves.toMatchObject({ kind: 'path-only-svg' })
+
+    for (const invalidFlags of ['M10 3a41 41 0 .0 0 0 18', 'M10 3a41 41 0 0 -0 0 18']) {
+      const input = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${invalidFlags}"/></svg>`
+      await expect(importText(input)).rejects.toMatchObject({ code: 'svg.invalid-arc-flag' })
+    }
+  })
+
   it('rejects path data that exceeds the command and coordinate token budget', async () => {
     const d = `M0 0${'L1 1'.repeat(50_000)}`
     const input = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${d}"/></svg>`

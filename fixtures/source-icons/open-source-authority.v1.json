@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "registryId": "source-icons-open-source",
+  "registryVersion": "1.0.0",
+  "fixtureHash": "sha256-04c87759da50894818e83f48903e67e5de386c47932df789a7c29e0081d62d73",
+  "registry": {
+    "path": "/catalog/open-source/registry.v1.json",
+    "byteLength": 104853,
+    "sha256": "506041279f23a4065f34112665d10d9c3041ad43e7a78637f9cb4d0e68f45025"
+  }
+}
