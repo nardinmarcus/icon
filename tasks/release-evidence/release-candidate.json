@@ -2,10 +2,10 @@
   "schemaVersion": 2,
   "identityFormat": "icon-release-candidate/v2",
   "hashAlgorithm": "sha256",
-  "candidateId": "sha256-b1467e8fc80a67817e797d2f41f9c694000495e3dafda002f9821d91357be114",
-  "generatedAt": "2026-07-28T05:10:25.077Z",
-  "fileCount": 630,
-  "totalBytes": 55420899,
+  "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
+  "generatedAt": "2026-07-28T06:46:19.353Z",
+  "fileCount": 631,
+  "totalBytes": 55423236,
   "exclusions": {
     "ignoredByGit": true,
     "exactPaths": [
@@ -19,7 +19,7 @@
   "browserReleasePlan": {
     "path": "tasks/release-evidence/browser-release-plan.json",
     "bytes": 2088325,
-    "sha256": "sha256-422793768dc0df909ae8859cd099f9fd06ed88e8f80ec12223e0e8ae85d92139",
+    "sha256": "sha256-6ed9f6dc0eca8a2ad30cda4cb3e683250600f7b7871af83895686b769d9242a0",
     "planId": "sha256-6ab4ccc52ec072357db3af41a0c4443ea9407ad2254728d0bf7cc878ad11beab"
   },
   "files": [
@@ -615,13 +615,13 @@
     },
     {
       "path": "package-lock.json",
-      "bytes": 318607,
-      "sha256": "sha256-b30c9fbdc66b369f0177b3058682b71a2460d45ca13defab939cbfc14b783f1b"
+      "bytes": 317457,
+      "sha256": "sha256-a274cb75182d354deab2e2097907bb6e1f4ea1ca8b0a6e8f9370c159d9ad81d2"
     },
     {
       "path": "package.json",
-      "bytes": 6042,
-      "sha256": "sha256-de37ccc1a7310884acd38b2dc431469a3ed2024fbd2916b8113b0c8de153d9a3"
+      "bytes": 6227,
+      "sha256": "sha256-cf5c61c05db11a8579957db66d65fbfcb7cb2958d96f25e94e425a33de88b4a6"
     },
     {
       "path": "playwright.catalog.config.ts",
@@ -2399,6 +2399,11 @@
       "sha256": "sha256-03d1533313b0ec368ff737131f22e046936410981248eb10d64cd787ff56dcb4"
     },
     {
+      "path": "src/pwa/dependency-audit.test.ts",
+      "bytes": 2849,
+      "sha256": "sha256-7ec065c6bf1eb115011090c2b8fd6622212b5f83ce5f04c24f0bd99e3fd58882"
+    },
+    {
       "path": "src/pwa/font-cache.test.ts",
       "bytes": 1045,
       "sha256": "sha256-8e89bcb5a28b1eb9042dd74c70002aca7d43573f7787ae2f318ce8d429f10882"
@@ -2675,8 +2680,8 @@
     },
     {
       "path": "tasks/lessons.md",
-      "bytes": 96559,
-      "sha256": "sha256-491ad79d3575f3866274790a5565f6f469e5667c1720c828abe14c10a847e490"
+      "bytes": 97012,
+      "sha256": "sha256-e75b3e03837214f40f7c13a39a246fbadd50ec4643172619ecdee7a67cc05308"
     },
     {
       "path": "tasks/slice5b-acceptance-matrix.md",

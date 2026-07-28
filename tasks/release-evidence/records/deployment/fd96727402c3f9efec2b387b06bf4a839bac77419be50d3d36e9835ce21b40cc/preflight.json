@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "status": "frozen",
+  "phase": "pre-deployment",
+  "observedAt": "2026-07-28T06:46:31.000Z",
+  "executorThreadId": "019fa771-5826-76e2-ace8-dc35be16c387",
+  "sourceCommit": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+  "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
+  "candidate": {
+    "generatedAt": "2026-07-28T06:46:19.353Z",
+    "fileCount": 631,
+    "totalBytes": 55423236
+  },
+  "browserReleasePlan": {
+    "planId": "sha256-6ab4ccc52ec072357db3af41a0c4443ea9407ad2254728d0bf7cc878ad11beab",
+    "path": "tasks/release-evidence/browser-release-plan.json",
+    "bytes": 2088325,
+    "sha256": "sha256-6ed9f6dc0eca8a2ad30cda4cb3e683250600f7b7871af83895686b769d9242a0"
+  },
+  "platform": {
+    "provider": "Cloudflare Pages",
+    "accountName": "nardinmarcus",
+    "accountFingerprint": "sha256:946a0222b2ac",
+    "project": "icon",
+    "productionBranch": "main",
+    "pagesDomain": "https://icon-ai0.pages.dev",
+    "canonicalUrl": "https://icon.namooca.com"
+  },
+  "productionBaseline": {
+    "classification": "pre-existing-legitimate-baseline",
+    "deploymentId": "2d0b9980-4ce3-4068-a162-7fede327fb50",
+    "deploymentUrl": "https://2d0b9980.icon-ai0.pages.dev",
+    "sourceCommit": "413cdfec79a3eb04fd96176ccb9354591d3037ab",
+    "createdAt": "2026-07-27T16:35:10.631034Z",
+    "finishedAt": "2026-07-27T16:35:11.962567Z",
+    "status": "success",
+    "strictAncestorOfCandidateSource": true,
+    "aliases": [
+      "https://icon.namooca.com"
+    ],
+    "customDomainMatchesDeploymentBytes": true,
+    "entryAsset": {
+      "path": "/assets/index-CAQMGUJo.js",
+      "bytes": 917145,
+      "sha256": "sha256-ec3a79bd2a78e9da4f22a989e6aff468d7d21c3d06f26b1a706f275b91fae9d9"
+    },
+    "root": {
+      "bytes": 750,
+      "sha256": "sha256-0107e332f2e0ab0c3f4542a560cef360ae55bb38b3064a80c63742acc2899bfb"
+    },
+    "serviceWorker": {
+      "bytes": 1958,
+      "sha256": "sha256-5d6761e43d518b4b86e441fc082f7ffbaa715eb012abcc4a9099b44dc7737628"
+    },
+    "headers": {
+      "htmlCacheControl": "public, max-age=0, must-revalidate",
+      "assetCacheControl": "public, max-age=31536000, immutable",
+      "serviceWorkerCacheControl": "public, max-age=0, must-revalidate",
+      "contentSecurityPolicy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+      "crossOriginOpenerPolicy": "same-origin",
+      "crossOriginResourcePolicy": "same-origin",
+      "referrerPolicy": "no-referrer",
+      "xContentTypeOptions": "nosniff"
+    }
+  },
+  "sourceChecks": {
+    "headMatchesSourceCommit": true,
+    "originMainMatchesSourceCommit": true,
+    "remoteMainMatchesSourceCommit": true,
+    "worktreeHadNoNonIgnoredUntrackedFilesBeforeFreeze": true,
+    "browserPlanVerified": true,
+    "candidateVerified": true
+  },
+  "formalGates": {
+    "status": "passed",
+    "startedAt": "2026-07-28T06:47:35.811Z",
+    "finishedAt": "2026-07-28T07:04:46.204Z",
+    "exitCode": 0,
+    "lint": { "exitCode": 0 },
+    "typecheck": { "exitCode": 0 },
+    "unit": { "files": 55, "tests": 593, "exitCode": 0 },
+    "build": {
+      "exitCode": 0,
+      "publicVerifierExitCode": 0,
+      "serviceWorkerPrecacheEntries": 112,
+      "fixedCatalogIcons": 7904,
+      "openSourceCatalogIcons": 8704
+    },
+    "buildBudget": {
+      "gzipBytes": 270716,
+      "gzipKiB": 264.37,
+      "budgetBytes": 358400,
+      "budgetKiB": 350,
+      "bundleSha256": "sha256-6182a80fbbeb6ff3cad0f35a18e2c000fe8722c0bcf99ff145d4ab970949fdd2",
+      "exitCode": 0
+    },
+    "e2e": {
+      "engines": ["chromium", "firefox", "webkit"],
+      "tests": 207,
+      "workers": 1,
+      "retries": 0,
+      "exitCode": 0
+    },
+    "webGenerated": { "engines": 3, "tests": 3, "exitCode": 0 },
+    "canonicalGolden": { "tests": 1, "workers": 1, "retries": 0, "exitCode": 0 },
+    "dependencyAudit": { "vulnerabilities": 0, "auditLevel": "low", "exitCode": 0 },
+    "runRecord": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/run.json"
+  },
+  "uploadClosure": {
+    "identityFormat": "icon-dist/v1",
+    "distId": "sha256-bc2ca807935948af8bda4623aadebda9a8d1b73928d27ee7e8379066da46e990",
+    "fileCount": 259,
+    "totalBytes": 51350727,
+    "entry": {
+      "path": "assets/index-INaKRIiS.js",
+      "bytes": 999029,
+      "sha256": "sha256-092f9066c949452f0fcebc34721947e53539e6b381e0f91e5ca22bcc1bd6bfae"
+    },
+    "serviceWorker": {
+      "bytes": 11805,
+      "sha256": "sha256-d50ea88d2b93a105c0e33a6f63d4626acc24687137a592382a5e1bc0a117dacf"
+    },
+    "manifest": {
+      "bytes": 238,
+      "sha256": "sha256-9ce63058aad6c4e2d58ad18541d3094045fe315ea9f7f5906485ba3385d440ad"
+    },
+    "headers": {
+      "bytes": 1020,
+      "sha256": "sha256-bff0de7e59172762906cbd2f529ffcf42ae87edad02f6a98a85c5ef304f84460"
+    }
+  },
+  "ownership": {
+    "oldReleaseExecutorThreadId": "019fa712-da23-7bf2-986e-85d9740f9c25",
+    "oldReleaseExecutorIdle": true,
+    "issue83WriterThreadId": "019fa73b-3264-7b22-a391-992d1d0d1946",
+    "issue83WriterIdle": true,
+    "otherReleaseCommandCount": 0,
+    "otherCloudflareWriterCount": 0
+  },
+  "preCas": {
+    "checkedAt": "2026-07-28T07:07:11.000Z",
+    "status": "passed",
+    "head": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+    "originMain": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+    "remoteMain": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+    "sourceDiffOutsideEvidenceCount": 0,
+    "nonEvidenceUntrackedCount": 0,
+    "browserPlanVerified": true,
+    "candidateVerified": true,
+    "distId": "sha256-bc2ca807935948af8bda4623aadebda9a8d1b73928d27ee7e8379066da46e990",
+    "latestProductionDeploymentId": "2d0b9980-4ce3-4068-a162-7fede327fb50",
+    "latestProductionSourceCommit": "413cdfec79a3eb04fd96176ccb9354591d3037ab",
+    "latestProductionUnchangedFromBaseline": true,
+    "otherReleaseCommandCount": 0,
+    "otherCloudflareWriterCount": 0,
+    "rootCoordinatorReadOnly": true,
+    "oldReleaseExecutorIdle": true,
+    "issue83WriterIdle": true
+  },
+  "upload": {
+    "attemptCount": 1,
+    "attempted": true,
+    "startedAt": "2026-07-28T07:07:33.000Z",
+    "finishedAt": "2026-07-28T07:08:31.636742Z",
+    "exitCode": 0,
+    "status": "success",
+    "command": "wrangler pages deploy dist --project-name icon --branch main --commit-hash 1e4a34df6dcc93509ec60004603db5d35eed0b94 --commit-message Web Technical Preview 1e4a34d --commit-dirty=false",
+    "deploymentId": "d190496d-4355-4a54-87c3-56bc72226530",
+    "deploymentUrl": "https://d190496d.icon-ai0.pages.dev",
+    "sourceCommit": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+    "branch": "main",
+    "aliases": [
+      "https://icon.namooca.com"
+    ]
+  }
+}

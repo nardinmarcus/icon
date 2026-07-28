@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "classification": "RELEASE_UNVERIFIED",
+  "phase": "post-upload-custom-domain-attribution",
+  "checkedAt": "2026-07-28T07:10:37.000Z",
+  "executorThreadId": "019fa771-5826-76e2-ace8-dc35be16c387",
+  "sourceCommit": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+  "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
+  "planId": "sha256-6ab4ccc52ec072357db3af41a0c4443ea9407ad2254728d0bf7cc878ad11beab",
+  "distId": "sha256-bc2ca807935948af8bda4623aadebda9a8d1b73928d27ee7e8379066da46e990",
+  "upload": {
+    "attemptCount": 1,
+    "exitCode": 0,
+    "status": "success",
+    "deploymentId": "d190496d-4355-4a54-87c3-56bc72226530",
+    "deploymentUrl": "https://d190496d.icon-ai0.pages.dev",
+    "sourceCommit": "1e4a34df6dcc93509ec60004603db5d35eed0b94",
+    "branch": "main",
+    "createdAt": "2026-07-28T07:08:30.50202Z",
+    "finishedAt": "2026-07-28T07:08:31.636742Z"
+  },
+  "firstCustomDomainAttribution": {
+    "origin": "https://icon.namooca.com",
+    "formalHttpVerifierExitCode": 0,
+    "formalHttpVerifierCheckedAt": "2026-07-28T07:09:22.052Z",
+    "formalHttpRecord": "tasks/release-evidence/records/deployment/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/deployment-http.json",
+    "result": "mixed-version",
+    "root": {
+      "bytes": 750,
+      "sha256": "sha256-0107e332f2e0ab0c3f4542a560cef360ae55bb38b3064a80c63742acc2899bfb",
+      "entry": "/assets/index-CAQMGUJo.js",
+      "matchesDeployment": false,
+      "matchesPreviousBaseline": true
+    },
+    "entryAsset": {
+      "bytes": 917145,
+      "sha256": "sha256-ec3a79bd2a78e9da4f22a989e6aff468d7d21c3d06f26b1a706f275b91fae9d9",
+      "matchesDeployment": false,
+      "matchesPreviousBaseline": true
+    },
+    "serviceWorker": {
+      "bytes": 11805,
+      "sha256": "sha256-d50ea88d2b93a105c0e33a6f63d4626acc24687137a592382a5e1bc0a117dacf",
+      "matchesDeployment": true,
+      "iconifyConnectSrcPresent": true
+    },
+    "reason": "The custom domain exposed the previous HTML and entry asset while already exposing the new Service Worker. The formal HTTP verifier did not compare the HTML entry bytes to the frozen dist and therefore returned exit 0 despite mixed candidate attribution."
+  },
+  "laterReadOnlyObservation": {
+    "result": "converged",
+    "root": {
+      "bytes": 750,
+      "sha256": "sha256-2c3aed8490431eadaa373f1fbc388af815c8cff3fdb4954a142c459e8bd39cd7",
+      "entry": "/assets/index-INaKRIiS.js",
+      "matchesDeployment": true
+    },
+    "entryAsset": {
+      "bytes": 999029,
+      "sha256": "sha256-092f9066c949452f0fcebc34721947e53539e6b381e0f91e5ca22bcc1bd6bfae",
+      "matchesDeployment": true
+    },
+    "serviceWorker": {
+      "bytes": 11805,
+      "sha256": "sha256-d50ea88d2b93a105c0e33a6f63d4626acc24687137a592382a5e1bc0a117dacf",
+      "matchesDeployment": true
+    },
+    "authoritativeForPass": false,
+    "reason": "A later green readback cannot erase the first required alias-attribution failure under the one-shot fail-closed contract."
+  },
+  "browserReadback": {
+    "status": "not-run",
+    "chromium": "not-run",
+    "firefox": "not-run",
+    "webkit": "not-run",
+    "reason": "Post-upload custom-domain attribution had already failed; no later browser result may overwrite that first failure."
+  },
+  "terminalAction": {
+    "retryAttempted": false,
+    "rollbackAttempted": false,
+    "projectOrAccountChanged": false,
+    "releaseVerified": false
+  }
+}

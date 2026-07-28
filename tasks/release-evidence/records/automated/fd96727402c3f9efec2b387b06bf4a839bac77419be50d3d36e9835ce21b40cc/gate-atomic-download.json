@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc",
+  "requirementId": "atomic-download",
+  "status": "passed",
+  "observedAt": "2026-07-28T07:04:46.204Z",
+  "method": "Atomic export unit regressions and production three-engine E2E",
+  "environment": {
+    "os": "darwin arm64",
+    "node": "v22.22.3",
+    "packageVersion": "0.1.0",
+    "vitest": "4.1.10",
+    "playwright": "1.61.1",
+    "vite": "8.1.5",
+    "ci": true,
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm test",
+    "npm run test:e2e -- --workers=1 --retries=0"
+  ],
+  "assertions": [
+    "Cancellation, warning review, corrupt packaging, and successful download regressions completed without retry.",
+    "The production Chromium, Firefox, and WebKit matrix completed with one worker and zero retries."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/run.json",
+      "bytes": 5115,
+      "sha256": "sha256-a9c846af7cf88cb55998b0e9dcbb26e13bf3feefca9f768df65eaf47b5a7296f"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/03-unit.log",
+      "bytes": 20024,
+      "sha256": "sha256-265ea9b9f720a8c644c648ae5aea7fb39dea4ff179a48033dab80445ee451d4b"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/fd96727402c3f9efec2b387b06bf4a839bac77419be50d3d36e9835ce21b40cc/06-e2e-three-engine.log",
+      "bytes": 5478,
+      "sha256": "sha256-47d2182c30efcc2c94203f3a0855f9f20bd13a4f7c56c29fe0d7f6b530ebe53b"
+    }
+  ]
+}
