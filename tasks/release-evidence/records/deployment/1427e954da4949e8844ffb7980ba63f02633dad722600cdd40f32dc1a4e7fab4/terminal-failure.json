@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "classification": "RELEASE_BLOCKED_BEFORE_DEPLOYMENT",
+  "releaseState": "RELEASE_UNVERIFIED",
+  "phase": "pre-upload-artifact-seal",
+  "recordedAt": "2026-07-28T17:33:10Z",
+  "sourceCommit": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+  "candidateId": "sha256-1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4",
+  "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6",
+  "formalLocalGates": {
+    "status": "passed",
+    "runRecord": "tasks/release-evidence/records/automated/1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4/run.json",
+    "lint": "passed",
+    "typecheck": "passed",
+    "unit": {
+      "files": 55,
+      "tests": 594,
+      "workers": 1,
+      "status": "passed"
+    },
+    "buildAndPublicVerifier": {
+      "status": "passed",
+      "serviceWorkerPrecacheEntries": 112
+    },
+    "buildBudget": {
+      "record": "tasks/release-evidence/records/automated/1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4/10-build-budget.json",
+      "gzipBytes": 270764,
+      "budgetBytes": 358400,
+      "status": "passed"
+    },
+    "browserE2e": {
+      "engines": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "tests": 207,
+      "workers": 1,
+      "retries": 0,
+      "status": "passed"
+    },
+    "webGenerated": {
+      "tests": 3,
+      "status": "passed"
+    },
+    "canonicalGolden": {
+      "tests": 1,
+      "workers": 1,
+      "retries": 0,
+      "status": "passed"
+    },
+    "dependencyAudit": {
+      "vulnerabilities": 0,
+      "status": "passed"
+    }
+  },
+  "providerPreflight": {
+    "status": "passed-before-formal-gates",
+    "provider": "Cloudflare Pages",
+    "account": "nardinmarcus",
+    "project": "icon",
+    "productionBranch": "main",
+    "latestDeploymentId": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+    "latestDeploymentUrl": "https://d26f323a.icon-ai0.pages.dev",
+    "latestSourceCommitShort": "e809024",
+    "environment": "Production",
+    "canonicalUrl": "https://icon.namooca.com",
+    "canonicalHttpStatus": 200
+  },
+  "firstFailure": {
+    "gate": "artifact-manifest-create",
+    "helper": "/Users/dapeng/.agents/skills/namoo-deploy/scripts/artifact_manifest.py",
+    "artifactManifestStatus": "BLOCKED",
+    "attemptCount": 0,
+    "reasonCode": "EVIDENCE_ROOT_INVALID",
+    "providerContactAfterFailure": false,
+    "snapshotCreated": false,
+    "manifestPublished": false,
+    "reason": "The private evidence root was not supplied in its resolved physical form, so the canonical helper rejected it before scanning or sealing the artifact."
+  },
+  "sourceCasAfterFailure": {
+    "head": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+    "liveRemoteMain": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+    "matched": true
+  },
+  "upload": {
+    "attemptCount": 0,
+    "invoked": false,
+    "status": "not-run-fail-closed"
+  },
+  "productionAcceptance": {
+    "providerPostUpload": "not-run-fail-closed",
+    "immutableHttpClosure": "not-run-fail-closed",
+    "canonicalHttpClosure": "not-run-fail-closed",
+    "chromium": "not-run-fail-closed",
+    "firefox": "not-run-fail-closed",
+    "webkit": "not-run-fail-closed"
+  },
+  "terminalAction": {
+    "artifactSealRetryAttempted": false,
+    "productionProviderMutationAttempted": false,
+    "uploadRetryAttempted": false,
+    "rollbackAttempted": false,
+    "projectOrAccountChanged": false,
+    "releaseVerified": false,
+    "issue88MayClose": false
+  }
+}

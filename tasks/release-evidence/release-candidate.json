@@ -2,10 +2,10 @@
   "schemaVersion": 2,
   "identityFormat": "icon-release-candidate/v2",
   "hashAlgorithm": "sha256",
-  "candidateId": "sha256-691a58da01d55cdd6d0318390a64d8ca2a8c60f87c10911f5aa9f51199217b00",
-  "generatedAt": "2026-07-28T16:39:48.273Z",
+  "candidateId": "sha256-1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4",
+  "generatedAt": "2026-07-28T17:16:51.965Z",
   "fileCount": 633,
-  "totalBytes": 55469422,
+  "totalBytes": 55469783,
   "exclusions": {
     "ignoredByGit": true,
     "exactPaths": [
@@ -19,7 +19,7 @@
   "browserReleasePlan": {
     "path": "tasks/release-evidence/browser-release-plan.json",
     "bytes": 2088363,
-    "sha256": "sha256-66277b52e400a417801a5fb28c2ae15048bf885b174a5e2d88f8318f39cbf7a6",
+    "sha256": "sha256-0f1793a421a7dcf52afd95cbd060195c36c11f85a8eeabe9eae3a28ada9b0d3a",
     "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6"
   },
   "files": [
@@ -2730,8 +2730,8 @@
     },
     {
       "path": "tests/e2e/delivery.spec.ts",
-      "bytes": 170785,
-      "sha256": "sha256-583e92dfc3b534e007ada42a71ac8d9f8d4f709fcf83887e088781c020c4fbd1"
+      "bytes": 171146,
+      "sha256": "sha256-1b0f710271754f3e4c659f294ded30dc5b0a947c6502dd95eee2293c7f342bcc"
     },
     {
       "path": "tests/e2e/fixtures/full-safe.svg",

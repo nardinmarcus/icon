@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "recordedAt": "2026-07-28T17:33:10Z",
+  "candidateId": "sha256-1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4",
+  "command": "npm run verify:build-budget",
+  "metric": "initial-javascript",
+  "method": "production index module scripts plus modulepreload dependencies, gzip level 9",
+  "environment": {
+    "node": "v22.22.3",
+    "zlib": "1.3.1-e00f703"
+  },
+  "files": [
+    {
+      "path": "assets/index-DZsPM_qy.js",
+      "bytes": 999141,
+      "gzipBytes": 270764,
+      "sha256": "sha256-89b19a0fd537ed668a108216794351d119f2f5f3eb56c4c4a2673d7c3a2db1db"
+    }
+  ],
+  "bundleSha256": "sha256-4eee92cc2cd20322125e4247c2d54b83fbc69926dcd28b746440124cee4cd179",
+  "gzipBytes": 270764,
+  "budgetBytes": 358400
+}
