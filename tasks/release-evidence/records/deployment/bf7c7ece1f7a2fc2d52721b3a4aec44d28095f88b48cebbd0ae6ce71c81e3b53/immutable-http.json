@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-28T21:33:29.738Z",
+  "candidateId": "sha256-bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53",
+  "origin": "https://e42d2a3b.icon-ai0.pages.dev",
+  "appVersion": "0.1.0",
+  "resources": [
+    {
+      "path": "/",
+      "byteLength": 750,
+      "sha256": "sha256-3213b2235f19e9bac6fb7b9208c99915a1c1818ab1fe51b8fce85d0c90ce3922",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/assets/index-DZsPM_qy.js",
+      "byteLength": 999141,
+      "sha256": "sha256-89b19a0fd537ed668a108216794351d119f2f5f3eb56c4c4a2673d7c3a2db1db",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/javascript",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/assets/pathkit-DbbDOHN0.js",
+      "byteLength": 32567,
+      "sha256": "sha256-e7b1a69c4739d73b5364a3c53aa1e277292196fb208b7e32ad5929a445dc2678",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/javascript",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/assets/pathkit-TvCMI01v.wasm",
+      "byteLength": 324290,
+      "sha256": "sha256-1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/wasm",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/assets/pathkit-YgGYQQVe.js",
+      "byteLength": 59,
+      "sha256": "sha256-1f2fd4f16397f85fd2b92fdc64b66962a5e7effbfd164605fed218773d43f63d",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/javascript",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/integration",
+      "byteLength": 5736,
+      "sha256": "sha256-b761554275596ec75fcff5137d2f4be89192f74d2906e5a4bc06241dacab4e8c",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/notices",
+      "byteLength": 4890,
+      "sha256": "sha256-ea07b9606276f73289137277c901f357146d891d4fefe12c7002c2092e9d7581",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/privacy",
+      "byteLength": 5100,
+      "sha256": "sha256-cc0b54776ca1c4c05ec058ff8878f4b8e968930f2fa13391fcf09c6ee4efa085",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/sources",
+      "byteLength": 6670,
+      "sha256": "sha256-6c4950bcef95f8aaad86ff403c1745bcf736b3c9ddcfea88fe9c64eb526507c1",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "text/html; charset=utf-8",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/sw.js",
+      "byteLength": 11805,
+      "sha256": "sha256-9dc33e39d18eb2187a49404ddbac532c2c5085fcf64e4f03aefa09f70ccd439f",
+      "headers": {
+        "cache-control": "public, max-age=0, must-revalidate",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/javascript",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    {
+      "path": "/update.json",
+      "byteLength": 49,
+      "sha256": "sha256-9f8af057ff66d25fc623d4e04b4231a3cfa6346db79a6bff08b8a24275a6aa5c",
+      "headers": {
+        "cache-control": "no-store",
+        "content-security-policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        "content-type": "application/json",
+        "permissions-policy": "accelerometer=(), autoplay=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        "referrer-policy": "no-referrer",
+        "x-content-type-options": "nosniff"
+      }
+    }
+  ],
+  "pathKitWasm": {
+    "path": "/assets/pathkit-TvCMI01v.wasm",
+    "byteLength": 324290,
+    "sha256": "sha256-1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+    "contentType": "application/wasm",
+    "precached": true
+  },
+  "boundary": "HTTP/header/byte readback only; browser Service Worker and offline export require the deployment Playwright gate."
+}

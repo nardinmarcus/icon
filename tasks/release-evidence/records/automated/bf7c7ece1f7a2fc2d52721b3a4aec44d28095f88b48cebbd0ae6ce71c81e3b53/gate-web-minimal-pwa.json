@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53",
+  "requirementId": "web-minimal-pwa",
+  "status": "passed",
+  "observedAt": "2026-07-28T21:19:39.925Z",
+  "method": "Generated product ZIP consumed by the minimal Web PWA project",
+  "environment": {
+    "os": "darwin arm64",
+    "node": "v22.22.3",
+    "packageVersion": "0.1.0",
+    "vitest": "4.1.10",
+    "playwright": "1.61.1",
+    "vite": "8.1.5",
+    "ci": true,
+    "workers": 1,
+    "retries": 0
+  },
+  "commands": [
+    "npm run toolchain:web:generated"
+  ],
+  "assertions": [
+    "The generated regular, maskable, ICO, and manifest-fragment artifacts passed the Web consumer project."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/automated/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/run.json",
+      "bytes": 5132,
+      "sha256": "sha256-4e83196806fe50707cccfedd744211456f10a05e55b5f9a8ed5e02a11e5856f8"
+    },
+    {
+      "path": "tasks/release-evidence/records/automated/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/07-web-generated.log",
+      "bytes": 4824,
+      "sha256": "sha256-ac92b797e3fad490c3209b160f2e239b48695ac1db26ec5c5c3956910a77428d"
+    }
+  ]
+}

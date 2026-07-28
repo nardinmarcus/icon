@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-28T21:36:05.936Z",
+  "candidateId": "sha256-bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53",
+  "origin": "https://e42d2a3b.icon-ai0.pages.dev",
+  "browser": {
+    "engine": "webkit",
+    "version": "26.5",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15"
+  },
+  "serviceWorkerControlled": true,
+  "serviceWorkerReadiness": [
+    {
+      "phase": "before-ready",
+      "elapsedMs": 0,
+      "state": {
+        "available": true,
+        "href": "https://e42d2a3b.icon-ai0.pages.dev/",
+        "controller": null,
+        "registrations": []
+      }
+    },
+    {
+      "phase": "ready",
+      "elapsedMs": 19375,
+      "state": {
+        "available": true,
+        "href": "https://e42d2a3b.icon-ai0.pages.dev/",
+        "controller": null,
+        "registrations": [
+          {
+            "scope": "https://e42d2a3b.icon-ai0.pages.dev/",
+            "installing": null,
+            "waiting": null,
+            "active": {
+              "scriptURL": "https://e42d2a3b.icon-ai0.pages.dev/sw.js",
+              "state": "activated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "phase": "before-navigation",
+      "elapsedMs": 19383,
+      "state": {
+        "available": true,
+        "href": "https://e42d2a3b.icon-ai0.pages.dev/",
+        "controller": null,
+        "registrations": [
+          {
+            "scope": "https://e42d2a3b.icon-ai0.pages.dev/",
+            "installing": null,
+            "waiting": null,
+            "active": {
+              "scriptURL": "https://e42d2a3b.icon-ai0.pages.dev/sw.js",
+              "state": "activated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "phase": "controlled",
+      "elapsedMs": 19612,
+      "state": {
+        "available": true,
+        "href": "https://e42d2a3b.icon-ai0.pages.dev/",
+        "controller": "https://e42d2a3b.icon-ai0.pages.dev/sw.js",
+        "registrations": [
+          {
+            "scope": "https://e42d2a3b.icon-ai0.pages.dev/",
+            "installing": null,
+            "waiting": null,
+            "active": {
+              "scriptURL": "https://e42d2a3b.icon-ai0.pages.dev/sw.js",
+              "state": "activated"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "offlineReloadReadiness": [],
+  "webkitConnectProxy": {
+    "state": "cutoff",
+    "acceptedConnects": 2,
+    "rejectedAttempts": 2,
+    "rejectedConnects": 2,
+    "rejectedHttpRequests": 0,
+    "activeTunnels": 0,
+    "tunnelsClosedAtCutoff": 2,
+    "postCutoff": {
+      "attempts": 2,
+      "successfulUpstreamConnections": 0,
+      "forwardedOriginBytes": 0
+    }
+  },
+  "phases": [
+    {
+      "phase": "webkit-proxy-started",
+      "elapsedMs": 1206
+    },
+    {
+      "phase": "initial-navigation-started",
+      "elapsedMs": 1206
+    },
+    {
+      "phase": "initial-navigation-completed",
+      "elapsedMs": 2671
+    },
+    {
+      "phase": "service-worker-controlled",
+      "elapsedMs": 22325
+    },
+    {
+      "phase": "online-download-started",
+      "elapsedMs": 22534
+    },
+    {
+      "phase": "online-download-completed",
+      "elapsedMs": 23261
+    },
+    {
+      "phase": "offline-reload-started",
+      "elapsedMs": 24191
+    },
+    {
+      "phase": "webkit-proxy-cutoff",
+      "elapsedMs": 24199
+    },
+    {
+      "phase": "offline-new-document-observed",
+      "elapsedMs": 24366
+    },
+    {
+      "phase": "offline-reload-completed",
+      "elapsedMs": 24366
+    },
+    {
+      "phase": "offline-shell-interactive",
+      "elapsedMs": 24529
+    },
+    {
+      "phase": "offline-download-started",
+      "elapsedMs": 24545
+    },
+    {
+      "phase": "offline-download-completed",
+      "elapsedMs": 25186
+    }
+  ],
+  "serverLifecycle": {
+    "kind": "remote-deployed-origin",
+    "managedByTest": false
+  },
+  "onlineZip": {
+    "sha256": "sha256-b07e4ad0bb6d5b702376a0c13ea183ed3616280c5e40fc324e439ab2bfe241cc",
+    "artifacts": 28,
+    "entries": 29
+  },
+  "offlineZip": {
+    "sha256": "sha256-2e19a8a731e7d03c33afcba1dddded3a7b10e3ad7794fba1e4732e1260fd35b9",
+    "artifacts": 28,
+    "entries": 29
+  },
+  "boundary": "Browser deployment smoke; real Safari/iOS Safari and the full two-version support matrix remain separate gates."
+}

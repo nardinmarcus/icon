@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-28T21:38:06.006Z",
+  "candidateId": "sha256-bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53",
+  "origin": "https://icon.namooca.com",
+  "browser": {
+    "engine": "firefox",
+    "version": "151.0",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:151.0) Gecko/20100101 Firefox/151.0"
+  },
+  "serviceWorkerControlled": true,
+  "serviceWorkerReadiness": [
+    {
+      "phase": "before-ready",
+      "elapsedMs": 0,
+      "state": {
+        "available": true,
+        "href": "https://icon.namooca.com/",
+        "controller": null,
+        "registrations": []
+      }
+    },
+    {
+      "phase": "ready",
+      "elapsedMs": 33756,
+      "state": {
+        "available": true,
+        "href": "https://icon.namooca.com/",
+        "controller": null,
+        "registrations": [
+          {
+            "scope": "https://icon.namooca.com/",
+            "installing": null,
+            "waiting": null,
+            "active": {
+              "scriptURL": "https://icon.namooca.com/sw.js",
+              "state": "activated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "phase": "before-navigation",
+      "elapsedMs": 33774,
+      "state": {
+        "available": true,
+        "href": "https://icon.namooca.com/",
+        "controller": null,
+        "registrations": [
+          {
+            "scope": "https://icon.namooca.com/",
+            "installing": null,
+            "waiting": null,
+            "active": {
+              "scriptURL": "https://icon.namooca.com/sw.js",
+              "state": "activated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "phase": "controlled",
+      "elapsedMs": 33979,
+      "state": {
+        "available": true,
+        "href": "https://icon.namooca.com/",
+        "controller": "https://icon.namooca.com/sw.js",
+        "registrations": [
+          {
+            "scope": "https://icon.namooca.com/",
+            "installing": null,
+            "waiting": null,
+            "active": {
+              "scriptURL": "https://icon.namooca.com/sw.js",
+              "state": "activated"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "offlineReloadReadiness": [
+    {
+      "phase": "strategy-selected",
+      "elapsedMs": 7,
+      "strategy": "exact-route"
+    },
+    {
+      "phase": "route-installed",
+      "elapsedMs": 15,
+      "strategy": "exact-route"
+    },
+    {
+      "phase": "simulation-enabled",
+      "elapsedMs": 18,
+      "strategy": "exact-route"
+    },
+    {
+      "phase": "origin-route-isolated",
+      "elapsedMs": 18,
+      "strategy": "exact-route"
+    },
+    {
+      "phase": "reload-started",
+      "elapsedMs": 18,
+      "strategy": "exact-route"
+    },
+    {
+      "phase": "reload-document-observed",
+      "elapsedMs": 213,
+      "strategy": "exact-route"
+    },
+    {
+      "phase": "app-shell-interactive",
+      "elapsedMs": 302,
+      "strategy": "exact-route"
+    },
+    {
+      "phase": "reload-completed",
+      "elapsedMs": 302,
+      "strategy": "exact-route"
+    }
+  ],
+  "webkitConnectProxy": null,
+  "phases": [
+    {
+      "phase": "initial-navigation-started",
+      "elapsedMs": 803
+    },
+    {
+      "phase": "initial-navigation-completed",
+      "elapsedMs": 2080
+    },
+    {
+      "phase": "service-worker-controlled",
+      "elapsedMs": 36080
+    },
+    {
+      "phase": "online-download-started",
+      "elapsedMs": 36251
+    },
+    {
+      "phase": "online-download-completed",
+      "elapsedMs": 36854
+    },
+    {
+      "phase": "offline-reload-started",
+      "elapsedMs": 37801
+    },
+    {
+      "phase": "offline-reload-completed",
+      "elapsedMs": 38104
+    },
+    {
+      "phase": "offline-download-started",
+      "elapsedMs": 38160
+    },
+    {
+      "phase": "offline-download-completed",
+      "elapsedMs": 38699
+    }
+  ],
+  "serverLifecycle": {
+    "kind": "remote-deployed-origin",
+    "managedByTest": false
+  },
+  "onlineZip": {
+    "sha256": "sha256-70da8a6c35714f22346fa4e8c27989240277d99a432d32b5cc8007eea08416ed",
+    "artifacts": 28,
+    "entries": 29
+  },
+  "offlineZip": {
+    "sha256": "sha256-e9130f410829209a0e8c901866d642937bed63948d9022649314066cdf53f438",
+    "artifacts": 28,
+    "entries": 29
+  },
+  "boundary": "Browser deployment smoke; real Safari/iOS Safari and the full two-version support matrix remain separate gates."
+}

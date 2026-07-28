@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-07-28T21:37:17.635Z",
+  "candidateId": "sha256-bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53",
+  "origin": "https://icon.namooca.com",
+  "browser": {
+    "engine": "chromium",
+    "version": "149.0.7827.55",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.7827.55 Safari/537.36"
+  },
+  "serviceWorkerControlled": true,
+  "serviceWorkerReadiness": [
+    {
+      "phase": "before-ready",
+      "elapsedMs": 0,
+      "state": {
+        "available": true,
+        "href": "https://icon.namooca.com/",
+        "controller": null,
+        "registrations": []
+      }
+    },
+    {
+      "phase": "ready",
+      "elapsedMs": 32499,
+      "state": {
+        "available": true,
+        "href": "https://icon.namooca.com/",
+        "controller": null,
+        "registrations": [
+          {
+            "scope": "https://icon.namooca.com/",
+            "installing": null,
+            "waiting": null,
+            "active": {
+              "scriptURL": "https://icon.namooca.com/sw.js",
+              "state": "activated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "phase": "before-navigation",
+      "elapsedMs": 32513,
+      "state": {
+        "available": true,
+        "href": "https://icon.namooca.com/",
+        "controller": null,
+        "registrations": [
+          {
+            "scope": "https://icon.namooca.com/",
+            "installing": null,
+            "waiting": null,
+            "active": {
+              "scriptURL": "https://icon.namooca.com/sw.js",
+              "state": "activated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "phase": "controlled",
+      "elapsedMs": 32676,
+      "state": {
+        "available": true,
+        "href": "https://icon.namooca.com/",
+        "controller": "https://icon.namooca.com/sw.js",
+        "registrations": [
+          {
+            "scope": "https://icon.namooca.com/",
+            "installing": null,
+            "waiting": null,
+            "active": {
+              "scriptURL": "https://icon.namooca.com/sw.js",
+              "state": "activated"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "offlineReloadReadiness": [],
+  "webkitConnectProxy": null,
+  "phases": [
+    {
+      "phase": "initial-navigation-started",
+      "elapsedMs": 772
+    },
+    {
+      "phase": "initial-navigation-completed",
+      "elapsedMs": 2451
+    },
+    {
+      "phase": "service-worker-controlled",
+      "elapsedMs": 35138
+    },
+    {
+      "phase": "online-download-started",
+      "elapsedMs": 35255
+    },
+    {
+      "phase": "online-download-completed",
+      "elapsedMs": 35712
+    },
+    {
+      "phase": "offline-reload-started",
+      "elapsedMs": 36622
+    },
+    {
+      "phase": "offline-enabled",
+      "elapsedMs": 36631
+    },
+    {
+      "phase": "offline-reload-completed",
+      "elapsedMs": 36742
+    },
+    {
+      "phase": "offline-download-started",
+      "elapsedMs": 36875
+    },
+    {
+      "phase": "offline-download-completed",
+      "elapsedMs": 37246
+    }
+  ],
+  "serverLifecycle": {
+    "kind": "remote-deployed-origin",
+    "managedByTest": false
+  },
+  "onlineZip": {
+    "sha256": "sha256-5fb11f68d82b6a3e699e1ab23357f71eacff9a3758b041b4ea102d6cb5649394",
+    "artifacts": 28,
+    "entries": 29
+  },
+  "offlineZip": {
+    "sha256": "sha256-135c9c940cda0a0eacc24b31b56203e8ac10f918c50e1637da533be56387991d",
+    "artifacts": 28,
+    "entries": 29
+  },
+  "boundary": "Browser deployment smoke; real Safari/iOS Safari and the full two-version support matrix remain separate gates."
+}

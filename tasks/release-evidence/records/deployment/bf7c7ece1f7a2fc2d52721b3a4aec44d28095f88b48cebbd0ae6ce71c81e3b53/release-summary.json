@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "recordedAt": "2026-07-28T21:39:41Z",
+  "releaseAuthority": {
+    "issues": [88, 93, 94],
+    "mode": "mutation-authorized",
+    "attemptBudget": 1,
+    "attemptCount": 1,
+    "uploadRetryCount": 0,
+    "rollbackAttemptCount": 0
+  },
+  "source": {
+    "repository": "nardinmarcus/icon",
+    "commit": "8f7fd02c22ed05b5bb9c77084afc5170df209f2e",
+    "candidateId": "sha256-bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53",
+    "browserPlanId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6"
+  },
+  "localReleaseGates": {
+    "automatedEvidence": {
+      "status": "passed",
+      "executionCount": 1,
+      "record": "tasks/release-evidence/records/automated/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/run.json",
+      "vitest": "55 files, 595 tests",
+      "playwright": "207 tests, Chromium then Firefox then WebKit, one worker, zero retries",
+      "npmAuditLow": "0 vulnerabilities"
+    },
+    "buildBudget": {
+      "status": "passed",
+      "entry": "assets/index-DZsPM_qy.js",
+      "entryBytes": 999141,
+      "entrySha256": "sha256-89b19a0fd537ed668a108216794351d119f2f5f3eb56c4c4a2673d7c3a2db1db",
+      "gzipBytes": 270764,
+      "gzipBudgetBytes": 358400,
+      "bundleSha256": "sha256-4eee92cc2cd20322125e4247c2d54b83fbc69926dcd28b746440124cee4cd179"
+    }
+  },
+  "artifactSeal": {
+    "status": "verified-before-and-after-upload",
+    "helperSha256": "sha256-42365392c33caeff7fae91632ea0c2f8c42fb7f146e9cc3f32817637ac553daa",
+    "stagingProfile": "static-pages",
+    "snapshotLayout": "static",
+    "entryCount": 265,
+    "fileCount": 259,
+    "directoryCount": 6,
+    "totalBytes": 51350839,
+    "manifestRecords": 265,
+    "manifestBytes": 46476,
+    "manifestSha256": "sha256-5b28b486ef1c589ed6f7f94088d6f60fdc441540aa3a39c551f4badf2e0515a9",
+    "limitsSha256": "sha256-8c7ecb0a3a0fe843dfc1f50a9d602f4fe735ad5b760fbd38f9a654e12a7a5289",
+    "evidenceRootMode": "0700",
+    "snapshotMode": "0500",
+    "providerControlRootMode": "0700",
+    "correctedPreVerifyLogSha256": "sha256-097275a82eaa5c968c97b549e9f8360a8fb8cfc564cee98e727a47db2ea023b8",
+    "postVerifyLogSha256": "sha256-b37ca8b329021e2fdba3ea4d37c2123f65a926961e336c2dcdf82f95cc234851"
+  },
+  "preUploadInvocationCorrections": [
+    {
+      "classification": "local-cli-argument-shape",
+      "reasonCode": "SNAPSHOT_SOURCE_REQUIRED",
+      "uploadAttemptCountAtEvent": 0,
+      "providerMutation": false,
+      "resolution": "The verify artifact root was corrected from dist to the frozen mode-0500 sealed envelope.",
+      "blockedLogSha256": "sha256-f2bc6c8d15b823d87f421542ebbf8e5606e08dc354bdbe4c263cc963fbb3fc0d"
+    },
+    {
+      "classification": "local-json-field-parser",
+      "uploadAttemptCountAtEvent": 0,
+      "providerMutation": false,
+      "resolution": "The already captured Wrangler JSON used humanized Project Name and Project Domains keys; the captured values matched icon, icon-ai0.pages.dev, and icon.namooca.com. No provider query was repeated."
+    }
+  ],
+  "provider": {
+    "accountId": "4f16b53a560765de8773b667ead62bd8",
+    "accountName": "nardinmarcus",
+    "project": "icon",
+    "productionBranch": "main",
+    "domains": ["icon-ai0.pages.dev", "icon.namooca.com"],
+    "preUploadLatestDeploymentId": "90335a08-a709-4a41-9a2a-f294e830d1b4",
+    "deploymentId": "e42d2a3b-35e0-4a8c-9209-b9ccc68f345b",
+    "immutableUrl": "https://e42d2a3b.icon-ai0.pages.dev",
+    "canonicalUrl": "https://icon.namooca.com",
+    "environment": "Production",
+    "branch": "main",
+    "providerSource": "8f7fd02",
+    "uploadStartedAt": "2026-07-28T21:32:26Z",
+    "uploadFinishedAt": "2026-07-28T21:32:32Z",
+    "uploadExitCode": 0,
+    "uploadStdoutBytes": 401,
+    "uploadStdoutSha256": "sha256-db6dd0721d510748d0562b0940e798038bdc32bb1c3402aa1b9a4542f48789c3",
+    "uploadStderrBytes": 0,
+    "uploadStderrSha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "httpReadback": {
+    "status": "passed",
+    "resourceCountPerOrigin": 11,
+    "index": {
+      "bytes": 750,
+      "sha256": "sha256-3213b2235f19e9bac6fb7b9208c99915a1c1818ab1fe51b8fce85d0c90ce3922"
+    },
+    "htmlEntry": {
+      "path": "/assets/index-DZsPM_qy.js",
+      "bytes": 999141,
+      "sha256": "sha256-89b19a0fd537ed668a108216794351d119f2f5f3eb56c4c4a2673d7c3a2db1db"
+    },
+    "serviceWorker": {
+      "path": "/sw.js",
+      "bytes": 11805,
+      "sha256": "sha256-9dc33e39d18eb2187a49404ddbac532c2c5085fcf64e4f03aefa09f70ccd439f"
+    },
+    "pathKitWasm": {
+      "path": "/assets/pathkit-TvCMI01v.wasm",
+      "bytes": 324290,
+      "sha256": "sha256-1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+      "contentType": "application/wasm",
+      "precached": true
+    },
+    "headers": {
+      "htmlCacheControl": "public, max-age=0, must-revalidate",
+      "hashedAssetCacheControl": "public, max-age=31536000, immutable",
+      "updateJsonCacheControl": "no-store",
+      "xContentTypeOptions": "nosniff",
+      "referrerPolicy": "no-referrer"
+    },
+    "evidence": [
+      {
+        "path": "tasks/release-evidence/records/deployment/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/immutable-http.json",
+        "sha256": "sha256-f7dc3c72b342b42437ea09894af7d35bd1713327053d0c369facaddaa86f24c4"
+      },
+      {
+        "path": "tasks/release-evidence/records/deployment/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/canonical-http.json",
+        "sha256": "sha256-c1e2a4aa1d0269734d63484087c385cbecc9d7e3307593e0bda77225d43627c1"
+      }
+    ]
+  },
+  "browserAcceptance": {
+    "status": "passed",
+    "workers": 1,
+    "retries": 0,
+    "order": [
+      "immutable/chromium",
+      "immutable/firefox",
+      "immutable/webkit",
+      "canonical/chromium",
+      "canonical/firefox",
+      "canonical/webkit"
+    ],
+    "journey": ["Source", "Preview", "Save/Open", "Doctor", "Download", "offline reload"],
+    "serviceWorkerControlled": true,
+    "zipArtifactCount": 28,
+    "zipEntryCount": 29,
+    "webkitPostCutoff": {
+      "immutable": {
+        "attempts": 2,
+        "successfulUpstreamConnections": 0,
+        "forwardedOriginBytes": 0,
+        "rejectedLocalConnectAttempts": 2
+      },
+      "canonical": {
+        "attempts": 2,
+        "successfulUpstreamConnections": 0,
+        "forwardedOriginBytes": 0,
+        "rejectedLocalConnectAttempts": 2
+      }
+    },
+    "evidence": [
+      {"path": "tasks/release-evidence/records/deployment/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/immutable-chromium.json", "sha256": "sha256-b8e9a1ad19eb67994466a10019f3590ec18537aadb721c9004d0fb2cbadd0cdd"},
+      {"path": "tasks/release-evidence/records/deployment/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/immutable-firefox.json", "sha256": "sha256-fd79f00bd0c80e64a1136e9ba2a46a19b9489254c40140ad02eb6ffa159de6c3"},
+      {"path": "tasks/release-evidence/records/deployment/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/immutable-webkit.json", "sha256": "sha256-5f5ddb0633b499c63759b23de4afdd46c2ed4b823ac52a756447f6c909b66f74"},
+      {"path": "tasks/release-evidence/records/deployment/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/canonical-chromium.json", "sha256": "sha256-7ac3e7db839f21e071dbca2a74420f5de9c87cbf3f5c79fd01cf62132af89af4"},
+      {"path": "tasks/release-evidence/records/deployment/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/canonical-firefox.json", "sha256": "sha256-5e281e902c0a158c8266dbc401b20511a24ed4fbbe6ef55586836cf0e4a94c1c"},
+      {"path": "tasks/release-evidence/records/deployment/bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53/canonical-webkit.json", "sha256": "sha256-fbf6f8ceff944266923ebc68a0b5f2917bbefea54f0f985e38633ea2ffb8732f"}
+    ]
+  },
+  "issueCloseout": {
+    "88": "closed",
+    "93": "closed",
+    "94": "closed"
+  },
+  "terminalStatement": "Candidate sha256-bf7c7ece1f7a2fc2d52721b3a4aec44d28095f88b48cebbd0ae6ce71c81e3b53 was uploaded exactly once to the fixed Cloudflare Pages project and passed immutable plus canonical HTTP closure and six zero-retry browser acceptance runs."
+}
