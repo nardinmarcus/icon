@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { isIP } from 'node:net'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { expect, test, type Download, type Page } from '@playwright/test'
+import { devices, expect, test, type BrowserContext, type Download, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
+import { startWebKitConnectProxy, type WebKitConnectProxy } from './helpers/connect-proxy'
 import {
   reloadDeployedFirefoxOffline,
   waitForControlledServiceWorker,
@@ -17,6 +18,11 @@ const candidateId = process.env.ICON_RELEASE_CANDIDATE_ID ?? ''
 const configuredOrigin = process.env.ICON_DEPLOYED_ORIGIN ?? ''
 const evidencePath = path.join(process.cwd(), '.tmp/deployment/browser-readback.json')
 const fixturePath = path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg')
+const webkitDeviceContextOptions = (() => {
+  const { defaultBrowserType, ...contextOptions } = devices['Desktop Safari']
+  if (defaultBrowserType !== 'webkit') throw new Error('Desktop Safari must resolve to WebKit.')
+  return contextOptions
+})()
 
 function verifyCandidateIdentity(): void {
   const verification = spawnSync(
@@ -71,8 +77,8 @@ async function downloadDefault(page: Page): Promise<Readonly<{ sha256: string; a
 test('production origin survives a controlled offline reload and exports the default three-target ZIP', async ({
   browser,
   browserName,
-  context,
-  page,
+  context: fixtureContext,
+  page: fixturePage,
 }) => {
   await mkdir(path.dirname(evidencePath), { recursive: true })
   await writeFile(evidencePath, `${JSON.stringify({
@@ -89,7 +95,10 @@ test('production origin survives a controlled offline reload and exports the def
   let primaryFailure: unknown
   let cleanupFailed = false
   let cleanupFailure: unknown
-  context.once('close', () => { contextClosed = true })
+  let context = fixtureContext
+  let page = fixturePage
+  let webkitContext: BrowserContext | undefined
+  let webkitProxy: WebKitConnectProxy | undefined
   const startedAt = performance.now()
   const phases: Readonly<{ phase: string; elapsedMs: number }>[] = []
   const offlineReloadReadiness: OfflineReloadEvent[] = []
@@ -118,6 +127,19 @@ test('production origin survives a controlled offline reload and exports the def
       throw new Error('ICON_DEPLOYED_ORIGIN must be the exact HTTPS origin.')
     }
 
+    if (browserName === 'webkit') {
+      webkitProxy = await startWebKitConnectProxy(origin)
+      webkitContext = await browser.newContext({
+        ...webkitDeviceContextOptions,
+        baseURL: origin.origin,
+        proxy: { server: webkitProxy.url },
+      })
+      context = webkitContext
+      page = await context.newPage()
+      recordPhase('webkit-proxy-started')
+    }
+    context.once('close', () => { contextClosed = true })
+
     recordPhase('initial-navigation-started')
     const response = await page.goto('/', { waitUntil: 'domcontentloaded' })
     expect(response?.status()).toBe(200)
@@ -143,6 +165,37 @@ test('production origin survives a controlled offline reload and exports the def
         browserName,
         onEvent: (event) => offlineReloadReadiness.push(event),
       })
+    } else if (browserName === 'webkit') {
+      if (!webkitProxy) throw new Error('WebKit CONNECT proxy is unavailable.')
+      const documentMarker = {
+        property: `__issue96OfflineReload_${randomUUID().replaceAll('-', '')}`,
+        currentToken: randomUUID(),
+        futureToken: randomUUID(),
+      }
+      await page.evaluate(({ property, currentToken }) => {
+        Object.defineProperty(globalThis, property, {
+          configurable: false,
+          enumerable: false,
+          value: currentToken,
+          writable: false,
+        })
+      }, documentMarker)
+      await context.addInitScript(({ property, futureToken }) => {
+        Object.defineProperty(globalThis, property, {
+          configurable: false,
+          enumerable: false,
+          value: futureToken,
+          writable: false,
+        })
+      }, documentMarker)
+      webkitProxy.cutoff()
+      recordPhase('webkit-proxy-cutoff')
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      expect(await page.evaluate(
+        (property) => (globalThis as Record<string, unknown>)[property],
+        documentMarker.property,
+      )).toBe(documentMarker.futureToken)
+      recordPhase('offline-new-document-observed')
     } else {
       await context.setOffline(true)
       offlineEnabled = true
@@ -153,10 +206,18 @@ test('production origin survives a controlled offline reload and exports the def
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
     await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    if (browserName === 'webkit') {
+      await page.locator('[role="tab"]:not([disabled])').first().click({ trial: true })
+      recordPhase('offline-shell-interactive')
+    }
     await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.82')
     recordPhase('offline-download-started')
     const offlineZip = await downloadDefault(page)
     recordPhase('offline-download-completed')
+    if (webkitProxy) {
+      expect(webkitProxy.snapshot().postCutoff.successfulUpstreamConnections).toBe(0)
+      expect(webkitProxy.snapshot().postCutoff.forwardedOriginBytes).toBe(0)
+    }
 
     verifyCandidateIdentity()
 
@@ -174,6 +235,7 @@ test('production origin survives a controlled offline reload and exports the def
       serviceWorkerControlled: await page.evaluate(() => Boolean(navigator.serviceWorker.controller)),
       serviceWorkerReadiness,
       offlineReloadReadiness,
+      webkitConnectProxy: webkitProxy?.snapshot() ?? null,
       phases,
       serverLifecycle: { kind: 'remote-deployed-origin', managedByTest: false },
       onlineZip,
@@ -194,6 +256,7 @@ test('production origin survives a controlled offline reload and exports the def
       message: error instanceof Error ? error.message : 'Deployment browser readback failed.',
       serviceWorkerReadiness,
       offlineReloadReadiness,
+      webkitConnectProxy: webkitProxy?.snapshot() ?? null,
       phases,
       serverLifecycle: { kind: 'remote-deployed-origin', managedByTest: false },
     }, null, 2)}\n`)
@@ -203,6 +266,22 @@ test('production origin survives a controlled offline reload and exports the def
     } catch (error) {
       cleanupFailed = true
       cleanupFailure = error
+    }
+    try {
+      if (!contextClosed) await webkitContext?.close()
+    } catch (error) {
+      if (!cleanupFailed) {
+        cleanupFailed = true
+        cleanupFailure = error
+      }
+    }
+    try {
+      await webkitProxy?.close()
+    } catch (error) {
+      if (!cleanupFailed) {
+        cleanupFailed = true
+        cleanupFailure = error
+      }
     }
   }
   if (primaryFailed) throw primaryFailure
