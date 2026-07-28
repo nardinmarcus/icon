@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "status": "success",
+  "recordedAt": "2026-07-28T18:25:32Z",
+  "provider": "Cloudflare Pages",
+  "accountName": "nardinmarcus",
+  "accountFingerprint": "sha256:946a0222b2ac",
+  "project": "icon",
+  "productionBranch": "main",
+  "sourceCommit": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+  "candidateId": "sha256-1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4",
+  "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6",
+  "attemptBudget": 1,
+  "attemptCount": 1,
+  "exitCode": 0,
+  "deployment": {
+    "id": "90335a08-a709-4a41-9a2a-f294e830d1b4",
+    "url": "https://90335a08.icon-ai0.pages.dev",
+    "canonicalUrl": "https://icon.namooca.com",
+    "sourceCommitShort": "0687098",
+    "environment": "Production",
+    "previousProductionDeploymentId": "d26f323a-329e-4f75-8992-b93cdc8b7804",
+    "previousProductionSourceCommitShort": "e809024",
+    "providerRevisionChanged": true,
+    "verifiedLatestAfterUpload": true
+  },
+  "command": {
+    "shape": "wrangler pages deploy <absolute-sealed-snapshot-static-root> --project-name icon --branch main --commit-hash <source> --commit-message <candidate> --commit-dirty=false --no-bundle",
+    "workingDirectoryRole": "writable-provider-control-root",
+    "artifactArgumentRole": "sealed-snapshot-static-root",
+    "artifactArgumentAbsolute": true,
+    "stdoutBytes": 293,
+    "stdoutSha256": "sha256-704863020a5793826bce22deaeeddf477913f160857b1d919645388a5e1b0035",
+    "stderrBytes": 0,
+    "stderrSha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "executionIsolation": {
+    "providerControlRootMode": "0700",
+    "providerControlRootWritable": true,
+    "evidenceRootMode": "0700",
+    "rootsDistinct": true,
+    "snapshotMode": "0500",
+    "snapshotWritable": false,
+    "wranglerStateConfinedToProviderControlRoot": true,
+    "machineAssertions": "passed"
+  },
+  "artifact": {
+    "preUploadVerify": "ARTIFACT_VERIFIED",
+    "postUploadVerify": "ARTIFACT_VERIFIED",
+    "manifestSha256": "sha256-5b28b486ef1c589ed6f7f94088d6f60fdc441540aa3a39c551f4badf2e0515a9",
+    "limitsSha256": "sha256-8c7ecb0a3a0fe843dfc1f50a9d602f4fe735ad5b760fbd38f9a654e12a7a5289",
+    "fileCount": 259,
+    "totalBytes": 51350839
+  },
+  "terminalActions": {
+    "uploadRetryAttempted": false,
+    "rollbackAttempted": false,
+    "projectAccountBranchOrDomainChanged": false
+  },
+  "rawOutput": {
+    "retainedInRepository": false,
+    "storage": "private-mode-0700-provider-control-root",
+    "terminalDisposition": "safe-delete-after-evidence-push"
+  }
+}

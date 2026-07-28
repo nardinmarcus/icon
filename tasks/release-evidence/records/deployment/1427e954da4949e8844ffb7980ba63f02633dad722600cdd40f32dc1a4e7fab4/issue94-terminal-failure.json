@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "evidenceStatus": "FAILED",
+  "classification": "TERMINAL_FAILURE",
+  "releaseState": "RELEASE_UNVERIFIED",
+  "phase": "production-browser-acceptance",
+  "recordedAt": "2026-07-28T18:25:32Z",
+  "authority": {
+    "issues": [
+      94,
+      93,
+      88
+    ],
+    "followUpIssue": 95
+  },
+  "sourceCommit": "068709806b0a7c89dd4118a9ed2293970a3e6232",
+  "evidenceBaseCommit": "b11e727861c422ed6ffb44df80f90f1566119ed4",
+  "candidateId": "sha256-1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4",
+  "planId": "sha256-a7c55f028a561d05b2a239030ad033d17d63e1a964c001026089e23738b7d0a6",
+  "committedFormalRun": {
+    "status": "passed-and-reverified",
+    "stepCount": 9,
+    "exitZeroStepCount": 9,
+    "verifiedLogIdentityCount": 9,
+    "unitTests": 594,
+    "threeEngineE2eTests": 207,
+    "workers": 1,
+    "retries": 0,
+    "webGeneratedTests": 3,
+    "canonicalGoldenTests": 1,
+    "dependencyAuditVulnerabilities": 0
+  },
+  "freshArtifactGates": {
+    "dependencyInstall": "passed",
+    "build": "passed",
+    "publicVerifier": "passed",
+    "buildBudget": {
+      "status": "passed",
+      "gzipBytes": 270764,
+      "budgetBytes": 358400
+    }
+  },
+  "artifactSeal": {
+    "physicalEvidenceRootVerified": true,
+    "providerControlRootVerified": true,
+    "rootsDistinct": true,
+    "createInvocationCount": 1,
+    "status": "CREATED",
+    "manifestSha256": "sha256-5b28b486ef1c589ed6f7f94088d6f60fdc441540aa3a39c551f4badf2e0515a9",
+    "limitsSha256": "sha256-8c7ecb0a3a0fe843dfc1f50a9d602f4fe735ad5b760fbd38f9a654e12a7a5289",
+    "fileCount": 259,
+    "directoryCount": 6,
+    "totalBytes": 51350839,
+    "preUploadVerify": "ARTIFACT_VERIFIED",
+    "postUploadVerify": "ARTIFACT_VERIFIED"
+  },
+  "upload": {
+    "status": "passed",
+    "attemptCount": 1,
+    "exitCode": 0,
+    "deploymentId": "90335a08-a709-4a41-9a2a-f294e830d1b4",
+    "immutableUrl": "https://90335a08.icon-ai0.pages.dev",
+    "canonicalUrl": "https://icon.namooca.com",
+    "providerSourceCommitShort": "0687098",
+    "providerRevisionChanged": true,
+    "latestRevisionPostverified": true,
+    "record": "tasks/release-evidence/records/deployment/1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4/issue94-provider-upload.json"
+  },
+  "httpClosure": {
+    "status": "passed",
+    "immutable": {
+      "origin": "https://90335a08.icon-ai0.pages.dev",
+      "resourceCount": 11,
+      "record": "tasks/release-evidence/records/deployment/1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4/issue94-http-immutable.json",
+      "recordSha256": "sha256-799d53df8aa955d04a332f1ecadefb040424c81fc606dee7f6674fd389f094e7"
+    },
+    "canonical": {
+      "origin": "https://icon.namooca.com",
+      "resourceCount": 11,
+      "record": "tasks/release-evidence/records/deployment/1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4/issue94-http-canonical.json",
+      "recordSha256": "sha256-ce9d90af0b8f7da8aeec677871894a933a388886fb7d4098276b843fde3bf4b6"
+    },
+    "entry": {
+      "path": "/assets/index-DZsPM_qy.js",
+      "bytes": 999141,
+      "sha256": "sha256-89b19a0fd537ed668a108216794351d119f2f5f3eb56c4c4a2673d7c3a2db1db"
+    },
+    "serviceWorker": {
+      "path": "/sw.js",
+      "bytes": 11805,
+      "sha256": "sha256-9dc33e39d18eb2187a49404ddbac532c2c5085fcf64e4f03aefa09f70ccd439f"
+    },
+    "webManifest": {
+      "path": "/manifest.webmanifest",
+      "bytes": 238,
+      "sha256": "sha256-9ce63058aad6c4e2d58ad18541d3094045fe315ea9f7f5906485ba3385d440ad"
+    },
+    "headers": "passed"
+  },
+  "productionBrowserMatrix": {
+    "contract": {
+      "order": [
+        "chromium",
+        "firefox",
+        "webkit"
+      ],
+      "workers": 1,
+      "retries": 0,
+      "timeoutMs": 180000,
+      "serviceWorkerReadinessMs": 60000,
+      "workflow": "Source -> Preview -> Save/Open -> Doctor -> Download -> exact-route offline zero-origin-fallback"
+    },
+    "chromium": {
+      "status": "passed",
+      "runs": 1,
+      "testsPassed": 1,
+      "testsTotal": 1,
+      "browserVersion": "149.0.7827.55",
+      "serviceWorkerControlled": true,
+      "onlineZipSha256": "sha256-aeb6223a05e1b364c05c579eea043be110bc3552db60e672da84adee20c4136f",
+      "offlineZipSha256": "sha256-ae9895b2141f2bdead45d4cabb8bb4adfde50035d5eab2614464710102752727",
+      "record": "tasks/release-evidence/records/deployment/1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4/issue94-browser-chromium.json",
+      "recordSha256": "sha256-344c7f719b4db64df8ee50d5f5a7113bd2b3a838e1f33b7ccaabf6a8582f90a1"
+    },
+    "firefox": {
+      "status": "failed",
+      "runs": 1,
+      "browserVersion": "151.0",
+      "firstFailure": true,
+      "serviceWorkerControlled": true,
+      "serviceWorkerControlledElapsedMs": 22096,
+      "onlineDownloadCompleted": true,
+      "failurePhase": "exact-route-offline-reload",
+      "reasonCode": "OFFLINE_RELOAD_TIMEOUT_CONTEXT_TORN_DOWN",
+      "timeoutMs": 180000,
+      "message": "offline reload timed out waiting for domcontentloaded; cleanup then reported browserContext.setOffline(false) with browserContextForId undefined after context teardown",
+      "retryAttempted": false,
+      "record": "tasks/release-evidence/records/deployment/1427e954da4949e8844ffb7980ba63f02633dad722600cdd40f32dc1a4e7fab4/issue94-browser-firefox-failed.json",
+      "recordSha256": "sha256-a3208bc21452102b07eac3fb891b48ccb90fcc91e3bfc2d13e9b7d81f5933231",
+      "privateTraceSha256": "sha256-f1a290a8408676d8eec697dbc364700c6d82adc531d6ae641f70ccdf262d809b"
+    },
+    "webkit": {
+      "status": "not-run-fail-closed",
+      "runs": 0
+    }
+  },
+  "firstFailure": {
+    "gate": "production-browser-firefox",
+    "reasonCode": "OFFLINE_RELOAD_TIMEOUT_CONTEXT_TORN_DOWN",
+    "productionUploadAttemptCount": 1,
+    "browserAttemptCount": 1,
+    "followUpIssue": "https://github.com/nardinmarcus/icon/issues/95"
+  },
+  "terminalState": {
+    "uploadSucceeded": true,
+    "providerRevisionChanged": true,
+    "httpClosurePassed": true,
+    "requiredBrowserMatrixPassed": false,
+    "releaseVerified": false,
+    "uploadRetryAttempted": false,
+    "browserRetryAttempted": false,
+    "rollbackAttempted": false,
+    "projectAccountBranchOrDomainChanged": false,
+    "issue94MayClose": false,
+    "issue93MayClose": false,
+    "issue88MayClose": false,
+    "issuesRemainOpen": true
+  },
+  "terminalReverification": {
+    "liveRemoteMain": "b11e727861c422ed6ffb44df80f90f1566119ed4",
+    "candidate": "matched",
+    "plan": "matched",
+    "providerLatestDeploymentId": "90335a08-a709-4a41-9a2a-f294e830d1b4",
+    "providerLatestSourceCommitShort": "0687098",
+    "profileConfigSha256": "sha256-eb760c3d033f6d4022345aeb601aea475650527ebb45358730e3c32b55cf6532"
+  },
+  "privateEvidence": {
+    "rawProviderOutputRetainedInRepository": false,
+    "rawBrowserTraceRetainedInRepository": false,
+    "storageMode": "private-physical-roots-mode-0700",
+    "terminalDisposition": "safe-delete-after-evidence-push"
+  }
+}
