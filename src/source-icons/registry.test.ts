@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { canonicalJson } from '../core/canonical-json'
 import { sha256Hex, textBytes } from '../export/artifact'
 import { createSafeSvgImporter } from '../import/safe-svg'
@@ -168,6 +168,59 @@ describe('offline Source icon registry', () => {
       expect.objectContaining({ iconId: '1f600', name: 'Grinning face' }),
     ]))
     expect(reversedGrinning.indexRequests).toHaveLength(1)
+  })
+
+  it('compiles Catalog XML without selector-engine listener registration', async () => {
+    const listener = () => undefined
+    const addEventListener = vi.spyOn(window.EventTarget.prototype, 'addEventListener')
+    try {
+      const probeTarget = new window.EventTarget()
+      probeTarget.addEventListener('issue89-listener-probe', listener)
+      probeTarget.removeEventListener('issue89-listener-probe', listener)
+      expect(addEventListener).toHaveBeenCalledOnce()
+      addEventListener.mockClear()
+
+      const fixtureBytes = new Uint8Array(await readFile(fixtureRegistryPath))
+      const manifest = await parseOfflineCoreRegistry(fixtureBytes)
+      const registry = createOfflineSourceIconRegistry({ fetchBytes: publicBytes })
+      const compiler = createCatalogSourceCompiler({
+        safeSvgImporter: createSafeSvgImporter(async (_normalizedSource, width, height) => ({
+          width,
+          height,
+          rgba: new Uint8ClampedArray(width * height * 4).fill(255),
+        })),
+      })
+      const compiledProviders: string[] = []
+
+      for (const provider of ['material-symbols', 'twemoji'] as const) {
+        const descriptor = manifest.shards.find((candidate) => (
+          candidate.kind === 'index' && candidate.provider === provider
+        ))
+        if (!descriptor) throw new Error(`Expected an index shard for ${provider}.`)
+        const shard = await verifyOfflineCoreShard(manifest, descriptor, await publicBytes(descriptor.path))
+        if (shard.kind !== 'index') throw new Error(`Expected index shard ${descriptor.id}.`)
+        const entry = shard.records[0]
+        const variant = entry?.variants[0]
+        if (!entry || !variant) throw new Error(`Expected a registered ${provider} asset.`)
+        const record = await registry.resolve({
+          provider: entry.provider,
+          collectionId: entry.collectionId,
+          iconId: entry.iconId,
+          variant: variant.id,
+        })
+        await compiler.compileCatalogSource(record, {
+          ...(record.colorMode === 'monochrome'
+            ? { color: { red: 18, green: 52, blue: 86, alpha: 255 } }
+            : {}),
+        })
+        compiledProviders.push(provider)
+      }
+
+      expect(compiledProviders).toEqual(['material-symbols', 'twemoji'])
+      expect(addEventListener).not.toHaveBeenCalled()
+    } finally {
+      addEventListener.mockRestore()
+    }
   })
 
   it('compiles every registered public asset through the production Catalog consumer path', async () => {

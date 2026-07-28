@@ -44,7 +44,7 @@ function colorHex(color: Color): string {
 
 function recolorMonochromeSafeSvg(rawSvg: string, color: Color): string {
   const document = new DOMParser().parseFromString(rawSvg, 'image/svg+xml')
-  if (document.querySelector('parsererror')) {
+  if (document.getElementsByTagNameNS('*', 'parsererror').length > 0) {
     throw new IconError('catalog.safe-svg-parse', 'Catalog monochrome SVG is not well-formed XML.')
   }
   const root = document.documentElement
@@ -63,11 +63,12 @@ function recolorMonochromeSafeSvg(rawSvg: string, color: Color): string {
     for (const child of [...root.children].filter((element) => element.localName !== 'defs')) group.append(child)
     root.append(group)
   }
-  for (const element of [root, ...root.querySelectorAll('*')]) {
+  const elements = [root, ...Array.from(root.getElementsByTagName('*'))]
+  for (const element of elements) {
     for (const attribute of ['class', 'aria-hidden', 'data-slot', 'clip-rule']) element.removeAttribute(attribute)
   }
   const paint = colorHex(color)
-  for (const element of [root, ...root.querySelectorAll('*')]) {
+  for (const element of elements) {
     for (const attribute of ['fill', 'stroke'] as const) {
       const value = element.getAttribute(attribute)
       if (value !== null && value.trim().toLowerCase() !== 'none') element.setAttribute(attribute, paint)

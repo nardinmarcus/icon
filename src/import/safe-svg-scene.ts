@@ -385,7 +385,9 @@ function parseResources(root: Element): Pick<SafeSvgScene, 'gradients' | 'clipPa
 
 export function buildSafeSvgScene(normalizedSource: string, width: number, height: number): SafeSvgScene {
   const document = new DOMParser().parseFromString(normalizedSource, 'image/svg+xml')
-  if (document.querySelector('parsererror')) fail('svg.scene-parse', 'Normalized safe SVG is not well-formed XML.')
+  if (document.getElementsByTagNameNS('*', 'parsererror').length > 0) {
+    fail('svg.scene-parse', 'Normalized safe SVG is not well-formed XML.')
+  }
   const root = document.documentElement
   if (root.localName !== 'svg') fail('svg.scene-root', 'Normalized safe SVG must have an svg root.')
   const viewBoxValues = (root.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number)

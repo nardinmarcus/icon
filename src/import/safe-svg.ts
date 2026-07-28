@@ -345,11 +345,13 @@ export function normalizeSafeSvg(input: Readonly<{ name: string; text: string; b
   if (input.byteLength < 1 || input.byteLength > MAX_FILE_BYTES) fail('svg.file-size', 'SVG file must be between 1 byte and 20MB.')
   if (/<!DOCTYPE|<!ENTITY/i.test(input.text)) fail('svg.dtd-forbidden', 'DTD and entity declarations are not supported.')
   const document = new DOMParser().parseFromString(input.text, 'image/svg+xml')
-  if (document.querySelector('parsererror')) fail('svg.parse-error', 'SVG is not well-formed XML.')
+  if (document.getElementsByTagNameNS('*', 'parsererror').length > 0) {
+    fail('svg.parse-error', 'SVG is not well-formed XML.')
+  }
   if (containsProcessingInstruction(document)) fail('svg.processing-instruction', 'XML processing instructions are not supported.')
   const root = document.documentElement
   if (root.localName !== 'svg' || root.namespaceURI !== SVG_NAMESPACE) fail('svg.root-required', 'The root must be an SVG element.')
-  const elements = [root, ...root.querySelectorAll('*')]
+  const elements = [root, ...Array.from(root.getElementsByTagName('*'))]
   if (elements.length > MAX_ELEMENTS) fail('svg.element-limit', `SVG exceeds the ${MAX_ELEMENTS} element limit.`)
 
   const ids = new Map<string, Element>()

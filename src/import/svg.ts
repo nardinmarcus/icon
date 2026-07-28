@@ -240,7 +240,9 @@ async function importPathOnlySvgWithLimits(
   if (/<!DOCTYPE|<!ENTITY/i.test(input.text)) fail('svg.dtd-forbidden', 'DTD and entity declarations are not supported.')
 
   const document = new DOMParser().parseFromString(input.text, 'image/svg+xml')
-  if (document.querySelector('parsererror')) fail('svg.parse-error', 'SVG is not well-formed XML.')
+  if (document.getElementsByTagNameNS('*', 'parsererror').length > 0) {
+    fail('svg.parse-error', 'SVG is not well-formed XML.')
+  }
   if (containsProcessingInstruction(document)) {
     fail('svg.processing-instruction', 'XML processing instructions are outside the safe SVG subset.')
   }
@@ -264,7 +266,7 @@ async function importPathOnlySvgWithLimits(
     }
   }
 
-  const elements = [...root.querySelectorAll('*')]
+  const elements = Array.from(root.getElementsByTagName('*'))
   if (elements.length === 0) fail('svg.paths-required', 'The SVG contains no paths.')
   if (elements.some((element) => element.localName !== 'path' || element.namespaceURI !== SVG_NAMESPACE || element.parentElement !== root)) {
     fail('svg.unsupported-element', 'Slice 1 accepts only path elements directly inside the SVG root.')
