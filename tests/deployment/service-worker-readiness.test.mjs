@@ -8,6 +8,7 @@ import { waitForControlledServiceWorker } from '../e2e/helpers/service-worker-re
 function fakePage({
   initiallyControlled = false,
   activationFails = false,
+  activationDelayMs = null,
   navigationFails = false,
   controlsAfterNavigation = true,
   serviceWorkerAvailable = true,
@@ -22,6 +23,26 @@ function fakePage({
     waiting: null,
     active: { scriptURL: 'http://127.0.0.1:4173/sw.js', state: 'activated' },
   }
+  const scheduledTimers = new Map()
+  let nextTimerId = 1
+  let timerFlushQueued = false
+  const virtualSetTimeout = (callback, delay = 0) => {
+    const timerId = nextTimerId++
+    scheduledTimers.set(timerId, { callback, delay })
+    if (!timerFlushQueued) {
+      timerFlushQueued = true
+      queueMicrotask(() => {
+        timerFlushQueued = false
+        const orderedTimers = [...scheduledTimers.entries()]
+          .toSorted(([, left], [, right]) => left.delay - right.delay)
+        for (const [scheduledId, timer] of orderedTimers) {
+          if (scheduledTimers.delete(scheduledId)) timer.callback()
+        }
+      })
+    }
+    return timerId
+  }
+  const virtualClearTimeout = (timerId) => scheduledTimers.delete(timerId)
   const withBrowserGlobals = async (callback, argument) => {
     const descriptors = Object.fromEntries(['navigator', 'location', 'window'].map((name) => [
       name,
@@ -32,7 +53,9 @@ function fakePage({
         return controlled ? registration.active : null
       },
       get ready() {
-        return activationFails ? Promise.reject(new Error('activation failed')) : Promise.resolve(registration)
+        if (activationFails) return Promise.reject(new Error('activation failed'))
+        if (activationDelayMs === null) return Promise.resolve(registration)
+        return new Promise((resolve) => virtualSetTimeout(() => resolve(registration), activationDelayMs))
       },
       async getRegistrations() {
         if (diagnosticsFail) throw new Error('diagnostics failed')
@@ -42,7 +65,12 @@ function fakePage({
     Object.defineProperties(globalThis, {
       navigator: { configurable: true, value: serviceWorkerAvailable ? { serviceWorker } : {} },
       location: { configurable: true, value: { href: 'http://127.0.0.1:4173/' } },
-      window: { configurable: true, value: { clearTimeout, setTimeout } },
+      window: {
+        configurable: true,
+        value: activationDelayMs === null
+          ? { clearTimeout, setTimeout }
+          : { clearTimeout: virtualClearTimeout, setTimeout: virtualSetTimeout },
+      },
     })
     try {
       return await callback(argument)
@@ -78,6 +106,21 @@ function fakePage({
 
 test('acquires first Service Worker controller through one normal same-URL navigation', async () => {
   const { page, navigations, reloads } = fakePage()
+
+  const events = await waitForControlledServiceWorker(page, { now: () => 0 })
+
+  assert.deepEqual(navigations, ['http://127.0.0.1:4173/'])
+  assert.deepEqual(reloads, [])
+  assert.deepEqual(events.map(({ phase }) => phase), [
+    'before-ready',
+    'ready',
+    'before-navigation',
+    'controlled',
+  ])
+})
+
+test('allows measured production first-install activation beyond the legacy ten-second budget', async () => {
+  const { page, navigations, reloads } = fakePage({ activationDelayMs: 25_850 })
 
   const events = await waitForControlledServiceWorker(page, { now: () => 0 })
 

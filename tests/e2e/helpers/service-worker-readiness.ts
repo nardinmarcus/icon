@@ -35,6 +35,8 @@ type ReadinessOptions = Readonly<{
   onEvent?: (event: ServiceWorkerReadinessEvent) => void
 }>
 
+const SERVICE_WORKER_FIRST_INSTALL_TIMEOUT_MS = 60_000
+
 export type OfflineReloadEvent = Readonly<{
   phase:
     | 'strategy-selected'
@@ -234,7 +236,7 @@ export async function waitForControlledServiceWorker(
       } finally {
         if (timeout !== undefined) window.clearTimeout(timeout)
       }
-    }, 10_000)
+    }, SERVICE_WORKER_FIRST_INSTALL_TIMEOUT_MS)
   } catch (error) {
     await recordFailure('activation-failed')
     throw new Error(`Service Worker activation failed: ${JSON.stringify(events)}`, { cause: error })
