@@ -257,6 +257,36 @@ describe('Source Icons service', () => {
     expect(sourceIconResultIdentity(filled)).toContain('filled')
   })
 
+  it('selects a same-name result by its stable catalog identity', () => {
+    const lucide = searchedResult(entry({
+      provider: 'lucide',
+      collectionId: 'lucide',
+      collectionName: 'Lucide',
+      iconId: 'air-vent',
+      name: 'Air Vent',
+      variant: 'outline',
+    }))
+    const material = searchedResult(entry({ iconId: 'air_vent', name: 'Air Vent' }))
+    const results = [lucide, material]
+    const nameOnlySelection = results.find((result) => result.name === 'Air Vent')
+    const stableSelection = results.find(
+      (result) => result.resultIdentity === sourceIconResultIdentity(material),
+    )
+
+    expect(nameOnlySelection).toMatchObject({
+      provider: 'lucide',
+      collectionId: 'lucide',
+      iconId: 'air-vent',
+      variant: 'outline',
+    })
+    expect(stableSelection).toMatchObject({
+      provider: 'material-symbols',
+      collectionId: 'material-symbols',
+      iconId: 'air_vent',
+      variant: 'filled',
+    })
+  })
+
   it('reconstructs an exact persisted Source result without consulting the registry', () => {
     const home = entry({
       iconId: 'home',

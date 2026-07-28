@@ -844,10 +844,12 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   }
 
   await search.fill('home')
-  const material = page.getByLabel('Icon results').getByRole('button', {
-    name: 'Home material-symbols · Material Symbols · filled Apache-2.0',
-    exact: true,
-  })
+  await expect(page.getByText(/^Loading Iconify results…/)).not.toBeVisible()
+  const material = page.getByLabel('Icon results').getByRole('button')
+    .filter({ has: page.getByText('Home', { exact: true }) })
+    .filter({ has: page.getByText('material-symbols · Material Symbols · filled', { exact: true }) })
+    .filter({ has: page.getByText('Apache-2.0', { exact: true }) })
+  await expect(material).toHaveCount(1)
   await expect(material).toBeVisible()
   await material.click()
   await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
