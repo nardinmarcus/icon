@@ -75,6 +75,10 @@
   color: var(--color-error);
 }
 
+.systemNotice[data-tone='update'] .systemNoticeCopy span {
+  color: var(--color-text);
+}
+
 .systemNoticeActions {
   display: flex;
   gap: var(--space-2);

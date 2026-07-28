@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { APP_VERSION } from '../version'
 import { PwaRuntimeContext, type PwaRuntime } from './runtime-context'
+import { allowsUpdateAvailableTestSeam } from './test-seam'
 import {
   applyUpdateMetadata,
   compareStableSemver,
@@ -43,6 +44,12 @@ const defaultFetchUpdateMetadata = async () => {
 }
 const defaultCreateUpdatePolicyChannel = (): UpdatePolicyChannel | undefined => (
   typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('icon-update-policy')
+)
+const loopbackUpdateAvailableTestSeam = () => (
+  typeof window !== 'undefined' && allowsUpdateAvailableTestSeam(
+    window.__ICON_E2E_PWA_UPDATE_AVAILABLE__ === true,
+    window.location.hostname,
+  )
 )
 
 export function PwaRuntimeProvider({
@@ -167,6 +174,10 @@ export function PwaRuntimeProvider({
     },
     onRegisterError: markRegistrationFailed,
   })
+
+  useEffect(() => {
+    if (loopbackUpdateAvailableTestSeam()) setUpdateAvailable(true)
+  }, [setUpdateAvailable])
 
   useEffect(() => {
     if (typeof window === 'undefined') return

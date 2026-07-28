@@ -3,6 +3,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RegisterSWOptions } from 'virtual:pwa-register/react'
 import { PwaRuntimeProvider, usePwaRuntime, type PwaRuntime } from './runtime'
+import { allowsUpdateAvailableTestSeam } from './test-seam'
 import {
   createMemoryUpdatePolicyStore,
   type CriticalUpdateRecord,
@@ -110,6 +111,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  delete window.__ICON_E2E_PWA_UPDATE_AVAILABLE__
   vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -130,6 +132,18 @@ describe('PwaRuntimeProvider', () => {
       updatePolicy: { state: 'clear' },
     })
     await expect(runtime?.activateUpdate()).resolves.toBeUndefined()
+  })
+
+  it('exposes a deterministic update-available seam only on the loopback browser origin', async () => {
+    expect(allowsUpdateAvailableTestSeam(true, '127.0.0.1')).toBe(true)
+    expect(allowsUpdateAvailableTestSeam(true, 'localhost')).toBe(true)
+    expect(allowsUpdateAvailableTestSeam(true, 'icon.namooca.com')).toBe(false)
+    expect(allowsUpdateAvailableTestSeam(false, 'localhost')).toBe(false)
+    window.__ICON_E2E_PWA_UPDATE_AVAILABLE__ = true
+    const view = renderRuntime()
+
+    await waitFor(() => expect(view.runtime().updateAvailable).toBe(true))
+    expect(window.location.hostname).toBe('localhost')
   })
 
   it('reports connectivity, offline readiness, update availability, dismissal, and registration failure', async () => {
