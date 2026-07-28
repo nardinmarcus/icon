@@ -95,6 +95,13 @@ async function readManifest(repositoryRoot) {
   ))
 }
 
+test('formal unit gate runs the complete Vitest suite with one worker', () => {
+  assert.deepEqual(
+    AUTOMATED_RELEASE_STEPS.find((step) => step.id === 'unit'),
+    { id: 'unit', command: 'npm', args: ['test', '--', '--maxWorkers=1'] },
+  )
+})
+
 test('serial run persists logs, passes only seven automated gates, and keeps shared rendering blocked', async (context) => {
   const { repositoryRoot, candidate } = await createRepository()
   context.after(() => rm(repositoryRoot, { recursive: true, force: true }))

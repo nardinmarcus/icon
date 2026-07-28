@@ -32,7 +32,7 @@ export const AUTOMATED_GATE_IDS = Object.freeze([
 export const AUTOMATED_RELEASE_STEPS = Object.freeze([
   Object.freeze({ id: 'lint', command: 'npm', args: Object.freeze(['run', 'lint']) }),
   Object.freeze({ id: 'typecheck', command: 'npm', args: Object.freeze(['run', 'typecheck']) }),
-  Object.freeze({ id: 'unit', command: 'npm', args: Object.freeze(['test']) }),
+  Object.freeze({ id: 'unit', command: 'npm', args: Object.freeze(['test', '--', '--maxWorkers=1']) }),
   Object.freeze({ id: 'build', command: 'npm', args: Object.freeze(['run', 'build']) }),
   Object.freeze({ id: 'public-release', command: 'npm', args: Object.freeze(['run', 'verify:public-release']) }),
   Object.freeze({
