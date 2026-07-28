@@ -750,6 +750,16 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   expect(requestUrls.some((url) => /\/lucide-index-\d{3}\.json$/.test(url.pathname))).toBe(true)
   expect(requestUrls.some((url) => /\/lucide-assets-\d{3}\.json$/.test(url.pathname))).toBe(true)
 
+  await expect.poll(
+    async () => (await cachedRequestPaths(page))[openSourceCacheName] ?? [],
+    {
+      message: `Expected ${openSourceCacheName} to contain the required verified paths`,
+      timeout: 10_000,
+    },
+  ).toEqual(expect.arrayContaining([
+    '/catalog/open-source/registry.v1.json',
+    '/catalog/open-source/search-routes.v1.json',
+  ]))
   const cachePaths = await cachedRequestPaths(page)
   const verifiedPaths = cachePaths[openSourceCacheName]
   expect(verifiedPaths).toBeDefined()
