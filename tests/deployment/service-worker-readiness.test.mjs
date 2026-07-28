@@ -309,15 +309,15 @@ test('Iconify offline recovery uses stable product state instead of transient li
   assert.match(recoveryFlow, /expect\(await saveProject\(page\)\)\.toEqual\(projectBytes\)/)
 })
 
-test('accepts a future-document token with empty virtual-clock navigation entries', async () => {
-  const { reloadFromStoppedServerOffline } = await import('../e2e/helpers/service-worker-readiness.ts')
-  assert.equal(typeof reloadFromStoppedServerOffline, 'function')
+test('production Firefox accepts an interactive future document without waiting for DOMContentLoaded', async () => {
+  const { reloadDeployedFirefoxOffline } = await import('../e2e/helpers/service-worker-readiness.ts')
+  assert.equal(typeof reloadDeployedFirefoxOffline, 'function')
   const sequence = []
   let installedRoute
   let futureDocumentMarker
   let evaluateCalls = 0
 
-  const events = await reloadFromStoppedServerOffline(
+  const events = await reloadDeployedFirefoxOffline(
     {
       url: () => 'http://127.0.0.1:4173/',
       async evaluate(_callback, argument) {
@@ -385,9 +385,6 @@ test('accepts a future-document token with empty virtual-clock navigation entrie
         sequence.push('route-removed')
       },
     },
-    async () => {
-      sequence.push('server-stopped')
-    },
     {
       browserName: 'firefox',
       now: () => sequence.length,
@@ -403,8 +400,7 @@ test('accepts a future-document token with empty virtual-clock navigation entrie
     'event:route-installed',
     'offline-status-installed',
     'event:simulation-enabled',
-    'server-stopped',
-    'event:server-stopped',
+    'event:origin-route-isolated',
     'event:reload-started',
     'native-location-reload',
     'future-document-token-observed',
@@ -418,12 +414,31 @@ test('accepts a future-document token with empty virtual-clock navigation entrie
     'strategy-selected',
     'route-installed',
     'simulation-enabled',
-    'server-stopped',
+    'origin-route-isolated',
     'reload-started',
     'reload-document-observed',
     'app-shell-interactive',
     'reload-completed',
   ])
+
+  const productionVerifier = readFileSync('tests/deployment/deployed-browser.spec.ts', 'utf8')
+  const reloadStart = productionVerifier.indexOf("recordPhase('offline-reload-started')")
+  const reloadEnd = productionVerifier.indexOf("recordPhase('offline-reload-completed')")
+  const productionReload = productionVerifier.slice(reloadStart, reloadEnd)
+  assert.notEqual(reloadStart, -1)
+  assert.notEqual(reloadEnd, -1)
+  assert.match(
+    productionReload,
+    /browserName === 'firefox'[\s\S]*reloadDeployedFirefoxOffline\([\s\S]*browserName/,
+  )
+  assert.match(
+    productionVerifier,
+    /if \(offlineEnabled && !contextClosed\) await context\.setOffline\(false\)/,
+  )
+  assert.match(
+    productionVerifier,
+    /if \(primaryFailed\) throw primaryFailure\s+if \(cleanupFailed\) throw cleanupFailure/,
+  )
 })
 
 test('fails closed when an uncontrolled document reaches the stopped-origin sentinel', async () => {

@@ -44,6 +44,7 @@ export type OfflineReloadEvent = Readonly<{
     | 'protocol-offline-enabled'
     | 'origin-sentinel-started'
     | 'simulation-enabled'
+    | 'origin-route-isolated'
     | 'server-stopped'
     | 'reload-started'
     | 'origin-fallback-blocked'
@@ -67,6 +68,7 @@ export type OfflineReloadEvent = Readonly<{
 
 type OfflineReloadOptions = Readonly<{
   browserName: string
+  originIsolation?: 'stopped-server' | 'remote-exact-route'
   now?: () => number
   onEvent?: (event: OfflineReloadEvent) => void
 }>
@@ -286,6 +288,10 @@ export async function reloadFromStoppedServerOffline(
   options: OfflineReloadOptions,
 ): Promise<readonly OfflineReloadEvent[]> {
   const strategy = offlineReloadStrategy(options.browserName)
+  const originIsolation = options.originIsolation ?? 'stopped-server'
+  if (originIsolation === 'remote-exact-route' && strategy !== 'exact-route') {
+    throw new Error('Remote exact-route isolation is supported only for Firefox.')
+  }
   const now = options.now ?? Date.now
   const startedAt = now()
   const events: OfflineReloadEvent[] = []
@@ -347,7 +353,7 @@ export async function reloadFromStoppedServerOffline(
       record('simulation-enabled')
     }
     await stopServer()
-    record('server-stopped')
+    record(originIsolation === 'remote-exact-route' ? 'origin-route-isolated' : 'server-stopped')
     if (strategy === 'protocol-offline') {
       await context.setOffline(true)
       record('protocol-offline-enabled')
@@ -418,4 +424,18 @@ export async function reloadFromStoppedServerOffline(
     throw new Error('Stopped-origin reload sentinel cleanup failed.', { cause: cleanupFailure })
   }
   return events
+}
+
+export async function reloadDeployedFirefoxOffline(
+  page: Page,
+  context: BrowserContext,
+  options: Omit<OfflineReloadOptions, 'originIsolation'>,
+): Promise<readonly OfflineReloadEvent[]> {
+  if (options.browserName !== 'firefox') {
+    throw new Error('Deployed exact-route offline reload is supported only for Firefox.')
+  }
+  return reloadFromStoppedServerOffline(page, context, async () => {}, {
+    ...options,
+    originIsolation: 'remote-exact-route',
+  })
 }

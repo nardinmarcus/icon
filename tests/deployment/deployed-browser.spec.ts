@@ -6,7 +6,9 @@ import path from 'node:path'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import {
+  reloadDeployedFirefoxOffline,
   waitForControlledServiceWorker,
+  type OfflineReloadEvent,
   type ServiceWorkerReadinessEvent,
 } from '../e2e/helpers/service-worker-readiness'
 
@@ -82,8 +84,15 @@ test('production origin survives a controlled offline reload and exports the def
   }, null, 2)}\n`)
 
   let offlineEnabled = false
+  let contextClosed = false
+  let primaryFailed = false
+  let primaryFailure: unknown
+  let cleanupFailed = false
+  let cleanupFailure: unknown
+  context.once('close', () => { contextClosed = true })
   const startedAt = performance.now()
   const phases: Readonly<{ phase: string; elapsedMs: number }>[] = []
+  const offlineReloadReadiness: OfflineReloadEvent[] = []
   const serviceWorkerReadiness: ServiceWorkerReadinessEvent[] = []
   const recordPhase = (phase: string) => phases.push({ phase, elapsedMs: Math.round(performance.now() - startedAt) })
   try {
@@ -128,11 +137,18 @@ test('production origin survives a controlled offline reload and exports the def
     recordPhase('online-download-completed')
     await page.waitForTimeout(900)
 
-    await context.setOffline(true)
-    offlineEnabled = true
-    recordPhase('offline-enabled')
     recordPhase('offline-reload-started')
-    await page.reload({ waitUntil: 'domcontentloaded' })
+    if (browserName === 'firefox') {
+      await reloadDeployedFirefoxOffline(page, context, {
+        browserName,
+        onEvent: (event) => offlineReloadReadiness.push(event),
+      })
+    } else {
+      await context.setOffline(true)
+      offlineEnabled = true
+      recordPhase('offline-enabled')
+      await page.reload({ waitUntil: 'domcontentloaded' })
+    }
     recordPhase('offline-reload-completed')
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
@@ -157,6 +173,7 @@ test('production origin survives a controlled offline reload and exports the def
       },
       serviceWorkerControlled: await page.evaluate(() => Boolean(navigator.serviceWorker.controller)),
       serviceWorkerReadiness,
+      offlineReloadReadiness,
       phases,
       serverLifecycle: { kind: 'remote-deployed-origin', managedByTest: false },
       onlineZip,
@@ -165,6 +182,8 @@ test('production origin survives a controlled offline reload and exports the def
     }
     await writeFile(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`)
   } catch (error) {
+    primaryFailed = true
+    primaryFailure = error
     await writeFile(evidencePath, `${JSON.stringify({
       schemaVersion: 1,
       status: 'failed',
@@ -174,11 +193,18 @@ test('production origin survives a controlled offline reload and exports the def
       browser: { engine: browserName, version: browser.version() },
       message: error instanceof Error ? error.message : 'Deployment browser readback failed.',
       serviceWorkerReadiness,
+      offlineReloadReadiness,
       phases,
       serverLifecycle: { kind: 'remote-deployed-origin', managedByTest: false },
     }, null, 2)}\n`)
-    throw error
   } finally {
-    if (offlineEnabled) await context.setOffline(false)
+    try {
+      if (offlineEnabled && !contextClosed) await context.setOffline(false)
+    } catch (error) {
+      cleanupFailed = true
+      cleanupFailure = error
+    }
   }
+  if (primaryFailed) throw primaryFailure
+  if (cleanupFailed) throw cleanupFailure
 })
