@@ -20,7 +20,7 @@ async function importPathOnlySource(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
-async function expectNoWcagViolations(page: Page, state: string, include?: string): Promise<void> {
+async function expectNoWcagViolations(page: Page, state: string, include?: string) {
   let builder = new AxeBuilder({ page }).withTags([...WCAG_TAGS])
   if (include) builder = builder.include(include)
   const results = await builder.analyze()
@@ -28,9 +28,17 @@ async function expectNoWcagViolations(page: Page, state: string, include?: strin
     id: violation.id,
     impact: violation.impact,
     help: violation.help,
-    targets: violation.nodes.map((node) => node.target),
+    nodes: violation.nodes.map((node) => ({
+      target: node.target,
+      checks: [...node.any, ...node.all, ...node.none].map((check) => ({
+        id: check.id,
+        message: check.message,
+        data: check.data,
+      })),
+    })),
   }))
   expect(results.violations, `${state}: ${JSON.stringify(summary, null, 2)}`).toEqual([])
+  return results
 }
 
 async function visibleFocusOutline(page: Page, selector: string): Promise<boolean> {
@@ -765,4 +773,30 @@ test('exposes the offline notice as a named reachable status', async ({ page, co
   await expect(notice).toHaveAttribute('aria-live', 'polite')
   await expectNoWcagViolations(page, 'offline notice')
   await context.setOffline(false)
+})
+
+test('keeps the blocked Service Worker update notice above AA contrast', async ({ page }) => {
+  await page.addInitScript(() => { window.__ICON_E2E_PWA_UPDATE_AVAILABLE__ = true })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+
+  const notice = page.getByRole('region', { name: 'Application update' })
+  await expect(notice).toContainText('Update available')
+  await page.getByRole('tab', { name: 'Text', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Blocked update draft')
+  await expect(notice).toContainText('Apply or discard the pending Text draft first.')
+  await expect(notice.getByRole('button', { name: 'Secure work and update' })).toBeDisabled()
+
+  const results = await expectNoWcagViolations(
+    page,
+    'blocked Service Worker update notice',
+    '[aria-label="Application update"]',
+  )
+  const copyContrast = results.passes
+    .find((rule) => rule.id === 'color-contrast')
+    ?.nodes.find((node) => node.html.includes('The current version stays active'))
+    ?.any.find((check) => check.id === 'color-contrast')
+    ?.data as { bgColor?: string; contrastRatio?: number } | undefined
+  expect(copyContrast?.bgColor).toBe('#e1e9f0')
+  expect(copyContrast?.contrastRatio, JSON.stringify(copyContrast)).toBeGreaterThanOrEqual(4.6)
 })
