@@ -22,7 +22,7 @@ test('keeps the complete pinned catalog browse bounded and incrementally rendere
   await page.goto('/', { waitUntil: 'domcontentloaded' })
 
   const status = page.locator('p[aria-live="polite"][aria-atomic="true"]')
-  await expect(status).toHaveText('48 of 200 verified results shown.')
+  await expect(status).toHaveText('48 of 200 catalog results shown.')
 
   const results = page.getByLabel('Icon results').getByRole('button')
   await expect(results).toHaveCount(48)
@@ -42,7 +42,7 @@ test('keeps the complete pinned catalog browse bounded and incrementally rendere
     'Phosphor Icons': 9,
     Heroicons: 9,
   })
-  await expect(status).toHaveText('48 of 200 verified results shown.')
+  await expect(status).toHaveText('48 of 200 catalog results shown.')
   await page.waitForFunction(() => performance.getEntriesByName('icon.catalog-browse-ready', 'measure').length === 1)
   const browseMeasure = await page.evaluate(() => {
     const entry = performance.getEntriesByName('icon.catalog-browse-ready', 'measure')[0]
@@ -53,7 +53,7 @@ test('keeps the complete pinned catalog browse bounded and incrementally rendere
   for (const visibleCount of [96, 144, 192, 200]) {
     await page.evaluate(() => performance.clearMeasures('icon.catalog-window-ready'))
     await page.getByRole('button', { name: 'Show more icons' }).click()
-    await expect(status).toHaveText(`${visibleCount} of 200 verified results shown.`)
+    await expect(status).toHaveText(`${visibleCount} of 200 catalog results shown.`)
     await expect(results).toHaveCount(visibleCount)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
     await page.waitForFunction(() => performance.getEntriesByName('icon.catalog-window-ready', 'measure').length === 1)

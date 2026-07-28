@@ -17,6 +17,10 @@ type StaticTestServer = Readonly<{
 
 const activeStaticServers = new Set<StaticTestServer>()
 
+test.beforeEach(async ({ page }) => {
+  await page.route('https://api.iconify.design/**', (route) => route.abort('blockedbyclient'))
+})
+
 async function openFileMenu(page: Page): Promise<void> {
   const fileMenu = page.locator('details').filter({ has: page.getByText('File', { exact: true }) })
   if (!(await fileMenu.evaluate((element) => (element as HTMLDetailsElement).open))) {
@@ -69,7 +73,7 @@ async function startStaticTestServer(): Promise<StaticTestServer> {
         'Connection': 'close',
         'Content-Length': bytes.byteLength,
         'Content-Type': mediaTypes[path.extname(normalized)] ?? 'application/octet-stream',
-        'Content-Security-Policy': "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        'Content-Security-Policy': "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
         ...(normalized === 'sw.js' ? { 'Service-Worker-Allowed': '/' } : {}),
       })
       response.end(bytes)
@@ -500,7 +504,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   const search = page.getByRole('searchbox', { name: 'Search icons' })
   await search.fill('home')
   const materialFilled = page.getByLabel('Icon results').getByRole('button', {
-    name: 'Home Material Symbols · filled Apache-2.0',
+    name: 'Home material-symbols · Material Symbols · filled Apache-2.0',
     exact: true,
   })
   await expect(materialFilled).toBeVisible()
@@ -568,7 +572,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expect(emojiCategory).toBeChecked()
   await search.fill('grinning face')
   const twemoji = page.getByLabel('Icon results').getByRole('button', {
-    name: 'Grinning face Twemoji · color CC-BY-4.0',
+    name: 'Grinning face twemoji · Twemoji · color CC-BY-4.0 Twemoji graphics are licensed under CC-BY-4.0 by the Twemoji contributors and Twitter.',
     exact: true,
   })
   await expect(twemoji).toBeVisible()
@@ -688,7 +692,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await page.locator('label').filter({ has: page.getByRole('radio', { name: 'Emoji' }) }).click()
   await page.getByRole('searchbox', { name: 'Search icons' }).fill('grinning face')
   await expect(page.getByLabel('Icon results').getByRole('button', {
-    name: 'Grinning face Twemoji · color CC-BY-4.0',
+    name: 'Grinning face twemoji · Twemoji · color CC-BY-4.0 Twemoji graphics are licensed under CC-BY-4.0 by the Twemoji contributors and Twitter.',
     exact: true,
   })).toBeVisible()
   await page.getByRole('combobox', { name: 'Icon style' }).selectOption('outline')
@@ -745,7 +749,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   const search = page.getByRole('searchbox', { name: 'Search icons' })
   await search.fill('air vent')
   const lucide = page.getByLabel('Icon results').getByRole('button', {
-    name: 'Air Vent Lucide · outline ISC',
+    name: 'Air Vent lucide · Lucide · outline ISC',
     exact: true,
   })
   await expect(lucide).toBeVisible()
@@ -852,7 +856,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
 
   await search.fill('home')
   const material = page.getByLabel('Icon results').getByRole('button', {
-    name: 'Home Material Symbols · filled Apache-2.0',
+    name: 'Home material-symbols · Material Symbols · filled Apache-2.0',
     exact: true,
   })
   await expect(material).toBeVisible()
@@ -873,7 +877,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
 
   await page.getByRole('searchbox', { name: 'Search icons' }).fill('air vent')
   const cachedLucide = page.getByLabel('Icon results').getByRole('button', {
-    name: 'Air Vent Lucide · outline ISC',
+    name: 'Air Vent lucide · Lucide · outline ISC',
     exact: true,
   })
   await expect(cachedLucide).toBeVisible()
@@ -898,7 +902,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
 
   await page.getByRole('searchbox', { name: 'Search icons' }).fill('home')
   await page.getByLabel('Icon results').getByRole('button', {
-    name: 'Home Material Symbols · filled Apache-2.0',
+    name: 'Home material-symbols · Material Symbols · filled Apache-2.0',
     exact: true,
   }).click()
   await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')

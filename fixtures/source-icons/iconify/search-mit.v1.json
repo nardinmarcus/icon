@@ -1,0 +1,29 @@
+{
+  "icons": ["line-md:home"],
+  "total": 1,
+  "limit": 32,
+  "start": 0,
+  "collections": {
+    "line-md": {
+      "name": "Material Line Icons",
+      "total": 600,
+      "version": "1.0.0",
+      "author": {
+        "name": "Vjacheslav Trushkin",
+        "url": "https://github.com/cyberalien/line-md"
+      },
+      "license": {
+        "title": "MIT",
+        "spdx": "MIT",
+        "url": "https://github.com/cyberalien/line-md/blob/master/license.txt"
+      },
+      "height": 24,
+      "category": "Animated Icons",
+      "palette": false
+    }
+  },
+  "request": {
+    "query": "home",
+    "limit": "32"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "prefix": "line-md",
+  "lastModified": 1785042923,
+  "width": 24,
+  "height": 24,
+  "icons": {
+    "home": {
+      "body": "<path fill=\"currentColor\" d=\"M3 11l9-8 9 8v10H3z\"/>"
+    }
+  },
+  "aliases": {},
+  "not_found": null
+}

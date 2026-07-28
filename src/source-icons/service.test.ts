@@ -169,6 +169,43 @@ describe('Source Icons service', () => {
     if (complete.status === 'applied') expect(complete.value.results.map(({ provider }) => provider)).toEqual(['tabler', 'lucide'])
   })
 
+  it('starts complete discovery from the newest edit without waiting for the cached stage', async () => {
+    const cached = deferred<readonly SourceIconRegistryEntry[]>()
+    const complete = deferred<readonly SourceIconRegistryEntry[]>()
+    const cachedEntry = entry({ iconId: 'cached-home', name: 'Cached Home' })
+    const remoteEntry = entry({ provider: 'iconify', collectionId: 'mdi', iconId: 'home', name: 'Home' })
+    let completeStarted = false
+    const cachedWindows: SourceIconResult[][] = []
+    const service = createSourceIconsService({
+      registry: {
+        searchCached() { return cached.promise },
+        search() {
+          completeStarted = true
+          return complete.promise
+        },
+        async resolve() { throw new Error('not used') },
+      },
+      async resolver() { throw new Error('not used') },
+    })
+
+    const pending = service.searchProgressive(
+      { query: 'home', category: 'all' },
+      (window) => cachedWindows.push([...window.results]),
+    )
+    expect(completeStarted).toBe(true)
+    cached.resolve([cachedEntry])
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(cachedWindows.map((results) => results.map(({ iconId }) => iconId))).toEqual([['cached-home']])
+    complete.resolve([cachedEntry, remoteEntry])
+
+    await expect(pending).resolves.toMatchObject({
+      status: 'applied',
+      generation: 1,
+      value: { results: [{ iconId: 'home' }, { iconId: 'cached-home' }] },
+    })
+  })
+
   it('normalizes search, filters every category, and returns a stable local order', async () => {
     const entries = [
       entry({ iconId: 'home-work', name: 'Home Work' }),
@@ -238,15 +275,20 @@ describe('Source Icons service', () => {
     })
   })
 
-  it('resolves preview artwork without changing the action generation or selection snapshot', async () => {
+  it('resolves preview artwork through the Catalog compiler without changing the action generation or selection snapshot', async () => {
     const home = entry({ iconId: 'home', name: 'Home' })
+    let compiled = false
     const resolve = async (identity: SourceIconResult): Promise<CatalogIconRecord> => ({
       ...record(identity),
       rawSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>',
     })
     const service = createSourceIconsService({
       registry: { async search() { return [home] }, resolve },
-      async resolver() { throw new Error('not used') },
+      async resolver(iconRecord) {
+        compiled = true
+        expect(iconRecord.rawSvg).toContain('<path')
+        return sourceFor(searchedResult(home))
+      },
     })
     const searched = await service.search({ query: 'home', category: 'all' })
     if (searched.status !== 'applied') throw new Error('Expected an applied search.')
@@ -254,8 +296,33 @@ describe('Source Icons service', () => {
 
     const artwork = await service.preview(searched.value.results[0])
 
-    expect(artwork).toContain('<path')
+    expect(compiled).toBe(true)
+    expect(artwork).toBe('<svg/>')
     expect(service.snapshot()).toBe(before)
+  })
+
+  it('does not expose remote preview markup when the Catalog compiler rejects it', async () => {
+    const home = entry({ provider: 'iconify', collectionId: 'mdi', iconId: 'home', name: 'Home' })
+    const service = createSourceIconsService({
+      registry: {
+        async search() { return [home] },
+        async resolve(identity) {
+          return {
+            ...record(searchedResult(home)),
+            ...identity,
+            rawSvg: '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+          }
+        },
+      },
+      async resolver(iconRecord) {
+        if (iconRecord.rawSvg.includes('<script>')) throw new Error('Unsafe SVG element: script')
+        return sourceFor(searchedResult(home))
+      },
+    })
+    const searched = await service.search({ query: 'home', category: 'all' })
+    if (searched.status !== 'applied') throw new Error('Expected an applied search.')
+
+    await expect(service.preview(searched.value.results[0])).rejects.toThrow('Unsafe SVG element: script')
   })
 
   it('bounds the retained results and exposes them through incremental windows', async () => {
@@ -284,6 +351,37 @@ describe('Source Icons service', () => {
     if (!complete) throw new Error('Expected the final search window.')
     expect(complete).toMatchObject({ visibleCount: 7, retainedCount: 7, hasMore: false })
     expect(complete.results).toHaveLength(7)
+  })
+
+  it('makes pagination the newest action so an older complete search cannot reset its window', async () => {
+    const cached = Array.from({ length: 5 }, (_, index) => entry({
+      iconId: `cached-${index}`,
+      name: `Cached ${index}`,
+    }))
+    const complete = deferred<readonly SourceIconRegistryEntry[]>()
+    let completeSignal: AbortSignal | undefined
+    const service = createSourceIconsService({
+      registry: {
+        async searchCached() { return cached },
+        search({ signal }) {
+          completeSignal = signal
+          return complete.promise
+        },
+        async resolve() { throw new Error('not used') },
+      },
+      async resolver() { throw new Error('not used') },
+      windowSize: 2,
+    })
+    const immediate = await service.searchCached({ query: 'cached', category: 'all' })
+    expect(immediate).toMatchObject({ status: 'applied', generation: 1, value: { visibleCount: 2 } })
+    const pending = service.search({ query: 'cached', category: 'all' })
+
+    expect(service.loadMore()).toMatchObject({ visibleCount: 4 })
+    expect(service.snapshot()).toMatchObject({ generation: 3, activity: 'idle', search: { visibleCount: 4 } })
+    expect(completeSignal?.aborted).toBe(true)
+    complete.resolve([entry({ iconId: 'remote', name: 'Remote' })])
+    await expect(pending).resolves.toMatchObject({ status: 'superseded', generation: 2 })
+    expect(service.snapshot()).toMatchObject({ generation: 3, search: { visibleCount: 4 } })
   })
 
   it('keeps deterministic provider fairness through initial and retained public windows without weakening rank, category, or native variants', async () => {
@@ -411,7 +509,7 @@ describe('Source Icons service', () => {
           return record(searchedResult(home))
         },
       },
-      async resolver() { throw new Error('not used') },
+      async resolver() { return sourceFor(searchedResult(home)) },
     })
     const controller = new AbortController()
 

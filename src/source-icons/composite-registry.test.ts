@@ -108,4 +108,54 @@ describe('composite Source icon registry', () => {
       notices: ['Open-source catalogs unavailable · verified cached results remain available.'],
     })
   })
+
+  it('keeps Iconify out of cache-only search, merges it only online, and contains remote failure', async () => {
+    const material = entry('material-symbols', 'home')
+    const lucide = entry('lucide', 'house')
+    const remote = {
+      ...entry('iconify', 'home-variant'),
+      collectionId: 'mdi',
+      collectionName: 'Material Design Icons',
+      variants: [{ id: 'default', asset: { shardId: 'iconify-live', assetKey: 'mdi:home-variant:default' } }],
+    }
+    let iconifyCalls = 0
+    let failRemote = false
+    const composite = createCompositeSourceIconRegistry({
+      offlineCore: {
+        async search() { return [material] },
+        async resolve() { return record(material) },
+      },
+      openSource: {
+        async search() { return [lucide] },
+        async searchCached() { return [lucide] },
+        async resolve() { return record(lucide) },
+      },
+      iconify: {
+        async search() {
+          iconifyCalls += 1
+          if (failRemote) throw new Error('Iconify timeout')
+          return { entries: [remote], notices: [] }
+        },
+        async resolve() { return record(remote) },
+      },
+    })
+
+    await expect(composite.searchCached({ query: 'home', category: 'all', limit: 32 })).resolves.toEqual({
+      entries: [material, lucide],
+      notices: [],
+    })
+    expect(iconifyCalls).toBe(0)
+
+    await expect(composite.search({ query: 'home', category: 'all', limit: 32 })).resolves.toEqual({
+      entries: [material, lucide, remote],
+      notices: [],
+    })
+    expect(iconifyCalls).toBe(1)
+
+    failRemote = true
+    await expect(composite.search({ query: 'home', category: 'all', limit: 32 })).resolves.toEqual({
+      entries: [material, lucide],
+      notices: ['Iconify unavailable · local and verified cached results remain available.'],
+    })
+  })
 })

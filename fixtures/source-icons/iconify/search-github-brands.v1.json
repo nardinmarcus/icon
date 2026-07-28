@@ -1,0 +1,30 @@
+{
+  "icons": ["simple-icons:github"],
+  "total": 1,
+  "limit": 32,
+  "start": 0,
+  "collections": {
+    "simple-icons": {
+      "name": "Simple Icons",
+      "total": 3450,
+      "version": "16.27.1",
+      "author": {
+        "name": "Simple Icons Collaborators",
+        "url": "https://github.com/simple-icons/simple-icons"
+      },
+      "license": {
+        "title": "CC0 1.0",
+        "spdx": "CC0-1.0",
+        "url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+      },
+      "height": 24,
+      "category": "Logos",
+      "palette": false
+    }
+  },
+  "request": {
+    "query": "github",
+    "limit": "32",
+    "category": "Logos"
+  }
+}

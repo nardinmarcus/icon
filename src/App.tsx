@@ -93,11 +93,13 @@ import {
 import { offlineSourceIconRegistry } from './source-icons/registry'
 import { openSourceIconRegistry } from './source-icons/open-source-registry'
 import { createCompositeSourceIconRegistry } from './source-icons/composite-registry'
+import { iconifySourceIconRegistry } from './source-icons/iconify-registry'
 import { compileCatalogSource } from './source-icons/compiler'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
   openSource: openSourceIconRegistry,
+  iconify: iconifySourceIconRegistry,
 })
 const defaultSourceIconsService = createSourceIconsService({
   registry: defaultSourceIconRegistry,
@@ -580,7 +582,7 @@ type TextCompilationState = Readonly<
 type CatalogSearchState = Readonly<
   | { state: 'idle' }
   | { state: 'loading' }
-  | { state: 'ready'; window: SourceIconSearchWindow }
+  | { state: 'ready'; window: SourceIconSearchWindow; onlineLoading?: boolean }
   | { state: 'error'; message: string }
 >
 
@@ -1354,19 +1356,26 @@ export function App({
         return
       }
       setCatalogSearch({ state: 'loading' })
-      const cachedOutcome = await sourceIcons.searchCached({ query: catalogQuery, category: catalogCategory })
-      if (!active || cachedOutcome.status === 'superseded') return
-      const cachedWindow = cachedOutcome.status === 'applied' ? cachedOutcome.value : undefined
-      if (cachedWindow && (cachedWindow.results.length > 0 || pwa.offline)) {
-        setCatalogSearch({ state: 'ready', window: cachedWindow })
-      }
       if (pwa.offline) {
+        const cachedOutcome = await sourceIcons.searchCached({ query: catalogQuery, category: catalogCategory })
+        if (!active || cachedOutcome.status === 'superseded') return
+        const cachedWindow = cachedOutcome.status === 'applied' ? cachedOutcome.value : undefined
+        if (cachedWindow) setCatalogSearch({ state: 'ready', window: cachedWindow })
         if (!cachedWindow && cachedOutcome.status === 'failed') {
           setCatalogSearch({ state: 'error', message: cachedOutcome.error.message })
         }
         return
       }
-      const outcome = await sourceIcons.search({ query: catalogQuery, category: catalogCategory })
+      let cachedWindow: SourceIconSearchWindow | undefined
+      const outcome = await sourceIcons.searchProgressive(
+        { query: catalogQuery, category: catalogCategory },
+        (window) => {
+          cachedWindow = window
+          if (active && window.results.length > 0) {
+            setCatalogSearch({ state: 'ready', window, onlineLoading: true })
+          }
+        },
+      )
       if (!active || outcome.status === 'superseded') return
       if (outcome.status === 'applied') {
         catalogPerformanceMeasure.current = Object.freeze({
@@ -3381,8 +3390,9 @@ export function App({
                     {sourceIcons ? <CatalogIconPreview result={result} sourceIcons={sourceIcons} /> : null}
                     <span className={styles.iconCatalogResultCopy}>
                       <strong>{result.name}</strong>
-                      <small>{result.collectionName} · {result.variant}</small>
+                      <small>{result.provider} · {result.collectionName} · {result.variant}</small>
                       <small>{catalogLicenseLabel(result.license)}{result.brand ? ' · Brand' : ''}</small>
+                      {result.attribution ? <small>{result.attribution}</small> : null}
                     </span>
                   </button>
                 )
@@ -3414,7 +3424,12 @@ export function App({
             <div className={styles.iconCatalogSelection} role="group" aria-label="Selected icon controls">
               <div>
                 <strong>{project.source.provenance.collectionName}</strong>
+                <small>Provider · {project.source.intent.provider}</small>
                 <small>{project.source.provenance.author} · {catalogLicenseLabel(project.source.provenance.license)}{project.source.provenance.brand ? ' · Brand' : ''}</small>
+                {project.source.provenance.attribution ? <small>{project.source.provenance.attribution}</small> : null}
+                {project.source.provenance.brand ? (
+                  <small>Brand identity · selection does not grant trademark rights.</small>
+                ) : null}
               </div>
               {currentCatalogResult && currentCatalogResult.variants.length > 1 ? (
                 <label>
@@ -3451,11 +3466,13 @@ export function App({
             {catalogAction
               ? `${catalogAction === 'select' ? 'Selecting' : catalogAction === 'style' ? 'Changing style' : 'Changing color'}…`
               : catalogSearch.state === 'loading'
-                ? 'Searching verified icon catalogs…'
+                ? 'Loading local and online icon results…'
                 : catalogSearch.state === 'ready'
-                  ? catalogSearch.window.results.length === 0
+                  ? catalogSearch.onlineLoading
+                    ? `Loading Iconify results… ${catalogSearch.window.visibleCount} of ${catalogSearch.window.retainedCount} local and cached results shown.`
+                    : catalogSearch.window.results.length === 0
                     ? `${pwa.offline ? 'Offline · ' : ''}No matching verified icons.`
-                    : `${pwa.offline ? 'Offline · ' : ''}${catalogSearch.window.visibleCount} of ${catalogSearch.window.retainedCount} verified results shown.`
+                    : `${pwa.offline ? 'Offline · ' : ''}${catalogSearch.window.visibleCount} of ${catalogSearch.window.retainedCount} catalog results shown.`
                   : sourceIcons
                     ? 'Choose an icon from the verified catalogs.'
                     : 'Verified icon catalogs are loading.'}
@@ -4808,6 +4825,8 @@ export function App({
               <p className={styles.doctorIntent}>
                 Source · {project.source.kind === 'text'
                   ? `Text “${project.source.intent.text}” · ${sourceFontName(project.source.intent.font.id)} ${project.source.intent.font.version}`
+                  : project.source.kind === 'catalog'
+                    ? `Catalog ${project.source.intent.provider} · ${project.source.provenance.collectionName} · ${project.source.intent.iconId} · ${catalogLicenseLabel(project.source.provenance.license)}${project.source.provenance.brand ? ' · Brand' : ''}`
                   : project.sourceOrigin.kind === 'sample'
                     ? `Sample ${project.sourceOrigin.sampleName} · ${project.sourceOrigin.license}`
                     : 'Uploaded asset'}

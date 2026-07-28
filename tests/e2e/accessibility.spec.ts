@@ -10,6 +10,10 @@ const VIEWPORTS = [
   { label: 'compact mobile', width: 360, height: 640 },
 ] as const
 
+test.beforeEach(async ({ page }) => {
+  await page.route('https://api.iconify.design/**', (route) => route.abort('blockedbyclient'))
+})
+
 async function importPathOnlySource(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Image', exact: true }).click()
   await page.getByLabel('Choose source image').setInputFiles(
@@ -260,7 +264,7 @@ test('keeps the bounded Catalog result window and Show more focus keyboard-stabl
   await search.fill('face grinning')
   await expect(search).toBeFocused()
   await expect(results.getByRole('button', {
-    name: 'Grinning face Twemoji · color CC-BY-4.0',
+    name: 'Grinning face twemoji · Twemoji · color CC-BY-4.0 Twemoji graphics are licensed under CC-BY-4.0 by the Twemoji contributors and Twitter.',
     exact: true,
   })).toBeVisible()
   await expectNoWcagViolations(page, 'bounded Catalog result window')
@@ -274,7 +278,7 @@ test('keeps a pinned open-source Catalog result reachable and named on mobile', 
   const search = page.getByRole('searchbox', { name: 'Search icons' })
   await search.fill('air vent')
   const result = page.getByLabel('Icon results').getByRole('button', {
-    name: 'Air Vent Lucide · outline ISC',
+    name: 'Air Vent lucide · Lucide · outline ISC',
     exact: true,
   })
   await expect(result).toBeVisible()

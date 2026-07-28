@@ -587,6 +587,26 @@ if (!headers.includes('/update.json\n  Cache-Control: no-store')) {
 if (!headers.includes("script-src 'self' 'wasm-unsafe-eval'")) {
   throw new Error('Cloudflare Pages CSP must allow same-origin WebAssembly compilation.')
 }
+const cspHeader = headers.split('\n')
+  .map((line) => line.trim())
+  .find((line) => line.startsWith('Content-Security-Policy:'))
+const connectSourceTokens = cspHeader
+  ?.slice('Content-Security-Policy:'.length)
+  .split(';')
+  .map((directive) => directive.trim().split(/\s+/))
+  .find(([name]) => name === 'connect-src')
+  ?.slice(1)
+if (JSON.stringify(connectSourceTokens) !== JSON.stringify(["'self'", 'https://api.iconify.design'])) {
+  throw new Error('Cloudflare Pages CSP must allow only the official Iconify API beside same-origin connections.')
+}
+for (const marker of [
+  'normalized icon search query',
+  'category and bounded result controls',
+  'project or recovery data',
+  'recipe, diagnostics, or export information',
+]) {
+  if (!privacyHtml.includes(marker)) throw new Error(`Privacy page is missing Iconify boundary marker: ${marker}`)
+}
 
 const serviceWorker = await mustRead('sw.js')
 if (serviceWorker.includes('update.json')) {

@@ -102,8 +102,7 @@ export function catalogLicenseMetadataMatchesIncludedText(license: Readonly<{
 }>): boolean {
   if (license.text.status !== 'included') {
     return !Object.values(canonicalLicenseMetadata).some((metadata) => (
-      license.spdxId === metadata.spdxId
-      || (license.name === metadata.name && license.url === metadata.url)
+      license.name === metadata.name && license.url === metadata.url
     ))
   }
   const metadata = canonicalLicenseMetadata[license.text.textId as SourceLicenseTextId]

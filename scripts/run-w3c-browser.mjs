@@ -165,7 +165,7 @@ async function startStaticServer() {
         'Connection': 'close',
         'Content-Length': bytes.byteLength,
         'Content-Type': mediaTypes[path.extname(normalized)] ?? 'application/octet-stream',
-        'Content-Security-Policy': "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'",
+        'Content-Security-Policy': "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.iconify.design; worker-src 'self'; manifest-src 'self'; media-src 'none'",
         ...(normalized === 'sw.js' ? { 'Service-Worker-Allowed': '/' } : {}),
       })
       response.end(bytes)

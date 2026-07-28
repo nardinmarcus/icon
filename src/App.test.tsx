@@ -1184,9 +1184,13 @@ describe('App', () => {
     expect(screen.getByRole('searchbox', { name: 'Search icons' })).toBeVisible()
     expect(screen.getByRole('radio', { name: 'All' })).toBeChecked()
     const home = await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
+    expect(screen.getByText(/\d+ of \d+ catalog results shown\./)).toBeVisible()
     fireEvent.click(home)
 
     await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home.*Material Symbols.*filled.*Apache-2.0/))
+    expect(screen.getByText('Provider · material-symbols')).toBeVisible()
+    openDoctorDetails()
+    expect(screen.getByText(/Source · Catalog material-symbols · Material Symbols · home · Apache-2.0/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
     expect(registry.resolve).toHaveBeenCalledWith(
       expect.objectContaining({ iconId: 'home', variant: 'filled' }),
@@ -1204,6 +1208,22 @@ describe('App', () => {
     await waitFor(() => expect(color).toHaveValue('#ff0000'))
     expect(screen.getByRole('tab', { name: 'Icons' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+  })
+
+  it('announces pending Iconify results while cached results and the global workflow status remain available', async () => {
+    const { service, registry } = testSourceIconsService()
+    let finishComplete!: (entries: SourceIconRegistryEntry[]) => void
+    registry.search.mockImplementation(() => new Promise((resolve) => { finishComplete = resolve }))
+
+    render(<App sourceIcons={service} />)
+
+    expect(await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })).toBeVisible()
+    expect(screen.getByText('Loading Iconify results… 3 of 3 local and cached results shown.')).toBeVisible()
+    expect(screen.getByRole('status')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeVisible()
+
+    finishComplete([])
+    await waitFor(() => expect(screen.getByText('No matching verified icons.')).toBeVisible())
   })
 
   it('loads real Catalog artwork only after a result enters the preview boundary', async () => {

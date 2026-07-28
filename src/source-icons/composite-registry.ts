@@ -25,11 +25,17 @@ type OpenSourceRegistry = Readonly<{
   resolve(identity: SourceIconIdentity, options?: Readonly<{ signal?: AbortSignal }>): Promise<CatalogIconRecord>
 }>
 
+type IconifyRegistry = Readonly<{
+  search(input: SearchInput): Promise<SourceIconRegistrySearchOutput>
+  resolve(identity: SourceIconIdentity, options?: Readonly<{ signal?: AbortSignal }>): Promise<CatalogIconRecord>
+}>
+
 const openSourceProviders = new Set(['lucide', 'tabler', 'phosphor', 'heroicons'])
 
 export function createCompositeSourceIconRegistry(dependencies: Readonly<{
   offlineCore: OfflineCoreRegistry
   openSource: OpenSourceRegistry
+  iconify?: IconifyRegistry
 }>) {
   function response(
     entries: readonly SourceIconRegistryEntry[],
@@ -83,8 +89,10 @@ export function createCompositeSourceIconRegistry(dependencies: Readonly<{
     }))
   }
 
-  async function search(input: SearchInput, mode: 'cached' | 'complete') {
-    const core = await coreSearch(input)
+  async function resilientOpenSearch(
+    input: SearchInput,
+    mode: 'cached' | 'complete',
+  ): Promise<SourceIconRegistrySearchResponse> {
     let cached = response([])
     if (mode === 'complete') {
       try {
@@ -95,14 +103,39 @@ export function createCompositeSourceIconRegistry(dependencies: Readonly<{
     }
     try {
       const open = await openSearch(input, mode)
-      return response([...core, ...open.entries], open.notices)
+      return open
     } catch {
       throwIfAborted(input.signal)
-      return response([...core, ...cached.entries], [
+      return response(cached.entries, [
         ...cached.notices,
         'Open-source catalogs unavailable · verified cached results remain available.',
       ])
     }
+  }
+
+  async function iconifySearch(
+    input: SearchInput,
+    mode: 'cached' | 'complete',
+  ): Promise<SourceIconRegistrySearchResponse> {
+    if (mode === 'cached' || !dependencies.iconify || !input.query) return response([])
+    try {
+      return normalize(await dependencies.iconify.search(input))
+    } catch {
+      throwIfAborted(input.signal)
+      return response([], ['Iconify unavailable · local and verified cached results remain available.'])
+    }
+  }
+
+  async function search(input: SearchInput, mode: 'cached' | 'complete') {
+    const [core, open, iconify] = await Promise.all([
+      coreSearch(input),
+      resilientOpenSearch(input, mode),
+      iconifySearch(input, mode),
+    ])
+    return response(
+      [...core, ...open.entries, ...iconify.entries],
+      [...open.notices, ...iconify.notices],
+    )
   }
 
   return Object.freeze({
@@ -113,7 +146,9 @@ export function createCompositeSourceIconRegistry(dependencies: Readonly<{
       return search(input, 'cached')
     },
     resolve(identity: SourceIconIdentity, options?: Readonly<{ signal?: AbortSignal }>) {
-      return openSourceProviders.has(identity.provider)
+      return identity.provider === 'iconify' && dependencies.iconify
+        ? dependencies.iconify.resolve(identity, options)
+        : openSourceProviders.has(identity.provider)
         ? dependencies.openSource.resolve(identity, options)
         : dependencies.offlineCore.resolve(identity, options)
     },

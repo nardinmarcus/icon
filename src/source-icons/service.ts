@@ -18,6 +18,7 @@ export type SourceIconRegistryEntry = Readonly<{
   name: string
   searchTerms: readonly string[]
   colorMode: 'monochrome' | 'preserve-palette'
+  resultCategory?: SourceIconResultCategory
   variants: readonly Readonly<{
     id: string
     asset: SourceIconAssetReference
@@ -141,6 +142,7 @@ export function normalizeSourceIconQuery(value: string): string {
 }
 
 function resultCategory(entry: SourceIconRegistryEntry): SourceIconResultCategory {
+  if (entry.resultCategory) return entry.resultCategory
   if (entry.brand) return 'brands'
   if (entry.provider === 'twemoji' || entry.collectionId === 'twemoji') return 'emoji'
   return 'open-source'
@@ -346,6 +348,27 @@ export function createSourceIconsService(dependencies: Readonly<{
     return Object.freeze({ status: 'superseded', generation: actionGeneration })
   }
 
+  function publishSearch(
+    registryResult: SourceIconRegistrySearchResponse,
+    query: string,
+    category: SourceIconCategory,
+  ): SourceIconSearchWindow {
+    const allResults = stableResults(registryResult.entries, query, category)
+    const results = Object.freeze(allResults.slice(0, resultLimit))
+    retainedSearch = Object.freeze({
+      query,
+      category,
+      results,
+      matchedCount: allResults.length,
+      visibleCount: Math.min(windowSize, results.length),
+      truncated: allResults.length > resultLimit,
+      notices: registryResult.notices,
+    })
+    const value = searchWindow(retainedSearch)
+    snapshot = Object.freeze({ ...snapshot, search: value, error: undefined })
+    return value
+  }
+
   async function resolveAction(
     activity: 'select' | 'style' | 'color',
     identity: SourceIconIdentity,
@@ -386,20 +409,8 @@ export function createSourceIconsService(dependencies: Readonly<{
         limit: resultLimit + 1,
         signal: action.signal,
       }))
-      const allResults = stableResults(registryResult.entries, query, request.category)
       if (generation !== action.generation) return superseded(action.generation)
-      const results = Object.freeze(allResults.slice(0, resultLimit))
-      retainedSearch = Object.freeze({
-        query,
-        category: request.category,
-        results,
-        matchedCount: allResults.length,
-        visibleCount: Math.min(windowSize, results.length),
-        truncated: allResults.length > resultLimit,
-        notices: registryResult.notices,
-      })
-      const value = searchWindow(retainedSearch)
-      snapshot = Object.freeze({ ...snapshot, search: value, error: undefined })
+      const value = publishSearch(registryResult, query, request.category)
       return Object.freeze({ status: 'applied', generation: action.generation, value })
     } catch (caught) {
       if (generation !== action.generation) return superseded(action.generation)
@@ -420,7 +431,8 @@ export function createSourceIconsService(dependencies: Readonly<{
       if (!sameIdentity(record, result)) {
         throw new Error('Source Icons preview resolver returned a different result identity.')
       }
-      return record.rawSvg
+      const source = await dependencies.resolver(record, {})
+      return source.canonicalAsset.normalizedSource
     },
 
     async searchCached(request: Readonly<{
@@ -437,14 +449,66 @@ export function createSourceIconsService(dependencies: Readonly<{
       return runSearch('complete', request)
     },
 
+    async searchProgressive(
+      request: Readonly<{ query: string; category: SourceIconCategory }>,
+      onCached: (window: SourceIconSearchWindow) => void,
+    ): Promise<SourceIconActionOutcome<SourceIconSearchWindow>> {
+      const action = begin('search')
+      const query = normalizeSourceIconQuery(request.query)
+      const registryInput = {
+        query,
+        category: request.category,
+        limit: resultLimit + 1,
+        signal: action.signal,
+      }
+      const settle = (promise: Promise<SourceIconRegistrySearchOutput>) => promise.then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason: unknown) => ({ status: 'rejected' as const, reason }),
+      )
+      const cached = dependencies.registry.searchCached
+        ? settle(dependencies.registry.searchCached(registryInput))
+        : Promise.resolve(undefined)
+      const complete = settle(dependencies.registry.search(registryInput))
+      try {
+        const cachedResult = await cached
+        if (generation !== action.generation) return superseded(action.generation)
+        if (cachedResult?.status === 'fulfilled') {
+          const cachedWindow = publishSearch(
+            normalizedRegistrySearchOutput(cachedResult.value),
+            query,
+            request.category,
+          )
+          onCached(cachedWindow)
+        }
+        const completeResult = await complete
+        if (generation !== action.generation) return superseded(action.generation)
+        if (completeResult.status === 'rejected') throw completeResult.reason
+        const value = publishSearch(
+          normalizedRegistrySearchOutput(completeResult.value),
+          query,
+          request.category,
+        )
+        return Object.freeze({ status: 'applied', generation: action.generation, value })
+      } catch (caught) {
+        if (generation !== action.generation) return superseded(action.generation)
+        const error = normalizedError(caught)
+        snapshot = Object.freeze({ ...snapshot, error })
+        return Object.freeze({ status: 'failed', generation: action.generation, error })
+      } finally {
+        finish(action)
+      }
+    },
+
     loadMore(): SourceIconSearchWindow | undefined {
       if (!retainedSearch) return undefined
+      const action = begin('search')
       retainedSearch = Object.freeze({
         ...retainedSearch,
         visibleCount: Math.min(retainedSearch.visibleCount + windowSize, retainedSearch.results.length),
       })
       const value = searchWindow(retainedSearch)
       snapshot = Object.freeze({ ...snapshot, search: value })
+      finish(action)
       return value
     },
 

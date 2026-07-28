@@ -83,7 +83,7 @@ const gateEvidence = Object.freeze({
     stepIds: Object.freeze(['unit', 'build', 'public-release', 'e2e-three-engine']),
     method: 'Candidate source tests plus production privacy, CSP, offline, and browser-flow verification',
     assertions: Object.freeze([
-      'The candidate local-only processing, same-origin production policy, privacy disclosure, and offline flows passed their automated contracts.',
+      'The candidate local processing, browser-direct official Iconify boundary, privacy disclosure, and offline flows passed their automated contracts.',
     ]),
   }),
   'hostile-input-safety': Object.freeze({
