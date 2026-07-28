@@ -725,6 +725,12 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   expect(tamperedCachePaths[openSourceCacheName] ?? []).not.toContain(tamperedIndexPath)
   await page.unroute(tamperedIndexPattern)
 
+  await page.goto(`${staticServer.origin}/privacy.html`)
+  catalogRequests.length = 0
+  await page.evaluate(async (cacheName) => { await caches.delete(cacheName) }, openSourceCacheName)
+  expect(catalogRequests).toEqual([])
+  await page.goto(staticServer.origin)
+
   const search = page.getByRole('searchbox', { name: 'Search icons' })
   await search.fill('air vent')
   const lucide = page.getByLabel('Icon results').getByRole('button', {
