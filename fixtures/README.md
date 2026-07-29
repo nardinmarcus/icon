@@ -26,6 +26,11 @@ The iOS modern appearance selectors remain `candidate-needs-xcode` until the com
 generated and built with the Xcode version named by the fixture. Structural JSON validation is not a
 substitute for that evidence.
 
+The macOS AppIcon documents define a governed, dormant, default-disabled candidate Target Slice.
+They do not add macOS to the Supported Target registry: official Xcode acceptance remains a separate
+gate. The closed candidate emits ten flattened multi-size AppIcon PNG slots, `Contents.json`, and
+integration guidance, with no Layered Icon Composer output.
+
 ## Updating a fixture
 
 1. Recheck the dated official sources and update `checkedAt`, `documentVersion`, and applicability.

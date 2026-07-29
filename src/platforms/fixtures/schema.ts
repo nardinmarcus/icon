@@ -7,8 +7,14 @@ import {
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const fixtureHashSchema = z.string().regex(/^sha256-[0-9a-f]{64}$/)
-const supportedTargetPattern = supportedTargets.map((target) => target.id).join('|')
-const supportedTargetSchema = z.custom<SupportedTarget>(isSupportedTarget, 'Unsupported platform target.')
+export type Platform = SupportedTarget | 'macos'
+
+const fixturePlatforms = [...supportedTargets.map((target) => target.id), 'macos'] as const
+const fixturePlatformPattern = fixturePlatforms.join('|')
+const fixturePlatformSchema = z.custom<Platform>(
+  (value) => isSupportedTarget(value) || value === 'macos',
+  'Unsupported platform fixture target.',
+)
 
 const sourceSchema = z
   .object({
@@ -23,7 +29,7 @@ const sourceSchema = z
   .strict()
 
 const ruleIdentityFields = {
-  ruleId: z.string().regex(new RegExp(`^(${supportedTargetPattern})\\.[a-z0-9.-]+$`)),
+  ruleId: z.string().regex(new RegExp(`^(${fixturePlatformPattern})\\.[a-z0-9.-]+$`)),
   origin: z.enum(['official', 'derived', 'project-contract']),
   appliesTo: z.array(z.string().min(1)).min(1),
   sourceIds: z.array(z.string().min(1)).min(1),
@@ -209,6 +215,38 @@ const iosSpecDocumentSchema = z
   })
   .strict()
 
+const macosSlotSchema = z.object({
+  slotId: z.string().regex(/^(16|32|128|256|512)-(1x|2x)$/),
+  size: z.enum(['16x16', '32x32', '128x128', '256x256', '512x512']),
+  scale: z.enum(['1x', '2x']),
+  widthPx: z.number().int().positive(),
+  heightPx: z.number().int().positive(),
+  filename: z.string().regex(/^AppIcon-(16|32|128|256|512)x\1@(1x|2x)\.png$/),
+}).strict()
+
+const macosSpecDocumentSchema = z.object({
+  ...commonSpecFields,
+  fixtureId: z.literal('macos-appicon-spec'),
+  platform: z.literal('macos'),
+  spec: z.object({
+    candidateStatus: z.literal('governed-dormant'),
+    defaultEnabled: z.literal(false),
+    officialXcodeAcceptance: z.literal('pending'),
+    assetCatalog: z.object({
+      directoryName: z.literal('Assets.xcassets/AppIcon.appiconset'),
+      contentsFilename: z.literal('Contents.json'),
+      contentsFormatVersion: z.literal(1),
+      contentsAuthor: z.literal('icon'),
+      idiom: z.literal('mac'),
+      slots: z.array(macosSlotSchema).length(10),
+    }).strict(),
+    layeredIconComposer: z.object({
+      output: z.literal('excluded'),
+      futureTargetSlice: z.literal(true),
+    }).strict(),
+  }).strict(),
+}).strict()
+
 const webManifestIconSchema = z
   .object({
     src: z.string().min(1),
@@ -314,8 +352,8 @@ export const artifactContractDocumentSchema = z
   .object({
     ...commonDocumentFields,
     documentType: z.literal('artifact-contract'),
-    fixtureId: z.string().regex(new RegExp(`^(${supportedTargetPattern})-mvp-artifacts$`)),
-    platform: supportedTargetSchema,
+    fixtureId: z.string().regex(new RegExp(`^(${fixturePlatformPattern})-mvp-artifacts$`)),
+    platform: fixturePlatformSchema,
     artifacts: z.array(artifactSchema).min(1),
     deliveryProfiles: z.record(
       z.string().regex(/^[a-z][a-z0-9-]*$/),
@@ -404,6 +442,7 @@ export const platformSpecDocumentSchema = z
   .discriminatedUnion('platform', [
     androidSpecDocumentSchema,
     iosSpecDocumentSchema,
+    macosSpecDocumentSchema,
     webSpecDocumentSchema,
   ])
   .superRefine((document, context) => {
@@ -444,7 +483,6 @@ export const platformSpecDocumentSchema = z
     }
   })
 
-export type Platform = SupportedTarget
 export type PlatformSpecDocument = z.infer<typeof platformSpecDocumentSchema>
 export type ArtifactContractDocument = z.infer<typeof artifactContractDocumentSchema>
 export type ArtifactDefinition = ArtifactContractDocument['artifacts'][number]

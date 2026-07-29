@@ -168,6 +168,8 @@ describe('project binary ownership', () => {
   it('creates schema 10 projects with no target overrides', () => {
     const project = createDefaultProject(raster(1))
     expect(project.schemaVersion).toBe(10)
+    expect(project.enabledTargets).toEqual(['android', 'ios', 'web'])
+    expect(project.enabledTargets).not.toContain('macos')
     expect(project.overrides).toEqual({})
     expect(Object.isFrozen(project.overrides)).toBe(true)
   })
@@ -320,6 +322,9 @@ describe('project binary ownership', () => {
             },
           },
         },
+        macos: {
+          recipe: { foreground: { scale: 0.73 } },
+        },
       },
     }
 
@@ -328,6 +333,8 @@ describe('project binary ownership', () => {
     expect(project.overrides.android).not.toBe(callerProject.overrides.android)
     expect(project.overrides.ios?.appearances).not.toBe(callerProject.overrides.ios?.appearances)
     expect(project.overrides.web?.subconfigs).not.toBe(callerProject.overrides.web?.subconfigs)
+    expect(project.overrides.macos).not.toBe(callerProject.overrides.macos)
+    expect(project.overrides.macos?.recipe?.foreground?.scale).toBe(0.73)
     expect(project.overrides.android?.recipe?.background).not.toBe(callerProject.overrides.android?.recipe?.background)
     expect(project.overrides.android?.recipe?.background?.kind).toBe('image')
     if (project.overrides.android?.recipe?.background?.kind !== 'image') throw new Error('Expected target image override.')

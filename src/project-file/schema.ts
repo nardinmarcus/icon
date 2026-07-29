@@ -417,6 +417,11 @@ export const projectFileV8OverrideBackgroundPaths = {
   webMaskable: 'assets/overrides/web/maskable/background.png',
 } as const
 
+export const projectFileV10OverrideBackgroundPaths = {
+  ...projectFileV8OverrideBackgroundPaths,
+  macos: 'assets/overrides/macos/background.png',
+} as const
+
 function overrideBackgroundImageSchema<const Path extends string>(path: Path) {
   return z.object({
     kind: z.literal('image'),
@@ -693,12 +698,30 @@ const appliedRecipePresetSchema = z.object({
   presetFingerprint: sha256Schema,
 }).strict()
 
+const projectFileV10OverridesSchema = overridesSchema.extend({
+  macos: z.object({
+    recipe: recipeOverrideSchema(projectFileV10OverrideBackgroundPaths.macos).optional(),
+  }).strict().optional(),
+}).strict()
+
+const projectFileV10FixtureBaselineSchema = z.object({
+  fixtureId: z.string().min(1),
+  fixtureVersion: z.string().min(1),
+  fixtureHash: fixtureHashSchema,
+  platform: z.enum(['android', 'ios', 'web', 'macos']),
+  kind: z.enum(['spec', 'artifact-contract']),
+}).strict()
+
 export const projectFileV10Schema = z.object({
   ...projectFileV9Schema.shape,
   schemaVersion: z.literal(10),
   enabledTargets: z.array(governedTargetIdSchema)
     .min(1)
     .refine((targets) => new Set(targets).size === targets.length),
+  overrides: projectFileV10OverridesSchema,
+  fixtureBaselines: z.array(projectFileV10FixtureBaselineSchema)
+    .min(6)
+    .refine((fixtures) => new Set(fixtures.map((fixture) => fixture.fixtureId)).size === fixtures.length),
   appliedRecipePreset: appliedRecipePresetSchema.optional(),
 }).strict().superRefine((document, context) => {
   if (document.sourceOrigin.kind === 'sample' && document.source.kind !== 'path-only-svg') {

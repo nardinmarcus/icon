@@ -31,6 +31,7 @@ import {
   projectFileV6Schema,
   projectFileV7Schema,
   projectFileV8OverrideBackgroundPaths,
+  projectFileV10OverrideBackgroundPaths,
   projectFileV8Schema,
   projectFileV9Schema,
   projectFileV10Schema,
@@ -120,8 +121,11 @@ function safeFilename(name: string): string {
   return `${normalized || 'icon-project'}.icon-project`
 }
 
-function currentFixtureBaselines(): ProjectFileV9['fixtureBaselines'] {
+function currentFixtureBaselines(
+  enabledTargets: readonly string[] = [],
+): ProjectFileV10['fixtureBaselines'] {
   return fixtureCatalog.list()
+    .filter((bundle) => bundle.platform !== 'macos' || enabledTargets.includes('macos'))
     .flatMap((bundle) => [
       {
         fixtureId: bundle.spec.fixtureId,
@@ -192,6 +196,7 @@ function expectedEntries(document: SupportedProjectFile): readonly string[] {
         document.overrides.ios?.appearances?.tinted?.recipe.background,
         document.overrides.web?.recipe?.background,
         document.overrides.web?.subconfigs?.maskable?.recipe.background,
+        ...(document.schemaVersion === 10 ? [document.overrides.macos?.recipe?.background] : []),
       ].flatMap((background) => background?.kind === 'image' ? [background.image.asset.path] : [])
     : []
   return [
@@ -205,7 +210,7 @@ function expectedEntries(document: SupportedProjectFile): readonly string[] {
 }
 
 function fixtureDifferences(document: SupportedProjectFile): readonly string[] {
-  const current = new Map(currentFixtureBaselines().map((fixture) => [fixture.fixtureId, fixture]))
+  const current = new Map(currentFixtureBaselines(document.enabledTargets).map((fixture) => [fixture.fixtureId, fixture]))
   const differences = document.fixtureBaselines.flatMap((saved) => {
     const active = current.get(saved.fixtureId)
     return !active || active.fixtureVersion !== saved.fixtureVersion || active.fixtureHash !== saved.fixtureHash
@@ -416,7 +421,7 @@ function addSerializedAsset(
 }
 
 async function serializeOverrides(overrides: TargetOverrides): Promise<Readonly<{
-  document: ProjectFileV8['overrides']
+  document: ProjectFileV10['overrides']
   assets: Readonly<Record<string, Uint8Array>>
 }>> {
   const assets: Record<string, Uint8Array> = {}
@@ -476,6 +481,13 @@ async function serializeOverrides(overrides: TargetOverrides): Promise<Readonly<
         'Web maskable override background image',
       )
     : undefined
+  const macosRecipe = overrides.macos?.recipe
+    ? await serializeRecipeOverride(
+        overrides.macos.recipe,
+        projectFileV10OverrideBackgroundPaths.macos,
+        'macOS override background image',
+      )
+    : undefined
 
   for (const result of [
     androidRecipe,
@@ -486,6 +498,7 @@ async function serializeOverrides(overrides: TargetOverrides): Promise<Readonly<
     iosTinted,
     webRecipe,
     webMaskable,
+    macosRecipe,
   ]) {
     if (result) addSerializedAsset(assets, result)
   }
@@ -566,13 +579,20 @@ async function serializeOverrides(overrides: TargetOverrides): Promise<Readonly<
             },
           }
         : {}),
+      ...(overrides.macos
+        ? {
+            macos: {
+              ...(macosRecipe ? { recipe: macosRecipe.document } : {}),
+            },
+          }
+        : {}),
     },
     assets,
   }
 }
 
 async function decodeOverrides(
-  overrides: ProjectFileV8['overrides'],
+  overrides: ProjectFileV10['overrides'],
   entries: Readonly<Record<string, Uint8Array>>,
 ): Promise<TargetOverrides> {
   return {
@@ -685,6 +705,21 @@ async function decodeOverrides(
                         }
                       : {}),
                   },
+                }
+              : {}),
+          },
+        }
+      : {}),
+    ...(overrides.macos
+      ? {
+          macos: {
+            ...(overrides.macos.recipe
+              ? {
+                  recipe: await decodeRecipeOverride(
+                    overrides.macos.recipe,
+                    entries,
+                    'macOS override background image',
+                  ),
                 }
               : {}),
           },
@@ -1068,7 +1103,7 @@ export async function saveIconProject(
     sourceOrigin: snapshot.sourceOrigin,
     overrides: serializedOverrides.document,
     ...(snapshot.appliedRecipePreset ? { appliedRecipePreset: snapshot.appliedRecipePreset } : {}),
-    fixtureBaselines: currentFixtureBaselines(),
+    fixtureBaselines: currentFixtureBaselines(snapshot.enabledTargets),
     renderingBaselines: currentRenderingBaselines(),
     notices: [],
   }
