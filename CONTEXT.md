@@ -8,6 +8,14 @@ Icon is a local-first workbench for turning one source and one shared recipe int
 The single operational surface where an Icon Project is configured, previewed, validated, saved, and exported. It is not a marketing landing page.
 _Avoid_: Homepage, hero page
 
+**Supported Target**:
+A platform target with its own closed artifact contract, deterministic Icon Doctor diagnostics, integration guidance, and atomic delivery proven consumable by the platform's official toolchain. Support is earned independently per target; experimental or partial output does not count.
+_Avoid_: Export format, preview target, experimental platform
+
+**Enabled Target**:
+A Supported Target included in an Icon Project's validation and atomic Download scope. Newly supported targets are opt-in for both new and existing projects.
+_Avoid_: Preview Context, export format, default platform
+
 **Preview Context**:
 The currently selected target, appearance, or subconfiguration rendered by the Live Preview. It changes what the user inspects, not which enabled targets Download exports.
 _Avoid_: Export target, platform mode
@@ -28,6 +36,22 @@ _Avoid_: Source, RenderPlan source layer
 The visual intent rendered behind the Foreground.
 _Avoid_: Canvas, Preview scene
 
+**Shared Recipe**:
+The project-wide visual intent inherited by every Enabled Target unless a Target Override explicitly changes part of it.
+_Avoid_: Master icon, base layer, default-platform recipe
+
+**Target Override**:
+A sparse, explicit departure from the Shared Recipe for one Enabled Target; every unspecified field continues to inherit. It does not create another project or export variant.
+_Avoid_: Platform recipe, copied recipe, target variant
+
+**Artifact**:
+A deterministic file required by an Enabled Target's delivery contract and generated from that target's resolved Shared Recipe and Target Override. Its size, format, and path are compiler-owned output properties, not independent editing contexts.
+_Avoid_: Canvas, design variant, custom export
+
+**Artifact Gallery**:
+The read-only inspection surface for an Enabled Target's actual compiled Artifacts bound to the current immutable project snapshot, including their appearance, format, path, and status projected from the project's single Icon Doctor report. It never substitutes preview approximations, runs separate validation, or exports files; pending or failed compilation is explicit, and selecting an Artifact changes inspection only.
+_Avoid_: Size editor, canvas gallery, export browser
+
 **Layers**:
 The lightweight, read-only desktop summary of how Foreground, its Source, and Background compose the active target and scope. It labels effective intent as Shared or Customized and can navigate to existing authoritative controls without creating another editing, comparison, diagnostic, or export authority.
 _Avoid_: Layer editor, object stack, RenderPlan layers
@@ -41,8 +65,16 @@ The export-readiness view that reports deterministic errors, reviewable warnings
 _Avoid_: Linter, validation modal
 
 **Compiler-first**:
-The product stance that every creative operation remains part of one reproducible project whose success is a validated platform delivery. Creative breadth is permitted, but never at the expense of platform correctness, traceability, or a single delivery authority.
+The product stance that every creative operation remains part of one reproducible project whose success is a validated platform delivery. It advances delivery depth for existing Supported Targets and coverage through new Supported Targets in parallel, without sacrificing platform correctness, traceability, or a single delivery authority.
 _Avoid_: General-purpose icon editor, logo designer, design playground
+
+**Delivery Depth**:
+The completeness and strength of compiler-owned guarantees for a Supported Target, including its artifact contract, deterministic diagnostics, official-toolchain consumability, integration guidance, and reproducibility. It excludes Public MVP Release Qualification and its browser, device, human, and task evidence.
+_Avoid_: Release qualification, platform coverage, product maturity
+
+**Target Slice**:
+The smallest end-to-end, independently verifiable expansion of one target's delivery contract across platform rules, artifacts, diagnostics, integration guidance, and toolchain consumption. A Target Slice does not confer Supported Target status before the target's complete contract closes.
+_Avoid_: Implementation phase, horizontal layer, platform support
 
 ## Delivery Language
 
