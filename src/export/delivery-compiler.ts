@@ -20,6 +20,7 @@ import {
   isSupportedTarget,
   orderSupportedTargets,
   supportedTargetRegistry,
+  supportedTargetRegistryDeclaration,
   supportedTargets,
 } from '../platforms/supported-targets'
 import { verifyForegroundEffectsFixture } from '../render/effects'
@@ -396,6 +397,7 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
             adapters: attemptAdapters,
             compiler: dependencies.compiler,
             packageEncoder: dependencies.packageEncoder,
+            targetRegistry: supportedTargetRegistryDeclaration,
           }),
         ])
         ensureCurrent()

@@ -180,6 +180,7 @@ export async function createDeliveryDependencySnapshot(input: Readonly<{
   adapters: readonly PlatformAdapter[]
   compiler: CompilerDependencyDeclaration
   packageEncoder: CompilerDependencyDeclaration
+  targetRegistry: CompilerDependencyDeclaration
 }>): Promise<DeliveryDependencySnapshot> {
   const compiler = await declaredIdentity('compiler', input.compiler)
   const sourceIdentities = sourceDependencyIdentities(input.project)
@@ -221,7 +222,10 @@ export async function createDeliveryDependencySnapshot(input: Readonly<{
     )))),
     await declaredIdentity('encoder', input.packageEncoder),
   ])
-  const registries = sourceIdentities.registries
+  const registries = uniqueIdentities([
+    ...sourceIdentities.registries,
+    await declaredIdentity('registry', input.targetRegistry),
+  ])
   const content = { compiler, fixtures, renderers, registries, encoders }
   return deepFreeze({ identity: await canonicalHash(content), ...content })
 }

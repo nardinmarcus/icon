@@ -2,6 +2,10 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import type { ProjectDocument, Target } from '../model/types'
+import {
+  createSupportedTargetRegistryDeclaration,
+  supportedTargetRegistry,
+} from '../platforms/supported-targets'
 import type {
   ArtifactNode,
   CompilerDependencyDeclaration,
@@ -12,6 +16,7 @@ import {
   createDeliveryCompiler,
   type DeliveryManifestRevision,
 } from './delivery-compiler'
+import { createDeliveryDependencySnapshot } from './delivery-manifest'
 
 type Deferred<T> = Readonly<{
   promise: Promise<T>
@@ -178,6 +183,38 @@ function targetStatus(revision: DeliveryManifestRevision, target: Target) {
 }
 
 describe('Delivery Compilation Attempt', () => {
+  it('changes dependency identity when registry order, support status, or profile changes', async () => {
+    const baseline = [...supportedTargetRegistry]
+    const variants = [
+      baseline,
+      [...baseline].reverse(),
+      baseline.map((target, index) => index === 0
+        ? { ...target, status: 'reserved' as const, defaultEnabled: false }
+        : target),
+      baseline.map((target, index) => index === 0 && 'deliveryProfile' in target
+        ? { ...target, deliveryProfile: `${target.deliveryProfile}-changed` }
+        : target),
+    ]
+
+    const snapshots = await Promise.all(variants.map((registry) => (
+      createDeliveryDependencySnapshot({
+        project: project([]),
+        plans: [],
+        adapters: [],
+        compiler: dependency('fixture-delivery-compiler'),
+        packageEncoder: dependency('fixture-zip-encoder'),
+        targetRegistry: createSupportedTargetRegistryDeclaration(registry),
+      })
+    )))
+    const targetRegistryHashes = snapshots.map((snapshot) => (
+      snapshot.registries.find(({ id }) => id === 'icon-supported-target-registry')?.hash
+    ))
+
+    expect(targetRegistryHashes.every(Boolean)).toBe(true)
+    expect(new Set(targetRegistryHashes).size).toBe(4)
+    expect(new Set(snapshots.map(({ identity }) => identity)).size).toBe(4)
+  })
+
   it('snapshots the Icon Project and every output-affecting dependency identity once', async () => {
     const renderer = dependency('mutable-web-renderer', '7.0.0') as {
       id: string
@@ -225,6 +262,9 @@ describe('Delivery Compilation Attempt', () => {
         expect.objectContaining({ id: 'web-pwa-icons-spec' }),
         expect.objectContaining({ id: 'web-mvp-artifacts' }),
         expect.objectContaining({ id: 'foreground-effects' }),
+      ]),
+      registries: expect.arrayContaining([
+        expect.objectContaining({ id: 'icon-supported-target-registry', version: '1.0.0' }),
       ]),
     })
     expect(Object.isFrozen(attempt.dependencies)).toBe(true)

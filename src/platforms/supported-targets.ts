@@ -1,3 +1,5 @@
+import { canonicalJson } from '../core/canonical-json'
+
 const currentSupportedTargets = [
   {
     id: 'android',
@@ -38,6 +40,14 @@ export type ReservedTargetDefinition = (typeof reservedTargets)[number]
 export type GovernedTargetDefinition = SupportedTargetDefinition | ReservedTargetDefinition
 export type SupportedTarget = SupportedTargetDefinition['id']
 export type GovernedTargetId = GovernedTargetDefinition['id']
+export type SupportedTargetRegistryEntry = Readonly<{
+  id: string
+  name: string
+  status: 'supported' | 'reserved'
+  defaultEnabled: boolean
+  deliveryProfile?: string
+  integrationKey?: string
+}>
 
 function frozenDefinitions<const T extends readonly GovernedTargetDefinition[]>(definitions: T): T {
   return Object.freeze(definitions.map((definition) => Object.freeze({ ...definition }))) as unknown as T
@@ -47,6 +57,20 @@ export const supportedTargetRegistry = frozenDefinitions([
   ...currentSupportedTargets,
   ...reservedTargets,
 ])
+
+export function createSupportedTargetRegistryDeclaration(
+  registry: readonly SupportedTargetRegistryEntry[],
+) {
+  return Object.freeze({
+    id: 'icon-supported-target-registry',
+    version: '1.0.0',
+    contract: canonicalJson(registry),
+  })
+}
+
+export const supportedTargetRegistryDeclaration = createSupportedTargetRegistryDeclaration(
+  supportedTargetRegistry,
+)
 
 export const supportedTargets = Object.freeze(
   supportedTargetRegistry.filter((target): target is SupportedTargetDefinition => target.status === 'supported'),
