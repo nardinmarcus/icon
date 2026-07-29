@@ -213,6 +213,11 @@ describe('fixtureCatalog', () => {
     duplicateArtifact.artifacts[1].pathTemplate = duplicateArtifact.artifacts[0].pathTemplate
     expect(artifactContractDocumentSchema.safeParse(duplicateArtifact).success).toBe(false)
 
+    const reservedTarget = structuredClone(web.artifacts) as unknown as Record<string, unknown>
+    reservedTarget.fixtureId = 'macos-mvp-artifacts'
+    reservedTarget.platform = 'macos'
+    expect(artifactContractDocumentSchema.safeParse(reservedTarget).success).toBe(false)
+
     const duplicateSource = structuredClone(web.spec)
     duplicateSource.sources[1].sourceId = duplicateSource.sources[0].sourceId
     expect(platformSpecDocumentSchema.safeParse(duplicateSource).success).toBe(false)

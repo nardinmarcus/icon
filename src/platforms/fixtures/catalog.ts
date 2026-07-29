@@ -4,6 +4,7 @@ import webArtifactsData from '../../../fixtures/artifact-contracts/web-mvp.v1.js
 import androidSpecData from '../../../fixtures/platform-specs/android-launcher.v1.json'
 import iosSpecData from '../../../fixtures/platform-specs/ios-appicon.v1.json'
 import webSpecData from '../../../fixtures/platform-specs/web-pwa-icons.v1.json'
+import { supportedTargets } from '../supported-targets'
 import {
   artifactContractDocumentSchema,
   platformSpecDocumentSchema,
@@ -17,6 +18,18 @@ import {
 } from './schema'
 
 type FixtureDocument = PlatformSpecDocument | ArtifactContractDocument
+
+const specDataByPlatform = {
+  android: androidSpecData,
+  ios: iosSpecData,
+  web: webSpecData,
+} satisfies Readonly<Record<Platform, unknown>>
+
+const artifactDataByPlatform = {
+  android: androidArtifactsData,
+  ios: iosArtifactsData,
+  web: webArtifactsData,
+} satisfies Readonly<Record<Platform, unknown>>
 
 export function assertFixtureBundleInvariants(
   spec: PlatformSpecDocument,
@@ -145,12 +158,12 @@ async function calculateFixtureHash(document: FixtureDocument): Promise<string> 
   return `sha256-${hex}`
 }
 
-const specs = [androidSpecData, iosSpecData, webSpecData].map((data) =>
-  deepFreeze(platformSpecDocumentSchema.parse(data)),
+const specs = supportedTargets.map((target) =>
+  deepFreeze(platformSpecDocumentSchema.parse(specDataByPlatform[target.id])),
 )
 
-const artifactContracts = [androidArtifactsData, iosArtifactsData, webArtifactsData].map((data) =>
-  deepFreeze(artifactContractDocumentSchema.parse(data)),
+const artifactContracts = supportedTargets.map((target) =>
+  deepFreeze(artifactContractDocumentSchema.parse(artifactDataByPlatform[target.id])),
 )
 
 const bundles = deepFreeze(specs.map((spec) => {

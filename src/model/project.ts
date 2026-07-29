@@ -1,8 +1,10 @@
 import { IconError } from '../core/IconError'
 import { deepFreeze } from '../core/freeze'
 import { projectUsesTrim } from './target-recipe'
+import { defaultEnabledTargets } from '../platforms/supported-targets'
 import type {
   BackgroundRecipe,
+  AppliedRecipePresetProvenance,
   ImportedRaster,
   ImportedSource,
   ProjectDocument,
@@ -11,6 +13,12 @@ import type {
   SourceOrigin,
   TargetOverrides,
 } from './types'
+
+function snapshotAppliedRecipePreset(
+  provenance: AppliedRecipePresetProvenance | undefined,
+): AppliedRecipePresetProvenance | undefined {
+  return provenance ? { ...provenance } : undefined
+}
 
 function snapshotRaster(raster: ImportedRaster): ImportedRaster {
   return {
@@ -225,9 +233,9 @@ export function createDefaultProject(
   origin: SourceOrigin = { kind: 'upload' },
 ): ProjectDocument {
   return deepFreeze({
-    schemaVersion: 9 as const,
+    schemaVersion: 10 as const,
     name: source.name,
-    enabledTargets: ['android', 'ios', 'web'] as const,
+    enabledTargets: [...defaultEnabledTargets],
     source: snapshotSource(source),
     sourceOrigin: snapshotSourceOrigin(source, origin),
     recipe: {
@@ -276,6 +284,9 @@ export function snapshotProject(project: ProjectDocument): ProjectDocument {
     sourceOrigin: snapshotSourceOrigin(project.source, project.sourceOrigin),
     recipe: snapshotRecipe(project.recipe, false),
     overrides: snapshotOverrides(project.overrides, false),
+    ...(project.appliedRecipePreset
+      ? { appliedRecipePreset: snapshotAppliedRecipePreset(project.appliedRecipePreset) }
+      : {}),
   }) as ProjectDocument
 }
 
@@ -287,5 +298,8 @@ export function isolateProject(project: ProjectDocument): ProjectDocument {
     sourceOrigin: snapshotSourceOrigin(project.source, project.sourceOrigin),
     recipe: snapshotRecipe(project.recipe, true),
     overrides: snapshotOverrides(project.overrides, true),
+    ...(project.appliedRecipePreset
+      ? { appliedRecipePreset: snapshotAppliedRecipePreset(project.appliedRecipePreset) }
+      : {}),
   }) as ProjectDocument
 }

@@ -15,6 +15,12 @@ import { webAdapter } from '../platforms/web/adapter'
 import { fixtureCatalog } from '../platforms/fixtures'
 import type { FixtureIntegrityResult } from '../platforms/fixtures'
 import { resolveTargetDeliveryPlan, type TargetDeliveryPlan } from '../platforms/delivery-plan'
+import {
+  isSupportedTarget,
+  orderSupportedTargets,
+  supportedTargetRegistry,
+  supportedTargets,
+} from '../platforms/supported-targets'
 import { verifyForegroundEffectsFixture } from '../render/effects'
 import { sourceExampleCatalog } from '../source-examples/catalog'
 import {
@@ -78,8 +84,14 @@ async function verifyActiveSourceExample(project: ProjectDocument): Promise<read
   }]
 }
 
+const defaultAdapterByTarget: Readonly<Record<Target, PlatformAdapter>> = Object.freeze({
+  android: androidAdapter,
+  ios: iosAdapter,
+  web: webAdapter,
+})
+
 const defaults: ExportDependencies = {
-  adapters: [androidAdapter, iosAdapter, webAdapter],
+  adapters: supportedTargets.map((target) => defaultAdapterByTarget[target.id]),
   validate: validateArtifactGraph,
   package: packageZip,
   unpack: unpackZip,
@@ -90,8 +102,6 @@ const defaults: ExportDependencies = {
   ],
   diagnose: evaluateDoctorIssues,
 }
-
-const targets: readonly Target[] = Object.freeze(['android', 'ios', 'web'])
 
 type DiagnosticStage = Exclude<ExportPhase, 'complete'>
 
@@ -111,11 +121,7 @@ function diagnosticError(
   const source = caught instanceof IconError ? caught : undefined
   const details = source?.details ?? {}
   const detailsTarget = details.target
-  const resolvedTarget = target ?? (
-    detailsTarget === 'android' || detailsTarget === 'ios' || detailsTarget === 'web'
-      ? detailsTarget
-      : undefined
-  )
+  const resolvedTarget = target ?? (isSupportedTarget(detailsTarget) ? detailsTarget : undefined)
   const code = source?.code ?? `export.${stage}-failed`
   const ruleId = typeof details.ruleId === 'string' ? details.ruleId : code
   const message = caught instanceof Error ? caught.message : 'Unknown export failure.'
@@ -215,8 +221,18 @@ export function createExportService(overrides: Partial<ExportDependencies> = {})
     ): Promise<ExportResult> {
       checkAbort(options.signal)
       const snapshot = isolateProject(project)
-      const deliveryPlans: readonly TargetDeliveryPlan[] = targets.map((target) => (
-        resolveTargetDeliveryPlan(snapshot, target)
+      const unsupportedTarget = snapshot.enabledTargets.find((target) => !isSupportedTarget(target))
+      if (unsupportedTarget) {
+        const definition = supportedTargetRegistry.find((target) => target.id === unsupportedTarget)
+        throw new IconError(
+          'export.target-unsupported',
+          `${definition?.name ?? unsupportedTarget} is governed but does not have a complete Supported Target delivery contract.`,
+          { target: unsupportedTarget, status: definition?.status ?? 'unknown' },
+        )
+      }
+      const enabledTargets = orderSupportedTargets(snapshot.enabledTargets.filter(isSupportedTarget))
+      const deliveryPlans: readonly TargetDeliveryPlan[] = supportedTargets.map((target) => (
+        resolveTargetDeliveryPlan(snapshot, target.id)
       ))
       options.onProgress?.('validate')
       await runStage('validate', undefined, deliveryPlans, async () => {
@@ -229,7 +245,7 @@ export function createExportService(overrides: Partial<ExportDependencies> = {})
         }
       })
       const staged: StagedArtifactNode[] = []
-      for (const target of snapshot.enabledTargets) {
+      for (const target of enabledTargets) {
         checkAbort(options.signal)
         options.onProgress?.('render', target)
         const adapter = dependencies.adapters.find((candidate) => candidate.target === target)

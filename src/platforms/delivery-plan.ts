@@ -305,7 +305,13 @@ export function resolveTargetDeliveryPlan(project: ProjectDocument, target: 'ios
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: 'web'): WebTargetDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: Target): TargetDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: Target): TargetDeliveryPlan {
-  if (target === 'android') return resolveAndroidPlan(project)
-  if (target === 'ios') return resolveIosPlan(project)
-  return resolveWebPlan(project)
+  switch (target) {
+    case 'android': return resolveAndroidPlan(project)
+    case 'ios': return resolveIosPlan(project)
+    case 'web': return resolveWebPlan(project)
+    default: {
+      const unsupportedTarget: never = target
+      throw new Error(`Unsupported delivery target: ${unsupportedTarget}.`)
+    }
+  }
 }

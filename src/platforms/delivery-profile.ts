@@ -1,13 +1,8 @@
 import type { Target } from '../model/types'
+import { definitionForSupportedTarget } from './supported-targets'
 
 export type DeliveryProfile = 'slice1' | 'mvp'
 
-const currentDeliveryProfiles: Readonly<Record<Target, DeliveryProfile>> = Object.freeze({
-  android: 'mvp',
-  ios: 'mvp',
-  web: 'mvp',
-})
-
 export function deliveryProfileFor(target: Target): DeliveryProfile {
-  return currentDeliveryProfiles[target]
+  return definitionForSupportedTarget(target).deliveryProfile
 }

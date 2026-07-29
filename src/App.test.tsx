@@ -785,6 +785,15 @@ describe('App', () => {
     const androidPreview = screen.getByRole('button', { name: 'Preview Android' })
     const iosPreview = screen.getByRole('button', { name: 'Preview iOS' })
     const androidEnabled = screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' })
+    expect(screen.getAllByRole('checkbox', { name: / in Preview and Download$/ }).map((control) => (
+      control.getAttribute('aria-label')
+    ))).toEqual([
+      'Include Android in Preview and Download',
+      'Include iOS in Preview and Download',
+      'Include Web in Preview and Download',
+    ])
+    expect(screen.queryByText('macOS')).not.toBeInTheDocument()
+    expect(screen.queryByText('Windows Win32')).not.toBeInTheDocument()
 
     expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
     expect(androidEnabled).toBeChecked()
@@ -808,6 +817,42 @@ describe('App', () => {
     fireEvent.click(androidEnabled)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' }))
     expect(screen.getByRole('checkbox', { name: 'Include iOS in Preview and Download' })).toBeDisabled()
+  })
+
+  it('keeps reserved target intent hidden while current target controls remain coherent', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project: ProjectDocument = {
+      ...createDefaultProject(selected.source, selected.origin),
+      enabledTargets: ['web', 'macos'],
+    }
+    const save = vi.fn(async (projectToSave: ProjectDocument) => {
+      void projectToSave
+      return { mode: 'indexeddb' as const }
+    })
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save,
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    render(<App recovery={recovery} />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    expect(screen.getByText('1 enabled')).toBeVisible()
+    expect(screen.queryByText('macOS')).not.toBeInTheDocument()
+    const android = screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' })
+    const web = screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' })
+    expect(web).toBeDisabled()
+
+    fireEvent.click(android)
+    expect(android).toBeChecked()
+    expect(web).toBeEnabled()
+    fireEvent.click(web)
+    expect(web).not.toBeChecked()
+    expect(screen.getByText('1 enabled')).toBeVisible()
+    await waitFor(() => expect(save.mock.calls.at(-1)?.[0].enabledTargets).toEqual(['android', 'macos']))
   })
 
   it('offers Compare only for an editable desktop project and keeps Doctor/Download bound to Current', async () => {
@@ -2148,6 +2193,9 @@ describe('App', () => {
     expect(screen.getByLabelText('iOS diagnostic')).toHaveTextContent('Passed')
     expect(within(screen.getByRole('region', { name: 'Web Doctor issues' })).getAllByRole('listitem')).toHaveLength(2)
     expect(within(screen.getByRole('region', { name: 'Android Doctor issues' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getAllByRole('region', { name: / Doctor issues$/ }).map((region) => (
+      region.getAttribute('aria-label')
+    ))).toEqual(['Android Doctor issues', 'Web Doctor issues'])
     expect(screen.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toHaveFocus()
   })
 
@@ -2680,7 +2728,7 @@ describe('App', () => {
       clear: vi.fn(async () => { throw new Error('IndexedDB delete failed') }),
     } as unknown as typeof RecoveryService
     const futureBytes = packageZip({
-      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 10, name: 'Future project' })),
+      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 11, name: 'Future project' })),
       'assets/source.svg': new TextEncoder().encode(svg),
     })
     const { container } = render(<App recovery={recovery} pwaRuntime={criticalUpdateRuntime()} />)

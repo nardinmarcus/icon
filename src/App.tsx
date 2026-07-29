@@ -30,6 +30,7 @@ import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from 
 import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
 import { resolveTargetRecipe } from './model/target-recipe'
 import { resolveTargetDeliveryPlan } from './platforms/delivery-plan'
+import { isSupportedTarget, supportedTargets } from './platforms/supported-targets'
 import type {
   AndroidLegacyShape,
   AndroidTargetOverrides,
@@ -120,11 +121,19 @@ const defaultSourceIconsService = createSourceIconsService({
 
 type SourceIconsService = ReturnType<typeof createSourceIconsService>
 
-const targets = [
-  { id: 'android', name: 'Android', detail: 'Adaptive · Legacy · Monochrome · Play Store' },
-  { id: 'ios', name: 'iOS', detail: 'AppIcon · Any · Dark · Tinted' },
-  { id: 'web', name: 'Web', detail: 'Regular · Maskable · Manifest' },
-] as const
+const targets = supportedTargets
+
+function enabledSupportedTargetsFor(project: Pick<ProjectDocument, 'enabledTargets'>): readonly Target[] {
+  return project.enabledTargets.filter(isSupportedTarget)
+}
+
+function firstEnabledSupportedTarget(project: Pick<ProjectDocument, 'enabledTargets'>): Target {
+  return enabledSupportedTargetsFor(project)[0] ?? 'android'
+}
+
+function createTargetRefRecord(): Record<Target, HTMLButtonElement | null> {
+  return Object.fromEntries(targets.map((target) => [target.id, null])) as Record<Target, HTMLButtonElement | null>
+}
 
 const sourceTabs = [
   { id: 'icons', messageId: 'source.tab.icons' },
@@ -1294,8 +1303,8 @@ export function App({
   })
   const sourceViewGeneration = useRef(0)
   const textDraftGeneration = useRef(0)
-  const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
-  const targetCustomizeButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
+  const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>(createTargetRefRecord())
+  const targetCustomizeButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>(createTargetRefRecord())
   const authoritativeControlRefs = useRef<Record<DoctorFixControl, HTMLElement | null>>({
     background: null,
     effect: null,
@@ -1438,6 +1447,7 @@ export function App({
   }, [])
 
   const project: ProjectDocument | undefined = history?.present
+  const enabledSupportedTargets = project ? enabledSupportedTargetsFor(project) : []
   const singleColumnLayout = useSingleColumnLayout(() => {
     const focusTarget = captureResponsiveFocusTarget()
     const activeHistory = historyRef.current
@@ -1820,7 +1830,7 @@ export function App({
       if (outcome.project.mode === 'editable') {
         setHistory(createProjectHistory(outcome.project.project))
         setSavedProject(undefined)
-        setActiveTarget(outcome.project.project.enabledTargets[0] ?? 'android')
+        setActiveTarget(firstEnabledSupportedTarget(outcome.project.project))
         setCustomizeOpen(false)
         if (sourceViewGeneration.current === viewGeneration) setSourceView(sourceViewForProject(outcome.project.project))
         if (textDraftGeneration.current === draftGeneration) syncTextDraftFromProject(outcome.project.project)
@@ -2499,7 +2509,7 @@ export function App({
         setHistory(createProjectHistory(opened.project))
         setSavedProject(opened.project)
         if (!opened.project.enabledTargets.includes(activeTarget)) {
-          setActiveTarget(opened.project.enabledTargets[0] ?? 'android')
+          setActiveTarget(firstEnabledSupportedTarget(opened.project))
           setCustomizeOpen(false)
         }
         setReadOnlyProject(undefined)
@@ -2728,7 +2738,7 @@ export function App({
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
     setHistory(next)
     if (!next.present.enabledTargets.includes(activeTarget)) {
-      setActiveTarget(next.present.enabledTargets[0] ?? 'android')
+      setActiveTarget(firstEnabledSupportedTarget(next.present))
       setCustomizeOpen(false)
     }
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
@@ -2750,7 +2760,7 @@ export function App({
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
     setHistory(next)
     if (!next.present.enabledTargets.includes(activeTarget)) {
-      setActiveTarget(next.present.enabledTargets[0] ?? 'android')
+      setActiveTarget(firstEnabledSupportedTarget(next.present))
       setCustomizeOpen(false)
     }
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
@@ -2958,10 +2968,15 @@ export function App({
   function handleTargetEnabled(target: Target, enabled: boolean) {
     if (!project || busy) return
     const currentTargets = project.enabledTargets
-    if (!enabled && currentTargets.length === 1) return
-    const nextTargets = targets
+    const currentSupportedTargets = enabledSupportedTargetsFor(project)
+    if (!enabled && currentSupportedTargets.length === 1) return
+    const nextSupportedTargets = targets
       .map((candidate) => candidate.id)
       .filter((candidate) => candidate === target ? enabled : currentTargets.includes(candidate))
+    const nextTargets = [
+      ...nextSupportedTargets,
+      ...currentTargets.filter((candidate) => !isSupportedTarget(candidate)),
+    ]
     setHistory((current) => current
       ? commitProject(current, { ...current.present, enabledTargets: nextTargets })
       : current)
@@ -4276,7 +4291,7 @@ export function App({
           <span className={styles.step}>{singleColumnLayout ? '01' : '04'}</span>
           <h2>Targets</h2>
         </div>
-        <span className={styles.fileState}>{project ? `${project.enabledTargets.length} enabled` : 'Default set'}</span>
+        <span className={styles.fileState}>{project ? `${enabledSupportedTargets.length} enabled` : 'Default set'}</span>
       </div>
       <ul className={styles.targetList} aria-label="Export targets" tabIndex={project ? undefined : 0}>
         {targets.map((target) => {
@@ -4320,7 +4335,7 @@ export function App({
                   type="checkbox"
                   aria-label={`Include ${target.name} in Preview and Download`}
                   checked={enabled}
-                  disabled={!project || busy || (enabled && project.enabledTargets.length === 1)}
+                  disabled={!project || busy || (enabled && enabledSupportedTargets.length === 1)}
                   onChange={(event) => handleTargetEnabled(target.id, event.target.checked)}
                 />
                 <span>Include</span>
@@ -4789,13 +4804,14 @@ export function App({
     warning: doctorIssues.filter((issue) => issue.severity === 'warning').length,
     info: doctorIssues.filter((issue) => issue.severity === 'info').length,
   }
-  const doctorIssueGroups = (['android', 'ios', 'web', 'export'] as const).flatMap((target) => {
-    const issues = doctorIssues.filter((issue) => issue.target === target)
+  const doctorIssueTargets: readonly Readonly<{ id: DoctorIssue['target']; label: string }>[] = [
+    ...targets.map((target) => ({ id: target.id, label: target.name })),
+    { id: 'export', label: 'Export' },
+  ]
+  const doctorIssueGroups = doctorIssueTargets.flatMap(({ id, label }) => {
+    const issues = doctorIssues.filter((issue) => issue.target === id)
     if (issues.length === 0) return []
-    const label = target === 'export'
-      ? 'Export'
-      : targets.find((candidate) => candidate.id === target)?.name ?? target
-    return [{ target, label, issues }]
+    return [{ target: id, label, issues }]
   })
   const doctorRequiresDetails = error?.surface === 'doctor'
     || doctorState === 'reviewing'

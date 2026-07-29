@@ -33,6 +33,7 @@ import {
   projectFileV8OverrideBackgroundPaths,
   projectFileV8Schema,
   projectFileV9Schema,
+  projectFileV10Schema,
   type ProjectFileV1,
   type ProjectFileV2,
   type ProjectFileV3,
@@ -42,6 +43,7 @@ import {
   type ProjectFileV7,
   type ProjectFileV8,
   type ProjectFileV9,
+  type ProjectFileV10,
 } from './schema'
 import { foregroundEffectsFixture } from '../render/effects'
 import { sourceExampleCatalog } from '../source-examples/catalog'
@@ -52,7 +54,7 @@ const SOURCE_SVG_PATH = 'assets/source.svg'
 const SOURCE_RASTER_PATH = 'assets/source.png'
 const SAFE_SVG_RENDER_PATH = 'assets/source.render.png'
 const BACKGROUND_IMAGE_PATH = 'assets/background.png'
-const CURRENT_SCHEMA_VERSION = 9
+const CURRENT_SCHEMA_VERSION = 10
 
 type SupportedProjectFile =
   | ProjectFileV1
@@ -64,11 +66,12 @@ type SupportedProjectFile =
   | ProjectFileV7
   | ProjectFileV8
   | ProjectFileV9
+  | ProjectFileV10
 
-type ProjectFileV9EmbeddedSource = Exclude<ProjectFileV9['source'], { kind: 'catalog' }>
-type ProjectFileV9CatalogCanonical =
-  | Extract<ProjectFileV9EmbeddedSource, { kind: 'path-only-svg' }>
-  | Extract<ProjectFileV9EmbeddedSource, { kind: 'safe-svg' }>
+type ProjectFileV10EmbeddedSource = Exclude<ProjectFileV10['source'], { kind: 'catalog' }>
+type ProjectFileV10CatalogCanonical =
+  | Extract<ProjectFileV10EmbeddedSource, { kind: 'path-only-svg' }>
+  | Extract<ProjectFileV10EmbeddedSource, { kind: 'safe-svg' }>
 
 export type EditableProjectOpenResult = Readonly<{
   mode: 'editable'
@@ -167,11 +170,11 @@ function readHeader(value: unknown): Readonly<{ schemaVersion: number; name: str
   }
 }
 
-function embeddedSourceDocument(document: SupportedProjectFile): ProjectFileV9EmbeddedSource {
-  if (document.schemaVersion === 9 && document.source.kind === 'catalog') {
+function embeddedSourceDocument(document: SupportedProjectFile): ProjectFileV10EmbeddedSource {
+  if ((document.schemaVersion === 9 || document.schemaVersion === 10) && document.source.kind === 'catalog') {
     return document.source.canonicalAsset
   }
-  return document.source as ProjectFileV9EmbeddedSource
+  return document.source as ProjectFileV10EmbeddedSource
 }
 
 function expectedEntries(document: SupportedProjectFile): readonly string[] {
@@ -179,7 +182,7 @@ function expectedEntries(document: SupportedProjectFile): readonly string[] {
   const backgroundAsset = 'kind' in document.recipe.background && document.recipe.background.kind === 'image'
     ? [document.recipe.background.image.asset.path]
     : []
-  const overrideBackgroundAssets = document.schemaVersion === 8 || document.schemaVersion === 9
+  const overrideBackgroundAssets = document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10
     ? [
         document.overrides.android?.recipe?.background,
         document.overrides.android?.subconfigs?.legacy?.recipe.background,
@@ -218,6 +221,7 @@ function fixtureDifferences(document: SupportedProjectFile): readonly string[] {
     || document.schemaVersion === 7
     || document.schemaVersion === 8
     || document.schemaVersion === 9
+    || document.schemaVersion === 10
   ) {
     const saved = document.renderingBaselines[0]
     const active = currentRenderingBaselines()[0]
@@ -231,7 +235,7 @@ function fixtureDifferences(document: SupportedProjectFile): readonly string[] {
     }
   }
   if (
-    (document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9)
+    (document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10)
     && document.sourceOrigin.kind === 'sample'
   ) {
     const origin = document.sourceOrigin
@@ -730,7 +734,9 @@ export async function openIconProject(
               ? projectFileV7Schema.safeParse(raw)
               : header.schemaVersion === 8
                 ? projectFileV8Schema.safeParse(raw)
-                : projectFileV9Schema.safeParse(raw)
+                : header.schemaVersion === 9
+                  ? projectFileV9Schema.safeParse(raw)
+                  : projectFileV10Schema.safeParse(raw)
   if (!parsed.success) fail('project.invalid-document', `project.json does not match schema ${header.schemaVersion}.`)
   const document = parsed.data
   const actualPaths = Object.keys(entries).sort()
@@ -830,7 +836,7 @@ export async function openIconProject(
       sha256: canonicalDocument.asset.sha256,
     })
   }
-  if (document.schemaVersion === 9 && document.source.kind === 'catalog') {
+  if ((document.schemaVersion === 9 || document.schemaVersion === 10) && document.source.kind === 'catalog') {
     if (source.kind !== 'path-only-svg' && source.kind !== 'safe-svg') {
       fail('project.catalog-canonical-kind', 'The embedded Catalog canonical asset is not a validated SVG source.')
     }
@@ -891,20 +897,24 @@ export async function openIconProject(
       || document.schemaVersion === 7
       || document.schemaVersion === 8
       || document.schemaVersion === 9
+      || document.schemaVersion === 10
       ? document.recipe.foreground
       : { ...document.recipe.foreground, effect: 'none' }
   const project = snapshotProject({
-    schemaVersion: 9,
+    schemaVersion: 10,
     name: document.name,
     enabledTargets: document.enabledTargets,
     source,
-    sourceOrigin: document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9
+    sourceOrigin: document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10
       ? document.sourceOrigin
       : { kind: 'upload' },
     recipe: { background, foreground },
-    overrides: document.schemaVersion === 8 || document.schemaVersion === 9
+    overrides: document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10
       ? await decodeOverrides(document.overrides, entries)
       : {},
+    ...(document.schemaVersion === 10 && document.appliedRecipePreset
+      ? { appliedRecipePreset: document.appliedRecipePreset }
+      : {}),
   })
   const openedCanonicalSource = project.source.kind === 'catalog' ? project.source.canonicalAsset : project.source
   if (openedCanonicalSource.kind === 'path-only-svg' && !openedCanonicalSource.filledBounds && projectUsesTrim(project)) {
@@ -964,7 +974,7 @@ export async function saveIconProject(
   const sourceHash = await sha256Hex(sourceBytes)
   if (sourceHash !== canonicalSource.sha256) fail('project.source-integrity', 'The current normalized source hash is invalid.')
 
-  const embeddedSourceDocument: ProjectFileV9EmbeddedSource = canonicalSource.kind === 'path-only-svg'
+  const embeddedSourceDocument: ProjectFileV10EmbeddedSource = canonicalSource.kind === 'path-only-svg'
     ? {
         kind: 'path-only-svg',
         name: canonicalSource.name,
@@ -1027,7 +1037,7 @@ export async function saveIconProject(
             sha256: await sha256Hex(canonicalSource.normalizedPng),
           },
         }
-  const sourceDocument: ProjectFileV9['source'] = snapshot.source.kind === 'catalog'
+  const sourceDocument: ProjectFileV10['source'] = snapshot.source.kind === 'catalog'
     ? {
         kind: 'catalog',
         name: snapshot.source.name,
@@ -1036,7 +1046,7 @@ export async function saveIconProject(
           ...snapshot.source.provenance,
           nativeVariants: [...snapshot.source.provenance.nativeVariants],
         },
-        canonicalAsset: embeddedSourceDocument as ProjectFileV9CatalogCanonical,
+        canonicalAsset: embeddedSourceDocument as ProjectFileV10CatalogCanonical,
         sha256: snapshot.source.sha256,
       }
     : embeddedSourceDocument
@@ -1046,8 +1056,8 @@ export async function saveIconProject(
     'background image',
   )
   const serializedOverrides = await serializeOverrides(snapshot.overrides)
-  const document: ProjectFileV9 = {
-    schemaVersion: 9,
+  const document: ProjectFileV10 = {
+    schemaVersion: 10,
     name: snapshot.name,
     enabledTargets: [...snapshot.enabledTargets],
     recipe: {
@@ -1057,6 +1067,7 @@ export async function saveIconProject(
     source: sourceDocument,
     sourceOrigin: snapshot.sourceOrigin,
     overrides: serializedOverrides.document,
+    ...(snapshot.appliedRecipePreset ? { appliedRecipePreset: snapshot.appliedRecipePreset } : {}),
     fixtureBaselines: currentFixtureBaselines(),
     renderingBaselines: currentRenderingBaselines(),
     notices: [],

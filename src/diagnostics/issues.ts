@@ -4,6 +4,7 @@ import type { ArtifactNode } from '../export/artifact'
 import type { ForegroundRecipe, ProjectDocument, Target } from '../model/types'
 import type { TargetDeliveryPlan } from '../platforms/delivery-plan'
 import type { PlatformSpecDocument } from '../platforms/fixtures'
+import { isSupportedTarget } from '../platforms/supported-targets'
 import { renderForegroundPng } from '../render/raster'
 import { doctorConfirmationKey, doctorRecipeHashFromScopes } from './confirmation'
 
@@ -284,7 +285,7 @@ const exportStages = new Set<NonNullable<DoctorErrorContext['stage']>>([
 ])
 
 function targetFrom(value: unknown): Target | undefined {
-  return value === 'android' || value === 'ios' || value === 'web' ? value : undefined
+  return isSupportedTarget(value) ? value : undefined
 }
 
 function stageFrom(value: unknown): DoctorErrorContext['stage'] {
@@ -303,7 +304,7 @@ function isDoctorIssue(value: unknown): value is DoctorIssue {
   return issue.schemaVersion === doctorIssueSchemaVersion
     && typeof issue.issueId === 'string'
     && (issue.severity === 'error' || issue.severity === 'warning' || issue.severity === 'info')
-    && (issue.target === 'android' || issue.target === 'ios' || issue.target === 'web' || issue.target === 'export')
+    && (isSupportedTarget(issue.target) || issue.target === 'export')
     && typeof issue.ruleId === 'string'
     && (issue.classification === 'deterministic' || issue.classification === 'heuristic')
     && (issue.enforcement === 'validator'

@@ -533,7 +533,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
     }
   }
   expect(projectDocument).toMatchObject({
-    schemaVersion: 9,
+    schemaVersion: 10,
     sourceOrigin: { kind: 'catalog' },
     source: {
       kind: 'catalog',
@@ -1874,7 +1874,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
     schemaVersion: number
     sourceOrigin: Record<string, unknown>
   }
-  expect(savedDocument.schemaVersion).toBe(9)
+  expect(savedDocument.schemaVersion).toBe(10)
   expect(savedDocument.sourceOrigin).toMatchObject({
     kind: 'sample',
     sampleId: 'orbit',
@@ -1973,7 +1973,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   }
   expect(textReport.schemaVersion).toBe(7)
   expect(textReport.project).toMatchObject({
-    schemaVersion: 9,
+    schemaVersion: 10,
     sourceOrigin: { kind: 'text' },
     text: {
       intent: { text: 'ICON 42', font: { id: 'press-start-2p', version: '3.000' } },
@@ -2012,7 +2012,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
     }
   }
   expect(savedDocument).toMatchObject({
-    schemaVersion: 9,
+    schemaVersion: 10,
     sourceOrigin: { kind: 'text' },
     source: {
       kind: 'text',
@@ -2425,7 +2425,7 @@ test('persists normalized position and padding through RenderPlan platform outpu
     schemaVersion: number
     recipe: { foreground: { positionX: number; positionY: number; padding: number; trim: boolean } }
   }
-  expect(projectDocument.schemaVersion).toBe(9)
+  expect(projectDocument.schemaVersion).toBe(10)
   expect(projectDocument.recipe.foreground).toMatchObject({ positionX: 0.25, positionY: 0, padding: 0.1, trim: false })
 
   await page.reload()
@@ -2640,7 +2640,7 @@ test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }
     schemaVersion: number
     recipe: { background: unknown }
   }
-  expect(projectDocument.schemaVersion).toBe(9)
+  expect(projectDocument.schemaVersion).toBe(10)
   expect(projectDocument.recipe.background).toEqual({
     kind: 'linear-gradient',
     startColor: { red: 255, green: 0, blue: 0, alpha: 255 },
@@ -2747,7 +2747,7 @@ test('embeds, positions, restores, and delivers one normalized background image'
     schemaVersion: number
     recipe: { background: Record<string, unknown> }
   }
-  expect(projectDocument.schemaVersion).toBe(9)
+  expect(projectDocument.schemaVersion).toBe(10)
   expect(projectDocument.recipe.background).toMatchObject({
     kind: 'image',
     fit: 'contain',
@@ -2912,7 +2912,7 @@ test('renders, persists, and delivers deterministic foreground effects without c
     recipe: { foreground: { effect: string } }
     renderingBaselines: Array<{ fixtureId: string; fixtureVersion: string }>
   }
-  expect(document.schemaVersion).toBe(9)
+  expect(document.schemaVersion).toBe(10)
   expect(document.recipe.foreground.effect).toBe('score')
   expect(document.renderingBaselines).toEqual([
     expect.objectContaining({ fixtureId: 'foreground-effects', fixtureVersion: '1.0.0' }),
@@ -3046,7 +3046,7 @@ test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP',
     overrides: { android?: { recipe?: { foreground?: { effect?: string } } } }
   }
   expect(correctedProject).toMatchObject({
-    schemaVersion: 9,
+    schemaVersion: 10,
     recipe: { foreground: { effect: 'drop-shadow' } },
     overrides: { android: { recipe: { foreground: { effect: 'none' } } } },
   })
