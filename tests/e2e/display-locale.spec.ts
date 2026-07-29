@@ -111,9 +111,19 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
   await expect(page.getByText('ios · ios.appicon.clear-system-derived')).toBeVisible()
   await expect(page.getByText('web · web.integration.partial-manifest')).toBeVisible()
 
-  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  const foregroundScale = page.getByRole('slider', { name: 'Foreground scale', exact: true })
+  await foregroundScale.focus()
+  await page.getByRole('combobox', { name: 'Display Locale' }).evaluate((element) => {
+    const select = element as HTMLSelectElement
+    select.value = 'zh-CN'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  await expect(page.getByRole('slider', { name: '前景缩放', exact: true })).toBeFocused()
   await expect(page.getByRole('heading', { name: '来源' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '前景' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '背景' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '目标' })).toBeVisible()
   await expect(page.getByRole('tab', { name: '示例' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('heading', { name: '实时预览' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Icon 医生' })).toBeVisible()
@@ -122,6 +132,11 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
   await expect(clearAppearanceIssue).toHaveAttribute('data-severity', 'info')
   await expect(clearAppearanceIssue).toContainText('info')
   await expect(page.getByText('Manifest 片段集成')).toBeVisible()
+  const publicInformation = page.getByRole('contentinfo', { name: '公共信息' })
+  await expect(publicInformation.getByRole('link', { name: '隐私' })).toHaveAttribute('href', '/privacy.html')
+  await expect(publicInformation.getByRole('link', { name: '第三方声明' })).toHaveAttribute('href', '/notices.html')
+  await expect(publicInformation.getByRole('link', { name: '规范来源' })).toHaveAttribute('href', '/sources.html')
+  await expect(publicInformation.getByRole('link', { name: '集成帮助' })).toHaveAttribute('href', '/integration.html')
   await expect(page.getByRole('button', { name: '撤销' })).toBeDisabled()
   await page.waitForTimeout(850)
   expect(await recoverySnapshot(page)).toEqual(recoveryBeforeLocale)
