@@ -1,6 +1,11 @@
 import { IconError } from '../core/IconError'
 import { decodeCanonicalRgbaPng } from '../export/png'
-import type { ArtifactNode } from '../export/artifact'
+import { isPlatformArtifact, type ArtifactNode } from '../export/artifact'
+import {
+  resolveFinalDeliveryManifestArtifacts,
+  type DeliveryManifestArtifactReader,
+  type DeliveryManifestRevision,
+} from '../export/delivery-manifest'
 import type { ForegroundRecipe, ProjectDocument, Target } from '../model/types'
 import type { TargetDeliveryPlan } from '../platforms/delivery-plan'
 import type { PlatformSpecDocument } from '../platforms/fixtures'
@@ -239,6 +244,16 @@ export async function evaluateDoctorIssues(
     }
   }
   return Object.freeze(issues)
+}
+
+export async function evaluateManifestDoctorIssues(
+  project: ProjectDocument,
+  manifest: DeliveryManifestRevision,
+  readArtifact: DeliveryManifestArtifactReader,
+  plans: readonly TargetDeliveryPlan[],
+): Promise<readonly DoctorIssue[]> {
+  const nodes = await resolveFinalDeliveryManifestArtifacts(manifest, readArtifact)
+  return evaluateDoctorIssues(project, nodes.filter(isPlatformArtifact), plans)
 }
 
 export function acknowledgeDoctorWarnings(

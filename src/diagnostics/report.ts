@@ -1,10 +1,9 @@
 import { IconError } from '../core/IconError'
-import { artifactArchivePath, isPlatformArtifact, type StagedArtifactNode } from '../export/artifact'
 import {
+  createDeliveryProjectIdentity,
   doctorArtifactProjectionFromManifest,
   verifyDeliveryManifestRevision,
   type DeliveryManifestRevision,
-  type DoctorArtifactProjection,
 } from '../export/delivery-manifest'
 import type {
   AndroidLegacyShape,
@@ -16,6 +15,7 @@ import type {
 } from '../model/types'
 import type { DeliveryProfile } from '../platforms/delivery-profile'
 import type { TargetDeliveryPlan } from '../platforms/delivery-plan'
+import { isSupportedTarget, orderSupportedTargets } from '../platforms/supported-targets'
 import type { AndroidVectorEligibility } from '../platforms/android/eligibility'
 import { foregroundEffectsFixture } from '../render/effects'
 import { APP_VERSION } from '../version'
@@ -96,7 +96,7 @@ export type DoctorReport = Readonly<{
     sha256: string
     sourceRuleIds: readonly string[]
   }>[]
-  deliveryManifest?: DeliveryManifestRevision
+  deliveryManifest: DeliveryManifestRevision
 }>
 
 function reportBackground(background: BackgroundRecipe): ReportBackground {
@@ -137,10 +137,9 @@ function resolvedScopes(
 
 export async function createDoctorReport(
   project: ProjectDocument,
-  nodes: readonly StagedArtifactNode[],
+  deliveryManifest: DeliveryManifestRevision,
   plans: readonly TargetDeliveryPlan[],
   issues: readonly DoctorIssue[],
-  deliveryManifest?: DeliveryManifestRevision,
 ): Promise<DoctorReport> {
   const androidPlan = plans.find((plan) => plan.target === 'android')
   if (!androidPlan || androidPlan.target !== 'android') throw new Error('Doctor requires an Android delivery plan.')
@@ -169,36 +168,28 @@ export async function createDoctorReport(
       }
     })
 
-  const stagedArtifacts: readonly DoctorArtifactProjection[] = [...nodes]
-    .sort((left, right) => artifactArchivePath(left).localeCompare(artifactArchivePath(right)))
-    .map((node) => ({
-      target: isPlatformArtifact(node) ? node.target : node.scope,
-      path: node.relativePath,
-      mediaType: node.mediaType,
-      byteLength: node.byteLength,
-      sha256: node.sha256,
-      sourceRuleIds: node.sourceRuleIds,
-    }))
-  let artifacts = stagedArtifacts
-  if (deliveryManifest) {
-    await verifyDeliveryManifestRevision(deliveryManifest)
-    if (!deliveryManifest.isFinal) {
-      throw new IconError('doctor.manifest-final', 'Doctor can close only a final Delivery Manifest revision.')
-    }
-    const manifestArtifacts = doctorArtifactProjectionFromManifest(deliveryManifest)
-    const sortedManifestArtifacts = [...manifestArtifacts].sort((left, right) => {
-      const leftPath = left.target === 'export' ? left.path : `${left.target}/${left.path}`
-      const rightPath = right.target === 'export' ? right.path : `${right.target}/${right.path}`
-      return leftPath.localeCompare(rightPath)
-    })
-    if (JSON.stringify(sortedManifestArtifacts) !== JSON.stringify(stagedArtifacts)) {
-      throw new IconError(
-        'doctor.manifest-projection',
-        'Doctor Artifact projection differs from the final Delivery Manifest.',
-      )
-    }
-    artifacts = manifestArtifacts
+  await verifyDeliveryManifestRevision(deliveryManifest)
+  if (!deliveryManifest.isFinal) {
+    throw new IconError('doctor.manifest-final', 'Doctor can close only a final Delivery Manifest revision.')
   }
+  if (deliveryManifest.projectIdentity !== await createDeliveryProjectIdentity(project)) {
+    throw new IconError(
+      'doctor.manifest-project-identity',
+      'Doctor project snapshot disagrees with the final Delivery Manifest.',
+    )
+  }
+  const projectTargets = orderSupportedTargets(project.enabledTargets.filter(isSupportedTarget))
+  const manifestTargets = deliveryManifest.targets.map(({ target }) => target)
+  if (
+    projectTargets.length !== project.enabledTargets.length
+    || JSON.stringify(manifestTargets) !== JSON.stringify(projectTargets)
+  ) {
+    throw new IconError(
+      'doctor.manifest-target-closure',
+      'Doctor Enabled Targets disagree with the final Delivery Manifest.',
+    )
+  }
+  const artifacts = doctorArtifactProjectionFromManifest(deliveryManifest)
 
   const report: DoctorReport = {
     schemaVersion: 7,
@@ -246,7 +237,7 @@ export async function createDoctorReport(
     }],
     fixtures,
     artifacts,
-    ...(deliveryManifest ? { deliveryManifest } : {}),
+    deliveryManifest,
   }
   await validateClosedDoctorReport(report)
   return report

@@ -2,12 +2,12 @@ import { canonicalJson } from '../core/canonical-json'
 import { IconError } from '../core/IconError'
 import { isolateProject } from '../model/project'
 import type { ProjectDocument, Target } from '../model/types'
-import { validateArtifactGraph } from '../diagnostics/validate-artifacts'
+import { validateManifestArtifactGraph } from '../diagnostics/validate-artifacts'
 import { createDoctorReport, type DoctorReport } from '../diagnostics/report'
 import {
   acknowledgeDoctorWarnings,
   doctorIssueFromError,
-  evaluateDoctorIssues,
+  evaluateManifestDoctorIssues,
   type DoctorIssue,
 } from '../diagnostics/issues'
 import { androidAdapter } from '../platforms/android/adapter'
@@ -47,6 +47,7 @@ import {
   deliveryManifestArchivePath,
   verifyDeliveryManifestRevision,
   type DeliveryDependencySnapshot,
+  type DeliveryManifestArtifactReader,
   type DeliveryManifestRevision,
   type DeliveryManifestTargetState,
 } from './delivery-manifest'
@@ -98,11 +99,21 @@ export type DeliveryCompilationAttempt = Readonly<{
 
 type DeliveryCompilerDependencies = Readonly<{
   adapters: readonly PlatformAdapter[]
-  validate: typeof validateArtifactGraph
+  validate: (
+    project: ProjectDocument,
+    manifest: DeliveryManifestRevision,
+    readArtifact: DeliveryManifestArtifactReader,
+    plans: readonly TargetDeliveryPlan[],
+  ) => Promise<void>
   package: typeof packageZip
   unpack: typeof unpackZip
   verifyFixtures: (project: ProjectDocument) => Promise<readonly FixtureIntegrityResult[]>
-  diagnose: typeof evaluateDoctorIssues
+  diagnose: (
+    project: ProjectDocument,
+    manifest: DeliveryManifestRevision,
+    readArtifact: DeliveryManifestArtifactReader,
+    plans: readonly TargetDeliveryPlan[],
+  ) => Promise<readonly DoctorIssue[]>
   compiler: CompilerDependencyDeclaration
   packageEncoder: CompilerDependencyDeclaration
 }>
@@ -144,7 +155,7 @@ const defaultAdapterByTarget: Readonly<Record<Target, PlatformAdapter>> = Object
 
 const defaults: DeliveryCompilerDependencies = {
   adapters: supportedTargets.map((target) => defaultAdapterByTarget[target.id]),
-  validate: validateArtifactGraph,
+  validate: validateManifestArtifactGraph,
   package: packageZip,
   unpack: unpackZip,
   verifyFixtures: async (project) => [
@@ -152,7 +163,7 @@ const defaults: DeliveryCompilerDependencies = {
     await verifyForegroundEffectsFixture(),
     ...(await verifyActiveSourceExample(project)),
   ],
-  diagnose: evaluateDoctorIssues,
+  diagnose: evaluateManifestDoctorIssues,
   compiler: deliveryCompilerDeclaration,
   packageEncoder: zipEncoderDeclaration,
 }
@@ -296,6 +307,7 @@ async function verifyPackage(
   manifest: DeliveryManifestRevision,
   nodes: ReadonlyMap<string, StagedArtifactNode>,
   report: DoctorReport,
+  expectedReportBytes: Uint8Array,
   unpack: typeof unpackZip,
 ): Promise<void> {
   await verifyDeliveryManifestRevision(manifest)
@@ -321,9 +333,20 @@ async function verifyPackage(
       throw new IconError('zip.artifact-integrity', `ZIP artifact changed: ${archivePath}.`)
     }
   }
-  const reportBytes = entries['icon-doctor.json']
-  if (!reportBytes) throw new IconError('zip.report-integrity', 'ZIP is missing its Doctor envelope.')
-  const packagedReport = JSON.parse(new TextDecoder().decode(reportBytes)) as DoctorReport
+  const packagedReportBytes = entries['icon-doctor.json']
+  if (!packagedReportBytes) throw new IconError('zip.report-integrity', 'ZIP is missing its Doctor envelope.')
+  const [expectedReportSha256, packagedReportSha256] = await Promise.all([
+    sha256Hex(expectedReportBytes),
+    sha256Hex(packagedReportBytes),
+  ])
+  if (
+    packagedReportBytes.byteLength !== expectedReportBytes.byteLength
+    || packagedReportSha256 !== expectedReportSha256
+    || !packagedReportBytes.every((value, index) => value === expectedReportBytes[index])
+  ) {
+    throw new IconError('zip.report-integrity', 'Doctor envelope bytes changed after canonical serialization.')
+  }
+  const packagedReport = JSON.parse(new TextDecoder().decode(packagedReportBytes)) as DoctorReport
   if (JSON.stringify(packagedReport) !== JSON.stringify(report)) {
     throw new IconError('zip.report-integrity', 'Packaged Doctor report differs from the validated report.')
   }
@@ -461,6 +484,11 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
           nodeByIdentity = new Map(staged.map((node) => [artifactIdentityForNode(node), node]))
         }
 
+        const readArtifact: DeliveryManifestArtifactReader = (artifactIdentity) => {
+          const node = nodeByIdentity.get(artifactIdentity)
+          return node ? Object.freeze({ ...node, bytes: node.bytes.slice() }) as StagedArtifactNode : undefined
+        }
+
         const publishFailure = async (
           error: Error,
           stage: DiagnosticStage,
@@ -468,21 +496,23 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
         ) => {
           ensureCurrent()
           const target = failureTarget(error, fallbackTarget)
-            ?? [...enabledTargets].reverse().find((candidate) => (
-              statusByTarget.get(candidate)?.status === 'pending'
-            ))
-          if (!target || !statusByTarget.has(target)) return
-          statusByTarget.set(target, Object.freeze({
-            target,
-            status: 'failed',
-            failure: Object.freeze({
-              phase: error instanceof IconError && typeof error.details?.stage === 'string'
-                ? error.details.stage
-                : stage,
-              code: error instanceof IconError ? error.code : `export.${stage}-failed`,
-            }),
-          }))
-          staged = staged.filter((node) => !isPlatformArtifact(node) || node.target !== target)
+          const failedTargets = target ? [target] : enabledTargets
+          if (failedTargets.length === 0) return
+          for (const failedTarget of failedTargets) {
+            statusByTarget.set(failedTarget, Object.freeze({
+              target: failedTarget,
+              status: 'failed',
+              failure: Object.freeze({
+                phase: error instanceof IconError && typeof error.details?.stage === 'string'
+                  ? error.details.stage
+                  : stage,
+                code: error instanceof IconError ? error.code : `export.${stage}-failed`,
+              }),
+            }))
+          }
+          staged = staged.filter((node) => (
+            !isPlatformArtifact(node) || !failedTargets.includes(node.target)
+          ))
           rebuildNodeIndex()
           await publishManifest(false)
         }
@@ -565,13 +595,18 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
               await publishManifest(false)
             }
 
+            for (const target of enabledTargets) {
+              statusByTarget.set(target, Object.freeze({ target, status: 'ready' }))
+            }
+            const finalManifest = await publishManifest(true)
+
             currentStage = 'validate'
             reportProgress('validate')
             await runStage(
               'validate',
               undefined,
               plans,
-              () => dependencies.validate(snapshot, staged, plans),
+              () => dependencies.validate(snapshot, finalManifest, readArtifact, plans),
             )
             ensureCurrent()
 
@@ -581,15 +616,11 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
               'review',
               undefined,
               plans,
-              () => dependencies.diagnose(snapshot, staged.filter(isPlatformArtifact), plans),
+              () => dependencies.diagnose(snapshot, finalManifest, readArtifact, plans),
             ))])
             ensureCurrent()
             await runStage('review', undefined, plans, () => options.onIssues?.(issues))
             ensureCurrent()
-            for (const target of enabledTargets) {
-              statusByTarget.set(target, Object.freeze({ target, status: 'ready' }))
-            }
-            const finalManifest = await publishManifest(true)
             lifecycle = 'prepared'
             return Object.freeze({ manifest: finalManifest, issues })
           } catch (caught) {
@@ -661,7 +692,7 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
               'report',
               undefined,
               plans,
-              () => createDoctorReport(snapshot, staged, plans, issues, prepared.manifest),
+              () => createDoctorReport(snapshot, prepared.manifest, plans, issues),
             )
             ensureCurrent()
             const reportBytes = textBytes(`${JSON.stringify(report, null, 2)}\n`)
@@ -689,7 +720,14 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
               'verify',
               undefined,
               plans,
-              () => verifyPackage(zip, prepared.manifest, nodeByIdentity, report, dependencies.unpack),
+              () => verifyPackage(
+                zip,
+                prepared.manifest,
+                nodeByIdentity,
+                report,
+                reportBytes,
+                dependencies.unpack,
+              ),
             )
             ensureCurrent()
             reportProgress('complete')

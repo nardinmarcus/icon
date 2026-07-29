@@ -26,6 +26,7 @@ const report = JSON.parse(Buffer.from(reportBytes).toString('utf8'))
 if (report.schemaVersion !== 7) throw new Error(`Expected Doctor schema v7, received ${report.schemaVersion}.`)
 if (
   !Array.isArray(report.fixtures)
+  || !Array.isArray(report.renderingFixtures)
   || !Array.isArray(report.artifacts)
   || !Array.isArray(report.resolvedScopes)
   || !Array.isArray(report.issues)
@@ -190,6 +191,12 @@ for (const artifact of artifacts) {
 
 const evidence = {
   status: 'passed',
+  deliveryManifestIdentity: report.deliveryManifest.identity,
+  doctorEnvelope: {
+    path: 'icon-doctor.json',
+    byteLength: reportBytes.byteLength,
+    sha256: createHash('sha256').update(reportBytes).digest('hex'),
+  },
   doctorStatus: report.status,
   warnings: reportWarnings.map((issue) => ({
     target: issue.target,

@@ -1781,10 +1781,48 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
   const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
     status: string
     resolvedScopes: Array<{ target: string; scope: string; delivery: string; shape?: string }>
-    artifacts: Array<{ target: string; path: string; byteLength: number; sha256: string }>
+    artifacts: Array<{
+      target: string
+      path: string
+      mediaType: string
+      byteLength: number
+      sha256: string
+      sourceRuleIds: string[]
+    }>
+    deliveryManifest: {
+      identity: string
+      isFinal: boolean
+      entries: Array<{
+        target: string
+        path: string
+        mediaType: string
+        byteLength: number
+        sha256: string
+        ruleRefs: string[]
+      }>
+    }
   }
   expect(report.status).toBe('passed')
+  expect(report.deliveryManifest).toMatchObject({
+    identity: expect.stringMatching(/^sha256-[a-f0-9]{64}$/),
+    isFinal: true,
+  })
   expect(report.artifacts).toHaveLength(28)
+  expect(report.artifacts).toEqual(report.deliveryManifest.entries.map((entry) => ({
+    target: entry.target,
+    path: entry.path,
+    mediaType: entry.mediaType,
+    byteLength: entry.byteLength,
+    sha256: entry.sha256,
+    sourceRuleIds: entry.ruleRefs,
+  })))
+  expect(Object.keys(entries).sort()).toEqual([
+    ...report.deliveryManifest.entries.map((entry) => (
+      entry.target === 'export' ? entry.path : `${entry.target}/${entry.path}`
+    )),
+    'icon-doctor.json',
+  ].sort())
+  expect(report.deliveryManifest.entries.some((entry) => entry.path === 'icon-doctor.json')).toBe(false)
   expect(report.resolvedScopes.filter(({ target }) => target === 'android')).toEqual([
     expect.objectContaining({ scope: 'adaptive', delivery: 'mvp' }),
     expect.objectContaining({ scope: 'monochrome', delivery: 'mvp' }),
