@@ -26,6 +26,18 @@ export const iosRendererDeclaration = declaration(
   'ios-mvp:render-plan-v5:appearance-png-contents-integration',
 )
 
+export const macosCandidateRendererDeclaration = declaration(
+  'icon-macos-appicon-candidate-renderer',
+  '1.0.0',
+  'governed-dormant-macos-appicon:ten-slot-canonical-png:contents-v1:no-layered-output',
+)
+
+export const macosCandidateCompilerDeclaration = declaration(
+  'icon-macos-candidate-delivery-compiler',
+  '1.0.0',
+  'explicit-opt-in:immutable-project-attempt:manifest-v1:candidate-doctor:atomic-zip-verify',
+)
+
 export const webRendererDeclaration = declaration(
   'icon-web-delivery-renderer',
   '1.0.0',

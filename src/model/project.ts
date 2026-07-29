@@ -197,6 +197,15 @@ function snapshotOverrides(overrides: TargetOverrides, isolateBinary: boolean): 
           },
         }
       : {}),
+    ...(overrides.macos
+      ? {
+          macos: {
+            ...(overrides.macos.recipe
+              ? { recipe: snapshotRecipeOverride(overrides.macos.recipe, isolateBinary) }
+              : {}),
+          },
+        }
+      : {}),
   }
 }
 

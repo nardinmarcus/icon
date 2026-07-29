@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   defaultEnabledTargets,
   governedTargetIds,
+  isSupportedTarget,
   supportedTargetRegistry,
   supportedTargets,
 } from './supported-targets'
@@ -24,6 +25,7 @@ describe('governed Supported Target registry', () => {
     expect(governedTargetIds).toEqual(['android', 'ios', 'web', 'macos', 'windows-win32'])
     expect(supportedTargets.map((target) => target.id)).toEqual(['android', 'ios', 'web'])
     expect(defaultEnabledTargets).toEqual(['android', 'ios', 'web'])
+    expect(isSupportedTarget('macos')).toBe(false)
     expect(Object.isFrozen(supportedTargetRegistry)).toBe(true)
     expect(supportedTargetRegistry.every(Object.isFrozen)).toBe(true)
   })

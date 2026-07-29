@@ -79,6 +79,15 @@ export function resolveTargetRecipe(project: ProjectDocument, context: TargetRec
   })
 }
 
+export function resolveMacosCandidateRecipe(project: ProjectDocument): SharedRecipe {
+  const resolved = applyOverride(project.recipe, project.overrides.macos?.recipe)
+  return deepFreeze({
+    background: snapshotBackground(resolved.background),
+    foreground: { ...resolved.foreground },
+  })
+}
+
 export function projectUsesTrim(project: ProjectDocument): boolean {
   return trimRecipeContexts.some((context) => resolveTargetRecipe(project, context).foreground.trim)
+    || resolveMacosCandidateRecipe(project).foreground.trim
 }

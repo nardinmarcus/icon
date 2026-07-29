@@ -1,10 +1,11 @@
 import androidArtifactsData from '../../../fixtures/artifact-contracts/android-mvp.v1.json'
 import iosArtifactsData from '../../../fixtures/artifact-contracts/ios-mvp.v1.json'
+import macosArtifactsData from '../../../fixtures/artifact-contracts/macos-mvp.v1.json'
 import webArtifactsData from '../../../fixtures/artifact-contracts/web-mvp.v1.json'
 import androidSpecData from '../../../fixtures/platform-specs/android-launcher.v1.json'
 import iosSpecData from '../../../fixtures/platform-specs/ios-appicon.v1.json'
+import macosSpecData from '../../../fixtures/platform-specs/macos-appicon.v1.json'
 import webSpecData from '../../../fixtures/platform-specs/web-pwa-icons.v1.json'
-import { supportedTargets } from '../supported-targets'
 import {
   artifactContractDocumentSchema,
   platformSpecDocumentSchema,
@@ -22,14 +23,18 @@ type FixtureDocument = PlatformSpecDocument | ArtifactContractDocument
 const specDataByPlatform = {
   android: androidSpecData,
   ios: iosSpecData,
+  macos: macosSpecData,
   web: webSpecData,
 } satisfies Readonly<Record<Platform, unknown>>
 
 const artifactDataByPlatform = {
   android: androidArtifactsData,
   ios: iosArtifactsData,
+  macos: macosArtifactsData,
   web: webArtifactsData,
 } satisfies Readonly<Record<Platform, unknown>>
+
+const fixturePlatforms = ['android', 'ios', 'web', 'macos'] as const satisfies readonly Platform[]
 
 export function assertFixtureBundleInvariants(
   spec: PlatformSpecDocument,
@@ -92,6 +97,31 @@ export function assertFixtureBundleInvariants(
       ) {
         throw new Error(`iOS appearance contract drift: ${appearance.appearance}.`)
       }
+    }
+  }
+
+  if (spec.platform === 'macos') {
+    const imageDefinition = artifacts.artifacts.find((candidate) => candidate.artifactId === 'macos-appicon-images')
+    const expected = spec.spec.assetCatalog.slots.map((slot) => ({
+      variantId: slot.slotId,
+      path: `${spec.spec.assetCatalog.directoryName}/${slot.filename}`,
+      widthPx: slot.widthPx,
+      heightPx: slot.heightPx,
+    }))
+    const actual = imageDefinition?.variants?.map(({ variantId, path, widthPx, heightPx }) => ({
+      variantId,
+      path,
+      widthPx,
+      heightPx,
+    }))
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      throw new Error('macOS AppIcon slot contract drift.')
+    }
+    const flattenedPaths = artifacts.artifacts.flatMap((artifact) => (
+      artifact.variants?.map((variant) => variant.path) ?? [artifact.pathTemplate]
+    ))
+    if (flattenedPaths.some((path) => /layer|composer|\\.icon$/i.test(path))) {
+      throw new Error('macOS candidate must not contain Layered Icon Composer output.')
     }
   }
 
@@ -158,12 +188,12 @@ async function calculateFixtureHash(document: FixtureDocument): Promise<string> 
   return `sha256-${hex}`
 }
 
-const specs = supportedTargets.map((target) =>
-  deepFreeze(platformSpecDocumentSchema.parse(specDataByPlatform[target.id])),
+const specs = fixturePlatforms.map((platform) =>
+  deepFreeze(platformSpecDocumentSchema.parse(specDataByPlatform[platform])),
 )
 
-const artifactContracts = supportedTargets.map((target) =>
-  deepFreeze(artifactContractDocumentSchema.parse(artifactDataByPlatform[target.id])),
+const artifactContracts = fixturePlatforms.map((platform) =>
+  deepFreeze(artifactContractDocumentSchema.parse(artifactDataByPlatform[platform])),
 )
 
 const bundles = deepFreeze(specs.map((spec) => {

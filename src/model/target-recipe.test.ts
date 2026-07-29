@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultProject } from './project'
-import { resolveTargetRecipe } from './target-recipe'
+import { resolveMacosCandidateRecipe, resolveTargetRecipe } from './target-recipe'
 import type { ImportedRaster, ProjectDocument, TargetOverrides } from './types'
 
 function source(): ImportedRaster {
@@ -247,5 +247,20 @@ describe('target recipe resolver', () => {
     expect(Object.isFrozen(resolved)).toBe(true)
     expect(Object.isFrozen(resolved.foreground)).toBe(true)
     expect(JSON.stringify(project)).toBe(before)
+  })
+
+  it('resolves dormant macOS intent only through the candidate-specific boundary', () => {
+    const base = createDefaultProject(source())
+    const project: ProjectDocument = {
+      ...base,
+      enabledTargets: ['macos'],
+      overrides: { macos: { recipe: { foreground: { scale: 0.67, positionY: 0.2 } } } },
+    }
+
+    expect(resolveMacosCandidateRecipe(project).foreground).toEqual({
+      ...base.recipe.foreground,
+      scale: 0.67,
+      positionY: 0.2,
+    })
   })
 })

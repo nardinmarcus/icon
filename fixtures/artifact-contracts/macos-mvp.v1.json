@@ -1,0 +1,59 @@
+{
+  "documentType": "artifact-contract",
+  "fixtureId": "macos-mvp-artifacts",
+  "fixtureVersion": "1.0.0",
+  "platform": "macos",
+  "checkedAt": "2026-07-30",
+  "supersedes": [],
+  "fixtureHash": "sha256-aacbf40a2ce51423753c22b3dbe585a053179c7c2e1eb42835472a0ea5c1a4f4",
+  "artifacts": [
+    {
+      "artifactId": "macos-appicon-contents",
+      "kind": "json",
+      "pathTemplate": "Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "application/json",
+      "format": "json",
+      "references": ["macos-appicon-images"],
+      "sourceRuleIds": ["macos.appicon.contents-file-reference"]
+    },
+    {
+      "artifactId": "macos-appicon-images",
+      "kind": "raster",
+      "pathTemplate": "Assets.xcassets/AppIcon.appiconset/{filename}",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/png",
+      "format": "png",
+      "colorSpace": "srgb",
+      "colorPolicy": "srgb",
+      "alphaPolicy": "allowed",
+      "variants": [
+        { "variantId": "16-1x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-16x16@1x.png", "widthPx": 16, "heightPx": 16 },
+        { "variantId": "16-2x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-16x16@2x.png", "widthPx": 32, "heightPx": 32 },
+        { "variantId": "32-1x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-32x32@1x.png", "widthPx": 32, "heightPx": 32 },
+        { "variantId": "32-2x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-32x32@2x.png", "widthPx": 64, "heightPx": 64 },
+        { "variantId": "128-1x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-128x128@1x.png", "widthPx": 128, "heightPx": 128 },
+        { "variantId": "128-2x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-128x128@2x.png", "widthPx": 256, "heightPx": 256 },
+        { "variantId": "256-1x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-256x256@1x.png", "widthPx": 256, "heightPx": 256 },
+        { "variantId": "256-2x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-256x256@2x.png", "widthPx": 512, "heightPx": 512 },
+        { "variantId": "512-1x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-512x512@1x.png", "widthPx": 512, "heightPx": 512 },
+        { "variantId": "512-2x", "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-512x512@2x.png", "widthPx": 1024, "heightPx": 1024 }
+      ],
+      "sourceRuleIds": ["macos.appicon.complete-size-set", "macos.appicon.contents-file-reference", "macos.appicon.no-layered-composer-output"]
+    },
+    {
+      "artifactId": "macos-integration-readme",
+      "kind": "markdown",
+      "pathTemplate": "README.md",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "text/markdown",
+      "format": "markdown",
+      "sourceRuleIds": ["macos.appicon.asset-catalog-integration", "macos.appicon.official-xcode-acceptance-pending"]
+    }
+  ],
+  "deliveryProfiles": {
+    "mvp": {
+      "artifactIds": ["macos-appicon-contents", "macos-appicon-images", "macos-integration-readme"]
+    }
+  }
+}

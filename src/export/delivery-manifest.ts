@@ -8,7 +8,6 @@ import { foregroundEffectsFixture } from '../render/effects'
 import {
   artifactArchivePath,
   assertArtifactPath,
-  isPlatformArtifact,
   sha256Hex,
   textBytes,
   type CompilerDependencyDeclaration,
@@ -75,8 +74,18 @@ export type DeliveryFixtureReference = Readonly<{
   profile: string
 }>
 
+export type GovernedCandidateTarget = 'macos'
+export type DeliveryManifestPlatformTarget = Target | GovernedCandidateTarget
+
+export type GovernedCandidateStatus = Readonly<{
+  status: 'governed-dormant'
+  supported: false
+  defaultEnabled: false
+  officialXcodeAcceptance: 'pending'
+}>
+
 export type DeliveryManifestEntry = Readonly<{
-  target: Target | 'export'
+  target: DeliveryManifestPlatformTarget | 'export'
   artifactIdentity: string
   artifactId: string
   variantId?: string
@@ -90,14 +99,22 @@ export type DeliveryManifestEntry = Readonly<{
   ruleRefs: readonly string[]
 }>
 
-export type DeliveryManifestTargetState = Readonly<{
-  target: Target
+type DeliveryManifestStateFields = Readonly<{
   status: 'pending' | 'ready' | 'failed'
   failure?: Readonly<{
     phase: string
     code: string
   }>
 }>
+
+export type DeliveryManifestTargetState =
+  | (DeliveryManifestStateFields & Readonly<{
+  target: Target
+  }>)
+  | (DeliveryManifestStateFields & Readonly<{
+    target: GovernedCandidateTarget
+    candidate: GovernedCandidateStatus
+  }>)
 
 export type DeliveryManifestRevision = Readonly<{
   schemaVersion: 1
@@ -129,6 +146,35 @@ function normalizeSha256(value: string): string {
     throw new IconError('delivery.identity-hash', `Invalid SHA-256 identity: ${value}.`)
   }
   return normalized
+}
+
+type GovernedCandidateArtifactNode = Readonly<{
+  artifactId: string
+  variantId?: string
+  target: GovernedCandidateTarget
+  relativePath: string
+  mediaType: string
+  bytes: Uint8Array
+  byteLength: number
+  sha256: string
+  sourceRuleIds: readonly string[]
+  fixture: Readonly<{
+    specId: string
+    specVersion: string
+    specHash: string
+    contractId: string
+    contractVersion: string
+    contractHash: string
+    profile: string
+  }>
+}>
+
+type DeliveryManifestStagedNode = StagedArtifactNode | GovernedCandidateArtifactNode
+
+function isDeliveryPlatformArtifact(
+  node: DeliveryManifestStagedNode,
+): node is Exclude<DeliveryManifestStagedNode, { scope: 'export' }> {
+  return 'target' in node
 }
 
 async function canonicalHash(value: unknown): Promise<string> {
@@ -385,13 +431,13 @@ function sourceDependencyIdentities(project: ProjectDocument): Readonly<{
   })
 }
 
-export function artifactIdentityForNode(node: StagedArtifactNode): string {
-  const target = isPlatformArtifact(node) ? node.target : node.scope
+export function artifactIdentityForNode(node: DeliveryManifestStagedNode): string {
+  const target = isDeliveryPlatformArtifact(node) ? node.target : node.scope
   return [target, node.artifactId, ...('variantId' in node && node.variantId ? [node.variantId] : [])].join(':')
 }
 
-function fixtureReferences(node: StagedArtifactNode): readonly DeliveryFixtureReference[] {
-  if (isPlatformArtifact(node)) {
+function fixtureReferences(node: DeliveryManifestStagedNode): readonly DeliveryFixtureReference[] {
+  if (isDeliveryPlatformArtifact(node)) {
     return deepFreeze([
       {
         kind: 'platform-spec' as const,
@@ -420,7 +466,7 @@ function fixtureReferences(node: StagedArtifactNode): readonly DeliveryFixtureRe
 
 function manifestEntries(
   project: ProjectDocument,
-  nodes: readonly StagedArtifactNode[],
+  nodes: readonly DeliveryManifestStagedNode[],
 ): readonly DeliveryManifestEntry[] {
   const provenanceRefs = sourceProvenanceReferences(project)
   const licenseRefs = sourceLicenseReferences(project)
@@ -429,7 +475,7 @@ function manifestEntries(
       .map((target, index) => [target, index]),
   )
   const entries = nodes.map((node): DeliveryManifestEntry => deepFreeze({
-    target: isPlatformArtifact(node) ? node.target : node.scope,
+    target: isDeliveryPlatformArtifact(node) ? node.target : node.scope,
     artifactIdentity: artifactIdentityForNode(node),
     artifactId: node.artifactId,
     ...('variantId' in node && node.variantId ? { variantId: node.variantId } : {}),
@@ -443,8 +489,12 @@ function manifestEntries(
     ruleRefs: Object.freeze([...node.sourceRuleIds]),
   }))
   entries.sort((left, right) => {
-    const leftOrder = left.target === 'export' ? Number.MAX_SAFE_INTEGER : (targetOrder.get(left.target) ?? -1)
-    const rightOrder = right.target === 'export' ? Number.MAX_SAFE_INTEGER : (targetOrder.get(right.target) ?? -1)
+    const leftOrder = left.target === 'export' || left.target === 'macos'
+      ? (left.target === 'export' ? Number.MAX_SAFE_INTEGER : -1)
+      : (targetOrder.get(left.target) ?? -1)
+    const rightOrder = right.target === 'export' || right.target === 'macos'
+      ? (right.target === 'export' ? Number.MAX_SAFE_INTEGER : -1)
+      : (targetOrder.get(right.target) ?? -1)
     return leftOrder - rightOrder
       || left.path.localeCompare(right.path)
       || left.artifactIdentity.localeCompare(right.artifactIdentity)
@@ -473,13 +523,22 @@ export async function createDeliveryManifestRevision(input: Readonly<{
   project: ProjectDocument
   isFinal: boolean
   targets: readonly DeliveryManifestTargetState[]
-  nodes: readonly StagedArtifactNode[]
+  nodes: readonly DeliveryManifestStagedNode[]
 }>): Promise<DeliveryManifestRevision> {
-  const targets = deepFreeze(input.targets.map((state) => ({
-    target: state.target,
-    status: state.status,
-    ...(state.failure ? { failure: { ...state.failure } } : {}),
-  })))
+  const targets = deepFreeze(input.targets.map((state): DeliveryManifestTargetState => (
+    state.target === 'macos'
+      ? {
+          target: state.target,
+          candidate: { ...state.candidate },
+          status: state.status,
+          ...(state.failure ? { failure: { ...state.failure } } : {}),
+        }
+      : {
+          target: state.target,
+          status: state.status,
+          ...(state.failure ? { failure: { ...state.failure } } : {}),
+        }
+  )))
   const content = {
     schemaVersion: 1 as const,
     attemptId: input.attemptId,
@@ -576,13 +635,34 @@ export async function verifyDeliveryManifestRevision(
   normalizeSha256(manifest.identity)
   normalizeSha256(manifest.projectIdentity)
   normalizeSha256(manifest.dependencyIdentity)
-  const targets = new Set<Target>()
+  const targets = new Set<DeliveryManifestPlatformTarget>()
   for (const state of manifest.targets) {
     if (
-      !isSupportedTarget(state.target)
+      (!isSupportedTarget(state.target) && state.target !== 'macos')
       || (state.status !== 'pending' && state.status !== 'ready' && state.status !== 'failed')
     ) {
       throw new IconError('delivery.manifest-target', 'Delivery Manifest target state is invalid.')
+    }
+    if (
+      state.target === 'macos'
+      && (
+        !('candidate' in state)
+        || state.candidate.status !== 'governed-dormant'
+        || state.candidate.supported !== false
+        || state.candidate.defaultEnabled !== false
+        || state.candidate.officialXcodeAcceptance !== 'pending'
+      )
+    ) {
+      throw new IconError(
+        'delivery.manifest-candidate-target',
+        'A governed candidate Manifest must preserve its dormant, unsupported status.',
+      )
+    }
+    if (isSupportedTarget(state.target) && 'candidate' in state) {
+      throw new IconError(
+        'delivery.manifest-candidate-target',
+        'A Supported Target state cannot carry governed candidate status.',
+      )
     }
     if (targets.has(state.target)) {
       throw new IconError('delivery.manifest-target', `Delivery Manifest repeats target ${state.target}.`)
@@ -614,7 +694,7 @@ export async function verifyDeliveryManifestRevision(
   for (const entry of manifest.entries) {
     if ('bytes' in entry) throw new IconError('delivery.manifest-bytes', 'Delivery Manifest entries cannot expose bytes.')
     if (
-      (entry.target !== 'export' && !isSupportedTarget(entry.target))
+      (entry.target !== 'export' && !isSupportedTarget(entry.target) && entry.target !== 'macos')
       || typeof entry.artifactIdentity !== 'string'
       || entry.artifactIdentity.length === 0
       || typeof entry.artifactId !== 'string'

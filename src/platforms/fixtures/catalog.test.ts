@@ -7,7 +7,7 @@ describe('fixtureCatalog', () => {
   it('exposes one immutable spec and artifact contract per MVP platform', () => {
     const bundles = fixtureCatalog.list()
 
-    expect(bundles.map((bundle) => bundle.platform)).toEqual(['android', 'ios', 'web'])
+    expect(bundles.map((bundle) => bundle.platform)).toEqual(['android', 'ios', 'web', 'macos'])
     expect(Object.isFrozen(bundles)).toBe(true)
     for (const bundle of bundles) {
       expect(bundle.spec.platform).toBe(bundle.platform)
@@ -88,6 +88,19 @@ describe('fixtureCatalog', () => {
     expect(bundle.spec.spec.maskableSafeZone.radiusOfMinimumDimensionRatio).toBe(0.4)
     expect(bundle.spec.spec.manifestFragment.topLevelMember).toBe('icons')
     expect(bundle.spec.spec.manifestFragment.replacesWholeManifest).toBe(false)
+  })
+
+  it('keeps the macOS candidate closed, complete, and free of layered output', () => {
+    const bundle = fixtureCatalog.get('macos')
+    if (bundle.spec.platform !== 'macos') throw new Error('Expected macOS fixture.')
+
+    expect(bundle.spec.spec.candidateStatus).toBe('governed-dormant')
+    expect(bundle.spec.spec.defaultEnabled).toBe(false)
+    expect(bundle.spec.spec.officialXcodeAcceptance).toBe('pending')
+    expect(bundle.spec.spec.assetCatalog.slots).toHaveLength(10)
+    expect(bundle.spec.spec.layeredIconComposer).toEqual({ output: 'excluded', futureTargetSlice: true })
+    expect(fixtureCatalog.resolveArtifacts('macos', 'mvp', { targetEnabled: true }))
+      .toEqual(bundle.artifacts.artifacts)
   })
 
   it('exposes the exact integrity-checked calibration guide identities and geometry', async () => {
@@ -201,7 +214,7 @@ describe('fixtureCatalog', () => {
 
   it('verifies all committed fixture hashes', async () => {
     const results = await fixtureCatalog.verifyIntegrity()
-    expect(results).toHaveLength(6)
+    expect(results).toHaveLength(8)
     expect(results.filter((result) => !result.valid)).toEqual([])
   })
 
@@ -214,8 +227,8 @@ describe('fixtureCatalog', () => {
     expect(artifactContractDocumentSchema.safeParse(duplicateArtifact).success).toBe(false)
 
     const reservedTarget = structuredClone(web.artifacts) as unknown as Record<string, unknown>
-    reservedTarget.fixtureId = 'macos-mvp-artifacts'
-    reservedTarget.platform = 'macos'
+    reservedTarget.fixtureId = 'windows-win32-mvp-artifacts'
+    reservedTarget.platform = 'windows-win32'
     expect(artifactContractDocumentSchema.safeParse(reservedTarget).success).toBe(false)
 
     const duplicateSource = structuredClone(web.spec)

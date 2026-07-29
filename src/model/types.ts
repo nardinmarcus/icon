@@ -303,10 +303,15 @@ export type WebTargetOverrides = Readonly<{
   }>
 }>
 
+export type MacosTargetOverrides = Readonly<{
+  recipe?: RecipeOverride
+}>
+
 export type TargetOverrides = Readonly<{
   android?: AndroidTargetOverrides
   ios?: IosTargetOverrides
   web?: WebTargetOverrides
+  macos?: MacosTargetOverrides
 }>
 
 export type TargetRecipeContext = Readonly<
