@@ -6,6 +6,7 @@ import type { TargetDeliveryPlan } from '../platforms/delivery-plan'
 import { isSupportedTarget, orderSupportedTargets } from '../platforms/supported-targets'
 import { foregroundEffectsFixture } from '../render/effects'
 import {
+  artifactArchivePath,
   assertArtifactPath,
   isPlatformArtifact,
   sha256Hex,
@@ -509,6 +510,49 @@ export function doctorArtifactProjectionFromManifest(
     sha256: entry.sha256,
     sourceRuleIds: Object.freeze([...entry.ruleRefs]),
   })))
+}
+
+export type DeliveryManifestArtifactReader = (
+  artifactIdentity: string,
+) => StagedArtifactNode | undefined
+
+export async function resolveFinalDeliveryManifestArtifacts(
+  manifest: DeliveryManifestRevision,
+  readArtifact: DeliveryManifestArtifactReader,
+): Promise<readonly StagedArtifactNode[]> {
+  await verifyDeliveryManifestRevision(manifest)
+  if (!manifest.isFinal) {
+    throw new IconError('delivery.manifest-final', 'Artifact consumers require a final Delivery Manifest revision.')
+  }
+
+  const nodes: StagedArtifactNode[] = []
+  for (const entry of manifest.entries) {
+    const node = readArtifact(entry.artifactIdentity)
+    if (!node) {
+      throw new IconError(
+        'delivery.manifest-byte-reference',
+        `Delivery Manifest Artifact bytes are unavailable: ${entry.artifactIdentity}.`,
+      )
+    }
+    if (
+      artifactIdentityForNode(node) !== entry.artifactIdentity
+      || artifactArchivePath(node) !== deliveryManifestArchivePath(entry)
+      || node.mediaType !== entry.mediaType
+      || node.byteLength !== entry.byteLength
+      || node.bytes.byteLength !== entry.byteLength
+      || node.sha256 !== entry.sha256
+      || (await sha256Hex(node.bytes)) !== entry.sha256
+      || JSON.stringify(node.sourceRuleIds) !== JSON.stringify(entry.ruleRefs)
+      || JSON.stringify(fixtureReferences(node)) !== JSON.stringify(entry.fixtureRefs)
+    ) {
+      throw new IconError(
+        'delivery.manifest-artifact-integrity',
+        `Resolved Artifact disagrees with the final Delivery Manifest: ${entry.artifactIdentity}.`,
+      )
+    }
+    nodes.push(node)
+  }
+  return Object.freeze(nodes)
 }
 
 export async function verifyDeliveryManifestRevision(

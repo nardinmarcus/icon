@@ -12,6 +12,7 @@ import { canonicalJson } from '../core/canonical-json'
 import { doctorConfirmationKey, doctorRecipeHashFromScopes } from '../diagnostics/confirmation'
 import type { Target } from '../model/types'
 import { fixtureCatalog } from '../platforms/fixtures'
+import { foregroundEffectsFixture } from '../render/effects'
 import type { DeliveryManifestRevision } from './delivery-manifest'
 
 type ReportArtifact = {
@@ -49,6 +50,7 @@ type TestReport = {
     spec: { id: string; version: string; hash: string }
     contract: { id: string; version: string; hash: string }
   }>
+  renderingFixtures: Array<{ id: string; version: string; hash: string }>
   vectorEligibility: Record<'foreground' | 'background' | 'monochrome', string>
   resolvedScopes: Array<{
     target: 'android' | 'ios' | 'web'
@@ -89,6 +91,11 @@ function createReport(): TestReport {
     exportedAt: '2026-07-18T00:00:00.000Z',
     status: 'passed',
     issues: [],
+    renderingFixtures: [{
+      id: foregroundEffectsFixture.fixtureId,
+      version: foregroundEffectsFixture.fixtureVersion,
+      hash: foregroundEffectsFixture.fixtureHash,
+    }],
     fixtures: [{
       target: 'android',
       profile: 'slice1',
@@ -345,6 +352,38 @@ describe('product export materializer contract boundary', () => {
     expect(result.stderr).toContain('contract hash differs from the committed fixture')
   })
 
+  it('rejects Doctor fixture identity that disagrees with the final Manifest', async () => {
+    const report = createReport()
+    attachDeliveryManifest(report)
+    report.fixtures[0].contract.hash = `sha256-${'0'.repeat(64)}`
+
+    const result = runMaterializer(await writeRawExport(report, artifactEntries))
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('doctor.manifest-fixture')
+  })
+
+  it('rejects extra target fixtures and forged rendering fixture identity', async () => {
+    const extraFixture = createReport()
+    attachDeliveryManifest(extraFixture)
+    extraFixture.fixtures.push({
+      target: 'future-target',
+      profile: 'mvp',
+      spec: { id: 'future-spec', version: '1.0.0', hash: `sha256-${'5'.repeat(64)}` },
+      contract: { id: 'future-contract', version: '1.0.0', hash: `sha256-${'6'.repeat(64)}` },
+    })
+    const extraResult = runMaterializer(await writeRawExport(extraFixture, artifactEntries))
+    expect(extraResult.status).toBe(1)
+    expect(extraResult.stderr).toContain('Doctor and Manifest target fixture sets differ')
+
+    const forgedRenderingFixture = createReport()
+    attachDeliveryManifest(forgedRenderingFixture)
+    forgedRenderingFixture.renderingFixtures[0].hash = `sha256-${'7'.repeat(64)}`
+    const forgedResult = runMaterializer(await writeRawExport(forgedRenderingFixture, artifactEntries))
+    expect(forgedResult.status).toBe(1)
+    expect(forgedResult.stderr).toContain('Doctor rendering fixture identity differs')
+  })
+
   it('accepts only closed warning reports and rejects unconfirmed or mismatched status', async () => {
     const confirmed = createReport()
     confirmed.status = 'passed-with-warnings'
@@ -422,6 +461,34 @@ describe('product export materializer contract boundary', () => {
     expect(result.stderr).toContain('ZIP closure differs from the Delivery Manifest')
   })
 
+  it('rejects changed bytes for a Manifest entry outside the requested materialization target', async () => {
+    const report = createReport()
+    const declaredBytes = encoder.encode('declared-web-artifact')
+    report.artifacts.push({
+      target: 'web',
+      path: 'cross-target.txt',
+      mediaType: 'text/plain',
+      byteLength: declaredBytes.byteLength,
+      sha256: sha256(declaredBytes),
+      sourceRuleIds: ['web.fixture.rule'],
+    })
+    report.fixtures.push({
+      target: 'web',
+      profile: 'mvp',
+      spec: { id: 'web-spec', version: '1.0.0', hash: `sha256-${'3'.repeat(64)}` },
+      contract: { id: 'web-contract', version: '1.0.0', hash: `sha256-${'4'.repeat(64)}` },
+    })
+    attachDeliveryManifest(report)
+
+    const result = runMaterializer(await writeRawExport(report, {
+      ...artifactEntries,
+      'web/cross-target.txt': encoder.encode('tampered-web-artifact'),
+    }))
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('differs from the Delivery Manifest')
+  })
+
   it('refuses to clear an output directory outside the toolchain sandbox', async () => {
     const outsideRoot = path.join(root, '.tmp', `materializer-outside-${path.basename(workspace)}`)
     const sentinel = path.join(outsideRoot, 'sentinel.txt')
@@ -466,6 +533,11 @@ describe('product export materializer contract boundary', () => {
       exportedAt: '2026-07-18T00:00:00.000Z',
       status: 'passed',
       issues: [],
+      renderingFixtures: [{
+        id: foregroundEffectsFixture.fixtureId,
+        version: foregroundEffectsFixture.fixtureVersion,
+        hash: foregroundEffectsFixture.fixtureHash,
+      }],
       fixtures: [{
         target: 'ios',
         profile: 'mvp',

@@ -1,14 +1,84 @@
 import { describe, expect, it } from 'vitest'
+import { sha256Hex, type ArtifactNode } from '../export/artifact'
+import {
+  createDeliveryManifestRevision,
+  createDeliveryProjectIdentity,
+} from '../export/delivery-manifest'
 import { importPathOnlySvg } from '../import/svg'
 import { createDefaultProject, snapshotProject } from '../model/project'
-import { resolveTargetDeliveryPlan } from '../platforms/delivery-plan'
+import type { ProjectDocument } from '../model/types'
+import { resolveTargetDeliveryPlan, type TargetDeliveryPlan } from '../platforms/delivery-plan'
 import { acknowledgeDoctorWarnings, evaluateDoctorIssues } from './issues'
 import { createDoctorReport } from './report'
 import { APP_VERSION } from '../version'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
 
+async function finalManifest(
+  project: ProjectDocument,
+  plans: readonly TargetDeliveryPlan[],
+  identityProject: ProjectDocument = project,
+) {
+  const nodes = await Promise.all(plans
+    .filter((plan) => project.enabledTargets.includes(plan.target))
+    .map(async (plan): Promise<ArtifactNode> => {
+      const bytes = new TextEncoder().encode(`${plan.target}-doctor-report`)
+      return {
+        artifactId: `${plan.target}-doctor-report`,
+        target: plan.target,
+        relativePath: 'doctor-report.txt',
+        mediaType: 'text/plain',
+        bytes,
+        byteLength: bytes.byteLength,
+        sha256: await sha256Hex(bytes),
+        sourceRuleIds: [`${plan.target}.doctor-report`],
+        fixture: {
+          specId: plan.fixtures.spec.fixtureId,
+          specVersion: plan.fixtures.spec.fixtureVersion,
+          specHash: plan.fixtures.spec.fixtureHash,
+          contractId: plan.fixtures.artifacts.fixtureId,
+          contractVersion: plan.fixtures.artifacts.fixtureVersion,
+          contractHash: plan.fixtures.artifacts.fixtureHash,
+          profile: plan.profile,
+        },
+      }
+    }))
+  return createDeliveryManifestRevision({
+    attemptId: 'doctor-report-test-attempt',
+    revision: 1,
+    projectIdentity: await createDeliveryProjectIdentity(identityProject),
+    dependencyIdentity: `sha256-${'b'.repeat(64)}`,
+    project,
+    isFinal: true,
+    targets: nodes.map(({ target }) => ({ target, status: 'ready' as const })),
+    nodes,
+  })
+}
+
 describe('Doctor target override provenance', () => {
+  it('rejects a final Manifest from another project snapshot or Enabled Target closure', async () => {
+    const source = await importPathOnlySvg({ name: 'Authority.svg', text: svg, byteLength: svg.length })
+    const project = snapshotProject(createDefaultProject(source))
+    const plans = (['android', 'ios', 'web'] as const)
+      .map((target) => resolveTargetDeliveryPlan(project, target))
+    const issues = acknowledgeDoctorWarnings(
+      await evaluateDoctorIssues(project, [], plans),
+      [],
+    )
+
+    const manifest = await finalManifest(project, plans)
+    const renamedProject = snapshotProject({ ...project, name: 'Different project snapshot' })
+    await expect(createDoctorReport(renamedProject, manifest, plans, issues)).rejects.toMatchObject({
+      code: 'doctor.manifest-project-identity',
+    })
+
+    const iosOnlyProject = snapshotProject({ ...project, enabledTargets: ['ios'] })
+    const wrongTargetClosure = await finalManifest(project, plans, iosOnlyProject)
+    await expect(createDoctorReport(iosOnlyProject, wrongTargetClosure, plans, issues)).rejects.toMatchObject({
+      code: 'doctor.manifest-target-closure',
+    })
+  })
+
   it('records resolved delivered and preview-only scopes without treating shared intent as target output', async () => {
     const source = await importPathOnlySvg({ name: 'Report.svg', text: svg, byteLength: svg.length })
     const base = createDefaultProject(source)
@@ -43,10 +113,12 @@ describe('Doctor target override provenance', () => {
       .map((target) => resolveTargetDeliveryPlan(project, target))
     const evaluated = await evaluateDoctorIssues(project, [], plans)
     const keys = evaluated.flatMap((issue) => issue.confirmation ? [issue.confirmation.key] : [])
-    const report = await createDoctorReport(project, [], plans, acknowledgeDoctorWarnings(evaluated, keys))
+    const manifest = await finalManifest(project, plans)
+    const report = await createDoctorReport(project, manifest, plans, acknowledgeDoctorWarnings(evaluated, keys))
 
     expect(report.schemaVersion).toBe(7)
     expect(report.appVersion).toBe(APP_VERSION)
+    expect(report.deliveryManifest.identity).toBe(manifest.identity)
     expect(report.status).toBe('passed-with-warnings')
     expect(report.issues.map((issue) => issue.ruleId)).toEqual([
       'android.play.icon.no-outer-shadow',
@@ -104,10 +176,11 @@ describe('Doctor target override provenance', () => {
     const plans = (['android', 'ios', 'web'] as const)
       .map((target) => resolveTargetDeliveryPlan(project, target))
     const issues = await evaluateDoctorIssues(project, [], plans)
-    await expect(createDoctorReport(project, [], plans, issues)).rejects.toThrow('not acknowledged')
+    const manifest = await finalManifest(project, plans)
+    await expect(createDoctorReport(project, manifest, plans, issues)).rejects.toThrow('not acknowledged')
     const keys = issues.flatMap((issue) => issue.confirmation ? [issue.confirmation.key] : [])
     const acknowledged = acknowledgeDoctorWarnings(issues, keys)
-    const report = await createDoctorReport(project, [], plans, acknowledged)
+    const report = await createDoctorReport(project, manifest, plans, acknowledged)
 
     expect(report.status).toBe('passed-with-warnings')
     expect(report.issues.find((issue) => issue.severity === 'warning')?.confirmation?.acknowledged).toBe(true)
@@ -119,6 +192,6 @@ describe('Doctor target override provenance', () => {
           confirmation: { ...issue.confirmation, key: `sha256-${'d'.repeat(64)}` },
         }
       : issue)
-    await expect(createDoctorReport(project, [], plans, forged)).rejects.toThrow('stale or forged')
+    await expect(createDoctorReport(project, manifest, plans, forged)).rejects.toThrow('stale or forged')
   })
 })

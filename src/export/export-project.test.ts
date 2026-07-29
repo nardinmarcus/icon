@@ -209,16 +209,45 @@ describe('atomic export service', () => {
       .toContain('Apache License\n                           Version 2.0, January 2004')
     expect(validate).toHaveBeenCalledWith(
       expect.objectContaining({ sourceOrigin: { kind: 'catalog' } }),
-      expect.arrayContaining([
-        expect.objectContaining({ scope: 'export', relativePath: 'SOURCE-LICENSES.txt' }),
-        expect.objectContaining({ scope: 'export', relativePath: 'LICENSES/Apache-2.0.txt' }),
-      ]),
+      expect.objectContaining({
+        isFinal: true,
+        entries: expect.arrayContaining([
+          expect.objectContaining({ target: 'export', path: 'SOURCE-LICENSES.txt' }),
+          expect.objectContaining({ target: 'export', path: 'LICENSES/Apache-2.0.txt' }),
+        ]),
+      }),
+      expect.any(Function),
       expect.any(Array),
     )
     expect(first.report.artifacts).toEqual(expect.arrayContaining([
       expect.objectContaining({ target: 'export', path: 'SOURCE-LICENSES.txt' }),
       expect.objectContaining({ target: 'export', path: 'LICENSES/Apache-2.0.txt' }),
     ]))
+  })
+
+  it('keeps exportedAt outside Manifest identity and Artifact reproducibility', async () => {
+    vi.useFakeTimers()
+    const service = createExportService({
+      adapters: [adapter('web')],
+      validate: async () => {},
+      verifyFixtures: async () => [],
+    })
+    vi.setSystemTime(new Date('2026-07-28T00:00:00.000Z'))
+    const first = await service.exportProject(catalogProject())
+    vi.setSystemTime(new Date('2026-07-28T00:00:01.000Z'))
+    const second = await service.exportProject(catalogProject())
+
+    expect(first.report.exportedAt).not.toBe(second.report.exportedAt)
+    expect(first.report.deliveryManifest?.identity).toBe(second.report.deliveryManifest?.identity)
+    expect(first.report.deliveryManifest?.projectIdentity).toBe(second.report.deliveryManifest?.projectIdentity)
+    expect(first.report.artifacts).toEqual(second.report.artifacts)
+    expect(first.report.deliveryManifest?.entries.some(({ path }) => path === 'icon-doctor.json')).toBe(false)
+
+    const firstEntries = unpackZip(first.bytes)
+    const secondEntries = unpackZip(second.bytes)
+    const artifactPaths = Object.keys(firstEntries).filter((path) => path !== 'icon-doctor.json').sort()
+    expect(Object.keys(secondEntries).filter((path) => path !== 'icon-doctor.json').sort()).toEqual(artifactPaths)
+    for (const path of artifactPaths) expect(firstEntries[path]).toEqual(secondEntries[path])
   })
 
   it('records unavailable Catalog license metadata without blocking or inventing a license text', async () => {

@@ -9,6 +9,11 @@ import {
   type StagedArtifactNode,
 } from '../export/artifact'
 import { validateSourceLicenseArtifacts } from '../export/source-license-artifacts'
+import {
+  resolveFinalDeliveryManifestArtifacts,
+  type DeliveryManifestArtifactReader,
+  type DeliveryManifestRevision,
+} from '../export/delivery-manifest'
 import { encodeIco, inspectIco } from '../export/ico'
 import { decodeCanonicalRgbaPng, inspectPng } from '../export/png'
 import type { ArtifactDefinition } from '../platforms/fixtures/schema'
@@ -513,4 +518,14 @@ export async function validateArtifactGraph(
     }
   }
   await validateSourceLicenseArtifacts(project, auxiliaryNodes)
+}
+
+export async function validateManifestArtifactGraph(
+  project: ProjectDocument,
+  manifest: DeliveryManifestRevision,
+  readArtifact: DeliveryManifestArtifactReader,
+  plans: readonly TargetDeliveryPlan[],
+): Promise<void> {
+  const nodes = await resolveFinalDeliveryManifestArtifacts(manifest, readArtifact)
+  await validateArtifactGraph(project, nodes, plans)
 }

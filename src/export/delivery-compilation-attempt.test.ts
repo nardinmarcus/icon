@@ -12,6 +12,7 @@ import type {
   PlatformAdapter,
 } from './artifact'
 import { sha256Hex } from './artifact'
+import { packageZip } from './zip'
 import {
   createDeliveryCompiler,
   type DeliveryManifestRevision,
@@ -398,6 +399,60 @@ describe('Delivery Compilation Attempt', () => {
     expect(attempt.readArtifactBytes(entries[0].artifactIdentity)).toEqual(new Uint8Array([1, 2, 3]))
   })
 
+  it('gives graph validation and Doctor only the final Delivery Manifest authority', async () => {
+    const validate = vi.fn(async (...args: unknown[]) => {
+      const manifest = args[1] as DeliveryManifestRevision
+      const readArtifact = args[2] as (artifactIdentity: string) => ArtifactNode | undefined
+      expect(manifest).toMatchObject({ isFinal: true })
+      expect(manifest.entries).toHaveLength(1)
+      expect(readArtifact(manifest.entries[0].artifactIdentity)).toMatchObject({
+        artifactId: manifest.entries[0].artifactId,
+        relativePath: manifest.entries[0].path,
+      })
+    })
+    const diagnose = vi.fn(async (...args: unknown[]) => {
+      const manifest = args[1] as DeliveryManifestRevision
+      const readArtifact = args[2] as (artifactIdentity: string) => ArtifactNode | undefined
+      expect(manifest.isFinal).toBe(true)
+      expect(readArtifact(manifest.entries[0].artifactIdentity)?.sha256).toBe(manifest.entries[0].sha256)
+      return []
+    })
+    const attempt = await createDeliveryCompiler({
+      adapters: [adapter('web')],
+      validate,
+      verifyFixtures: async () => [],
+      diagnose,
+      compiler: dependency('fixture-delivery-compiler'),
+      packageEncoder: dependency('fixture-zip-encoder'),
+    }).createAttempt(project(['web']))
+
+    const prepared = await attempt.prepare()
+
+    expect(prepared.manifest.isFinal).toBe(true)
+    expect(validate).toHaveBeenCalledOnce()
+    expect(diagnose).toHaveBeenCalledOnce()
+  })
+
+  it('records a global validation failure without assigning it to an arbitrary target', async () => {
+    const attempt = await createDeliveryCompiler({
+      adapters: [adapter('android'), adapter('web')],
+      validate: async () => { throw new Error('Global graph failure') },
+      verifyFixtures: async () => [],
+      diagnose: async () => [],
+      compiler: dependency('fixture-delivery-compiler'),
+      packageEncoder: dependency('fixture-zip-encoder'),
+    }).createAttempt(project(['android', 'web']))
+
+    await expect(attempt.prepare()).rejects.toThrow('Global graph failure')
+
+    expect(attempt.manifest.isFinal).toBe(false)
+    expect(attempt.manifest.targets).toEqual([
+      expect.objectContaining({ target: 'android', status: 'failed' }),
+      expect.objectContaining({ target: 'web', status: 'failed' }),
+    ])
+    expect(attempt.manifest.entries).toEqual([])
+  })
+
   it('prioritizes the active Enabled Target while keeping every Enabled Target schedulable', async () => {
     const order: Target[] = []
     const render = (target: Target): PlatformAdapter['render'] => async () => {
@@ -502,5 +557,26 @@ describe('Delivery Compilation Attempt', () => {
         deliveryManifest: prepared.manifest,
       }),
     })
+  })
+
+  it('rejects a Doctor envelope whose bytes differ from the canonical report', async () => {
+    const deliveryCompiler = createDeliveryCompiler({
+      adapters: [adapter('web')],
+      validate: async () => {},
+      verifyFixtures: async () => [],
+      diagnose: async () => [],
+      package: (entries) => packageZip({
+        ...entries,
+        'icon-doctor.json': new Uint8Array([
+          ...entries['icon-doctor.json'],
+          ...new TextEncoder().encode('\n'),
+        ]),
+      }),
+      compiler: dependency('fixture-delivery-compiler'),
+      packageEncoder: dependency('fixture-zip-encoder'),
+    })
+    const attempt = await deliveryCompiler.createAttempt(project(['web']))
+
+    await expect(attempt.finalize()).rejects.toThrow('Doctor envelope bytes changed')
   })
 })
