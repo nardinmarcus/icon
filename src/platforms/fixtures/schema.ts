@@ -1,7 +1,14 @@
 import { z } from 'zod'
+import {
+  isSupportedTarget,
+  supportedTargets,
+  type SupportedTarget,
+} from '../supported-targets'
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const fixtureHashSchema = z.string().regex(/^sha256-[0-9a-f]{64}$/)
+const supportedTargetPattern = supportedTargets.map((target) => target.id).join('|')
+const supportedTargetSchema = z.custom<SupportedTarget>(isSupportedTarget, 'Unsupported platform target.')
 
 const sourceSchema = z
   .object({
@@ -16,7 +23,7 @@ const sourceSchema = z
   .strict()
 
 const ruleIdentityFields = {
-  ruleId: z.string().regex(/^(android|ios|web)\.[a-z0-9.-]+$/),
+  ruleId: z.string().regex(new RegExp(`^(${supportedTargetPattern})\\.[a-z0-9.-]+$`)),
   origin: z.enum(['official', 'derived', 'project-contract']),
   appliesTo: z.array(z.string().min(1)).min(1),
   sourceIds: z.array(z.string().min(1)).min(1),
@@ -307,8 +314,8 @@ export const artifactContractDocumentSchema = z
   .object({
     ...commonDocumentFields,
     documentType: z.literal('artifact-contract'),
-    fixtureId: z.string().regex(/^(android|ios|web)-mvp-artifacts$/),
-    platform: z.enum(['android', 'ios', 'web']),
+    fixtureId: z.string().regex(new RegExp(`^(${supportedTargetPattern})-mvp-artifacts$`)),
+    platform: supportedTargetSchema,
     artifacts: z.array(artifactSchema).min(1),
     deliveryProfiles: z.record(
       z.string().regex(/^[a-z][a-z0-9-]*$/),
@@ -437,7 +444,7 @@ export const platformSpecDocumentSchema = z
     }
   })
 
-export type Platform = 'android' | 'ios' | 'web'
+export type Platform = SupportedTarget
 export type PlatformSpecDocument = z.infer<typeof platformSpecDocumentSchema>
 export type ArtifactContractDocument = z.infer<typeof artifactContractDocumentSchema>
 export type ArtifactDefinition = ArtifactContractDocument['artifacts'][number]

@@ -145,7 +145,7 @@ describe('.icon-project', () => {
     expect(Object.keys(entries).sort()).toEqual(['assets/source.svg', 'project.json'])
     expect(new TextDecoder().decode(entries['project.json']).endsWith('\n')).toBe(true)
     expect(JSON.parse(new TextDecoder().decode(entries['project.json']))).toMatchObject({
-      schemaVersion: 9,
+      schemaVersion: 10,
       sourceOrigin: { kind: 'upload' },
       recipe: {
         background: { kind: 'solid', color: { red: 11, green: 107, blue: 211, alpha: 255 } },
@@ -153,6 +153,51 @@ describe('.icon-project', () => {
       },
       renderingBaselines: [{ fixtureId: 'foreground-effects', fixtureVersion: '1.0.0', kind: 'rendering' }],
     })
+  })
+
+  it('round-trips applied Recipe Preset provenance by value with stable Save bytes', async () => {
+    const base = await project()
+    const provenance = {
+      presetId: 'soft-depth',
+      presetVersion: '1.2.0',
+      presetFingerprint: 'a'.repeat(64),
+    }
+    const input = snapshotProject({
+      ...base,
+      enabledTargets: ['ios'],
+      appliedRecipePreset: provenance,
+    })
+
+    expect(input.appliedRecipePreset).not.toBe(provenance)
+    const first = await saveIconProject(input)
+    const second = await saveIconProject(input)
+    expect(first.bytes).toEqual(second.bytes)
+    const document = JSON.parse(new TextDecoder().decode(unpackZip(first.bytes)['project.json'])) as {
+      appliedRecipePreset: typeof provenance
+    }
+    expect(document.appliedRecipePreset).toEqual(provenance)
+
+    const opened = await openIconProject(first.bytes)
+    expect(opened).toEqual({ mode: 'editable', project: input, fixtureDifferences: [] })
+    if (opened.mode !== 'editable') throw new Error('Expected editable Recipe Preset provenance.')
+    expect(opened.project.appliedRecipePreset).not.toBe(input.appliedRecipePreset)
+    expect(opened.project.enabledTargets).toEqual(['ios'])
+  })
+
+  it('round-trips governed reserved target identities without enabling them for new projects', async () => {
+    const base = await project()
+    expect(base.enabledTargets).toEqual(['android', 'ios', 'web'])
+    const input = snapshotProject({
+      ...base,
+      enabledTargets: ['web', 'macos', 'windows-win32'],
+    })
+
+    const saved = await saveIconProject(input)
+    const opened = await openIconProject(saved.bytes)
+    expect(opened).toEqual({ mode: 'editable', project: input, fixtureDifferences: [] })
+    if (opened.mode !== 'editable') throw new Error('Expected editable governed target identities.')
+    expect(opened.project.enabledTargets).toEqual(['web', 'macos', 'windows-win32'])
+    expect((await saveIconProject(opened.project)).bytes).toEqual(saved.bytes)
   })
 
   it('rebuilds path filled bounds while round-tripping Trim without persisting derived geometry', async () => {
@@ -202,15 +247,18 @@ describe('.icon-project', () => {
     }))).rejects.toMatchObject({ code: 'project.empty-vector-trim' })
   })
 
-  it('migrates schema 1 through 8 with empty overrides and only saves schema 9', async () => {
-    const input = await project()
+  it('migrates schema 1 through 9 with exact enabled targets and only saves schema 10', async () => {
+    const input = snapshotProject({
+      ...await project(),
+      enabledTargets: ['web', 'android'],
+    })
     if (input.recipe.background.kind !== 'solid') throw new Error('Expected a solid default background.')
     const legacyForeground = Object.fromEntries(
       Object.entries(input.recipe.foreground).filter(([key]) => key !== 'effect'),
     )
     const current = await saveIconProject(input)
     const entries = unpackZip(current.bytes)
-    for (const schemaVersion of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    for (const schemaVersion of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
       const legacy = JSON.parse(new TextDecoder().decode(entries['project.json'])) as {
         schemaVersion: number
         recipe: Record<string, unknown>
@@ -245,9 +293,11 @@ describe('.icon-project', () => {
       if (opened.mode !== 'editable') throw new Error('Expected migrated editable project.')
       expect(opened.project).toEqual(input)
 
-      const resaved = unpackZip((await saveIconProject(opened.project)).bytes)
+      const resavedProject = await saveIconProject(opened.project)
+      expect(resavedProject.bytes).toEqual(current.bytes)
+      const resaved = unpackZip(resavedProject.bytes)
       const document = JSON.parse(new TextDecoder().decode(resaved['project.json'])) as { schemaVersion: number }
-      expect(document.schemaVersion).toBe(9)
+      expect(document.schemaVersion).toBe(10)
     }
   })
 
@@ -280,7 +330,7 @@ describe('.icon-project', () => {
       schemaVersion: number
       recipe: { background: unknown }
     }
-    expect(document.schemaVersion).toBe(9)
+    expect(document.schemaVersion).toBe(10)
     expect(document.recipe.background).toEqual(input.recipe.background)
 
     const entries = unpackZip(saved.bytes)
@@ -406,7 +456,7 @@ describe('.icon-project', () => {
       sourceOrigin: SourceOrigin
     }
     expect(document).toMatchObject({
-      schemaVersion: 9,
+      schemaVersion: 10,
       sourceOrigin: { kind: 'text' },
       source: {
         kind: 'text',
@@ -747,7 +797,7 @@ describe('.icon-project', () => {
 
   it('opens a future schema as read-only and exposes only safe embedded assets', async () => {
     const bytes = packageZip({
-      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 10, name: 'From the future', unknown: true })),
+      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 11, name: 'From the future', unknown: true })),
       'assets/source.svg': new TextEncoder().encode(svg),
       'assets/background.png': new Uint8Array([1, 2, 3]),
       'notes.txt': new TextEncoder().encode('not an asset'),
@@ -755,9 +805,9 @@ describe('.icon-project', () => {
     const opened = await openIconProject(bytes)
     expect(opened.mode).toBe('read-only')
     if (opened.mode !== 'read-only') throw new Error('Expected read-only project.')
-    expect(opened.schemaVersion).toBe(10)
+    expect(opened.schemaVersion).toBe(11)
     expect(opened.name).toBe('From the future')
-    expect(opened.reason).toBe('This project uses schema 10; this app supports schema 9.')
+    expect(opened.reason).toBe('This project uses schema 11; this app supports schema 10.')
     expect(Object.keys(opened.assets).sort()).toEqual(['assets/background.png', 'assets/source.svg'])
     expect(Array.from(opened.assets['assets/source.svg'])).toEqual(Array.from(new TextEncoder().encode(svg)))
     expect(Object.isFrozen(deepFreeze(opened))).toBe(true)
@@ -770,6 +820,41 @@ describe('.icon-project', () => {
     document.unknown = true
     const changed = packageZip({ ...entries, 'project.json': new TextEncoder().encode(JSON.stringify(document)) })
     await expect(openIconProject(changed)).rejects.toMatchObject({ code: 'project.invalid-document' })
+  })
+
+  it.each([
+    {
+      label: 'an ungoverned target identity',
+      mutate(document: Record<string, unknown>) {
+        document.enabledTargets = ['android', 'desktop-linux']
+      },
+    },
+    {
+      label: 'a duplicate governed target identity',
+      mutate(document: Record<string, unknown>) {
+        document.enabledTargets = ['android', 'android']
+      },
+    },
+    {
+      label: 'forged Recipe Preset provenance',
+      mutate(document: Record<string, unknown>) {
+        document.appliedRecipePreset = {
+          presetId: 'soft-depth',
+          presetVersion: '1.2.0',
+          presetFingerprint: 'not-a-sha256',
+        }
+      },
+    },
+  ])('rejects schema 10 tampering with $label', async ({ mutate }) => {
+    const saved = await saveIconProject(await project())
+    const entries = unpackZip(saved.bytes)
+    const document = JSON.parse(new TextDecoder().decode(entries['project.json'])) as Record<string, unknown>
+    mutate(document)
+
+    await expect(openIconProject(packageZip({
+      ...entries,
+      'project.json': new TextEncoder().encode(JSON.stringify(document)),
+    }))).rejects.toMatchObject({ code: 'project.invalid-document' })
   })
 
   it('round-trips a normalized raster work copy without embedding original bytes', async () => {

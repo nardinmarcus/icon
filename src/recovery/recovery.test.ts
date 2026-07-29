@@ -358,6 +358,27 @@ describe('recovery snapshots', () => {
     expect(loaded.project.project).toEqual(await project())
   })
 
+  it('round-trips schema 10 governed targets and Recipe Preset provenance through recovery', async () => {
+    const backend = createMemoryRecoveryBackend()
+    const service = createRecoveryService(backend)
+    const input = snapshotProject({
+      ...await project(),
+      enabledTargets: ['web', 'macos', 'windows-win32'],
+      appliedRecipePreset: {
+        presetId: 'soft-depth',
+        presetVersion: '1.2.0',
+        presetFingerprint: 'a'.repeat(64),
+      },
+    })
+
+    expect(await service.save(input)).toEqual({ mode: 'indexeddb' })
+    const loaded = await service.load()
+    if (loaded.project?.mode !== 'editable') throw new Error('Expected editable schema 10 recovery project.')
+    expect(loaded.project.project).toEqual(input)
+    expect(loaded.project.project.enabledTargets).toEqual(['web', 'macos', 'windows-win32'])
+    expect(loaded.project.project.appliedRecipePreset).not.toBe(input.appliedRecipePreset)
+  })
+
   it('verifies a persistent checkpoint only after exact readback and editable reopen', async () => {
     const backend = createMemoryRecoveryBackend()
     const service = createRecoveryService(backend)

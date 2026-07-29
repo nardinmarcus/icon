@@ -8,7 +8,7 @@ import { unzipSync } from 'fflate'
 import { build, preview } from 'vite'
 import { inspectPng } from './png.mjs'
 import { assertSafeToolchainOutput } from './safe-output-root.mjs'
-import { loadProductExportRuntime } from './fixture-catalog.mjs'
+import { deliveryArtifactsFromManifest, loadProductExportRuntime } from './fixture-catalog.mjs'
 
 const root = process.cwd()
 const evidenceRoot = path.join(root, '.tmp/toolchains/generated')
@@ -76,7 +76,8 @@ let passedGeneration
 let failure
 
 try {
-  const { validateClosedDoctorReport } = await loadProductExportRuntime(root)
+  const runtime = await loadProductExportRuntime(root)
+  const { validateClosedDoctorReport } = runtime
   await build({ configFile: path.join(root, 'vite.config.ts'), mode: 'production' })
   server = await preview({
     configFile: path.join(root, 'vite.config.ts'),
@@ -204,6 +205,7 @@ try {
   const entries = unzipSync(zipBytes)
   const report = JSON.parse(Buffer.from(entries['icon-doctor.json']).toString('utf8'))
   await validateClosedDoctorReport(report)
+  const deliveryArtifacts = await deliveryArtifactsFromManifest(runtime, report, entries)
   const expectedArtifacts = scenario === 'source-text'
     ? 36
     : enabledIosAppearances.length > 0
@@ -222,12 +224,12 @@ try {
     || warnings.length !== expectedWarningCount
     || JSON.stringify(warningRuleIds) !== JSON.stringify(expectedRules)
     || warnings.some((issue) => issue?.confirmation?.acknowledged !== true)
-    || report.artifacts.length !== expectedArtifacts
+    || deliveryArtifacts.length !== expectedArtifacts
     || Object.keys(entries).length !== expectedArtifacts + 1
   ) {
     throw new Error('Generated product ZIP does not match the current delivery contract.')
   }
-  for (const artifact of report.artifacts) {
+  for (const artifact of deliveryArtifacts) {
     const bytes = entries[`${artifact.target}/${artifact.path}`]
     if (
       !bytes ||
@@ -244,7 +246,7 @@ try {
     const resolvedScopeKeys = report.resolvedScopes?.map(({ target, scope: name, delivery }) => (
       `${target}:${name}:${delivery}`
     ))
-    const artifactCounts = report.artifacts.reduce((counts, artifact) => ({
+    const artifactCounts = deliveryArtifacts.reduce((counts, artifact) => ({
       ...counts,
       [artifact.target]: (counts[artifact.target] ?? 0) + 1,
     }), {})
@@ -431,7 +433,7 @@ try {
     outputPath: path.relative(root, outputPath),
     zipSha256: createHash('sha256').update(zipBytes).digest('hex'),
     entries: Object.keys(entries).sort(),
-    artifacts: report.artifacts.length,
+    artifacts: deliveryArtifacts.length,
     exportedAt: report.exportedAt,
     ...(androidCanonicalSidecar ? { androidCanonicalSidecar } : {}),
   }

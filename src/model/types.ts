@@ -1,3 +1,5 @@
+import type { GovernedTargetId, SupportedTarget } from '../platforms/supported-targets'
+
 export type Color = Readonly<{
   red: number
   green: number
@@ -188,7 +190,8 @@ export type SourceOrigin = Readonly<
     }
 >
 
-export type Target = 'android' | 'ios' | 'web'
+export type Target = SupportedTarget
+export type TargetId = GovernedTargetId
 
 export type ForegroundEffect = 'none' | 'drop-shadow' | 'cast-shadow' | 'score'
 
@@ -312,12 +315,19 @@ export type TargetRecipeContext = Readonly<
   | { target: 'web'; subconfig?: 'maskable' }
 >
 
+export type AppliedRecipePresetProvenance = Readonly<{
+  presetId: string
+  presetVersion: string
+  presetFingerprint: string
+}>
+
 export type ProjectDocument = Readonly<{
-  schemaVersion: 9
+  schemaVersion: 10
   name: string
-  enabledTargets: readonly Target[]
+  enabledTargets: readonly TargetId[]
   source: ImportedSource
   sourceOrigin: SourceOrigin
   recipe: SharedRecipe
   overrides: TargetOverrides
+  appliedRecipePreset?: AppliedRecipePresetProvenance
 }>

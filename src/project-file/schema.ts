@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import { catalogLicenseMetadataMatchesIncludedText } from '../source-icons/license-corpus-manifest'
+import { isGovernedTargetId, type GovernedTargetId } from '../platforms/supported-targets'
 
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/)
 const fixtureHashSchema = z.string().regex(/^sha256-[a-f0-9]{64}$/)
+const governedTargetIdSchema = z.custom<GovernedTargetId>(isGovernedTargetId)
 const MAX_RASTER_PIXELS = 50_000_000
 const safeEntrySchema = z.string().min(1).refine(
   (value) =>
@@ -684,3 +686,37 @@ export const projectFileV9Schema = z.object({
 })
 
 export type ProjectFileV9 = z.infer<typeof projectFileV9Schema>
+
+const appliedRecipePresetSchema = z.object({
+  presetId: z.string().min(1).max(80),
+  presetVersion: z.string().min(1).max(40),
+  presetFingerprint: sha256Schema,
+}).strict()
+
+export const projectFileV10Schema = z.object({
+  ...projectFileV9Schema.shape,
+  schemaVersion: z.literal(10),
+  enabledTargets: z.array(governedTargetIdSchema)
+    .min(1)
+    .refine((targets) => new Set(targets).size === targets.length),
+  appliedRecipePreset: appliedRecipePresetSchema.optional(),
+}).strict().superRefine((document, context) => {
+  if (document.sourceOrigin.kind === 'sample' && document.source.kind !== 'path-only-svg') {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'kind'], message: 'Sample identity requires a path-only SVG source.' })
+  }
+  if (
+    document.sourceOrigin.kind === 'sample'
+    && document.source.kind === 'path-only-svg'
+    && document.sourceOrigin.assetSha256 !== document.source.asset.sha256
+  ) {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'assetSha256'], message: 'Sample identity must match the embedded source asset.' })
+  }
+  if ((document.source.kind === 'text') !== (document.sourceOrigin.kind === 'text')) {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'kind'], message: 'Text source identity must match the embedded Text source.' })
+  }
+  if ((document.source.kind === 'catalog') !== (document.sourceOrigin.kind === 'catalog')) {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'kind'], message: 'Catalog source identity must match the embedded Catalog source.' })
+  }
+})
+
+export type ProjectFileV10 = z.infer<typeof projectFileV10Schema>

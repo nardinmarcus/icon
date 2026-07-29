@@ -165,9 +165,9 @@ const sourceCases = [
 ] as const
 
 describe('project binary ownership', () => {
-  it('creates schema 9 projects with no target overrides', () => {
+  it('creates schema 10 projects with no target overrides', () => {
     const project = createDefaultProject(raster(1))
-    expect(project.schemaVersion).toBe(9)
+    expect(project.schemaVersion).toBe(10)
     expect(project.overrides).toEqual({})
     expect(Object.isFrozen(project.overrides)).toBe(true)
   })

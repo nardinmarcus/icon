@@ -3,6 +3,7 @@ import { IconError } from '../core/IconError'
 import { sha256Hex, textBytes } from '../export/artifact'
 import type { BackgroundRecipe, ForegroundRecipe, Target } from '../model/types'
 import { fixtureCatalog } from '../platforms/fixtures'
+import { isSupportedTarget } from '../platforms/supported-targets'
 
 type ReportImageBackground = Readonly<{
   kind: 'image'
@@ -112,7 +113,7 @@ export async function validateClosedDoctorReport(report: ClosedReport): Promise<
   const targetRecipeHashes = new Map<Target, string>()
   for (const issue of report.issues) {
     const target = issue.target
-    if (target !== 'android' && target !== 'ios' && target !== 'web') {
+    if (!isSupportedTarget(target)) {
       fail('A closed Doctor issue must reference an enabled platform target.')
     }
     const issueIdentity = `${target}:${issue.ruleId ?? ''}`

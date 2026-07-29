@@ -149,6 +149,24 @@
   gap: var(--space-2);
 }
 
+.localeControl select {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-utility);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+}
+
+.localeControl select:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+}
+
 .toolbarButton,
 .fileMenu summary {
   display: inline-flex;
@@ -1133,7 +1151,7 @@
 
 .sampleBadge {
   background: var(--color-action-soft);
-  color: var(--color-action);
+  color: var(--color-action-hover);
 }
 
 .catalogBadge {
@@ -2794,8 +2812,31 @@
 
 @media (max-width: 479px) {
   .appBar {
+    gap: var(--space-2);
     padding-right: var(--space-4);
     padding-left: var(--space-4);
+  }
+
+  .appActions {
+    min-width: 0;
+    gap: var(--space-1);
+  }
+
+  .localeControl {
+    min-width: 44px;
+    flex: 0 1 76px;
+  }
+
+  .localeControl select {
+    width: 100%;
+    padding-right: var(--space-1);
+    padding-left: var(--space-1);
+  }
+
+  .toolbarButton,
+  .fileMenu summary {
+    padding-right: var(--space-2);
+    padding-left: var(--space-2);
   }
 
   .workspace {

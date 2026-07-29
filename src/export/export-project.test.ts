@@ -13,7 +13,7 @@ import { sourceLicenseBinding } from '../source-icons/license-corpus-manifest'
 
 function project(): ProjectDocument {
   return {
-    schemaVersion: 9,
+    schemaVersion: 10,
     name: 'Atomic sample',
     enabledTargets: ['android', 'ios', 'web'],
     source: {
@@ -158,7 +158,20 @@ async function node(target: Target): Promise<ArtifactNode> {
 }
 
 function adapter(target: Target, render?: PlatformAdapter['render']): PlatformAdapter {
-  return { target, render: render ?? (async () => [await node(target)]) }
+  return {
+    target,
+    renderer: {
+      id: `${target}-test-renderer`,
+      version: '1.0.0',
+      contract: `${target}-test-renderer-contract`,
+    },
+    encoders: [{
+      id: `${target}-test-encoder`,
+      version: '1.0.0',
+      contract: `${target}-test-encoder-contract`,
+    }],
+    render: render ?? (async () => [await node(target)]),
+  }
 }
 
 describe('atomic export service', () => {
@@ -304,11 +317,12 @@ describe('atomic export service', () => {
         return [await node(target)]
       }),
     )
-    const input = project()
+    const input = { ...project(), enabledTargets: ['web', 'android', 'ios'] as const }
     const result = await createExportService({ adapters, validate: async () => {} }).exportProject(input)
 
     expect(result.filename).toBe('Atomic-sample.zip')
     expect(plans).toHaveLength(3)
+    expect(plans.map((plan) => plan.target)).toEqual(['android', 'ios', 'web'])
     expect(plans.every((plan) => Object.isFrozen(plan) && Object.isFrozen(plan.renderProjects))).toBe(true)
     expect(plans.every((plan) => Object.values(plan.renderProjects).every((renderProject) => (
       renderProject.recipe !== input.recipe && Object.isFrozen(renderProject.recipe)
@@ -434,6 +448,25 @@ describe('atomic export service', () => {
     expect(verifyFixtures).toHaveBeenCalledWith(expect.objectContaining({ sourceOrigin: { kind: 'upload' } }))
     expect(render).not.toHaveBeenCalled()
   })
+
+  it.each(['macos', 'windows-win32'] as const)(
+    'fails closed before validation when governed target %s has no supported delivery',
+    async (target) => {
+      const verifyFixtures = vi.fn(async () => [])
+      const packageMock = vi.fn(packageZip)
+      const service = createExportService({ verifyFixtures, package: packageMock })
+
+      await expect(service.exportProject({
+        ...project(),
+        enabledTargets: ['web', target],
+      })).rejects.toMatchObject({
+        code: 'export.target-unsupported',
+        details: { target, status: 'reserved' },
+      })
+      expect(verifyFixtures).not.toHaveBeenCalled()
+      expect(packageMock).not.toHaveBeenCalled()
+    },
+  )
 
   it('does not package when global validation fails', async () => {
     const packageMock = vi.fn(packageZip)

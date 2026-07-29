@@ -259,6 +259,7 @@ function openDoctorDetails(): void {
 
 afterEach(() => {
   cleanup()
+  window.localStorage.removeItem('icon.display-locale.v1')
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -368,6 +369,119 @@ function criticalUpdateRuntime(targetVersion = '9.0.0'): PwaRuntime {
 }
 
 describe('App', () => {
+  it('defaults to English and persists a device-local Chinese Display Locale', () => {
+    const view = render(<App />)
+
+    const locale = screen.getByRole('combobox', { name: 'Display Locale' })
+    expect(locale).toHaveValue('en')
+    expect(document.documentElement).toHaveAttribute('lang', 'en')
+
+    fireEvent.change(locale, { target: { value: 'zh-CN' } })
+
+    expect(screen.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
+    expect(document.documentElement).toHaveAttribute('lang', 'zh-CN')
+    expect(window.localStorage.getItem('icon.display-locale.v1')).toBe('zh-CN')
+    expect(screen.getByRole('heading', { name: '来源' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: '实时预览' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '下载 ZIP' })).toBeDisabled()
+
+    view.unmount()
+    render(<App />)
+    expect(screen.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
+  })
+
+  it('keeps one Source to Doctor delivery journey bilingual without changing project facts', async () => {
+    const issue = {
+      ...testDoctorIssue({
+        issueId: 'canonical-web-fact',
+        ruleId: 'web.canonical.fact',
+        severity: 'info',
+        title: 'Canonical English diagnostic',
+      }),
+      affectedArtifacts: [{ artifactId: 'web-icon-192', path: 'web/icons/icon-192.png' }],
+    }
+    const artifacts = [{
+      target: 'web',
+      path: 'web/icons/icon-192.png',
+      mediaType: 'image/png',
+      byteLength: 3,
+      sha256: 'a'.repeat(64),
+      sourceRuleIds: ['web.canonical.fact'],
+    }] as const
+    const exportBytes = new Uint8Array([7, 8, 9])
+    const exportProject = vi.fn(async (_project, options) => {
+      options?.onProgress?.('verify', 'web')
+      options?.onIssues?.([issue])
+      return {
+        filename: 'icon-delivery.zip',
+        bytes: exportBytes,
+        report: { status: 'passed' as const, issues: [issue], artifacts },
+      }
+    })
+    const exporter = { exportProject } as unknown as typeof ExportService
+    const { service: recovery, save: recoverySave } = memoryRecovery()
+    const download = mockZipDownload()
+    const writeText = vi.fn(async (payload: string) => { void payload })
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    render(<App exporter={exporter} recovery={recovery} />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
+    fireEvent.click(screen.getByRole('radio', { name: new RegExp(sourceExamples[0].name) }))
+    expect(await screen.findByText(
+      `Sample selected · ${sourceExamples[0].name} · ready to export`,
+    )).toBeVisible()
+    await waitFor(() => expect(recoverySave).toHaveBeenCalledOnce(), { timeout: 1_500 })
+    recoverySave.mockClear()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Project' }))
+    expect(await screen.findByText(/Saved .*\.icon-project · verified project round trip/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    expect(await screen.findByText('Last export passed')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 verified artifact')
+    fireEvent.click(screen.getByRole('button', { name: 'Show details' }))
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+      target: { value: 'zh-CN' },
+    })
+
+    expect(screen.getByRole('heading', { name: '来源' })).toBeVisible()
+    expect(screen.getByRole('tab', { name: '示例' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { name: '实时预览' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '保存项目' })).toBeEnabled()
+    expect(screen.getByRole('heading', { name: 'Icon 医生' })).toBeVisible()
+    expect(screen.getByText('上次导出已通过')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('已下载 icon-delivery.zip · 1 个已验证产物')
+    expect(screen.getByText('web · web.canonical.fact')).toBeVisible()
+    expect(screen.getByText('Canonical English diagnostic').closest('li')).toHaveTextContent(
+      'web-icon-192 (web/icons/icon-192.png)',
+    )
+    expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled()
+
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
+    expect(recoverySave).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: '复制诊断信息' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
+    expect(writeText.mock.calls[0][0]).toContain('web.canonical.fact')
+    expect(writeText.mock.calls[0][0]).toContain('Canonical English diagnostic')
+
+    fireEvent.click(screen.getByRole('button', { name: '保存项目' }))
+    expect(await screen.findByText(/\u5df2\u4fdd\u5b58 .*\.icon-project · 项目往返验证通过/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '下载 ZIP' }))
+    expect(await screen.findByText('已下载 icon-delivery.zip · 1 个已验证产物')).toBeVisible()
+
+    expect(exportProject).toHaveBeenCalledTimes(2)
+    expect(exportProject.mock.calls[1][0]).toEqual(exportProject.mock.calls[0][0])
+    expect(artifacts).toEqual([expect.objectContaining({
+      target: 'web',
+      path: 'web/icons/icon-192.png',
+      sourceRuleIds: ['web.canonical.fact'],
+    })])
+    expect(exportBytes).toEqual(new Uint8Array([7, 8, 9]))
+    expect(download).toHaveBeenCalledTimes(4)
+  }, 15_000)
+
   it('renders the workbench with export and project save disabled until a valid source exists', () => {
     render(<App />)
 
@@ -671,6 +785,15 @@ describe('App', () => {
     const androidPreview = screen.getByRole('button', { name: 'Preview Android' })
     const iosPreview = screen.getByRole('button', { name: 'Preview iOS' })
     const androidEnabled = screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' })
+    expect(screen.getAllByRole('checkbox', { name: / in Preview and Download$/ }).map((control) => (
+      control.getAttribute('aria-label')
+    ))).toEqual([
+      'Include Android in Preview and Download',
+      'Include iOS in Preview and Download',
+      'Include Web in Preview and Download',
+    ])
+    expect(screen.queryByText('macOS')).not.toBeInTheDocument()
+    expect(screen.queryByText('Windows Win32')).not.toBeInTheDocument()
 
     expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
     expect(androidEnabled).toBeChecked()
@@ -694,6 +817,42 @@ describe('App', () => {
     fireEvent.click(androidEnabled)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' }))
     expect(screen.getByRole('checkbox', { name: 'Include iOS in Preview and Download' })).toBeDisabled()
+  })
+
+  it('keeps reserved target intent hidden while current target controls remain coherent', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project: ProjectDocument = {
+      ...createDefaultProject(selected.source, selected.origin),
+      enabledTargets: ['web', 'macos'],
+    }
+    const save = vi.fn(async (projectToSave: ProjectDocument) => {
+      void projectToSave
+      return { mode: 'indexeddb' as const }
+    })
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save,
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    render(<App recovery={recovery} />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    expect(screen.getByText('1 enabled')).toBeVisible()
+    expect(screen.queryByText('macOS')).not.toBeInTheDocument()
+    const android = screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' })
+    const web = screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' })
+    expect(web).toBeDisabled()
+
+    fireEvent.click(android)
+    expect(android).toBeChecked()
+    expect(web).toBeEnabled()
+    fireEvent.click(web)
+    expect(web).not.toBeChecked()
+    expect(screen.getByText('1 enabled')).toBeVisible()
+    await waitFor(() => expect(save.mock.calls.at(-1)?.[0].enabledTargets).toEqual(['android', 'macos']))
   })
 
   it('offers Compare only for an editable desktop project and keeps Doctor/Download bound to Current', async () => {
@@ -2034,6 +2193,9 @@ describe('App', () => {
     expect(screen.getByLabelText('iOS diagnostic')).toHaveTextContent('Passed')
     expect(within(screen.getByRole('region', { name: 'Web Doctor issues' })).getAllByRole('listitem')).toHaveLength(2)
     expect(within(screen.getByRole('region', { name: 'Android Doctor issues' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getAllByRole('region', { name: / Doctor issues$/ }).map((region) => (
+      region.getAttribute('aria-label')
+    ))).toEqual(['Android Doctor issues', 'Web Doctor issues'])
     expect(screen.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toHaveFocus()
   })
 
@@ -2566,7 +2728,7 @@ describe('App', () => {
       clear: vi.fn(async () => { throw new Error('IndexedDB delete failed') }),
     } as unknown as typeof RecoveryService
     const futureBytes = packageZip({
-      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 10, name: 'Future project' })),
+      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 11, name: 'Future project' })),
       'assets/source.svg': new TextEncoder().encode(svg),
     })
     const { container } = render(<App recovery={recovery} pwaRuntime={criticalUpdateRuntime()} />)

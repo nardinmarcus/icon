@@ -8,8 +8,11 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import path from 'node:path'
 import { zipSync } from 'fflate'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { canonicalJson } from '../core/canonical-json'
 import { doctorConfirmationKey, doctorRecipeHashFromScopes } from '../diagnostics/confirmation'
+import type { Target } from '../model/types'
 import { fixtureCatalog } from '../platforms/fixtures'
+import type { DeliveryManifestRevision } from './delivery-manifest'
 
 type ReportArtifact = {
   target: string
@@ -57,6 +60,7 @@ type TestReport = {
     }
   }>
   artifacts: ReportArtifact[]
+  deliveryManifest?: DeliveryManifestRevision
 }
 
 const root = process.cwd()
@@ -120,10 +124,70 @@ function createMvpReport(): TestReport {
   return report
 }
 
+function manifestTarget(value: string): Target {
+  if (value === 'android' || value === 'ios' || value === 'web') return value
+  throw new Error(`Unexpected materializer fixture target: ${value}.`)
+}
+
+function attachDeliveryManifest(report: Pick<TestReport, 'artifacts' | 'deliveryManifest' | 'fixtures'>): void {
+  const targets = report.fixtures.map(({ target }) => manifestTarget(target))
+  const content = {
+    schemaVersion: 1 as const,
+    attemptId: 'materializer-contract-attempt',
+    revision: 1,
+    projectIdentity: `sha256-${'a'.repeat(64)}`,
+    dependencyIdentity: `sha256-${'b'.repeat(64)}`,
+    isFinal: true,
+    targets: targets.map((target) => ({ target, status: 'ready' as const })),
+    entries: report.artifacts.map((artifact, index) => ({
+      target: manifestTarget(artifact.target),
+      artifactIdentity: `${artifact.target}:materializer-fixture:fixture-${index}`,
+      artifactId: 'materializer-fixture',
+      variantId: `fixture-${index}`,
+      path: artifact.path,
+      mediaType: artifact.mediaType,
+      byteLength: artifact.byteLength,
+      sha256: artifact.sha256,
+      provenanceRefs: [{
+        kind: 'source' as const,
+        id: 'materializer-test-source',
+        hash: `sha256-${'c'.repeat(64)}`,
+      }],
+      licenseRefs: [{ status: 'unavailable' as const }],
+      fixtureRefs: (() => {
+        const fixture = report.fixtures.find(({ target }) => target === artifact.target)
+        if (!fixture) throw new Error(`Missing materializer fixture for ${artifact.target}.`)
+        return [
+          {
+            kind: 'platform-spec' as const,
+            id: fixture.spec.id,
+            version: fixture.spec.version,
+            hash: fixture.spec.hash,
+            profile: fixture.profile,
+          },
+          {
+            kind: 'artifact-contract' as const,
+            id: fixture.contract.id,
+            version: fixture.contract.version,
+            hash: fixture.contract.hash,
+            profile: fixture.profile,
+          },
+        ]
+      })(),
+      ruleRefs: [...artifact.sourceRuleIds],
+    })),
+  }
+  report.deliveryManifest = {
+    ...content,
+    identity: `sha256-${sha256(encoder.encode(canonicalJson(content)))}`,
+  }
+}
+
 async function writeExport(
   report: TestReport,
   additions: Readonly<Record<string, Uint8Array>> = {},
 ): Promise<string> {
+  if (!report.deliveryManifest) attachDeliveryManifest(report)
   return writeRawExport(report, { ...artifactEntries, ...additions })
 }
 
@@ -227,8 +291,29 @@ describe('product export materializer contract boundary', () => {
     expect(evidence.files).toHaveLength(5)
   })
 
+  it('uses the final Delivery Manifest as authority and rejects Doctor projection drift', async () => {
+    const report = createReport()
+    attachDeliveryManifest(report)
+    const accepted = runMaterializer(await writeExport(report))
+    expect(accepted.status, accepted.stderr).toBe(0)
+
+    const drifted = structuredClone(report)
+    drifted.artifacts[0].sha256 = '0'.repeat(64)
+    const rejected = runMaterializer(await writeExport(drifted))
+    expect(rejected.status).toBe(1)
+    expect(rejected.stderr).toContain('doctor.manifest-projection')
+  })
+
+  it('rejects a legacy Doctor Artifact inventory without Manifest authority', async () => {
+    const result = runMaterializer(await writeRawExport(createReport(), artifactEntries))
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('requires a final Delivery Manifest')
+  })
+
   it('materializes and structurally validates a self-consistent future Android MVP set', async () => {
-    const zipPath = await writeRawExport(createMvpReport(), mvpArtifactEntries)
+    const report = createMvpReport()
+    attachDeliveryManifest(report)
+    const zipPath = await writeRawExport(report, mvpArtifactEntries)
     const materialized = runMaterializer(zipPath, 'mvp')
     expect(materialized.status, materialized.stderr).toBe(0)
     const outputRoot = path.join(workspace, 'output')
@@ -326,7 +411,7 @@ describe('product export materializer contract boundary', () => {
     report.artifacts.pop()
     const result = runMaterializer(await writeExport(report))
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain('artifact set differs from slice1')
+    expect(result.stderr).toContain('ZIP closure differs from the Delivery Manifest')
   })
 
   it('rejects an extra target ZIP entry outside the closed artifact set', async () => {
@@ -334,7 +419,7 @@ describe('product export materializer contract boundary', () => {
       await writeExport(createReport(), { 'android/unexpected.txt': encoder.encode('unexpected') }),
     )
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain('entries are not the closed slice1 artifact set')
+    expect(result.stderr).toContain('ZIP closure differs from the Delivery Manifest')
   })
 
   it('refuses to clear an output directory outside the toolchain sandbox', async () => {
@@ -375,7 +460,8 @@ describe('product export materializer contract boundary', () => {
 
   it('rejects an iOS MVP appearance that is enabled but still reported preview-only', async () => {
     const bundle = fixtureCatalog.get('ios')
-    const zipPath = await writeRawExport({
+    const iosBytes = encoder.encode('ios-fixture')
+    const report = {
       schemaVersion: 7,
       exportedAt: '2026-07-18T00:00:00.000Z',
       status: 'passed',
@@ -395,8 +481,17 @@ describe('product export materializer contract boundary', () => {
         { target: 'ios', scope: 'any', delivery: 'mvp' },
         { target: 'ios', scope: 'dark', delivery: 'preview-only', enabled: true },
       ],
-      artifacts: [],
-    }, {})
+      artifacts: [{
+        target: 'ios',
+        path: 'fixture.txt',
+        mediaType: 'text/plain',
+        byteLength: iosBytes.byteLength,
+        sha256: sha256(iosBytes),
+        sourceRuleIds: ['ios.fixture.rule'],
+      }],
+    }
+    attachDeliveryManifest(report)
+    const zipPath = await writeRawExport(report, { 'ios/fixture.txt': iosBytes })
     const result = runMaterializer(zipPath, 'mvp', 'ios')
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('iOS dark enabled and delivery states disagree')

@@ -1,4 +1,9 @@
 import { createArtifactNode, textBytes, type ArtifactNode, type PlatformAdapter } from '../../export/artifact'
+import {
+  androidRendererDeclaration,
+  pngEncoderDeclaration,
+  textEncoderDeclaration,
+} from '../../export/compiler-dependencies'
 import { renderBackgroundPng, renderForegroundPng, renderProjectPng } from '../../render/raster'
 import { createRenderPlan } from '../../render/plan'
 import { serializeAndroidIntegrationReadme } from './integration-readme'
@@ -7,6 +12,8 @@ import { serializeAdaptiveIcon, serializeBackgroundVector, serializeForegroundVe
 
 export const androidAdapter: PlatformAdapter<'android'> = Object.freeze({
   target: 'android',
+  renderer: androidRendererDeclaration,
+  encoders: Object.freeze([pngEncoderDeclaration, textEncoderDeclaration]),
   async render(plan, signal): Promise<readonly ArtifactNode[]> {
     signal?.throwIfAborted()
     const { definitions, fixtures, profile, renderProjects, vectorEligibility: eligibility } = plan

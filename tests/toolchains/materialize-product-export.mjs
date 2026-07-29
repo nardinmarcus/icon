@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
-import { loadProductExportRuntime } from './fixture-catalog.mjs'
+import { deliveryArtifactsFromManifest, loadProductExportRuntime } from './fixture-catalog.mjs'
 import { resetToolchainOutput } from './safe-output-root.mjs'
 
 const [target, zipArgument, outputArgument, expectedProfile] = process.argv.slice(2)
@@ -17,7 +17,8 @@ const root = process.cwd()
 const zipPath = path.resolve(root, zipArgument)
 const outputRoot = path.resolve(root, outputArgument)
 const zipBytes = await readFile(zipPath)
-const { fixtureCatalog, unpackZip, validateClosedDoctorReport } = await loadProductExportRuntime(root)
+const runtime = await loadProductExportRuntime(root)
+const { fixtureCatalog, unpackZip, validateClosedDoctorReport } = runtime
 const entries = unpackZip(zipBytes)
 const reportBytes = entries['icon-doctor.json']
 if (!reportBytes) throw new Error('Product export is missing icon-doctor.json.')
@@ -33,6 +34,7 @@ if (
 }
 await validateClosedDoctorReport(report)
 const reportWarnings = report.issues.filter((issue) => issue?.severity === 'warning')
+const deliveryArtifacts = await deliveryArtifactsFromManifest(runtime, report, entries)
 
 const bundle = fixtureCatalog.get(target)
 const fixtureMatches = report.fixtures.filter((fixture) => fixture?.target === target)
@@ -135,7 +137,7 @@ if (expectedByPath.size !== expectedArtifacts.length) {
   throw new Error(`Committed ${target} fixture resolves duplicate artifact paths for ${expectedProfile}.`)
 }
 
-const artifacts = report.artifacts.filter((artifact) => artifact?.target === target)
+const artifacts = deliveryArtifacts.filter((artifact) => artifact?.target === target)
 if (artifacts.length === 0) throw new Error(`Product export contains no ${target} artifacts.`)
 const actualByPath = new Map()
 for (const artifact of artifacts) {

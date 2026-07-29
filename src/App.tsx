@@ -30,6 +30,7 @@ import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from 
 import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
 import { resolveTargetRecipe } from './model/target-recipe'
 import { resolveTargetDeliveryPlan } from './platforms/delivery-plan'
+import { isSupportedTarget, supportedTargets } from './platforms/supported-targets'
 import type {
   AndroidLegacyShape,
   AndroidTargetOverrides,
@@ -95,6 +96,18 @@ import { openSourceIconRegistry } from './source-icons/open-source-registry'
 import { createCompositeSourceIconRegistry } from './source-icons/composite-registry'
 import { iconifySourceIconRegistry } from './source-icons/iconify-registry'
 import { compileCatalogSource } from './source-icons/compiler'
+import {
+  createTranslator,
+  displayLocaleOptions,
+  isDisplayLocale,
+  localizedMessage,
+  persistDisplayLocale,
+  readDisplayLocale,
+  translateDoctorIssue,
+  translateLocalizedMessage,
+  translateSourceExampleDescription,
+  type LocalizedMessage,
+} from './presentation/display-locale'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -108,37 +121,25 @@ const defaultSourceIconsService = createSourceIconsService({
 
 type SourceIconsService = ReturnType<typeof createSourceIconsService>
 
-const phaseLabels: Readonly<Record<ExportPhase, string>> = {
-  render: 'Rendering',
-  validate: 'Validating',
-  review: 'Reviewing issues',
-  report: 'Writing report',
-  package: 'Packaging',
-  verify: 'Verifying ZIP',
-  complete: 'Ready',
+const targets = supportedTargets
+
+function enabledSupportedTargetsFor(project: Pick<ProjectDocument, 'enabledTargets'>): readonly Target[] {
+  return project.enabledTargets.filter(isSupportedTarget)
 }
 
-const failedPhaseLabels: Readonly<Record<ExportPhase, string>> = {
-  render: 'rendering',
-  validate: 'validation',
-  review: 'issue review',
-  report: 'report writing',
-  package: 'packaging',
-  verify: 'ZIP verification',
-  complete: 'download handoff',
+function firstEnabledSupportedTarget(project: Pick<ProjectDocument, 'enabledTargets'>): Target {
+  return enabledSupportedTargetsFor(project)[0] ?? 'android'
 }
 
-const targets = [
-  { id: 'android', name: 'Android', detail: 'Adaptive · Legacy · Monochrome · Play Store' },
-  { id: 'ios', name: 'iOS', detail: 'AppIcon · Any · Dark · Tinted' },
-  { id: 'web', name: 'Web', detail: 'Regular · Maskable · Manifest' },
-] as const
+function createTargetRefRecord(): Record<Target, HTMLButtonElement | null> {
+  return Object.fromEntries(targets.map((target) => [target.id, null])) as Record<Target, HTMLButtonElement | null>
+}
 
 const sourceTabs = [
-  { id: 'icons', label: 'Icons' },
-  { id: 'image', label: 'Image' },
-  { id: 'text', label: 'Text' },
-  { id: 'examples', label: 'Examples' },
+  { id: 'icons', messageId: 'source.tab.icons' },
+  { id: 'image', messageId: 'source.tab.image' },
+  { id: 'text', messageId: 'source.tab.text' },
+  { id: 'examples', messageId: 'source.tab.examples' },
 ] as const
 
 const catalogCategories = [
@@ -149,13 +150,14 @@ const catalogCategories = [
 ] as const
 
 const previewScenes = [
-  { id: 'home-screen', label: 'Home Screen' },
-  { id: 'canvas', label: 'Canvas' },
+  { id: 'home-screen', messageId: 'preview.scene.home' },
+  { id: 'canvas', messageId: 'preview.scene.canvas' },
 ] as const
 
 type SourceView = (typeof sourceTabs)[number]['id']
 type CatalogCategory = (typeof catalogCategories)[number]['id']
 type PreviewScene = (typeof previewScenes)[number]['id']
+type WorkbenchStatus = string | LocalizedMessage
 type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable'
 type IosAppearance = 'dark' | 'tinted'
 type DoctorFixControl = 'background' | 'effect' | 'foreground-scale' | 'ios-dark-transparent-background'
@@ -1243,6 +1245,7 @@ export function App({
   const contextPwaRuntime = usePwaRuntime()
   const pwa = pwaRuntime ?? contextPwaRuntime
   const [history, setHistory] = useState<ProjectHistory>()
+  const [displayLocale, setDisplayLocale] = useState(readDisplayLocale)
   const historyRef = useRef<ProjectHistory | undefined>(undefined)
   const [savedProject, setSavedProject] = useState<ProjectDocument>()
   const [readOnlyProject, setReadOnlyProject] = useState<ReadOnlyProjectOpenResult>()
@@ -1275,7 +1278,7 @@ export function App({
   const [backgroundError, setBackgroundError] = useState<Readonly<{ field: BackgroundColorField; message: string }>>()
   const [backgroundImageError, setBackgroundImageError] = useState<string>()
   const [recipeNumericDraft, setRecipeNumericDraft] = useState<RecipeNumericDraft>()
-  const [status, setStatus] = useState('Choose an icon or another source to begin.')
+  const [status, setStatus] = useState<WorkbenchStatus>(() => localizedMessage('status.chooseSource'))
   const [activity, setActivity] = useState<'export' | 'save' | 'open' | 'background' | 'update' | 'clear'>()
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
@@ -1300,8 +1303,8 @@ export function App({
   })
   const sourceViewGeneration = useRef(0)
   const textDraftGeneration = useRef(0)
-  const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
-  const targetCustomizeButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>({ android: null, ios: null, web: null })
+  const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>(createTargetRefRecord())
+  const targetCustomizeButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>(createTargetRefRecord())
   const authoritativeControlRefs = useRef<Record<DoctorFixControl, HTMLElement | null>>({
     background: null,
     effect: null,
@@ -1332,10 +1335,18 @@ export function App({
   const pendingDoctorFix = useRef<PendingDoctorFix | undefined>(undefined)
   const pendingImportPerformance = useRef<number | undefined>(undefined)
   const pendingPreviewPerformance = useRef<number | undefined>(undefined)
-  const updateStatus = useCallback((value: string) => {
+  const updateStatus = useCallback((value: WorkbenchStatus) => {
     statusGeneration.current += 1
     setStatus(value)
   }, [])
+  const t = createTranslator(displayLocale)
+
+  useLayoutEffect(() => {
+    const previousLanguage = document.documentElement.lang
+    persistDisplayLocale(displayLocale)
+    document.documentElement.lang = displayLocale
+    return () => { document.documentElement.lang = previousLanguage }
+  }, [displayLocale])
 
   useLayoutEffect(() => {
     canExport.current = pwa.canExport
@@ -1436,6 +1447,7 @@ export function App({
   }, [])
 
   const project: ProjectDocument | undefined = history?.present
+  const enabledSupportedTargets = project ? enabledSupportedTargetsFor(project) : []
   const singleColumnLayout = useSingleColumnLayout(() => {
     const focusTarget = captureResponsiveFocusTarget()
     const activeHistory = historyRef.current
@@ -1818,7 +1830,7 @@ export function App({
       if (outcome.project.mode === 'editable') {
         setHistory(createProjectHistory(outcome.project.project))
         setSavedProject(undefined)
-        setActiveTarget(outcome.project.project.enabledTargets[0] ?? 'android')
+        setActiveTarget(firstEnabledSupportedTarget(outcome.project.project))
         setCustomizeOpen(false)
         if (sourceViewGeneration.current === viewGeneration) setSourceView(sourceViewForProject(outcome.project.project))
         if (textDraftGeneration.current === draftGeneration) syncTextDraftFromProject(outcome.project.project)
@@ -1855,7 +1867,7 @@ export function App({
       if (recoverySaveSuppressed.current || recoverySaveEpoch.current !== epoch) return
       void recovery.save(project).then((outcome) => {
         if (statusGeneration.current === generation) {
-          updateStatus(outcome.warning ?? 'Recovery snapshot saved · project file remains the long-term source of truth')
+          updateStatus(outcome.warning ?? localizedMessage('status.recoverySaved'))
         }
       }).catch(() => {
         if (statusGeneration.current === generation) updateStatus('Automatic recovery failed · save a project file to keep your work')
@@ -2244,7 +2256,7 @@ export function App({
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
       setBackgroundImageError(undefined)
-      updateStatus(`Sample selected · ${selected.origin.sampleName} · ready to export`)
+      updateStatus(localizedMessage('status.sampleSelected', { sampleName: selected.origin.sampleName }))
     } catch (caught) {
       if (userActionGeneration.current !== generation) return
       setError({
@@ -2312,8 +2324,7 @@ export function App({
         signal: controller.signal,
         onProgress: (phase, target) => {
           lastPhase = phase
-          const targetLabel = target ? ` · ${target}` : ''
-          updateStatus(`${phaseLabels[phase]}${targetLabel}`)
+          updateStatus(localizedMessage('status.exportProgress', { phase, ...(target ? { target } : {}) }))
         },
         onIssues: (issues) => {
           currentIssues = issues
@@ -2348,7 +2359,10 @@ export function App({
         issues: result.report.issues,
         phase: 'complete',
       })
-      updateStatus(`Downloaded ${result.filename} · ${result.report.artifacts.length} verified artifacts`)
+      updateStatus(localizedMessage('status.downloaded', {
+        filename: result.filename,
+        artifactCount: result.report.artifacts.length,
+      }))
     } catch (caught) {
       if (
         controller.signal.aborted
@@ -2430,9 +2444,9 @@ export function App({
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable.')
       await navigator.clipboard.writeText(serializeDoctorDiagnostics(doctorState, doctorIssues))
-      updateStatus('Doctor diagnostics copied · project data excluded')
+      updateStatus(localizedMessage('status.diagnosticsCopied'))
     } catch {
-      updateStatus('Doctor diagnostics could not be copied · project unchanged')
+      updateStatus(localizedMessage('status.diagnosticsCopyFailed'))
     }
   }
 
@@ -2440,12 +2454,12 @@ export function App({
     if (!project || busy) return
     setActivity('save')
     setError(undefined)
-    updateStatus('Saving project · verifying round trip')
+    updateStatus(localizedMessage('status.projectSaving'))
     try {
       const result = await saveIconProject(project)
       triggerDownload(result.bytes, result.filename, 'application/vnd.icon-project+zip')
       setSavedProject(project)
-      updateStatus(`Saved ${result.filename} · verified project round trip`)
+      updateStatus(localizedMessage('status.projectSaved', { filename: result.filename }))
     } catch (caught) {
       setError({
         surface: 'project',
@@ -2495,7 +2509,7 @@ export function App({
         setHistory(createProjectHistory(opened.project))
         setSavedProject(opened.project)
         if (!opened.project.enabledTargets.includes(activeTarget)) {
-          setActiveTarget(opened.project.enabledTargets[0] ?? 'android')
+          setActiveTarget(firstEnabledSupportedTarget(opened.project))
           setCustomizeOpen(false)
         }
         setReadOnlyProject(undefined)
@@ -2724,7 +2738,7 @@ export function App({
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
     setHistory(next)
     if (!next.present.enabledTargets.includes(activeTarget)) {
-      setActiveTarget(next.present.enabledTargets[0] ?? 'android')
+      setActiveTarget(firstEnabledSupportedTarget(next.present))
       setCustomizeOpen(false)
     }
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
@@ -2746,7 +2760,7 @@ export function App({
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
     setHistory(next)
     if (!next.present.enabledTargets.includes(activeTarget)) {
-      setActiveTarget(next.present.enabledTargets[0] ?? 'android')
+      setActiveTarget(firstEnabledSupportedTarget(next.present))
       setCustomizeOpen(false)
     }
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
@@ -2954,10 +2968,15 @@ export function App({
   function handleTargetEnabled(target: Target, enabled: boolean) {
     if (!project || busy) return
     const currentTargets = project.enabledTargets
-    if (!enabled && currentTargets.length === 1) return
-    const nextTargets = targets
+    const currentSupportedTargets = enabledSupportedTargetsFor(project)
+    if (!enabled && currentSupportedTargets.length === 1) return
+    const nextSupportedTargets = targets
       .map((candidate) => candidate.id)
       .filter((candidate) => candidate === target ? enabled : currentTargets.includes(candidate))
+    const nextTargets = [
+      ...nextSupportedTargets,
+      ...currentTargets.filter((candidate) => !isSupportedTarget(candidate)),
+    ]
     setHistory((current) => current
       ? commitProject(current, { ...current.present, enabledTargets: nextTargets })
       : current)
@@ -3196,27 +3215,27 @@ export function App({
 
   const projectActions = (
     <details className={styles.fileMenu}>
-      <summary>File</summary>
-      <div className={styles.fileMenuPanel} aria-label="Project actions">
+      <summary>{t('project.menu')}</summary>
+      <div className={styles.fileMenuPanel} aria-label={t('project.actions')}>
         <button
           type="button"
           onClick={handleSaveProject}
           disabled={!project || busy || textDraftDirty || activeTextUnready}
           aria-describedby={error?.surface === 'project' && error.projectControl === 'save' ? 'project-action-error' : undefined}
         >
-          {activity === 'save' ? 'Saving…' : 'Save Project'}
+          {activity === 'save' ? t('project.saving') : t('project.save')}
         </button>
         <label className={styles.projectOpen}>
           <input
             type="file"
             accept=".icon-project,application/vnd.icon-project+zip"
-            aria-label="Open Project"
+            aria-label={t('project.open')}
             aria-invalid={error?.surface === 'project' && error.projectControl === 'open'}
             aria-describedby={error?.surface === 'project' && error.projectControl === 'open' ? 'project-action-error' : undefined}
             disabled={busy}
             onChange={handleOpenProject}
           />
-          <span>Open Project</span>
+          <span>{t('project.open')}</span>
         </label>
         <button
           type="button"
@@ -3224,7 +3243,7 @@ export function App({
           disabled={(!project && !readOnlyProject && !textDraftDirty) || busy}
           aria-describedby={error?.surface === 'project' && error.projectControl === 'clear' ? 'project-action-error' : undefined}
         >
-          {activity === 'clear' ? 'Clearing…' : 'Clear Project'}
+          {activity === 'clear' ? t('project.clearing') : t('project.clear')}
         </button>
         {error?.surface === 'project' ? (
           <p id="project-action-error" className={styles.error} role="alert">{error.message}</p>
@@ -3252,7 +3271,7 @@ export function App({
       <div className={styles.panelHeading}>
         <div>
           <span className={styles.step}>{singleColumnLayout ? '03' : '01'}</span>
-          <h2>Source</h2>
+          <h2>{t('source.heading')}</h2>
         </div>
         <span className={styles.fileState}>
           {project?.source.kind === 'catalog'
@@ -3260,13 +3279,13 @@ export function App({
             : project?.source.kind === 'text'
               ? 'Text'
             : project?.sourceOrigin.kind === 'sample'
-              ? 'Sample'
+              ? t('source.state.sample')
               : project
                 ? 'Uploaded'
-                : 'Required'}
+                : t('source.state.required')}
         </span>
       </div>
-      <div className={styles.sourceSummary} role="group" aria-label="Current source">
+      <div className={styles.sourceSummary} role="group" aria-label={t('source.current')}>
         <span className={project?.source.kind === 'catalog'
           ? styles.catalogBadge
           : project?.source.kind === 'text'
@@ -3280,10 +3299,10 @@ export function App({
             : project?.source.kind === 'text'
               ? 'Text'
             : project?.sourceOrigin.kind === 'sample'
-              ? 'Sample'
+              ? t('source.badge.sample')
               : project
                 ? 'Upload'
-                : 'None'}
+                : t('source.badge.none')}
         </span>
         <span className={styles.sourceSummaryCopy}>
           <strong>
@@ -3293,7 +3312,7 @@ export function App({
                 ? `“${project.source.intent.text}”`
               : project?.sourceOrigin.kind === 'sample'
               ? project.sourceOrigin.sampleName
-              : project?.source.name ?? 'No source selected'}
+              : project?.source.name ?? t('source.none.title')}
           </strong>
           <small>
             {project
@@ -3304,11 +3323,11 @@ export function App({
                   : `${sourceAssetDetail(project.source)}${project.sourceOrigin.kind === 'sample' ? ` · ${project.sourceOrigin.license}` : ''}${textDraftDirty ? ' · Text draft pending' : ''}`
               : textDraftDirty
                 ? 'Text draft pending · Apply before Save or Download.'
-                : 'Choose an icon, upload an image, enter text, or try a built-in sample.'}
+                : t('source.none.help')}
           </small>
         </span>
       </div>
-      <div className={styles.sourceTabs} role="tablist" aria-label="Source type">
+      <div className={styles.sourceTabs} role="tablist" aria-label={t('source.type')}>
         {sourceTabs.map((tab, index) => (
           <button
             key={tab.id}
@@ -3323,7 +3342,7 @@ export function App({
             onClick={() => activateSourceView(tab.id)}
             onKeyDown={(event) => handleSourceTabKeyDown(event, index)}
           >
-            {tab.label}
+            {t(tab.messageId)}
           </button>
         ))}
       </div>
@@ -3657,8 +3676,8 @@ export function App({
           aria-busy={selectingExampleId !== undefined}
           aria-describedby={error?.surface === 'source' && error.sourceControl === 'examples' ? 'source-error' : undefined}
         >
-          <legend>Built-in source samples</legend>
-          <p className={styles.exampleIntro}>Original vectors included for evaluation · CC0-1.0</p>
+          <legend>{t('source.examples.legend')}</legend>
+          <p className={styles.exampleIntro}>{t('source.examples.intro')}</p>
           <div className={styles.exampleGrid}>
             {sourceExamples.map((example) => (
               <label className={styles.exampleOption} key={example.id}>
@@ -3675,10 +3694,12 @@ export function App({
                 <span className={styles.exampleCopy}>
                   <span className={styles.exampleTitle}>
                     <strong>{example.name}</strong>
-                    <span className={styles.sampleBadge}>Sample</span>
+                    <span className={styles.sampleBadge}>{t('source.badge.sample')}</span>
                   </span>
                   <small>
-                    {selectingExampleId === example.id ? 'Selecting…' : example.description}
+                    {selectingExampleId === example.id
+                      ? t('source.examples.selecting')
+                      : translateSourceExampleDescription(displayLocale, example)}
                   </small>
                 </span>
               </label>
@@ -4270,7 +4291,7 @@ export function App({
           <span className={styles.step}>{singleColumnLayout ? '01' : '04'}</span>
           <h2>Targets</h2>
         </div>
-        <span className={styles.fileState}>{project ? `${project.enabledTargets.length} enabled` : 'Default set'}</span>
+        <span className={styles.fileState}>{project ? `${enabledSupportedTargets.length} enabled` : 'Default set'}</span>
       </div>
       <ul className={styles.targetList} aria-label="Export targets" tabIndex={project ? undefined : 0}>
         {targets.map((target) => {
@@ -4314,7 +4335,7 @@ export function App({
                   type="checkbox"
                   aria-label={`Include ${target.name} in Preview and Download`}
                   checked={enabled}
-                  disabled={!project || busy || (enabled && project.enabledTargets.length === 1)}
+                  disabled={!project || busy || (enabled && enabledSupportedTargets.length === 1)}
                   onChange={(event) => handleTargetEnabled(target.id, event.target.checked)}
                 />
                 <span>Include</span>
@@ -4442,7 +4463,8 @@ export function App({
 
   const activeTargetName = targets.find((target) => target.id === activeTarget)?.name ?? activeTarget
   const activeScopeName = targetScopeLabel(activeScope)
-  const activeSceneName = previewScenes.find((scene) => scene.id === previewScene)?.label ?? previewScene
+  const activeSceneMessageId = previewScenes.find((scene) => scene.id === previewScene)?.messageId
+  const activeSceneName = activeSceneMessageId ? t(activeSceneMessageId) : previewScene
   const renderCalibrationOverlay = () => (
     <>
       {calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
@@ -4513,17 +4535,17 @@ export function App({
         <p
           className={styles.homeScreenGuidance}
           role="note"
-          aria-label="Neutral contextual guidance · not device certification."
+          aria-label={t('preview.guidance.home')}
         >
-          Neutral contextual guidance · not device certification.
+          {t('preview.guidance.home')}
         </p>
       ) : (
         <p
           className={styles.canvasPrecision}
           role="note"
-          aria-label="Precision view · canonical 512 × 512 sRGB RGBA."
+          aria-label={t('preview.guidance.canvas')}
         >
-          Precision view · canonical 512 × 512 sRGB RGBA.
+          {t('preview.guidance.canvas')}
         </p>
       ) : null}
     </div>
@@ -4551,7 +4573,7 @@ export function App({
       <div className={styles.previewHeading}>
         <div>
           <span className={styles.step}>{singleColumnLayout ? '02' : '05'}</span>
-          <h2>Preview</h2>
+          <h2>{t('preview.heading')}</h2>
         </div>
         <div className={styles.previewMeta}>
           <span
@@ -4560,10 +4582,14 @@ export function App({
             data-doctor-fix-destination="preview-context"
             tabIndex={-1}
           >
-            {`Preview · ${targets.find((target) => target.id === activeTarget)?.name} / ${targetScopeLabel(activeScope)}${project ? ` · ${previewScenes.find((scene) => scene.id === previewScene)?.label}` : ''}`}
+            {t('preview.context', {
+              target: targets.find((target) => target.id === activeTarget)?.name ?? activeTarget,
+              scope: targetScopeLabel(activeScope),
+              ...(project ? { scene: activeSceneName } : {}),
+            })}
           </span>
           {project ? (
-            <div className={styles.sceneSelector} role="radiogroup" aria-label="Preview scene">
+            <div className={styles.sceneSelector} role="radiogroup" aria-label={t('preview.scene.group')}>
               {previewScenes.map((scene, index) => (
                 <button
                   ref={(node) => { previewSceneRefs.current[scene.id] = node }}
@@ -4576,7 +4602,7 @@ export function App({
                   onClick={() => activatePreviewScene(scene.id)}
                   onKeyDown={(event) => handlePreviewSceneKeyDown(event, index)}
                 >
-                  {scene.label}
+                  {t(scene.messageId)}
                 </button>
               ))}
             </div>
@@ -4715,7 +4741,7 @@ export function App({
           </div>
         ) : (
           <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
-            {renderSceneFrame(canvasRef, 'Rendered icon preview', `${previewScene}-scene`, true)}
+            {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true)}
             {calibrationLegend}
           </div>
         ) : (
@@ -4726,13 +4752,13 @@ export function App({
         {project ? (
           <>
             {previewScene === 'home-screen'
-              ? 'Home Screen is a neutral contextual scene, not a device or launcher certification. '
-              : 'Canvas is the unadorned precision view of the canonical rendered pixels. '}
+              ? t('preview.note.home')
+              : t('preview.note.canvas')}
             {activeIosAppearance && !activeIosAppearanceNode?.enabled
               ? `This canvas previews the saved iOS ${targetScopeLabel(activeScope)} scope. It is disabled and is not included in Download.`
-              : 'This canvas shows one resolved scope. Download includes every delivered scope for each enabled target.'}
+              : t('preview.note.scope')}
           </>
-        ) : 'Choose a source to begin the Live Preview.'}
+        ) : t('preview.note.empty')}
       </p>
       {error?.surface === 'preview' ? <p id="preview-error" className={styles.error} role="alert">{error.message}</p> : null}
     </div>
@@ -4752,39 +4778,40 @@ export function App({
       aria-describedby={pwa.updatePolicy.state === 'clear' ? undefined : 'export-policy-message'}
       onClick={activity === 'export' ? handleCancelExport : handleDownload}
     >
-      {activity === 'export' ? 'Cancel Export' : 'Download ZIP'}
+      {activity === 'export' ? t('download.cancel') : t('download.action')}
     </button>
   )
 
   const doctorPresentation = !project
-    ? { indicator: styles.doctorIdle, label: 'Waiting for source' }
+    ? { indicator: styles.doctorIdle, label: t('doctor.waiting') }
     : doctorState === 'validating'
-      ? { indicator: styles.doctorIdle, label: 'Validating immutable snapshot' }
+      ? { indicator: styles.doctorIdle, label: t('doctor.validating') }
       : doctorState === 'reviewing'
-        ? { indicator: styles.doctorWarning, label: 'Warnings require review' }
+        ? { indicator: styles.doctorWarning, label: t('doctor.reviewing') }
         : doctorState === 'passed'
-          ? { indicator: styles.doctorReady, label: 'Last export passed' }
+          ? { indicator: styles.doctorReady, label: t('doctor.passed') }
           : doctorState === 'passed-with-warnings'
-            ? { indicator: styles.doctorWarning, label: 'Passed with confirmed warnings' }
+            ? { indicator: styles.doctorWarning, label: t('doctor.passedWarnings') }
             : doctorState === 'failed'
               ? {
                   indicator: styles.doctorError,
-                  label: `Export failed during ${failedPhaseLabels[activeDoctorResult?.phase ?? 'validate']}`,
+                  label: t('doctor.failed', { phase: activeDoctorResult?.phase ?? 'validate' }),
                 }
-              : { indicator: styles.doctorIdle, label: 'Ready to validate' }
+              : { indicator: styles.doctorIdle, label: t('doctor.ready') }
 
   const doctorIssueCounts = {
     error: doctorIssues.filter((issue) => issue.severity === 'error').length,
     warning: doctorIssues.filter((issue) => issue.severity === 'warning').length,
     info: doctorIssues.filter((issue) => issue.severity === 'info').length,
   }
-  const doctorIssueGroups = (['android', 'ios', 'web', 'export'] as const).flatMap((target) => {
-    const issues = doctorIssues.filter((issue) => issue.target === target)
+  const doctorIssueTargets: readonly Readonly<{ id: DoctorIssue['target']; label: string }>[] = [
+    ...targets.map((target) => ({ id: target.id, label: target.name })),
+    { id: 'export', label: 'Export' },
+  ]
+  const doctorIssueGroups = doctorIssueTargets.flatMap(({ id, label }) => {
+    const issues = doctorIssues.filter((issue) => issue.target === id)
     if (issues.length === 0) return []
-    const label = target === 'export'
-      ? 'Export'
-      : targets.find((candidate) => candidate.id === target)?.name ?? target
-    return [{ target, label, issues }]
+    return [{ target: id, label, issues }]
   })
   const doctorRequiresDetails = error?.surface === 'doctor'
     || doctorState === 'reviewing'
@@ -4797,7 +4824,7 @@ export function App({
       <div className={styles.doctorSummary}>
         <span className={doctorPresentation.indicator} aria-hidden="true" />
         <div className={styles.doctorSummaryCopy}>
-          <h2 ref={doctorHeadingRef} id="icon-doctor-title" tabIndex={-1}>Icon Doctor</h2>
+          <h2 ref={doctorHeadingRef} id="icon-doctor-title" tabIndex={-1}>{t('doctor.heading')}</h2>
           <span>{doctorPresentation.label}</span>
         </div>
         {!singleColumnLayout ? (
@@ -4809,7 +4836,9 @@ export function App({
             disabled={doctorRequiresDetails}
             onClick={() => setDoctorExpanded((current) => !current)}
           >
-            {doctorRequiresDetails ? 'Details open' : doctorExpanded ? 'Hide details' : 'Show details'}
+            {doctorRequiresDetails
+              ? t('doctor.details.open')
+              : doctorExpanded ? t('doctor.details.hide') : t('doctor.details.show')}
           </button>
         ) : null}
       </div>
@@ -4819,34 +4848,39 @@ export function App({
           {project ? (
             <div className={styles.doctorIntents}>
               <p className={styles.doctorIntent}>
-                Effect intent · {foregroundEffectDefinition(sharedForegroundEffect).label}
-                {' · '}Monochrome {sharedForegroundEffect === 'none' ? 'none' : 'excluded'}
+                {t('doctor.intent.effect', {
+                  effect: foregroundEffectDefinition(sharedForegroundEffect).label,
+                  monochrome: sharedForegroundEffect === 'none' ? 'none' : 'excluded',
+                })}
               </p>
               <p className={styles.doctorIntent}>
-                Source · {project.source.kind === 'text'
-                  ? `Text “${project.source.intent.text}” · ${sourceFontName(project.source.intent.font.id)} ${project.source.intent.font.version}`
+                {project.source.kind === 'text'
+                  ? `Source · Text “${project.source.intent.text}” · ${sourceFontName(project.source.intent.font.id)} ${project.source.intent.font.version}`
                   : project.source.kind === 'catalog'
-                    ? `Catalog ${project.source.intent.provider} · ${project.source.provenance.collectionName} · ${project.source.intent.iconId} · ${catalogLicenseLabel(project.source.provenance.license)}${project.source.provenance.brand ? ' · Brand' : ''}`
+                    ? `Source · Catalog ${project.source.intent.provider} · ${project.source.provenance.collectionName} · ${project.source.intent.iconId} · ${catalogLicenseLabel(project.source.provenance.license)}${project.source.provenance.brand ? ' · Brand' : ''}`
                   : project.sourceOrigin.kind === 'sample'
-                    ? `Sample ${project.sourceOrigin.sampleName} · ${project.sourceOrigin.license}`
-                    : 'Uploaded asset'}
+                    ? t('doctor.intent.sample', {
+                        sampleName: project.sourceOrigin.sampleName,
+                        license: project.sourceOrigin.license,
+                      })
+                    : 'Source · Uploaded asset'}
               </p>
               {textDraftDirty ? <p className={styles.doctorIntent}>Text draft · Apply before Save or Download</p> : null}
             </div>
           ) : null}
           {doctorState !== 'unvalidated' ? (
             <div className={styles.doctorResults}>
-          <div className={styles.doctorCounts} aria-label="Doctor issue counts">
-            <span data-severity="error">Error <strong>{doctorIssueCounts.error}</strong></span>
-            <span data-severity="warning">Warning <strong>{doctorIssueCounts.warning}</strong></span>
-            <span data-severity="info">Info <strong>{doctorIssueCounts.info}</strong></span>
+          <div className={styles.doctorCounts} aria-label={t('doctor.counts')}>
+            <span data-severity="error">{t('doctor.count.error')} <strong>{doctorIssueCounts.error}</strong></span>
+            <span data-severity="warning">{t('doctor.count.warning')} <strong>{doctorIssueCounts.warning}</strong></span>
+            <span data-severity="info">{t('doctor.count.info')} <strong>{doctorIssueCounts.info}</strong></span>
           </div>
           {doctorIssues.length > 0 ? (
-            <div className={styles.doctorIssueGroups} aria-label="Doctor issue groups">
+            <div className={styles.doctorIssueGroups} aria-label={t('doctor.issue.groups')}>
               {doctorIssueGroups.map((group) => (
                 <section
                   className={styles.doctorIssueGroup}
-                  aria-label={`${group.label} Doctor issues`}
+                  aria-label={t('doctor.issue.group', { target: group.label })}
                   key={group.target}
                 >
                   <h3>{group.label}</h3>
@@ -4861,6 +4895,7 @@ export function App({
                         && Boolean(activeWarningReview)
                         && Boolean(confirmationKey)
                       const fixDestination = doctorFixDestination(issue)
+                      const issuePresentation = translateDoctorIssue(displayLocale, issue)
                       return (
                         <li
                           ref={(node) => { doctorIssueRefs.current[issue.issueId] = node }}
@@ -4874,22 +4909,22 @@ export function App({
                             <span>{issue.severity}</span>
                             <code>{issue.target} · {issue.ruleId}</code>
                           </div>
-                          <strong className={styles.doctorIssueTitle}>{issue.title}</strong>
-                          <p>{issue.summary}</p>
-                          <p><b>Next action</b> · {issue.nextAction}</p>
+                          <strong className={styles.doctorIssueTitle}>{issuePresentation.title}</strong>
+                          <p>{issuePresentation.summary}</p>
+                          <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
                           {issue.appliesTo.length > 0 ? (
-                            <p className={styles.doctorIssueMeta}><b>Applies to</b> · {issue.appliesTo.join(', ')}</p>
+                            <p className={styles.doctorIssueMeta}><b>{t('doctor.issue.appliesTo')}</b> · {issue.appliesTo.join(', ')}</p>
                           ) : null}
                           {issue.affectedArtifacts.length > 0 ? (
                             <p className={styles.doctorIssueMeta}>
-                              <b>Affected artifacts</b> · {issue.affectedArtifacts
+                              <b>{t('doctor.issue.affectedArtifacts')}</b> · {issue.affectedArtifacts
                                 .map((artifact) => `${artifact.artifactId} (${artifact.path})`)
                                 .join(', ')}
                             </p>
                           ) : null}
                           {issue.sourceDetails.length > 0 ? (
                             <p className={styles.doctorIssueMeta}>
-                              <b>Sources</b> · {issue.sourceDetails
+                              <b>{t('doctor.issue.sources')}</b> · {issue.sourceDetails
                                 .map((source) => `${source.title} · ${source.locator} · ${source.documentVersion}`)
                                 .join(', ')}
                             </p>
@@ -4936,16 +4971,18 @@ export function App({
           ) : null}
           {doctorIssues.length > 0 ? (
             <button className={styles.copyDiagnostics} type="button" onClick={() => void handleCopyDiagnostics()}>
-              Copy diagnostics
+              {t('doctor.copy')}
             </button>
           ) : null}
             </div>
           ) : null}
         </div>
       ) : null}
-      <p className={styles.status} role="status" aria-live="polite">{status}</p>
+      <p className={styles.status} role="status" aria-live="polite">
+        {typeof status === 'string' ? status : translateLocalizedMessage(displayLocale, status)}
+      </p>
       {singleColumnLayout ? null : downloadButton}
-      <p className={styles.atomicNote}>Click validates an immutable snapshot; download begins only after every target and the final ZIP pass.</p>
+      <p className={styles.atomicNote}>{t('doctor.atomicNote')}</p>
     </section>
   )
 
@@ -4974,15 +5011,29 @@ export function App({
     <div className={styles.shell}>
       <header className={styles.appBar}>
         <span className={styles.brand}>Icon</span>
-        <h1 id="workbench-title" className={styles.visuallyHidden}>Icon workbench</h1>
+        <h1 id="workbench-title" className={styles.visuallyHidden}>{t('workbench.title')}</h1>
         <span className={styles.phase} aria-live="polite">
           {pwa.offline
             ? 'Offline · local workbench'
             : pwa.offlineReady && !pwa.registrationFailed
               ? 'Online · Offline ready'
-              : 'Online · Shared recipe'}
+              : t('workbench.online')}
         </span>
-        <div className={styles.appActions} aria-label="Workbench actions">
+        <div className={styles.appActions} aria-label={t('workbench.actions')}>
+          <label className={styles.localeControl}>
+            <span className={styles.visuallyHidden}>{t('locale.control.label')}</span>
+            <select
+              aria-label={t('locale.control.label')}
+              value={displayLocale}
+              onChange={(event) => {
+                if (isDisplayLocale(event.target.value)) setDisplayLocale(event.target.value)
+              }}
+            >
+              {displayLocaleOptions.map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
+            </select>
+          </label>
           {projectActions}
           <button
             className={styles.toolbarButton}
@@ -4990,7 +5041,7 @@ export function App({
             onClick={handleUndo}
             disabled={busy || Boolean(history?.gestureStart) || !history?.past.length}
           >
-            Undo
+            {t('history.undo')}
           </button>
           <button
             className={styles.toolbarButton}
@@ -4998,7 +5049,7 @@ export function App({
             onClick={handleRedo}
             disabled={busy || Boolean(history?.gestureStart) || !history?.future.length}
           >
-            Redo
+            {t('history.redo')}
           </button>
         </div>
       </header>
@@ -5016,7 +5067,7 @@ export function App({
             {backgroundPanel}
             {doctorPanel}
             {publicInformation}
-            <div className={styles.mobileDownloadRail} aria-label="Export actions">
+            <div className={styles.mobileDownloadRail} aria-label={t('workbench.exportActions')}>
               {downloadButton}
             </div>
           </section>
@@ -5030,7 +5081,7 @@ export function App({
               {targetPanel}
               {publicInformation}
             </section>
-            <section className={styles.output} aria-label="Preview and export">
+            <section className={styles.output} aria-label={t('workbench.output')}>
               {previewPanel}
               {doctorPanel}
             </section>
