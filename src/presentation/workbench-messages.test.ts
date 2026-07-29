@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import { translateWorkbenchMessage } from './workbench-messages'
+
+describe('Scenario Gallery workbench messages', () => {
+  it('keeps the English surface explicitly preview-only and separate from delivery evidence', () => {
+    expect(translateWorkbenchMessage('en', 'scenario.heading')).toBe('Scenario Gallery')
+    expect(translateWorkbenchMessage('en', 'scenario.description')).toBe(
+      'Fixture-backed Preview Contexts for contextual simulation. Separate from Artifact Gallery: not compiled Artifacts, platform proof, device certification, or Download evidence.',
+    )
+    expect(translateWorkbenchMessage('en', 'scenario.selectionNote')).toBe(
+      'Selection changes only this read-only preview.',
+    )
+    expect(translateWorkbenchMessage('en', 'scenario.previewOnly')).toBe('Preview only')
+  })
+
+  it('provides Chinese boundary copy and every governed scenario name', () => {
+    expect(translateWorkbenchMessage('zh-CN', 'scenario.heading')).toBe('场景画廊')
+    expect(translateWorkbenchMessage('zh-CN', 'scenario.description')).toBe(
+      '由 fixture 支撑的预览上下文，仅用于情境模拟。它与产物画廊分离：不是已编译产物、平台证明、设备认证或下载证据。',
+    )
+    expect(translateWorkbenchMessage('zh-CN', 'scenario.selectionNote')).toBe('选择只会改变此只读预览。')
+
+    expect(([
+      'scenario.androidAdaptive',
+      'scenario.androidThemed',
+      'scenario.androidLegacy',
+      'scenario.androidPlayStore',
+      'scenario.iosAny',
+      'scenario.iosDark',
+      'scenario.iosTinted',
+      'scenario.webFavicon',
+      'scenario.webAppleTouch',
+      'scenario.webRegularPwa',
+      'scenario.webMaskablePwa',
+    ] as const).map((id) => translateWorkbenchMessage('zh-CN', id))).toEqual([
+      'Adaptive',
+      '主题图标',
+      'Legacy',
+      'Play Store',
+      'Any',
+      '深色',
+      '着色',
+      'favicon',
+      'Apple Touch',
+      '常规 PWA',
+      '可遮罩 PWA',
+    ])
+  })
+
+  it('localizes fixture-backed authority values without changing their governed numbers', () => {
+    const values = { sizes: '192/512', purpose: 'maskable' as const, safeZone: 80 }
+    expect(translateWorkbenchMessage('en', 'scenario.authority.webPwa', values)).toBe(
+      '192/512px · maskable · 80% safe zone',
+    )
+    expect(translateWorkbenchMessage('zh-CN', 'scenario.authority.webPwa', values)).toBe(
+      '192/512px · 可遮罩 · 80% 安全区',
+    )
+    expect(translateWorkbenchMessage('zh-CN', 'scenario.authority.iosAppearance', {
+      widthPx: 1024,
+      heightPx: 1024,
+      alphaPolicy: 'requires-transparency',
+      colorPolicy: 'srgb',
+    })).toBe('1024×1024px · 需要透明度 · sRGB')
+  })
+})
