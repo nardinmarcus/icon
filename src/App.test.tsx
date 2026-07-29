@@ -1060,6 +1060,102 @@ describe('App', () => {
     expect(homeScreen).toHaveFocus()
   })
 
+  it('keeps keyboard Scenario Gallery selection outside project, history, recovery, Doctor, and Download', async () => {
+    const exporter = { exportProject: vi.fn() } as unknown as typeof ExportService
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'scenario-gallery')
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    save.mockClear()
+
+    const authorityBeforeSelection = {
+      beforeUnloadPrevented: beforeUnloadPrevented(),
+      undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
+      doctor: screen.getByLabelText('Android diagnostic').textContent,
+    }
+    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
+    expect(gallery).toHaveTextContent('Separate from Artifact Gallery')
+    expect(gallery).toHaveTextContent('not compiled Artifacts, platform proof, device certification, or Download evidence')
+    const selector = within(gallery).getByRole('radiogroup', { name: 'Governed preview scenarios' })
+    const scenarios = within(selector).getAllByRole('radio')
+    expect(scenarios).toHaveLength(11)
+    expect(scenarios.map((scenario) => scenario.textContent)).toEqual(expect.arrayContaining([
+      expect.stringContaining('Adaptive'),
+      expect.stringContaining('Themed'),
+      expect.stringContaining('Legacy'),
+      expect.stringContaining('Play Store'),
+      expect.stringContaining('Any'),
+      expect.stringContaining('Dark'),
+      expect.stringContaining('Tinted'),
+      expect.stringContaining('favicon'),
+      expect.stringContaining('Apple Touch'),
+      expect.stringContaining('regular PWA'),
+      expect.stringContaining('maskable PWA'),
+    ]))
+
+    const adaptive = within(selector).getByRole('radio', { name: /Adaptive/ })
+    const maskable = within(selector).getByRole('radio', { name: /maskable PWA/ })
+    expect(adaptive).toHaveAttribute('aria-checked', 'true')
+    adaptive.focus()
+    fireEvent.keyDown(adaptive, { key: 'End' })
+
+    expect(maskable).toHaveFocus()
+    expect(maskable).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('button', { name: 'Preview Web' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Preview · Web / Maskable · Home Screen')).toBeVisible()
+    expect(screen.getByRole('group', { name: 'Web Maskable calibration guides' })).toBeVisible()
+    expect(within(gallery).getByText('Selection changes only this read-only preview.')).toBeVisible()
+
+    for (const [name, scenarioId, authority] of [
+      [/Web · favicon · Preview only/, 'web-favicon', '16/32px'],
+      [/Web · Apple Touch · Preview only/, 'web-apple-touch', '180px'],
+      [/Web · regular PWA · Preview only/, 'web-regular-pwa', '192/512px · regular'],
+      [/Web · maskable PWA · Preview only/, 'web-maskable-pwa', '192/512px · maskable · 80% safe zone'],
+    ] as const) {
+      fireEvent.click(within(gallery).getByRole('radio', { name }))
+      expect(screen.getByTestId('home-screen-scene')).toHaveAttribute('data-scenario', scenarioId)
+      expect(within(gallery).getByText(authority, { exact: false })).toBeVisible()
+    }
+    expect(save).not.toHaveBeenCalled()
+    expect(exporter.exportProject).not.toHaveBeenCalled()
+    expect({
+      beforeUnloadPrevented: beforeUnloadPrevented(),
+      undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
+      doctor: screen.getByLabelText('Android diagnostic').textContent,
+    }).toEqual(authorityBeforeSelection)
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    const chineseGallery = screen.getByRole('region', { name: '场景画廊' })
+    expect(chineseGallery).toHaveTextContent('它与产物画廊分离')
+    expect(within(chineseGallery).getByRole('radiogroup', { name: '受治理的预览场景' })).toBeVisible()
+    expect(within(chineseGallery).getByRole('radio', { name: /Web · 可遮罩 PWA · 仅预览/ }))
+      .toHaveAttribute('aria-checked', 'true')
+    expect(within(chineseGallery).getByText('选择只会改变此只读预览。')).toBeVisible()
+    expect(within(chineseGallery).getByText('192/512px · 可遮罩 · 80% 安全区', { exact: false })).toBeVisible()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('keeps disabled target scenarios visible but unavailable for Preview Context selection', async () => {
+    const { container } = render(<App recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'disabled-gallery-target')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' }))
+
+    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
+    const favicon = within(gallery).getByRole('radio', { name: /Web · favicon/ })
+    expect(favicon).toBeDisabled()
+    fireEvent.click(favicon)
+    expect(screen.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Preview · Android / Adaptive · Home Screen')).toBeVisible()
+
+    const adaptive = within(gallery).getByRole('radio', { name: /Android · Adaptive/ })
+    const tinted = within(gallery).getByRole('radio', { name: /iOS · Tinted/ })
+    adaptive.focus()
+    fireEvent.keyDown(adaptive, { key: 'End' })
+    expect(tinted).toHaveFocus()
+    fireEvent.keyDown(tinted, { key: 'ArrowRight' })
+    expect(adaptive).toHaveFocus()
+  })
+
   it('creates a sparse Android Adaptive override only on first edit and resets it as one undoable step', async () => {
     const { container } = render(<App />)
     await uploadSvg(container, 'override')
@@ -2513,6 +2609,7 @@ describe('App', () => {
     const { service, save } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, `fix-${target}-${scope}`)
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(true))
     const authorityBeforeFix = {
       beforeUnloadPrevented: beforeUnloadPrevented(),
       undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),

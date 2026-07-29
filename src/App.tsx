@@ -116,6 +116,11 @@ import {
   workbenchMessage,
   type WorkbenchMessage,
 } from './presentation/workbench-messages'
+import {
+  deriveScenarioGallery,
+  type ScenarioGalleryId,
+  type ScenarioGalleryItem,
+} from './presentation/scenario-gallery'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -161,6 +166,9 @@ const previewScenes = [
   { id: 'home-screen', messageId: 'preview.scene.home' },
   { id: 'canvas', messageId: 'preview.scene.canvas' },
 ] as const
+
+const scenarioGalleryGroups = deriveScenarioGallery()
+const scenarioGalleryScenarios = scenarioGalleryGroups.flatMap((group) => group.scenarios)
 
 type SourceView = (typeof sourceTabs)[number]['id']
 type CatalogCategory = (typeof catalogCategories)[number]['id']
@@ -1274,6 +1282,7 @@ export function App({
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
   const [previewScene, setPreviewScene] = useState<PreviewScene>('home-screen')
+  const [selectedScenarioId, setSelectedScenarioId] = useState<ScenarioGalleryId>('android-adaptive')
   const [layersOpen, setLayersOpen] = useState(false)
   const [compareBaseline, setCompareBaseline] = useState<ProjectDocument>()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -1286,6 +1295,7 @@ export function App({
     'home-screen': null,
     canvas: null,
   })
+  const scenarioGalleryRefs = useRef<Partial<Record<ScenarioGalleryId, HTMLButtonElement | null>>>({})
   const sourceViewGeneration = useRef(0)
   const textDraftGeneration = useRef(0)
   const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>(createTargetRefRecord())
@@ -1512,6 +1522,12 @@ export function App({
   }, [activeTarget, singleColumnLayout])
 
   const activeScope = targetScopes[activeTarget]
+  const selectedScenario = scenarioGalleryScenarios.find(({ id }) => id === selectedScenarioId)
+  const activeScenario = selectedScenario?.scope === activeScope && selectedScenario.target === activeTarget
+    ? selectedScenario
+    : scenarioGalleryScenarios.find((scenario) => scenario.target === activeTarget && scenario.scope === activeScope)
+      ?? scenarioGalleryScenarios.find((scenario) => scenario.target === activeTarget)
+  const activeScenarioId = activeScenario?.id
   const calibrationGuideContext = project && activeTarget === 'android' && activeScope === 'adaptive'
     ? 'android-adaptive'
     : project && activeTarget === 'web' && activeScope === 'maskable'
@@ -1983,6 +1999,15 @@ export function App({
     if (focus) previewSceneRefs.current[scene]?.focus()
   }
 
+  function activateGalleryScenario(scenario: ScenarioGalleryItem, focus = false) {
+    if (!project?.enabledTargets.includes(scenario.target)) return
+    setSelectedScenarioId(scenario.id)
+    setActiveTarget(scenario.target)
+    setTargetScopes((current) => ({ ...current, [scenario.target]: scenario.scope }))
+    setCustomizeOpen(false)
+    if (focus) scenarioGalleryRefs.current[scenario.id]?.focus()
+  }
+
   function discardCompareBaseline() {
     setCompareBaseline(undefined)
   }
@@ -2127,6 +2152,26 @@ export function App({
     if (nextIndex === undefined) return
     event.preventDefault()
     activatePreviewScene(previewScenes[nextIndex].id, true)
+  }
+
+  function handleGalleryScenarioKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
+    if (!project) return
+    const currentScenario = scenarioGalleryScenarios[currentIndex]
+    const enabledScenarios = scenarioGalleryScenarios.filter(({ target }) => project.enabledTargets.includes(target))
+    const enabledIndex = enabledScenarios.findIndex(({ id }) => id === currentScenario?.id)
+    if (enabledIndex < 0 || enabledScenarios.length === 0) return
+    let nextIndex: number | undefined
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = (enabledIndex - 1 + enabledScenarios.length) % enabledScenarios.length
+    }
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = (enabledIndex + 1) % enabledScenarios.length
+    }
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = enabledScenarios.length - 1
+    if (nextIndex === undefined) return
+    event.preventDefault()
+    activateGalleryScenario(enabledScenarios[nextIndex], true)
   }
 
   function clearSupersededSourceImport() {
@@ -4606,6 +4651,7 @@ export function App({
     <div
       className={`${styles.sceneFrame} ${previewScene === 'home-screen' ? styles.homeScreenScene : styles.canvasScene}`}
       data-testid={testId}
+      data-scenario={activeScenarioId}
     >
       {previewScene === 'home-screen' ? (
         <div className={styles.homeScreenContext} aria-hidden="true">
@@ -4660,6 +4706,7 @@ export function App({
       className={styles.previewPanel}
       data-workbench-section="preview"
       data-layers={layersAvailable && layersOpen ? 'open' : undefined}
+      data-scenario-gallery={project ? 'visible' : undefined}
     >
       <div className={styles.previewHeading}>
         <div>
@@ -4752,6 +4799,65 @@ export function App({
           ) : null}
         </div>
       </div>
+      {project ? (
+        <section
+          className={styles.scenarioGallery}
+          role="region"
+          aria-labelledby="scenario-gallery-title"
+          aria-describedby="scenario-gallery-description"
+        >
+          <div className={styles.scenarioGalleryHeading}>
+            <div>
+              <h3 id="scenario-gallery-title">{wt('scenario.heading')}</h3>
+              <p id="scenario-gallery-description">{wt('scenario.description')}</p>
+            </div>
+            <span>{wt('scenario.previewOnly')}</span>
+          </div>
+          <div className={styles.scenarioGroups} role="radiogroup" aria-label={wt('scenario.group')}>
+            {scenarioGalleryGroups.map((group) => {
+              const targetName = targets.find(({ id }) => id === group.target)?.name ?? group.target
+              return (
+                <div className={styles.scenarioGroup} key={group.target}>
+                  <h4>{targetName}</h4>
+                  <div className={styles.scenarioOptions}>
+                    {group.scenarios.map((scenario) => {
+                      const index = scenarioGalleryScenarios.findIndex(({ id }) => id === scenario.id)
+                      const label = wt(scenario.labelMessageId)
+                      const checked = activeScenarioId === scenario.id
+                      return (
+                        <button
+                          ref={(node) => { scenarioGalleryRefs.current[scenario.id] = node }}
+                          key={scenario.id}
+                          type="button"
+                          role="radio"
+                          aria-label={`${targetName} · ${label} · ${wt('scenario.previewOnly')}`}
+                          aria-checked={checked}
+                          tabIndex={checked ? 0 : -1}
+                          disabled={busy || !project.enabledTargets.includes(group.target)}
+                          onClick={() => activateGalleryScenario(scenario)}
+                          onKeyDown={(event) => handleGalleryScenarioKeyDown(event, index)}
+                        >
+                          <span aria-hidden="true" data-scenario={scenario.id} />
+                          <strong>{label}</strong>
+                          <small>{checked ? wt('scenario.selected') : wt('scenario.previewOnly')}</small>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className={styles.scenarioAuthority} role="note">
+            <span>{wt('scenario.selectionNote')}</span>
+            {activeScenario ? (
+              <code>
+                {wt('scenario.fixtureBacked', { fixture: activeScenario.fixtureRef })} · {translateStoredWorkbenchMessage(displayLocale, activeScenario.authorityMessage)}
+              </code>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
       {layersAvailable && layersOpen && layersRecipe ? (
         <section
           id="layers-summary"

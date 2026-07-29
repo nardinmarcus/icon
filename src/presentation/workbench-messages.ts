@@ -283,6 +283,31 @@ const english = {
   'preview.webLegendContext': () => 'Web / Maskable Preview Context · mask-application guidance',
   'preview.webLegendSafe': () => 'Safe zone · centered 80% diameter · dashed',
   'preview.webLegendCaveat': () => 'Only the fixture-defined safe zone is presented as geometric authority. User-agent mask shapes vary.',
+  'scenario.heading': () => 'Scenario Gallery',
+  'scenario.description': () => 'Fixture-backed Preview Contexts for contextual simulation. Separate from Artifact Gallery: not compiled Artifacts, platform proof, device certification, or Download evidence.',
+  'scenario.group': () => 'Governed preview scenarios',
+  'scenario.fixtureBacked': ({ fixture }) => `Fixture authority · ${fixture}`,
+  'scenario.selectionNote': () => 'Selection changes only this read-only preview.',
+  'scenario.previewOnly': () => 'Preview only',
+  'scenario.selected': () => 'Selected',
+  'scenario.androidAdaptive': () => 'Adaptive',
+  'scenario.androidThemed': () => 'Themed',
+  'scenario.androidLegacy': () => 'Legacy',
+  'scenario.androidPlayStore': () => 'Play Store',
+  'scenario.iosAny': () => 'Any',
+  'scenario.iosDark': () => 'Dark',
+  'scenario.iosTinted': () => 'Tinted',
+  'scenario.webFavicon': () => 'favicon',
+  'scenario.webAppleTouch': () => 'Apple Touch',
+  'scenario.webRegularPwa': () => 'regular PWA',
+  'scenario.webMaskablePwa': () => 'maskable PWA',
+  'scenario.authority.androidAdaptive': ({ layerCanvasDp, maskedViewportDp, safeZoneDp }) => `${layerCanvasDp}dp layer · ${maskedViewportDp}dp viewport · ${safeZoneDp}dp safe zone`,
+  'scenario.authority.androidThemed': ({ minimumApi, explicitMonochrome }) => `API ${minimumApi}+ · ${explicitMonochrome ? 'explicit monochrome' : 'themed'}`,
+  'scenario.authority.androidLegacy': ({ baseSizeDp, densityCount }) => `${baseSizeDp}dp base · ${densityCount} densities`,
+  'scenario.authority.androidPlayStore': ({ widthPx, heightPx, maxBytes }) => `${widthPx}×${heightPx}px · ≤${maxBytes}B`,
+  'scenario.authority.iosAppearance': ({ widthPx, heightPx, alphaPolicy, colorPolicy }) => `${widthPx}×${heightPx}px · ${alphaPolicy === 'xcode-validated' ? 'Xcode validated' : 'requires transparency'} · ${colorPolicy === 'grayscale-srgb' ? 'grayscale sRGB' : 'sRGB'}`,
+  'scenario.authority.webSizes': ({ sizes }) => `${sizes}px`,
+  'scenario.authority.webPwa': ({ sizes, purpose, safeZone }) => `${sizes}px · ${purpose === 'maskable' ? 'maskable' : 'regular'}${safeZone === undefined ? '' : ` · ${safeZone}% safe zone`}`,
   'preview.on': () => 'On',
   'preview.off': () => 'Off',
   'preview.layers': () => 'Layers',
@@ -462,6 +487,14 @@ const english = {
 export type WorkbenchMessageId = keyof typeof english
 
 type ParameterizedWorkbenchMessageValues = {
+  'scenario.fixtureBacked': Readonly<{ fixture: string }>
+  'scenario.authority.androidAdaptive': Readonly<{ layerCanvasDp: number; maskedViewportDp: number; safeZoneDp: number }>
+  'scenario.authority.androidThemed': Readonly<{ minimumApi: number; explicitMonochrome: boolean }>
+  'scenario.authority.androidLegacy': Readonly<{ baseSizeDp: number; densityCount: number }>
+  'scenario.authority.androidPlayStore': Readonly<{ widthPx: number; heightPx: number; maxBytes: number }>
+  'scenario.authority.iosAppearance': Readonly<{ widthPx: number; heightPx: number; alphaPolicy: string; colorPolicy: string }>
+  'scenario.authority.webSizes': Readonly<{ sizes: string }>
+  'scenario.authority.webPwa': Readonly<{ sizes: string; purpose: 'any' | 'maskable'; safeZone: number | undefined }>
   'source.selected.provider': Readonly<{ provider: string }>
   'source.results.none': Readonly<{ offline: boolean }>
   'source.results.count': Readonly<{ offline: boolean; visible: number; retained: number }>
@@ -763,6 +796,31 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'preview.webLegendContext': () => 'Web / Maskable 预览上下文 · 遮罩应用参考',
   'preview.webLegendSafe': () => '安全区 · 居中 80% 直径 · 虚线',
   'preview.webLegendCaveat': () => '只有 fixture 定义的安全区具备几何权威；用户代理遮罩形状可能不同。',
+  'scenario.heading': () => '场景画廊',
+  'scenario.description': () => '由 fixture 支撑的预览上下文，仅用于情境模拟。它与产物画廊分离：不是已编译产物、平台证明、设备认证或下载证据。',
+  'scenario.group': () => '受治理的预览场景',
+  'scenario.fixtureBacked': ({ fixture }) => `Fixture 权威 · ${fixture}`,
+  'scenario.selectionNote': () => '选择只会改变此只读预览。',
+  'scenario.previewOnly': () => '仅预览',
+  'scenario.selected': () => '已选择',
+  'scenario.androidAdaptive': () => 'Adaptive',
+  'scenario.androidThemed': () => '主题图标',
+  'scenario.androidLegacy': () => 'Legacy',
+  'scenario.androidPlayStore': () => 'Play Store',
+  'scenario.iosAny': () => 'Any',
+  'scenario.iosDark': () => '深色',
+  'scenario.iosTinted': () => '着色',
+  'scenario.webFavicon': () => 'favicon',
+  'scenario.webAppleTouch': () => 'Apple Touch',
+  'scenario.webRegularPwa': () => '常规 PWA',
+  'scenario.webMaskablePwa': () => '可遮罩 PWA',
+  'scenario.authority.androidAdaptive': ({ layerCanvasDp, maskedViewportDp, safeZoneDp }) => `${layerCanvasDp}dp 图层 · ${maskedViewportDp}dp 视口 · ${safeZoneDp}dp 安全区`,
+  'scenario.authority.androidThemed': ({ minimumApi, explicitMonochrome }) => `API ${minimumApi}+ · ${explicitMonochrome ? '显式单色图层' : '主题图标'}`,
+  'scenario.authority.androidLegacy': ({ baseSizeDp, densityCount }) => `${baseSizeDp}dp 基准 · ${densityCount} 个密度`,
+  'scenario.authority.androidPlayStore': ({ widthPx, heightPx, maxBytes }) => `${widthPx}×${heightPx}px · ≤${maxBytes}B`,
+  'scenario.authority.iosAppearance': ({ widthPx, heightPx, alphaPolicy, colorPolicy }) => `${widthPx}×${heightPx}px · ${alphaPolicy === 'xcode-validated' ? 'Xcode 验证' : '需要透明度'} · ${colorPolicy === 'grayscale-srgb' ? '灰度 sRGB' : 'sRGB'}`,
+  'scenario.authority.webSizes': ({ sizes }) => `${sizes}px`,
+  'scenario.authority.webPwa': ({ sizes, purpose, safeZone }) => `${sizes}px · ${purpose === 'maskable' ? '可遮罩' : '常规'}${safeZone === undefined ? '' : ` · ${safeZone}% 安全区`}`,
   'preview.on': () => '开',
   'preview.off': () => '关',
   'preview.layers': () => '图层',
