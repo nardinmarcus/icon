@@ -106,8 +106,16 @@ import {
   translateDoctorIssue,
   translateLocalizedMessage,
   translateSourceExampleDescription,
+  type DisplayLocale,
   type LocalizedMessage,
 } from './presentation/display-locale'
+import {
+  createWorkbenchTranslator,
+  presentRecoveryWarning,
+  translateStoredWorkbenchMessage,
+  workbenchMessage,
+  type WorkbenchMessage,
+} from './presentation/workbench-messages'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -143,10 +151,10 @@ const sourceTabs = [
 ] as const
 
 const catalogCategories = [
-  { id: 'all', label: 'All' },
-  { id: 'open-source', label: 'Open source' },
-  { id: 'brands', label: 'Brands' },
-  { id: 'emoji', label: 'Emoji' },
+  { id: 'all', messageId: 'source.category.all' },
+  { id: 'open-source', messageId: 'source.category.openSource' },
+  { id: 'brands', messageId: 'source.category.brands' },
+  { id: 'emoji', messageId: 'source.category.emoji' },
 ] as const
 
 const previewScenes = [
@@ -157,7 +165,7 @@ const previewScenes = [
 type SourceView = (typeof sourceTabs)[number]['id']
 type CatalogCategory = (typeof catalogCategories)[number]['id']
 type PreviewScene = (typeof previewScenes)[number]['id']
-type WorkbenchStatus = string | LocalizedMessage
+type WorkbenchStatus = string | LocalizedMessage | WorkbenchMessage
 type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable'
 type IosAppearance = 'dark' | 'tinted'
 type DoctorFixControl = 'background' | 'effect' | 'foreground-scale' | 'ios-dark-transparent-background'
@@ -174,7 +182,6 @@ type DoctorFixDestination = Readonly<{
 const sourceExamples = sourceExampleCatalog.list()
 const sourceFonts = sourceTextCatalog.list()
 const defaultSourceFontId = sourceFonts[0]?.id ?? ''
-const sourceTextRule = 'Use 1–12 ASCII characters without leading or trailing spaces.'
 const androidFixtures = fixtureCatalog.get('android')
 if (androidFixtures.spec.platform !== 'android') throw new Error('Expected Android fixture.')
 const androidLegacySpec = androidFixtures.spec.spec.legacy
@@ -189,6 +196,17 @@ const defaultTargetScopes: Readonly<Record<Target, TargetScope>> = {
   ios: 'any',
   web: 'base',
 }
+const targetScopeMessageIds = {
+  adaptive: 'scope.adaptive',
+  any: 'scope.any',
+  base: 'scope.base',
+  dark: 'scope.dark',
+  monochrome: 'scope.monochrome',
+  legacy: 'scope.legacy',
+  'play-store': 'scope.playStore',
+  tinted: 'scope.tinted',
+  maskable: 'scope.maskable',
+} as const
 
 const doctorFixDestinations: Readonly<Record<string, DoctorFixDestination>> = Object.freeze({
   'android.launcher.adaptive.safe-zone': Object.freeze({
@@ -253,9 +271,11 @@ type ResponsiveFocusTarget = Readonly<{
   text?: string
 }>
 
+type WorkbenchCopy = string | LocalizedMessage | WorkbenchMessage
+
 type WorkbenchError = Readonly<{
   surface: 'project' | 'source' | 'preview' | 'doctor'
-  message: string
+  message: WorkbenchCopy
   sourceControl?: 'icons' | 'image' | 'examples' | 'text'
   projectControl?: 'save' | 'open' | 'extract' | 'clear'
 }>
@@ -395,16 +415,6 @@ function alphaPercentage(alpha: number): string {
   return `${Math.round((alpha / 255) * 100)}%`
 }
 
-function backgroundAlphaSummary(background: BackgroundRecipe): string {
-  if (background.kind === 'solid') return `Alpha ${alphaPercentage(background.color.alpha)}`
-  if (background.kind === 'linear-gradient') {
-    const start = alphaPercentage(background.startColor.alpha)
-    const end = alphaPercentage(background.endColor.alpha)
-    return start === end ? `Alpha ${start}` : `Alpha ${start} → ${end}`
-  }
-  return 'Image alpha preserved'
-}
-
 type AppProps = Readonly<{
   exporter?: typeof exportService
   recovery?: typeof recoveryService
@@ -422,12 +432,22 @@ type RecipeNumericField =
   | 'background-angle'
   | 'background-image-position-x'
   | 'background-image-position-y'
+const recipeNumericFieldLabels: Readonly<Record<RecipeNumericField, string>> = Object.freeze({
+  'foreground-scale': 'Foreground scale',
+  'foreground-position-x': 'Foreground position X',
+  'foreground-position-y': 'Foreground position Y',
+  'foreground-padding': 'Foreground padding',
+  'background-angle': 'Background angle',
+  'background-image-position-x': 'Background image X',
+  'background-image-position-y': 'Background image Y',
+})
 type RecipeNumericDraft = Readonly<{
   field: RecipeNumericField
   value: string
-  error?: string
+  error?: WorkbenchMessage
 }>
 type RecipeNumericInputProps = Readonly<{
+  locale: DisplayLocale
   field: RecipeNumericField
   label: string
   value: number
@@ -439,11 +459,12 @@ type RecipeNumericInputProps = Readonly<{
   onBegin: (field: RecipeNumericField, value: string) => void
   onDraft: (draft: RecipeNumericDraft) => void
   onValidChange: (value: number, startedAt: number) => void
-  onFinish: (label: string) => void
-  onCancel: (label: string) => void
+  onFinish: (field: RecipeNumericField) => void
+  onCancel: (field: RecipeNumericField) => void
 }>
 
 function RecipeNumericInput({
+  locale,
   field,
   label,
   value,
@@ -461,7 +482,6 @@ function RecipeNumericInput({
   const displayedValue = String(Math.round(value))
   const activeDraft = draft?.field === field ? draft : undefined
   const errorId = `${field}-numeric-error`
-  const fieldLabel = label.replace(' exact value', '')
   return (
     <div className={styles.recipeNumericControl}>
       <label className={styles.recipeNumericField}>
@@ -490,23 +510,23 @@ function RecipeNumericInput({
               || /^[+-]?\d+\.$/.test(trimmed)
               || /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?$/.test(trimmed)
             if (incomplete) {
-              onDraft({ field, value: nextDraft, error: `Enter a complete value for ${fieldLabel}.` })
+              onDraft({ field, value: nextDraft, error: workbenchMessage('error.numericComplete', { field }) })
               return
             }
             if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) {
-              onDraft({ field, value: nextDraft, error: `${fieldLabel} requires a numeric value.` })
+              onDraft({ field, value: nextDraft, error: workbenchMessage('error.numericValue', { field }) })
               return
             }
             const numeric = Number(trimmed)
             if (!Number.isFinite(numeric)) {
-              onDraft({ field, value: nextDraft, error: `${fieldLabel} requires a finite value.` })
+              onDraft({ field, value: nextDraft, error: workbenchMessage('error.numericFinite', { field }) })
               return
             }
             if (numeric < min || numeric > max) {
               onDraft({
                 field,
                 value: nextDraft,
-                error: `${fieldLabel} accepts ${min} to ${max}${unit} in 1${unit} steps.`,
+                error: workbenchMessage('error.numericRange', { field, min, max, unit }),
               })
               return
             }
@@ -514,7 +534,7 @@ function RecipeNumericInput({
               onDraft({
                 field,
                 value: nextDraft,
-                error: `${fieldLabel} uses 1${unit} steps; ${trimmed}${unit} is not supported.`,
+                error: workbenchMessage('error.numericStep', { field, value: trimmed, unit }),
               })
               return
             }
@@ -535,20 +555,24 @@ function RecipeNumericInput({
             }
             if (event.key === 'Enter') {
               event.preventDefault()
-              onFinish(fieldLabel)
+              onFinish(field)
               event.currentTarget.blur()
             }
             if (event.key === 'Escape') {
               event.preventDefault()
-              onCancel(fieldLabel)
+              onCancel(field)
               event.currentTarget.blur()
             }
           }}
-          onBlur={() => onFinish(fieldLabel)}
+          onBlur={() => onFinish(field)}
         />
         <span aria-hidden="true">{unit}</span>
       </label>
-      {activeDraft?.error ? <p id={errorId} className={styles.fieldError} role="alert">{activeDraft.error}</p> : null}
+      {activeDraft?.error ? (
+        <p id={errorId} className={styles.fieldError} role="alert">
+          {translateStoredWorkbenchMessage(locale, activeDraft.error)}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -578,7 +602,7 @@ type TextCompilationState = Readonly<
   | { state: 'idle' }
   | { state: 'loading' }
   | { state: 'ready'; source: ImportedText }
-  | { state: 'error'; message: string }
+  | { state: 'error'; message: WorkbenchCopy }
 >
 
 type CatalogSearchState = Readonly<
@@ -612,25 +636,6 @@ function sourceViewForProject(project: ProjectDocument): SourceView {
     : project.sourceOrigin.kind === 'text'
       ? 'text'
       : 'image'
-}
-
-function sourceAssetDetail(source: ImportedSource): string {
-  if (source.kind === 'catalog') {
-    return source.canonicalAsset.kind === 'path-only-svg'
-      ? `${source.canonicalAsset.paths.length} catalog paths`
-      : `${source.canonicalAsset.elementCount} catalog SVG elements · sRGB work copy`
-  }
-  return source.kind === 'path-only-svg'
-    ? `${source.paths.length} paths`
-    : source.kind === 'text'
-      ? `${source.canonicalAsset.width}×${source.canonicalAsset.height} text bitmap`
-    : source.kind === 'safe-svg'
-      ? `${source.elementCount} SVG elements · sRGB work copy`
-      : `${source.width}×${source.height} sRGB`
-}
-
-function catalogLicenseLabel(license: CatalogLicense): string {
-  return license.status === 'known' ? license.spdxId ?? license.name : 'License unavailable'
 }
 
 const safeSvgFallbackErrorCodes = new Set([
@@ -740,11 +745,9 @@ function sourceFontName(id: string): string {
   return font ? `${font.family} · ${font.style}` : id
 }
 
-function textRuleError(text: string): string | undefined {
-  if (text.length === 0) return undefined
-  return /^[\x20-\x7e]{1,12}$/.test(text) && !text.startsWith(' ') && !text.endsWith(' ')
-    ? undefined
-    : sourceTextRule
+function textRuleError(text: string): boolean {
+  return text.length > 0
+    && (!/^[\x20-\x7e]{1,12}$/.test(text) || text.startsWith(' ') || text.endsWith(' '))
 }
 
 function targetRecipeContext(target: Target, scope: TargetScope): TargetRecipeContext {
@@ -770,29 +773,11 @@ function targetScopeOptions(target: Target): readonly TargetScope[] {
   return ['any']
 }
 
-function targetScopeLabel(scope: TargetScope): string {
-  if (scope === 'adaptive') return 'Adaptive'
-  if (scope === 'any') return 'Any'
-  if (scope === 'dark') return 'Dark'
-  if (scope === 'monochrome') return 'Monochrome'
-  if (scope === 'legacy') return 'Legacy'
-  if (scope === 'play-store') return 'Play Store'
-  if (scope === 'tinted') return 'Tinted'
-  if (scope === 'maskable') return 'Maskable'
-  return 'Base'
-}
-
 function doctorFixDestination(issue: DoctorIssue): DoctorFixDestination | undefined {
   const destination = doctorFixDestinations[issue.ruleId]
   return destination?.target === issue.target && destination.severity === issue.severity
     ? destination
     : undefined
-}
-
-function targetScopeParentLabel(target: Target, scope: TargetScope): string {
-  if (target === 'android') return scope === 'adaptive' ? 'shared' : 'Adaptive'
-  if (target === 'ios') return scope === 'any' ? 'shared' : 'Any'
-  return scope === 'base' ? 'shared' : 'Base'
 }
 
 function iosAppearanceForScope(scope: TargetScope): IosAppearance | undefined {
@@ -1273,10 +1258,10 @@ export function App({
   const [fontCacheChecked, setFontCacheChecked] = useState(false)
   const [recoverySaveRevision, setRecoverySaveRevision] = useState(0)
   const [error, setError] = useState<WorkbenchError>()
-  const [updateError, setUpdateError] = useState<string>()
+  const [updateError, setUpdateError] = useState<WorkbenchCopy>()
   const [backgroundDraft, setBackgroundDraft] = useState<Readonly<{ field: BackgroundColorField; value: string }>>()
-  const [backgroundError, setBackgroundError] = useState<Readonly<{ field: BackgroundColorField; message: string }>>()
-  const [backgroundImageError, setBackgroundImageError] = useState<string>()
+  const [backgroundError, setBackgroundError] = useState<Readonly<{ field: BackgroundColorField; message: WorkbenchCopy }>>()
+  const [backgroundImageError, setBackgroundImageError] = useState<WorkbenchCopy>()
   const [recipeNumericDraft, setRecipeNumericDraft] = useState<RecipeNumericDraft>()
   const [status, setStatus] = useState<WorkbenchStatus>(() => localizedMessage('status.chooseSource'))
   const [activity, setActivity] = useState<'export' | 'save' | 'open' | 'background' | 'update' | 'clear'>()
@@ -1340,6 +1325,51 @@ export function App({
     setStatus(value)
   }, [])
   const t = createTranslator(displayLocale)
+  const wt = createWorkbenchTranslator(displayLocale)
+  const displayWorkbenchCopy = (copy: WorkbenchCopy): string => (
+    typeof copy === 'string'
+      ? copy
+      : 'kind' in copy
+        ? translateStoredWorkbenchMessage(displayLocale, copy)
+        : translateLocalizedMessage(displayLocale, copy)
+  )
+  const displayTargetScopeLabel = (scope: TargetScope): string => wt(targetScopeMessageIds[scope])
+  const displayTargetScopeParentLabel = (target: Target, scope: TargetScope): string => {
+    if ((target === 'android' && scope === 'adaptive')
+      || (target === 'ios' && scope === 'any')
+      || (target === 'web' && scope === 'base')) return wt('targets.sharedParent')
+    if (target === 'android') return wt('scope.adaptive')
+    if (target === 'ios') return wt('scope.any')
+    return wt('scope.base')
+  }
+  const displayCatalogLicenseLabel = (license: CatalogLicense): string => (
+    license.status === 'known' ? license.spdxId ?? license.name : wt('source.licenseUnavailable')
+  )
+  const displaySourceAssetDetail = (source: ImportedSource): string => {
+    if (source.kind === 'catalog') {
+      return source.canonicalAsset.kind === 'path-only-svg'
+        ? wt('source.detail.catalogPaths', { count: source.canonicalAsset.paths.length })
+        : wt('source.detail.catalogElements', { count: source.canonicalAsset.elementCount })
+    }
+    return source.kind === 'path-only-svg'
+      ? wt('source.detail.paths', { count: source.paths.length })
+      : source.kind === 'text'
+        ? wt('source.detail.text', { width: source.canonicalAsset.width, height: source.canonicalAsset.height })
+        : source.kind === 'safe-svg'
+          ? wt('source.detail.svgElements', { count: source.elementCount })
+          : wt('source.detail.raster', { width: source.width, height: source.height })
+  }
+  const displayBackgroundAlphaSummary = (value: BackgroundRecipe): string => {
+    if (value.kind === 'solid') return wt('background.alpha', { value: alphaPercentage(value.color.alpha) })
+    if (value.kind === 'linear-gradient') {
+      const start = alphaPercentage(value.startColor.alpha)
+      const end = alphaPercentage(value.endColor.alpha)
+      return start === end
+        ? wt('background.alpha', { value: start })
+        : wt('background.alphaRange', { start, end })
+    }
+    return wt('background.imageAlpha')
+  }
 
   useLayoutEffect(() => {
     const previousLanguage = document.documentElement.lang
@@ -1459,7 +1489,7 @@ export function App({
       recoverySaveEpoch.current += 1
       setRecoverySaveRevision(recoverySaveEpoch.current)
     }
-    if (recipeNumericDraft?.error) updateStatus('Recipe value unchanged · invalid draft discarded before layout change')
+    if (recipeNumericDraft?.error) updateStatus(workbenchMessage('status.recipeInvalidLayout'))
     responsiveFocusTarget.current = focusTarget?.recipeNumeric ? undefined : focusTarget
   })
   const compareLayout = useCompareLayout((matches) => {
@@ -1467,7 +1497,7 @@ export function App({
     setLayersOpen(false)
     if (compareBaseline) {
       setCompareBaseline(undefined)
-      updateStatus('Compare exited · Baseline discarded for this layout')
+      updateStatus(workbenchMessage('status.compareLayoutExit'))
     }
   })
 
@@ -1614,19 +1644,19 @@ export function App({
   const offlineFontChecking = pwa.offline && !fontCacheChecked
   const selectedFontUnavailableOffline = pwa.offline && fontCacheChecked && !selectedFontCached
   const updateBlocker = readOnlyProject
-    ? 'Extract or reopen this read-only project after updating.'
+    ? wt('pwa.blocker.readOnly')
     : sourceImporting
-      ? 'Wait for the source image import to finish.'
+      ? wt('pwa.blocker.source')
       : selectingExampleId !== undefined
-        ? 'Wait for the sample import to finish.'
+        ? wt('pwa.blocker.sample')
         : textCompositionActive || textCompilation.state === 'loading'
-          ? 'Wait for Text compilation to finish.'
+          ? wt('pwa.blocker.text')
           : textDraftDirty
-            ? 'Apply or discard the pending Text draft first.'
+            ? wt('pwa.blocker.draft')
             : backgroundDraft
-              ? 'Finish the pending background color edit first.'
+              ? wt('pwa.blocker.background')
               : history?.gestureStart
-                ? 'Finish the active recipe gesture first.'
+                ? wt('pwa.blocker.gesture')
                 : undefined
   useLayoutEffect(() => {
     if (compareBaseline || !pendingCompareFocus.current) return
@@ -1646,7 +1676,7 @@ export function App({
       const issueItem = doctorIssueRefs.current[pending.issueId]
       const fallback = issueItem?.isConnected ? issueItem : doctorHeadingRef.current
       fallback?.focus({ preventScroll: true })
-      updateStatus('Fix destination unavailable · follow Next action')
+      updateStatus(workbenchMessage('status.fixUnavailable'))
       return
     }
     const restore = () => {
@@ -1687,7 +1717,7 @@ export function App({
       if (!issueItem?.isConnected) return
       pendingDoctorFix.current = undefined
       issueItem.focus({ preventScroll: true })
-      updateStatus('Fix destination unavailable · follow Next action')
+      updateStatus(workbenchMessage('status.fixUnavailable'))
       return
     }
 
@@ -1713,10 +1743,12 @@ export function App({
     control.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     pendingDoctorFix.current = undefined
     setDoctorResult(pending.doctorResult)
-    const alternative = pending.destination.alternative ? ` · ${pending.destination.alternative}.` : ''
-    updateStatus(singleColumnLayout
-      ? `Fix · ${targets.find((target) => target.id === pending.destination.target)?.name} / ${targetScopeLabel(pending.destination.scope)} / ${pending.destination.property} · requires a window at least 900px wide; make the correction${alternative}`
-      : `Fix · ${targets.find((target) => target.id === pending.destination.target)?.name} / ${targetScopeLabel(pending.destination.scope)} / ${pending.destination.property} · make the correction${alternative}`)
+    updateStatus(workbenchMessage(singleColumnLayout ? 'status.fixWideRequired' : 'status.fix', {
+      target: targets.find((target) => target.id === pending.destination.target)?.name ?? pending.destination.target,
+      scope: pending.destination.scope,
+      property: pending.destination.property,
+      alternative: pending.destination.alternative,
+    }))
   }, [activity, activeScope, activeTarget, customizeOpen, doctorFixRevision, project, singleColumnLayout, targetScopes, updateStatus])
   useLayoutEffect(() => {
     if (!compareBaseline || !pendingCompareEntryFocus.current) return
@@ -1730,7 +1762,7 @@ export function App({
     resolveWarningReview?.({ kind: 'cancel' })
     if (exportController.current) {
       exportController.current.abort('critical-update')
-      updateStatus('Export blocked · critical update required')
+      updateStatus(workbenchMessage('status.exportBlocked'))
     }
   }, [pwa.updatePolicy.state, updateStatus])
   const suppressRecoverySave = (suppressed: boolean) => {
@@ -1799,7 +1831,7 @@ export function App({
     }
     const ruleError = textRuleError(nextText)
     if (ruleError) {
-      setTextCompilation({ state: 'error', message: ruleError })
+      setTextCompilation({ state: 'error', message: workbenchMessage('error.textRule') })
       return
     }
     setTextCompilation({ state: 'loading' })
@@ -1812,7 +1844,7 @@ export function App({
       if (textCompilationGeneration.current !== generation) return
       setTextCompilation({
         state: 'error',
-        message: caught instanceof Error ? caught.message : 'Text could not be compiled with this font.',
+        message: caught instanceof Error ? caught.message : workbenchMessage('error.textCompile'),
       })
     })
   }
@@ -1824,7 +1856,9 @@ export function App({
     const draftGeneration = textDraftGeneration.current
     void recovery.load().then((outcome) => {
       if (!active || userActionGeneration.current !== generation || !outcome.project) {
-        if (active && userActionGeneration.current === generation && outcome.warning) updateStatus(outcome.warning)
+        if (active && userActionGeneration.current === generation && outcome.warning) {
+          updateStatus(presentRecoveryWarning(outcome.warning))
+        }
         return
       }
       if (outcome.project.mode === 'editable') {
@@ -1834,11 +1868,11 @@ export function App({
         setCustomizeOpen(false)
         if (sourceViewGeneration.current === viewGeneration) setSourceView(sourceViewForProject(outcome.project.project))
         if (textDraftGeneration.current === draftGeneration) syncTextDraftFromProject(outcome.project.project)
-        updateStatus('Restored recovery snapshot · save a project file for long-term storage')
+        updateStatus(workbenchMessage('status.recoveryRestored'))
       } else {
         setSavedProject(undefined)
         setReadOnlyProject(outcome.project)
-        updateStatus(`Restored ${outcome.project.name} read-only · schema ${outcome.project.schemaVersion}`)
+        updateStatus(workbenchMessage('status.recoveryRestoredReadOnly', { name: outcome.project.name, schema: outcome.project.schemaVersion }))
       }
     })
     return () => { active = false }
@@ -1867,10 +1901,12 @@ export function App({
       if (recoverySaveSuppressed.current || recoverySaveEpoch.current !== epoch) return
       void recovery.save(project).then((outcome) => {
         if (statusGeneration.current === generation) {
-          updateStatus(outcome.warning ?? localizedMessage('status.recoverySaved'))
+          updateStatus(outcome.warning
+            ? presentRecoveryWarning(outcome.warning)
+            : localizedMessage('status.recoverySaved'))
         }
       }).catch(() => {
-        if (statusGeneration.current === generation) updateStatus('Automatic recovery failed · save a project file to keep your work')
+        if (statusGeneration.current === generation) updateStatus(workbenchMessage('status.recoveryFailed'))
       })
     }, 700)
     return () => window.clearTimeout(timer)
@@ -1914,7 +1950,7 @@ export function App({
         if (!active) return
         setError((current) => current?.surface === 'source'
           ? current
-          : { surface: 'preview', message: 'Preview could not be rendered in this browser.' })
+          : { surface: 'preview', message: workbenchMessage('error.previewRender') })
       })
     }
     return () => {
@@ -1969,7 +2005,7 @@ export function App({
       if (userActionGeneration.current !== generation || outcome.status === 'superseded') return
       if (outcome.status === 'failed') {
         setError({ surface: 'source', sourceControl: 'icons', message: outcome.error.message })
-        updateStatus('Source unchanged · catalog action failed')
+        updateStatus(workbenchMessage('status.catalogFailed'))
         return
       }
       const previous = historyRef.current?.present
@@ -1986,7 +2022,7 @@ export function App({
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
       setBackgroundImageError(undefined)
-      updateStatus(`Icon selected · ${outcome.value.name} · ready to export`)
+      updateStatus(workbenchMessage('status.iconSelected', { name: outcome.value.name }))
     } finally {
       if (userActionGeneration.current === generation) setCatalogAction(undefined)
     }
@@ -2023,20 +2059,20 @@ export function App({
     if (!project || !compareAvailable) return
     pendingCompareEntryFocus.current = true
     setCompareBaseline(isolateProject(project))
-    updateStatus('Baseline captured · Current remains the only editable project')
+    updateStatus(workbenchMessage('status.compareCaptured'))
   }
 
   function handleUpdateCompareBaseline() {
     if (!project || !compareBaseline || compareMatchesCurrent || busy) return
     setCompareBaseline(isolateProject(project))
-    updateStatus('Baseline updated · Current project and history unchanged')
+    updateStatus(workbenchMessage('status.compareUpdated'))
   }
 
   function handleExitCompare() {
     if (!compareBaseline) return
     pendingCompareFocus.current = true
     setCompareBaseline(undefined)
-    updateStatus('Compare exited · Baseline discarded')
+    updateStatus(workbenchMessage('status.compareExited'))
   }
 
   function focusLayersDestination(destination: 'foreground' | 'background') {
@@ -2051,7 +2087,7 @@ export function App({
     if (!project) return
     if (destination === 'source') {
       activateSourceView(sourceViewForProject(project), true)
-      updateStatus('Layers · Source · Shared')
+      updateStatus(workbenchMessage('status.layersSource'))
       return
     }
     const state = destination === 'foreground' ? layersForegroundState : layersBackgroundState
@@ -2072,7 +2108,10 @@ export function App({
         setCustomizeOpen(false)
       }
     }
-    updateStatus(`Layers · ${destination === 'foreground' ? 'Foreground' : 'Background'} · ${state}`)
+    updateStatus(workbenchMessage('status.layersDestination', {
+      destination: destination === 'foreground' ? 'Foreground' : 'Background',
+      state,
+    }))
   }
 
   function handlePreviewSceneKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
@@ -2151,20 +2190,18 @@ export function App({
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
       setBackgroundImageError(undefined)
-      updateStatus(
-        source.kind === 'raster'
-          ? 'Ready to export · normalized to sRGB PNG'
-          : source.kind === 'safe-svg'
-            ? 'Ready to export · safe SVG uses raster platform fallback'
-            : 'Ready to export · 0 blocking issues',
-      )
+      updateStatus(workbenchMessage(source.kind === 'raster'
+        ? 'status.sourceRasterReady'
+        : source.kind === 'safe-svg'
+          ? 'status.sourceSafeSvgReady'
+          : 'status.sourceVectorReady'))
     } catch (caught) {
       if (userActionGeneration.current !== generation) return
       pendingImportPerformance.current = undefined
       setError({
         surface: 'source',
         sourceControl: 'image',
-        message: caught instanceof Error ? caught.message : 'The SVG could not be imported.',
+        message: caught instanceof Error ? caught.message : workbenchMessage('error.importSource'),
       })
     } finally {
       if (userActionGeneration.current === generation) {
@@ -2234,7 +2271,7 @@ export function App({
     setSelectingExampleId(undefined)
     pendingImportPerformance.current = undefined
     setError({ surface: 'source', sourceControl: 'image', message })
-    updateStatus('Source unchanged · image intake rejected')
+    updateStatus(workbenchMessage('status.imageRejected'))
   }
 
   async function handleExampleChange(id: string) {
@@ -2262,9 +2299,9 @@ export function App({
       setError({
         surface: 'source',
         sourceControl: 'examples',
-        message: caught instanceof Error ? caught.message : 'The sample could not be imported.',
+        message: caught instanceof Error ? caught.message : workbenchMessage('error.importSample'),
       })
-      updateStatus('Source unchanged · sample import failed')
+      updateStatus(workbenchMessage('status.sampleFailed'))
     } finally {
       if (userActionGeneration.current === generation) setSelectingExampleId(undefined)
     }
@@ -2285,14 +2322,14 @@ export function App({
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
       setBackgroundImageError(undefined)
-      updateStatus(`Text source applied · ${textDraft} · ${sourceFontName(textFontId)}`)
+      updateStatus(workbenchMessage('status.textApplied', { text: textDraft, font: sourceFontName(textFontId) }))
     } catch (caught) {
       setError({
         surface: 'source',
         sourceControl: 'text',
-        message: caught instanceof Error ? caught.message : 'The Text source could not be applied.',
+        message: caught instanceof Error ? caught.message : workbenchMessage('error.applyText'),
       })
-      updateStatus('Source unchanged · Text apply failed')
+      updateStatus(workbenchMessage('status.textFailed'))
     }
   }
 
@@ -2342,7 +2379,7 @@ export function App({
           warningReviewResolver.current = resolve
           setWarningReview({ project, warnings, reviewedConfirmationKeys: [] })
           setDoctorResult({ state: 'reviewing', project, issues: currentIssues, phase: 'review' })
-          updateStatus(`${warnings.length} ${warnings.length === 1 ? 'warning requires' : 'warnings require'} review`)
+          updateStatus(workbenchMessage('status.warningReview', { count: warnings.length }))
         }),
       })
       controller.signal.throwIfAborted()
@@ -2371,8 +2408,8 @@ export function App({
       ) {
         setDoctorResult(undefined)
         updateStatus(controller.signal.reason === 'critical-update'
-          ? 'Export blocked · critical update required'
-          : 'Export cancelled · no partial download')
+          ? workbenchMessage('status.exportBlocked')
+          : workbenchMessage('status.exportCancelled'))
       } else {
         const failureIssue = doctorIssueFromError(caught)
         const issues = [
@@ -2383,9 +2420,9 @@ export function App({
         setDoctorResult({ state: 'failed', project, issues, phase: lastPhase })
         setError({
           surface: 'doctor',
-          message: caught instanceof Error ? caught.message : 'Export failed before a ZIP could be created.',
+          message: caught instanceof Error ? caught.message : workbenchMessage('error.export'),
         })
-        updateStatus('Export stopped · no partial download')
+        updateStatus(workbenchMessage('status.exportStopped'))
       }
     } finally {
       if (exportController.current === controller) exportController.current = undefined
@@ -2400,7 +2437,7 @@ export function App({
     warningReviewResolver.current?.({ kind: 'cancel' })
     warningReviewResolver.current = undefined
     exportController.current?.abort()
-    updateStatus('Cancelling export…')
+    updateStatus(workbenchMessage('status.exportCancelling'))
   }
 
   function handleReviewWarning(confirmationKey: string) {
@@ -2418,7 +2455,7 @@ export function App({
     if (!resolve || !activeWarningReview || !warningReviewReady) return
     warningReviewResolver.current = undefined
     setWarningReview(undefined)
-    updateStatus('Warnings reviewed · continuing the same export')
+    updateStatus(workbenchMessage('status.warningContinued'))
     resolve({ kind: 'confirm', confirmationKeys: warningConfirmationKeys })
   }
 
@@ -2464,9 +2501,9 @@ export function App({
       setError({
         surface: 'project',
         projectControl: 'save',
-        message: caught instanceof Error ? caught.message : 'Project save failed.',
+        message: caught instanceof Error ? caught.message : workbenchMessage('error.projectSave'),
       })
-      updateStatus('Project save stopped · current project unchanged')
+      updateStatus(workbenchMessage('status.projectSaveStopped'))
     } finally {
       setActivity(undefined)
     }
@@ -2483,7 +2520,7 @@ export function App({
     setSelectingExampleId(undefined)
     setActivity('open')
     setError(undefined)
-    updateStatus('Opening project · validating container')
+    updateStatus(workbenchMessage('status.projectOpening'))
     try {
       if (!file.name.toLowerCase().endsWith('.icon-project')) {
         throw new IconError('project.extension', 'Choose a file with the .icon-project extension.')
@@ -2499,9 +2536,9 @@ export function App({
         syncTextDraftFromProject(undefined)
         try {
           await recovery.clear()
-          updateStatus(`Opened ${opened.name} read-only · schema ${opened.schemaVersion}`)
+          updateStatus(workbenchMessage('status.projectOpenedReadOnly', { name: opened.name, schema: opened.schemaVersion }))
         } catch {
-          updateStatus(`Opened ${opened.name} read-only · automatic recovery cache could not be cleared`)
+          updateStatus(workbenchMessage('status.projectOpenedReadOnlyCache', { name: opened.name }))
         } finally {
           suppressRecoverySave(false)
         }
@@ -2520,8 +2557,8 @@ export function App({
         setBackgroundImageError(undefined)
         updateStatus(
           opened.fixtureDifferences.length === 0
-            ? `Opened ${file.name} · ready to export`
-            : `Opened ${file.name} · ${opened.fixtureDifferences.length} fixture changes require review`,
+            ? workbenchMessage('status.projectOpened', { name: file.name })
+            : workbenchMessage('status.projectOpenedFixtures', { name: file.name, count: opened.fixtureDifferences.length }),
         )
       }
     } catch (caught) {
@@ -2529,9 +2566,9 @@ export function App({
       setError({
         surface: 'project',
         projectControl: 'open',
-        message: caught instanceof Error ? caught.message : 'Project open failed.',
+        message: caught instanceof Error ? caught.message : workbenchMessage('error.projectOpen'),
       })
-      updateStatus('Project open stopped · current project unchanged')
+      updateStatus(workbenchMessage('status.projectOpenStopped'))
     } finally {
       if (userActionGeneration.current === generation) setActivity(undefined)
     }
@@ -2539,7 +2576,7 @@ export function App({
 
   async function handleClearProject() {
     if ((!project && !readOnlyProject && !textDraftDirty) || busy) return
-    if (!window.confirm('Clear the current project and its automatic recovery snapshot? Downloaded files are not affected.')) return
+    if (!window.confirm(wt('project.confirmClear'))) return
 
     discardCompareBaseline()
     userActionGeneration.current += 1
@@ -2549,7 +2586,7 @@ export function App({
     setSelectingExampleId(undefined)
     setActivity('clear')
     setError(undefined)
-    updateStatus('Clearing project · deleting automatic recovery snapshot')
+    updateStatus(workbenchMessage('status.projectClearing'))
     try {
       await recovery.clear()
       setHistory(undefined)
@@ -2565,14 +2602,14 @@ export function App({
       setBackgroundImageError(undefined)
       setDoctorResult(undefined)
       setWarningReview(undefined)
-      updateStatus('Project cleared · automatic recovery snapshot deleted')
+      updateStatus(workbenchMessage('status.projectCleared'))
     } catch (caught) {
       setError({
         surface: 'project',
         projectControl: 'clear',
-        message: caught instanceof Error ? caught.message : 'The project could not be cleared.',
+        message: caught instanceof Error ? caught.message : workbenchMessage('error.projectClear'),
       })
-      updateStatus('Clear stopped · current project and recovery snapshot remain available')
+      updateStatus(workbenchMessage('status.projectClearStopped'))
     } finally {
       suppressRecoverySave(false)
       setActivity(undefined)
@@ -2590,28 +2627,25 @@ export function App({
     const checkpointProject = project
     setActivity('update')
     setUpdateError(undefined)
-    updateStatus(checkpointProject
-      ? 'Securing current work · verifying persistent recovery checkpoint'
-      : 'Applying update · no editable project needs a recovery checkpoint')
+    updateStatus(workbenchMessage(checkpointProject ? 'status.updateSecuring' : 'status.updateApplying'))
 
     try {
       if (checkpointProject) {
         const checkpoint = await recovery.checkpoint(checkpointProject)
         if (!checkpoint.ok) {
-          setUpdateError(`${checkpoint.message} Save a .icon-project file before trying again.`)
-          updateStatus('Update paused · current version and editing history remain active')
+          setUpdateError(workbenchMessage('error.updateCheckpoint', { detail: checkpoint.message }))
+          updateStatus(workbenchMessage('status.updatePausedHistory'))
           setActivity(undefined)
           return
         }
       }
       await pwa.activateUpdate()
-      updateStatus('Update activated · reloading from the verified recovery checkpoint')
+      updateStatus(workbenchMessage('status.updateActivated'))
     } catch (caught) {
-      setUpdateError(
-        `${caught instanceof Error ? caught.message : 'The new version could not take control.'} `
-        + 'The current version remains active; save a .icon-project file before retrying.',
-      )
-      updateStatus('Update paused · current project and editing history remain active')
+      setUpdateError(caught instanceof Error
+        ? workbenchMessage('error.updateActivation', { detail: caught.message })
+        : workbenchMessage('error.updateActivationUnknown'))
+      updateStatus(workbenchMessage('status.updatePausedProject'))
       setActivity(undefined)
     }
   }
@@ -2621,12 +2655,12 @@ export function App({
     try {
       const result = saveReadOnlyAssets(readOnlyProject)
       triggerDownload(result.bytes, result.filename, 'application/zip')
-      updateStatus(`Extracted ${Object.keys(readOnlyProject.assets).length} read-only assets`)
+      updateStatus(workbenchMessage('status.assetsExtracted', { count: Object.keys(readOnlyProject.assets).length }))
     } catch (caught) {
       setError({
         surface: 'project',
         projectControl: 'extract',
-        message: caught instanceof Error ? caught.message : 'Asset extraction failed.',
+        message: caught instanceof Error ? caught.message : workbenchMessage('error.assetExtract'),
       })
     }
   }
@@ -2670,15 +2704,17 @@ export function App({
       const next = editedForegroundProject(current.present, field, value)
       return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
     })
-    updateStatus(`${label} · ${percentage(value, signed)}`)
+    updateStatus(workbenchMessage('status.recipeValue', { label, value: percentage(value, signed) }))
   }
 
-  function finishRecipeNumericEdit(label: string) {
+  function finishRecipeNumericEdit(field: RecipeNumericField) {
     if (!recipeNumericEditing.current) return
     const activeHistory = historyRef.current
     const changed = hasProjectGestureChange(activeHistory)
     recipeNumericEditing.current = false
-    if (recipeNumericDraft?.error) updateStatus(`${label} unchanged · invalid draft discarded`)
+    if (recipeNumericDraft?.error) {
+      updateStatus(workbenchMessage('status.recipeInvalid', { label: recipeNumericFieldLabels[field] }))
+    }
     setRecipeNumericDraft(undefined)
     handleForegroundPointerEnd()
     if (changed) {
@@ -2687,14 +2723,14 @@ export function App({
     }
   }
 
-  function cancelRecipeNumericEdit(label: string) {
+  function cancelRecipeNumericEdit(field: RecipeNumericField) {
     if (!recipeNumericEditing.current) return
     const activeHistory = historyRef.current
     if (activeHistory?.gestureStart) skipRecipeRecoveryProject.current = activeHistory.gestureStart
     recipeNumericEditing.current = false
     setRecipeNumericDraft(undefined)
     setHistory((current) => current?.gestureStart ? cancelProjectGesture(current) : current)
-    updateStatus(`${label} restored · project unchanged`)
+    updateStatus(workbenchMessage('status.recipeRestored', { label: recipeNumericFieldLabels[field] }))
   }
 
   function beginRecipeNumericEdit(field: RecipeNumericField, value: string) {
@@ -2711,7 +2747,7 @@ export function App({
           foreground: { ...recipe.foreground, trim },
         })))
       : current)
-    updateStatus(`Trim transparent edges · ${trim ? 'On' : 'Off'}`)
+    updateStatus(workbenchMessage('status.trim', { enabled: trim }))
   }
 
   function handleForegroundEffectChange(effect: ForegroundEffect) {
@@ -2722,7 +2758,7 @@ export function App({
           foreground: { ...recipe.foreground, effect },
         })))
       : current)
-    updateStatus(`Foreground effect · ${foregroundEffectDefinition(effect).label}`)
+    updateStatus(workbenchMessage('status.effect', { effect: foregroundEffectDefinition(effect).label }))
   }
 
   function handleForegroundPointerEnd() {
@@ -2748,7 +2784,7 @@ export function App({
     setBackgroundDraft(undefined)
     setBackgroundError(undefined)
     setBackgroundImageError(undefined)
-    updateStatus('Undid project edit')
+    updateStatus(workbenchMessage('status.undo'))
   }
 
   function handleRedo() {
@@ -2770,7 +2806,7 @@ export function App({
     setBackgroundDraft(undefined)
     setBackgroundError(undefined)
     setBackgroundImageError(undefined)
-    updateStatus('Redid project edit')
+    updateStatus(workbenchMessage('status.redo'))
   }
 
   function commitBackgroundKind(kind: ProjectDocument['recipe']['background']['kind']) {
@@ -2805,7 +2841,7 @@ export function App({
     setBackgroundDraft(undefined)
     setBackgroundError(undefined)
     setBackgroundImageError(undefined)
-    updateStatus(`Background · ${kind === 'solid' ? 'Solid' : 'Linear Gradient'}`)
+    updateStatus(workbenchMessage('status.backgroundKind', { kind: kind === 'solid' ? 'Solid' : 'Linear Gradient' }))
   }
 
   async function handleBackgroundImage(event: ChangeEvent<HTMLInputElement>) {
@@ -2818,7 +2854,7 @@ export function App({
     setSelectingExampleId(undefined)
     setActivity('background')
     setBackgroundImageError(undefined)
-    updateStatus('Importing background image · validating and normalizing')
+    updateStatus(workbenchMessage('status.backgroundImporting'))
     try {
       const image = await rasterImporter.importRaster({
         name: file.name,
@@ -2844,11 +2880,11 @@ export function App({
       })
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
-      updateStatus(`Background image · ${image.width}×${image.height} normalized sRGB PNG`)
+      updateStatus(workbenchMessage('status.backgroundImageReady', { width: image.width, height: image.height }))
     } catch (caught) {
       if (userActionGeneration.current !== generation) return
-      setBackgroundImageError(caught instanceof Error ? caught.message : 'The background image could not be imported.')
-      updateStatus('Background unchanged · image import failed')
+      setBackgroundImageError(caught instanceof Error ? caught.message : workbenchMessage('error.backgroundImport'))
+      updateStatus(workbenchMessage('status.backgroundImportFailed'))
     } finally {
       if (userActionGeneration.current === generation) setActivity(undefined)
     }
@@ -2864,7 +2900,7 @@ export function App({
         background: recipe.background.kind === 'image' ? { ...recipe.background, fit } : recipe.background,
       })))
     })
-    updateStatus(`Background image fit · ${fit === 'cover' ? 'Cover' : 'Contain'}`)
+    updateStatus(workbenchMessage('status.backgroundFit', { fit: fit === 'cover' ? 'Cover' : 'Contain' }))
   }
 
   function handleBackgroundPositionChange(field: 'positionX' | 'positionY', value: number) {
@@ -2880,15 +2916,15 @@ export function App({
       }))
       return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
     })
-    updateStatus(`Background image ${field === 'positionX' ? 'X' : 'Y'} · ${percentage(value, true)}`)
+    updateStatus(workbenchMessage('status.backgroundPosition', { axis: field === 'positionX' ? 'X' : 'Y', value: percentage(value, true) }))
   }
 
   function commitBackgroundColor(field: BackgroundColorField, value: string) {
     const normalized = value.trim().toLowerCase()
     if (!/^#[0-9a-f]{6}$/.test(normalized)) {
       setBackgroundDraft({ field, value })
-      setBackgroundError({ field, message: 'Enter a six-digit hexadecimal color such as #0b6bd3.' })
-      updateStatus('Background unchanged · invalid hexadecimal color')
+      setBackgroundError({ field, message: workbenchMessage('error.backgroundHexGuide') })
+      updateStatus(workbenchMessage('status.backgroundHexInvalid'))
       return
     }
     setHistory((current) => {
@@ -2918,7 +2954,7 @@ export function App({
     })
     setBackgroundDraft(undefined)
     setBackgroundError(undefined)
-    updateStatus(`Background color · ${normalized}`)
+    updateStatus(workbenchMessage('status.backgroundColor', { color: normalized }))
   }
 
   function handleBackgroundAngleChange(value: number) {
@@ -2934,7 +2970,7 @@ export function App({
       }))
       return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
     })
-    updateStatus(`Background angle · ${value}°`)
+    updateStatus(workbenchMessage('status.backgroundAngle', { angle: value }))
   }
 
   function displayedBackgroundColor(field: BackgroundColorField, color: Color): string {
@@ -2991,7 +3027,10 @@ export function App({
         setCustomizeOpen(false)
       }
     }
-    updateStatus(`${targets.find((candidate) => candidate.id === target)?.name} · ${enabled ? 'Included' : 'Excluded'}`)
+    updateStatus(workbenchMessage('status.targetEnabled', {
+      target: targets.find((candidate) => candidate.id === target)?.name ?? target,
+      enabled,
+    }))
   }
 
   function handleCustomizeTarget(target: Target) {
@@ -3012,7 +3051,10 @@ export function App({
     setHistory((current) => current
       ? commitProject(current, setIosAppearanceEnabled(current.present, appearance, enabled))
       : current)
-    updateStatus(`iOS ${targetScopeLabel(appearance)} · ${enabled ? 'Enabled for delivery' : 'Disabled; saved recipe preserved'}`)
+    updateStatus(workbenchMessage('status.iosAppearance', {
+      scope: appearance,
+      state: enabled ? 'Enabled for delivery' : 'Disabled; saved recipe preserved',
+    }))
   }
 
   function handleDarkTransparentBackground() {
@@ -3038,7 +3080,7 @@ export function App({
     setBackgroundDraft(undefined)
     setBackgroundError(undefined)
     setBackgroundImageError(undefined)
-    updateStatus('iOS Dark · transparent background enabled')
+    updateStatus(workbenchMessage('status.iosDarkTransparent'))
   }
 
   function handleLegacyShapeChange(shape: AndroidLegacyShape) {
@@ -3066,7 +3108,7 @@ export function App({
         overrides: replaceTargetOverride(current.present.overrides, 'android', next),
       })
     })
-    updateStatus(`Android Legacy shape · ${shape[0].toUpperCase()}${shape.slice(1)}`)
+    updateStatus(workbenchMessage('status.androidLegacyShape', { shape: `${shape[0].toUpperCase()}${shape.slice(1)}` }))
   }
 
   function handleResetTargetScope(target: Target) {
@@ -3076,7 +3118,10 @@ export function App({
       ? commitProject(current, resetTargetScopeOverride(current.present, context))
       : current)
     targetCustomizeButtonRefs.current[target]?.focus()
-    updateStatus(`${targets.find((candidate) => candidate.id === target)?.name} ${targetScopeLabel(targetScopes[target])} · reset to parent`)
+    updateStatus(workbenchMessage('status.targetScopeReset', {
+      target: targets.find((candidate) => candidate.id === target)?.name ?? target,
+      scope: targetScopes[target],
+    }))
   }
 
   function handleResetTarget(target: Target) {
@@ -3085,20 +3130,36 @@ export function App({
       ? commitProject(current, resetTargetOverride(current.present, target))
       : current)
     targetCustomizeButtonRefs.current[target]?.focus()
-    updateStatus(`${targets.find((candidate) => candidate.id === target)?.name} overrides · reset to Shared`)
+    updateStatus(workbenchMessage('status.targetReset', { target: targets.find((candidate) => candidate.id === target)?.name ?? target }))
+  }
+
+  function targetDiagnosticState(target: Target): 'not-checked' | 'excluded' | 'validating' | 'review' | 'checked' | 'passed' | 'confirmed-warning' | 'error' | 'stopped' | 'ready' {
+    if (!project) return 'not-checked'
+    if (!project.enabledTargets.includes(target)) return 'excluded'
+    const targetHasWarning = doctorIssues.some((issue) => issue.severity === 'warning' && issue.target === target)
+    const targetHasError = doctorIssues.some((issue) => issue.severity === 'error' && issue.target === target)
+    if (doctorState === 'validating') return 'validating'
+    if (doctorState === 'reviewing') return targetHasWarning ? 'review' : 'checked'
+    if (doctorState === 'passed') return 'passed'
+    if (doctorState === 'passed-with-warnings') return targetHasWarning ? 'confirmed-warning' : 'passed'
+    if (doctorState === 'failed') return targetHasError ? 'error' : 'stopped'
+    return 'ready'
   }
 
   function targetDiagnosticLabel(target: Target): string {
-    if (!project) return 'Not checked'
-    if (!project.enabledTargets.includes(target)) return 'Excluded'
-    const targetHasWarning = doctorIssues.some((issue) => issue.severity === 'warning' && issue.target === target)
-    const targetHasError = doctorIssues.some((issue) => issue.severity === 'error' && issue.target === target)
-    if (doctorState === 'validating') return 'Validating'
-    if (doctorState === 'reviewing') return targetHasWarning ? 'Review' : 'Checked'
-    if (doctorState === 'passed') return 'Passed'
-    if (doctorState === 'passed-with-warnings') return targetHasWarning ? 'Confirmed warning' : 'Passed'
-    if (doctorState === 'failed') return targetHasError ? 'Error' : 'Stopped'
-    return 'Ready'
+    const state = targetDiagnosticState(target)
+    return wt({
+      'not-checked': 'targets.state.notChecked',
+      excluded: 'targets.state.excluded',
+      validating: 'targets.state.validating',
+      review: 'targets.state.review',
+      checked: 'targets.state.checked',
+      passed: 'targets.state.passed',
+      'confirmed-warning': 'targets.state.confirmedWarning',
+      error: 'targets.state.error',
+      stopped: 'targets.state.stopped',
+      ready: 'targets.state.ready',
+    }[state] as Parameters<typeof wt>[0])
   }
 
   function overrideFieldMarker(section: 'background' | 'foreground', field: string) {
@@ -3109,9 +3170,13 @@ export function App({
     return (
       <span
         className={styles.overrideState}
-        aria-label={`${targets.find((target) => target.id === activeTarget)?.name} ${targetScopeLabel(activeScope)} ${field} override status`}
+        aria-label={wt('authoring.overrideStatus', {
+          target: targets.find((target) => target.id === activeTarget)?.name ?? activeTarget,
+          scope: displayTargetScopeLabel(activeScope),
+          field,
+        })}
       >
-        {custom ? 'Custom' : 'Inherited'}
+        {custom ? wt('authoring.custom') : wt('authoring.inherited')}
       </span>
     )
   }
@@ -3121,19 +3186,19 @@ export function App({
     <section
       className={styles.systemNotice}
       data-tone="error"
-      aria-label="Critical update required"
+      aria-label={wt('pwa.critical.label')}
       role="alert"
     >
       <div className={styles.systemNoticeCopy}>
-        <strong>{pwa.updatePolicy.reason === 'critical' ? 'Critical update required' : 'Export safety check unavailable'}</strong>
+        <strong>{pwa.updatePolicy.reason === 'critical' ? wt('pwa.critical.label') : wt('pwa.exportSafetyUnavailable')}</strong>
         <span id="export-policy-message">
           {pwa.updatePolicy.reason === 'critical'
-            ? `Version ${pwa.updatePolicy.record.targetVersion} or later is required before another ZIP can be downloaded.`
-            : 'The saved critical-update state could not be verified, so ZIP downloads stay blocked for this session.'}
+            ? wt('pwa.critical.required', { version: pwa.updatePolicy.record.targetVersion })
+            : wt('pwa.critical.unverified')}
         </span>
-        <small>Save, Open, Clear Project, and read-only asset extraction remain available.</small>
+        <small>{wt('pwa.custodyAvailable')}</small>
         {updateNoticeVisible && updateBlocker ? <small>{updateBlocker}</small> : null}
-        {updateError ? <p>{updateError}</p> : null}
+        {updateError ? <p>{displayWorkbenchCopy(updateError)}</p> : null}
       </div>
       {updateNoticeVisible ? (
         <div className={styles.systemNoticeActions}>
@@ -3143,35 +3208,35 @@ export function App({
             onClick={() => { void handleApplyUpdate() }}
           >
             {activity === 'update'
-              ? 'Verifying recovery…'
-              : pwa.reloadRequired ? 'Secure work and reload' : 'Secure work and update'}
+              ? wt('pwa.verifyingRecovery')
+              : pwa.reloadRequired ? wt('pwa.secureReload') : wt('pwa.secureUpdate')}
           </button>
         </div>
       ) : null}
     </section>
   ) : pwa.updatePolicy.state === 'hydrating' ? (
-    <section className={styles.systemNotice} data-tone="update" aria-label="Export safety status" aria-live="polite">
+    <section className={styles.systemNotice} data-tone="update" aria-label={wt('pwa.exportSafetyLabel')} aria-live="polite">
       <div className={styles.systemNoticeCopy}>
-        <strong>Checking export safety</strong>
-        <span id="export-policy-message">Download unlocks after the saved critical-update state has been checked.</span>
+        <strong>{wt('pwa.exportSafetyChecking')}</strong>
+        <span id="export-policy-message">{wt('pwa.exportSafetyHelp')}</span>
       </div>
     </section>
   ) : updateNoticeVisible ? (
     <section
       className={styles.systemNotice}
       data-tone={updateError ? 'error' : 'update'}
-      aria-label="Application update"
+      aria-label={wt('pwa.updateLabel')}
       aria-live="polite"
     >
       <div className={styles.systemNoticeCopy}>
-        <strong>{pwa.reloadRequired ? 'Update ready to reload' : 'Update available'}</strong>
+        <strong>{pwa.reloadRequired ? wt('pwa.updateReload') : wt('pwa.updateAvailable')}</strong>
         <span>
           {pwa.reloadRequired
-            ? 'Another tab activated the new version. Secure this tab before reloading.'
-            : 'The current version stays active until this project has a verified recovery checkpoint.'}
+            ? wt('pwa.updateAnotherTab')
+            : wt('pwa.updateCheckpoint')}
         </span>
         {updateBlocker ? <small>{updateBlocker}</small> : null}
-        {updateError ? <p role="alert">{updateError}</p> : null}
+        {updateError ? <p role="alert">{displayWorkbenchCopy(updateError)}</p> : null}
       </div>
       <div className={styles.systemNoticeActions}>
         <button
@@ -3180,8 +3245,8 @@ export function App({
           onClick={() => { void handleApplyUpdate() }}
         >
           {activity === 'update'
-            ? 'Verifying recovery…'
-            : pwa.reloadRequired ? 'Secure work and reload' : 'Secure work and update'}
+            ? wt('pwa.verifyingRecovery')
+            : pwa.reloadRequired ? wt('pwa.secureReload') : wt('pwa.secureUpdate')}
         </button>
         {!pwa.reloadRequired ? (
           <button
@@ -3192,23 +3257,23 @@ export function App({
               pwa.dismissUpdate()
             }}
           >
-            Later
+            {wt('pwa.later')}
           </button>
         ) : null}
       </div>
     </section>
   ) : pwa.offline ? (
-    <section className={styles.systemNotice} data-tone="offline" aria-label="Network status" aria-live="polite">
+    <section className={styles.systemNotice} data-tone="offline" aria-label={wt('pwa.networkLabel')} aria-live="polite">
       <div className={styles.systemNoticeCopy}>
-        <strong>Offline</strong>
-        <span>The cached workbench and verified local assets remain available.</span>
+        <strong>{wt('pwa.offline')}</strong>
+        <span>{wt('pwa.offlineHelp')}</span>
       </div>
     </section>
   ) : pwa.registrationFailed ? (
-    <section className={styles.systemNotice} data-tone="error" aria-label="Offline setup status" aria-live="polite">
+    <section className={styles.systemNotice} data-tone="error" aria-label={wt('pwa.offlineSetupLabel')} aria-live="polite">
       <div className={styles.systemNoticeCopy}>
-        <strong>Offline setup unavailable</strong>
-        <span>This session still works online; save a .icon-project file before closing it.</span>
+        <strong>{wt('pwa.offlineSetup')}</strong>
+        <span>{wt('pwa.offlineSetupHelp')}</span>
       </div>
     </section>
   ) : null
@@ -3246,22 +3311,22 @@ export function App({
           {activity === 'clear' ? t('project.clearing') : t('project.clear')}
         </button>
         {error?.surface === 'project' ? (
-          <p id="project-action-error" className={styles.error} role="alert">{error.message}</p>
+          <p id="project-action-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p>
         ) : null}
       </div>
     </details>
   )
 
   const readOnlyNotice = readOnlyProject ? (
-    <div className={styles.readOnly} role="region" aria-label="Read-only project">
-      <span><strong>{readOnlyProject.name}</strong> · Schema {readOnlyProject.schemaVersion} is newer than this app.</span>
+    <div className={styles.readOnly} role="region" aria-label={wt('project.readOnly.label')}>
+      <span>{wt('project.readOnly.summary', { name: readOnlyProject.name, schema: readOnlyProject.schemaVersion })}</span>
       <button
         type="button"
         onClick={handleExtractAssets}
         disabled={busy || Object.keys(readOnlyProject.assets).length === 0}
         aria-describedby={error?.surface === 'project' && error.projectControl === 'extract' ? 'project-action-error' : undefined}
       >
-        Extract assets
+        {wt('project.readOnly.extract')}
       </button>
     </div>
   ) : null
@@ -3275,13 +3340,13 @@ export function App({
         </div>
         <span className={styles.fileState}>
           {project?.source.kind === 'catalog'
-            ? 'Catalog'
+            ? wt('source.state.catalog')
             : project?.source.kind === 'text'
-              ? 'Text'
+              ? wt('source.state.text')
             : project?.sourceOrigin.kind === 'sample'
               ? t('source.state.sample')
               : project
-                ? 'Uploaded'
+                ? wt('source.state.uploaded')
                 : t('source.state.required')}
         </span>
       </div>
@@ -3295,13 +3360,13 @@ export function App({
             : styles.uploadBadge}
         >
           {project?.source.kind === 'catalog'
-            ? 'Icon'
+            ? wt('source.badge.icon')
             : project?.source.kind === 'text'
-              ? 'Text'
+              ? wt('source.badge.text')
             : project?.sourceOrigin.kind === 'sample'
               ? t('source.badge.sample')
               : project
-                ? 'Upload'
+                ? wt('source.badge.upload')
                 : t('source.badge.none')}
         </span>
         <span className={styles.sourceSummaryCopy}>
@@ -3317,12 +3382,12 @@ export function App({
           <small>
             {project
               ? project.source.kind === 'catalog'
-                ? `${project.source.provenance.collectionName} · ${project.source.intent.variant} · ${catalogLicenseLabel(project.source.provenance.license)}${project.source.provenance.brand ? ' · Brand' : ''} · ${sourceAssetDetail(project.source)}`
+                ? `${project.source.provenance.collectionName} · ${project.source.intent.variant} · ${displayCatalogLicenseLabel(project.source.provenance.license)}${project.source.provenance.brand ? ` · ${wt('source.selected.brand')}` : ''} · ${displaySourceAssetDetail(project.source)}`
                 : project.source.kind === 'text'
-                  ? `${sourceFontName(project.source.intent.font.id)} · ${sourceAssetDetail(project.source)}${textDraftDirty ? ' · Text draft pending' : ''}`
-                  : `${sourceAssetDetail(project.source)}${project.sourceOrigin.kind === 'sample' ? ` · ${project.sourceOrigin.license}` : ''}${textDraftDirty ? ' · Text draft pending' : ''}`
+                  ? `${sourceFontName(project.source.intent.font.id)} · ${displaySourceAssetDetail(project.source)}${textDraftDirty ? ` · ${wt('source.text.draftPending')}` : ''}`
+                  : `${displaySourceAssetDetail(project.source)}${project.sourceOrigin.kind === 'sample' ? ` · ${project.sourceOrigin.license}` : ''}${textDraftDirty ? ` · ${wt('source.text.draftPending')}` : ''}`
               : textDraftDirty
-                ? 'Text draft pending · Apply before Save or Download.'
+                ? wt('source.text.draft')
                 : t('source.none.help')}
           </small>
         </span>
@@ -3355,20 +3420,20 @@ export function App({
       >
         <div className={styles.iconCatalog}>
           <div className={styles.iconCatalogSearch}>
-            <label htmlFor="source-icon-search">Search icons</label>
+            <label htmlFor="source-icon-search">{wt('source.search.label')}</label>
             <input
               id="source-icon-search"
               type="search"
               value={catalogQuery}
               autoComplete="off"
               spellCheck={false}
-              placeholder="Try home, star, or smile"
+              placeholder={wt('source.search.placeholder')}
               disabled={busy}
               onChange={(event) => setCatalogQuery(event.target.value)}
             />
           </div>
           <fieldset className={styles.iconCatalogFilters} disabled={busy}>
-            <legend>Icon category</legend>
+            <legend>{wt('source.category.legend')}</legend>
             <div>
               {catalogCategories.map((category) => (
                 <label key={category.id}>
@@ -3379,7 +3444,7 @@ export function App({
                     checked={catalogCategory === category.id}
                     onChange={() => setCatalogCategory(category.id)}
                   />
-                  <span>{category.label}</span>
+                  <span>{wt(category.messageId)}</span>
                 </label>
               ))}
             </div>
@@ -3391,7 +3456,7 @@ export function App({
             <p key={notice} className={styles.iconCatalogError} aria-live="polite">{notice}</p>
           )) : null}
           {catalogSearch.state === 'ready' && catalogSearch.window.results.length > 0 ? (
-            <div className={styles.iconCatalogResults} aria-label="Icon results">
+            <div className={styles.iconCatalogResults} aria-label={wt('source.results')}>
               {catalogSearch.window.results.map((result) => {
                 const selected = project?.source.kind === 'catalog'
                   && project.source.intent.provider === result.provider
@@ -3410,7 +3475,7 @@ export function App({
                     <span className={styles.iconCatalogResultCopy}>
                       <strong>{result.name}</strong>
                       <small>{result.provider} · {result.collectionName} · {result.variant}</small>
-                      <small>{catalogLicenseLabel(result.license)}{result.brand ? ' · Brand' : ''}</small>
+                      <small>{displayCatalogLicenseLabel(result.license)}{result.brand ? ` · ${wt('source.selected.brand')}` : ''}</small>
                       {result.attribution ? <small>{result.attribution}</small> : null}
                     </span>
                   </button>
@@ -3436,25 +3501,25 @@ export function App({
                 }
               }}
             >
-              Show more icons
+              {wt('source.results.more')}
             </button>
           ) : null}
           {project?.source.kind === 'catalog' ? (
-            <div className={styles.iconCatalogSelection} role="group" aria-label="Selected icon controls">
+            <div className={styles.iconCatalogSelection} role="group" aria-label={wt('source.selected.controls')}>
               <div>
                 <strong>{project.source.provenance.collectionName}</strong>
-                <small>Provider · {project.source.intent.provider}</small>
-                <small>{project.source.provenance.author} · {catalogLicenseLabel(project.source.provenance.license)}{project.source.provenance.brand ? ' · Brand' : ''}</small>
+                <small>{wt('source.selected.provider', { provider: project.source.intent.provider })}</small>
+                <small>{project.source.provenance.author} · {displayCatalogLicenseLabel(project.source.provenance.license)}{project.source.provenance.brand ? ` · ${wt('source.selected.brand')}` : ''}</small>
                 {project.source.provenance.attribution ? <small>{project.source.provenance.attribution}</small> : null}
                 {project.source.provenance.brand ? (
-                  <small>Brand identity · selection does not grant trademark rights.</small>
+                  <small>{wt('source.selected.trademark')}</small>
                 ) : null}
               </div>
               {currentCatalogResult && currentCatalogResult.variants.length > 1 ? (
                 <label>
-                  <span>Style</span>
+                  <span>{wt('source.selected.style')}</span>
                   <select
-                    aria-label="Icon style"
+                    aria-label={wt('source.selected.styleLabel')}
                     value={project.source.intent.variant}
                     disabled={busy || catalogAction !== undefined}
                     onChange={(event) => handleCatalogStyle(event.target.value)}
@@ -3467,34 +3532,37 @@ export function App({
               ) : null}
               {project.source.intent.colorMode === 'monochrome' ? (
                 <label>
-                  <span>Icon color</span>
+                  <span>{wt('source.selected.color')}</span>
                   <input
                     type="color"
-                    aria-label="Icon color"
+                    aria-label={wt('source.selected.color')}
                     value={colorHex(project.source.intent.color)}
                     disabled={busy || catalogAction !== undefined || !currentCatalogResult}
                     onChange={(event) => handleCatalogColor(event.target.value)}
                   />
                 </label>
               ) : (
-                <small>Original multicolor palette preserved.</small>
+                <small>{wt('source.selected.palette')}</small>
               )}
             </div>
           ) : null}
           <p className={styles.iconCatalogStatus} aria-live="polite" aria-atomic="true">
             {catalogAction
-              ? `${catalogAction === 'select' ? 'Selecting' : catalogAction === 'style' ? 'Changing style' : 'Changing color'}…`
+              ? wt(catalogAction === 'select' ? 'source.results.selecting' : catalogAction === 'style' ? 'source.results.changingStyle' : 'source.results.changingColor')
               : catalogSearch.state === 'loading'
-                ? 'Loading local and online icon results…'
+                ? wt('source.results.loading')
                 : catalogSearch.state === 'ready'
                   ? catalogSearch.onlineLoading
-                    ? `Loading Iconify results… ${catalogSearch.window.visibleCount} of ${catalogSearch.window.retainedCount} local and cached results shown.`
+                    ? wt('source.results.onlineLoading', {
+                        visible: catalogSearch.window.visibleCount,
+                        retained: catalogSearch.window.retainedCount,
+                      })
                     : catalogSearch.window.results.length === 0
-                    ? `${pwa.offline ? 'Offline · ' : ''}No matching verified icons.`
-                    : `${pwa.offline ? 'Offline · ' : ''}${catalogSearch.window.visibleCount} of ${catalogSearch.window.retainedCount} catalog results shown.`
+                    ? wt('source.results.none', { offline: pwa.offline })
+                    : wt('source.results.count', { offline: pwa.offline, visible: catalogSearch.window.visibleCount, retained: catalogSearch.window.retainedCount })
                   : sourceIcons
-                    ? 'Choose an icon from the verified catalogs.'
-                    : 'Verified icon catalogs are loading.'}
+                    ? wt('source.results.choose')
+                    : wt('source.results.waiting')}
           </p>
         </div>
       </div>
@@ -3508,7 +3576,7 @@ export function App({
         <div
           className={styles.imageSourceIntake}
           role="group"
-          aria-label="Image source intake"
+          aria-label={wt('source.image.intake')}
           aria-busy={sourceImporting}
           aria-invalid={error?.surface === 'source' && error.sourceControl === 'image'}
           aria-describedby={error?.surface === 'source' && error.sourceControl === 'image' ? 'source-error' : 'image-source-intake-hint'}
@@ -3525,24 +3593,24 @@ export function App({
             <input
               type="file"
               accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
-              aria-label="Choose source image"
+              aria-label={wt('source.image.chooseLabel')}
               aria-invalid={error?.surface === 'source' && error.sourceControl === 'image'}
               aria-describedby={error?.surface === 'source' && error.sourceControl === 'image' ? 'source-error' : 'image-source-intake-hint'}
               disabled={busy}
               onChange={handleFile}
             />
             <span className={styles.fileAction} aria-live="polite">
-              {sourceDragActive ? 'Release to Import' : project ? 'Replace Image' : 'Choose Image'}
+              {sourceDragActive ? wt('source.image.release') : project ? wt('source.image.replace') : wt('source.image.choose')}
             </span>
             <span className={styles.fileHint} id="image-source-intake-hint">
-              <span>PNG · JPEG · static WebP · safe SVG</span>
-              <small>Choose, drop, or focus here and paste · 20 MB · 8192 px per side · 50 MP</small>
+              <span>{wt('source.image.formats')}</span>
+              <small>{wt('source.image.help')}</small>
             </span>
           </label>
         </div>
         {!project ? (
           <button className={styles.trySample} type="button" onClick={() => activateSourceView('examples', true)}>
-            Try a sample
+            {wt('source.image.trySample')}
           </button>
         ) : null}
       </div>
@@ -3561,7 +3629,7 @@ export function App({
         >
           <div className={styles.textSourceField}>
             <div className={styles.textSourceLabel}>
-              <label htmlFor="source-text-value">Text</label>
+              <label htmlFor="source-text-value">{wt('source.text.label')}</label>
               <span aria-hidden="true">{textDraft.length} / 12</span>
             </div>
             <input
@@ -3600,10 +3668,10 @@ export function App({
                 compileTextDraft(event.currentTarget.value, textFontId)
               }}
             />
-            <small id="source-text-rule">{sourceTextRule}</small>
+            <small id="source-text-rule">{wt('source.text.rule')}</small>
           </div>
           <div className={styles.textSourceField}>
-            <label htmlFor="source-text-font">Font</label>
+            <label htmlFor="source-text-font">{wt('source.text.font')}</label>
             <select
               id="source-text-font"
               value={textFontId}
@@ -3621,8 +3689,8 @@ export function App({
                 const cached = cachedFontIds.has(font.id)
                 const offlineLabel = pwa.offline
                   ? fontCacheChecked
-                    ? cached ? ' · Cached' : ' · Unavailable offline'
-                    : ' · Checking offline availability'
+                    ? cached ? ` · ${wt('source.text.cached')}` : ` · ${wt('source.text.unavailableSuffix')}`
+                    : ` · ${wt('source.text.checkingSuffix')}`
                   : ''
                 return (
                   <option
@@ -3638,28 +3706,28 @@ export function App({
           </div>
           <div className={styles.textSourceState}>
             {textCompilation.state === 'error' ? (
-              <p id="source-text-status" className={styles.textSourceError} role="alert">{textCompilation.message}</p>
+              <p id="source-text-status" className={styles.textSourceError} role="alert">{displayWorkbenchCopy(textCompilation.message)}</p>
             ) : (
               <p id="source-text-status" className={styles.textSourceStatus} aria-live="polite">
                 {offlineFontChecking
-                  ? 'Checking cached fonts for offline editing…'
+                  ? wt('source.text.checkingCache')
                   : selectedFontUnavailableOffline
-                    ? 'Unavailable offline · choose a cached font before editing Text.'
+                    ? wt('source.text.unavailableOffline')
                     : textCompilation.state === 'loading'
-                  ? 'Loading font and checking coverage…'
+                  ? wt('source.text.loading')
                   : textCompilation.state === 'ready'
-                    ? `Coverage complete · ${textDraft.length} characters${pwa.offline ? ' · font cached offline' : ''}`
-                    : 'Enter text to check glyph coverage.'}
+                    ? wt('source.text.coverage', { count: textDraft.length, offline: pwa.offline })
+                    : wt('source.text.enter')}
               </p>
             )}
-            {textDraftDirty ? <p className={styles.textDraftNote}>Draft not applied · Apply before Save or Download.</p> : null}
+            {textDraftDirty ? <p className={styles.textDraftNote}>{wt('source.text.draft')}</p> : null}
           </div>
           <button
             className={styles.textSourceApply}
             type="submit"
             disabled={busy || selectedFontUnavailableOffline || !textDraftDirty || textCompilation.state !== 'ready'}
           >
-            {project?.source.kind === 'text' ? 'Update Text' : 'Use Text'}
+            {project?.source.kind === 'text' ? wt('source.text.update') : wt('source.text.use')}
           </button>
         </form>
       </div>
@@ -3707,36 +3775,40 @@ export function App({
           </div>
         </fieldset>
       </div>
-      {error?.surface === 'source' ? <p id="source-error" className={styles.error} role="alert">{error.message}</p> : null}
+      {error?.surface === 'source' ? <p id="source-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
     </div>
   )
 
   const recipeNumericSharedProps = {
+    locale: displayLocale,
     draft: recipeNumericDraft,
     disabled: busy,
     onBegin: beginRecipeNumericEdit,
     onDraft: setRecipeNumericDraft,
     onFinish: finishRecipeNumericEdit,
     onCancel: cancelRecipeNumericEdit,
-  } satisfies Pick<RecipeNumericInputProps, 'draft' | 'disabled' | 'onBegin' | 'onDraft' | 'onFinish' | 'onCancel'>
+  } satisfies Pick<RecipeNumericInputProps, 'locale' | 'draft' | 'disabled' | 'onBegin' | 'onDraft' | 'onFinish' | 'onCancel'>
 
   const foregroundPanel = project && editingRecipe ? (
     <div className={styles.panel} data-workbench-section="foreground">
       <div className={styles.panelHeading}>
         <div>
           <span className={styles.step}>{singleColumnLayout ? '04' : '02'}</span>
-          <h2>Foreground</h2>
+          <h2>{wt('foreground.heading')}</h2>
         </div>
         <span className={styles.fileState}>
           {editingContext
-            ? `Customizing: ${targets.find((target) => target.id === activeTarget)?.name} / ${targetScopeLabel(activeScope)}`
-            : 'Shared'}
+            ? wt('authoring.customizing', {
+                target: targets.find((target) => target.id === activeTarget)?.name ?? activeTarget,
+                scope: displayTargetScopeLabel(activeScope),
+              })
+            : wt('authoring.shared')}
         </span>
       </div>
       <div className={styles.recipeEditor}>
         <div className={styles.recipeControl}>
           <div className={styles.recipeHeading}>
-            <label htmlFor="foreground-scale">Scale</label>
+            <label htmlFor="foreground-scale">{wt('foreground.scale')}</label>
             <span className={styles.recipeState}>
               <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.scale)}</span>
               {overrideFieldMarker('foreground', 'scale')}
@@ -3747,7 +3819,7 @@ export function App({
               ref={(node) => { authoritativeControlRefs.current['foreground-scale'] = node }}
               data-doctor-fix-destination="foreground-scale"
               id="foreground-scale"
-              aria-label="Foreground scale"
+              aria-label={wt('foreground.scaleLabel')}
               type="range"
               min="0.25"
               max="1.5"
@@ -3768,7 +3840,7 @@ export function App({
             <RecipeNumericInput
               {...recipeNumericSharedProps}
               field="foreground-scale"
-              label="Foreground scale exact value"
+              label={wt('foreground.scaleExact')}
               value={editingRecipe.foreground.scale * 100}
               min={25}
               max={150}
@@ -3782,7 +3854,7 @@ export function App({
         <div className={styles.framingGrid}>
           <div className={styles.recipeControl}>
             <div className={styles.recipeHeading}>
-              <label htmlFor="foreground-position-x">Position X</label>
+              <label htmlFor="foreground-position-x">{wt('foreground.positionX')}</label>
               <span className={styles.recipeState}>
                 <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.positionX, true)}</span>
                 {overrideFieldMarker('foreground', 'positionX')}
@@ -3812,7 +3884,7 @@ export function App({
               <RecipeNumericInput
                 {...recipeNumericSharedProps}
                 field="foreground-position-x"
-                label="Foreground position X exact value"
+                label={wt('foreground.positionXExact')}
                 value={editingRecipe.foreground.positionX * 100}
                 min={-100}
                 max={100}
@@ -3825,7 +3897,7 @@ export function App({
           </div>
           <div className={styles.recipeControl}>
             <div className={styles.recipeHeading}>
-              <label htmlFor="foreground-position-y">Position Y</label>
+              <label htmlFor="foreground-position-y">{wt('foreground.positionY')}</label>
               <span className={styles.recipeState}>
                 <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.positionY, true)}</span>
                 {overrideFieldMarker('foreground', 'positionY')}
@@ -3855,7 +3927,7 @@ export function App({
               <RecipeNumericInput
                 {...recipeNumericSharedProps}
                 field="foreground-position-y"
-                label="Foreground position Y exact value"
+                label={wt('foreground.positionYExact')}
                 value={editingRecipe.foreground.positionY * 100}
                 min={-100}
                 max={100}
@@ -3870,7 +3942,7 @@ export function App({
         {!editingContext || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
           <div className={styles.recipeControl}>
             <div className={styles.recipeHeading}>
-              <label htmlFor="foreground-padding">Padding</label>
+              <label htmlFor="foreground-padding">{wt('foreground.padding')}</label>
               <span className={styles.recipeState}>
                 <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.padding)}</span>
                 {overrideFieldMarker('foreground', 'padding')}
@@ -3899,7 +3971,7 @@ export function App({
               <RecipeNumericInput
                 {...recipeNumericSharedProps}
                 field="foreground-padding"
-                label="Foreground padding exact value"
+                label={wt('foreground.paddingExact')}
                 value={editingRecipe.foreground.padding * 100}
                 min={0}
                 max={45}
@@ -3915,19 +3987,19 @@ export function App({
           <label className={styles.trimControl}>
             <input
               type="checkbox"
-              aria-label="Trim transparent edges"
+              aria-label={wt('foreground.trim')}
               checked={editingRecipe.foreground.trim}
               disabled={busy || (project.source.kind === 'path-only-svg' && !project.source.filledBounds)}
               onChange={handleTrimChange}
             />
             <span>
-              <strong>Trim transparent edges</strong>
+              <strong>{wt('foreground.trim')}</strong>
               <small>
                 {project.source.kind === 'path-only-svg'
                   ? project.source.filledBounds
-                    ? 'Fit from canonical Skia filled-region bounds.'
-                    : 'Unavailable because this vector has no visible filled region.'
-                  : 'Fit from the normalized work copy’s non-zero alpha bounds.'}
+                    ? wt('foreground.trim.path')
+                    : wt('foreground.trim.unavailable')
+                  : wt('foreground.trim.raster')}
               </small>
             </span>
             {overrideFieldMarker('foreground', 'trim')}
@@ -3942,7 +4014,7 @@ export function App({
             tabIndex={-1}
             aria-describedby="foreground-effect-help"
           >
-            <legend><span>Effect</span>{overrideFieldMarker('foreground', 'effect')}</legend>
+            <legend><span>{wt('foreground.effect')}</span>{overrideFieldMarker('foreground', 'effect')}</legend>
             <div className={styles.effectModes}>
               {foregroundEffects.map((effect) => (
                 <label className={styles.effectOption} key={effect.value}>
@@ -3953,22 +4025,34 @@ export function App({
                     checked={foregroundEffect === effect.value}
                     onChange={() => handleForegroundEffectChange(effect.value)}
                   />
-                  <span>{effect.label}</span>
+                  <span>{wt(effect.value === 'none'
+                    ? 'foreground.effect.none'
+                    : effect.value === 'drop-shadow'
+                      ? 'foreground.effect.dropShadow'
+                      : effect.value === 'cast-shadow'
+                        ? 'foreground.effect.castShadow'
+                        : 'foreground.effect.score')}</span>
                 </label>
               ))}
             </div>
             <small id="foreground-effect-help" className={styles.effectHint}>
-              {foregroundEffectDefinition(foregroundEffect).description}
-              {' '}Effects apply to color outputs only; Android monochrome stays effect-free.
+              {wt(foregroundEffect === 'none'
+                ? 'foreground.effect.noneHelp'
+                : foregroundEffect === 'drop-shadow'
+                  ? 'foreground.effect.dropShadowHelp'
+                  : foregroundEffect === 'cast-shadow'
+                    ? 'foreground.effect.castShadowHelp'
+                    : 'foreground.effect.scoreHelp')}
+              {' '}{wt('foreground.effect.colorHelp')}
             </small>
           </fieldset>
         ) : (
           <small className={styles.controlHint}>
             {activeScope === 'monochrome'
-              ? 'Monochrome is effect-free and only stores foreground framing differences.'
+              ? wt('foreground.effect.monochromeHelp')
               : activeScope === 'play-store'
-                ? 'Play Store stores scale and position differences; padding, trim, and effects inherit Adaptive.'
-                : 'Maskable stores scale and position differences; padding, trim, and effects inherit Base.'}
+                ? wt('foreground.effect.playStoreHelp')
+                : wt('foreground.effect.maskableHelp')}
           </small>
         )}
       </div>
@@ -3991,16 +4075,16 @@ export function App({
           <input
             className={styles.colorSwatch}
             type="color"
-            aria-label={`${label} color`}
+            aria-label={wt('background.colorAria', { label })}
             value={value}
             disabled={busy}
             onChange={(event) => commitBackgroundColor(field, event.target.value)}
           />
           <label className={styles.hexField}>
-            <span>{field === 'solid' ? 'Hex' : field === 'start' ? 'Start' : 'End'}</span>
+            <span>{field === 'solid' ? wt('background.hex') : field === 'start' ? wt('background.start') : wt('background.end')}</span>
             <input
               type="text"
-              aria-label={`${label} hex value`}
+              aria-label={wt('background.hexAria', { label })}
               value={displayedBackgroundColor(field, color)}
               disabled={busy}
               maxLength={7}
@@ -4022,9 +4106,9 @@ export function App({
               }}
             />
           </label>
-          <span className={styles.alphaState}>Alpha {alphaPercentage(color.alpha)}</span>
+          <span className={styles.alphaState}>{wt('background.alpha', { value: alphaPercentage(color.alpha) })}</span>
         </div>
-        {error ? <p id={errorId} className={styles.fieldError} role="alert">{error}</p> : null}
+        {error ? <p id={errorId} className={styles.fieldError} role="alert">{displayWorkbenchCopy(error)}</p> : null}
       </div>
     )
   }
@@ -4034,19 +4118,19 @@ export function App({
       <div className={styles.panelHeading}>
         <div>
           <span className={styles.step}>{singleColumnLayout ? '05' : '03'}</span>
-          <h2>Background</h2>
+          <h2>{wt('background.heading')}</h2>
         </div>
         <span className={styles.fileState}>
           {editingContext && activeScope === 'monochrome'
-            ? 'Inherited from Android Base'
+            ? wt('background.inheritedAndroid')
             : background.kind === 'image'
-            ? `Image · ${background.fit === 'cover' ? 'Cover' : 'Contain'}`
-            : `${background.kind === 'solid' ? 'Solid' : 'Linear'} · ${backgroundAlphaSummary(background)}`}
+            ? `${wt('background.image')} · ${background.fit === 'cover' ? wt('background.cover') : wt('background.contain')}`
+            : `${background.kind === 'solid' ? wt('background.solid') : wt('background.linear')} · ${displayBackgroundAlphaSummary(background)}`}
         </span>
       </div>
       {editingContext && activeScope === 'monochrome' ? (
         <div className={styles.scopeReadOnly}>
-          Android Monochrome does not produce a separate background. It inherits Android Base.
+          {wt('background.monochromeInherited')}
         </div>
       ) : (
         <div className={styles.recipeEditor}>
@@ -4060,14 +4144,14 @@ export function App({
               disabled={busy || (background.kind === 'solid' && background.color.alpha === 0)}
               onClick={handleDarkTransparentBackground}
             >
-              Use transparent background
+              {wt('background.useTransparent')}
             </button>
             {darkBackgroundIsOpaque ? (
-              <p role="alert">Dark appearance requires a transparent background for iOS delivery.</p>
+              <p role="alert">{wt('background.darkRequired')}</p>
             ) : darkBackgroundTransparencyExplicit ? (
-              <p>Dark appearance background transparency is explicit in this scope.</p>
+              <p>{wt('background.darkExplicit')}</p>
             ) : (
-              <p>Dark delivery validates the final rendered image for transparency.</p>
+              <p>{wt('background.darkValidation')}</p>
             )}
           </div>
         ) : null}
@@ -4077,13 +4161,13 @@ export function App({
           type="file"
           tabIndex={-1}
           accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-          aria-label="Choose background image"
+          aria-label={wt('background.image.choose')}
           disabled={busy}
           onChange={handleBackgroundImage}
         />
         {editingContext ? (
           <div className={styles.overrideFieldHeading}>
-            <span>Background type</span>
+            <span>{wt('background.type')}</span>
             {overrideFieldMarker('background', 'background')}
           </div>
         ) : null}
@@ -4092,7 +4176,7 @@ export function App({
           data-doctor-fix-destination="background"
           className={styles.backgroundModes}
           role="group"
-          aria-label="Background type"
+          aria-label={wt('background.type')}
           tabIndex={-1}
         >
           <button
@@ -4101,7 +4185,7 @@ export function App({
             disabled={busy}
             onClick={() => commitBackgroundKind('solid')}
           >
-            Solid
+            {wt('background.solid')}
           </button>
           <button
             type="button"
@@ -4109,7 +4193,7 @@ export function App({
             disabled={busy}
             onClick={() => commitBackgroundKind('linear-gradient')}
           >
-            Linear
+            {wt('background.linear')}
           </button>
           <button
             type="button"
@@ -4118,16 +4202,16 @@ export function App({
             disabled={busy}
             onClick={() => commitBackgroundKind('image')}
           >
-            Image
+            {wt('background.image')}
           </button>
         </div>
-        {background.kind === 'solid' ? backgroundColorControl('solid', 'Background', background.color) : background.kind === 'linear-gradient' ? (
+        {background.kind === 'solid' ? backgroundColorControl('solid', wt('background.heading'), background.color) : background.kind === 'linear-gradient' ? (
           <div className={styles.gradientControls}>
-            {backgroundColorControl('start', 'Gradient start', background.startColor)}
-            {backgroundColorControl('end', 'Gradient end', background.endColor)}
+            {backgroundColorControl('start', wt('background.gradientStart'), background.startColor)}
+            {backgroundColorControl('end', wt('background.gradientEnd'), background.endColor)}
             <div className={styles.recipeControl}>
               <div className={styles.recipeHeading}>
-                <label htmlFor="background-angle">Angle</label>
+                <label htmlFor="background-angle">{wt('background.angle')}</label>
                 <span className={styles.recipeState}>
                   <span className={styles.recipeValue}>{background.angleDegrees}°</span>
                   {overrideFieldMarker('background', 'background')}
@@ -4151,7 +4235,7 @@ export function App({
                 <RecipeNumericInput
                   {...recipeNumericSharedProps}
                   field="background-angle"
-                  label="Gradient angle exact value"
+                  label={wt('background.angleExact')}
                   value={background.angleDegrees}
                   min={0}
                   max={359}
@@ -4159,7 +4243,7 @@ export function App({
                   onValidChange={(value) => handleBackgroundAngleChange(value)}
                 />
               </div>
-              <small className={styles.controlHint}>0° runs left to right; 90° runs top to bottom.</small>
+              <small className={styles.controlHint}>{wt('background.gradientHelp')}</small>
             </div>
           </div>
         ) : (
@@ -4168,7 +4252,7 @@ export function App({
               <span className={styles.backgroundAssetMark} aria-hidden="true">IMG</span>
               <span className={styles.backgroundAssetName}>
                 <strong title={background.image.name}>{background.image.name}</strong>
-                <small>{background.image.width} × {background.image.height} · normalized sRGB PNG</small>
+                <small>{wt('background.imageNormalized', { width: background.image.width, height: background.image.height })}</small>
               </span>
               <button
                 type="button"
@@ -4176,22 +4260,22 @@ export function App({
                 disabled={busy}
                 onClick={() => backgroundImageInputRef.current?.click()}
               >
-                Replace
+                {wt('background.replace')}
               </button>
             </div>
             <div className={styles.recipeControl}>
               <div className={styles.recipeHeading}>
-                <span>Fit</span>
+                <span>{wt('background.fit')}</span>
                 {overrideFieldMarker('background', 'background')}
               </div>
-              <div className={`${styles.backgroundModes} ${styles.fitModes}`} role="group" aria-label="Background image fit">
+              <div className={`${styles.backgroundModes} ${styles.fitModes}`} role="group" aria-label={wt('background.fitLabel')}>
                 <button
                   type="button"
                   aria-pressed={background.fit === 'cover'}
                   disabled={busy}
                   onClick={() => commitBackgroundFit('cover')}
                 >
-                  Cover
+                  {wt('background.cover')}
                 </button>
                 <button
                   type="button"
@@ -4199,14 +4283,14 @@ export function App({
                   disabled={busy}
                   onClick={() => commitBackgroundFit('contain')}
                 >
-                  Contain
+                  {wt('background.contain')}
                 </button>
               </div>
             </div>
             <div className={styles.framingGrid}>
               <div className={styles.recipeControl}>
                 <div className={styles.recipeHeading}>
-                  <label htmlFor="background-image-position-x">Position X</label>
+                  <label htmlFor="background-image-position-x">{wt('background.positionX')}</label>
                   <span className={styles.recipeState}>
                     <span className={styles.recipeValue}>{percentage(background.positionX, true)}</span>
                     {overrideFieldMarker('background', 'background')}
@@ -4230,7 +4314,7 @@ export function App({
                   <RecipeNumericInput
                     {...recipeNumericSharedProps}
                     field="background-image-position-x"
-                    label="Background image position X exact value"
+                    label={wt('background.positionXExact')}
                     value={background.positionX * 100}
                     min={-100}
                     max={100}
@@ -4241,7 +4325,7 @@ export function App({
               </div>
               <div className={styles.recipeControl}>
                 <div className={styles.recipeHeading}>
-                  <label htmlFor="background-image-position-y">Position Y</label>
+                  <label htmlFor="background-image-position-y">{wt('background.positionY')}</label>
                   <span className={styles.recipeState}>
                     <span className={styles.recipeValue}>{percentage(background.positionY, true)}</span>
                     {overrideFieldMarker('background', 'background')}
@@ -4265,7 +4349,7 @@ export function App({
                   <RecipeNumericInput
                     {...recipeNumericSharedProps}
                     field="background-image-position-y"
-                    label="Background image position Y exact value"
+                    label={wt('background.positionYExact')}
                     value={background.positionY * 100}
                     min={-100}
                     max={100}
@@ -4275,10 +4359,14 @@ export function App({
                 </div>
               </div>
             </div>
-            <small className={styles.controlHint}>Position aligns the normalized image inside the square. Contain may leave transparent margins.</small>
+            <small className={styles.controlHint}>{wt('background.positionHelp')}</small>
           </div>
         )}
-          {backgroundImageError ? <p id="background-image-error" className={styles.fieldError} role="alert">{backgroundImageError}</p> : null}
+          {backgroundImageError ? (
+            <p id="background-image-error" className={styles.fieldError} role="alert">
+              {displayWorkbenchCopy(backgroundImageError)}
+            </p>
+          ) : null}
         </div>
       )}
     </div>
@@ -4289,11 +4377,11 @@ export function App({
       <div className={styles.panelHeading}>
         <div>
           <span className={styles.step}>{singleColumnLayout ? '01' : '04'}</span>
-          <h2>Targets</h2>
+          <h2>{wt('targets.heading')}</h2>
         </div>
-        <span className={styles.fileState}>{project ? `${enabledSupportedTargets.length} enabled` : 'Default set'}</span>
+        <span className={styles.fileState}>{project ? wt('targets.enabled', { count: enabledSupportedTargets.length }) : wt('targets.default')}</span>
       </div>
-      <ul className={styles.targetList} aria-label="Export targets" tabIndex={project ? undefined : 0}>
+      <ul className={styles.targetList} aria-label={wt('targets.list')} tabIndex={project ? undefined : 0}>
         {targets.map((target) => {
           const enabled = project?.enabledTargets.includes(target.id) ?? true
           const overrideCount = targetOverrideCount(project, target.id)
@@ -4308,7 +4396,7 @@ export function App({
                 ref={(node) => { targetButtonRefs.current[target.id] = node }}
                 className={styles.targetPreview}
                 type="button"
-                aria-label={`Preview ${target.name}`}
+                aria-label={wt('targets.preview', { target: target.name })}
                 aria-describedby={`target-summary-${target.id}`}
                 aria-pressed={activeTarget === target.id}
                 tabIndex={activeTarget === target.id && enabled ? 0 : -1}
@@ -4320,53 +4408,53 @@ export function App({
                 <small>{target.detail}</small>
               </button>
               <span id={`target-summary-${target.id}`} className={styles.assistiveText}>
-                {activeTarget === target.id ? 'Active preview. ' : 'Not active preview. '}
-                {enabled ? 'Included in Preview and Download. ' : 'Excluded from Preview and Download. '}
-                Diagnostic {targetDiagnosticLabel(target.id)}.{' '}
+                {activeTarget === target.id ? wt('targets.active') : wt('targets.inactive')}
+                {enabled ? wt('targets.included') : wt('targets.excluded')}
+                {wt('targets.diagnostic', { state: targetDiagnosticLabel(target.id) })}
                 {overrideCount > 0
-                  ? `${overrideCount} custom ${overrideCount === 1 ? 'field' : 'fields'}. `
-                  : 'Uses the shared recipe. '}
+                  ? wt('targets.customFields', { count: overrideCount })
+                  : wt('targets.sharedRecipe')}
                 {expanded
-                  ? `Customizing ${target.name} / ${targetScopeLabel(selectedScope)}.`
-                  : 'Target selection is preview-only and does not change the saved recipe.'}
+                  ? wt('targets.customizing', { target: target.name, scope: displayTargetScopeLabel(selectedScope) })
+                  : wt('targets.previewOnly')}
               </span>
               <label className={styles.targetToggle}>
                 <input
                   type="checkbox"
-                  aria-label={`Include ${target.name} in Preview and Download`}
+                  aria-label={wt('targets.includeLabel', { target: target.name })}
                   checked={enabled}
                   disabled={!project || busy || (enabled && enabledSupportedTargets.length === 1)}
                   onChange={(event) => handleTargetEnabled(target.id, event.target.checked)}
                 />
-                <span>Include</span>
+                <span>{wt('targets.include')}</span>
               </label>
               <span
                 className={styles.targetDiagnostic}
-                aria-label={`${target.name} diagnostic`}
-                data-state={targetDiagnosticLabel(target.id).toLowerCase()}
+                aria-label={wt('targets.diagnosticLabel', { target: target.name })}
+                data-state={targetDiagnosticState(target.id)}
               >
                 {targetDiagnosticLabel(target.id)}
               </span>
-              <span className={styles.targetOverrides} aria-label={`${target.name} overrides`}>
-                {overrideCount > 0 ? `Custom · ${overrideCount}` : 'Shared'}
+              <span className={styles.targetOverrides} aria-label={wt('targets.overridesLabel', { target: target.name })}>
+                {overrideCount > 0 ? wt('targets.custom', { count: overrideCount }) : wt('targets.shared')}
               </span>
               {!singleColumnLayout ? (
                 <button
                   ref={(node) => { targetCustomizeButtonRefs.current[target.id] = node }}
                   className={styles.targetCustomize}
                   type="button"
-                  aria-label={`Customize ${target.name}`}
+                  aria-label={wt('targets.customizeLabel', { target: target.name })}
                   aria-expanded={expanded}
                   aria-controls={`target-customize-${target.id}`}
                   disabled={!project || busy || !enabled}
                   onClick={() => handleCustomizeTarget(target.id)}
                 >
-                  Customize
+                  {wt('targets.customize')}
                 </button>
               ) : null}
               {expanded ? (
                 <div id={`target-customize-${target.id}`} className={styles.targetDisclosure}>
-                  <div className={styles.targetScopes} role="group" aria-label={`${target.name} override scope`}>
+                  <div className={styles.targetScopes} role="group" aria-label={wt('targets.scopeLabel', { target: target.name })}>
                     {targetScopeOptions(target.id).map((scope) => (
                       <button
                         key={scope}
@@ -4374,39 +4462,42 @@ export function App({
                         aria-pressed={selectedScope === scope}
                         onClick={() => handleTargetScope(target.id, scope)}
                       >
-                        {targetScopeLabel(scope)}
+                        {displayTargetScopeLabel(scope)}
                       </button>
                     ))}
                   </div>
-                  <p>Edits use the Foreground and Background controls above. Selecting a scope does not create an override.</p>
+                  <p>{wt('targets.scopeHelp')}</p>
                   {target.id === 'ios' ? iosAppearance ? (
                     <div className={styles.scopeReadOnly}>
                       <p>
                         {iosAppearanceNode?.enabled
-                          ? `Delivered · iOS / ${targetScopeLabel(selectedScope)}`
-                          : `Not delivered · iOS / ${targetScopeLabel(selectedScope)} is disabled`}
+                          ? wt('targets.delivered', { target: 'iOS', scope: displayTargetScopeLabel(selectedScope) })
+                          : wt('targets.notDelivered', { target: 'iOS', scope: displayTargetScopeLabel(selectedScope) })}
                       </p>
                       <button
                         className={styles.scopeAction}
                         type="button"
-                        aria-label={`${iosAppearanceNode?.enabled ? 'Disable' : 'Enable'} iOS ${targetScopeLabel(selectedScope)} appearance`}
+                        aria-label={wt('targets.enableAppearance', {
+                          action: iosAppearanceNode?.enabled ? wt('targets.disable') : wt('targets.enable'),
+                          scope: displayTargetScopeLabel(selectedScope),
+                        })}
                         disabled={busy}
                         onClick={() => handleIosAppearanceEnabled(iosAppearance, !iosAppearanceNode?.enabled)}
                       >
-                        {iosAppearanceNode?.enabled ? 'Disable' : 'Enable'}
+                        {iosAppearanceNode?.enabled ? wt('targets.disable') : wt('targets.enable')}
                       </button>
                       <p>
                         {iosAppearanceNode
-                          ? 'The saved appearance recipe is preserved when delivery is disabled.'
-                          : 'Enable creates explicit delivery intent without changing the inherited pixels.'}
+                          ? wt('targets.appearancePreserved')
+                          : wt('targets.appearanceIntent')}
                       </p>
                     </div>
                   ) : (
-                    <p>Delivered · iOS / Any</p>
+                    <p>{wt('targets.delivered', { target: 'iOS', scope: 'Any' })}</p>
                   ) : null}
                   {target.id === 'android' && selectedScope === 'legacy' ? (
                     <fieldset className={styles.effectControl} disabled={busy}>
-                      <legend><span>Legacy shape</span></legend>
+                      <legend><span>{wt('targets.legacyShape')}</span></legend>
                       <div className={`${styles.effectModes} ${styles.legacyShapeModes}`}>
                         {androidLegacyShapes.map((shape) => (
                           <label className={styles.effectOption} key={shape}>
@@ -4422,26 +4513,26 @@ export function App({
                         ))}
                       </div>
                       <small className={styles.effectHint}>
-                        Square is the default. Changing shape affects the Legacy launcher export and this preview.
+                        {wt('targets.legacyHelp')}
                       </small>
                     </fieldset>
                   ) : null}
                   <div className={styles.targetResetActions}>
                     <button
                       type="button"
-                      aria-label={`Reset ${target.name} ${targetScopeLabel(selectedScope)} to ${targetScopeParentLabel(target.id, selectedScope)}`}
+                      aria-label={wt('targets.resetScopeLabel', { target: target.name, scope: displayTargetScopeLabel(selectedScope), parent: displayTargetScopeParentLabel(target.id, selectedScope) })}
                       disabled={busy || targetScopeOverrideCount(project, target.id, selectedScope) === 0}
                       onClick={() => handleResetTargetScope(target.id)}
                     >
-                      Reset {targetScopeLabel(selectedScope)}
+                      {wt('targets.resetScope', { scope: displayTargetScopeLabel(selectedScope) })}
                     </button>
                     <button
                       type="button"
-                      aria-label={`Reset ${target.name} target`}
+                      aria-label={wt('targets.resetTargetLabel', { target: target.name })}
                       disabled={busy || overrideCount === 0}
                       onClick={() => handleResetTarget(target.id)}
                     >
-                      Reset target
+                      {wt('targets.resetTarget')}
                     </button>
                   </div>
                 </div>
@@ -4453,26 +4544,26 @@ export function App({
       {singleColumnLayout ? (
         <p className={styles.targetMobileNote}>
           {totalOverrideFields > 0
-            ? `${totalOverrideFields} custom ${totalOverrideFields === 1 ? 'field' : 'fields'} across ${totalOverrideScopes} ${totalOverrideScopes === 1 ? 'scope is' : 'scopes are'} preserved. `
-            : 'No target overrides. '}
-          Edit overrides at 900px or wider.
+            ? wt('targets.mobileOverrides', { fields: totalOverrideFields, scopes: totalOverrideScopes })
+            : wt('targets.noOverrides')}
+          {wt('targets.mobileHelp')}
         </p>
       ) : null}
     </div>
   )
 
   const activeTargetName = targets.find((target) => target.id === activeTarget)?.name ?? activeTarget
-  const activeScopeName = targetScopeLabel(activeScope)
+  const activeScopeName = displayTargetScopeLabel(activeScope)
   const activeSceneMessageId = previewScenes.find((scene) => scene.id === previewScene)?.messageId
   const activeSceneName = activeSceneMessageId ? t(activeSceneMessageId) : previewScene
   const renderCalibrationOverlay = () => (
     <>
       {calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
-        <div className={styles.calibrationOverlay} role="group" aria-label="Android Adaptive calibration guides">
+        <div className={styles.calibrationOverlay} role="group" aria-label={wt('preview.androidGuides')}>
           <span
             className={`${styles.calibrationShape} ${styles.androidMaskedViewport}`}
             role="img"
-            aria-label="72dp masked viewport guide"
+            aria-label={wt('preview.androidViewportGuide')}
             style={{
               width: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
               height: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
@@ -4481,7 +4572,7 @@ export function App({
           <span
             className={`${styles.calibrationShape} ${styles.androidSafeZone}`}
             role="img"
-            aria-label="66dp conservative safe zone guide"
+            aria-label={wt('preview.androidSafeGuide')}
             style={{
               width: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
               height: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
@@ -4490,11 +4581,11 @@ export function App({
         </div>
       ) : null}
       {calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
-        <div className={styles.calibrationOverlay} role="group" aria-label="Web Maskable calibration guides">
+        <div className={styles.calibrationOverlay} role="group" aria-label={wt('preview.webGuides')}>
           <span
             className={`${styles.calibrationShape} ${styles.webSafeZone}`}
             role="img"
-            aria-label="Centered 80% diameter maskable safe zone guide"
+            aria-label={wt('preview.webSafeGuide')}
             style={{
               left: `${webMaskableSafeZone.centerXRatio * 100}%`,
               top: `${webMaskableSafeZone.centerYRatio * 100}%`,
@@ -4551,17 +4642,17 @@ export function App({
     </div>
   )
   const calibrationLegend = calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
-    <div className={styles.calibrationLegend} role="note" aria-label="Android Adaptive calibration legend">
-      <span>Android / Adaptive Preview Context · layer canvas 108dp</span>
-      <span><i className={styles.solidKey} />Masked viewport · 72dp · solid</span>
-      <span><i className={styles.dashedKey} />Conservative safe zone · 66dp · dashed</span>
-      <span>Actual launcher masks vary by OEM, launcher, and device and are not certified by this Preview.</span>
+    <div className={styles.calibrationLegend} role="note" aria-label={wt('preview.androidLegend')}>
+      <span>{wt('preview.androidLegendContext')}</span>
+      <span><i className={styles.solidKey} />{wt('preview.androidLegendViewport')}</span>
+      <span><i className={styles.dashedKey} />{wt('preview.androidLegendSafe')}</span>
+      <span>{wt('preview.androidLegendCaveat')}</span>
     </div>
   ) : calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
-    <div className={styles.calibrationLegend} role="note" aria-label="Web Maskable calibration legend">
-      <span>Web / Maskable Preview Context · mask-application guidance</span>
-      <span><i className={styles.dashedKey} />Safe zone · centered 80% diameter · dashed</span>
-      <span>Only the fixture-defined safe zone is presented as geometric authority. User-agent mask shapes vary.</span>
+    <div className={styles.calibrationLegend} role="note" aria-label={wt('preview.webLegend')}>
+      <span>{wt('preview.webLegendContext')}</span>
+      <span><i className={styles.dashedKey} />{wt('preview.webLegendSafe')}</span>
+      <span>{wt('preview.webLegendCaveat')}</span>
     </div>
   ) : null
   const previewPanel = (
@@ -4584,7 +4675,7 @@ export function App({
           >
             {t('preview.context', {
               target: targets.find((target) => target.id === activeTarget)?.name ?? activeTarget,
-              scope: targetScopeLabel(activeScope),
+              scope: displayTargetScopeLabel(activeScope),
               ...(project ? { scene: activeSceneName } : {}),
             })}
           </span>
@@ -4611,12 +4702,12 @@ export function App({
             <button
               className={styles.calibrationToggle}
               type="button"
-              aria-label="Calibration guides"
+              aria-label={wt('preview.calibration')}
               aria-pressed={calibrationGuidesVisible}
               onClick={() => setCalibrationGuidesVisible((visible) => !visible)}
             >
-              <span>Calibration guides</span>
-              <strong>{calibrationGuidesVisible ? 'On' : 'Off'}</strong>
+              <span>{wt('preview.calibration')}</span>
+              <strong>{calibrationGuidesVisible ? wt('preview.on') : wt('preview.off')}</strong>
             </button>
           ) : null}
           {layersAvailable ? (
@@ -4628,7 +4719,7 @@ export function App({
               disabled={busy || sourceImporting || selectingExampleId !== undefined || textCompilation.state === 'loading'}
               onClick={() => setLayersOpen((open) => !open)}
             >
-              Layers
+              {wt('preview.layers')}
             </button>
           ) : null}
           {compareBaseline ? (
@@ -4638,7 +4729,7 @@ export function App({
                 disabled={busy || compareMatchesCurrent}
                 onClick={handleUpdateCompareBaseline}
               >
-                Update baseline
+                {wt('preview.updateBaseline')}
               </button>
               <button
                 ref={compareExitButtonRef}
@@ -4646,7 +4737,7 @@ export function App({
                 disabled={busy}
                 onClick={handleExitCompare}
               >
-                Exit compare
+                {wt('preview.exitCompare')}
               </button>
             </div>
           ) : compareAvailable ? (
@@ -4656,7 +4747,7 @@ export function App({
               type="button"
               onClick={handleStartCompare}
             >
-              Compare
+              {wt('preview.compare')}
             </button>
           ) : null}
         </div>
@@ -4666,39 +4757,43 @@ export function App({
           id="layers-summary"
           className={styles.layersSummary}
           role="region"
-          aria-label={`Layers · ${activeTargetName} / ${activeScopeName}`}
+          aria-label={wt('preview.layersLabel', { target: activeTargetName, scope: activeScopeName })}
         >
           <div className={styles.layersSummaryHeading}>
             <div>
-              <strong>{compareBaseline ? 'B · Current · ' : ''}{activeTargetName} / {activeScopeName}</strong>
-              <span>Read-only composition summary</span>
+              <strong>{compareBaseline ? wt('preview.layersCurrent') : ''}{activeTargetName} / {activeScopeName}</strong>
+              <span>{wt('preview.layersSummary')}</span>
             </div>
-            <p>Foreground contains the Source and renders above Background.</p>
+            <p>{wt('preview.layersIntro')}</p>
           </div>
           <ol className={styles.layersList}>
             <li>
               <div>
-                <strong>Foreground</strong>
-                <span className={styles.layersState}>{layersForegroundState}</span>
-                <p>Frames the Source and applies {foregroundEffectDefinition(layersRecipe.foreground.effect).label}.</p>
+                <strong>{wt('foreground.heading')}</strong>
+                <span className={styles.layersState}>
+                  {layersForegroundState === 'Customized' ? wt('preview.layersCustomized') : wt('targets.shared')}
+                </span>
+                <p>{wt('preview.layersForeground', { effect: foregroundEffectDefinition(layersRecipe.foreground.effect).label })}</p>
               </div>
-              <button type="button" onClick={() => handleLayersNavigation('foreground')}>Go to Foreground</button>
+              <button type="button" onClick={() => handleLayersNavigation('foreground')}>{wt('preview.goForeground')}</button>
             </li>
             <li>
               <div>
-                <strong>Source</strong>
-                <span className={styles.layersState}>Shared</span>
-                <p>The selected asset is rendered inside Foreground, not as an independent layer.</p>
+                <strong>{t('source.heading')}</strong>
+                <span className={styles.layersState}>{wt('targets.shared')}</span>
+                <p>{wt('preview.layersSource')}</p>
               </div>
-              <button type="button" onClick={() => handleLayersNavigation('source')}>Go to Source</button>
+              <button type="button" onClick={() => handleLayersNavigation('source')}>{wt('preview.goSource')}</button>
             </li>
             <li>
               <div>
-                <strong>Background</strong>
-                <span className={styles.layersState}>{layersBackgroundState}</span>
-                <p>{layersRecipe.background.kind === 'solid' ? 'Solid' : layersRecipe.background.kind === 'linear-gradient' ? 'Linear gradient' : 'Image'} intent renders behind Foreground.</p>
+                <strong>{wt('background.heading')}</strong>
+                <span className={styles.layersState}>
+                  {layersBackgroundState === 'Customized' ? wt('preview.layersCustomized') : wt('targets.shared')}
+                </span>
+                <p>{wt('preview.layersBackground', { kind: layersRecipe.background.kind === 'solid' ? wt('background.solid') : layersRecipe.background.kind === 'linear-gradient' ? wt('background.linear') : wt('background.image') })}</p>
               </div>
-              <button type="button" onClick={() => handleLayersNavigation('background')}>Go to Background</button>
+              <button type="button" onClick={() => handleLayersNavigation('background')}>{wt('preview.goBackground')}</button>
             </li>
           </ol>
         </section>
@@ -4712,22 +4807,23 @@ export function App({
           <div className={styles.compareStage}>
             <div className={styles.compareGrid}>
               {([
-                { id: 'baseline', label: 'A · Baseline', paneProject: compareBaseline, reference: baselineCanvasRef },
-                { id: 'current', label: 'B · Current', paneProject: project, reference: canvasRef },
+                { id: 'baseline', label: wt('preview.baseline'), paneProject: compareBaseline, reference: baselineCanvasRef },
+                { id: 'current', label: wt('preview.current'), paneProject: project, reference: canvasRef },
               ] as const).map((pane) => {
                 const delivery = previewDeliveryState(pane.paneProject, activeTarget, activeScope)
-                const accessibleName = `${pane.label} · ${activeTargetName} · ${activeScopeName} · ${activeSceneName} · ${delivery}`
+                const deliveryLabel = delivery === 'Delivered' ? wt('preview.delivered') : wt('preview.previewOnly')
+                const accessibleName = `${pane.label} · ${activeTargetName} · ${activeScopeName} · ${activeSceneName} · ${deliveryLabel}`
                 return (
                   <div key={pane.id} className={styles.comparePane} role="group" aria-label={accessibleName}>
                     <div className={styles.comparePaneHeading}>
                       <h3>{pane.label}</h3>
                       <p>{activeTargetName} / {activeScopeName} · {activeSceneName}</p>
-                      <strong data-delivery={delivery === 'Delivered' ? 'delivered' : 'preview-only'}>{delivery}</strong>
+                      <strong data-delivery={delivery === 'Delivered' ? 'delivered' : 'preview-only'}>{deliveryLabel}</strong>
                     </div>
                     <div className={`${styles.previewComposition} ${styles.compareComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
                       {renderSceneFrame(
                         pane.reference,
-                        `${pane.label} rendered icon preview`,
+                        wt('preview.renderedIconPreview', { pane: pane.label }),
                         `${pane.id}-${previewScene}-scene`,
                         false,
                       )}
@@ -4736,7 +4832,7 @@ export function App({
                 )
               })}
             </div>
-            {compareMatchesCurrent ? <p className={styles.compareMatch}>No project changes since baseline</p> : null}
+            {compareMatchesCurrent ? <p className={styles.compareMatch}>{wt('preview.noChanges')}</p> : null}
             {calibrationLegend}
           </div>
         ) : (
@@ -4755,12 +4851,12 @@ export function App({
               ? t('preview.note.home')
               : t('preview.note.canvas')}
             {activeIosAppearance && !activeIosAppearanceNode?.enabled
-              ? `This canvas previews the saved iOS ${targetScopeLabel(activeScope)} scope. It is disabled and is not included in Download.`
+              ? wt('preview.disabledIos', { scope: displayTargetScopeLabel(activeScope) })
               : t('preview.note.scope')}
           </>
         ) : t('preview.note.empty')}
       </p>
-      {error?.surface === 'preview' ? <p id="preview-error" className={styles.error} role="alert">{error.message}</p> : null}
+      {error?.surface === 'preview' ? <p id="preview-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
     </div>
   )
 
@@ -4806,7 +4902,7 @@ export function App({
   }
   const doctorIssueTargets: readonly Readonly<{ id: DoctorIssue['target']; label: string }>[] = [
     ...targets.map((target) => ({ id: target.id, label: target.name })),
-    { id: 'export', label: 'Export' },
+    { id: 'export', label: wt('doctor.exportGroup') },
   ]
   const doctorIssueGroups = doctorIssueTargets.flatMap(({ id, label }) => {
     const issues = doctorIssues.filter((issue) => issue.target === id)
@@ -4844,7 +4940,7 @@ export function App({
       </div>
       {doctorDetailsVisible ? (
         <div id="doctor-details" className={styles.doctorDetails}>
-          {error?.surface === 'doctor' ? <p id="doctor-error" className={styles.error} role="alert">{error.message}</p> : null}
+          {error?.surface === 'doctor' ? <p id="doctor-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
           {project ? (
             <div className={styles.doctorIntents}>
               <p className={styles.doctorIntent}>
@@ -4855,17 +4951,23 @@ export function App({
               </p>
               <p className={styles.doctorIntent}>
                 {project.source.kind === 'text'
-                  ? `Source · Text “${project.source.intent.text}” · ${sourceFontName(project.source.intent.font.id)} ${project.source.intent.font.version}`
+                  ? wt('doctor.sourceText', { text: project.source.intent.text, font: sourceFontName(project.source.intent.font.id), version: project.source.intent.font.version })
                   : project.source.kind === 'catalog'
-                    ? `Source · Catalog ${project.source.intent.provider} · ${project.source.provenance.collectionName} · ${project.source.intent.iconId} · ${catalogLicenseLabel(project.source.provenance.license)}${project.source.provenance.brand ? ' · Brand' : ''}`
+                    ? wt('doctor.sourceCatalog', {
+                        provider: project.source.intent.provider,
+                        collection: project.source.provenance.collectionName,
+                        icon: project.source.intent.iconId,
+                        license: displayCatalogLicenseLabel(project.source.provenance.license),
+                        brand: project.source.provenance.brand,
+                      })
                   : project.sourceOrigin.kind === 'sample'
                     ? t('doctor.intent.sample', {
                         sampleName: project.sourceOrigin.sampleName,
                         license: project.sourceOrigin.license,
                       })
-                    : 'Source · Uploaded asset'}
+                    : wt('doctor.sourceUpload')}
               </p>
-              {textDraftDirty ? <p className={styles.doctorIntent}>Text draft · Apply before Save or Download</p> : null}
+              {textDraftDirty ? <p className={styles.doctorIntent}>{wt('doctor.textDraft')}</p> : null}
             </div>
           ) : null}
           {doctorState !== 'unvalidated' ? (
@@ -4896,6 +4998,7 @@ export function App({
                         && Boolean(confirmationKey)
                       const fixDestination = doctorFixDestination(issue)
                       const issuePresentation = translateDoctorIssue(displayLocale, issue)
+                      const issueTitle = displayLocale === 'en' ? issue.title : issuePresentation.title
                       return (
                         <li
                           ref={(node) => { doctorIssueRefs.current[issue.issueId] = node }}
@@ -4909,7 +5012,7 @@ export function App({
                             <span>{issue.severity}</span>
                             <code>{issue.target} · {issue.ruleId}</code>
                           </div>
-                          <strong className={styles.doctorIssueTitle}>{issuePresentation.title}</strong>
+                          <strong className={styles.doctorIssueTitle}>{issueTitle}</strong>
                           <p>{issuePresentation.summary}</p>
                           <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
                           {issue.appliesTo.length > 0 ? (
@@ -4933,22 +5036,27 @@ export function App({
                             <button
                               className={styles.reviewWarning}
                               type="button"
-                              aria-label={`${reviewed ? 'Reviewed warning' : 'Review warning'}: ${issue.title}`}
+                              aria-label={wt('doctor.reviewedLabel', {
+                                state: reviewed ? wt('doctor.reviewedWarning') : wt('doctor.reviewWarning'),
+                                title: issueTitle,
+                              })}
                               disabled={reviewed}
                               onClick={() => { if (confirmationKey) handleReviewWarning(confirmationKey) }}
                             >
-                              {reviewed ? 'Reviewed' : 'Review warning'}
+                              {reviewed ? wt('doctor.reviewed') : wt('doctor.reviewWarning')}
                             </button>
                           ) : null}
                           {fixDestination ? (
                             <button
                               className={styles.doctorFix}
                               type="button"
-                              aria-label={`Fix: ${issue.title}`}
+                              aria-label={wt('doctor.fixLabel', {
+                                title: issueTitle,
+                              })}
                               disabled={activity !== undefined && activity !== 'export'}
                               onClick={() => handleDoctorFix(issue)}
                             >
-                              Fix
+                              {wt('doctor.fix')}
                             </button>
                           ) : null}
                         </li>
@@ -4960,12 +5068,12 @@ export function App({
             </div>
           ) : null}
           {activeWarningReview ? (
-            <div className={styles.warningReviewActions} role="group" aria-label="Warning review actions">
+            <div className={styles.warningReviewActions} role="group" aria-label={wt('doctor.reviewActions')}>
               <span>
-                {activeWarningReview.reviewedConfirmationKeys.length} of {activeWarningReview.warnings.length} reviewed
+                {wt('doctor.reviewCount', { reviewed: activeWarningReview.reviewedConfirmationKeys.length, total: activeWarningReview.warnings.length })}
               </span>
               <button type="button" disabled={!warningReviewReady} onClick={handleContinueWarningReview}>
-                Continue &amp; Download
+                {wt('doctor.continue')}
               </button>
             </div>
           ) : null}
@@ -4979,7 +5087,11 @@ export function App({
         </div>
       ) : null}
       <p className={styles.status} role="status" aria-live="polite">
-        {typeof status === 'string' ? status : translateLocalizedMessage(displayLocale, status)}
+        {typeof status === 'string'
+          ? status
+          : 'kind' in status
+            ? translateStoredWorkbenchMessage(displayLocale, status)
+            : translateLocalizedMessage(displayLocale, status)}
       </p>
       {singleColumnLayout ? null : downloadButton}
       <p className={styles.atomicNote}>{t('doctor.atomicNote')}</p>
@@ -4987,22 +5099,22 @@ export function App({
   )
 
   const publicInformation = (
-    <footer className={styles.publicFooter} aria-label="Public information" role="contentinfo">
+    <footer className={styles.publicFooter} aria-label={wt('footer.label')} role="contentinfo">
       <div className={styles.publicFooterCopy}>
         <p>
-          <strong>Web technical preview.</strong>
-          {' '}This live Web service is a limited release. Public MVP certification remains incomplete while Xcode, physical iOS Safari, human accessibility and user-task sessions, and target-hardware gates remain open.
+          <strong>{wt('footer.previewTitle')}</strong>
+          {' '}{wt('footer.previewBody')}
         </p>
         <p>
-          <strong>Local by design.</strong>
-          {' '}Source files, rendering, validation, and ZIP packaging stay in this browser. No accounts, analytics, or automatic error reporting.
+          <strong>{wt('footer.localTitle')}</strong>
+          {' '}{wt('footer.localBody')}
         </p>
       </div>
-      <nav aria-label="Public information links">
-        <a href="/privacy.html">Privacy</a>
-        <a href="/notices.html">Third-party notices</a>
-        <a href="/sources.html">Specification sources</a>
-        <a href="/integration.html">Integration help</a>
+      <nav aria-label={wt('footer.links')}>
+        <a href="/privacy.html">{wt('footer.privacy')}</a>
+        <a href="/notices.html">{wt('footer.notices')}</a>
+        <a href="/sources.html">{wt('footer.sources')}</a>
+        <a href="/integration.html">{wt('footer.integration')}</a>
       </nav>
     </footer>
   )
@@ -5014,9 +5126,9 @@ export function App({
         <h1 id="workbench-title" className={styles.visuallyHidden}>{t('workbench.title')}</h1>
         <span className={styles.phase} aria-live="polite">
           {pwa.offline
-            ? 'Offline · local workbench'
+            ? wt('workbench.offline')
             : pwa.offlineReady && !pwa.registrationFailed
-              ? 'Online · Offline ready'
+              ? wt('workbench.offlineReady')
               : t('workbench.online')}
         </span>
         <div className={styles.appActions} aria-label={t('workbench.actions')}>

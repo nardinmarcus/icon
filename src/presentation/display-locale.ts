@@ -81,6 +81,9 @@ type MessageValues = Readonly<{
   'doctor.issue.appliesTo': undefined
   'doctor.issue.affectedArtifacts': undefined
   'doctor.issue.sources': undefined
+  'doctor.issue.generic.title': Readonly<{ ruleId: string }>
+  'doctor.issue.generic.summary': undefined
+  'doctor.issue.generic.nextAction': undefined
   'doctor.copy': undefined
   'doctor.atomicNote': undefined
   'doctor.issue.iosClear.title': undefined
@@ -89,6 +92,24 @@ type MessageValues = Readonly<{
   'doctor.issue.webManifest.title': undefined
   'doctor.issue.webManifest.summary': undefined
   'doctor.issue.webManifest.nextAction': undefined
+  'doctor.issue.androidSafeZone.title': undefined
+  'doctor.issue.androidSafeZone.summary': undefined
+  'doctor.issue.androidSafeZone.nextAction': undefined
+  'doctor.issue.androidPlayMask.title': undefined
+  'doctor.issue.androidPlayMask.summary': undefined
+  'doctor.issue.androidPlayMask.nextAction': undefined
+  'doctor.issue.androidPlayShadow.title': undefined
+  'doctor.issue.androidPlayShadow.summary': undefined
+  'doctor.issue.androidPlayShadow.nextAction': undefined
+  'doctor.issue.webSafeZone.title': undefined
+  'doctor.issue.webSafeZone.summary': undefined
+  'doctor.issue.webSafeZone.nextAction': undefined
+  'doctor.issue.webTransparency.title': undefined
+  'doctor.issue.webTransparency.summary': undefined
+  'doctor.issue.webTransparency.nextAction': undefined
+  'doctor.issue.iosDarkTransparency.title': undefined
+  'doctor.issue.iosDarkTransparency.summary': undefined
+  'doctor.issue.iosDarkTransparency.nextAction': undefined
   'status.chooseSource': undefined
   'status.sampleSelected': Readonly<{ sampleName: string }>
   'status.recoverySaved': undefined
@@ -158,6 +179,15 @@ const chineseFailedPhases: Readonly<Record<DisplayExportPhase, string>> = Object
   verify: 'ZIP 验证',
   complete: '下载交接',
 })
+
+const chineseDoctorTerm = (term: string): string => ({
+  None: '无',
+  'Drop Shadow': '贴合阴影',
+  'Cast Shadow': '投射阴影',
+  Score: '刻痕',
+  none: '无',
+  excluded: '已排除',
+}[term] ?? term)
 
 const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze({
   en: defineCatalog({
@@ -232,6 +262,9 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'doctor.issue.appliesTo': () => 'Applies to',
     'doctor.issue.affectedArtifacts': () => 'Affected artifacts',
     'doctor.issue.sources': () => 'Sources',
+    'doctor.issue.generic.title': ({ ruleId }) => `Diagnostic issue · ${ruleId}`,
+    'doctor.issue.generic.summary': () => 'This canonical check did not pass; inspect its rule identity and affected artifacts.',
+    'doctor.issue.generic.nextAction': () => 'Correct the project and run Download validation again.',
     'doctor.copy': () => 'Copy diagnostics',
     'doctor.atomicNote': () => 'Click validates an immutable snapshot; download begins only after every target and the final ZIP pass.',
     'doctor.issue.iosClear.title': () => 'Clear appearance is system-derived',
@@ -240,6 +273,24 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'doctor.issue.webManifest.title': () => 'Manifest fragment integration',
     'doctor.issue.webManifest.summary': () => 'The product emits only an icons fragment; users remain responsible for the complete manifest and secure installation context.',
     'doctor.issue.webManifest.nextAction': () => 'Merge only the generated icons member into a complete secure-context Web App Manifest.',
+    'doctor.issue.androidSafeZone.title': () => 'Adaptive icon safe-zone review',
+    'doctor.issue.androidSafeZone.summary': () => 'Important logo detail outside the conservative 66dp zone requires review; the 72dp masked viewport remains a separate value.',
+    'doctor.issue.androidSafeZone.nextAction': () => 'Open Customize Android / Adaptive and reduce Scale or recenter Position, then review the mask preview.',
+    'doctor.issue.androidPlayMask.title': () => 'Google Play mask review',
+    'doctor.issue.androidPlayMask.summary': () => 'The listing icon should remain a full square because Google Play applies its own mask.',
+    'doctor.issue.androidPlayMask.nextAction': () => 'Open Customize Android / Play Store and use an opaque full-square background without a baked mask.',
+    'doctor.issue.androidPlayShadow.title': () => 'Google Play outer-shadow review',
+    'doctor.issue.androidPlayShadow.summary': () => 'The listing icon should not bake the outer shadow that Google Play adds dynamically.',
+    'doctor.issue.androidPlayShadow.nextAction': () => 'Open Customize Android / Adaptive and remove Drop Shadow or Cast Shadow; the Play Store icon inherits this Effect setting.',
+    'doctor.issue.webSafeZone.title': () => 'Maskable icon safe-zone review',
+    'doctor.issue.webSafeZone.summary': () => 'Important content outside the centered circle with radius 40 percent of the minimum dimension requires review.',
+    'doctor.issue.webSafeZone.nextAction': () => 'Open Customize Web / Maskable and reduce Scale or recenter Position, then review the safe-zone preview.',
+    'doctor.issue.webTransparency.title': () => 'Maskable transparency review',
+    'doctor.issue.webTransparency.summary': () => 'Transparent maskable pixels require review because the user agent may composite an arbitrary solid fill.',
+    'doctor.issue.webTransparency.nextAction': () => 'Open Customize Web / Maskable and use an opaque background, or confirm arbitrary browser compositing is acceptable.',
+    'doctor.issue.iosDarkTransparency.title': () => 'Dark appearance requires transparency',
+    'doctor.issue.iosDarkTransparency.summary': () => 'An enabled iOS Dark appearance must contain transparent pixels.',
+    'doctor.issue.iosDarkTransparency.nextAction': () => 'Use a transparent Dark background, or disable the Dark appearance before Download.',
     'status.chooseSource': () => 'Choose an icon or another source to begin.',
     'status.sampleSelected': ({ sampleName }) => `Sample selected · ${sampleName} · ready to export`,
     'status.recoverySaved': () => 'Recovery snapshot saved · project file remains the long-term source of truth',
@@ -310,7 +361,7 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'doctor.details.open': () => '详情已展开',
     'doctor.details.hide': () => '隐藏详情',
     'doctor.details.show': () => '显示详情',
-    'doctor.intent.effect': ({ effect, monochrome }) => `效果意图 · ${effect} · 单色 ${monochrome}`,
+    'doctor.intent.effect': ({ effect, monochrome }) => `效果意图 · ${chineseDoctorTerm(effect)} · 单色 ${chineseDoctorTerm(monochrome)}`,
     'doctor.intent.sample': ({ sampleName, license }) => `来源 · 示例 ${sampleName} · ${license}`,
     'doctor.counts': () => 'Icon 医生问题计数',
     'doctor.count.error': () => '错误',
@@ -322,6 +373,9 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'doctor.issue.appliesTo': () => '适用于',
     'doctor.issue.affectedArtifacts': () => '受影响的产物',
     'doctor.issue.sources': () => '来源',
+    'doctor.issue.generic.title': ({ ruleId }) => `诊断问题 · ${ruleId}`,
+    'doctor.issue.generic.summary': () => '此规范检查未通过；请查看规则标识和受影响产物。',
+    'doctor.issue.generic.nextAction': () => '修正项目后重新运行下载验证。',
     'doctor.copy': () => '复制诊断信息',
     'doctor.atomicNote': () => '点击后会验证不可变快照；仅在所有目标和最终 ZIP 都通过后才开始下载。',
     'doctor.issue.iosClear.title': () => 'Clear 外观由系统派生',
@@ -330,6 +384,24 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'doctor.issue.webManifest.title': () => 'Manifest 片段集成',
     'doctor.issue.webManifest.summary': () => '产品仅输出 icons 片段；用户仍需负责完整 Manifest 和安全安装上下文。',
     'doctor.issue.webManifest.nextAction': () => '仅将生成的 icons 成员合并到完整的安全上下文 Web App Manifest 中。',
+    'doctor.issue.androidSafeZone.title': () => 'Adaptive 图标安全区复核',
+    'doctor.issue.androidSafeZone.summary': () => '保守 66dp 区域外的重要标志细节需要复核；72dp 遮罩视口是独立数值。',
+    'doctor.issue.androidSafeZone.nextAction': () => '打开“自定义 Android / Adaptive”，减小缩放或重新居中位置，然后复核遮罩预览。',
+    'doctor.issue.androidPlayMask.title': () => 'Google Play 遮罩复核',
+    'doctor.issue.androidPlayMask.summary': () => '上架图标应保持完整方形，因为 Google Play 会应用自己的遮罩。',
+    'doctor.issue.androidPlayMask.nextAction': () => '打开“自定义 Android / Play Store”，使用不含预制遮罩的不透明完整方形背景。',
+    'doctor.issue.androidPlayShadow.title': () => 'Google Play 外阴影复核',
+    'doctor.issue.androidPlayShadow.summary': () => '上架图标不应预制 Google Play 动态添加的外阴影。',
+    'doctor.issue.androidPlayShadow.nextAction': () => '打开“自定义 Android / Adaptive”并移除贴合阴影或投射阴影；Play Store 图标会继承此效果设置。',
+    'doctor.issue.webSafeZone.title': () => 'Maskable 图标安全区复核',
+    'doctor.issue.webSafeZone.summary': () => '最小尺寸 40% 半径的居中圆之外的重要内容需要复核。',
+    'doctor.issue.webSafeZone.nextAction': () => '打开“自定义 Web / Maskable”，减小缩放或重新居中位置，然后复核安全区预览。',
+    'doctor.issue.webTransparency.title': () => 'Maskable 透明度复核',
+    'doctor.issue.webTransparency.summary': () => '透明的 Maskable 像素需要复核，因为用户代理可能用任意纯色合成。',
+    'doctor.issue.webTransparency.nextAction': () => '打开“自定义 Web / Maskable”并使用不透明背景，或确认可接受任意浏览器合成。',
+    'doctor.issue.iosDarkTransparency.title': () => 'Dark 外观需要透明度',
+    'doctor.issue.iosDarkTransparency.summary': () => '已启用的 iOS Dark 外观必须包含透明像素。',
+    'doctor.issue.iosDarkTransparency.nextAction': () => '使用透明的 Dark 背景，或在下载前禁用 Dark 外观。',
     'status.chooseSource': () => '请选择图标或其他来源以开始。',
     'status.sampleSelected': ({ sampleName }) => `已选择示例 · ${sampleName} · 可导出`,
     'status.recoverySaved': () => '已保存恢复快照 · 项目文件仍是长期事实来源',
@@ -349,6 +421,36 @@ const sourceExampleDescriptionIds = Object.freeze({
 } as const satisfies Readonly<Record<string, MessageId>>)
 
 const doctorIssueMessageIds = Object.freeze({
+  'android.launcher.adaptive.safe-zone': Object.freeze({
+    title: 'doctor.issue.androidSafeZone.title',
+    summary: 'doctor.issue.androidSafeZone.summary',
+    nextAction: 'doctor.issue.androidSafeZone.nextAction',
+  }),
+  'android.play.icon.no-pre-mask': Object.freeze({
+    title: 'doctor.issue.androidPlayMask.title',
+    summary: 'doctor.issue.androidPlayMask.summary',
+    nextAction: 'doctor.issue.androidPlayMask.nextAction',
+  }),
+  'android.play.icon.no-outer-shadow': Object.freeze({
+    title: 'doctor.issue.androidPlayShadow.title',
+    summary: 'doctor.issue.androidPlayShadow.summary',
+    nextAction: 'doctor.issue.androidPlayShadow.nextAction',
+  }),
+  'web.maskable.safe-zone': Object.freeze({
+    title: 'doctor.issue.webSafeZone.title',
+    summary: 'doctor.issue.webSafeZone.summary',
+    nextAction: 'doctor.issue.webSafeZone.nextAction',
+  }),
+  'web.maskable.transparency': Object.freeze({
+    title: 'doctor.issue.webTransparency.title',
+    summary: 'doctor.issue.webTransparency.summary',
+    nextAction: 'doctor.issue.webTransparency.nextAction',
+  }),
+  'ios.appicon.dark-has-transparency': Object.freeze({
+    title: 'doctor.issue.iosDarkTransparency.title',
+    summary: 'doctor.issue.iosDarkTransparency.summary',
+    nextAction: 'doctor.issue.iosDarkTransparency.nextAction',
+  }),
   'ios.appicon.clear-system-derived': Object.freeze({
     title: 'doctor.issue.iosClear.title',
     summary: 'doctor.issue.iosClear.summary',
@@ -432,5 +534,11 @@ export function translateDoctorIssue(
         summary: translate(locale, ids.summary),
         nextAction: translate(locale, ids.nextAction),
       })
-    : Object.freeze({ title: issue.title, summary: issue.summary, nextAction: issue.nextAction })
+    : locale === 'en'
+      ? Object.freeze({ title: issue.title, summary: issue.summary, nextAction: issue.nextAction })
+      : Object.freeze({
+          title: translate(locale, 'doctor.issue.generic.title', { ruleId: issue.ruleId }),
+          summary: translate(locale, 'doctor.issue.generic.summary'),
+          nextAction: translate(locale, 'doctor.issue.generic.nextAction'),
+        })
 }

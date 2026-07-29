@@ -384,11 +384,73 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: '来源' })).toBeVisible()
     expect(screen.getByRole('heading', { name: '实时预览' })).toBeVisible()
     expect(screen.getByRole('button', { name: '下载 ZIP' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('tab', { name: '图像' }))
+    expect(screen.getByRole('button', { name: '试用示例' })).toBeVisible()
+    fireEvent.click(screen.getByRole('tab', { name: '文字' }))
+    fireEvent.change(screen.getByRole('textbox', { name: '文字' }), { target: { value: '中文' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('请输入 1–12 个 ASCII 字符，且首尾不能有空格。')
 
     view.unmount()
     render(<App />)
     expect(screen.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
   })
+
+  it('retranslates authoring, project, target, recovery, and help messages without moving focus or writing history', async () => {
+    stubDesktopCompareLayout()
+    const { service: recovery, save: recoverySave } = memoryRecovery()
+    render(<App recovery={recovery} />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
+    fireEvent.click(screen.getByRole('radio', { name: new RegExp(sourceExamples[0].name) }))
+    await waitFor(() => expect(recoverySave).toHaveBeenCalledOnce(), { timeout: 1_500 })
+    recoverySave.mockClear()
+
+    const includeWeb = screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' })
+    fireEvent.click(includeWeb)
+    expect(screen.getByRole('status')).toHaveTextContent('Web · Excluded')
+
+    const scale = screen.getByRole('slider', { name: 'Foreground scale' })
+    scale.focus()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+      target: { value: 'zh-CN' },
+    })
+
+    expect(screen.getByRole('slider', { name: '前景缩放' })).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('Web · 已排除')
+    expect(screen.getByRole('heading', { name: '前景' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: '背景' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: '目标' })).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: '在预览和下载中包含 Web' })).not.toBeChecked()
+    const foregroundPanel = screen.getByRole('heading', { name: '前景' }).closest('[data-workbench-section="foreground"]')
+    expect(foregroundPanel).not.toBeNull()
+    expect(within(foregroundPanel as HTMLElement).getByText('共享')).toBeVisible()
+    expect(screen.getByRole('textbox', { name: '背景十六进制值' })).toBeVisible()
+    const exactScale = screen.getByRole('spinbutton', { name: '前景缩放精确值' })
+    fireEvent.change(exactScale, { target: { value: 'not-a-number' } })
+    expect(screen.getByText('前景缩放必须是数值。')).toHaveAttribute('role', 'alert')
+    fireEvent.change(screen.getByRole('combobox', { name: '显示语言' }), { target: { value: 'en' } })
+    expect(screen.getByText('Foreground scale requires a numeric value.')).toHaveAttribute('role', 'alert')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    const retransmittedExactScale = screen.getByRole('spinbutton', { name: '前景缩放精确值' })
+    expect(screen.getByText('前景缩放必须是数值。')).toHaveAttribute('role', 'alert')
+    fireEvent.keyDown(retransmittedExactScale, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: '自定义 Android' }))
+    expect(screen.getByLabelText('Android Adaptive 缩放覆盖状态')).toHaveTextContent('继承')
+    expect(screen.getByRole('button', { name: '将 Android Adaptive 重置为 共享' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '图层' }))
+    expect(screen.getByText('构图来源并应用无。')).toBeVisible()
+    const publicInformation = screen.getByRole('contentinfo', { name: '公共信息' })
+    expect(within(publicInformation).getByRole('link', { name: '隐私' })).toHaveAttribute('href', '/privacy.html')
+    expect(within(publicInformation).getByRole('link', { name: '第三方声明' })).toHaveAttribute('href', '/notices.html')
+    expect(within(publicInformation).getByRole('link', { name: '规范来源' })).toHaveAttribute('href', '/sources.html')
+    expect(within(publicInformation).getByRole('link', { name: '集成帮助' })).toHaveAttribute('href', '/integration.html')
+
+    await waitFor(() => expect(recoverySave).toHaveBeenCalledOnce(), { timeout: 1_500 })
+    recoverySave.mockClear()
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
+    expect(recoverySave).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '撤销' })).toBeEnabled()
+  }, 10_000)
 
   it('keeps one Source to Doctor delivery journey bilingual without changing project facts', async () => {
     const issue = {
@@ -440,6 +502,10 @@ describe('App', () => {
     expect(await screen.findByText('Last export passed')).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 verified artifact')
     fireEvent.click(screen.getByRole('button', { name: 'Show details' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
+    const englishDiagnostics = writeText.mock.calls[0][0]
+    writeText.mockClear()
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
       target: { value: 'zh-CN' },
@@ -451,11 +517,12 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: '保存项目' })).toBeEnabled()
     expect(screen.getByRole('heading', { name: 'Icon 医生' })).toBeVisible()
     expect(screen.getByText('上次导出已通过')).toBeVisible()
-    expect(screen.getByRole('status')).toHaveTextContent('已下载 icon-delivery.zip · 1 个已验证产物')
+    expect(screen.getByRole('status')).toHaveTextContent('已复制 Icon 医生诊断信息 · 已排除项目数据')
     expect(screen.getByText('web · web.canonical.fact')).toBeVisible()
-    expect(screen.getByText('Canonical English diagnostic').closest('li')).toHaveTextContent(
+    expect(screen.getByText('诊断问题 · web.canonical.fact').closest('li')).toHaveTextContent(
       'web-icon-192 (web/icons/icon-192.png)',
     )
+    expect(screen.getByText('效果意图 · 无 · 单色 无')).toBeVisible()
     expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled()
 
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
@@ -463,6 +530,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '复制诊断信息' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
+    expect(writeText.mock.calls[0][0]).toBe(englishDiagnostics)
     expect(writeText.mock.calls[0][0]).toContain('web.canonical.fact')
     expect(writeText.mock.calls[0][0]).toContain('Canonical English diagnostic')
 
