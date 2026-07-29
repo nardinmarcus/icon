@@ -1,0 +1,210 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Download, type Page } from '@playwright/test'
+import { unzipSync } from 'fflate'
+
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://api.iconify.design/**', (route) => route.abort('blockedbyclient'))
+})
+
+async function downloadBytes(download: Download): Promise<Buffer> {
+  const stream = await download.createReadStream()
+  if (!stream) throw new Error('Download stream is unavailable.')
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks)
+}
+
+async function saveProject(page: Page, locale: 'en' | 'zh-CN'): Promise<Buffer> {
+  const labels = locale === 'en'
+    ? { menu: 'File', save: 'Save Project' }
+    : { menu: '文件', save: '保存项目' }
+  const details = page.locator('details').filter({ has: page.getByText(labels.menu, { exact: true }) })
+  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
+    await details.locator('summary').click()
+  }
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: labels.save }).click()
+  const bytes = await downloadBytes(await downloadPromise)
+  await expect(page.getByRole('status')).toContainText(locale === 'en' ? 'verified project round trip' : '项目往返验证通过')
+  if (await details.evaluate((element) => (element as HTMLDetailsElement).open)) {
+    await details.locator('summary').click()
+  }
+  return bytes
+}
+
+async function exportProject(page: Page, locale: 'en' | 'zh-CN'): Promise<Buffer> {
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: locale === 'en' ? 'Download ZIP' : '下载 ZIP' }).click()
+  const bytes = await downloadBytes(await downloadPromise)
+  await expect(page.getByText(locale === 'en' ? 'Last export passed' : '上次导出已通过')).toBeVisible()
+  return bytes
+}
+
+async function recoverySnapshot(page: Page): Promise<Readonly<{
+  id: string
+  formatVersion: number
+  updatedAt: number
+  byteLength: number
+  sha256: string
+  bytes: readonly number[]
+}>> {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('icon-recovery', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const database = request.result
+      const transaction = database.transaction('snapshots', 'readonly')
+      const getRequest = transaction.objectStore('snapshots').get('current-project')
+      getRequest.onerror = () => reject(getRequest.error)
+      getRequest.onsuccess = () => {
+        const record = getRequest.result as {
+          id: string
+          formatVersion: number
+          updatedAt: number
+          byteLength: number
+          sha256: string
+          bytes: Uint8Array
+        } | undefined
+        if (!record) {
+          reject(new Error('Expected a recovery snapshot.'))
+          return
+        }
+        resolve({ ...record, bytes: Array.from(record.bytes) })
+      }
+      transaction.oncomplete = () => database.close()
+    }
+  }))
+}
+
+function deliveryEntries(bytes: Buffer): Readonly<Record<string, readonly number[]>> {
+  return Object.fromEntries(Object.entries(unzipSync(bytes))
+    .filter(([entry]) => entry !== 'icon-doctor.json')
+    .map(([entry, value]) => [entry, Array.from(value)]))
+}
+
+async function selectOrbitSample(page: Page): Promise<void> {
+  const orbit = page.getByRole('radio', { name: /^Orbit / })
+  await page.locator('label').filter({ has: orbit }).click()
+  await expect(orbit).toBeChecked()
+}
+
+test('Display Locale preserves one complete Source to Doctor delivery journey', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.clock.setFixedTime(new Date('2026-07-29T00:00:00.000Z'))
+  await page.goto('/')
+
+  await expect(page.getByRole('combobox', { name: 'Display Locale' })).toHaveValue('en')
+  await page.getByRole('tab', { name: 'Examples' }).click()
+  await selectOrbitSample(page)
+  await expect(page.getByRole('status')).toContainText('Sample selected · Orbit · ready to export')
+  await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  const recoveryBeforeLocale = await recoverySnapshot(page)
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+  const englishProject = await saveProject(page, 'en')
+  const englishDelivery = await exportProject(page, 'en')
+  await page.getByRole('button', { name: 'Show details' }).click()
+  await expect(page.getByText('ios · ios.appicon.clear-system-derived')).toBeVisible()
+  await expect(page.getByText('web · web.integration.partial-manifest')).toBeVisible()
+
+  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  await expect(page.getByRole('heading', { name: '来源' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: '示例' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('heading', { name: '实时预览' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Icon 医生' })).toBeVisible()
+  await expect(page.getByText('Clear 外观由系统派生')).toBeVisible()
+  const clearAppearanceIssue = page.locator('[data-doctor-issue="ios:ios.appicon.clear-system-derived"]')
+  await expect(clearAppearanceIssue).toHaveAttribute('data-severity', 'info')
+  await expect(clearAppearanceIssue).toContainText('info')
+  await expect(page.getByText('Manifest 片段集成')).toBeVisible()
+  await expect(page.getByRole('button', { name: '撤销' })).toBeDisabled()
+  await page.waitForTimeout(850)
+  expect(await recoverySnapshot(page)).toEqual(recoveryBeforeLocale)
+
+  const chineseProject = await saveProject(page, 'zh-CN')
+  const chineseDelivery = await exportProject(page, 'zh-CN')
+  expect(chineseProject).toEqual(englishProject)
+  expect(chineseDelivery).toEqual(englishDelivery)
+  expect(deliveryEntries(chineseDelivery)).toEqual(deliveryEntries(englishDelivery))
+
+  const englishProjectJson = new TextDecoder().decode(unzipSync(englishProject)['project.json'])
+  expect(englishProjectJson).not.toContain('displayLocale')
+  expect(englishProjectJson).not.toContain('zh-CN')
+  const englishDoctorJson = new TextDecoder().decode(unzipSync(englishDelivery)['icon-doctor.json'])
+  const chineseDoctorJson = new TextDecoder().decode(unzipSync(chineseDelivery)['icon-doctor.json'])
+  expect(chineseDoctorJson).toBe(englishDoctorJson)
+  const report = JSON.parse(chineseDoctorJson) as {
+    project: unknown
+    issues: readonly { ruleId: string; severity: string; title: string }[]
+    artifacts: readonly { target: string; path: string; mediaType: string; sha256: string; sourceRuleIds: readonly string[] }[]
+  }
+  expect(report.issues).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      ruleId: 'ios.appicon.clear-system-derived',
+      severity: 'info',
+      title: 'Clear appearance is system-derived',
+    }),
+    expect.objectContaining({
+      ruleId: 'web.integration.partial-manifest',
+      title: 'Manifest fragment integration',
+    }),
+  ]))
+  expect(report.artifacts.length).toBeGreaterThan(0)
+  expect(report.artifacts.every((artifact) => (
+    /^[\x20-\x7e]+$/.test(artifact.target)
+    && /^[\x20-\x7e]+$/.test(artifact.path)
+    && /^[\x20-\x7e]+$/.test(artifact.mediaType)
+    && /^[a-f0-9]{64}$/.test(artifact.sha256)
+    && artifact.sourceRuleIds.every((ruleId) => /^[\x20-\x7e]+$/.test(ruleId))
+  ))).toBe(true)
+
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
+  await expect(page.getByRole('group', { name: '当前来源' })).toContainText('Orbit')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+})
+
+test('Display Locale stays keyboard and focus usable without compact overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.goto('/')
+
+  const locale = page.getByRole('combobox', { name: 'Display Locale' })
+  const bounds = await locale.boundingBox()
+  expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(44)
+  expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await page.keyboard.press('Tab')
+  await expect(locale).toBeFocused()
+  const focusStyle = await locale.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return {
+      outlineOffset: Number.parseFloat(style.outlineOffset),
+      outlineWidth: Number.parseFloat(style.outlineWidth),
+      outlineStyle: style.outlineStyle,
+    }
+  })
+  expect(focusStyle.outlineStyle).not.toBe('none')
+  expect(focusStyle.outlineWidth).toBeGreaterThanOrEqual(2)
+  expect(focusStyle.outlineOffset).toBeGreaterThanOrEqual(3)
+
+  await locale.selectOption('zh-CN')
+  await expect(page.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
+  await expect(page.getByRole('combobox', { name: '显示语言' })).toBeFocused()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  const bannerMetrics = await page.getByRole('banner').evaluate((banner) => ({
+    clientWidth: banner.clientWidth,
+    scrollWidth: banner.scrollWidth,
+  }))
+  expect(bannerMetrics.scrollWidth).toBeLessThanOrEqual(bannerMetrics.clientWidth)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+  await page.getByRole('tab', { name: '示例' }).click()
+  await selectOrbitSample(page)
+  await expect(page.getByRole('img', { name: '已渲染的图标预览' })).toBeVisible()
+  const axe = await new AxeBuilder({ page }).withTags([...WCAG_TAGS]).analyze()
+  expect(axe.violations, JSON.stringify(axe.violations, null, 2)).toEqual([])
+})
