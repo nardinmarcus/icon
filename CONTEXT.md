@@ -40,6 +40,10 @@ _Avoid_: A/B test, experiment, export variant, Compare Versions
 The export-readiness view that reports deterministic errors, reviewable warnings, and informational findings for the current immutable project snapshot.
 _Avoid_: Linter, validation modal
 
+**Compiler-first**:
+The product stance that every creative operation remains part of one reproducible project whose success is a validated platform delivery. Creative breadth is permitted, but never at the expense of platform correctness, traceability, or a single delivery authority.
+_Avoid_: General-purpose icon editor, logo designer, design playground
+
 ## Delivery Language
 
 **Product MVP**:
