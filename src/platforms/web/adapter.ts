@@ -1,10 +1,18 @@
 import { createArtifactNode, textBytes, type ArtifactNode, type PlatformAdapter } from '../../export/artifact'
+import {
+  icoEncoderDeclaration,
+  pngEncoderDeclaration,
+  textEncoderDeclaration,
+  webRendererDeclaration,
+} from '../../export/compiler-dependencies'
 import { encodeIco } from '../../export/ico'
 import { renderProjectPng } from '../../render/raster'
 import { webIntegrationReadme } from './integration-readme'
 
 export const webAdapter: PlatformAdapter<'web'> = Object.freeze({
   target: 'web',
+  renderer: webRendererDeclaration,
+  encoders: Object.freeze([pngEncoderDeclaration, icoEncoderDeclaration, textEncoderDeclaration]),
   async render(plan, signal): Promise<readonly ArtifactNode[]> {
     signal?.throwIfAborted()
     const { definitions, fixtures, profile, renderProjects } = plan

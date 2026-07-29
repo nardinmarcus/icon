@@ -1,10 +1,17 @@
 import { createArtifactNode, textBytes, type ArtifactNode, type PlatformAdapter } from '../../export/artifact'
+import {
+  iosRendererDeclaration,
+  pngEncoderDeclaration,
+  textEncoderDeclaration,
+} from '../../export/compiler-dependencies'
 import { renderIosAppearancePng, type IosAppearance } from './appearance'
 import { serializeIosContents } from './contents'
 import { serializeIosIntegrationReadme } from './integration-readme'
 
 export const iosAdapter: PlatformAdapter<'ios'> = Object.freeze({
   target: 'ios',
+  renderer: iosRendererDeclaration,
+  encoders: Object.freeze([pngEncoderDeclaration, textEncoderDeclaration]),
   async render(plan, signal): Promise<readonly ArtifactNode[]> {
     signal?.throwIfAborted()
     const { definitions, fixtures, profile, renderProjects } = plan

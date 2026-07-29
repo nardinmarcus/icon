@@ -3,7 +3,7 @@ import { copyFile, cp, lstat, mkdir, readFile, rm, writeFile } from 'node:fs/pro
 import path from 'node:path'
 import process from 'node:process'
 import { unzipSync } from 'fflate'
-import { loadProductExportRuntime } from '../fixture-catalog.mjs'
+import { deliveryArtifactsFromManifest, loadProductExportRuntime } from '../fixture-catalog.mjs'
 import { inspectPng } from '../png.mjs'
 
 const root = process.cwd()
@@ -122,7 +122,8 @@ function parseIco(buffer, relativePath) {
   })
 }
 
-const { fixtureCatalog, validateClosedDoctorReport } = await loadProductExportRuntime(root)
+const runtime = await loadProductExportRuntime(root)
+const { fixtureCatalog, validateClosedDoctorReport } = runtime
 const { spec, artifacts: contract } = fixtureCatalog.get('web')
 await mkdir(evidenceRoot, { recursive: true })
 await rm(sampleRoot, { recursive: true, force: true })
@@ -134,8 +135,10 @@ if (process.env.ICON_EXPORT_ZIP) {
   const entries = unzipSync(await readFile(exportZip))
   const report = JSON.parse(Buffer.from(entries['icon-doctor.json']).toString('utf8'))
   const webFixture = report.fixtures?.find((fixture) => fixture.target === 'web')
+  let deliveryArtifacts
   try {
     await validateClosedDoctorReport(report)
+    deliveryArtifacts = await deliveryArtifactsFromManifest(runtime, report, entries)
   } catch (error) {
     fail(
       'web.generated-doctor',
@@ -151,7 +154,7 @@ if (process.env.ICON_EXPORT_ZIP) {
   ) {
     fail('web.generated-profile', exportZip, { status: report.status, schemaVersion: report.schemaVersion, profile: webFixture?.profile }, 'a closed Doctor v7 Web MVP export', 'Generate the current Web MVP product ZIP.')
   }
-  const webArtifacts = report.artifacts.filter((artifact) => artifact.target === 'web')
+  const webArtifacts = deliveryArtifacts.filter((artifact) => artifact.target === 'web')
   for (const artifact of webArtifacts) {
     const entryPath = `web/${artifact.path}`
     const bytes = entries[entryPath]

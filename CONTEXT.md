@@ -48,6 +48,14 @@ _Avoid_: Platform recipe, copied recipe, target variant
 A deterministic file required by an Enabled Target's delivery contract and generated from that target's resolved Shared Recipe and Target Override. Its size, format, and path are compiler-owned output properties, not independent editing contexts.
 _Avoid_: Canvas, design variant, custom export
 
+**Delivery Compilation Attempt**:
+One immutable, snapshot-bound execution of the Delivery Compiler. It owns the exact Icon Project and dependency identities, schedules every Enabled Target with the active target prioritized, retains the resulting Artifact bytes, and publishes immutable Delivery Manifest revisions before finalizing Icon Doctor and Download without rendering twice.
+_Avoid_: Mutable export session, background download job, gallery compiler
+
+**Delivery Manifest**:
+The sole revisioned file inventory for one Delivery Compilation Attempt. It records explicit per-target status and facts for real completed Artifacts only, never predicted paths or bytes; its final all-ready revision is Download's file authority, while Icon Doctor exposes a compatibility projection of the same entries.
+_Avoid_: Predicted file tree, Doctor artifact list, ZIP plan
+
 **Artifact Gallery**:
 The read-only inspection surface for an Enabled Target's actual compiled Artifacts bound to the current immutable project snapshot, including their appearance, format, path, and status projected from the project's single Icon Doctor report. It never substitutes preview approximations, runs separate validation, or exports files; pending or failed compilation is explicit, and selecting an Artifact changes inspection only.
 _Avoid_: Size editor, canvas gallery, export browser

@@ -1,4 +1,11 @@
+import { IconError } from '../core/IconError'
 import { artifactArchivePath, isPlatformArtifact, type StagedArtifactNode } from '../export/artifact'
+import {
+  doctorArtifactProjectionFromManifest,
+  verifyDeliveryManifestRevision,
+  type DeliveryManifestRevision,
+  type DoctorArtifactProjection,
+} from '../export/delivery-manifest'
 import type {
   AndroidLegacyShape,
   BackgroundRecipe,
@@ -89,6 +96,7 @@ export type DoctorReport = Readonly<{
     sha256: string
     sourceRuleIds: readonly string[]
   }>[]
+  deliveryManifest?: DeliveryManifestRevision
 }>
 
 function reportBackground(background: BackgroundRecipe): ReportBackground {
@@ -132,6 +140,7 @@ export async function createDoctorReport(
   nodes: readonly StagedArtifactNode[],
   plans: readonly TargetDeliveryPlan[],
   issues: readonly DoctorIssue[],
+  deliveryManifest?: DeliveryManifestRevision,
 ): Promise<DoctorReport> {
   const androidPlan = plans.find((plan) => plan.target === 'android')
   if (!androidPlan || androidPlan.target !== 'android') throw new Error('Doctor requires an Android delivery plan.')
@@ -159,6 +168,37 @@ export async function createDoctorReport(
         },
       }
     })
+
+  const stagedArtifacts: readonly DoctorArtifactProjection[] = [...nodes]
+    .sort((left, right) => artifactArchivePath(left).localeCompare(artifactArchivePath(right)))
+    .map((node) => ({
+      target: isPlatformArtifact(node) ? node.target : node.scope,
+      path: node.relativePath,
+      mediaType: node.mediaType,
+      byteLength: node.byteLength,
+      sha256: node.sha256,
+      sourceRuleIds: node.sourceRuleIds,
+    }))
+  let artifacts = stagedArtifacts
+  if (deliveryManifest) {
+    await verifyDeliveryManifestRevision(deliveryManifest)
+    if (!deliveryManifest.isFinal) {
+      throw new IconError('doctor.manifest-final', 'Doctor can close only a final Delivery Manifest revision.')
+    }
+    const manifestArtifacts = doctorArtifactProjectionFromManifest(deliveryManifest)
+    const sortedManifestArtifacts = [...manifestArtifacts].sort((left, right) => {
+      const leftPath = left.target === 'export' ? left.path : `${left.target}/${left.path}`
+      const rightPath = right.target === 'export' ? right.path : `${right.target}/${right.path}`
+      return leftPath.localeCompare(rightPath)
+    })
+    if (JSON.stringify(sortedManifestArtifacts) !== JSON.stringify(stagedArtifacts)) {
+      throw new IconError(
+        'doctor.manifest-projection',
+        'Doctor Artifact projection differs from the final Delivery Manifest.',
+      )
+    }
+    artifacts = manifestArtifacts
+  }
 
   const report: DoctorReport = {
     schemaVersion: 7,
@@ -205,16 +245,8 @@ export async function createDoctorReport(
       hash: foregroundEffectsFixture.fixtureHash,
     }],
     fixtures,
-    artifacts: [...nodes]
-      .sort((left, right) => artifactArchivePath(left).localeCompare(artifactArchivePath(right)))
-      .map((node) => ({
-        target: isPlatformArtifact(node) ? node.target : node.scope,
-        path: node.relativePath,
-        mediaType: node.mediaType,
-        byteLength: node.byteLength,
-        sha256: node.sha256,
-        sourceRuleIds: node.sourceRuleIds,
-      })),
+    artifacts,
+    ...(deliveryManifest ? { deliveryManifest } : {}),
   }
   await validateClosedDoctorReport(report)
   return report

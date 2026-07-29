@@ -1,0 +1,466 @@
+// @vitest-environment node
+
+import { describe, expect, it, vi } from 'vitest'
+import type { ProjectDocument, Target } from '../model/types'
+import type {
+  ArtifactNode,
+  CompilerDependencyDeclaration,
+  PlatformAdapter,
+} from './artifact'
+import { sha256Hex } from './artifact'
+import {
+  createDeliveryCompiler,
+  type DeliveryManifestRevision,
+} from './delivery-compiler'
+
+type Deferred<T> = Readonly<{
+  promise: Promise<T>
+  resolve(value: T): void
+  reject(reason: unknown): void
+}>
+
+function deferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = () => {}
+  let reject: (reason: unknown) => void = () => {}
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
+
+function dependency(id: string, version = '1.0.0'): CompilerDependencyDeclaration {
+  return { id, version, contract: `${id}-contract-${version}` }
+}
+
+function project(
+  enabledTargets: readonly Target[] = ['android', 'ios', 'web'],
+  name = 'Attempt sample',
+): ProjectDocument {
+  return {
+    schemaVersion: 10,
+    name,
+    enabledTargets,
+    source: {
+      kind: 'raster',
+      name,
+      byteLength: 4,
+      originalMediaType: 'image/png',
+      width: 1,
+      height: 1,
+      rgba: new Uint8ClampedArray([12, 34, 56, 255]),
+      alphaBounds: { minX: 0, minY: 0, width: 1, height: 1 },
+      normalizedPng: new Uint8Array([1, 2, 3, 4]),
+      sha256: 'a'.repeat(64),
+    },
+    sourceOrigin: { kind: 'upload' },
+    recipe: {
+      background: { kind: 'solid', color: { red: 0, green: 0, blue: 0, alpha: 255 } },
+      foreground: { scale: 1, positionX: 0, positionY: 0, padding: 0, trim: false, effect: 'none' },
+    },
+    overrides: {},
+  }
+}
+
+function catalogProject(): ProjectDocument {
+  const base = project(['web'], 'Catalog sample')
+  return {
+    ...base,
+    source: {
+      kind: 'catalog',
+      name: 'Catalog sample',
+      intent: {
+        provider: 'fixture-provider',
+        collectionId: 'fixture-collection',
+        iconId: 'fixture-icon',
+        variant: 'default',
+        colorMode: 'monochrome',
+        color: { red: 12, green: 34, blue: 56, alpha: 255 },
+      },
+      provenance: {
+        collectionName: 'Fixture Collection',
+        nativeVariants: ['default'],
+        registryId: 'fixture-registry',
+        registryVersion: '2.0.0',
+        registryHash: `sha256-${'b'.repeat(64)}`,
+        resolverId: 'fixture-resolver',
+        resolverVersion: '3.0.0',
+        resolverHash: `sha256-${'c'.repeat(64)}`,
+        rawAssetSha256: 'd'.repeat(64),
+        normalizedAssetSha256: 'e'.repeat(64),
+        author: 'Fixture Author',
+        license: {
+          status: 'unavailable',
+          text: { status: 'unavailable' },
+        },
+        sourceUrl: 'https://example.test/icon',
+        brand: false,
+      },
+      canonicalAsset: {
+        kind: 'path-only-svg',
+        name: 'Catalog sample',
+        byteLength: 16,
+        viewBox: { minX: 0, minY: 0, width: 1, height: 1 },
+        paths: [{
+          d: 'M0 0h1v1z',
+          fill: { red: 12, green: 34, blue: 56, alpha: 255 },
+          fillRule: 'nonzero',
+          opacity: 1,
+        }],
+        filledBounds: { minX: 0, minY: 0, width: 1, height: 1 },
+        normalizedSource: '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>',
+        sha256: 'e'.repeat(64),
+      },
+      sha256: 'e'.repeat(64),
+    },
+    sourceOrigin: { kind: 'catalog' },
+  }
+}
+
+async function node(
+  target: Target,
+  options: Readonly<{
+    artifactId?: string
+    variantId?: string
+    relativePath?: string
+    bytes?: Uint8Array
+  }> = {},
+): Promise<ArtifactNode> {
+  const bytes = options.bytes?.slice() ?? new TextEncoder().encode(target)
+  return {
+    artifactId: options.artifactId ?? `${target}-fixture`,
+    ...(options.variantId ? { variantId: options.variantId } : {}),
+    target,
+    relativePath: options.relativePath ?? 'artifact.txt',
+    mediaType: 'text/plain',
+    bytes,
+    byteLength: bytes.byteLength,
+    sha256: await sha256Hex(bytes),
+    sourceRuleIds: [`${target}.fixture.rule`],
+    fixture: {
+      specId: `${target}-spec`,
+      specVersion: '1.0.0',
+      specHash: `sha256-${'1'.repeat(64)}`,
+      contractId: `${target}-contract`,
+      contractVersion: '2.0.0',
+      contractHash: `sha256-${'2'.repeat(64)}`,
+      profile: 'mvp',
+    },
+  }
+}
+
+function adapter(
+  target: Target,
+  render: PlatformAdapter['render'] = async () => [await node(target)],
+  renderer = dependency(`${target}-renderer`),
+): PlatformAdapter {
+  return {
+    target,
+    renderer,
+    encoders: [dependency(`${target}-encoder`)],
+    render,
+  }
+}
+
+function compiler(adapters: readonly PlatformAdapter[]) {
+  return createDeliveryCompiler({
+    adapters,
+    validate: async () => {},
+    verifyFixtures: async () => [],
+    diagnose: async () => [],
+    compiler: dependency('fixture-delivery-compiler'),
+    packageEncoder: dependency('fixture-zip-encoder'),
+  })
+}
+
+function targetStatus(revision: DeliveryManifestRevision, target: Target) {
+  return revision.targets.find((candidate) => candidate.target === target)
+}
+
+describe('Delivery Compilation Attempt', () => {
+  it('snapshots the Icon Project and every output-affecting dependency identity once', async () => {
+    const renderer = dependency('mutable-web-renderer', '7.0.0') as {
+      id: string
+      version: string
+      contract: string
+    }
+    let renderedSource: ProjectDocument['source'] | undefined
+    const input = project(['web'])
+    const configuredAdapter = adapter('web', async (plan) => {
+        if (plan.target !== 'web') throw new Error('Expected Web plan.')
+        renderedSource = plan.renderProjects.regular.source
+        return [await node('web')]
+      }, renderer)
+    const mutableAdapter = configuredAdapter as unknown as {
+      renderer: typeof renderer
+      render: PlatformAdapter['render']
+    }
+    const deliveryCompiler = compiler([configuredAdapter])
+
+    const attempt = await deliveryCompiler.createAttempt(input)
+    if (input.source.kind !== 'raster') throw new Error('Expected raster fixture.')
+    input.source.rgba.fill(0)
+    input.source.normalizedPng.fill(0)
+    renderer.version = 'mutated-after-attempt'
+    renderer.contract = 'mutated-after-attempt'
+    mutableAdapter.render = async () => [await node('web', { relativePath: 'mutated.txt' })]
+
+    const prepared = await attempt.prepare()
+
+    if (renderedSource?.kind !== 'raster') throw new Error('Expected isolated raster source.')
+    expect(Array.from(renderedSource.rgba)).toEqual([12, 34, 56, 255])
+    expect(Array.from(renderedSource.normalizedPng)).toEqual([1, 2, 3, 4])
+    expect(attempt.projectIdentity).toMatch(/^sha256-[a-f0-9]{64}$/)
+    expect(attempt.dependencies).toMatchObject({
+      identity: expect.stringMatching(/^sha256-[a-f0-9]{64}$/),
+      compiler: { id: 'fixture-delivery-compiler', version: '1.0.0' },
+      renderers: expect.arrayContaining([
+        expect.objectContaining({ id: 'mutable-web-renderer', version: '7.0.0' }),
+      ]),
+      encoders: expect.arrayContaining([
+        expect.objectContaining({ id: 'web-encoder', version: '1.0.0' }),
+        expect.objectContaining({ id: 'fixture-zip-encoder', version: '1.0.0' }),
+      ]),
+      fixtures: expect.arrayContaining([
+        expect.objectContaining({ id: 'web-pwa-icons-spec' }),
+        expect.objectContaining({ id: 'web-mvp-artifacts' }),
+        expect.objectContaining({ id: 'foreground-effects' }),
+      ]),
+    })
+    expect(Object.isFrozen(attempt.dependencies)).toBe(true)
+    expect(Object.isFrozen(attempt.dependencies.renderers)).toBe(true)
+    expect(attempt.dependencies.renderers.find(({ id }) => id === 'mutable-web-renderer')?.version).toBe('7.0.0')
+    expect(prepared.manifest.entries.map(({ path }) => path)).toEqual(['artifact.txt'])
+  })
+
+  it('fails a target without publishing Artifact facts that disagree with compiled bytes', async () => {
+    const artifact = await node('web')
+    const forged = { ...artifact, byteLength: artifact.byteLength + 1 }
+    const attempt = await compiler([
+      adapter('web', async () => [forged]),
+    ]).createAttempt(project(['web']))
+
+    await expect(attempt.prepare()).rejects.toThrow('compiled bytes')
+    expect(targetStatus(attempt.manifest, 'web')?.status).toBe('failed')
+    expect(attempt.manifest.entries).toEqual([])
+  })
+
+  it('publishes immutable truthful revisions and never predicts entries for a failed target', async () => {
+    const androidGate = deferred<readonly ArtifactNode[]>()
+    const iosGate = deferred<readonly ArtifactNode[]>()
+    const webGate = deferred<readonly ArtifactNode[]>()
+    const revisions: DeliveryManifestRevision[] = []
+    const deliveryCompiler = compiler([
+      adapter('android', () => androidGate.promise),
+      adapter('ios', () => iosGate.promise),
+      adapter('web', () => webGate.promise),
+    ])
+    const attempt = await deliveryCompiler.createAttempt(project(), {
+      onManifest: (revision) => revisions.push(revision),
+    })
+
+    expect(revisions).toHaveLength(1)
+    expect(revisions[0]).toMatchObject({ revision: 0, isFinal: false, entries: [] })
+    expect(revisions[0].targets.map(({ target, status }) => ({ target, status }))).toEqual([
+      { target: 'android', status: 'pending' },
+      { target: 'ios', status: 'pending' },
+      { target: 'web', status: 'pending' },
+    ])
+    const preparing = attempt.prepare()
+
+    androidGate.resolve([await node('android', { relativePath: 'actual-android.txt' })])
+    await vi.waitFor(() => expect(targetStatus(attempt.manifest, 'android')?.status).toBe('ready'))
+    expect(attempt.manifest.entries.map(({ path }) => path)).toEqual(['actual-android.txt'])
+    expect(targetStatus(attempt.manifest, 'ios')?.status).toBe('pending')
+    expect(targetStatus(attempt.manifest, 'web')?.status).toBe('pending')
+
+    iosGate.resolve([await node('ios', { relativePath: 'actual-ios.txt' })])
+    await vi.waitFor(() => expect(targetStatus(attempt.manifest, 'ios')?.status).toBe('ready'))
+    webGate.reject(new Error('Web compiler failed'))
+    await expect(preparing).rejects.toThrow('Web compiler failed')
+
+    expect(targetStatus(attempt.manifest, 'web')).toMatchObject({
+      status: 'failed',
+      failure: { phase: 'render' },
+    })
+    expect(attempt.manifest.entries.map(({ target, path }) => ({ target, path }))).toEqual([
+      { target: 'android', path: 'actual-android.txt' },
+      { target: 'ios', path: 'actual-ios.txt' },
+    ])
+    expect(attempt.manifest.entries.some(({ path }) => path.includes('web'))).toBe(false)
+    expect(revisions.every((revision) => (
+      Object.isFrozen(revision)
+      && Object.isFrozen(revision.targets)
+      && Object.isFrozen(revision.entries)
+    ))).toBe(true)
+    expect(revisions[0].entries).toEqual([])
+  })
+
+  it('projects canonical Artifact identity and provenance without exposing attempt-owned bytes', async () => {
+    const first = await node('web', {
+      artifactId: 'web-fixture',
+      variantId: 'one',
+      relativePath: 'one.txt',
+      bytes: new Uint8Array([1, 2, 3]),
+    })
+    const second = await node('web', {
+      artifactId: 'web-fixture',
+      variantId: 'two',
+      relativePath: 'two.txt',
+      bytes: new Uint8Array([4, 5]),
+    })
+    const attempt = await compiler([
+      adapter('web', async () => [first, second]),
+    ]).createAttempt(catalogProject())
+
+    const prepared = await attempt.prepare()
+    const entries = prepared.manifest.entries.filter(({ target }) => target === 'web')
+
+    expect(entries).toHaveLength(2)
+    expect(entries.map(({ artifactIdentity }) => artifactIdentity)).toEqual([
+      'web:web-fixture:one',
+      'web:web-fixture:two',
+    ])
+    expect(entries[0]).toMatchObject({
+      target: 'web',
+      artifactId: 'web-fixture',
+      variantId: 'one',
+      path: 'one.txt',
+      mediaType: 'text/plain',
+      byteLength: 3,
+      sha256: await sha256Hex(new Uint8Array([1, 2, 3])),
+      provenanceRefs: expect.arrayContaining([
+        expect.objectContaining({ kind: 'source', hash: `sha256-${'e'.repeat(64)}` }),
+        expect.objectContaining({
+          kind: 'registry',
+          id: 'fixture-registry',
+          version: '2.0.0',
+          hash: `sha256-${'b'.repeat(64)}`,
+        }),
+        expect.objectContaining({
+          kind: 'resolver',
+          id: 'fixture-resolver',
+          version: '3.0.0',
+          hash: `sha256-${'c'.repeat(64)}`,
+        }),
+      ]),
+      licenseRefs: [{ status: 'unavailable' }],
+      fixtureRefs: [
+        expect.objectContaining({ kind: 'platform-spec', id: 'web-spec', version: '1.0.0' }),
+        expect.objectContaining({ kind: 'artifact-contract', id: 'web-contract', version: '2.0.0' }),
+      ],
+      ruleRefs: ['web.fixture.rule'],
+    })
+    expect(entries[0]).not.toHaveProperty('bytes')
+    expect(attempt.readArtifactBytes(entries[0].artifactIdentity)).toEqual(new Uint8Array([1, 2, 3]))
+    const bytes = attempt.readArtifactBytes(entries[0].artifactIdentity)
+    bytes?.fill(0)
+    expect(attempt.readArtifactBytes(entries[0].artifactIdentity)).toEqual(new Uint8Array([1, 2, 3]))
+  })
+
+  it('prioritizes the active Enabled Target while keeping every Enabled Target schedulable', async () => {
+    const order: Target[] = []
+    const render = (target: Target): PlatformAdapter['render'] => async () => {
+      order.push(target)
+      return [await node(target)]
+    }
+    const attempt = await compiler([
+      adapter('android', render('android')),
+      adapter('ios', render('ios')),
+      adapter('web', render('web')),
+    ]).createAttempt(project(), { activeTarget: 'web' })
+
+    const prepared = await attempt.prepare()
+
+    expect(order).toEqual(['web', 'android', 'ios'])
+    expect(prepared.manifest.isFinal).toBe(true)
+    expect(prepared.manifest.targets.map(({ target, status }) => ({ target, status }))).toEqual([
+      { target: 'android', status: 'ready' },
+      { target: 'ios', status: 'ready' },
+      { target: 'web', status: 'ready' },
+    ])
+    expect(prepared.manifest.entries.map(({ target }) => target)).toEqual(['android', 'ios', 'web'])
+  })
+
+  it('drops late progress, bytes, and terminal publication after cancellation', async () => {
+    const controller = new AbortController()
+    const gate = deferred<readonly ArtifactNode[]>()
+    const revisions: DeliveryManifestRevision[] = []
+    const packageMock = vi.fn(() => new Uint8Array())
+    const deliveryCompiler = createDeliveryCompiler({
+      adapters: [adapter('web', () => gate.promise)],
+      validate: async () => {},
+      verifyFixtures: async () => [],
+      diagnose: async () => [],
+      package: packageMock,
+      compiler: dependency('fixture-delivery-compiler'),
+      packageEncoder: dependency('fixture-zip-encoder'),
+    })
+    const attempt = await deliveryCompiler.createAttempt(project(['web']), {
+      signal: controller.signal,
+      onManifest: (revision) => revisions.push(revision),
+    })
+    const preparing = attempt.prepare()
+    const cancelled = preparing.then(
+      () => undefined,
+      (error: unknown) => error,
+    )
+    controller.abort('project-cancelled')
+    gate.resolve([await node('web', { relativePath: 'late.txt' })])
+
+    expect(await cancelled).toMatchObject({ name: 'AbortError' })
+    expect(revisions).toHaveLength(1)
+    expect(attempt.manifest.entries).toEqual([])
+    expect(attempt.readArtifactBytes('web:web-fixture')).toBeUndefined()
+    expect(packageMock).not.toHaveBeenCalled()
+  })
+
+  it('supersedes an older attempt when a newer project attempt becomes authoritative', async () => {
+    const firstGate = deferred<readonly ArtifactNode[]>()
+    let calls = 0
+    const revisions: string[] = []
+    const deliveryCompiler = compiler([
+      adapter('web', async () => {
+        calls += 1
+        return calls === 1 ? firstGate.promise : [await node('web', { relativePath: 'current.txt' })]
+      }),
+    ])
+    const stale = await deliveryCompiler.createAttempt(project(['web'], 'Old project'), {
+      onManifest: (revision) => revisions.push(`old:${revision.revision}`),
+    })
+    const stalePreparation = stale.prepare()
+    const superseded = stalePreparation.then(
+      () => undefined,
+      (error: unknown) => error,
+    )
+    await vi.waitFor(() => expect(calls).toBe(1))
+    const current = await deliveryCompiler.createAttempt(project(['web'], 'Current project'), {
+      onManifest: (revision) => revisions.push(`current:${revision.revision}`),
+    })
+    const currentPreparation = current.prepare()
+    firstGate.resolve([await node('web', { relativePath: 'stale.txt' })])
+
+    expect(await superseded).toMatchObject({ name: 'AbortError' })
+    const prepared = await currentPreparation
+    expect(prepared.manifest.entries.map(({ path }) => path)).toEqual(['current.txt'])
+    expect(revisions.filter((revision) => revision.startsWith('old:'))).toEqual(['old:0'])
+    expect(stale.readArtifactBytes('web:web-fixture')).toBeUndefined()
+  })
+
+  it('finalizes the prepared attempt without rendering a second time', async () => {
+    const render = vi.fn(async () => [await node('web')])
+    const attempt = await compiler([adapter('web', render)]).createAttempt(project(['web']))
+
+    const prepared = await attempt.prepare()
+    const result = await attempt.finalize()
+
+    expect(render).toHaveBeenCalledOnce()
+    expect(result).toEqual({
+      filename: 'Attempt-sample.zip',
+      bytes: expect.any(Uint8Array),
+      report: expect.objectContaining({
+        deliveryManifest: prepared.manifest,
+      }),
+    })
+  })
+})

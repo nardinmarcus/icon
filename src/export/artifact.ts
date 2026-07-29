@@ -43,6 +43,12 @@ export type AuxiliaryArtifactNode = Readonly<{
 
 export type StagedArtifactNode = ArtifactNode | AuxiliaryArtifactNode
 
+export type CompilerDependencyDeclaration = Readonly<{
+  id: string
+  version: string
+  contract: string
+}>
+
 export function isPlatformArtifact(node: StagedArtifactNode): node is ArtifactNode {
   return 'target' in node
 }
@@ -57,6 +63,8 @@ export function artifactArchivePath(node: StagedArtifactNode): string {
 
 export type PlatformAdapter<TargetName extends Target = Target> = Readonly<{
   target: TargetName
+  renderer: CompilerDependencyDeclaration
+  encoders: readonly CompilerDependencyDeclaration[]
   render(
     plan: Extract<TargetDeliveryPlan, { target: TargetName }>,
     signal?: AbortSignal,

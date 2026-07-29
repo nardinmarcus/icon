@@ -158,7 +158,20 @@ async function node(target: Target): Promise<ArtifactNode> {
 }
 
 function adapter(target: Target, render?: PlatformAdapter['render']): PlatformAdapter {
-  return { target, render: render ?? (async () => [await node(target)]) }
+  return {
+    target,
+    renderer: {
+      id: `${target}-test-renderer`,
+      version: '1.0.0',
+      contract: `${target}-test-renderer-contract`,
+    },
+    encoders: [{
+      id: `${target}-test-encoder`,
+      version: '1.0.0',
+      contract: `${target}-test-encoder-contract`,
+    }],
+    render: render ?? (async () => [await node(target)]),
+  }
 }
 
 describe('atomic export service', () => {

@@ -1,0 +1,752 @@
+import { canonicalJson } from '../core/canonical-json'
+import { IconError } from '../core/IconError'
+import { isolateProject } from '../model/project'
+import type { ProjectDocument, Target } from '../model/types'
+import { validateArtifactGraph } from '../diagnostics/validate-artifacts'
+import { createDoctorReport, type DoctorReport } from '../diagnostics/report'
+import {
+  acknowledgeDoctorWarnings,
+  doctorIssueFromError,
+  evaluateDoctorIssues,
+  type DoctorIssue,
+} from '../diagnostics/issues'
+import { androidAdapter } from '../platforms/android/adapter'
+import { iosAdapter } from '../platforms/ios/adapter'
+import { webAdapter } from '../platforms/web/adapter'
+import { fixtureCatalog } from '../platforms/fixtures'
+import type { FixtureIntegrityResult } from '../platforms/fixtures'
+import { resolveTargetDeliveryPlan, type TargetDeliveryPlan } from '../platforms/delivery-plan'
+import {
+  isSupportedTarget,
+  orderSupportedTargets,
+  supportedTargetRegistry,
+  supportedTargets,
+} from '../platforms/supported-targets'
+import { verifyForegroundEffectsFixture } from '../render/effects'
+import { sourceExampleCatalog } from '../source-examples/catalog'
+import {
+  artifactArchivePath,
+  assertArtifactPath,
+  isPlatformArtifact,
+  sha256Hex,
+  textBytes,
+  type CompilerDependencyDeclaration,
+  type PlatformAdapter,
+  type StagedArtifactNode,
+} from './artifact'
+import {
+  deliveryCompilerDeclaration,
+  zipEncoderDeclaration,
+} from './compiler-dependencies'
+import {
+  artifactIdentityForNode,
+  createDeliveryDependencySnapshot,
+  createDeliveryManifestRevision,
+  createDeliveryProjectIdentity,
+  deliveryManifestArchivePath,
+  verifyDeliveryManifestRevision,
+  type DeliveryDependencySnapshot,
+  type DeliveryManifestRevision,
+  type DeliveryManifestTargetState,
+} from './delivery-manifest'
+import { createSourceLicenseArtifacts } from './source-license-artifacts'
+import { packageZip, unpackZip } from './zip'
+
+export type { DeliveryManifestRevision } from './delivery-manifest'
+
+export type ExportPhase = 'render' | 'validate' | 'review' | 'report' | 'package' | 'verify' | 'complete'
+
+export type WarningReviewDecision = Readonly<
+  | { kind: 'confirm'; confirmationKeys: readonly string[] }
+  | { kind: 'cancel' }
+>
+
+export type ExportResult = Readonly<{
+  filename: string
+  bytes: Uint8Array
+  report: DoctorReport
+}>
+
+export type DeliveryAttemptOptions = Readonly<{
+  activeTarget?: Target
+  signal?: AbortSignal
+  onManifest?: (manifest: DeliveryManifestRevision) => void
+  onProgress?: (phase: ExportPhase, target?: Target) => void
+  onIssues?: (issues: readonly DoctorIssue[]) => void
+}>
+
+export type DeliveryFinalizeOptions = Readonly<{
+  reviewWarnings?: (warnings: readonly DoctorIssue[]) => Promise<WarningReviewDecision>
+}>
+
+export type PreparedDeliveryCompilation = Readonly<{
+  manifest: DeliveryManifestRevision
+  issues: readonly DoctorIssue[]
+}>
+
+export type DeliveryCompilationAttempt = Readonly<{
+  attemptId: string
+  projectIdentity: string
+  dependencies: DeliveryDependencySnapshot
+  readonly manifest: DeliveryManifestRevision
+  prepare(): Promise<PreparedDeliveryCompilation>
+  finalize(options?: DeliveryFinalizeOptions): Promise<ExportResult>
+  cancel(reason?: unknown): void
+  readArtifactBytes(artifactIdentity: string): Uint8Array | undefined
+}>
+
+type DeliveryCompilerDependencies = Readonly<{
+  adapters: readonly PlatformAdapter[]
+  validate: typeof validateArtifactGraph
+  package: typeof packageZip
+  unpack: typeof unpackZip
+  verifyFixtures: (project: ProjectDocument) => Promise<readonly FixtureIntegrityResult[]>
+  diagnose: typeof evaluateDoctorIssues
+  compiler: CompilerDependencyDeclaration
+  packageEncoder: CompilerDependencyDeclaration
+}>
+
+export type DeliveryCompilerOverrides = Partial<DeliveryCompilerDependencies>
+
+async function verifyActiveSourceExample(project: ProjectDocument): Promise<readonly FixtureIntegrityResult[]> {
+  const origin = project.sourceOrigin
+  if (origin.kind !== 'sample') return []
+  const currentFixture = sourceExampleCatalog.fixture
+  if (
+    origin.registryId !== currentFixture.fixtureId
+    || origin.registryVersion !== currentFixture.fixtureVersion
+    || origin.registryHash !== currentFixture.fixtureHash
+  ) {
+    return []
+  }
+  const integrity = await sourceExampleCatalog.verifyIntegrity()
+  const sample = sourceExampleCatalog.list().find((candidate) => candidate.id === origin.sampleId)
+  const identityMatches = Boolean(
+    sample
+    && sample.name === origin.sampleName
+    && sample.normalizedSha256 === origin.assetSha256
+    && sample.license === origin.license,
+  )
+  return [{
+    fixtureId: integrity.fixtureId,
+    expectedHash: integrity.expectedHash,
+    actualHash: integrity.actualHash,
+    valid: integrity.valid && identityMatches,
+  }]
+}
+
+const defaultAdapterByTarget: Readonly<Record<Target, PlatformAdapter>> = Object.freeze({
+  android: androidAdapter,
+  ios: iosAdapter,
+  web: webAdapter,
+})
+
+const defaults: DeliveryCompilerDependencies = {
+  adapters: supportedTargets.map((target) => defaultAdapterByTarget[target.id]),
+  validate: validateArtifactGraph,
+  package: packageZip,
+  unpack: unpackZip,
+  verifyFixtures: async (project) => [
+    ...(await fixtureCatalog.verifyIntegrity()),
+    await verifyForegroundEffectsFixture(),
+    ...(await verifyActiveSourceExample(project)),
+  ],
+  diagnose: evaluateDoctorIssues,
+  compiler: deliveryCompilerDeclaration,
+  packageEncoder: zipEncoderDeclaration,
+}
+
+type DiagnosticStage = Exclude<ExportPhase, 'complete'>
+
+function nextActionFor(stage: DiagnosticStage): string {
+  if (stage === 'render') return 'Review the source and target recipe, then retry the export.'
+  if (stage === 'validate') return 'Review the reported rule and fix the blocking artifact or fixture mismatch.'
+  return 'Retry the export; if the failure repeats, copy diagnostics before changing the project.'
+}
+
+function isAbortError(caught: unknown): boolean {
+  return (
+    (caught instanceof DOMException && caught.name === 'AbortError')
+    || (caught instanceof Error && caught.name === 'AbortError')
+  )
+}
+
+function abortError(reason: unknown, fallback: string): DOMException {
+  if (reason instanceof DOMException && reason.name === 'AbortError') return reason
+  const message = typeof reason === 'string'
+    ? reason
+    : reason instanceof Error
+      ? reason.message
+      : fallback
+  return new DOMException(message, 'AbortError')
+}
+
+function diagnosticError(
+  caught: unknown,
+  stage: DiagnosticStage,
+  target?: Target,
+  plans?: readonly TargetDeliveryPlan[],
+): Error {
+  if (isAbortError(caught)) return caught as Error
+  const source = caught instanceof IconError ? caught : undefined
+  const details = source?.details ?? {}
+  const detailsTarget = details.target
+  const resolvedTarget = target ?? (isSupportedTarget(detailsTarget) ? detailsTarget : undefined)
+  const code = source?.code ?? `export.${stage}-failed`
+  const ruleId = typeof details.ruleId === 'string' ? details.ruleId : code
+  const message = caught instanceof Error ? caught.message : 'Unknown export failure.'
+  const scope = resolvedTarget ? `${resolvedTarget} · ${stage}` : stage
+  const doctorIssue = doctorIssueFromError(caught, { stage, target: resolvedTarget, plans })
+  return new IconError(code, `[${scope}] ${message}`, {
+    ...details,
+    ...(resolvedTarget ? { target: resolvedTarget } : {}),
+    stage,
+    ruleId,
+    nextAction: nextActionFor(stage),
+    doctorIssue,
+  })
+}
+
+async function runStage<T>(
+  stage: DiagnosticStage,
+  target: Target | undefined,
+  plans: readonly TargetDeliveryPlan[],
+  operation: () => T | Promise<T>,
+): Promise<T> {
+  try {
+    return await operation()
+  } catch (caught) {
+    throw diagnosticError(caught, stage, target, plans)
+  }
+}
+
+function safeFilename(name: string): string {
+  const normalized = name
+    .normalize('NFKD')
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+  return `${normalized || 'icon-project'}.zip`
+}
+
+async function waitForReview<T>(review: Promise<T>, signal: AbortSignal): Promise<T> {
+  signal.throwIfAborted()
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortError(signal.reason, 'Export cancelled during warning review.'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    review.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (caught) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(caught)
+      },
+    )
+  })
+}
+
+function snapshotAdapter(adapter: PlatformAdapter): PlatformAdapter {
+  const render = adapter.render
+  return Object.freeze({
+    target: adapter.target,
+    renderer: Object.freeze({ ...adapter.renderer }),
+    encoders: Object.freeze(adapter.encoders.map((encoder) => Object.freeze({ ...encoder }))),
+    render: (plan, signal) => render(plan as never, signal),
+  })
+}
+
+async function ownNode(node: StagedArtifactNode): Promise<StagedArtifactNode> {
+  assertArtifactPath(node.relativePath)
+  const bytes = node.bytes.slice()
+  if (node.byteLength !== bytes.byteLength || node.sha256 !== await sha256Hex(bytes)) {
+    throw new IconError(
+      'artifact.compiled-integrity',
+      `Artifact metadata disagrees with compiled bytes: ${artifactArchivePath(node)}.`,
+      {
+        ...(isPlatformArtifact(node) ? { target: node.target } : { scope: node.scope }),
+        path: node.relativePath,
+        artifactId: node.artifactId,
+      },
+    )
+  }
+  const common = {
+    artifactId: node.artifactId,
+    relativePath: node.relativePath,
+    mediaType: node.mediaType,
+    bytes,
+    byteLength: node.byteLength,
+    sha256: node.sha256,
+    sourceRuleIds: Object.freeze([...node.sourceRuleIds]),
+    fixture: Object.freeze({ ...node.fixture }),
+  }
+  return Object.freeze(isPlatformArtifact(node)
+    ? {
+        ...common,
+        target: node.target,
+        ...(node.variantId ? { variantId: node.variantId } : {}),
+      }
+    : { ...common, scope: node.scope }) as StagedArtifactNode
+}
+
+async function verifyPackage(
+  bytes: Uint8Array,
+  manifest: DeliveryManifestRevision,
+  nodes: ReadonlyMap<string, StagedArtifactNode>,
+  report: DoctorReport,
+  unpack: typeof unpackZip,
+): Promise<void> {
+  await verifyDeliveryManifestRevision(manifest)
+  const entries = unpack(bytes)
+  const expectedPaths = [...manifest.entries.map(deliveryManifestArchivePath), 'icon-doctor.json'].sort()
+  const actualPaths = Object.keys(entries).sort()
+  if (JSON.stringify(actualPaths) !== JSON.stringify(expectedPaths)) {
+    throw new IconError('zip.entry-set', 'ZIP entry set does not match the final Delivery Manifest.')
+  }
+  for (const entry of manifest.entries) {
+    const archivePath = deliveryManifestArchivePath(entry)
+    const packagedBytes = entries[archivePath]
+    const node = nodes.get(entry.artifactIdentity)
+    if (
+      !packagedBytes
+      || !node
+      || artifactArchivePath(node) !== archivePath
+      || packagedBytes.byteLength !== entry.byteLength
+      || (await sha256Hex(packagedBytes)) !== entry.sha256
+      || node.byteLength !== entry.byteLength
+      || node.sha256 !== entry.sha256
+    ) {
+      throw new IconError('zip.artifact-integrity', `ZIP artifact changed: ${archivePath}.`)
+    }
+  }
+  const reportBytes = entries['icon-doctor.json']
+  if (!reportBytes) throw new IconError('zip.report-integrity', 'ZIP is missing its Doctor envelope.')
+  const packagedReport = JSON.parse(new TextDecoder().decode(reportBytes)) as DoctorReport
+  if (JSON.stringify(packagedReport) !== JSON.stringify(report)) {
+    throw new IconError('zip.report-integrity', 'Packaged Doctor report differs from the validated report.')
+  }
+  if (packagedReport.deliveryManifest?.identity !== manifest.identity) {
+    throw new IconError('zip.manifest-integrity', 'Packaged Doctor report references a different Delivery Manifest.')
+  }
+}
+
+function failureTarget(error: Error, fallback?: Target): Target | undefined {
+  if (error instanceof IconError) {
+    const target = error.details?.target
+    if (isSupportedTarget(target)) return target
+  }
+  return fallback
+}
+
+export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}) {
+  const dependencies: DeliveryCompilerDependencies = { ...defaults, ...overrides }
+  let generation = 0
+  let activeController: AbortController | undefined
+
+  return Object.freeze({
+    async createAttempt(
+      project: ProjectDocument,
+      options: DeliveryAttemptOptions = {},
+    ): Promise<DeliveryCompilationAttempt> {
+      const attemptGeneration = generation + 1
+      generation = attemptGeneration
+      activeController?.abort(abortError('project-superseded', 'A newer Icon Project superseded this attempt.'))
+      const controller = new AbortController()
+      activeController = controller
+      const onExternalAbort = () => controller.abort(abortError(
+        options.signal?.reason,
+        'Delivery compilation was cancelled.',
+      ))
+      if (options.signal?.aborted) onExternalAbort()
+      else options.signal?.addEventListener('abort', onExternalAbort, { once: true })
+
+      const cleanupExternalSignal = () => options.signal?.removeEventListener('abort', onExternalAbort)
+      const ensureCurrent = () => {
+        if (attemptGeneration !== generation) {
+          throw abortError('project-superseded', 'A newer Icon Project superseded this attempt.')
+        }
+        if (controller.signal.aborted) {
+          throw abortError(controller.signal.reason, 'Delivery compilation was cancelled.')
+        }
+      }
+
+      try {
+        ensureCurrent()
+        const attemptAdapters = Object.freeze(dependencies.adapters.map(snapshotAdapter))
+        const snapshot = isolateProject(project)
+        const unsupportedTarget = snapshot.enabledTargets.find((target) => !isSupportedTarget(target))
+        if (unsupportedTarget) {
+          const definition = supportedTargetRegistry.find((target) => target.id === unsupportedTarget)
+          throw new IconError(
+            'export.target-unsupported',
+            `${definition?.name ?? unsupportedTarget} is governed but does not have a complete Supported Target delivery contract.`,
+            { target: unsupportedTarget, status: definition?.status ?? 'unknown' },
+          )
+        }
+        const enabledTargets = orderSupportedTargets(snapshot.enabledTargets.filter(isSupportedTarget))
+        const plans: readonly TargetDeliveryPlan[] = supportedTargets.map((target) => (
+          resolveTargetDeliveryPlan(snapshot, target.id)
+        ))
+        const [projectIdentity, dependencySnapshot] = await Promise.all([
+          createDeliveryProjectIdentity(snapshot),
+          createDeliveryDependencySnapshot({
+            project: snapshot,
+            plans,
+            adapters: attemptAdapters,
+            compiler: dependencies.compiler,
+            packageEncoder: dependencies.packageEncoder,
+          }),
+        ])
+        ensureCurrent()
+        const attemptId = `delivery-attempt-${await sha256Hex(textBytes(canonicalJson({
+          projectIdentity,
+          dependencyIdentity: dependencySnapshot.identity,
+        })))}`
+        ensureCurrent()
+
+        const statusByTarget = new Map<Target, DeliveryManifestTargetState>(
+          enabledTargets.map((target) => [target, Object.freeze({ target, status: 'pending' })]),
+        )
+        let staged: StagedArtifactNode[] = []
+        let nodeByIdentity = new Map<string, StagedArtifactNode>()
+        let revision = 0
+        let manifest = await createDeliveryManifestRevision({
+          attemptId,
+          revision,
+          projectIdentity,
+          dependencyIdentity: dependencySnapshot.identity,
+          project: snapshot,
+          isFinal: false,
+          targets: enabledTargets.map((target) => statusByTarget.get(target) as DeliveryManifestTargetState),
+          nodes: staged,
+        })
+        ensureCurrent()
+        options.onManifest?.(manifest)
+        ensureCurrent()
+
+        let lifecycle: 'preparing' | 'prepared' | 'finalizing' | 'complete' | 'failed' = 'preparing'
+        let preparePromise: Promise<PreparedDeliveryCompilation> | undefined
+        let finalizePromise: Promise<ExportResult> | undefined
+
+        const publishManifest = async (isFinal: boolean): Promise<DeliveryManifestRevision> => {
+          ensureCurrent()
+          const candidate = await createDeliveryManifestRevision({
+            attemptId,
+            revision: revision + 1,
+            projectIdentity,
+            dependencyIdentity: dependencySnapshot.identity,
+            project: snapshot,
+            isFinal,
+            targets: enabledTargets.map((target) => statusByTarget.get(target) as DeliveryManifestTargetState),
+            nodes: staged,
+          })
+          ensureCurrent()
+          revision += 1
+          manifest = candidate
+          options.onManifest?.(manifest)
+          ensureCurrent()
+          return manifest
+        }
+
+        const reportProgress = (phase: ExportPhase, target?: Target) => {
+          ensureCurrent()
+          options.onProgress?.(phase, target)
+          ensureCurrent()
+        }
+
+        const rebuildNodeIndex = () => {
+          nodeByIdentity = new Map(staged.map((node) => [artifactIdentityForNode(node), node]))
+        }
+
+        const publishFailure = async (
+          error: Error,
+          stage: DiagnosticStage,
+          fallbackTarget?: Target,
+        ) => {
+          ensureCurrent()
+          const target = failureTarget(error, fallbackTarget)
+            ?? [...enabledTargets].reverse().find((candidate) => (
+              statusByTarget.get(candidate)?.status === 'pending'
+            ))
+          if (!target || !statusByTarget.has(target)) return
+          statusByTarget.set(target, Object.freeze({
+            target,
+            status: 'failed',
+            failure: Object.freeze({
+              phase: error instanceof IconError && typeof error.details?.stage === 'string'
+                ? error.details.stage
+                : stage,
+              code: error instanceof IconError ? error.code : `export.${stage}-failed`,
+            }),
+          }))
+          staged = staged.filter((node) => !isPlatformArtifact(node) || node.target !== target)
+          rebuildNodeIndex()
+          await publishManifest(false)
+        }
+
+        const prepareImplementation = async (): Promise<PreparedDeliveryCompilation> => {
+          let currentStage: DiagnosticStage = 'validate'
+          let currentTarget: Target | undefined
+          try {
+            reportProgress('validate')
+            await runStage('validate', undefined, plans, async () => {
+              const results = await dependencies.verifyFixtures(snapshot)
+              ensureCurrent()
+              const invalid = results.filter((result) => !result.valid)
+              if (invalid.length > 0) {
+                throw new IconError('fixture.integrity', 'One or more platform fixtures failed their current content hash.', {
+                  fixtureIds: invalid.map((result) => result.fixtureId),
+                })
+              }
+            })
+
+            const schedule = [
+              ...(options.activeTarget && enabledTargets.includes(options.activeTarget)
+                ? [options.activeTarget]
+                : []),
+              ...enabledTargets.filter((target) => target !== options.activeTarget),
+            ]
+            for (const [index, target] of schedule.entries()) {
+              currentStage = 'render'
+              currentTarget = target
+              reportProgress('render', target)
+              const adapter = attemptAdapters.find((candidate) => candidate.target === target)
+              if (!adapter) throw diagnosticError(
+                new IconError('export.adapter-missing', `No adapter is registered for ${target}.`),
+                'render',
+                target,
+                plans,
+              )
+              const deliveryPlan = plans.find((candidate) => candidate.target === target)
+              if (!deliveryPlan) throw diagnosticError(
+                new IconError('export.delivery-plan-missing', `No delivery plan is available for ${target}.`),
+                'render',
+                target,
+                plans,
+              )
+              const rendered = await runStage(
+                'render',
+                target,
+                plans,
+                () => adapter.render(deliveryPlan, controller.signal),
+              )
+              ensureCurrent()
+              if (rendered.some((node) => !isPlatformArtifact(node) || node.target !== target)) {
+                throw diagnosticError(
+                  new IconError('export.adapter-target', `The ${target} adapter returned another target's Artifact.`),
+                  'render',
+                  target,
+                  plans,
+                )
+              }
+              staged.push(...(await Promise.all(rendered.map(ownNode))))
+              rebuildNodeIndex()
+              if (index < schedule.length - 1) {
+                statusByTarget.set(target, Object.freeze({ target, status: 'ready' }))
+              }
+              await publishManifest(false)
+            }
+
+            currentTarget = undefined
+            currentStage = 'render'
+            const auxiliary = await runStage(
+              'render',
+              undefined,
+              plans,
+              () => createSourceLicenseArtifacts(snapshot),
+            )
+            ensureCurrent()
+            if (auxiliary.length > 0) {
+              staged.push(...(await Promise.all(auxiliary.map(ownNode))))
+              rebuildNodeIndex()
+              await publishManifest(false)
+            }
+
+            currentStage = 'validate'
+            reportProgress('validate')
+            await runStage(
+              'validate',
+              undefined,
+              plans,
+              () => dependencies.validate(snapshot, staged, plans),
+            )
+            ensureCurrent()
+
+            currentStage = 'review'
+            reportProgress('review')
+            const issues = Object.freeze([...(await runStage(
+              'review',
+              undefined,
+              plans,
+              () => dependencies.diagnose(snapshot, staged.filter(isPlatformArtifact), plans),
+            ))])
+            ensureCurrent()
+            await runStage('review', undefined, plans, () => options.onIssues?.(issues))
+            ensureCurrent()
+            for (const target of enabledTargets) {
+              statusByTarget.set(target, Object.freeze({ target, status: 'ready' }))
+            }
+            const finalManifest = await publishManifest(true)
+            lifecycle = 'prepared'
+            return Object.freeze({ manifest: finalManifest, issues })
+          } catch (caught) {
+            if (isAbortError(caught) || controller.signal.aborted || attemptGeneration !== generation) {
+              lifecycle = 'failed'
+              cleanupExternalSignal()
+              throw abortError(
+                controller.signal.reason ?? caught,
+                'Delivery compilation was cancelled or superseded.',
+              )
+            }
+            const error = caught instanceof IconError && typeof caught.details?.stage === 'string'
+              ? caught
+              : diagnosticError(caught, currentStage, currentTarget, plans)
+            await publishFailure(error, currentStage, currentTarget)
+            lifecycle = 'failed'
+            cleanupExternalSignal()
+            throw error
+          }
+        }
+
+        const prepare = () => {
+          preparePromise ??= prepareImplementation()
+          return preparePromise
+        }
+
+        const finalizeImplementation = async (
+          finalizeOptions: DeliveryFinalizeOptions,
+        ): Promise<ExportResult> => {
+          const prepared = await prepare()
+          ensureCurrent()
+          lifecycle = 'finalizing'
+          let currentStage: DiagnosticStage = 'review'
+          try {
+            let issues = prepared.issues
+            const warnings = issues.filter((issue) => issue.severity === 'warning')
+            if (warnings.length > 0) {
+              if (!finalizeOptions.reviewWarnings) {
+                throw diagnosticError(
+                  new IconError(
+                    'doctor.warning-confirmation-required',
+                    'The current Delivery Compilation Attempt has warnings that require explicit review.',
+                  ),
+                  'review',
+                  undefined,
+                  plans,
+                )
+              }
+              const decision = await runStage('review', undefined, plans, () => waitForReview(
+                finalizeOptions.reviewWarnings?.(Object.freeze(warnings))
+                  ?? Promise.resolve({ kind: 'cancel' as const }),
+                controller.signal,
+              ))
+              ensureCurrent()
+              if (decision.kind === 'cancel') {
+                throw abortError('warning-review-cancelled', 'Export cancelled during warning review.')
+              }
+              issues = await runStage('review', undefined, plans, () => (
+                acknowledgeDoctorWarnings(issues, decision.confirmationKeys)
+              ))
+              ensureCurrent()
+              await runStage('review', undefined, plans, () => options.onIssues?.(issues))
+              ensureCurrent()
+            }
+
+            currentStage = 'report'
+            reportProgress('report')
+            const report = await runStage(
+              'report',
+              undefined,
+              plans,
+              () => createDoctorReport(snapshot, staged, plans, issues, prepared.manifest),
+            )
+            ensureCurrent()
+            const reportBytes = textBytes(`${JSON.stringify(report, null, 2)}\n`)
+
+            currentStage = 'package'
+            reportProgress('package')
+            const packageEntries: Record<string, Uint8Array> = {}
+            for (const entry of prepared.manifest.entries) {
+              const node = nodeByIdentity.get(entry.artifactIdentity)
+              if (!node) {
+                throw new IconError(
+                  'delivery.manifest-byte-reference',
+                  `Delivery Manifest Artifact bytes are unavailable: ${entry.artifactIdentity}.`,
+                )
+              }
+              packageEntries[deliveryManifestArchivePath(entry)] = node.bytes.slice()
+            }
+            packageEntries['icon-doctor.json'] = reportBytes
+            const zip = await runStage('package', undefined, plans, () => dependencies.package(packageEntries))
+            ensureCurrent()
+
+            currentStage = 'verify'
+            reportProgress('verify')
+            await runStage(
+              'verify',
+              undefined,
+              plans,
+              () => verifyPackage(zip, prepared.manifest, nodeByIdentity, report, dependencies.unpack),
+            )
+            ensureCurrent()
+            reportProgress('complete')
+            lifecycle = 'complete'
+            cleanupExternalSignal()
+            return Object.freeze({ filename: safeFilename(snapshot.name), bytes: zip, report })
+          } catch (caught) {
+            lifecycle = 'failed'
+            cleanupExternalSignal()
+            if (isAbortError(caught) || controller.signal.aborted || attemptGeneration !== generation) {
+              throw abortError(
+                controller.signal.reason ?? caught,
+                'Delivery finalization was cancelled or superseded.',
+              )
+            }
+            if (caught instanceof IconError && typeof caught.details?.stage === 'string') throw caught
+            throw diagnosticError(caught, currentStage, undefined, plans)
+          }
+        }
+
+        const attempt: DeliveryCompilationAttempt = Object.freeze({
+          attemptId,
+          projectIdentity,
+          dependencies: dependencySnapshot,
+          get manifest() {
+            return manifest
+          },
+          prepare,
+          finalize(finalizeOptions: DeliveryFinalizeOptions = {}) {
+            finalizePromise ??= finalizeImplementation(finalizeOptions)
+            return finalizePromise
+          },
+          cancel(reason?: unknown) {
+            if (attemptGeneration !== generation || lifecycle === 'complete' || controller.signal.aborted) return
+            controller.abort(abortError(reason, 'Delivery compilation was cancelled.'))
+            cleanupExternalSignal()
+          },
+          readArtifactBytes(artifactIdentity: string) {
+            if (
+              attemptGeneration !== generation
+              || controller.signal.aborted
+              || !manifest.entries.some((entry) => entry.artifactIdentity === artifactIdentity)
+            ) return undefined
+            return nodeByIdentity.get(artifactIdentity)?.bytes.slice()
+          },
+        })
+        return attempt
+      } catch (caught) {
+        cleanupExternalSignal()
+        if (isAbortError(caught) || controller.signal.aborted || attemptGeneration !== generation) {
+          throw abortError(
+            controller.signal.reason ?? caught,
+            'Delivery Compilation Attempt creation was cancelled or superseded.',
+          )
+        }
+        throw caught
+      }
+    },
+  })
+}
+
+export const deliveryCompiler = createDeliveryCompiler()
