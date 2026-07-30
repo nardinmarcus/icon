@@ -1,9 +1,19 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import {
+  applyWorkbenchAppearance,
+  readAppearancePreference,
+  readSystemAppearance,
+  resolveWorkbenchAppearance,
+} from './presentation/appearance-preference'
 import { PwaRuntimeProvider } from './pwa'
 import './styles/tokens.css'
 import './styles/global.css'
+
+applyWorkbenchAppearance(
+  resolveWorkbenchAppearance(readAppearancePreference(), readSystemAppearance()),
+)
 
 const root = document.getElementById('root')
 

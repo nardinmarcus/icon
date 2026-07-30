@@ -332,6 +332,8 @@ async function confirmDownloadReview(
 afterEach(() => {
   cleanup()
   window.localStorage.removeItem('icon.display-locale.v1')
+  window.localStorage.removeItem('icon.appearance-preference.v1')
+  document.documentElement.removeAttribute('data-workbench-appearance')
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -465,6 +467,177 @@ describe('App', () => {
     view.unmount()
     render(<App />)
     expect(screen.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
+  })
+
+  it('keeps Workbench Appearance device-local, bilingual, and separate from Preview Context and history', async () => {
+    const exportProject = vi.fn()
+    const exporter = attemptExporterForTest(exportProject)
+    const { service: recovery, save: recoverySave } = memoryRecovery()
+    const projectFileOrZipDownload = mockZipDownload()
+    const view = render(<App exporter={exporter} recovery={recovery} />)
+    await waitFor(() => expect(recovery.load).toHaveBeenCalledOnce())
+
+    const appearance = screen.getByRole('combobox', { name: 'Workbench Appearance' })
+    expect(within(appearance).getAllByRole('option').map((option) => ({
+      label: option.textContent,
+      value: (option as HTMLOptionElement).value,
+    }))).toEqual([
+      { label: 'System', value: 'system' },
+      { label: 'Light', value: 'light' },
+      { label: 'Dark', value: 'dark' },
+    ])
+    const storageBeforeAppearanceChange = Object.fromEntries(
+      Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index))
+        .filter((key): key is string => key !== null)
+        .map((key) => [key, window.localStorage.getItem(key)]),
+    )
+    const appearanceAuthoritySnapshot = () => ({
+      beforeUnloadPrevented: beforeUnloadPrevented(),
+      previewAndroidPressed: screen.getByRole('button', { name: 'Preview Android' }).getAttribute('aria-pressed'),
+      undoDisabled: (screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement).disabled,
+      redoDisabled: (screen.getByRole('button', { name: 'Redo' }) as HTMLButtonElement).disabled,
+      saveProjectDisabled: (screen.getByRole('button', { name: 'Save Project' }) as HTMLButtonElement).disabled,
+      downloadZipDisabled: (screen.getByRole('button', { name: 'Download ZIP' }) as HTMLButtonElement).disabled,
+      openProjectDisabled: (screen.getByLabelText('Open Project') as HTMLInputElement).disabled,
+      doctorDetailsVisible: screen.queryByRole('button', { name: 'Show details' }) !== null,
+      downloadReviewVisible: screen.queryByRole('dialog', { name: 'Download Review' }) !== null,
+      lastExportVisible: screen.queryByText('Last export passed') !== null,
+    })
+    const authorityBeforeAppearanceChange = appearanceAuthoritySnapshot()
+    expect(appearance).toHaveValue('system')
+    expect(screen.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.change(appearance, { target: { value: 'dark' } })
+
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
+    expect(window.localStorage.getItem('icon.appearance-preference.v1')).toBe('dark')
+    const storageAfterAppearanceChange = Object.fromEntries(
+      Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index))
+        .filter((key): key is string => key !== null)
+        .map((key) => [key, window.localStorage.getItem(key)]),
+    )
+    const storageKeysBeforeAndAfter = new Set([
+      ...Object.keys(storageBeforeAppearanceChange),
+      ...Object.keys(storageAfterAppearanceChange),
+    ])
+    expect([...storageKeysBeforeAndAfter].filter(
+      (key) => storageAfterAppearanceChange[key] !== storageBeforeAppearanceChange[key],
+    )).toEqual(['icon.appearance-preference.v1'])
+    expect(Object.keys(storageBeforeAppearanceChange).filter(
+      (key) => !(key in storageAfterAppearanceChange),
+    )).toEqual([])
+    expect(appearanceAuthoritySnapshot()).toEqual(authorityBeforeAppearanceChange)
+    expect(recoverySave).not.toHaveBeenCalled()
+    expect(recovery.clear).not.toHaveBeenCalled()
+    expect(exporter.createAttempt).not.toHaveBeenCalled()
+    expect(exportProject).not.toHaveBeenCalled()
+    expect(projectFileOrZipDownload).not.toHaveBeenCalled()
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+      target: { value: 'zh-CN' },
+    })
+    expect(screen.getByRole('combobox', { name: '工作台外观' })).toHaveValue('dark')
+
+    view.unmount()
+    render(<App />)
+    expect(screen.getByRole('combobox', { name: '工作台外观' })).toHaveValue('dark')
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
+  })
+
+  it('keeps System Appearance synchronized with operating-system changes after initial load', () => {
+    const systemAppearanceListeners = new Set<(event: MediaQueryListEvent) => void>()
+    const addSystemAppearanceListener = vi.fn((
+      type: string,
+      listener: (event: MediaQueryListEvent) => void,
+    ) => {
+      if (type === 'change') systemAppearanceListeners.add(listener)
+    })
+    const removeSystemAppearanceListener = vi.fn((
+      type: string,
+      listener: (event: MediaQueryListEvent) => void,
+    ) => {
+      if (type === 'change') systemAppearanceListeners.delete(listener)
+    })
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query === '(prefers-color-scheme: dark)',
+      media: query,
+      onchange: null,
+      addEventListener: query === '(prefers-color-scheme: dark)'
+        ? addSystemAppearanceListener
+        : vi.fn(),
+      removeEventListener: query === '(prefers-color-scheme: dark)'
+        ? removeSystemAppearanceListener
+        : vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })))
+
+    const view = render(<App />)
+
+    const appearance = screen.getByRole('combobox', { name: 'Workbench Appearance' })
+    expect(appearance).toHaveValue('system')
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
+    expect(addSystemAppearanceListener).toHaveBeenCalledOnce()
+    expect(systemAppearanceListeners.size).toBe(1)
+    const initialSystemListener = [...systemAppearanceListeners][0]
+    if (!initialSystemListener) throw new Error('Initial System Appearance listener is missing.')
+
+    act(() => {
+      initialSystemListener({ matches: false, media: '(prefers-color-scheme: dark)' } as MediaQueryListEvent)
+    })
+
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'light')
+    expect(window.localStorage.getItem('icon.appearance-preference.v1')).toBe('system')
+
+    fireEvent.change(appearance, { target: { value: 'dark' } })
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
+    expect(systemAppearanceListeners.size).toBe(0)
+    expect(removeSystemAppearanceListener).toHaveBeenCalledOnce()
+    expect(removeSystemAppearanceListener).toHaveBeenLastCalledWith('change', initialSystemListener)
+
+    act(() => {
+      initialSystemListener({ matches: false, media: '(prefers-color-scheme: dark)' } as MediaQueryListEvent)
+    })
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
+
+    fireEvent.change(appearance, { target: { value: 'light' } })
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'light')
+    expect(systemAppearanceListeners.size).toBe(0)
+    expect(addSystemAppearanceListener).toHaveBeenCalledOnce()
+
+    act(() => {
+      initialSystemListener({ matches: true, media: '(prefers-color-scheme: dark)' } as MediaQueryListEvent)
+    })
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'light')
+
+    fireEvent.change(appearance, { target: { value: 'system' } })
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
+    expect(addSystemAppearanceListener).toHaveBeenCalledTimes(2)
+    expect(systemAppearanceListeners.size).toBe(1)
+    const resubscribedSystemListener = [...systemAppearanceListeners][0]
+    if (!resubscribedSystemListener) throw new Error('Resubscribed System Appearance listener is missing.')
+    expect(resubscribedSystemListener).not.toBe(initialSystemListener)
+
+    act(() => {
+      resubscribedSystemListener({
+        matches: false,
+        media: '(prefers-color-scheme: dark)',
+      } as MediaQueryListEvent)
+    })
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'light')
+    expect(window.localStorage.getItem('icon.appearance-preference.v1')).toBe('system')
+
+    view.unmount()
+    expect(systemAppearanceListeners.size).toBe(0)
+    expect(removeSystemAppearanceListener).toHaveBeenCalledTimes(2)
+    expect(removeSystemAppearanceListener).toHaveBeenLastCalledWith(
+      'change',
+      resubscribedSystemListener,
+    )
   })
 
   it('retranslates authoring, project, target, recovery, and help messages without moving focus or writing history', async () => {
