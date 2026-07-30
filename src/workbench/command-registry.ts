@@ -115,6 +115,7 @@ export function normalizeWorkbenchShortcut(
   const nonPrimaryPressed = platform === 'macos' ? event.ctrlKey : event.metaKey
   if (!primaryPressed || nonPrimaryPressed || event.altKey) return null
 
+  if (!['s', 'S', 'o', 'O', 'z', 'Z'].includes(event.key)) return null
   const key = event.key.toUpperCase()
   if (key !== 'S' && key !== 'O' && key !== 'Z') return null
   return `Primary+${event.shiftKey ? 'Shift+' : ''}${key}`

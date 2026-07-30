@@ -113,6 +113,35 @@ describe('Workbench command registry', () => {
     expect(resolveWorkbenchShortcut(codeOnlyMatch, 'macos')).toBeNull()
   })
 
+  it('accepts only exact ASCII shortcut keys before canonicalization', () => {
+    expect([
+      's',
+      'S',
+      'o',
+      'O',
+      'z',
+      'Z',
+      '\u017F',
+      '\uFF53',
+      '\uFF4F',
+      '\uFF5A',
+    ].map((key) => resolveWorkbenchShortcut(
+      shortcutEvent(key, { metaKey: true }),
+      'macos',
+    ))).toEqual([
+      { id: 'project.save' },
+      { id: 'project.save' },
+      { id: 'project.open' },
+      { id: 'project.open' },
+      { id: 'history.undo' },
+      { id: 'history.undo' },
+      null,
+      null,
+      null,
+      null,
+    ])
+  })
+
   it('returns the stable blocked reason in the frozen precedence order', () => {
     const command = { id: 'doctor.open' } as const
 
