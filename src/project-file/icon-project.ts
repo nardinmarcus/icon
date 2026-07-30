@@ -125,7 +125,10 @@ function currentFixtureBaselines(
   enabledTargets: readonly string[] = [],
 ): ProjectFileV10['fixtureBaselines'] {
   return fixtureCatalog.list()
-    .filter((bundle) => bundle.platform !== 'macos' || enabledTargets.includes('macos'))
+    .filter((bundle) => (
+      (bundle.platform !== 'macos' && bundle.platform !== 'windows-win32')
+      || enabledTargets.includes(bundle.platform)
+    ))
     .flatMap((bundle) => [
       {
         fixtureId: bundle.spec.fixtureId,
@@ -196,7 +199,12 @@ function expectedEntries(document: SupportedProjectFile): readonly string[] {
         document.overrides.ios?.appearances?.tinted?.recipe.background,
         document.overrides.web?.recipe?.background,
         document.overrides.web?.subconfigs?.maskable?.recipe.background,
-        ...(document.schemaVersion === 10 ? [document.overrides.macos?.recipe?.background] : []),
+        ...(document.schemaVersion === 10
+          ? [
+              document.overrides.macos?.recipe?.background,
+              document.overrides['windows-win32']?.recipe?.background,
+            ]
+          : []),
       ].flatMap((background) => background?.kind === 'image' ? [background.image.asset.path] : [])
     : []
   return [
@@ -488,6 +496,13 @@ async function serializeOverrides(overrides: TargetOverrides): Promise<Readonly<
         'macOS override background image',
       )
     : undefined
+  const windowsWin32Recipe = overrides['windows-win32']?.recipe
+    ? await serializeRecipeOverride(
+        overrides['windows-win32'].recipe,
+        projectFileV10OverrideBackgroundPaths.windowsWin32,
+        'Windows Win32 override background image',
+      )
+    : undefined
 
   for (const result of [
     androidRecipe,
@@ -499,6 +514,7 @@ async function serializeOverrides(overrides: TargetOverrides): Promise<Readonly<
     webRecipe,
     webMaskable,
     macosRecipe,
+    windowsWin32Recipe,
   ]) {
     if (result) addSerializedAsset(assets, result)
   }
@@ -583,6 +599,13 @@ async function serializeOverrides(overrides: TargetOverrides): Promise<Readonly<
         ? {
             macos: {
               ...(macosRecipe ? { recipe: macosRecipe.document } : {}),
+            },
+        }
+        : {}),
+      ...(overrides['windows-win32']
+        ? {
+            'windows-win32': {
+              ...(windowsWin32Recipe ? { recipe: windowsWin32Recipe.document } : {}),
             },
           }
         : {}),
@@ -719,6 +742,21 @@ async function decodeOverrides(
                     overrides.macos.recipe,
                     entries,
                     'macOS override background image',
+                  ),
+                }
+              : {}),
+          },
+      }
+      : {}),
+    ...(overrides['windows-win32']
+      ? {
+          'windows-win32': {
+            ...(overrides['windows-win32'].recipe
+              ? {
+                  recipe: await decodeRecipeOverride(
+                    overrides['windows-win32'].recipe,
+                    entries,
+                    'Windows Win32 override background image',
                   ),
                 }
               : {}),

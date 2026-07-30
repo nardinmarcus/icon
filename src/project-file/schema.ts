@@ -420,6 +420,7 @@ export const projectFileV8OverrideBackgroundPaths = {
 export const projectFileV10OverrideBackgroundPaths = {
   ...projectFileV8OverrideBackgroundPaths,
   macos: 'assets/overrides/macos/background.png',
+  windowsWin32: 'assets/overrides/windows-win32/background.png',
 } as const
 
 function overrideBackgroundImageSchema<const Path extends string>(path: Path) {
@@ -702,13 +703,16 @@ const projectFileV10OverridesSchema = overridesSchema.extend({
   macos: z.object({
     recipe: recipeOverrideSchema(projectFileV10OverrideBackgroundPaths.macos).optional(),
   }).strict().optional(),
+  'windows-win32': z.object({
+    recipe: recipeOverrideSchema(projectFileV10OverrideBackgroundPaths.windowsWin32).optional(),
+  }).strict().optional(),
 }).strict()
 
 const projectFileV10FixtureBaselineSchema = z.object({
   fixtureId: z.string().min(1),
   fixtureVersion: z.string().min(1),
   fixtureHash: fixtureHashSchema,
-  platform: z.enum(['android', 'ios', 'web', 'macos']),
+  platform: z.enum(['android', 'ios', 'web', 'macos', 'windows-win32']),
   kind: z.enum(['spec', 'artifact-contract']),
 }).strict()
 

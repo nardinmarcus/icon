@@ -7,7 +7,13 @@ describe('fixtureCatalog', () => {
   it('exposes one immutable spec and artifact contract per MVP platform', () => {
     const bundles = fixtureCatalog.list()
 
-    expect(bundles.map((bundle) => bundle.platform)).toEqual(['android', 'ios', 'web', 'macos'])
+    expect(bundles.map((bundle) => bundle.platform)).toEqual([
+      'android',
+      'ios',
+      'web',
+      'macos',
+      'windows-win32',
+    ])
     expect(Object.isFrozen(bundles)).toBe(true)
     for (const bundle of bundles) {
       expect(bundle.spec.platform).toBe(bundle.platform)
@@ -100,6 +106,21 @@ describe('fixtureCatalog', () => {
     expect(bundle.spec.spec.assetCatalog.slots).toHaveLength(10)
     expect(bundle.spec.spec.layeredIconComposer).toEqual({ output: 'excluded', futureTargetSlice: true })
     expect(fixtureCatalog.resolveArtifacts('macos', 'mvp', { targetEnabled: true }))
+      .toEqual(bundle.artifacts.artifacts)
+  })
+
+  it('keeps the Windows Win32 candidate closed, dormant, and free of MSIX and WinUI output', () => {
+    const bundle = fixtureCatalog.get('windows-win32')
+    if (bundle.spec.platform !== 'windows-win32') throw new Error('Expected Windows Win32 fixture.')
+
+    expect(bundle.spec.spec.candidateStatus).toBe('governed-dormant')
+    expect(bundle.spec.spec.defaultEnabled).toBe(false)
+    expect(bundle.spec.spec.officialWindowsToolchainAcceptance).toBe('pending')
+    expect(bundle.spec.spec.ico.entries.map(({ widthPx }) => widthPx)).toEqual([16, 24, 32, 48, 256])
+    expect(bundle.spec.spec.ico.entries.every(({ bitDepth, encoding }) => bitDepth === 32 && encoding === 'png'))
+      .toBe(true)
+    expect(bundle.artifacts.artifacts.some(({ pathTemplate }) => /msix|winui/i.test(pathTemplate))).toBe(false)
+    expect(fixtureCatalog.resolveArtifacts('windows-win32', 'mvp', { targetEnabled: true }))
       .toEqual(bundle.artifacts.artifacts)
   })
 
@@ -214,7 +235,7 @@ describe('fixtureCatalog', () => {
 
   it('verifies all committed fixture hashes', async () => {
     const results = await fixtureCatalog.verifyIntegrity()
-    expect(results).toHaveLength(8)
+    expect(results).toHaveLength(10)
     expect(results.filter((result) => !result.valid)).toEqual([])
   })
 
@@ -226,10 +247,10 @@ describe('fixtureCatalog', () => {
     duplicateArtifact.artifacts[1].pathTemplate = duplicateArtifact.artifacts[0].pathTemplate
     expect(artifactContractDocumentSchema.safeParse(duplicateArtifact).success).toBe(false)
 
-    const reservedTarget = structuredClone(web.artifacts) as unknown as Record<string, unknown>
-    reservedTarget.fixtureId = 'windows-win32-mvp-artifacts'
-    reservedTarget.platform = 'windows-win32'
-    expect(artifactContractDocumentSchema.safeParse(reservedTarget).success).toBe(false)
+    const unknownTarget = structuredClone(web.artifacts) as unknown as Record<string, unknown>
+    unknownTarget.fixtureId = 'linux-mvp-artifacts'
+    unknownTarget.platform = 'linux'
+    expect(artifactContractDocumentSchema.safeParse(unknownTarget).success).toBe(false)
 
     const duplicateSource = structuredClone(web.spec)
     duplicateSource.sources[1].sourceId = duplicateSource.sources[0].sourceId

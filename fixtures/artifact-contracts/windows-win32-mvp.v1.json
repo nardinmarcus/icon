@@ -1,0 +1,62 @@
+{
+  "documentType": "artifact-contract",
+  "fixtureId": "windows-win32-mvp-artifacts",
+  "fixtureVersion": "1.0.0",
+  "platform": "windows-win32",
+  "checkedAt": "2026-07-30",
+  "supersedes": [],
+  "fixtureHash": "sha256-c525f176f1505e210b0b072f214be0d3305d26e294bfafd18022f720738199c8",
+  "artifacts": [
+    {
+      "artifactId": "windows-win32-ico",
+      "kind": "ico",
+      "pathTemplate": "app.ico",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "image/vnd.microsoft.icon",
+      "format": "ico",
+      "frames": [
+        { "widthPx": 16, "heightPx": 16, "bitDepth": 32, "encoding": "png" },
+        { "widthPx": 24, "heightPx": 24, "bitDepth": 32, "encoding": "png" },
+        { "widthPx": 32, "heightPx": 32, "bitDepth": 32, "encoding": "png" },
+        { "widthPx": 48, "heightPx": 48, "bitDepth": 32, "encoding": "png" },
+        { "widthPx": 256, "heightPx": 256, "bitDepth": 32, "encoding": "png" }
+      ],
+      "sourceRuleIds": ["windows-win32.ico.closed-entry-set", "windows-win32.ico.canonical-directory", "windows-win32.resource.closed-integration", "windows-win32.no-msix-winui-assets"]
+    },
+    {
+      "artifactId": "windows-win32-resource-header",
+      "kind": "text",
+      "pathTemplate": "resource.h",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "text/plain",
+      "format": "text",
+      "provides": ["windows-win32-resource-id"],
+      "sourceRuleIds": ["windows-win32.resource.closed-integration", "windows-win32.resource.integration-guidance"]
+    },
+    {
+      "artifactId": "windows-win32-resource-script",
+      "kind": "text",
+      "pathTemplate": "app.rc",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "text/plain",
+      "format": "text",
+      "references": ["windows-win32-ico", "windows-win32-resource-id"],
+      "sourceRuleIds": ["windows-win32.resource.closed-integration", "windows-win32.resource.integration-guidance"]
+    },
+    {
+      "artifactId": "windows-win32-integration-readme",
+      "kind": "markdown",
+      "pathTemplate": "README.md",
+      "requiredWhen": { "kind": "target-enabled" },
+      "mediaType": "text/markdown",
+      "format": "markdown",
+      "references": ["windows-win32-ico", "windows-win32-resource-id"],
+      "sourceRuleIds": ["windows-win32.resource.integration-guidance", "windows-win32.official-toolchain-acceptance-pending", "windows-win32.no-msix-winui-assets"]
+    }
+  ],
+  "deliveryProfiles": {
+    "mvp": {
+      "artifactIds": ["windows-win32-ico", "windows-win32-resource-header", "windows-win32-resource-script", "windows-win32-integration-readme"]
+    }
+  }
+}

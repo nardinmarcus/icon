@@ -31,11 +31,17 @@ They do not add macOS to the Supported Target registry: official Xcode acceptanc
 gate. The closed candidate emits ten flattened multi-size AppIcon PNG slots, `Contents.json`, and
 integration guidance, with no Layered Icon Composer output.
 
+The Windows Win32 documents define a separate governed, dormant, default-disabled candidate. Its
+closed contract emits one five-entry 32-bit PNG-compressed ICO in ascending size order plus exact
+`resource.h`, `app.rc`, and integration guidance files. MSIX and WinUI assets remain excluded, and
+official Windows toolchain acceptance is reserved for #125.
+
 ## Updating a fixture
 
 1. Recheck the dated official sources and update `checkedAt`, `documentVersion`, and applicability.
 2. Change the platform spec and artifact contract in the same change when output behavior changes.
-3. Run `npm run fixtures:hash` and replace only the affected document's declared `fixtureHash`.
+3. Run `npm run fixtures:hash`, which discovers every JSON document in `platform-specs/` and
+   `artifact-contracts/`, and replace only the affected document's declared `fixtureHash`.
 4. Run `npm run lint`, `npm run test`, `npm run build`, and the affected real toolchain test.
 5. Record the toolchain version and evidence hash. Do not mark a candidate selector verified without
    the corresponding real build.
