@@ -118,7 +118,10 @@ import {
   workbenchMessage,
   type WorkbenchMessage,
 } from './presentation/workbench-messages'
-import { projectDownloadReview } from './presentation/download-review'
+import {
+  projectDownloadReview,
+  type DownloadReviewProjection,
+} from './presentation/download-review'
 import {
   deriveScenarioGallery,
   type ScenarioGalleryId,
@@ -622,12 +625,41 @@ type DownloadReviewState = Readonly<{
   manifest: DeliveryManifestRevision
   selectedArtifactIdentity?: string
   focusedTreeItemId?: string
-  phase: 'preparing' | 'reviewing' | 'complete' | 'failed'
+  reviewConfirmed?: boolean
+  phase: 'preparing' | 'reviewing' | 'finalizing' | 'complete' | 'failed'
+}>
+type DownloadReviewResolver = Readonly<{
+  attempt: DeliveryCompilationAttempt
+  resolve: (confirmed: boolean) => void
 }>
 type WarningReviewResolver = Readonly<{
   attempt: DeliveryCompilationAttempt
   resolve: (decision: WarningReviewDecision) => void
 }>
+
+function downloadReviewTreeItemIds(
+  projection: DownloadReviewProjection,
+  includeDoctor: boolean,
+): readonly string[] {
+  return [
+    ...projection.groups.flatMap((group) => [
+      `group:${group.target}`,
+      ...group.entries.map(({ entry }) => `entry:${entry.artifactIdentity}`),
+    ]),
+    ...(includeDoctor ? ['doctor'] : []),
+  ]
+}
+
+function reconcileDownloadReviewTreeItemId(
+  projection: DownloadReviewProjection,
+  currentTreeItemId: string | undefined,
+  includeDoctor: boolean,
+): string | undefined {
+  const treeItemIds = downloadReviewTreeItemIds(projection, includeDoctor)
+  if (currentTreeItemId && treeItemIds.includes(currentTreeItemId)) return currentTreeItemId
+  if (projection.selected) return `entry:${projection.selected.entry.artifactIdentity}`
+  return treeItemIds[0]
+}
 type TextCompilationState = Readonly<
   | { state: 'idle' }
   | { state: 'loading' }
@@ -1334,6 +1366,9 @@ export function App({
   const doctorHeadingRef = useRef<HTMLHeadingElement>(null)
   const downloadButtonRef = useRef<HTMLButtonElement>(null)
   const downloadReviewHeadingRef = useRef<HTMLHeadingElement>(null)
+  const downloadReviewTreeRef = useRef<HTMLDivElement>(null)
+  const previousDownloadReviewTreeFocusId = useRef<string | undefined>(undefined)
+  const criticalUpdateNoticeRef = useRef<HTMLElement>(null)
   const pendingTargetFocus = useRef<Target | undefined>(undefined)
   const userActionGeneration = useRef(0)
   const sourceImportingRef = useRef(false)
@@ -1342,6 +1377,7 @@ export function App({
   const activeDeliveryRun = useRef<ActiveDeliveryRun | undefined>(undefined)
   const canExport = useRef(pwa.canExport)
   const warningReviewResolver = useRef<WarningReviewResolver | undefined>(undefined)
+  const downloadReviewResolver = useRef<DownloadReviewResolver | undefined>(undefined)
   const downloadReviewProjectGeneration = useRef(0)
   const statusGeneration = useRef(0)
   const recoverySaveEpoch = useRef(0)
@@ -1360,6 +1396,11 @@ export function App({
   const abortActiveDelivery = useCallback((reason?: unknown) => {
     const active = activeDeliveryRun.current
     if (!active) return
+    const downloadReview = downloadReviewResolver.current
+    if (downloadReview && (!active.attempt || downloadReview.attempt === active.attempt)) {
+      downloadReviewResolver.current = undefined
+      downloadReview.resolve(false)
+    }
     const review = warningReviewResolver.current
     if (!review || !active.attempt || review.attempt === active.attempt) {
       warningReviewResolver.current = undefined
@@ -1632,12 +1673,33 @@ export function App({
   const downloadReviewProjection = activeDownloadReview
     ? projectDownloadReview(activeDownloadReview.manifest, activeDownloadReview.selectedArtifactIdentity)
     : undefined
+  const downloadReviewTreeFocusId = activeDownloadReview && downloadReviewProjection
+    ? reconcileDownloadReviewTreeItemId(
+        downloadReviewProjection,
+        activeDownloadReview.focusedTreeItemId,
+        activeDownloadReview.phase === 'complete',
+      )
+    : undefined
 
   useLayoutEffect(() => {
     if (!pendingDownloadReviewFocus.current || !activeDownloadReview) return
     pendingDownloadReviewFocus.current = false
     downloadReviewHeadingRef.current?.focus()
   }, [activeDownloadReview])
+
+  useLayoutEffect(() => {
+    const previousTreeItemId = previousDownloadReviewTreeFocusId.current
+    previousDownloadReviewTreeFocusId.current = downloadReviewTreeFocusId
+    if (
+      !downloadReviewTreeFocusId
+      || !previousTreeItemId
+      || previousTreeItemId === downloadReviewTreeFocusId
+      || (document.activeElement !== document.body && document.activeElement?.isConnected)
+    ) return
+    const fallback = [...(downloadReviewTreeRef.current?.querySelectorAll<HTMLElement>('[data-review-tree-item]') ?? [])]
+      .find((treeItem) => treeItem.dataset.reviewTreeItem === downloadReviewTreeFocusId)
+    fallback?.focus({ preventScroll: true })
+  }, [downloadReviewTreeFocusId])
 
   useLayoutEffect(() => {
     if (!pendingDoctorFocus.current || !['passed', 'passed-with-warnings', 'failed'].includes(doctorState)) return
@@ -2470,17 +2532,28 @@ export function App({
     )
     const updateDownloadReview = (
       manifest: DeliveryManifestRevision,
-      phase: DownloadReviewState['phase'] = manifest.isFinal ? 'reviewing' : 'preparing',
+      requestedPhase?: DownloadReviewState['phase'],
     ) => {
       setDownloadReview((current) => {
         const sameAttempt = current?.project === project
           && current.manifest.attemptId === manifest.attemptId
+        const reviewConfirmed = sameAttempt ? current.reviewConfirmed : false
+        const phase = requestedPhase ?? (reviewConfirmed ? 'finalizing' : 'preparing')
+        const projection = projectDownloadReview(
+          manifest,
+          sameAttempt ? current.selectedArtifactIdentity : undefined,
+        )
         return {
           project,
           projectGeneration: downloadReviewProjectGeneration.current,
           manifest,
-          selectedArtifactIdentity: sameAttempt ? current.selectedArtifactIdentity : undefined,
-          focusedTreeItemId: sameAttempt ? current.focusedTreeItemId : undefined,
+          selectedArtifactIdentity: projection.selected?.entry.artifactIdentity,
+          focusedTreeItemId: reconcileDownloadReviewTreeItemId(
+            projection,
+            sameAttempt ? current.focusedTreeItemId : undefined,
+            phase === 'complete',
+          ),
+          reviewConfirmed,
           phase,
         }
       })
@@ -2532,6 +2605,17 @@ export function App({
         issues: prepared.issues,
         phase: lastPhase,
       })
+      const reviewConfirmed = await new Promise<boolean>((resolve) => {
+        if (!isCurrent() || run.attempt !== attempt) {
+          resolve(false)
+          return
+        }
+        downloadReviewResolver.current = { attempt, resolve }
+        updateStatus(workbenchMessage('status.downloadReviewReady'))
+      })
+      if (!reviewConfirmed || !isCurrent()) {
+        throw new DOMException('Download Review was cancelled.', 'AbortError')
+      }
       const result = await attempt.finalize({
         reviewWarnings: (warnings) => {
           if (!isCurrent() || run.attempt !== attempt) return Promise.resolve({ kind: 'cancel' })
@@ -2572,7 +2656,7 @@ export function App({
         || (caught instanceof Error && caught.name === 'AbortError')
       ) {
         setDoctorResult(undefined)
-        setDownloadReview(undefined)
+        dismissDownloadReview(controller.signal.reason === 'critical-update' ? 'critical-update' : undefined)
         updateStatus(controller.signal.reason === 'critical-update'
           ? workbenchMessage('status.exportBlocked')
           : workbenchMessage('status.exportCancelled'))
@@ -2594,6 +2678,9 @@ export function App({
     } finally {
       if (activeDeliveryRun.current === run) {
         activeDeliveryRun.current = undefined
+        if (downloadReviewResolver.current?.attempt === run.attempt) {
+          downloadReviewResolver.current = undefined
+        }
         warningReviewResolver.current = undefined
         setWarningReview(undefined)
         setActivity(undefined)
@@ -2609,9 +2696,37 @@ export function App({
 
   function handleCloseDownloadReview() {
     if (activeDeliveryRun.current) abortActiveDelivery('download-review-closed')
+    dismissDownloadReview('download')
+  }
+
+  function dismissDownloadReview(focusDestination?: 'download' | 'critical-update') {
     pendingDownloadReviewFocus.current = false
     setDownloadReview(undefined)
-    window.setTimeout(() => downloadButtonRef.current?.focus(), 0)
+    if (!focusDestination) return
+    window.setTimeout(() => {
+      if (focusDestination === 'critical-update') {
+        criticalUpdateNoticeRef.current?.focus({ preventScroll: true })
+        return
+      }
+      downloadButtonRef.current?.focus({ preventScroll: true })
+    }, 0)
+  }
+
+  function handleConfirmDownloadReview() {
+    const review = downloadReviewResolver.current
+    if (
+      !review
+      || !activeDownloadReview
+      || !downloadReviewProjection?.isComplete
+      || review.attempt !== activeDeliveryRun.current?.attempt
+      || review.attempt.attemptId !== activeDownloadReview.manifest.attemptId
+    ) return
+    downloadReviewResolver.current = undefined
+    setDownloadReview((current) => current
+      ? { ...current, reviewConfirmed: true, phase: 'finalizing' }
+      : current)
+    updateStatus(workbenchMessage('status.downloadReviewConfirmed'))
+    review.resolve(true)
   }
 
   function handleDownloadReviewTreeFocus(treeItemId: string, artifactIdentity?: string) {
@@ -3371,10 +3486,12 @@ export function App({
   const updateNoticeVisible = pwa.updateAvailable || pwa.reloadRequired
   const systemNotice = pwa.updatePolicy.state === 'blocked' ? (
     <section
+      ref={criticalUpdateNoticeRef}
       className={styles.systemNotice}
       data-tone="error"
       aria-label={wt('pwa.critical.label')}
       role="alert"
+      tabIndex={-1}
     >
       <div className={styles.systemNoticeCopy}>
         <strong>{pwa.updatePolicy.reason === 'critical' ? wt('pwa.critical.label') : wt('pwa.exportSafetyUnavailable')}</strong>
@@ -5127,16 +5244,6 @@ export function App({
     </button>
   )
 
-  const defaultDownloadReviewTreeFocusId = downloadReviewProjection?.selected
-    ? `entry:${downloadReviewProjection.selected.entry.artifactIdentity}`
-    : downloadReviewProjection?.groups[0]
-      ? `group:${downloadReviewProjection.groups[0].target}`
-      : activeDownloadReview?.phase === 'complete'
-        ? 'doctor'
-        : undefined
-  const downloadReviewTreeFocusId = activeDownloadReview?.focusedTreeItemId
-    ?? defaultDownloadReviewTreeFocusId
-
   const downloadReviewPanel = activeDownloadReview && downloadReviewProjection ? (
     <aside
       className={styles.downloadReview}
@@ -5170,6 +5277,8 @@ export function App({
             ? wt('downloadReview.preparing')
             : activeDownloadReview.phase === 'reviewing'
               ? wt('downloadReview.reviewing')
+              : activeDownloadReview.phase === 'finalizing'
+                ? wt('downloadReview.finalizing')
               : activeDownloadReview.phase === 'complete'
                 ? wt('downloadReview.complete')
                 : wt('downloadReview.failed')}
@@ -5177,22 +5286,36 @@ export function App({
       </div>
       <div className={styles.downloadReviewBody}>
         <div
+          ref={downloadReviewTreeRef}
           className={styles.downloadReviewTree}
           role="tree"
           aria-label={wt('downloadReview.files')}
           onKeyDown={(event) => {
-            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+            if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
             const treeItems = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-review-tree-item]')]
             if (treeItems.length === 0) return
-            const currentIndex = treeItems.indexOf(document.activeElement as HTMLElement)
-            const nextIndex = event.key === 'Home'
-              ? 0
-              : event.key === 'End'
-                ? treeItems.length - 1
-                : event.key === 'ArrowDown'
-                  ? Math.min(treeItems.length - 1, Math.max(0, currentIndex + 1))
-                  : Math.max(0, currentIndex < 0 ? 0 : currentIndex - 1)
-            const next = treeItems[nextIndex]
+            const current = document.activeElement as HTMLElement
+            const currentIndex = treeItems.indexOf(current)
+            let next: HTMLElement | undefined
+            if (event.key === 'ArrowRight') {
+              next = treeItems.find((treeItem) => (
+                treeItem.dataset.reviewTreeParent === current.dataset.reviewTreeItem
+              ))
+            } else if (event.key === 'ArrowLeft') {
+              const parentId = current.dataset.reviewTreeParent
+              next = parentId
+                ? treeItems.find((treeItem) => treeItem.dataset.reviewTreeItem === parentId)
+                : undefined
+            } else {
+              const nextIndex = event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? treeItems.length - 1
+                  : event.key === 'ArrowDown'
+                    ? Math.min(treeItems.length - 1, Math.max(0, currentIndex + 1))
+                    : Math.max(0, currentIndex < 0 ? 0 : currentIndex - 1)
+              next = treeItems[nextIndex]
+            }
             if (!next) return
             event.preventDefault()
             handleDownloadReviewTreeFocus(
@@ -5217,7 +5340,7 @@ export function App({
                 key={group.target}
                 role="treeitem"
                 aria-label={`${group.target} · ${statusLabel} · ${wt('downloadReview.targetCount', { count: group.entries.length })}`}
-                aria-expanded="true"
+                aria-expanded={group.entries.length > 0 ? true : undefined}
                 aria-level={1}
                 tabIndex={downloadReviewTreeFocusId === treeItemId ? 0 : -1}
                 data-review-tree-item={treeItemId}
@@ -5249,6 +5372,7 @@ export function App({
                         tabIndex={downloadReviewTreeFocusId === entryTreeItemId ? 0 : -1}
                         key={entry.artifactIdentity}
                         data-review-tree-item={entryTreeItemId}
+                        data-review-tree-parent={treeItemId}
                         data-download-entry=""
                         data-artifact-identity={entry.artifactIdentity}
                         data-archive-path={archivePath}
@@ -5359,6 +5483,14 @@ export function App({
           ) : <p>{wt('downloadReview.select')}</p>}
         </section>
       </div>
+      {activeDownloadReview.phase === 'reviewing' && downloadReviewProjection.isComplete ? (
+        <div className={styles.downloadReviewActions}>
+          <p>{wt('downloadReview.confirmHelp')}</p>
+          <button type="button" onClick={handleConfirmDownloadReview}>
+            {wt('downloadReview.confirm')}
+          </button>
+        </div>
+      ) : null}
       <p className={styles.downloadReviewNote}>{wt('downloadReview.immutable')}</p>
     </aside>
   ) : null

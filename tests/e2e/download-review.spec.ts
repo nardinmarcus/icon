@@ -32,6 +32,24 @@ type ReviewedEntry = Readonly<{
   sha256: string
 }>
 
+type DeliveredDoctor = Readonly<{
+  deliveryManifest: Readonly<{
+    attemptId: string
+    revision: number
+    identity: string
+    isFinal: boolean
+    targets: readonly Readonly<{ target: string; status: string }>[]
+    entries: readonly Readonly<{
+      target: string
+      artifactIdentity: string
+      path: string
+      mediaType: string
+      byteLength: number
+      sha256: string
+    }>[]
+  }>
+}>
+
 async function reviewedEntries(page: Page): Promise<readonly ReviewedEntry[]> {
   return page.locator('[data-download-entry]').evaluateAll((nodes) => nodes.map((node) => {
     const element = node as HTMLElement
@@ -43,6 +61,28 @@ async function reviewedEntries(page: Page): Promise<readonly ReviewedEntry[]> {
       sha256: element.dataset.sha256 ?? '',
     }
   }))
+}
+
+function expectDoctorManifestMatchesReview(
+  archive: Readonly<Record<string, Uint8Array>>,
+  expected: Readonly<{ attemptId: string | null; revision: number; identity: string | null }>,
+  reviewed: readonly ReviewedEntry[],
+): void {
+  const report = JSON.parse(new TextDecoder().decode(archive['icon-doctor.json'])) as DeliveredDoctor
+  expect(report.deliveryManifest).toMatchObject({
+    attemptId: expected.attemptId,
+    revision: expected.revision,
+    identity: expected.identity,
+    isFinal: true,
+  })
+  expect(report.deliveryManifest.targets.every(({ status }) => status === 'ready')).toBe(true)
+  expect(report.deliveryManifest.entries.map((entry) => ({
+    artifactIdentity: entry.artifactIdentity,
+    archivePath: entry.target === 'export' ? entry.path : `${entry.target}/${entry.path}`,
+    mediaType: entry.mediaType,
+    byteLength: entry.byteLength,
+    sha256: entry.sha256,
+  }))).toEqual(reviewed)
 }
 
 test('reviews one immutable Manifest attempt and delivers those exact bytes with canonical Doctor', async ({ page }) => {
@@ -60,6 +100,9 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
   const review = page.getByRole('dialog', { name: 'Download Review' })
   await expect(review).toBeVisible()
   await expect(review.locator('[data-review-phase]')).toHaveAttribute('data-review-phase', 'reviewing')
+  await expect(review.getByRole('button', { name: 'Confirm & Download' })).toBeVisible()
+  expect(observedDownloads).toBe(0)
+  await review.getByRole('button', { name: 'Confirm & Download' }).click()
   await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
   expect(observedDownloads).toBe(0)
 
@@ -119,37 +162,11 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
     expect(createHash('sha256').update(delivered).digest('hex'), entry.archivePath).toBe(entry.sha256)
   }
 
-  const report = JSON.parse(new TextDecoder().decode(archive['icon-doctor.json'])) as {
-    deliveryManifest: {
-      attemptId: string
-      revision: number
-      identity: string
-      isFinal: boolean
-      targets: readonly { target: string; status: string }[]
-      entries: readonly {
-        target: string
-        artifactIdentity: string
-        path: string
-        mediaType: string
-        byteLength: number
-        sha256: string
-      }[]
-    }
-  }
-  expect(report.deliveryManifest).toMatchObject({
+  expectDoctorManifestMatchesReview(archive, {
     attemptId,
     revision: manifestRevision,
     identity: manifestIdentity,
-    isFinal: true,
-  })
-  expect(report.deliveryManifest.targets.every(({ status }) => status === 'ready')).toBe(true)
-  expect(report.deliveryManifest.entries.map((entry) => ({
-    artifactIdentity: entry.artifactIdentity,
-    archivePath: entry.target === 'export' ? entry.path : `${entry.target}/${entry.path}`,
-    mediaType: entry.mediaType,
-    byteLength: entry.byteLength,
-    sha256: entry.sha256,
-  }))).toEqual(beforeDownload)
+  }, beforeDownload)
 
   await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
   await expect(page.getByRole('dialog', { name: '下载复核' })).toBeVisible()
@@ -171,4 +188,61 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: '下载复核' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '下载 ZIP' })).toBeFocused()
+})
+
+test('pauses an ordinary no-warning attempt for explicit bilingual Review confirmation', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await selectOrbitSample(page)
+
+  let observedDownloads = 0
+  page.on('download', () => { observedDownloads += 1 })
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+
+  const englishReview = page.getByRole('dialog', { name: 'Download Review' })
+  await expect(englishReview).toBeVisible()
+  await expect(englishReview.locator('[data-review-phase]')).toHaveAttribute('data-review-phase', 'reviewing')
+  await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(0)
+  await expect(englishReview.getByRole('button', { name: 'Confirm & Download' })).toBeEnabled()
+  expect(observedDownloads).toBe(0)
+
+  const attemptId = await englishReview.getAttribute('data-attempt-id')
+  const manifestIdentity = await englishReview.getAttribute('data-manifest-identity')
+  const manifestRevision = await englishReview.getAttribute('data-manifest-revision')
+  const reviewed = await reviewedEntries(page)
+  expect(reviewed.length).toBeGreaterThan(0)
+
+  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  const chineseReview = page.getByRole('dialog', { name: '下载复核' })
+  await expect(chineseReview.getByRole('button', { name: '确认并下载' })).toBeEnabled()
+  expect(observedDownloads).toBe(0)
+
+  const downloadPromise = page.waitForEvent('download')
+  await chineseReview.getByRole('button', { name: '确认并下载' }).click()
+  const bytes = await downloadBytes(await downloadPromise)
+
+  await expect(chineseReview.locator('[data-review-phase]')).toHaveAttribute('data-review-phase', 'complete')
+  await expect(chineseReview).toHaveAttribute('data-attempt-id', attemptId ?? '')
+  await expect(chineseReview).toHaveAttribute('data-manifest-identity', manifestIdentity ?? '')
+  await expect(chineseReview).toHaveAttribute('data-manifest-revision', manifestRevision ?? '')
+  expect(observedDownloads).toBe(1)
+  expect(await reviewedEntries(page)).toEqual(reviewed)
+
+  const archive = unzipSync(bytes)
+  expect(Object.keys(archive).sort()).toEqual([
+    ...reviewed.map(({ archivePath }) => archivePath),
+    'icon-doctor.json',
+  ].sort())
+  for (const entry of reviewed) {
+    const delivered = archive[entry.archivePath]
+    expect(delivered, entry.archivePath).toBeDefined()
+    expect(delivered.byteLength, entry.archivePath).toBe(entry.byteLength)
+    expect(createHash('sha256').update(delivered).digest('hex'), entry.archivePath).toBe(entry.sha256)
+  }
+  expectDoctorManifestMatchesReview(archive, {
+    attemptId,
+    revision: Number(manifestRevision),
+    identity: manifestIdentity,
+  }, reviewed)
 })
