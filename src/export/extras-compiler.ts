@@ -29,6 +29,12 @@ const extrasProvenanceDeclaration: CompilerDependencyDeclaration = Object.freeze
   contract: 'non-platform-extras:project-request-compiler-encoder-source-identities-v1',
 })
 
+const extrasRendererDeclaration: CompilerDependencyDeclaration = Object.freeze({
+  id: 'icon-canonical-icon-project-renderer',
+  version: '1.0.0',
+  contract: 'isolated-project:create-render-project:render-plan-v5:rgba8-srgb',
+})
+
 export type ExtrasPngRequest = Readonly<{
   format: string
   width: number
@@ -63,6 +69,7 @@ export type ExtrasInventory = Readonly<{
   requestIdentity: string
   compilerIdentity: ExtrasDependencyIdentity
   provenanceContractIdentity: ExtrasDependencyIdentity
+  rendererIdentity: ExtrasDependencyIdentity
   encoderIdentities: readonly ExtrasDependencyIdentity[]
   provenanceIdentity: string
   archivePolicy: Readonly<{
@@ -84,6 +91,7 @@ export type ExtrasProvenance = Readonly<{
   requestIdentity: string
   compilerIdentity: ExtrasDependencyIdentity
   provenanceContractIdentity: ExtrasDependencyIdentity
+  rendererIdentity: ExtrasDependencyIdentity
   encoderIdentities: readonly ExtrasDependencyIdentity[]
   source: Readonly<{
     kind: ProjectDocument['source']['kind']
@@ -107,27 +115,64 @@ export type ExtrasCompilationAttempt = Readonly<{
   cancel(reason?: unknown): void
 }>
 
-export type ExtrasCompilerOverrides = Readonly<{
-  renderPixels?: (
-    project: RenderProject,
-    size: number,
-    signal: AbortSignal,
-  ) => Uint8ClampedArray | Promise<Uint8ClampedArray>
-  encodePng?: (
-    width: number,
-    height: number,
-    pixels: Uint8Array | Uint8ClampedArray,
-    signal: AbortSignal,
-  ) => Uint8Array | Promise<Uint8Array>
-  inspectPng?: (bytes: Uint8Array) => PngInspection
-  package?: (entries: Readonly<Record<string, Uint8Array>>) => Uint8Array
-  unpack?: (bytes: Uint8Array) => Readonly<Record<string, Uint8Array>>
+export type ExtrasCompilerDependencyBundle = Readonly<{
+  renderer?: Readonly<{
+    declaration: CompilerDependencyDeclaration
+    renderPixels(
+      project: RenderProject,
+      size: number,
+      signal: AbortSignal,
+    ): Uint8ClampedArray | Promise<Uint8ClampedArray>
+  }>
+  png?: Readonly<{
+    declaration: CompilerDependencyDeclaration
+    encode(
+      width: number,
+      height: number,
+      pixels: Uint8Array | Uint8ClampedArray,
+      signal: AbortSignal,
+    ): Uint8Array | Promise<Uint8Array>
+    inspect(bytes: Uint8Array): PngInspection
+  }>
+  zip?: Readonly<{
+    declaration: CompilerDependencyDeclaration
+    package(entries: Readonly<Record<string, Uint8Array>>): Uint8Array
+    unpack(bytes: Uint8Array): Readonly<Record<string, Uint8Array>>
+  }>
 }>
+
+export type ExtrasCompilerOverrides = Readonly<{ dependencies?: ExtrasCompilerDependencyBundle }>
 
 type NormalizedOutput = Readonly<{ format: 'png'; width: number; height: number }>
 
 function abortError(reason: unknown, fallback: string): DOMException {
   return new DOMException(typeof reason === 'string' ? reason : fallback, 'AbortError')
+}
+
+function normalizeSourceIdentity(value: string): string {
+  if (!/^sha256-[a-f0-9]{64}$/.test(value)) {
+    throw new IconError('extras.source-identity', 'Extras requires a canonical lowercase SHA-256 source identity.')
+  }
+  return value
+}
+
+async function awaitWithAbort<T>(operation: T | PromiseLike<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) throw abortError(signal.reason, 'Extras compilation was cancelled.')
+  return new Promise<T>((resolve, reject) => {
+    let settled = false
+    const finish = (callback: () => void) => {
+      if (settled) return
+      settled = true
+      signal.removeEventListener('abort', onAbort)
+      callback()
+    }
+    const onAbort = () => finish(() => reject(abortError(signal.reason, 'Extras compilation was cancelled.')))
+    signal.addEventListener('abort', onAbort, { once: true })
+    Promise.resolve(operation).then(
+      (value) => finish(() => resolve(value)),
+      (error: unknown) => finish(() => reject(error)),
+    )
+  })
 }
 
 function normalizeRequest(request: ExtrasRequest): readonly NormalizedOutput[] {
@@ -163,12 +208,24 @@ async function canonicalHash(value: unknown): Promise<string> {
   return `sha256-${await sha256Hex(textBytes(canonicalJson(value)))}`
 }
 
-async function declaredIdentity(declaration: CompilerDependencyDeclaration): Promise<ExtrasDependencyIdentity> {
+async function declaredIdentity(
+  declaration: CompilerDependencyDeclaration,
+  binding: 'production' | 'injected' = 'production',
+): Promise<ExtrasDependencyIdentity> {
   return Object.freeze({
     id: declaration.id,
     version: declaration.version,
-    hash: await canonicalHash(declaration),
+    hash: await canonicalHash(binding === 'production'
+      ? declaration
+      : { binding: 'injected-seam-v1', declaration }),
   })
+}
+
+function sameDeclaration(
+  left: CompilerDependencyDeclaration,
+  right: CompilerDependencyDeclaration,
+): boolean {
+  return left.id === right.id && left.version === right.version && left.contract === right.contract
 }
 
 function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
@@ -189,7 +246,7 @@ async function verifyArchive(input: Readonly<{
   assets: ReadonlyMap<string, Uint8Array>
   inventory: ExtrasInventory
   provenance: ExtrasProvenance
-  unpack: NonNullable<ExtrasCompilerOverrides['unpack']>
+  unpack(bytes: Uint8Array): Readonly<Record<string, Uint8Array>>
   ensureCurrent(): void
 }>): Promise<void> {
   input.ensureCurrent()
@@ -246,29 +303,63 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
     options?: Readonly<{ signal?: AbortSignal }>,
   ): Promise<ExtrasCompilationAttempt>
 }> {
-  const renderPixels = overrides.renderPixels ?? ((project, size, signal) => {
+  const dependencyOverrides = overrides.dependencies ?? {}
+  const injectedRenderer = dependencyOverrides.renderer
+  const injectedPng = dependencyOverrides.png
+  const injectedZip = dependencyOverrides.zip
+  if (
+    (injectedRenderer && (
+      !injectedRenderer.declaration
+      || typeof injectedRenderer.renderPixels !== 'function'
+      || sameDeclaration(injectedRenderer.declaration, extrasRendererDeclaration)
+    ))
+    || (injectedPng && (
+      !injectedPng.declaration
+      || typeof injectedPng.encode !== 'function'
+      || typeof injectedPng.inspect !== 'function'
+      || sameDeclaration(injectedPng.declaration, pngEncoderDeclaration)
+    ))
+    || (injectedZip && (
+      !injectedZip.declaration
+      || typeof injectedZip.package !== 'function'
+      || typeof injectedZip.unpack !== 'function'
+      || sameDeclaration(injectedZip.declaration, zipEncoderDeclaration)
+    ))
+  ) {
+    throw new IconError(
+      'extras.dependency-declaration',
+      'Injected Extras dependencies require complete groups with non-production declarations.',
+    )
+  }
+  const renderPixels = injectedRenderer?.renderPixels ?? ((project, size, signal) => {
     if (signal.aborted) throw abortError(signal.reason, 'Extras compilation was cancelled.')
     const pixels = renderProjectPixels(project, { size, safeZoneRatio: 1 })
     if (signal.aborted) throw abortError(signal.reason, 'Extras compilation was cancelled.')
     return pixels
   })
-  const encodePng = overrides.encodePng ?? ((width, height, pixels, signal) => {
+  const encodePng = injectedPng?.encode ?? ((width, height, pixels, signal) => {
     if (signal.aborted) throw abortError(signal.reason, 'Extras compilation was cancelled.')
     const bytes = encodeRgbaPng(width, height, pixels)
     if (signal.aborted) throw abortError(signal.reason, 'Extras compilation was cancelled.')
     return bytes
   })
-  const inspect = overrides.inspectPng ?? inspectPng
-  const packageEntries = overrides.package ?? packageZip
-  const unpack = overrides.unpack ?? unpackZip
+  const inspect = injectedPng?.inspect ?? inspectPng
+  const packageEntries = injectedZip?.package ?? packageZip
+  const unpack = injectedZip?.unpack ?? unpackZip
+  const rendererDeclaration = injectedRenderer?.declaration ?? extrasRendererDeclaration
+  const activePngEncoderDeclaration = injectedPng?.declaration ?? pngEncoderDeclaration
+  const activeZipPackagerDeclaration = injectedZip?.declaration ?? zipEncoderDeclaration
   let generation = 0
-  let supersedeCurrentAttempt: (() => void) | undefined
+  let currentAttempt: Readonly<{ generation: number; cancel(reason: unknown): void }> | undefined
 
   return Object.freeze({
     async createAttempt(project, request, options = {}) {
-      const outputs = normalizeRequest(request)
-      supersedeCurrentAttempt?.()
+      const previousAttempt = currentAttempt
+      currentAttempt = undefined
       const attemptGeneration = ++generation
+      previousAttempt?.cancel('project-superseded')
+      const outputs = normalizeRequest(request)
+      const sourceIdentity = normalizeSourceIdentity(project.source.sha256)
       const controller = new AbortController()
       let snapshotReference: ProjectDocument | undefined
       let renderProjectReference: RenderProject | undefined
@@ -276,13 +367,14 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
         snapshotReference = undefined
         renderProjectReference = undefined
         options.signal?.removeEventListener('abort', cancelFromExternalSignal)
+        if (currentAttempt?.generation === attemptGeneration) currentAttempt = undefined
       }
       const cancelAttempt = (reason: unknown) => {
         controller.abort(reason)
         releaseTransientReferences()
       }
       const cancelFromExternalSignal = () => cancelAttempt(options.signal?.reason)
-      supersedeCurrentAttempt = () => cancelAttempt('project-superseded')
+      currentAttempt = Object.freeze({ generation: attemptGeneration, cancel: cancelAttempt })
       if (options.signal?.aborted) cancelFromExternalSignal()
       else options.signal?.addEventListener('abort', cancelFromExternalSignal, { once: true })
 
@@ -299,6 +391,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
       let requestIdentity: string
       let compilerIdentity: ExtrasDependencyIdentity
       let provenanceContractIdentity: ExtrasDependencyIdentity
+      let rendererIdentity: ExtrasDependencyIdentity
       let pngEncoderIdentity: ExtrasDependencyIdentity
       let zipEncoderIdentity: ExtrasDependencyIdentity
       let encoderIdentities: readonly ExtrasDependencyIdentity[]
@@ -313,6 +406,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
           requestIdentity,
           compilerIdentity,
           provenanceContractIdentity,
+          rendererIdentity,
           pngEncoderIdentity,
           zipEncoderIdentity,
         ] = await Promise.all([
@@ -320,8 +414,9 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
           canonicalHash(normalizedRequest),
           declaredIdentity(extrasCompilerDeclaration),
           declaredIdentity(extrasProvenanceDeclaration),
-          declaredIdentity(pngEncoderDeclaration),
-          declaredIdentity(zipEncoderDeclaration),
+          declaredIdentity(rendererDeclaration, injectedRenderer ? 'injected' : 'production'),
+          declaredIdentity(activePngEncoderDeclaration, injectedPng ? 'injected' : 'production'),
+          declaredIdentity(activeZipPackagerDeclaration, injectedZip ? 'injected' : 'production'),
         ]))
         ensureCurrent()
         encoderIdentities = Object.freeze([pngEncoderIdentity, zipEncoderIdentity])
@@ -330,6 +425,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
           requestIdentity,
           compilerIdentity,
           provenanceContractIdentity,
+          rendererIdentity,
           encoderIdentities,
         })).slice('sha256-'.length)}`
         ensureCurrent()
@@ -351,9 +447,15 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
           const entries: ExtrasInventoryEntry[] = []
           for (const output of outputs) {
             ensureCurrent()
-            const pixels = await renderPixels(renderProject, output.width, controller.signal)
+            const pixels = await awaitWithAbort(
+              renderPixels(renderProject, output.width, controller.signal),
+              controller.signal,
+            )
             ensureCurrent()
-            const encoded = await encodePng(output.width, output.height, pixels, controller.signal)
+            const encoded = await awaitWithAbort(
+              encodePng(output.width, output.height, pixels, controller.signal),
+              controller.signal,
+            )
             ensureCurrent()
             const bytes = encoded.slice()
             const inspection = inspect(bytes)
@@ -387,12 +489,11 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
             requestIdentity,
             compilerIdentity,
             provenanceContractIdentity,
+            rendererIdentity,
             encoderIdentities,
             source: Object.freeze({
               kind: snapshot.source.kind,
-              sha256: snapshot.source.sha256.startsWith('sha256-')
-                ? snapshot.source.sha256
-                : `sha256-${snapshot.source.sha256}`,
+              sha256: sourceIdentity,
               origin: snapshot.sourceOrigin.kind,
             }),
           }
@@ -410,6 +511,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
             requestIdentity,
             compilerIdentity,
             provenanceContractIdentity,
+            rendererIdentity,
             encoderIdentities,
             provenanceIdentity: provenance.identity,
             archivePolicy: Object.freeze({

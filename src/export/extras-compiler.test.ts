@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ProjectDocument } from '../model/types'
-import { sha256Hex } from './artifact'
+import { sha256Hex, type CompilerDependencyDeclaration } from './artifact'
 import type { PngInspection } from './png'
 import { packageZip, unpackZip } from './zip'
+import { pngEncoderDeclaration } from './compiler-dependencies'
 import {
   createExtrasCompiler,
+  type ExtrasCompilerDependencyBundle,
   type ExtrasCompilerOverrides,
   type ExtrasRequest,
 } from './extras-compiler'
@@ -24,7 +26,7 @@ function project(name = 'Extras fixture'): ProjectDocument {
       rgba: new Uint8ClampedArray([12, 34, 56, 255]),
       alphaBounds: { minX: 0, minY: 0, width: 1, height: 1 },
       normalizedPng: new Uint8Array([1, 2, 3, 4]),
-      sha256: 'a'.repeat(64),
+      sha256: `sha256-${'a'.repeat(64)}`,
     },
     sourceOrigin: { kind: 'upload' },
     recipe: {
@@ -48,13 +50,71 @@ function inspectedSize(bytes: Uint8Array): PngInspection {
   return { width: size, height: size, bitDepth: 8, colorType: 6, chunks: ['IHDR', 'sRGB', 'IDAT', 'IEND'] }
 }
 
-function boundedOverrides(overrides: ExtrasCompilerOverrides = {}): ExtrasCompilerOverrides {
+function dependencyDeclaration(id: string, version = '1.0.0'): CompilerDependencyDeclaration {
+  return Object.freeze({ id, version, contract: `${id}:${version}:test` })
+}
+
+function fakeDependencies(suffix = 'default') {
+  return Object.freeze({
+    renderer: dependencyDeclaration(`test-extras-renderer-${suffix}`),
+    pngEncoder: dependencyDeclaration(`test-extras-png-${suffix}`),
+    zipPackager: dependencyDeclaration(`test-extras-zip-${suffix}`),
+  })
+}
+
+type BoundedDependencyOverrides = Readonly<{
+  dependencies?: ReturnType<typeof fakeDependencies>
+  renderPixels?: NonNullable<ExtrasCompilerDependencyBundle['renderer']>['renderPixels']
+  encodePng?: NonNullable<ExtrasCompilerDependencyBundle['png']>['encode']
+  inspectPng?: NonNullable<ExtrasCompilerDependencyBundle['png']>['inspect']
+  package?: NonNullable<ExtrasCompilerDependencyBundle['zip']>['package']
+  unpack?: NonNullable<ExtrasCompilerDependencyBundle['zip']>['unpack']
+}>
+
+function boundedOverrides(overrides: BoundedDependencyOverrides = {}): ExtrasCompilerOverrides {
+  const declarations = overrides.dependencies ?? fakeDependencies()
   return {
-    renderPixels: async () => new Uint8ClampedArray([0, 0, 0, 255]),
-    encodePng: (width) => encodedSize(width),
-    inspectPng: inspectedSize,
-    ...overrides,
+    dependencies: {
+      renderer: {
+        declaration: declarations.renderer,
+        renderPixels: overrides.renderPixels ?? (async () => new Uint8ClampedArray([0, 0, 0, 255])),
+      },
+      png: {
+        declaration: declarations.pngEncoder,
+        encode: overrides.encodePng ?? ((width) => encodedSize(width)),
+        inspect: overrides.inspectPng ?? inspectedSize,
+      },
+      zip: {
+        declaration: declarations.zipPackager,
+        package: overrides.package ?? packageZip,
+        unpack: overrides.unpack ?? unpackZip,
+      },
+    },
   }
+}
+
+async function settleWithin<T>(promise: Promise<T>, milliseconds = 100): Promise<Readonly<{
+  status: 'fulfilled'
+  value: T
+} | {
+  status: 'rejected'
+  reason: unknown
+} | {
+  status: 'timeout'
+}>> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve({ status: 'timeout' }), milliseconds)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve({ status: 'fulfilled', value })
+      },
+      (reason: unknown) => {
+        clearTimeout(timer)
+        resolve({ status: 'rejected', reason })
+      },
+    )
+  })
 }
 
 function solidPixels(size: number): Uint8ClampedArray {
@@ -77,7 +137,7 @@ describe('Extras Compiler request contract', () => {
     ['unsupported format', { outputs: [{ format: 'webp', width: 32, height: 32 }] }, 'extras.request-format'],
   ])('rejects $0 before rendering', async (_label, invalid, code) => {
     const renderPixels = vi.fn(async () => new Uint8ClampedArray())
-    const compiler = createExtrasCompiler({ renderPixels })
+    const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
 
     await expect(compiler.createAttempt(project(), invalid)).rejects.toMatchObject({ code })
     expect(renderPixels).not.toHaveBeenCalled()
@@ -85,8 +145,71 @@ describe('Extras Compiler request contract', () => {
 })
 
 describe('Extras Compiler attempt', () => {
+  it('binds every output-producing seam to explicit renderer, PNG, and ZIP identities', async () => {
+    const firstCompiler = createExtrasCompiler(boundedOverrides({
+      dependencies: fakeDependencies('first'),
+      encodePng: (width) => new Uint8Array([...encodedSize(width), 1]),
+    }))
+    const secondCompiler = createExtrasCompiler(boundedOverrides({
+      dependencies: fakeDependencies('second'),
+      encodePng: (width) => new Uint8Array([...encodedSize(width), 2]),
+    }))
+    const firstAttempt = await firstCompiler.createAttempt(project(), request(16))
+    const secondAttempt = await secondCompiler.createAttempt(project(), request(16))
+    const [first, second] = await Promise.all([firstAttempt.compile(), secondAttempt.compile()])
+
+    expect(firstAttempt.attemptId).not.toBe(secondAttempt.attemptId)
+    expect(first.bytes).not.toEqual(second.bytes)
+    expect(first.provenance.rendererIdentity.id).toBe('test-extras-renderer-first')
+    expect(first.provenance.encoderIdentities.map(({ id }) => id)).toEqual([
+      'test-extras-png-first',
+      'test-extras-zip-first',
+    ])
+  })
+
+  it('rejects an injected output seam without its explicit dependency declaration', () => {
+    expect(() => createExtrasCompiler({ dependencies: {
+      renderer: {
+        renderPixels: async () => new Uint8ClampedArray([0, 0, 0, 255]),
+      },
+    } } as unknown as ExtrasCompilerOverrides))
+      .toThrowError(expect.objectContaining({ code: 'extras.dependency-declaration' }))
+  })
+
+  it('rejects an injected seam that copies a governed production declaration', () => {
+    expect(() => createExtrasCompiler({ dependencies: {
+      png: {
+        declaration: { ...pngEncoderDeclaration },
+        encode: (width) => encodedSize(width),
+        inspect: inspectedSize,
+      },
+    } })).toThrowError(expect.objectContaining({ code: 'extras.dependency-declaration' }))
+  })
+
+  it.each([
+    'a'.repeat(64),
+    'sha256-invalid',
+    `sha256-${'A'.repeat(64)}`,
+    `sha256-${'a'.repeat(63)}`,
+    `sha256-${'a'.repeat(65)}`,
+  ])('rejects malformed source identity %s before rendering', async (sha256) => {
+    const input = project()
+    const invalidProject = { ...input, source: { ...input.source, sha256 } } as ProjectDocument
+    const renderPixels = vi.fn(async () => new Uint8ClampedArray([0, 0, 0, 255]))
+    const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
+
+    await expect(compiler.createAttempt(invalidProject, request(16)))
+      .rejects.toMatchObject({ code: 'extras.source-identity' })
+    expect(renderPixels).not.toHaveBeenCalled()
+  })
+
   it('normalizes order and returns deterministic PNG, metadata, and ZIP bytes', async () => {
-    const compiler = createExtrasCompiler({ renderPixels: (_project, size) => solidPixels(size) })
+    const compiler = createExtrasCompiler({
+      dependencies: { renderer: {
+        declaration: dependencyDeclaration('test-solid-renderer'),
+        renderPixels: (_project, size) => solidPixels(size),
+      } },
+    })
     const first = await (await compiler.createAttempt(project(), request(32, 16))).compile()
     const second = await (await compiler.createAttempt(project(), request(16, 32))).compile()
 
@@ -184,6 +307,26 @@ describe('Extras Compiler attempt', () => {
     expect(renderPixels).toHaveBeenCalledTimes(1)
   })
 
+  it('settles cancellation promptly and suppresses a renderer result that arrives late', async () => {
+    let release: ((pixels: Uint8ClampedArray) => void) | undefined
+    const renderPixels = vi.fn(() => new Promise<Uint8ClampedArray>((resolve) => { release = resolve }))
+    const encodePng = vi.fn((width: number) => encodedSize(width))
+    const compiler = createExtrasCompiler(boundedOverrides({ renderPixels, encodePng }))
+    const attempt = await compiler.createAttempt(project(), request(16))
+    const compiling = attempt.compile()
+    await vi.waitFor(() => expect(renderPixels).toHaveBeenCalledOnce())
+
+    attempt.cancel('never-settling renderer cancelled')
+
+    expect(await settleWithin(compiling)).toMatchObject({
+      status: 'rejected',
+      reason: { name: 'AbortError' },
+    })
+    release?.(new Uint8ClampedArray([0, 0, 0, 255]))
+    await Promise.resolve()
+    expect(encodePng).not.toHaveBeenCalled()
+  })
+
   it('releases the external cancellation listener even when cancelled before compile', async () => {
     const external = new AbortController()
     const removeEventListener = vi.spyOn(external.signal, 'removeEventListener')
@@ -211,12 +354,48 @@ describe('Extras Compiler attempt', () => {
     }))
     const oldAttempt = await compiler.createAttempt(project('old'), request(16))
     const oldCompilation = oldAttempt.compile()
+    const oldRejection = expect(oldCompilation).rejects.toMatchObject({ name: 'AbortError' })
     await vi.waitFor(() => expect(calls).toBe(1))
     const currentAttempt = await compiler.createAttempt(project('current'), request(16))
     release?.(new Uint8ClampedArray([0, 0, 0, 255]))
 
-    await expect(oldCompilation).rejects.toMatchObject({ name: 'AbortError' })
+    await oldRejection
     await expect(currentAttempt.compile()).resolves.toMatchObject({ inventory: { entries: [{ width: 16 }] } })
+  })
+
+  it('supersedes an active generation before rejecting a newer invalid request', async () => {
+    const renderPixels = vi.fn(() => new Promise<Uint8ClampedArray>(() => undefined))
+    const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
+    const oldAttempt = await compiler.createAttempt(project('old'), request(16))
+    const oldCompilation = oldAttempt.compile()
+    const oldSettlement = settleWithin(oldCompilation)
+    await vi.waitFor(() => expect(renderPixels).toHaveBeenCalledOnce())
+
+    await expect(compiler.createAttempt(project('invalid replacement'), { outputs: [] }))
+      .rejects.toMatchObject({ code: 'extras.request-count' })
+
+    expect(await oldSettlement).toMatchObject({
+      status: 'rejected',
+      reason: { name: 'AbortError' },
+    })
+  })
+
+  it('does not retain or abort the latest attempt after terminal completion', async () => {
+    let completedSignal: AbortSignal | undefined
+    const compiler = createExtrasCompiler(boundedOverrides({
+      renderPixels(_project, _size, signal) {
+        completedSignal = signal
+        return new Uint8ClampedArray([0, 0, 0, 255])
+      },
+    }))
+    const completedAttempt = await compiler.createAttempt(project('completed'), request(16))
+    await completedAttempt.compile()
+    expect(completedSignal?.aborted).toBe(false)
+
+    const nextAttempt = await compiler.createAttempt(project('next'), request(16))
+
+    expect(completedSignal?.aborted).toBe(false)
+    nextAttempt.cancel('test cleanup')
   })
 
   it.each([
