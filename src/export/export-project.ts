@@ -2,13 +2,21 @@ import type { ProjectDocument, Target } from '../model/types'
 import type { DoctorIssue } from '../diagnostics/issues'
 import {
   createDeliveryCompiler,
+  type DeliveryAttemptOptions,
+  type DeliveryCompilationAttempt,
   type DeliveryCompilerOverrides,
   type ExportPhase,
   type ExportResult,
   type WarningReviewDecision,
 } from './delivery-compiler'
 
-export type { ExportPhase, ExportResult, WarningReviewDecision } from './delivery-compiler'
+export type {
+  DeliveryAttemptOptions,
+  DeliveryCompilationAttempt,
+  ExportPhase,
+  ExportResult,
+  WarningReviewDecision,
+} from './delivery-compiler'
 
 type ExportProjectOptions = Readonly<{
   signal?: AbortSignal
@@ -19,16 +27,23 @@ type ExportProjectOptions = Readonly<{
 
 export function createExportService(overrides: DeliveryCompilerOverrides = {}) {
   const compiler = createDeliveryCompiler(overrides)
+  const createAttempt = (
+    project: ProjectDocument,
+    options: DeliveryAttemptOptions = {},
+  ): Promise<DeliveryCompilationAttempt> => compiler.createAttempt(project, options)
+
   return Object.freeze({
+    createAttempt,
     async exportProject(
       project: ProjectDocument,
       options: ExportProjectOptions = {},
     ): Promise<ExportResult> {
-      const attempt = await compiler.createAttempt(project, {
+      const attempt = await createAttempt(project, {
         signal: options.signal,
         onProgress: options.onProgress,
         onIssues: options.onIssues,
       })
+      await attempt.prepare()
       return attempt.finalize({ reviewWarnings: options.reviewWarnings })
     },
   })
