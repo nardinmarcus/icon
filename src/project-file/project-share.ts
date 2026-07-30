@@ -38,7 +38,7 @@ export async function shareIconProject(
   const payload: ProjectSharePayload = Object.freeze({
     filename: fallback.filename,
     mediaType: ICON_PROJECT_MEDIA_TYPE,
-    bytes: fallback.bytes.slice(),
+    bytes: fallback.bytes,
   })
   const adapter = dependencies.adapter
   if (!adapter) return Object.freeze({ kind: 'unavailable', fallback })
