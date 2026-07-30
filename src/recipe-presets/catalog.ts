@@ -63,7 +63,11 @@ const catalogSchema = z.object({
 })
 
 type RecipePresetCatalogFixture = z.infer<typeof catalogSchema>
-export type RecipePreset = z.infer<typeof presetSchema>
+type DeepReadonly<T> = T extends object
+  ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
+  : T
+
+export type RecipePreset = DeepReadonly<z.infer<typeof presetSchema>>
 
 export type RecipePresetCatalogIntegrityResult = Readonly<{
   registryId: string
@@ -135,8 +139,19 @@ async function select(id: string): Promise<RecipePreset> {
   return preset
 }
 
-export function parseRecipePreset(value: unknown): RecipePreset {
-  return deepFreeze(presetSchema.parse(value))
+export function resolveGovernedRecipePreset(value: unknown): RecipePreset {
+  const candidate = presetSchema.parse(value)
+  const governed = fixture.presets.find((preset) => (
+    preset.id === candidate.id && preset.version === candidate.version
+  ))
+  if (!governed || canonicalJson(candidate) !== canonicalJson(governed)) {
+    throw new IconError(
+      'recipe-preset.integrity',
+      'Recipe Preset does not match its governed catalog entry.',
+      { presetId: candidate.id, presetVersion: candidate.version },
+    )
+  }
+  return governed
 }
 
 export const recipePresetCatalog = deepFreeze({

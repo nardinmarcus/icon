@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import fixtureData from '../../fixtures/recipe-presets/recipe-presets.v1.json'
-import { recipePresetCatalog } from './catalog'
+import { recipePresetCatalog, type RecipePreset } from './catalog'
+
+function assertRecipePresetIsDeeplyReadonly(preset: RecipePreset): void {
+  // @ts-expect-error Recipe Presets are deeply readonly after governed selection.
+  preset.recipe.foreground.scale = 1
+}
+
+void assertRecipePresetIsDeeplyReadonly
 
 describe('governed Recipe Preset catalog', () => {
   it('exposes deterministic immutable catalog identity and named presets', () => {

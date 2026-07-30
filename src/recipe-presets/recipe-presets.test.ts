@@ -31,6 +31,16 @@ async function project(): Promise<ProjectDocument> {
   })
 }
 
+function withStaleScale(preset: RecipePreset): RecipePreset {
+  return {
+    ...preset,
+    recipe: {
+      ...preset.recipe,
+      foreground: { ...preset.recipe.foreground, scale: 0.91 },
+    },
+  }
+}
+
 describe('Recipe Preset domain operations', () => {
   it('produces a deterministic scalar field diff before application', async () => {
     const input = await project()
@@ -110,6 +120,20 @@ describe('Recipe Preset domain operations', () => {
       },
     })
     expect(manuallyEdited.appliedRecipePreset).toEqual(applied.appliedRecipePreset)
+  })
+
+  it('rejects a stale fingerprint after a supported field changes before diff', async () => {
+    const input = await project()
+    const stale = withStaleScale(await recipePresetCatalog.select('calm-blue'))
+
+    expect(() => diffRecipePreset(input.recipe, stale)).toThrow(/governed catalog entry/)
+  })
+
+  it('rejects a stale fingerprint after a supported field changes before apply', async () => {
+    const input = await project()
+    const stale = withStaleScale(await recipePresetCatalog.select('calm-blue'))
+
+    expect(() => applyRecipePreset(input, stale)).toThrow(/governed catalog entry/)
   })
 
   it('rejects forged presets with image backgrounds or unknown fields at both seams', async () => {

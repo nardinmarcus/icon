@@ -1,6 +1,6 @@
 import { deepFreeze } from '../core/freeze'
 import type { Color, ProjectDocument, SharedRecipe } from '../model/types'
-import { parseRecipePreset, type RecipePreset } from './catalog'
+import { resolveGovernedRecipePreset, type RecipePreset } from './catalog'
 
 const recipeDiffFields = [
   'background.kind',
@@ -89,7 +89,7 @@ export function diffRecipePreset(
   recipe: SharedRecipe,
   input: RecipePreset,
 ): readonly RecipePresetDiff[] {
-  const preset = parseRecipePreset(input)
+  const preset = resolveGovernedRecipePreset(input)
   const before = flattenRecipe(recipe)
   const after = flattenRecipe(preset.recipe)
   return deepFreeze(recipeDiffFields.flatMap((field) => {
@@ -103,7 +103,7 @@ export function applyRecipePreset(
   project: ProjectDocument,
   input: RecipePreset,
 ): ProjectDocument {
-  const preset = parseRecipePreset(input)
+  const preset = resolveGovernedRecipePreset(input)
   return deepFreeze({
     ...project,
     recipe: clonePresetRecipe(preset),
