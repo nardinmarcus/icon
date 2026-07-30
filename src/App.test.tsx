@@ -19,6 +19,7 @@ import { saveIconProject } from './project-file/icon-project'
 import { setPathKitFactoryForTests } from './import/pathkit-engine'
 import { createSourceIconsService, type SourceIconRegistryEntry } from './source-icons/service'
 import type { CatalogIconRecord } from './source-icons/compiler'
+import type { DeliveryManifestRevision } from './export/delivery-manifest'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
 const sourceExamples = sourceExampleCatalog.list()
@@ -249,6 +250,33 @@ function mockZipDownload() {
 
 let testAttemptSequence = 0
 
+function testDeliveryManifest(attemptId: string): DeliveryManifestRevision {
+  const identity = `sha256-${'a'.repeat(64)}`
+  return {
+    schemaVersion: 1,
+    attemptId,
+    revision: 1,
+    identity,
+    projectIdentity: identity,
+    dependencyIdentity: identity,
+    isFinal: true,
+    targets: [{ target: 'web', status: 'ready' }],
+    entries: [{
+      target: 'web',
+      artifactIdentity: 'web:test-icon',
+      artifactId: 'test-icon',
+      path: 'icons/test-icon.png',
+      mediaType: 'image/png',
+      byteLength: 4,
+      sha256: 'b'.repeat(64),
+      provenanceRefs: [{ kind: 'renderer', id: 'test-renderer', version: '1.0.0', hash: identity }],
+      licenseRefs: [{ status: 'declared', name: 'Test License' }],
+      fixtureRefs: [],
+      ruleRefs: ['test.rule'],
+    }],
+  }
+}
+
 function attemptExporterForTest(
   exportProject: (
     project: ProjectDocument,
@@ -258,7 +286,8 @@ function attemptExporterForTest(
   return {
     createAttempt: vi.fn(async (project, options = {}) => {
       const attemptId = `delivery-attempt-test-${testAttemptSequence += 1}`
-      const manifest = { attemptId } as DeliveryCompilationAttempt['manifest']
+      const manifest = testDeliveryManifest(attemptId)
+      options.onManifest?.(manifest)
       return {
         attemptId,
         projectIdentity: `project-test-${testAttemptSequence}`,
@@ -2302,7 +2331,8 @@ describe('App', () => {
   })
 
   it('prepares and finalizes one explicit Delivery Compilation Attempt without calling the legacy export route', async () => {
-    const prepare = vi.fn(async () => ({ manifest: {}, issues: [] }))
+    const manifest = testDeliveryManifest('delivery-attempt-workbench-test')
+    const prepare = vi.fn(async () => ({ manifest, issues: [] }))
     const finalize = vi.fn(async () => ({
       filename: 'same-attempt.zip',
       bytes: new Uint8Array([1]),
@@ -2312,7 +2342,7 @@ describe('App', () => {
       attemptId: 'delivery-attempt-workbench-test',
       projectIdentity: 'project-workbench-test',
       dependencies: {},
-      manifest: {},
+      manifest,
       prepare,
       finalize,
       cancel: vi.fn(),
@@ -2344,7 +2374,7 @@ describe('App', () => {
       severity: 'warning',
       title: 'Superseded project warning',
     })
-    const manifest = { attemptId: 'delivery-attempt-superseded-project' } as DeliveryCompilationAttempt['manifest']
+    const manifest = testDeliveryManifest('delivery-attempt-superseded-project')
     let releasePrepare: ((value: Readonly<{ manifest: typeof manifest; issues: readonly DoctorIssue[] }>) => void) | undefined
     const preparing = new Promise<Readonly<{ manifest: typeof manifest; issues: readonly DoctorIssue[] }>>((resolve) => {
       releasePrepare = resolve
@@ -2426,7 +2456,7 @@ describe('App', () => {
     })
     const issues = [firstWarning, secondWarning, info]
     const decisions: WarningReviewDecision[] = []
-    const manifest = { attemptId: 'delivery-attempt-warning-review' } as DeliveryCompilationAttempt['manifest']
+    const manifest = testDeliveryManifest('delivery-attempt-warning-review')
     const prepare = vi.fn(async () => ({ manifest, issues }))
     const finalize = vi.fn(async (options = {}) => {
       const decision = await options.reviewWarnings?.([firstWarning, secondWarning])
@@ -3491,5 +3521,35 @@ describe('App', () => {
     expect(currentSourceSummary()).toHaveTextContent(/Upload.*current.*1 paths/)
     expect(trim).toBeChecked()
     expect(trim).toBeEnabled()
+  })
+
+  it('opens a read-only Manifest review and finalizes the same single attempt', async () => {
+    const exportProject = vi.fn(async () => ({
+      filename: 'review.zip',
+      bytes: new Uint8Array([1, 2, 3]),
+      report: { status: 'passed', artifacts: [], issues: [] },
+    }))
+    const exporter = attemptExporterForTest(exportProject)
+    const { container } = render(<App exporter={exporter} />)
+    await uploadSvg(container, 'review-source')
+    mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+
+    const review = await screen.findByRole('dialog', { name: 'Download Review' })
+    expect(exporter.createAttempt).toHaveBeenCalledOnce()
+    expect(exportProject).toHaveBeenCalledOnce()
+    expect(within(review).getByRole('tree', { name: 'Delivery Manifest files' })).toHaveTextContent('web')
+    expect(within(review).getByRole('treeitem', { name: 'web/icons/test-icon.png' })).toHaveAttribute('aria-selected', 'true')
+    expect(within(review).getByText('image/png')).toBeVisible()
+    expect(within(review).getByText('4 bytes')).toBeVisible()
+    expect(within(review).getByText('b'.repeat(64))).toBeVisible()
+    expect(within(review).queryByRole('button', { name: /download.*test-icon/i })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Download Review' })).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.queryByRole('dialog', { name: 'Download Review' })).not.toBeInTheDocument()
+    expect(exporter.createAttempt).toHaveBeenCalledOnce()
   })
 })
