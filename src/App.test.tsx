@@ -2823,6 +2823,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, `fix-${target}-${scope}`)
     await waitFor(() => expect(beforeUnloadPrevented()).toBe(true))
+    await waitFor(() => expect(save).toHaveBeenCalledOnce())
     const authorityBeforeFix = {
       beforeUnloadPrevented: beforeUnloadPrevented(),
       undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
