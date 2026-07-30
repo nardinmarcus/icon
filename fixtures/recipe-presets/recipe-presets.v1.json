@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "registryId": "icon-recipe-presets",
+  "registryVersion": "1.0.0",
+  "registryFingerprint": "77bddeddab629d71db9104a0dc8c652acdf17a028b1d4c8e7025daf53a434948",
+  "presets": [
+    {
+      "id": "calm-blue",
+      "version": "1.0.0",
+      "name": "Calm Blue",
+      "fingerprint": "d00db36d9bd60ce7802557fd75a37f31661b69337d4e8bb3c284fde94c096d6b",
+      "recipe": {
+        "background": {
+          "kind": "solid",
+          "color": { "red": 11, "green": 107, "blue": 211, "alpha": 255 }
+        },
+        "foreground": {
+          "scale": 0.72,
+          "positionX": 0,
+          "positionY": 0,
+          "padding": 0.04,
+          "trim": false,
+          "effect": "none"
+        }
+      }
+    },
+    {
+      "id": "soft-depth",
+      "version": "1.0.0",
+      "name": "Soft Depth",
+      "fingerprint": "189a6618471c526c5254c23e56b12b9d67657eb13a344513673414edc9d6cfd4",
+      "recipe": {
+        "background": {
+          "kind": "linear-gradient",
+          "startColor": { "red": 45, "green": 52, "blue": 90, "alpha": 255 },
+          "endColor": { "red": 99, "green": 102, "blue": 241, "alpha": 255 },
+          "angleDegrees": 135
+        },
+        "foreground": {
+          "scale": 0.78,
+          "positionX": 0.04,
+          "positionY": -0.03,
+          "padding": 0.06,
+          "trim": true,
+          "effect": "drop-shadow"
+        }
+      }
+    }
+  ]
+}
