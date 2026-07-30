@@ -15,6 +15,7 @@ import styles from './App.module.css'
 import { IconError } from './core/IconError'
 import {
   exportService,
+  type DeliveryCompilationAttempt,
   type ExportPhase,
   type WarningReviewDecision,
 } from './export/export-project'
@@ -589,6 +590,7 @@ type DoctorState = 'unvalidated' | 'validating' | 'reviewing' | 'passed' | 'pass
 type DoctorResult = Readonly<{
   state: Exclude<DoctorState, 'unvalidated'>
   project: ProjectDocument
+  attempt?: DeliveryCompilationAttempt
   issues: readonly DoctorIssue[]
   phase: ExportPhase
 }>
@@ -603,8 +605,18 @@ type PendingDoctorFix = Readonly<{
 }>
 type WarningReviewState = Readonly<{
   project: ProjectDocument
+  attempt: DeliveryCompilationAttempt
   warnings: readonly DoctorIssue[]
   reviewedConfirmationKeys: readonly string[]
+}>
+type ActiveDeliveryRun = {
+  readonly project: ProjectDocument
+  readonly controller: AbortController
+  attempt?: DeliveryCompilationAttempt
+}
+type WarningReviewResolver = Readonly<{
+  attempt: DeliveryCompilationAttempt
+  resolve: (decision: WarningReviewDecision) => void
 }>
 type TextCompilationState = Readonly<
   | { state: 'idle' }
@@ -1314,9 +1326,9 @@ export function App({
   const sourceImportingRef = useRef(false)
   const sourceDragDepth = useRef(0)
   const textCompilationGeneration = useRef(0)
-  const exportController = useRef<AbortController | undefined>(undefined)
+  const activeDeliveryRun = useRef<ActiveDeliveryRun | undefined>(undefined)
   const canExport = useRef(pwa.canExport)
-  const warningReviewResolver = useRef<((decision: WarningReviewDecision) => void) | undefined>(undefined)
+  const warningReviewResolver = useRef<WarningReviewResolver | undefined>(undefined)
   const statusGeneration = useRef(0)
   const recoverySaveEpoch = useRef(0)
   const recoverySaveSuppressed = useRef(false)
@@ -1330,6 +1342,17 @@ export function App({
   const pendingDoctorFix = useRef<PendingDoctorFix | undefined>(undefined)
   const pendingImportPerformance = useRef<number | undefined>(undefined)
   const pendingPreviewPerformance = useRef<number | undefined>(undefined)
+  const abortActiveDelivery = useCallback((reason?: unknown) => {
+    const active = activeDeliveryRun.current
+    if (!active) return
+    const review = warningReviewResolver.current
+    if (!review || !active.attempt || review.attempt === active.attempt) {
+      warningReviewResolver.current = undefined
+      review?.resolve({ kind: 'cancel' })
+    }
+    active.controller.abort(reason)
+    active.attempt?.cancel(reason)
+  }, [])
   const updateStatus = useCallback((value: WorkbenchStatus) => {
     statusGeneration.current += 1
     setStatus(value)
@@ -1466,12 +1489,9 @@ export function App({
   }, [catalogSearch])
 
   useEffect(() => () => {
-    const resolveWarningReview = warningReviewResolver.current
-    warningReviewResolver.current = undefined
-    resolveWarningReview?.({ kind: 'cancel' })
-    exportController.current?.abort()
-    exportController.current = undefined
-  }, [])
+    abortActiveDelivery('workbench-unmounted')
+    activeDeliveryRun.current = undefined
+  }, [abortActiveDelivery])
 
   useEffect(() => {
     let secondFrame: number | undefined
@@ -1487,6 +1507,15 @@ export function App({
   }, [])
 
   const project: ProjectDocument | undefined = history?.present
+  useEffect(() => {
+    const active = activeDeliveryRun.current
+    if (!active || active.project === project) return
+    abortActiveDelivery('project-superseded')
+    activeDeliveryRun.current = undefined
+    setWarningReview(undefined)
+    setDoctorResult(undefined)
+    setActivity(undefined)
+  }, [abortActiveDelivery, project])
   const enabledSupportedTargets = project ? enabledSupportedTargetsFor(project) : []
   const singleColumnLayout = useSingleColumnLayout(() => {
     const focusTarget = captureResponsiveFocusTarget()
@@ -1590,7 +1619,9 @@ export function App({
   const activeDoctorResult = doctorResult && doctorResult.project === project
     ? doctorResult
     : undefined
-  const activeWarningReview = warningReview && warningReview.project === project
+  const activeWarningReview = warningReview
+    && warningReview.project === project
+    && activeDeliveryRun.current?.attempt === warningReview.attempt
     ? warningReview
     : undefined
   const warningConfirmationKeys = activeWarningReview?.warnings.flatMap((issue) => (
@@ -1773,14 +1804,11 @@ export function App({
   }, [compareBaseline])
   useEffect(() => {
     if (pwa.updatePolicy.state !== 'blocked') return
-    const resolveWarningReview = warningReviewResolver.current
-    warningReviewResolver.current = undefined
-    resolveWarningReview?.({ kind: 'cancel' })
-    if (exportController.current) {
-      exportController.current.abort('critical-update')
+    if (activeDeliveryRun.current) {
+      abortActiveDelivery('critical-update')
       updateStatus(workbenchMessage('status.exportBlocked'))
     }
-  }, [pwa.updatePolicy.state, updateStatus])
+  }, [abortActiveDelivery, pwa.updatePolicy.state, updateStatus])
   const suppressRecoverySave = (suppressed: boolean) => {
     recoverySaveEpoch.current += 1
     recoverySaveSuppressed.current = suppressed
@@ -2398,39 +2426,72 @@ export function App({
     setWarningReview(undefined)
     setError(undefined)
     const controller = new AbortController()
-    exportController.current = controller
+    const run: ActiveDeliveryRun = { project, controller }
+    activeDeliveryRun.current = run
     let currentIssues: readonly DoctorIssue[] = []
     let lastPhase: ExportPhase = 'validate'
+    const isCurrent = () => (
+      activeDeliveryRun.current === run
+      && historyRef.current?.present === project
+      && !controller.signal.aborted
+    )
     try {
-      const result = await exporter.exportProject(project, {
+      const attempt = await exporter.createAttempt(project, {
+        activeTarget,
         signal: controller.signal,
         onProgress: (phase, target) => {
+          if (!isCurrent()) return
           lastPhase = phase
           updateStatus(localizedMessage('status.exportProgress', { phase, ...(target ? { target } : {}) }))
         },
         onIssues: (issues) => {
+          if (!isCurrent() || !run.attempt) return
           currentIssues = issues
           setDoctorResult({
             state: issues.some((issue) => issue.severity === 'warning' && !issue.confirmation?.acknowledged)
               ? 'reviewing'
               : 'validating',
             project,
+            attempt: run.attempt,
             issues,
             phase: lastPhase,
           })
         },
-        reviewWarnings: (warnings) => new Promise<WarningReviewDecision>((resolve) => {
-          lastPhase = 'review'
-          warningReviewResolver.current = resolve
-          setWarningReview({ project, warnings, reviewedConfirmationKeys: [] })
-          setDoctorResult({ state: 'reviewing', project, issues: currentIssues, phase: 'review' })
-          updateStatus(workbenchMessage('status.warningReview', { count: warnings.length }))
-        }),
       })
-      controller.signal.throwIfAborted()
+      run.attempt = attempt
+      if (!isCurrent()) {
+        attempt.cancel('project-superseded')
+        throw new DOMException('Delivery Compilation Attempt was superseded.', 'AbortError')
+      }
+      setDoctorResult({ state: 'validating', project, attempt, issues: [], phase: 'validate' })
+      const prepared = await attempt.prepare()
+      if (!isCurrent()) throw new DOMException('Delivery preparation was superseded.', 'AbortError')
+      currentIssues = prepared.issues
+      setDoctorResult({
+        state: prepared.issues.some((issue) => issue.severity === 'warning' && !issue.confirmation?.acknowledged)
+          ? 'reviewing'
+          : 'validating',
+        project,
+        attempt,
+        issues: prepared.issues,
+        phase: lastPhase,
+      })
+      const result = await attempt.finalize({
+        reviewWarnings: (warnings) => {
+          if (!isCurrent() || run.attempt !== attempt) return Promise.resolve({ kind: 'cancel' })
+          return new Promise<WarningReviewDecision>((resolve) => {
+            lastPhase = 'review'
+            warningReviewResolver.current = { attempt, resolve }
+            setWarningReview({ project, attempt, warnings, reviewedConfirmationKeys: [] })
+            setDoctorResult({ state: 'reviewing', project, attempt, issues: currentIssues, phase: 'review' })
+            updateStatus(workbenchMessage('status.warningReview', { count: warnings.length }))
+          })
+        },
+      })
+      if (!isCurrent()) throw new DOMException('Delivery finalization was superseded.', 'AbortError')
       if (!canExport.current()) {
-        controller.abort('critical-update')
-        controller.signal.throwIfAborted()
+        abortActiveDelivery('critical-update')
+        throw new DOMException('Delivery was blocked by a critical update.', 'AbortError')
       }
       triggerDownload(result.bytes, result.filename, 'application/zip')
       recordPerformanceMeasure(performanceMetricNames.defaultExport, exportStartedAt)
@@ -2438,6 +2499,7 @@ export function App({
       setDoctorResult({
         state: result.report.status,
         project,
+        attempt,
         issues: result.report.issues,
         phase: 'complete',
       })
@@ -2446,6 +2508,7 @@ export function App({
         artifactCount: result.report.artifacts.length,
       }))
     } catch (caught) {
+      if (activeDeliveryRun.current !== run || historyRef.current?.present !== project) return
       if (
         controller.signal.aborted
         || (caught instanceof DOMException && caught.name === 'AbortError')
@@ -2462,7 +2525,7 @@ export function App({
           failureIssue,
         ]
         pendingDoctorFocus.current = true
-        setDoctorResult({ state: 'failed', project, issues, phase: lastPhase })
+        setDoctorResult({ state: 'failed', project, attempt: run.attempt, issues, phase: lastPhase })
         setError({
           surface: 'doctor',
           message: caught instanceof Error ? caught.message : workbenchMessage('error.export'),
@@ -2470,18 +2533,18 @@ export function App({
         updateStatus(workbenchMessage('status.exportStopped'))
       }
     } finally {
-      if (exportController.current === controller) exportController.current = undefined
-      warningReviewResolver.current = undefined
-      setWarningReview(undefined)
-      setActivity(undefined)
+      if (activeDeliveryRun.current === run) {
+        activeDeliveryRun.current = undefined
+        warningReviewResolver.current = undefined
+        setWarningReview(undefined)
+        setActivity(undefined)
+      }
     }
   }
 
   function handleCancelExport(event: ReactMouseEvent<HTMLButtonElement>) {
     event.currentTarget.focus()
-    warningReviewResolver.current?.({ kind: 'cancel' })
-    warningReviewResolver.current = undefined
-    exportController.current?.abort()
+    abortActiveDelivery('user-cancelled')
     updateStatus(workbenchMessage('status.exportCancelling'))
   }
 
@@ -2496,12 +2559,17 @@ export function App({
   }
 
   function handleContinueWarningReview() {
-    const resolve = warningReviewResolver.current
-    if (!resolve || !activeWarningReview || !warningReviewReady) return
+    const review = warningReviewResolver.current
+    if (
+      !review
+      || !activeWarningReview
+      || review.attempt !== activeWarningReview.attempt
+      || !warningReviewReady
+    ) return
     warningReviewResolver.current = undefined
     setWarningReview(undefined)
     updateStatus(workbenchMessage('status.warningContinued'))
-    resolve({ kind: 'confirm', confirmationKeys: warningConfirmationKeys })
+    review.resolve({ kind: 'confirm', confirmationKeys: warningConfirmationKeys })
   }
 
   function handleDoctorFix(issue: DoctorIssue) {
@@ -2517,9 +2585,7 @@ export function App({
       previousCustomizeOpen: customizeOpen,
     }
     setDoctorFixRevision((current) => current + 1)
-    warningReviewResolver.current?.({ kind: 'cancel' })
-    warningReviewResolver.current = undefined
-    exportController.current?.abort()
+    abortActiveDelivery('doctor-fix')
   }
 
   async function handleCopyDiagnostics() {

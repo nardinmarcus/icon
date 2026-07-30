@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type {
+  DeliveryCompilationAttempt,
   exportService as ExportService,
   WarningReviewDecision,
 } from './export/export-project'
@@ -246,6 +247,40 @@ function mockZipDownload() {
   return click
 }
 
+let testAttemptSequence = 0
+
+function attemptExporterForTest(
+  exportProject: (
+    project: ProjectDocument,
+    options?: Parameters<(typeof ExportService)['exportProject']>[1],
+  ) => Promise<unknown>,
+): typeof ExportService {
+  return {
+    createAttempt: vi.fn(async (project, options = {}) => {
+      const attemptId = `delivery-attempt-test-${testAttemptSequence += 1}`
+      const manifest = { attemptId } as DeliveryCompilationAttempt['manifest']
+      return {
+        attemptId,
+        projectIdentity: `project-test-${testAttemptSequence}`,
+        dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+        manifest,
+        prepare: vi.fn(async () => ({ manifest, issues: [] })),
+        finalize: vi.fn(async (finalizeOptions = {}) => (
+          await exportProject(project, {
+            signal: options.signal,
+            onProgress: options.onProgress,
+            onIssues: options.onIssues,
+            reviewWarnings: finalizeOptions.reviewWarnings,
+          }) as Awaited<ReturnType<(typeof ExportService)['exportProject']>>
+        )),
+        cancel: vi.fn(),
+        readArtifactBytes: vi.fn(),
+      }
+    }),
+    exportProject: exportProject as (typeof ExportService)['exportProject'],
+  }
+}
+
 function beforeUnloadPrevented(): boolean {
   const event = new Event('beforeunload', { cancelable: true })
   window.dispatchEvent(event)
@@ -480,7 +515,7 @@ describe('App', () => {
         report: { status: 'passed' as const, issues: [issue], artifacts },
       }
     })
-    const exporter = { exportProject } as unknown as typeof ExportService
+    const exporter = attemptExporterForTest(exportProject)
     const { service: recovery, save: recoverySave } = memoryRecovery()
     const download = mockZipDownload()
     const writeText = vi.fn(async (payload: string) => { void payload })
@@ -751,7 +786,7 @@ describe('App', () => {
   })
 
   it('keeps project custody actions available while a critical update blocks every new ZIP export', async () => {
-    const exporter = { exportProject: vi.fn() } as unknown as typeof ExportService
+    const exporter = attemptExporterForTest(vi.fn())
     const { service } = memoryRecovery()
     const { container } = render(
       <App exporter={exporter} recovery={service} pwaRuntime={criticalUpdateRuntime()} />,
@@ -772,12 +807,12 @@ describe('App', () => {
   it('aborts an in-flight ExportAttempt when a critical update arrives and never hands off its late ZIP', async () => {
     let resolveExport: ((value: unknown) => void) | undefined
     let exportSignal: AbortSignal | undefined
-    const exporter = {
-      exportProject: vi.fn((_project, options) => new Promise((resolve) => {
+    const exporter = attemptExporterForTest(
+      vi.fn((_project, options) => new Promise((resolve) => {
         exportSignal = options?.signal
         resolveExport = resolve
       })),
-    } as unknown as typeof ExportService
+    )
     const { service } = memoryRecovery()
     const clearRuntime = testPwaRuntime()
     const view = render(<App exporter={exporter} recovery={service} pwaRuntime={clearRuntime} />)
@@ -934,7 +969,7 @@ describe('App', () => {
       void project
       return new Promise((resolve) => { resolveExport = resolve })
     })
-    const exporter = { exportProject } as unknown as typeof ExportService
+    const exporter = attemptExporterForTest(exportProject)
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
 
     expect(screen.queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument()
@@ -1061,7 +1096,7 @@ describe('App', () => {
   })
 
   it('keeps keyboard Scenario Gallery selection outside project, history, recovery, Doctor, and Download', async () => {
-    const exporter = { exportProject: vi.fn() } as unknown as typeof ExportService
+    const exporter = attemptExporterForTest(vi.fn())
     const { service, save } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'scenario-gallery')
@@ -1642,7 +1677,7 @@ describe('App', () => {
       bytes: new Uint8Array([1]),
       report: { status: 'passed' as const, artifacts: [], issues: [] },
     }))
-    const exporter = { exportProject } as unknown as typeof ExportService
+    const exporter = attemptExporterForTest(exportProject)
     render(<App sourceIcons={service} recovery={recovery} exporter={exporter} />)
     fireEvent.click(await screen.findByRole('button', { name: /Home.*filled.*Apache-2.0/i }))
     await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home.*filled/))
@@ -2241,12 +2276,12 @@ describe('App', () => {
   })
 
   it('cancels the active ExportAttempt through its AbortSignal without creating a download', async () => {
-    const exporter = {
-      exportProject: vi.fn((_project, options) => new Promise((_resolve, reject) => {
+    const exporter = attemptExporterForTest(
+      vi.fn((_project, options) => new Promise((_resolve, reject) => {
         const signal = options?.signal
         signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
       })),
-    } as unknown as typeof ExportService
+    )
     const recovery = {
       load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
       save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
@@ -2264,6 +2299,112 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel Export' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export cancelled'))
     expect(exporter.exportProject).toHaveBeenCalledOnce()
+  })
+
+  it('prepares and finalizes one explicit Delivery Compilation Attempt without calling the legacy export route', async () => {
+    const prepare = vi.fn(async () => ({ manifest: {}, issues: [] }))
+    const finalize = vi.fn(async () => ({
+      filename: 'same-attempt.zip',
+      bytes: new Uint8Array([1]),
+      report: { status: 'passed' as const, artifacts: [], issues: [] },
+    }))
+    const attempt = {
+      attemptId: 'delivery-attempt-workbench-test',
+      projectIdentity: 'project-workbench-test',
+      dependencies: {},
+      manifest: {},
+      prepare,
+      finalize,
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(),
+    }
+    const exporter = {
+      createAttempt: vi.fn(async () => attempt),
+      exportProject: vi.fn(async () => {
+        throw new Error('Workbench called the legacy export authority.')
+      }),
+    } as unknown as typeof ExportService
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'same-attempt')
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    await waitFor(() => expect(download).toHaveBeenCalledOnce())
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(finalize).toHaveBeenCalledOnce()
+    expect(exporter.exportProject).not.toHaveBeenCalled()
+  })
+
+  it('cancels a superseded project attempt and ignores its late prepare state', async () => {
+    const lateWarning = testDoctorIssue({
+      issueId: 'superseded-project-warning',
+      severity: 'warning',
+      title: 'Superseded project warning',
+    })
+    const manifest = { attemptId: 'delivery-attempt-superseded-project' } as DeliveryCompilationAttempt['manifest']
+    let releasePrepare: ((value: Readonly<{ manifest: typeof manifest; issues: readonly DoctorIssue[] }>) => void) | undefined
+    const preparing = new Promise<Readonly<{ manifest: typeof manifest; issues: readonly DoctorIssue[] }>>((resolve) => {
+      releasePrepare = resolve
+    })
+    const prepare = vi.fn(() => preparing)
+    const finalize = vi.fn()
+    const cancel = vi.fn()
+    const attempt = {
+      attemptId: manifest.attemptId,
+      projectIdentity: 'project-superseded',
+      dependencies: {},
+      manifest,
+      prepare,
+      finalize,
+      cancel,
+      readArtifactBytes: vi.fn(),
+    }
+    let attemptOptions: Parameters<(typeof ExportService)['createAttempt']>[1] | undefined
+    const exporter = {
+      createAttempt: vi.fn(async (_project, options) => {
+        attemptOptions = options
+        return attempt
+      }),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const initialRecovery = memoryRecovery().service
+    const view = render(<App exporter={exporter} recovery={initialRecovery} />)
+    await uploadSvg(view.container, 'superseded-project')
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
+
+    const replacement = await sourceExampleCatalog.select('orbit')
+    const replacementProject = createDefaultProject(replacement.source, replacement.origin)
+    const replacementRecovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project: replacementProject, fixtureDifferences: [] },
+      })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    view.rerender(<App exporter={exporter} recovery={replacementRecovery} />)
+    await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(replacement.source.name))
+    expect(cancel).toHaveBeenCalledOnce()
+    const replacementStatus = screen.getByRole('status').textContent
+
+    await act(async () => {
+      attemptOptions?.onProgress?.('package')
+      attemptOptions?.onIssues?.([lateWarning])
+      releasePrepare?.({ manifest, issues: [lateWarning] })
+      await preparing
+    })
+
+    expect(finalize).not.toHaveBeenCalled()
+    expect(download).not.toHaveBeenCalled()
+    expect(screen.queryByText('Superseded project warning')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(replacementStatus ?? '')
+    expect(exporter.exportProject).not.toHaveBeenCalled()
   })
 
   it('reviews every warning in the same ExportAttempt before resolving exact confirmation keys and downloading once', async () => {
@@ -2285,23 +2426,34 @@ describe('App', () => {
     })
     const issues = [firstWarning, secondWarning, info]
     const decisions: WarningReviewDecision[] = []
+    const manifest = { attemptId: 'delivery-attempt-warning-review' } as DeliveryCompilationAttempt['manifest']
+    const prepare = vi.fn(async () => ({ manifest, issues }))
+    const finalize = vi.fn(async (options = {}) => {
+      const decision = await options.reviewWarnings?.([firstWarning, secondWarning])
+      if (!decision || decision.kind === 'cancel') throw new DOMException('Cancelled.', 'AbortError')
+      decisions.push(decision)
+      const acknowledged = issues.map((issue) => issue.confirmation
+        ? { ...issue, confirmation: { ...issue.confirmation, acknowledged: true } }
+        : issue) as readonly DoctorIssue[]
+      return {
+        filename: 'warning-review.zip',
+        bytes: new Uint8Array([1]),
+        report: { status: 'passed-with-warnings' as const, artifacts: [], issues: acknowledged },
+      }
+    })
+    const attempt = {
+      attemptId: manifest.attemptId,
+      projectIdentity: 'project-warning-review',
+      dependencies: {},
+      manifest,
+      prepare,
+      finalize,
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(),
+    }
     const exporter = {
-      exportProject: vi.fn(async (_project, options) => {
-        options?.onProgress?.('review')
-        options?.onIssues?.(issues)
-        const decision = await options?.reviewWarnings?.([firstWarning, secondWarning])
-        if (!decision || decision.kind === 'cancel') throw new DOMException('Cancelled.', 'AbortError')
-        decisions.push(decision)
-        const acknowledged = issues.map((issue) => issue.confirmation
-          ? { ...issue, confirmation: { ...issue.confirmation, acknowledged: true } }
-          : issue) as readonly DoctorIssue[]
-        options?.onIssues?.(acknowledged)
-        return {
-          filename: 'warning-review.zip',
-          bytes: new Uint8Array([1]),
-          report: { status: 'passed-with-warnings', artifacts: [], issues: acknowledged },
-        }
-      }),
+      createAttempt: vi.fn(async () => attempt),
+      exportProject: vi.fn(),
     } as unknown as typeof ExportService
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
@@ -2313,6 +2465,10 @@ describe('App', () => {
     const firstReview = await screen.findByRole('button', {
       name: 'Review warning: Maskable icon contains transparency',
     })
+    expect(exporter.createAttempt).toHaveBeenCalledOnce()
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(finalize).toHaveBeenCalledOnce()
+    expect(exporter.exportProject).not.toHaveBeenCalled()
     const secondReview = screen.getByRole('button', { name: 'Review warning: Play icon appears pre-masked' })
     const continueDownload = screen.getByRole('button', { name: 'Continue & Download' })
     expect(continueDownload).toBeDisabled()
@@ -2346,7 +2502,7 @@ describe('App', () => {
     fireEvent.click(continueDownload)
 
     await waitFor(() => expect(download).toHaveBeenCalledOnce())
-    expect(exporter.exportProject).toHaveBeenCalledOnce()
+    expect(attempt.manifest).toBe(manifest)
     expect(decisions).toEqual([{
       kind: 'confirm',
       confirmationKeys: ['confirmation-maskable-transparency', 'confirmation-play-pre-mask'],
@@ -2371,14 +2527,14 @@ describe('App', () => {
     })
     let reviewDecision: WarningReviewDecision | undefined
     let signalWasAborted = false
-    const exporter = {
-      exportProject: vi.fn(async (_project, options) => {
+    const exporter = attemptExporterForTest(
+      vi.fn(async (_project, options) => {
         options?.onIssues?.([warning])
         reviewDecision = await options?.reviewWarnings?.([warning])
         signalWasAborted = options?.signal?.aborted ?? false
         throw new DOMException('Cancelled.', 'AbortError')
       }),
-    } as unknown as typeof ExportService
+    )
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'review-cancel')
@@ -2470,14 +2626,14 @@ describe('App', () => {
       }),
     ]
     const issues = [...warnings, ...noFixIssues]
-    const exporter = {
-      exportProject: vi.fn(async (_project, options) => {
+    const exporter = attemptExporterForTest(
+      vi.fn(async (_project, options) => {
         options?.onIssues?.(issues)
         const decision = await options?.reviewWarnings?.(warnings)
         if (!decision || decision.kind === 'cancel') throw new DOMException('Cancelled.', 'AbortError')
         throw new Error('This test does not continue the warning review.')
       }),
-    } as unknown as typeof ExportService
+    )
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'fix-warning-matrix')
@@ -2507,13 +2663,13 @@ describe('App', () => {
       target: 'ios',
       title: 'iOS Dark transparency',
     })
-    const exporter = {
-      exportProject: vi.fn(async () => {
+    const exporter = attemptExporterForTest(
+      vi.fn(async () => {
         throw new IconError('ios.appicon.validation', 'iOS Dark validation failed.', {
           doctorIssue: darkError,
         })
       }),
-    } as unknown as typeof ExportService
+    )
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'fix-ios-error')
@@ -2599,13 +2755,13 @@ describe('App', () => {
       title,
     })
     let reviewDecision: WarningReviewDecision | undefined
-    const exporter = {
-      exportProject: vi.fn(async (_project, options) => {
+    const exporter = attemptExporterForTest(
+      vi.fn(async (_project, options) => {
         options?.onIssues?.([warning])
         reviewDecision = await options?.reviewWarnings?.([warning])
         throw new DOMException('Cancelled.', 'AbortError')
       }),
-    } as unknown as typeof ExportService
+    )
     const { service, save } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, `fix-${target}-${scope}`)
@@ -2644,13 +2800,13 @@ describe('App', () => {
       title: 'Stale Android shadow destination',
     })
     let reviewDecision: WarningReviewDecision | undefined
-    const exporter = {
-      exportProject: vi.fn(async (_project, options) => {
+    const exporter = attemptExporterForTest(
+      vi.fn(async (_project, options) => {
         options?.onIssues?.([warning])
         reviewDecision = await options?.reviewWarnings?.([warning])
         throw new DOMException('Cancelled.', 'AbortError')
       }),
-    } as unknown as typeof ExportService
+    )
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'fix-disabled-target')
@@ -2687,13 +2843,13 @@ describe('App', () => {
       title: 'Missing Effect destination',
     })
     let reviewDecision: WarningReviewDecision | undefined
-    const exporter = {
-      exportProject: vi.fn(async (_project, options) => {
+    const exporter = attemptExporterForTest(
+      vi.fn(async (_project, options) => {
         options?.onIssues?.([warning])
         reviewDecision = await options?.reviewWarnings?.([warning])
         throw new DOMException('Cancelled.', 'AbortError')
       }),
-    } as unknown as typeof ExportService
+    )
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'fix-missing-control')
@@ -2719,13 +2875,13 @@ describe('App', () => {
       target: 'web',
       title: 'Narrow Web maskable destination',
     })
-    const exporter = {
-      exportProject: vi.fn(async (_project, options) => {
+    const exporter = attemptExporterForTest(
+      vi.fn(async (_project, options) => {
         options?.onIssues?.([warning])
         await options?.reviewWarnings?.([warning])
         throw new DOMException('Cancelled.', 'AbortError')
       }),
-    } as unknown as typeof ExportService
+    )
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'fix-narrow-layout')
@@ -2768,7 +2924,7 @@ describe('App', () => {
         },
       }
     })
-    const exporter = { exportProject } as unknown as typeof ExportService
+    const exporter = attemptExporterForTest(exportProject)
     const { service } = memoryRecovery()
     const { container, unmount } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'review-unmount')
@@ -2807,8 +2963,8 @@ describe('App', () => {
         checkedAt: '2026-07-18',
       }],
     }
-    const exporter = {
-      exportProject: vi.fn(async (_project, options) => {
+    const exporter = attemptExporterForTest(
+      vi.fn(async (_project, options) => {
         options?.onProgress?.('verify', 'web')
         throw new IconError('artifact.validation', 'Artifact validation failed.', {
           target: 'web',
@@ -2818,7 +2974,7 @@ describe('App', () => {
           doctorIssue: fixtureIssue,
         })
       }),
-    } as unknown as typeof ExportService
+    )
     const recovery = {
       load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
       save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
@@ -2852,15 +3008,15 @@ describe('App', () => {
   })
 
   it('copies serialized Doctor diagnostics without project or report data and catches clipboard failure', async () => {
-    const exporter = {
-      exportProject: vi.fn(async () => {
+    const exporter = attemptExporterForTest(
+      vi.fn(async () => {
         throw new IconError('artifact.validation', 'Private-source validation failed.', {
           target: 'android',
           ruleId: 'android.test.rule',
           path: 'mipmap/icon.png',
         })
       }),
-    } as unknown as typeof ExportService
+    )
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'private-project-source')

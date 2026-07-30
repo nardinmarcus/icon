@@ -175,6 +175,45 @@ function adapter(target: Target, render?: PlatformAdapter['render']): PlatformAd
 }
 
 describe('atomic export service', () => {
+  it('exposes one canonical attempt for explicit prepare and finalize orchestration', async () => {
+    const render = vi.fn(async () => [await node('web')])
+    const service = createExportService({
+      adapters: [adapter('web', render)],
+      validate: async () => {},
+      verifyFixtures: async () => [],
+    })
+
+    const attempt = await service.createAttempt({ ...project(), enabledTargets: ['web'] })
+    const prepared = await attempt.prepare()
+    const result = await attempt.finalize()
+
+    expect(attempt.attemptId).toBe(prepared.manifest.attemptId)
+    expect(render).toHaveBeenCalledOnce()
+    expect(result.report.deliveryManifest?.identity).toBe(prepared.manifest.identity)
+  })
+
+  it('keeps exportProject as a one-attempt prepare and finalize compatibility adapter', async () => {
+    const render = vi.fn(async () => [await node('web')])
+    const validate = vi.fn(async () => {})
+    const diagnose = vi.fn(async () => [])
+    const packageMock = vi.fn(packageZip)
+    const service = createExportService({
+      adapters: [adapter('web', render)],
+      validate,
+      diagnose,
+      package: packageMock,
+      verifyFixtures: async () => [],
+    })
+
+    const result = await service.exportProject({ ...project(), enabledTargets: ['web'] })
+
+    expect(render).toHaveBeenCalledOnce()
+    expect(validate).toHaveBeenCalledOnce()
+    expect(diagnose).toHaveBeenCalledOnce()
+    expect(packageMock).toHaveBeenCalledOnce()
+    expect(result.report.deliveryManifest?.isFinal).toBe(true)
+  })
+
   it('closes Catalog provenance and required license text inside the same fixed-clock graph and ZIP', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-07-28T00:00:00.000Z'))
