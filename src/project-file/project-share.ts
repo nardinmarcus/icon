@@ -26,7 +26,6 @@ export type ProjectShareResult = Readonly<
 >
 
 export type ProjectShareDependencies = Readonly<{
-  save?: typeof saveIconProject
   adapter?: ProjectShareAdapter
 }>
 
@@ -34,7 +33,7 @@ export async function shareIconProject(
   project: ProjectDocument,
   dependencies: ProjectShareDependencies = {},
 ): Promise<ProjectShareResult> {
-  const fallback = await (dependencies.save ?? saveIconProject)(project)
+  const fallback = await saveIconProject(project)
   const payload: ProjectSharePayload = Object.freeze({
     filename: fallback.filename,
     mediaType: ICON_PROJECT_MEDIA_TYPE,
