@@ -38,6 +38,18 @@ export const macosCandidateCompilerDeclaration = declaration(
   'explicit-opt-in:immutable-project-attempt:manifest-v1:candidate-doctor:atomic-zip-verify',
 )
 
+export const windowsWin32CandidateRendererDeclaration = declaration(
+  'icon-windows-win32-ico-candidate-renderer',
+  '1.0.0',
+  'governed-dormant-windows-win32:16-24-32-48-256:rgba32:canonical-png:resource-files',
+)
+
+export const windowsWin32CandidateCompilerDeclaration = declaration(
+  'icon-windows-win32-candidate-delivery-compiler',
+  '1.0.0',
+  'explicit-opt-in:immutable-project-attempt:manifest-v1:candidate-doctor:structural-ico:atomic-zip-verify',
+)
+
 export const webRendererDeclaration = declaration(
   'icon-web-delivery-renderer',
   '1.0.0',

@@ -1,0 +1,143 @@
+{
+  "documentType": "platform-spec",
+  "fixtureId": "windows-win32-ico-spec",
+  "fixtureVersion": "1.0.0",
+  "platform": "windows-win32",
+  "checkedAt": "2026-07-30",
+  "supersedes": [],
+  "fixtureHash": "sha256-f5cffa4f461d2118701ae0e3f99192a5115af37b224ce79c7065500dae2b8c8a",
+  "platformVersion": {
+    "target": "Windows Win32 candidate",
+    "acceptance": "Official Windows toolchain acceptance pending"
+  },
+  "sources": [
+    {
+      "sourceId": "microsoft-windows-app-icon-construction",
+      "title": "Construct your Windows app's icon",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-construction",
+      "locator": "Icon sizes (Win32); bare minimum 16, 24, 32, 48, and 256 pixels",
+      "documentVersion": "Microsoft Learn checked 2026-07-30",
+      "sourceKind": "official-guidance",
+      "checkedAt": "2026-07-30"
+    },
+    {
+      "sourceId": "microsoft-win32-icon-resource",
+      "title": "ICON resource",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/win32/menurc/icon-resource",
+      "locator": "nameID ICON filename; icon resources can contain more than one image",
+      "documentVersion": "Microsoft Learn checked 2026-07-30",
+      "sourceKind": "normative",
+      "checkedAt": "2026-07-30"
+    },
+    {
+      "sourceId": "microsoft-win32-icons-overview",
+      "title": "Icons (Menus and Other Resources)",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/win32/menurc/icons",
+      "locator": "RT_ICON and RT_GROUP_ICON choose by size and color depth",
+      "documentVersion": "Microsoft Learn checked 2026-07-30",
+      "sourceKind": "compatibility",
+      "checkedAt": "2026-07-30"
+    }
+  ],
+  "rules": [
+    {
+      "ruleId": "windows-win32.ico.closed-entry-set",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["app-ico"],
+      "sourceIds": ["microsoft-windows-app-icon-construction", "microsoft-win32-icons-overview"],
+      "platformVersion": "Windows Win32 candidate",
+      "summary": "The candidate contains exactly 16, 24, 32, 48, and 256 pixel square entries."
+    },
+    {
+      "ruleId": "windows-win32.ico.canonical-directory",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["app-ico"],
+      "sourceIds": ["microsoft-win32-icons-overview"],
+      "platformVersion": "Icon deterministic candidate contract",
+      "summary": "Every entry is a 32-bit canonical RGBA PNG ordered by ascending size with contiguous payload offsets and no trailing bytes."
+    },
+    {
+      "ruleId": "windows-win32.resource.closed-integration",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["resource-header", "resource-script", "app-ico"],
+      "sourceIds": ["microsoft-win32-icon-resource"],
+      "platformVersion": "Win32 resource compiler contract",
+      "summary": "resource.h defines IDI_APP_ICON as 101 and app.rc binds that symbol to app.ico through the ICON resource type."
+    },
+    {
+      "ruleId": "windows-win32.no-msix-winui-assets",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["delivery-manifest"],
+      "sourceIds": ["microsoft-windows-app-icon-construction"],
+      "platformVersion": "ADR 0002 candidate boundary",
+      "summary": "MSIX and WinUI asset families are outside this Win32 Target Slice."
+    },
+    {
+      "ruleId": "windows-win32.resource.integration-guidance",
+      "classification": "deterministic",
+      "severity": "info",
+      "origin": "official",
+      "enforcement": "integration-doc",
+      "appliesTo": ["integration-readme", "resource-header", "resource-script"],
+      "sourceIds": ["microsoft-win32-icon-resource", "microsoft-win32-icons-overview"],
+      "platformVersion": "Win32 resource integration candidate",
+      "summary": "The generated resource header and script bind the multi-image ICO to a stable application icon resource identifier.",
+      "presentation": {
+        "title": "Integrate the Win32 application icon resource",
+        "nextAction": "Compile windows-win32/app.rc with the official Windows resource toolchain and link the resulting resource into the executable."
+      }
+    },
+    {
+      "ruleId": "windows-win32.official-toolchain-acceptance-pending",
+      "classification": "deterministic",
+      "severity": "info",
+      "origin": "project-contract",
+      "enforcement": "integration-doc",
+      "appliesTo": ["integration-readme"],
+      "sourceIds": ["microsoft-win32-icon-resource"],
+      "platformVersion": "Candidate only",
+      "summary": "The closed candidate is not a Supported Target until separate official Windows toolchain acceptance succeeds.",
+      "presentation": {
+        "title": "Official Windows toolchain acceptance is still pending",
+        "nextAction": "Run the separately authorized #125 acceptance before changing Windows Win32 from governed candidate to Supported Target."
+      }
+    }
+  ],
+  "spec": {
+    "candidateStatus": "governed-dormant",
+    "defaultEnabled": false,
+    "officialWindowsToolchainAcceptance": "pending",
+    "ico": {
+      "filename": "app.ico",
+      "directoryOrder": "ascending-size",
+      "entries": [
+        { "widthPx": 16, "heightPx": 16, "planes": 1, "bitDepth": 32, "encoding": "png" },
+        { "widthPx": 24, "heightPx": 24, "planes": 1, "bitDepth": 32, "encoding": "png" },
+        { "widthPx": 32, "heightPx": 32, "planes": 1, "bitDepth": 32, "encoding": "png" },
+        { "widthPx": 48, "heightPx": 48, "planes": 1, "bitDepth": 32, "encoding": "png" },
+        { "widthPx": 256, "heightPx": 256, "planes": 1, "bitDepth": 32, "encoding": "png" }
+      ]
+    },
+    "resourceIntegration": {
+      "headerFilename": "resource.h",
+      "scriptFilename": "app.rc",
+      "readmeFilename": "README.md",
+      "symbol": "IDI_APP_ICON",
+      "numericId": 101,
+      "resourceType": "ICON"
+    },
+    "exclusions": { "msix": true, "winui": true }
+  }
+}

@@ -206,6 +206,15 @@ function snapshotOverrides(overrides: TargetOverrides, isolateBinary: boolean): 
           },
         }
       : {}),
+    ...(overrides['windows-win32']
+      ? {
+          'windows-win32': {
+            ...(overrides['windows-win32'].recipe
+              ? { recipe: snapshotRecipeOverride(overrides['windows-win32'].recipe, isolateBinary) }
+              : {}),
+          },
+        }
+      : {}),
   }
 }
 

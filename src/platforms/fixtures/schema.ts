@@ -7,12 +7,12 @@ import {
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const fixtureHashSchema = z.string().regex(/^sha256-[0-9a-f]{64}$/)
-export type Platform = SupportedTarget | 'macos'
+export type Platform = SupportedTarget | 'macos' | 'windows-win32'
 
-const fixturePlatforms = [...supportedTargets.map((target) => target.id), 'macos'] as const
+const fixturePlatforms = [...supportedTargets.map((target) => target.id), 'macos', 'windows-win32'] as const
 const fixturePlatformPattern = fixturePlatforms.join('|')
 const fixturePlatformSchema = z.custom<Platform>(
-  (value) => isSupportedTarget(value) || value === 'macos',
+  (value) => isSupportedTarget(value) || value === 'macos' || value === 'windows-win32',
   'Unsupported platform fixture target.',
 )
 
@@ -247,6 +247,50 @@ const macosSpecDocumentSchema = z.object({
   }).strict(),
 }).strict()
 
+function windowsWin32IcoEntrySchema<const Size extends 16 | 24 | 32 | 48 | 256>(size: Size) {
+  return z.object({
+    widthPx: z.literal(size),
+    heightPx: z.literal(size),
+    planes: z.literal(1),
+    bitDepth: z.literal(32),
+    encoding: z.literal('png'),
+  }).strict()
+}
+
+const windowsWin32SpecDocumentSchema = z.object({
+  ...commonSpecFields,
+  fixtureId: z.literal('windows-win32-ico-spec'),
+  platform: z.literal('windows-win32'),
+  spec: z.object({
+    candidateStatus: z.literal('governed-dormant'),
+    defaultEnabled: z.literal(false),
+    officialWindowsToolchainAcceptance: z.literal('pending'),
+    ico: z.object({
+      filename: z.literal('app.ico'),
+      directoryOrder: z.literal('ascending-size'),
+      entries: z.tuple([
+        windowsWin32IcoEntrySchema(16),
+        windowsWin32IcoEntrySchema(24),
+        windowsWin32IcoEntrySchema(32),
+        windowsWin32IcoEntrySchema(48),
+        windowsWin32IcoEntrySchema(256),
+      ]),
+    }).strict(),
+    resourceIntegration: z.object({
+      headerFilename: z.literal('resource.h'),
+      scriptFilename: z.literal('app.rc'),
+      readmeFilename: z.literal('README.md'),
+      symbol: z.literal('IDI_APP_ICON'),
+      numericId: z.literal(101),
+      resourceType: z.literal('ICON'),
+    }).strict(),
+    exclusions: z.object({
+      msix: z.literal(true),
+      winui: z.literal(true),
+    }).strict(),
+  }).strict(),
+}).strict()
+
 const webManifestIconSchema = z
   .object({
     src: z.string().min(1),
@@ -312,11 +356,11 @@ const artifactConditionSchema = z.discriminatedUnion('kind', [
 const artifactSchema = z
   .object({
     artifactId: z.string().min(1),
-    kind: z.enum(['raster', 'vector-xml', 'resource-xml', 'json', 'ico', 'markdown']),
+    kind: z.enum(['raster', 'vector-xml', 'resource-xml', 'json', 'ico', 'markdown', 'text']),
     pathTemplate: z.string().min(1),
     requiredWhen: artifactConditionSchema,
     mediaType: z.string().min(1),
-    format: z.enum(['png', 'ico', 'xml', 'json', 'markdown']),
+    format: z.enum(['png', 'ico', 'xml', 'json', 'markdown', 'text']),
     colorSpace: z.literal('srgb').optional(),
     colorPolicy: z.enum(['srgb', 'grayscale-srgb']).optional(),
     appearance: z.enum(['any', 'dark', 'tinted']).optional(),
@@ -328,7 +372,12 @@ const artifactSchema = z
     frames: z
       .array(
         z
-          .object({ widthPx: z.number().int().positive(), heightPx: z.number().int().positive() })
+          .object({
+            widthPx: z.number().int().positive(),
+            heightPx: z.number().int().positive(),
+            bitDepth: z.number().int().positive().optional(),
+            encoding: z.enum(['png', 'dib']).optional(),
+          })
           .strict(),
       )
       .optional(),
@@ -443,6 +492,7 @@ export const platformSpecDocumentSchema = z
     androidSpecDocumentSchema,
     iosSpecDocumentSchema,
     macosSpecDocumentSchema,
+    windowsWin32SpecDocumentSchema,
     webSpecDocumentSchema,
   ])
   .superRefine((document, context) => {

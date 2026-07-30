@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultProject } from './project'
-import { resolveMacosCandidateRecipe, resolveTargetRecipe } from './target-recipe'
+import {
+  resolveMacosCandidateRecipe,
+  resolveTargetRecipe,
+  resolveWindowsWin32CandidateRecipe,
+} from './target-recipe'
 import type { ImportedRaster, ProjectDocument, TargetOverrides } from './types'
 
 function source(): ImportedRaster {
@@ -261,6 +265,21 @@ describe('target recipe resolver', () => {
       ...base.recipe.foreground,
       scale: 0.67,
       positionY: 0.2,
+    })
+  })
+
+  it('resolves dormant Windows Win32 intent only through the candidate-specific boundary', () => {
+    const base = createDefaultProject(source())
+    const project: ProjectDocument = {
+      ...base,
+      enabledTargets: ['windows-win32'],
+      overrides: { 'windows-win32': { recipe: { foreground: { scale: 0.62, positionX: -0.15 } } } },
+    }
+
+    expect(resolveWindowsWin32CandidateRecipe(project).foreground).toEqual({
+      ...base.recipe.foreground,
+      scale: 0.62,
+      positionX: -0.15,
     })
   })
 })

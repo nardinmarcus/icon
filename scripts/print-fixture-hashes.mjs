@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import process from 'node:process'
 
+const governedFixturePaths = (
+  await Promise.all(['platform-specs', 'artifact-contracts'].map(async (directory) => (
+    (await readdir(`fixtures/${directory}`))
+      .filter((filename) => filename.endsWith('.json'))
+      .map((filename) => `fixtures/${directory}/${filename}`)
+  )))
+).flat().sort()
+
 const fixturePaths = [
-  'fixtures/platform-specs/android-launcher.v1.json',
-  'fixtures/platform-specs/ios-appicon.v1.json',
-  'fixtures/platform-specs/web-pwa-icons.v1.json',
-  'fixtures/artifact-contracts/android-mvp.v1.json',
-  'fixtures/artifact-contracts/ios-mvp.v1.json',
-  'fixtures/artifact-contracts/web-mvp.v1.json',
+  ...governedFixturePaths,
   'fixtures/rendering/foreground-effects.v1.json',
   'fixtures/source-examples/source-examples.v1.json',
   'fixtures/source-text/coverage.v1.json',

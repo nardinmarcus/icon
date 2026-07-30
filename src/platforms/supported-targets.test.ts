@@ -26,6 +26,7 @@ describe('governed Supported Target registry', () => {
     expect(supportedTargets.map((target) => target.id)).toEqual(['android', 'ios', 'web'])
     expect(defaultEnabledTargets).toEqual(['android', 'ios', 'web'])
     expect(isSupportedTarget('macos')).toBe(false)
+    expect(isSupportedTarget('windows-win32')).toBe(false)
     expect(Object.isFrozen(supportedTargetRegistry)).toBe(true)
     expect(supportedTargetRegistry.every(Object.isFrozen)).toBe(true)
   })

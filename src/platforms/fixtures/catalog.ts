@@ -1,10 +1,12 @@
 import androidArtifactsData from '../../../fixtures/artifact-contracts/android-mvp.v1.json'
 import iosArtifactsData from '../../../fixtures/artifact-contracts/ios-mvp.v1.json'
 import macosArtifactsData from '../../../fixtures/artifact-contracts/macos-mvp.v1.json'
+import windowsWin32ArtifactsData from '../../../fixtures/artifact-contracts/windows-win32-mvp.v1.json'
 import webArtifactsData from '../../../fixtures/artifact-contracts/web-mvp.v1.json'
 import androidSpecData from '../../../fixtures/platform-specs/android-launcher.v1.json'
 import iosSpecData from '../../../fixtures/platform-specs/ios-appicon.v1.json'
 import macosSpecData from '../../../fixtures/platform-specs/macos-appicon.v1.json'
+import windowsWin32SpecData from '../../../fixtures/platform-specs/windows-win32-ico.v1.json'
 import webSpecData from '../../../fixtures/platform-specs/web-pwa-icons.v1.json'
 import {
   artifactContractDocumentSchema,
@@ -24,6 +26,7 @@ const specDataByPlatform = {
   android: androidSpecData,
   ios: iosSpecData,
   macos: macosSpecData,
+  'windows-win32': windowsWin32SpecData,
   web: webSpecData,
 } satisfies Readonly<Record<Platform, unknown>>
 
@@ -31,10 +34,11 @@ const artifactDataByPlatform = {
   android: androidArtifactsData,
   ios: iosArtifactsData,
   macos: macosArtifactsData,
+  'windows-win32': windowsWin32ArtifactsData,
   web: webArtifactsData,
 } satisfies Readonly<Record<Platform, unknown>>
 
-const fixturePlatforms = ['android', 'ios', 'web', 'macos'] as const satisfies readonly Platform[]
+const fixturePlatforms = ['android', 'ios', 'web', 'macos', 'windows-win32'] as const satisfies readonly Platform[]
 
 export function assertFixtureBundleInvariants(
   spec: PlatformSpecDocument,
@@ -122,6 +126,33 @@ export function assertFixtureBundleInvariants(
     ))
     if (flattenedPaths.some((path) => /layer|composer|\\.icon$/i.test(path))) {
       throw new Error('macOS candidate must not contain Layered Icon Composer output.')
+    }
+  }
+
+  if (spec.platform === 'windows-win32') {
+    const ico = artifacts.artifacts.find((candidate) => candidate.artifactId === 'windows-win32-ico')
+    const actualFrames = ico?.frames?.map(({ widthPx, heightPx, bitDepth, encoding }) => ({
+      widthPx,
+      heightPx,
+      planes: 1,
+      bitDepth,
+      encoding,
+    }))
+    if (JSON.stringify(actualFrames) !== JSON.stringify(spec.spec.ico.entries)) {
+      throw new Error('Windows Win32 ICO entry contract drift.')
+    }
+    const paths = artifacts.artifacts.map((artifact) => artifact.pathTemplate).sort()
+    const expectedPaths = [
+      spec.spec.resourceIntegration.readmeFilename,
+      spec.spec.ico.filename,
+      spec.spec.resourceIntegration.scriptFilename,
+      spec.spec.resourceIntegration.headerFilename,
+    ].sort()
+    if (JSON.stringify(paths) !== JSON.stringify(expectedPaths)) {
+      throw new Error('Windows Win32 resource integration contract drift.')
+    }
+    if (paths.some((path) => /msix|winui/i.test(path))) {
+      throw new Error('Windows Win32 candidate must exclude MSIX and WinUI assets.')
     }
   }
 

@@ -42,4 +42,31 @@ describe('Delivery Manifest governed candidate boundary', () => {
       status: 'pending',
     }))).rejects.toMatchObject({ code: 'delivery.manifest-candidate-target' })
   })
+
+  it('rejects Windows Win32 unless its own pending toolchain status is explicit', async () => {
+    await expect(verifyDeliveryManifestRevision(revisionWithTarget({
+      target: 'windows-win32',
+      candidate: {
+        status: 'governed-dormant',
+        supported: false,
+        defaultEnabled: false,
+        officialXcodeAcceptance: 'pending',
+      },
+      status: 'pending',
+    }))).rejects.toMatchObject({ code: 'delivery.manifest-candidate-target' })
+  })
+
+  it('rejects cross-platform fields smuggled into the Windows candidate status', async () => {
+    await expect(verifyDeliveryManifestRevision(revisionWithTarget({
+      target: 'windows-win32',
+      candidate: {
+        status: 'governed-dormant',
+        supported: false,
+        defaultEnabled: false,
+        officialWindowsToolchainAcceptance: 'pending',
+        officialXcodeAcceptance: 'pending',
+      },
+      status: 'pending',
+    }))).rejects.toMatchObject({ code: 'delivery.manifest-candidate-target' })
+  })
 })

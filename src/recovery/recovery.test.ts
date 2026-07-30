@@ -361,9 +361,15 @@ describe('recovery snapshots', () => {
   it('round-trips schema 10 governed targets and Recipe Preset provenance through recovery', async () => {
     const backend = createMemoryRecoveryBackend()
     const service = createRecoveryService(backend)
+    const base = await project()
     const input = snapshotProject({
-      ...await project(),
+      ...base,
       enabledTargets: ['web', 'macos', 'windows-win32'],
+      overrides: {
+        ...base.overrides,
+        macos: { recipe: { foreground: { scale: 0.72 } } },
+        'windows-win32': { recipe: { foreground: { scale: 0.64, positionY: 0.1 } } },
+      },
       appliedRecipePreset: {
         presetId: 'soft-depth',
         presetVersion: '1.2.0',
@@ -376,6 +382,8 @@ describe('recovery snapshots', () => {
     if (loaded.project?.mode !== 'editable') throw new Error('Expected editable schema 10 recovery project.')
     expect(loaded.project.project).toEqual(input)
     expect(loaded.project.project.enabledTargets).toEqual(['web', 'macos', 'windows-win32'])
+    expect(loaded.project.project.overrides['windows-win32']).toEqual(input.overrides['windows-win32'])
+    expect(loaded.project.project.overrides['windows-win32']).not.toBe(input.overrides['windows-win32'])
     expect(loaded.project.project.appliedRecipePreset).not.toBe(input.appliedRecipePreset)
   })
 

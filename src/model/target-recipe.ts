@@ -87,7 +87,16 @@ export function resolveMacosCandidateRecipe(project: ProjectDocument): SharedRec
   })
 }
 
+export function resolveWindowsWin32CandidateRecipe(project: ProjectDocument): SharedRecipe {
+  const resolved = applyOverride(project.recipe, project.overrides['windows-win32']?.recipe)
+  return deepFreeze({
+    background: snapshotBackground(resolved.background),
+    foreground: { ...resolved.foreground },
+  })
+}
+
 export function projectUsesTrim(project: ProjectDocument): boolean {
   return trimRecipeContexts.some((context) => resolveTargetRecipe(project, context).foreground.trim)
     || resolveMacosCandidateRecipe(project).foreground.trim
+    || resolveWindowsWin32CandidateRecipe(project).foreground.trim
 }

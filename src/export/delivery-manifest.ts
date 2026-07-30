@@ -74,15 +74,24 @@ export type DeliveryFixtureReference = Readonly<{
   profile: string
 }>
 
-export type GovernedCandidateTarget = 'macos'
+export type GovernedCandidateTarget = 'macos' | 'windows-win32'
 export type DeliveryManifestPlatformTarget = Target | GovernedCandidateTarget
 
-export type GovernedCandidateStatus = Readonly<{
+export type MacosGovernedCandidateStatus = Readonly<{
   status: 'governed-dormant'
   supported: false
   defaultEnabled: false
   officialXcodeAcceptance: 'pending'
 }>
+
+export type WindowsWin32GovernedCandidateStatus = Readonly<{
+  status: 'governed-dormant'
+  supported: false
+  defaultEnabled: false
+  officialWindowsToolchainAcceptance: 'pending'
+}>
+
+export type GovernedCandidateStatus = MacosGovernedCandidateStatus | WindowsWin32GovernedCandidateStatus
 
 export type DeliveryManifestEntry = Readonly<{
   target: DeliveryManifestPlatformTarget | 'export'
@@ -112,8 +121,12 @@ export type DeliveryManifestTargetState =
   target: Target
   }>)
   | (DeliveryManifestStateFields & Readonly<{
-    target: GovernedCandidateTarget
-    candidate: GovernedCandidateStatus
+    target: 'macos'
+    candidate: MacosGovernedCandidateStatus
+  }>)
+  | (DeliveryManifestStateFields & Readonly<{
+    target: 'windows-win32'
+    candidate: WindowsWin32GovernedCandidateStatus
   }>)
 
 export type DeliveryManifestRevision = Readonly<{
@@ -489,10 +502,10 @@ function manifestEntries(
     ruleRefs: Object.freeze([...node.sourceRuleIds]),
   }))
   entries.sort((left, right) => {
-    const leftOrder = left.target === 'export' || left.target === 'macos'
+    const leftOrder = left.target === 'export' || left.target === 'macos' || left.target === 'windows-win32'
       ? (left.target === 'export' ? Number.MAX_SAFE_INTEGER : -1)
       : (targetOrder.get(left.target) ?? -1)
-    const rightOrder = right.target === 'export' || right.target === 'macos'
+    const rightOrder = right.target === 'export' || right.target === 'macos' || right.target === 'windows-win32'
       ? (right.target === 'export' ? Number.MAX_SAFE_INTEGER : -1)
       : (targetOrder.get(right.target) ?? -1)
     return leftOrder - rightOrder
@@ -525,20 +538,29 @@ export async function createDeliveryManifestRevision(input: Readonly<{
   targets: readonly DeliveryManifestTargetState[]
   nodes: readonly DeliveryManifestStagedNode[]
 }>): Promise<DeliveryManifestRevision> {
-  const targets = deepFreeze(input.targets.map((state): DeliveryManifestTargetState => (
-    state.target === 'macos'
-      ? {
-          target: state.target,
-          candidate: { ...state.candidate },
-          status: state.status,
-          ...(state.failure ? { failure: { ...state.failure } } : {}),
-        }
-      : {
-          target: state.target,
-          status: state.status,
-          ...(state.failure ? { failure: { ...state.failure } } : {}),
-        }
-  )))
+  const targets = deepFreeze(input.targets.map((state): DeliveryManifestTargetState => {
+    if (state.target === 'macos') {
+      return {
+        target: state.target,
+        candidate: { ...state.candidate },
+        status: state.status,
+        ...(state.failure ? { failure: { ...state.failure } } : {}),
+      }
+    }
+    if (state.target === 'windows-win32') {
+      return {
+        target: state.target,
+        candidate: { ...state.candidate },
+        status: state.status,
+        ...(state.failure ? { failure: { ...state.failure } } : {}),
+      }
+    }
+    return {
+      target: state.target,
+      status: state.status,
+      ...(state.failure ? { failure: { ...state.failure } } : {}),
+    }
+  }))
   const content = {
     schemaVersion: 1 as const,
     attemptId: input.attemptId,
@@ -614,6 +636,13 @@ export async function resolveFinalDeliveryManifestArtifacts(
   return Object.freeze(nodes)
 }
 
+function hasExactOwnKeys(value: unknown, expectedKeys: readonly string[]): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const actualKeys = Object.keys(value).sort()
+  return actualKeys.length === expectedKeys.length
+    && actualKeys.every((key, index) => key === expectedKeys[index])
+}
+
 export async function verifyDeliveryManifestRevision(
   manifest: DeliveryManifestRevision,
 ): Promise<void> {
@@ -638,7 +667,9 @@ export async function verifyDeliveryManifestRevision(
   const targets = new Set<DeliveryManifestPlatformTarget>()
   for (const state of manifest.targets) {
     if (
-      (!isSupportedTarget(state.target) && state.target !== 'macos')
+      !state
+      || typeof state !== 'object'
+      || (!isSupportedTarget(state.target) && state.target !== 'macos' && state.target !== 'windows-win32')
       || (state.status !== 'pending' && state.status !== 'ready' && state.status !== 'failed')
     ) {
       throw new IconError('delivery.manifest-target', 'Delivery Manifest target state is invalid.')
@@ -647,10 +678,37 @@ export async function verifyDeliveryManifestRevision(
       state.target === 'macos'
       && (
         !('candidate' in state)
+        || !hasExactOwnKeys(state.candidate, [
+          'defaultEnabled',
+          'officialXcodeAcceptance',
+          'status',
+          'supported',
+        ])
         || state.candidate.status !== 'governed-dormant'
         || state.candidate.supported !== false
         || state.candidate.defaultEnabled !== false
         || state.candidate.officialXcodeAcceptance !== 'pending'
+      )
+    ) {
+      throw new IconError(
+        'delivery.manifest-candidate-target',
+        'A governed candidate Manifest must preserve its dormant, unsupported status.',
+      )
+    }
+    if (
+      state.target === 'windows-win32'
+      && (
+        !('candidate' in state)
+        || !hasExactOwnKeys(state.candidate, [
+          'defaultEnabled',
+          'officialWindowsToolchainAcceptance',
+          'status',
+          'supported',
+        ])
+        || state.candidate.status !== 'governed-dormant'
+        || state.candidate.supported !== false
+        || state.candidate.defaultEnabled !== false
+        || state.candidate.officialWindowsToolchainAcceptance !== 'pending'
       )
     ) {
       throw new IconError(
@@ -694,7 +752,7 @@ export async function verifyDeliveryManifestRevision(
   for (const entry of manifest.entries) {
     if ('bytes' in entry) throw new IconError('delivery.manifest-bytes', 'Delivery Manifest entries cannot expose bytes.')
     if (
-      (entry.target !== 'export' && !isSupportedTarget(entry.target) && entry.target !== 'macos')
+      (entry.target !== 'export' && !isSupportedTarget(entry.target) && entry.target !== 'macos' && entry.target !== 'windows-win32')
       || typeof entry.artifactIdentity !== 'string'
       || entry.artifactIdentity.length === 0
       || typeof entry.artifactId !== 'string'
