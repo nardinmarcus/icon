@@ -10,11 +10,6 @@ export type ResolvedWorkbenchAppearance = Exclude<AppearancePreference, 'system'
 type AppearanceStorage = Pick<Storage, 'getItem' | 'setItem'>
 type MatchMedia = (query: string) => MediaQueryList
 
-const themeColors: Record<ResolvedWorkbenchAppearance, string> = {
-  light: '#F4F4F2',
-  dark: '#171816',
-}
-
 function getStorage(storage?: AppearanceStorage): AppearanceStorage | undefined {
   if (storage) return storage
   return typeof window === 'undefined' ? undefined : window.localStorage
@@ -80,6 +75,12 @@ export function subscribeToSystemAppearance(
     }
 
     mediaQuery.addEventListener('change', handleChange)
+    try {
+      onChange(mediaQuery.matches ? 'dark' : 'light')
+    } catch {
+      mediaQuery.removeEventListener('change', handleChange)
+      return () => undefined
+    }
     return () => mediaQuery.removeEventListener('change', handleChange)
   } catch {
     return () => undefined
@@ -95,12 +96,19 @@ export function applyWorkbenchAppearance(
   if (!resolvedDocument) return () => undefined
 
   const root = resolvedDocument.documentElement
-  const themeColor = resolvedDocument.querySelector<HTMLMetaElement>('#workbench-theme-color')
+  const lightThemeColor = resolvedDocument.querySelector<HTMLMetaElement>(
+    '#workbench-theme-color-light',
+  )
+  const darkThemeColor = resolvedDocument.querySelector<HTMLMetaElement>(
+    '#workbench-theme-color-dark',
+  )
   const previousAppearance = root.getAttribute('data-workbench-appearance')
-  const previousThemeColor = themeColor?.getAttribute('content') ?? null
+  const previousLightMedia = lightThemeColor?.getAttribute('media') ?? null
+  const previousDarkMedia = darkThemeColor?.getAttribute('media') ?? null
 
   root.setAttribute('data-workbench-appearance', appearance)
-  themeColor?.setAttribute('content', themeColors[appearance])
+  lightThemeColor?.setAttribute('media', appearance === 'light' ? 'all' : 'not all')
+  darkThemeColor?.setAttribute('media', appearance === 'dark' ? 'all' : 'not all')
 
   return () => {
     if (previousAppearance === null) {
@@ -109,8 +117,20 @@ export function applyWorkbenchAppearance(
       root.setAttribute('data-workbench-appearance', previousAppearance)
     }
 
-    if (themeColor && previousThemeColor !== null) {
-      themeColor.setAttribute('content', previousThemeColor)
+    if (lightThemeColor) {
+      if (previousLightMedia === null) {
+        lightThemeColor.removeAttribute('media')
+      } else {
+        lightThemeColor.setAttribute('media', previousLightMedia)
+      }
+    }
+
+    if (darkThemeColor) {
+      if (previousDarkMedia === null) {
+        darkThemeColor.removeAttribute('media')
+      } else {
+        darkThemeColor.setAttribute('media', previousDarkMedia)
+      }
     }
   }
 }

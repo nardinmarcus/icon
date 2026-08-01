@@ -640,6 +640,44 @@ describe('App', () => {
     )
   })
 
+  it('resolves System from a newly subscribed dark MediaQueryList without waiting for a change event', () => {
+    const systemMediaQueries: Array<Readonly<{
+      mediaQuery: MediaQueryList
+      addEventListener: ReturnType<typeof vi.fn>
+    }>> = []
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => {
+      const isSystemAppearance = query === '(prefers-color-scheme: dark)'
+      const addEventListener = vi.fn()
+      const mediaQuery = {
+        matches: isSystemAppearance && systemMediaQueries.length > 0,
+        media: query,
+        onchange: null,
+        addEventListener,
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      } as unknown as MediaQueryList
+      if (isSystemAppearance) systemMediaQueries.push({ mediaQuery, addEventListener })
+      return mediaQuery
+    }))
+
+    render(<App />)
+
+    expect(systemMediaQueries).toHaveLength(2)
+    const [initialSystemMediaQuery, subscribedSystemMediaQuery] = systemMediaQueries
+    if (!initialSystemMediaQuery || !subscribedSystemMediaQuery) {
+      throw new Error('Expected distinct initial and subscribed System Appearance media queries.')
+    }
+    expect(initialSystemMediaQuery.mediaQuery).not.toBe(subscribedSystemMediaQuery.mediaQuery)
+    expect(initialSystemMediaQuery.mediaQuery.matches).toBe(false)
+    expect(subscribedSystemMediaQuery.mediaQuery.matches).toBe(true)
+    expect(initialSystemMediaQuery.addEventListener).not.toHaveBeenCalled()
+    expect(subscribedSystemMediaQuery.addEventListener).toHaveBeenCalledOnce()
+    expect(screen.getByRole('combobox', { name: 'Workbench Appearance' })).toHaveValue('system')
+    expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
+  })
+
   it('retranslates authoring, project, target, recovery, and help messages without moving focus or writing history', async () => {
     stubDesktopCompareLayout()
     const { service: recovery, save: recoverySave } = memoryRecovery()

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   APPEARANCE_PREFERENCE_STORAGE_KEY,
+  applyWorkbenchAppearance,
   persistAppearancePreference,
   readAppearancePreference,
   readSystemAppearance,
@@ -53,6 +54,90 @@ describe('Workbench Appearance preference', () => {
     expect(resolveWorkbenchAppearance('dark', 'light')).toBe('dark')
   })
 
+  it('registers before reading the same MediaQueryList, notifies immediately, and removes the same listener', () => {
+    let registeredListener: ((event: MediaQueryListEvent) => void) | undefined
+    const readMatches = vi.fn(() => {
+      expect(registeredListener).toBeTypeOf('function')
+      return true
+    })
+    const addEventListener = vi.fn((
+      _type: string,
+      listener: (event: MediaQueryListEvent) => void,
+    ) => { registeredListener = listener })
+    const removeEventListener = vi.fn()
+    const mediaQuery = {
+      get matches() { return readMatches() },
+      addEventListener,
+      removeEventListener,
+    } as unknown as MediaQueryList
+    const matchMedia = vi.fn(() => mediaQuery)
+    const onChange = vi.fn()
+
+    const cleanup = subscribeToSystemAppearance(onChange, matchMedia)
+
+    expect(matchMedia).toHaveBeenCalledOnce()
+    expect(addEventListener).toHaveBeenCalledWith('change', registeredListener)
+    expect(readMatches).toHaveBeenCalledOnce()
+    expect(onChange).toHaveBeenCalledOnce()
+    expect(onChange).toHaveBeenLastCalledWith('dark')
+
+    const subscribedListener = registeredListener
+    cleanup()
+    expect(removeEventListener).toHaveBeenCalledOnce()
+    expect(removeEventListener).toHaveBeenLastCalledWith('change', subscribedListener)
+  })
+
+  it('removes the exact listener when the initial MediaQueryList matches getter throws', () => {
+    let registeredListener: ((event: MediaQueryListEvent) => void) | undefined
+    const addEventListener = vi.fn((
+      _type: string,
+      listener: (event: MediaQueryListEvent) => void,
+    ) => { registeredListener = listener })
+    const removeEventListener = vi.fn()
+    const mediaQuery = {
+      get matches() { throw new Error('Matches getter failed.') },
+      addEventListener,
+      removeEventListener,
+    } as unknown as MediaQueryList
+    const onChange = vi.fn()
+
+    const cleanup = subscribeToSystemAppearance(onChange, () => mediaQuery)
+
+    expect(addEventListener).toHaveBeenCalledWith('change', registeredListener)
+    expect(removeEventListener).toHaveBeenCalledOnce()
+    expect(removeEventListener).toHaveBeenLastCalledWith('change', registeredListener)
+    expect(onChange).not.toHaveBeenCalled()
+
+    cleanup()
+    expect(removeEventListener).toHaveBeenCalledOnce()
+  })
+
+  it('removes the exact listener when the initial appearance callback throws', () => {
+    let registeredListener: ((event: MediaQueryListEvent) => void) | undefined
+    const addEventListener = vi.fn((
+      _type: string,
+      listener: (event: MediaQueryListEvent) => void,
+    ) => { registeredListener = listener })
+    const removeEventListener = vi.fn()
+    const mediaQuery = {
+      matches: true,
+      addEventListener,
+      removeEventListener,
+    } as unknown as MediaQueryList
+    const onChange = vi.fn(() => { throw new Error('Initial callback failed.') })
+
+    const cleanup = subscribeToSystemAppearance(onChange, () => mediaQuery)
+
+    expect(addEventListener).toHaveBeenCalledWith('change', registeredListener)
+    expect(onChange).toHaveBeenCalledOnce()
+    expect(onChange).toHaveBeenLastCalledWith('dark')
+    expect(removeEventListener).toHaveBeenCalledOnce()
+    expect(removeEventListener).toHaveBeenLastCalledWith('change', registeredListener)
+
+    cleanup()
+    expect(removeEventListener).toHaveBeenCalledOnce()
+  })
+
   it('delivers post-load OS changes and removes the exact listener without duplicates across remount', () => {
     const listeners = new Set<(event: MediaQueryListEvent) => void>()
     const addEventListener = vi.fn((
@@ -91,5 +176,36 @@ describe('Workbench Appearance preference', () => {
     expect(addEventListener).toHaveBeenCalledTimes(2)
     expect(removeEventListener).toHaveBeenCalledTimes(2)
     expect(removeEventListener).toHaveBeenLastCalledWith('change', secondListener)
+  })
+
+  it.each([
+    ['light', 'all', 'not all'],
+    ['dark', 'not all', 'all'],
+  ] as const)('selects only the %s theme-color meta, preserves content, and restores media on cleanup', (
+    appearance,
+    expectedLightMedia,
+    expectedDarkMedia,
+  ) => {
+    const targetDocument = document.implementation.createHTMLDocument()
+    targetDocument.documentElement.setAttribute('data-workbench-appearance', 'previous')
+    targetDocument.head.innerHTML = `
+      <meta id="workbench-theme-color-light" name="theme-color" content="#F4F4F2" media="(prefers-color-scheme: light)" />
+      <meta id="workbench-theme-color-dark" name="theme-color" content="#171816" media="(prefers-color-scheme: dark)" />
+    `
+    const lightThemeColor = targetDocument.querySelector<HTMLMetaElement>('#workbench-theme-color-light')
+    const darkThemeColor = targetDocument.querySelector<HTMLMetaElement>('#workbench-theme-color-dark')
+
+    const cleanup = applyWorkbenchAppearance(appearance, targetDocument)
+
+    expect(targetDocument.documentElement.getAttribute('data-workbench-appearance')).toBe(appearance)
+    expect(lightThemeColor?.getAttribute('content')).toBe('#F4F4F2')
+    expect(darkThemeColor?.getAttribute('content')).toBe('#171816')
+    expect(lightThemeColor?.getAttribute('media')).toBe(expectedLightMedia)
+    expect(darkThemeColor?.getAttribute('media')).toBe(expectedDarkMedia)
+
+    cleanup()
+    expect(targetDocument.documentElement.getAttribute('data-workbench-appearance')).toBe('previous')
+    expect(lightThemeColor?.getAttribute('media')).toBe('(prefers-color-scheme: light)')
+    expect(darkThemeColor?.getAttribute('media')).toBe('(prefers-color-scheme: dark)')
   })
 })

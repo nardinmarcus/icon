@@ -18,7 +18,8 @@ async function appearanceSnapshot(page: Page): Promise<AppearanceSnapshot> {
         frostedSurface: style.getPropertyValue('--color-surface-frosted').trim(),
         hairline: style.getPropertyValue('--color-hairline').trim(),
       },
-      themeColor: document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content ?? null,
+      themeColor: [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')]
+        .find((meta) => !meta.media || window.matchMedia(meta.media).matches)?.content ?? null,
     }
   })
 }
@@ -73,6 +74,52 @@ function cssTimeToMilliseconds(value: string): number {
   }
   return milliseconds
 }
+
+test('keeps exactly one OS-matching theme color when all built modules abort', async ({ page }) => {
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() === 'script') {
+      await route.abort('blockedbyclient')
+      return
+    }
+    await route.continue()
+  })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+
+  expect(await page.locator('#root').evaluate((root) => root.childElementCount)).toBe(0)
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const metas = await page.locator('meta[name="theme-color"]').evaluateAll((elements) => (
+      elements.map((element) => {
+        const meta = element as HTMLMetaElement
+        return {
+          id: meta.id,
+          content: meta.content,
+          media: meta.getAttribute('media'),
+          matches: window.matchMedia(meta.media).matches,
+        }
+      })
+    ))
+
+    expect(metas).toEqual([
+      {
+        id: 'workbench-theme-color-light',
+        content: '#F4F4F2',
+        media: '(prefers-color-scheme: light)',
+        matches: colorScheme === 'light',
+      },
+      {
+        id: 'workbench-theme-color-dark',
+        content: '#171816',
+        media: '(prefers-color-scheme: dark)',
+        matches: colorScheme === 'dark',
+      },
+    ])
+    expect(new Set(metas.map(({ id }) => id)).size).toBe(2)
+    expect(metas.filter(({ matches }) => matches)).toHaveLength(1)
+  }
+})
 
 test('keeps forced Dark coherent on a light OS', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
