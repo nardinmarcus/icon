@@ -62,4 +62,29 @@ describe('Scenario Gallery workbench messages', () => {
       colorPolicy: 'srgb',
     })).toBe('1024×1024px · 需要透明度 · sRGB')
   })
+
+  it('centralizes every bilingual Workbench Appearance control message', () => {
+    expect(([
+      'appearance.control.label',
+      'appearance.system',
+      'appearance.light',
+      'appearance.dark',
+    ] as const).map((id) => translateWorkbenchMessage('en', id))).toEqual([
+      'Workbench Appearance',
+      'System',
+      'Light',
+      'Dark',
+    ])
+    expect(([
+      'appearance.control.label',
+      'appearance.system',
+      'appearance.light',
+      'appearance.dark',
+    ] as const).map((id) => translateWorkbenchMessage('zh-CN', id))).toEqual([
+      '工作台外观',
+      '跟随系统',
+      '浅色',
+      '深色',
+    ])
+  })
 })

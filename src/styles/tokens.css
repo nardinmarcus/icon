@@ -70,8 +70,36 @@
   --shadow-product: rgb(32 34 31 / 20%) 0 16px 38px -8px;
 }
 
+:root[data-workbench-appearance='light'] {
+  color-scheme: light;
+}
+
+:root[data-workbench-appearance='dark'] {
+  color-scheme: dark;
+  --color-canvas: #171816;
+  --color-surface: #20211f;
+  --color-surface-raised: #2b2d29;
+  --color-surface-sunken: #11120f;
+  --color-surface-frosted: rgb(32 33 31 / 95%);
+  --color-surface-frosted-supported: rgb(32 33 31 / 88%);
+  --color-ink: rgb(255 255 255 / 92%);
+  --color-text: rgb(255 255 255 / 85%);
+  --color-text-secondary: rgb(255 255 255 / 62%);
+  --color-text-tertiary: rgb(255 255 255 / 46%);
+  --color-hairline: rgb(255 255 255 / 14%);
+  --color-hairline-strong: rgb(255 255 255 / 24%);
+  --color-action: #58a9ff;
+  --color-action-fill: #0b6bd3;
+  --color-action-hover: #58a9ff;
+  --color-action-soft: rgb(88 169 255 / 16%);
+  --color-success: #30d158;
+  --color-warning: #ff9f0a;
+  --color-error: #ff8a84;
+  --color-info: #58a9ff;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-workbench-appearance='light']) {
     --color-canvas: #171816;
     --color-surface: #20211f;
     --color-surface-raised: #2b2d29;

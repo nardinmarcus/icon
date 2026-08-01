@@ -112,6 +112,15 @@ import {
   type LocalizedMessage,
 } from './presentation/display-locale'
 import {
+  applyWorkbenchAppearance,
+  isAppearancePreference,
+  persistAppearancePreference,
+  readAppearancePreference,
+  readSystemAppearance,
+  resolveWorkbenchAppearance,
+  subscribeToSystemAppearance,
+} from './presentation/appearance-preference'
+import {
   createWorkbenchTranslator,
   presentRecoveryWarning,
   translateStoredWorkbenchMessage,
@@ -1293,6 +1302,8 @@ export function App({
   const pwa = pwaRuntime ?? contextPwaRuntime
   const [history, setHistory] = useState<ProjectHistory>()
   const [displayLocale, setDisplayLocale] = useState(readDisplayLocale)
+  const [appearancePreference, setAppearancePreference] = useState(readAppearancePreference)
+  const [systemAppearance, setSystemAppearance] = useState(readSystemAppearance)
   const historyRef = useRef<ProjectHistory | undefined>(undefined)
   const [savedProject, setSavedProject] = useState<ProjectDocument>()
   const [readOnlyProject, setReadOnlyProject] = useState<ReadOnlyProjectOpenResult>()
@@ -1415,6 +1426,10 @@ export function App({
   }, [])
   const t = createTranslator(displayLocale)
   const wt = createWorkbenchTranslator(displayLocale)
+  const resolvedAppearance = resolveWorkbenchAppearance(
+    appearancePreference,
+    systemAppearance,
+  )
   const displayWorkbenchCopy = (copy: WorkbenchCopy): string => (
     typeof copy === 'string'
       ? copy
@@ -1466,6 +1481,16 @@ export function App({
     document.documentElement.lang = displayLocale
     return () => { document.documentElement.lang = previousLanguage }
   }, [displayLocale])
+
+  useLayoutEffect(() => {
+    persistAppearancePreference(appearancePreference)
+    return applyWorkbenchAppearance(resolvedAppearance)
+  }, [appearancePreference, resolvedAppearance])
+
+  useEffect(() => {
+    if (appearancePreference !== 'system') return undefined
+    return subscribeToSystemAppearance(setSystemAppearance)
+  }, [appearancePreference])
 
   useLayoutEffect(() => {
     canExport.current = pwa.canExport
@@ -5749,6 +5774,25 @@ export function App({
               : t('workbench.online')}
         </span>
         <div className={styles.appActions} aria-label={t('workbench.actions')}>
+          <label className={styles.localeControl}>
+            <span className={styles.visuallyHidden}>{wt('appearance.control.label')}</span>
+            <select
+              aria-label={wt('appearance.control.label')}
+              value={appearancePreference}
+              onChange={(event) => {
+                const nextPreference = event.currentTarget.value
+                if (!isAppearancePreference(nextPreference)) return
+                if (nextPreference === 'system') {
+                  setSystemAppearance(readSystemAppearance())
+                }
+                setAppearancePreference(nextPreference)
+              }}
+            >
+              <option value="system">{wt('appearance.system')}</option>
+              <option value="light">{wt('appearance.light')}</option>
+              <option value="dark">{wt('appearance.dark')}</option>
+            </select>
+          </label>
           <label className={styles.localeControl}>
             <span className={styles.visuallyHidden}>{t('locale.control.label')}</span>
             <select
