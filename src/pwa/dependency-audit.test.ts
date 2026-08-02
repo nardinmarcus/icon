@@ -24,6 +24,8 @@ const packageJson = JSON.parse(readFileSync('package.json', 'utf8')) as PackageR
 const lockfile = JSON.parse(readFileSync('package-lock.json', 'utf8')) as {
   packages: Record<string, PackageRecord>
 }
+const thirdPartyNotices = readFileSync('THIRD_PARTY_NOTICES.md', 'utf8')
+const unicodeSegmenterPublishedAt = Date.parse('2026-07-29T21:26:36.682Z')
 
 describe('PWA build dependency audit closure', () => {
   test('keeps the Vite 8-compatible PWA and Workbox release contract', () => {
@@ -65,5 +67,16 @@ describe('PWA build dependency audit closure', () => {
       'src/pwa/font-cache.test.ts',
       'src/pwa/update-policy.test.ts',
     ])
+  })
+
+  test('does not claim unicode-segmenter 0.17.3 registry verification before publication', () => {
+    const verificationDate = thirdPartyNotices.match(
+      /License values were checked against package registry metadata on (\d{4}-\d{2}-\d{2})\./,
+    )?.[1]
+
+    expect(verificationDate).toBeDefined()
+    const verificationDayEnd = Date.parse(`${verificationDate}T23:59:59.999Z`)
+    expect(verificationDayEnd).toBeGreaterThanOrEqual(unicodeSegmenterPublishedAt)
+    expect(thirdPartyNotices).toMatch(/^\| unicode-segmenter 0\.17\.3 \| .+ \| MIT \|$/m)
   })
 })

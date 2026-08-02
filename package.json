@@ -71,6 +71,7 @@
     "pathkit-wasm": "1.0.0",
     "react": "19.2.7",
     "react-dom": "19.2.7",
+    "unicode-segmenter": "0.17.3",
     "zod": "4.4.3"
   },
   "devDependencies": {

@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "source-text-grapheme-policy",
+  "fixtureVersion": "1.0.0",
+  "checkedAt": "2026-08-02",
+  "unicodeVersion": "17.0.0",
+  "uax29Revision": 47,
+  "sources": {
+    "unicodeScriptProperty": {
+      "name": "Unicode Script Property Data File",
+      "sourceUrl": "https://www.unicode.org/Public/17.0.0/ucd/Scripts.txt",
+      "documentVersion": "Scripts-17.0.0.txt",
+      "sha256": "9f5e50d3abaee7d6ce09480f325c706f485ae3240912527e651954d2d6b035bf"
+    },
+    "unicodeTextSegmentation": {
+      "name": "Unicode Standard Annex #29: Unicode Text Segmentation",
+      "sourceUrl": "https://www.unicode.org/reports/tr29/tr29-47.html",
+      "documentVersion": "Revision 47",
+      "sha256": "130d4e0d3f9da41bf9ad84bf580b3b92edc83886457cbc5a53b432761fd2c6ed"
+    },
+    "segmentationDependency": {
+      "package": "unicode-segmenter",
+      "version": "0.17.3",
+      "registryUrl": "https://registry.npmjs.org/unicode-segmenter/0.17.3",
+      "sourceRepository": "https://github.com/cometkim/unicode-segmenter",
+      "sourceTag": "unicode-segmenter@0.17.3",
+      "sourceCommit": "d9d3c4ea8a95c70b0a124b71e45e4eb93228808f",
+      "distIntegrity": "sha512-hKZwqBjJDmqNrq1+LjDxck1qLzJFcLLJM2Xq92ORRHOuau6GSHeELmn+uyk6zNH1CK9mogrUJGP9WJCJUQXMAw==",
+      "distShasum": "218b72f9182b9b3533017958eee4b0c543b8fd60"
+    }
+  },
+  "normalization": "NFC",
+  "graphemeClusterBounds": {
+    "minimum": 1,
+    "maximum": 12
+  },
+  "scriptPolicy": {
+    "id": "unicode17-b1-conservative-script-allowlist",
+    "mode": "allowlist",
+    "unknownScripts": "reject",
+    "actualFontBoundShaping": "deferred",
+    "allowedScripts": [
+      "Common",
+      "Latin",
+      "Greek",
+      "Cyrillic",
+      "Han",
+      "Hiragana",
+      "Katakana",
+      "Bopomofo",
+      "Hangul"
+    ]
+  },
+  "acceptedScriptVectors": [
+    {
+      "label": "ASCII Latin lower boundary",
+      "input": "A",
+      "normalized": "A",
+      "script": "Latin",
+      "codePoints": ["U+0041"]
+    },
+    {
+      "label": "Latin combining sequence normalizes to one scalar",
+      "input": "é",
+      "normalized": "é",
+      "script": "Latin",
+      "codePoints": ["U+00E9"]
+    },
+    {
+      "label": "Greek allowlist boundary",
+      "input": "Ω",
+      "normalized": "Ω",
+      "script": "Greek",
+      "codePoints": ["U+03A9"]
+    },
+    {
+      "label": "Greek final sigma boundary",
+      "input": "ς",
+      "normalized": "ς",
+      "script": "Greek",
+      "codePoints": ["U+03C2"]
+    },
+    {
+      "label": "Cyrillic allowlist boundary",
+      "input": "Я",
+      "normalized": "Я",
+      "script": "Cyrillic",
+      "codePoints": ["U+042F"]
+    },
+    {
+      "label": "CJK unified ideograph lower boundary",
+      "input": "一",
+      "normalized": "一",
+      "script": "Han",
+      "codePoints": ["U+4E00"]
+    },
+    {
+      "label": "CJK unified ideograph upper boundary",
+      "input": "鿿",
+      "normalized": "鿿",
+      "script": "Han",
+      "codePoints": ["U+9FFF"]
+    },
+    {
+      "label": "Hiragana allowlist boundary",
+      "input": "あ",
+      "normalized": "あ",
+      "script": "Hiragana",
+      "codePoints": ["U+3042"]
+    },
+    {
+      "label": "Katakana allowlist boundary",
+      "input": "ア",
+      "normalized": "ア",
+      "script": "Katakana",
+      "codePoints": ["U+30A2"]
+    },
+    {
+      "label": "Bopomofo allowlist boundary",
+      "input": "ㄅ",
+      "normalized": "ㄅ",
+      "script": "Bopomofo",
+      "codePoints": ["U+3105"]
+    },
+    {
+      "label": "Hangul syllable lower boundary",
+      "input": "가",
+      "normalized": "가",
+      "script": "Hangul",
+      "codePoints": ["U+AC00"]
+    },
+    {
+      "label": "ASCII digit remains governed Common script",
+      "input": "0",
+      "normalized": "0",
+      "script": "Common",
+      "codePoints": ["U+0030"]
+    }
+  ],
+  "rejectedScriptVectors": [
+    {
+      "label": "Syriac is outside the conservative allowlist",
+      "input": "ܐ",
+      "script": "Syriac",
+      "codePoints": ["U+0710"]
+    },
+    {
+      "label": "Thai is outside the conservative allowlist",
+      "input": "ก",
+      "script": "Thai",
+      "codePoints": ["U+0E01"]
+    },
+    {
+      "label": "Myanmar is outside the conservative allowlist",
+      "input": "က",
+      "script": "Myanmar",
+      "codePoints": ["U+1000"]
+    },
+    {
+      "label": "an unassigned scalar has unknown script",
+      "input": "􏿿",
+      "script": "Unknown",
+      "codePoints": ["U+10FFFF"]
+    }
+  ],
+  "rejectedScalarVectors": [
+    {
+      "label": "high-surrogate lower boundary",
+      "codeUnit": 55296,
+      "codePoints": ["U+D800"]
+    },
+    {
+      "label": "low-surrogate upper boundary",
+      "codeUnit": 57343,
+      "codePoints": ["U+DFFF"]
+    }
+  ]
+}

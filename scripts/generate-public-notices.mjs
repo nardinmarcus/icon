@@ -13,6 +13,7 @@ const shippedPackages = [
   { name: 'fflate', role: 'runtime ZIP and DEFLATE support' },
   { name: 'opentype.js', role: 'built-in font parsing and glyph outlines' },
   { name: 'pathkit-wasm', role: 'Skia PathOps filled-region bounds' },
+  { name: 'unicode-segmenter', role: 'Unicode 17 UAX #29 grapheme segmentation' },
   { name: 'idb', role: 'transitive IndexedDB helper embedded by Workbox expiration' },
   { name: 'workbox-core', role: 'generated Service Worker runtime' },
   { name: 'workbox-routing', role: 'generated Service Worker routing' },
