@@ -3899,4 +3899,190 @@ describe('App', () => {
     expect(screen.queryByRole('dialog', { name: 'Download Review' })).not.toBeInTheDocument()
     expect(exporter.createAttempt).toHaveBeenCalledOnce()
   })
+
+  it('opens a bilingual modal Help surface, traps focus, closes with Escape, and restores focus', async () => {
+    vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
+    render(<App />)
+
+    const help = screen.getByRole('button', { name: 'Keyboard shortcuts' })
+    help.focus()
+    fireEvent.click(help)
+
+    const dialog = screen.getByRole('dialog', { name: 'Keyboard shortcuts' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    expect(within(dialog).getByRole('button', { name: 'Close keyboard shortcuts' })).toHaveFocus()
+    expect(within(dialog).getByText('Ctrl+S')).toBeVisible()
+    expect(within(dialog).getByText('Ctrl+Shift+Z')).toBeVisible()
+    expect(within(dialog).getAllByText('Not assigned')).toHaveLength(7)
+
+    fireEvent.keyDown(dialog, { key: 'Tab' })
+    expect(within(dialog).getByRole('button', { name: 'Close keyboard shortcuts' })).toHaveFocus()
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument()
+    await waitFor(() => expect(help).toHaveFocus())
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+      target: { value: 'zh-CN' },
+    })
+    fireEvent.keyDown(window, { key: '?', shiftKey: true })
+    expect(screen.getByRole('dialog', { name: '键盘快捷键' })).toBeVisible()
+    expect(screen.getByText('可见控件与键盘快捷键使用同一组受保护的工作台命令。')).toBeVisible()
+  })
+
+  it('dispatches visible and keyboard project commands once while preserving native text editing', async () => {
+    vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
+    const { container } = render(<App />)
+    const downloadClick = mockZipDownload()
+
+    const disabledUndo = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true })
+    act(() => window.dispatchEvent(disabledUndo))
+    expect(disabledUndo.defaultPrevented).toBe(true)
+    expect(screen.getByRole('status')).toHaveTextContent('Keyboard command is currently unavailable')
+
+    await uploadSvg(container, 'command-dispatch')
+    fireEvent.click(screen.getByRole('button', { name: 'Save Project' }))
+    const busySave = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true })
+    act(() => window.dispatchEvent(busySave))
+    expect(busySave.defaultPrevented).toBe(true)
+    expect(screen.getByRole('status')).toHaveTextContent('Keyboard command blocked while the Workbench is busy')
+    await waitFor(() => expect(downloadClick).toHaveBeenCalledTimes(1))
+
+    const saveShortcut = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true })
+    window.dispatchEvent(saveShortcut)
+    expect(saveShortcut.defaultPrevented).toBe(true)
+    await waitFor(() => expect(downloadClick).toHaveBeenCalledTimes(2))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
+    const dialogSave = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true })
+    act(() => window.dispatchEvent(dialogSave))
+    expect(dialogSave.defaultPrevented).toBe(true)
+    expect(screen.getByRole('status')).toHaveTextContent('Keyboard command blocked while a dialog is open')
+    expect(downloadClick).toHaveBeenCalledTimes(2)
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Keyboard shortcuts' }), { key: 'Escape' })
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled())
+    const undoShortcut = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true })
+    act(() => window.dispatchEvent(undoShortcut))
+    expect(undoShortcut.defaultPrevented).toBe(true)
+    expect(screen.getByRole('status')).toHaveTextContent('Undid project edit')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    const text = screen.getByRole('textbox', { name: 'Text' })
+    text.focus()
+    const nativeUndo = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true, bubbles: true })
+    text.dispatchEvent(nativeUndo)
+    expect(nativeUndo.defaultPrevented).toBe(false)
+
+    for (const event of [
+      new KeyboardEvent('keydown', { key: 's', ctrlKey: true, altKey: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key: 's', ctrlKey: true, metaKey: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key: '\uFF53', ctrlKey: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key: 's', ctrlKey: true, repeat: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key: 's', ctrlKey: true, isComposing: true, cancelable: true }),
+    ]) {
+      window.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    expect(downloadClick).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps Compare and Preview Context command payloads identical across visible and arrow-key controls', async () => {
+    stubDesktopCompareLayout()
+    const { container } = render(<App />)
+    await uploadSvg(container, 'command-payload-parity')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    expect(screen.getByRole('button', { name: 'Exit compare' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    expect(screen.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Update baseline' }))
+    expect(screen.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Exit compare' }))
+    expect(screen.getByRole('button', { name: 'Compare' })).toBeVisible()
+
+    const android = screen.getByRole('button', { name: 'Preview Android' })
+    const ios = screen.getByRole('button', { name: 'Preview iOS' })
+    fireEvent.click(ios)
+    expect(ios).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(android)
+    android.focus()
+    fireEvent.keyDown(android, { key: 'ArrowRight' })
+    expect(ios).toHaveAttribute('aria-pressed', 'true')
+    expect(ios).toHaveFocus()
+
+    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
+    const selector = within(gallery).getByRole('radiogroup', { name: 'Governed preview scenarios' })
+    const adaptive = within(selector).getByRole('radio', { name: /Android · Adaptive/ })
+    const maskable = within(selector).getByRole('radio', { name: /Web · maskable PWA/ })
+    fireEvent.click(maskable)
+    expect(maskable).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(adaptive)
+    adaptive.focus()
+    fireEvent.keyDown(adaptive, { key: 'End' })
+    expect(maskable).toHaveAttribute('aria-checked', 'true')
+    expect(maskable).toHaveFocus()
+  })
+
+  it('keeps Doctor reveal-only and Download Review reveal-current-only', async () => {
+    const attemptId = 'command-review-attempt'
+    const manifest = testDeliveryManifest(attemptId)
+    const warning = testDoctorIssue({
+      issueId: 'command-warning',
+      severity: 'warning',
+      title: 'Command warning remains unreviewed',
+    })
+    const originalConfirmation = warning.confirmation
+    const prepare = vi.fn(async () => ({ manifest, issues: [warning] }))
+    let reviewDecision: WarningReviewDecision | undefined
+    const finalize = vi.fn(async (options = {}) => {
+      reviewDecision = await options.reviewWarnings?.([warning])
+      throw new DOMException('Test keeps warning review pending.', 'AbortError')
+    })
+    const attempt: DeliveryCompilationAttempt = {
+      attemptId,
+      projectIdentity: 'command-project',
+      dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+      manifest,
+      prepare,
+      finalize,
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(),
+    }
+    const createAttempt = vi.fn(async (_project: ProjectDocument, options = {}) => {
+        ;(options as Parameters<(typeof ExportService)['createAttempt']>[1])?.onManifest?.(manifest)
+        return attempt
+      })
+    const exporter = {
+      createAttempt,
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const { container } = render(<App exporter={exporter} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show details' }))
+    expect(screen.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toHaveFocus()
+    expect(exporter.createAttempt).not.toHaveBeenCalled()
+
+    await uploadSvg(container, 'command-review')
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    await screen.findByRole('dialog', { name: 'Download Review' })
+    await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
+    prepare.mockClear()
+    createAttempt.mockClear()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Download Review' }))
+    expect(screen.getByRole('heading', { name: 'Download Review', level: 2 })).toHaveFocus()
+    expect(createAttempt).not.toHaveBeenCalled()
+    expect(prepare).not.toHaveBeenCalled()
+    expect(finalize).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm & Download' }))
+    await waitFor(() => expect(finalize).toHaveBeenCalledOnce())
+    expect(screen.getByRole('button', { name: 'Review warning: Command warning remains unreviewed' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Continue & Download' })).toBeDisabled()
+    expect(warning.confirmation).toBe(originalConfirmation)
+    expect(warning.confirmation?.acknowledged).toBe(false)
+    expect(reviewDecision).toBeUndefined()
+  })
 })

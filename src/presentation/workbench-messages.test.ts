@@ -87,4 +87,62 @@ describe('Scenario Gallery workbench messages', () => {
       '深色',
     ])
   })
+
+  it('freezes the bilingual Workbench command help labels', () => {
+    const messageIds = [
+      'commands.help.title',
+      'commands.help.description',
+      'commands.help.close',
+      'commands.project.save',
+      'commands.project.open',
+      'commands.history.undo',
+      'commands.history.redo',
+      'commands.comparison.start',
+      'commands.comparison.updateBaseline',
+      'commands.comparison.exit',
+      'commands.preview.targetSelect',
+      'commands.preview.scenarioSelect',
+      'commands.doctor.open',
+      'commands.downloadReview.open',
+      'commands.help.open',
+      'commands.shortcut.unassigned',
+    ] as const
+
+    expect(messageIds.map((id) => translateWorkbenchMessage('en', id))).toEqual([
+      'Keyboard shortcuts',
+      'Visible controls and keyboard shortcuts use the same guarded Workbench commands.',
+      'Close keyboard shortcuts',
+      'Save Project',
+      'Open Project',
+      'Undo',
+      'Redo',
+      'Start Compare',
+      'Update Compare Baseline',
+      'Exit Compare',
+      'Select Preview Context',
+      'Select Scenario',
+      'Open Icon Doctor',
+      'Open Download Review',
+      'Open Keyboard Shortcuts',
+      'Not assigned',
+    ])
+    expect(messageIds.map((id) => translateWorkbenchMessage('zh-CN', id))).toEqual([
+      '键盘快捷键',
+      '可见控件与键盘快捷键使用同一组受保护的工作台命令。',
+      '关闭键盘快捷键',
+      '保存项目',
+      '打开项目',
+      '撤销',
+      '重做',
+      '开始对比',
+      '更新对比基线',
+      '退出对比',
+      '选择预览上下文',
+      '选择场景',
+      '打开 Icon Doctor',
+      '打开下载复核',
+      '打开键盘快捷键',
+      '未分配',
+    ])
+  })
 })

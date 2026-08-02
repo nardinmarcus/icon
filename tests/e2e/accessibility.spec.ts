@@ -447,7 +447,7 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await page.keyboard.press('ArrowDown')
   await expect(canvasScene).toBeFocused()
   await expect(canvasScene).toHaveAttribute('aria-checked', 'true')
-  expect(await visibleFocusOutline(page, 'button[role="radio"][aria-checked="true"]')).toBe(true)
+  expect(await visibleFocusOutline(page, '[role="radiogroup"][aria-label="Preview scene"] button[role="radio"][aria-checked="true"]')).toBe(true)
   await page.keyboard.press('Home')
   await expect(homeScreen).toBeFocused()
   await page.keyboard.press('End')

@@ -126,6 +126,7 @@ import {
   translateStoredWorkbenchMessage,
   workbenchMessage,
   type WorkbenchMessage,
+  type WorkbenchMessageId,
 } from './presentation/workbench-messages'
 import {
   projectDownloadReview,
@@ -136,6 +137,17 @@ import {
   type ScenarioGalleryId,
   type ScenarioGalleryItem,
 } from './presentation/scenario-gallery'
+import {
+  blockedReasonForWorkbenchCommand,
+  resolveWorkbenchShortcut,
+  workbenchCommandIds,
+  workbenchCommandRegistry,
+  type WorkbenchCommand,
+  type WorkbenchCommandBlockedReason,
+  type WorkbenchCommandId,
+  type WorkbenchPlatform,
+  type WorkbenchShortcut,
+} from './workbench/command-registry'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -150,6 +162,32 @@ const defaultSourceIconsService = createSourceIconsService({
 type SourceIconsService = ReturnType<typeof createSourceIconsService>
 
 const targets = supportedTargets
+
+const workbenchCommandMessageIds: Readonly<Record<WorkbenchCommandId, WorkbenchMessageId>> = Object.freeze({
+  'project.save': 'commands.project.save',
+  'project.open': 'commands.project.open',
+  'history.undo': 'commands.history.undo',
+  'history.redo': 'commands.history.redo',
+  'comparison.start': 'commands.comparison.start',
+  'comparison.update-baseline': 'commands.comparison.updateBaseline',
+  'comparison.exit': 'commands.comparison.exit',
+  'preview.target.select': 'commands.preview.targetSelect',
+  'preview.scenario.select': 'commands.preview.scenarioSelect',
+  'doctor.open': 'commands.doctor.open',
+  'download-review.open': 'commands.downloadReview.open',
+  'help.open': 'commands.help.open',
+})
+
+function currentWorkbenchPlatform(): WorkbenchPlatform {
+  return /^(Mac|iPhone|iPad|iPod)/.test(window.navigator.platform) ? 'macos' : 'other'
+}
+
+function workbenchShortcutLabel(shortcut: WorkbenchShortcut, platform: WorkbenchPlatform): string {
+  if (shortcut === '?') return shortcut
+  const primary = platform === 'macos' ? '⌘' : 'Ctrl+'
+  if (shortcut === 'Primary+Shift+Z') return platform === 'macos' ? '⇧⌘Z' : 'Ctrl+Shift+Z'
+  return `${primary}${shortcut.at(-1)}`
+}
 
 function enabledSupportedTargetsFor(project: Pick<ProjectDocument, 'enabledTargets'>): readonly Target[] {
   return project.enabledTargets.filter(isSupportedTarget)
@@ -1351,10 +1389,15 @@ export function App({
   const [selectedScenarioId, setSelectedScenarioId] = useState<ScenarioGalleryId>('android-adaptive')
   const [layersOpen, setLayersOpen] = useState(false)
   const [compareBaseline, setCompareBaseline] = useState<ProjectDocument>()
+  const [helpOpen, setHelpOpen] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const baselineCanvasRef = useRef<HTMLCanvasElement>(null)
   const compareButtonRef = useRef<HTMLButtonElement>(null)
   const compareExitButtonRef = useRef<HTMLButtonElement>(null)
+  const projectOpenInputRef = useRef<HTMLInputElement>(null)
+  const helpButtonRef = useRef<HTMLButtonElement>(null)
+  const helpCloseButtonRef = useRef<HTMLButtonElement>(null)
+  const helpReturnFocusRef = useRef<HTMLElement | null>(null)
   const backgroundImageInputRef = useRef<HTMLInputElement>(null)
   const sourceTabRefs = useRef<Record<SourceView, HTMLButtonElement | null>>({ icons: null, image: null, text: null, examples: null })
   const previewSceneRefs = useRef<Record<PreviewScene, HTMLButtonElement | null>>({
@@ -1404,6 +1447,11 @@ export function App({
   const pendingDoctorFix = useRef<PendingDoctorFix | undefined>(undefined)
   const pendingImportPerformance = useRef<number | undefined>(undefined)
   const pendingPreviewPerformance = useRef<number | undefined>(undefined)
+  const dispatchWorkbenchCommandRef = useRef<(
+    command: WorkbenchCommand,
+    invocation: 'visible' | 'shortcut',
+    eventTarget: EventTarget | null,
+  ) => boolean>(() => false)
   const abortActiveDelivery = useCallback((reason?: unknown) => {
     const active = activeDeliveryRun.current
     if (!active) return
@@ -1426,6 +1474,7 @@ export function App({
   }, [])
   const t = createTranslator(displayLocale)
   const wt = createWorkbenchTranslator(displayLocale)
+  const workbenchPlatform = currentWorkbenchPlatform()
   const resolvedAppearance = resolveWorkbenchAppearance(
     appearancePreference,
     systemAppearance,
@@ -2317,7 +2366,13 @@ export function App({
     if (event.key === 'End') nextIndex = enabledScenarios.length - 1
     if (nextIndex === undefined) return
     event.preventDefault()
-    activateGalleryScenario(enabledScenarios[nextIndex], true)
+    const nextScenario = enabledScenarios[nextIndex]
+    const accepted = dispatchWorkbenchCommand(
+      { id: 'preview.scenario.select', payload: { scenarioId: nextScenario.id } },
+      'visible',
+      event.currentTarget,
+    )
+    if (accepted) scenarioGalleryRefs.current[nextScenario.id]?.focus()
   }
 
   function clearSupersededSourceImport() {
@@ -3325,7 +3380,15 @@ export function App({
     if (event.key === 'End') nextIndex = enabled.length - 1
     if (nextIndex === undefined) return
     event.preventDefault()
-    activateTarget(enabled[nextIndex], true)
+    const nextTarget = enabled[nextIndex]
+    const accepted = dispatchWorkbenchCommand(
+      { id: 'preview.target.select', payload: { targetId: nextTarget } },
+      'visible',
+      event.currentTarget,
+    )
+    if (!accepted) return
+    if (nextTarget === activeTarget) targetButtonRefs.current[nextTarget]?.focus()
+    else pendingTargetFocus.current = nextTarget
   }
 
   function handleTargetEnabled(target: Target, enabled: boolean) {
@@ -3489,6 +3552,140 @@ export function App({
     }[state] as Parameters<typeof wt>[0])
   }
 
+  function workbenchCommandDisabled(command: WorkbenchCommand): boolean {
+    switch (command.id) {
+      case 'project.save':
+        return !project || busy || textDraftDirty || activeTextUnready
+      case 'project.open':
+        return busy
+      case 'history.undo':
+        return busy || Boolean(history?.gestureStart) || !history?.past.length
+      case 'history.redo':
+        return busy || Boolean(history?.gestureStart) || !history?.future.length
+      case 'comparison.start':
+        return !compareAvailable
+      case 'comparison.update-baseline':
+        return !project || !compareBaseline || compareMatchesCurrent || busy
+      case 'comparison.exit':
+        return !compareBaseline
+      case 'preview.target.select':
+        return !isSupportedTarget(command.payload.targetId)
+          || !project?.enabledTargets.includes(command.payload.targetId)
+      case 'preview.scenario.select': {
+        const scenario = scenarioGalleryScenarios.find(({ id }) => id === command.payload.scenarioId)
+        return busy || !scenario || !project?.enabledTargets.includes(scenario.target)
+      }
+      case 'download-review.open':
+        return !activeDownloadReview
+      case 'help.open':
+        return helpOpen
+      case 'doctor.open':
+        return false
+    }
+  }
+
+  function announceBlockedWorkbenchCommand(reason: WorkbenchCommandBlockedReason): void {
+    if (reason === 'dialog-open') updateStatus(workbenchMessage('commands.blocked.dialog'))
+    if (reason === 'busy') updateStatus(workbenchMessage('commands.blocked.busy'))
+    if (reason === 'disabled') updateStatus(workbenchMessage('commands.blocked.disabled'))
+  }
+
+  function openWorkbenchHelp(): void {
+    if (helpOpen) return
+    helpReturnFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : helpButtonRef.current
+    setHelpOpen(true)
+  }
+
+  function closeWorkbenchHelp(): void {
+    const returnFocus = helpReturnFocusRef.current
+    setHelpOpen(false)
+    window.setTimeout(() => returnFocus?.focus({ preventScroll: true }), 0)
+  }
+
+  function dispatchWorkbenchCommand(
+    command: WorkbenchCommand,
+    invocation: 'visible' | 'shortcut',
+    eventTarget: EventTarget | null,
+  ): boolean {
+    const dialogOpen = helpOpen || Boolean(activeDownloadReview)
+    const blockedReason = blockedReasonForWorkbenchCommand(command, {
+      invocation,
+      textEntry: isEditableControl(eventTarget),
+      dialogOpen: invocation === 'shortcut' && dialogOpen,
+      busy,
+      disabled: workbenchCommandDisabled(command),
+    })
+    if (blockedReason) {
+      announceBlockedWorkbenchCommand(blockedReason)
+      return false
+    }
+
+    switch (command.id) {
+      case 'project.save':
+        void handleSaveProject()
+        break
+      case 'project.open':
+        projectOpenInputRef.current?.click()
+        break
+      case 'history.undo':
+        handleUndo()
+        break
+      case 'history.redo':
+        handleRedo()
+        break
+      case 'comparison.start':
+        handleStartCompare()
+        break
+      case 'comparison.update-baseline':
+        handleUpdateCompareBaseline()
+        break
+      case 'comparison.exit':
+        handleExitCompare()
+        break
+      case 'preview.target.select':
+        if (!isSupportedTarget(command.payload.targetId)) return false
+        activateTarget(command.payload.targetId)
+        break
+      case 'preview.scenario.select': {
+        const scenario = scenarioGalleryScenarios.find(({ id }) => id === command.payload.scenarioId)
+        if (!scenario) return false
+        activateGalleryScenario(scenario)
+        break
+      }
+      case 'doctor.open':
+        setDoctorExpanded(true)
+        doctorHeadingRef.current?.focus({ preventScroll: true })
+        break
+      case 'download-review.open':
+        downloadReviewHeadingRef.current?.focus({ preventScroll: true })
+        break
+      case 'help.open':
+        openWorkbenchHelp()
+        break
+    }
+    return true
+  }
+
+  dispatchWorkbenchCommandRef.current = dispatchWorkbenchCommand
+
+  useLayoutEffect(() => {
+    if (helpOpen) helpCloseButtonRef.current?.focus({ preventScroll: true })
+  }, [helpOpen])
+
+  useEffect(() => {
+    const handleGlobalWorkbenchShortcut = (event: globalThis.KeyboardEvent) => {
+      if (event.repeat || event.isComposing || event.keyCode === 229) return
+      const command = resolveWorkbenchShortcut(event, workbenchPlatform)
+      if (!command || isEditableControl(event.target)) return
+      event.preventDefault()
+      dispatchWorkbenchCommandRef.current(command, 'shortcut', event.target)
+    }
+    window.addEventListener('keydown', handleGlobalWorkbenchShortcut)
+    return () => window.removeEventListener('keydown', handleGlobalWorkbenchShortcut)
+  }, [workbenchPlatform])
+
   function overrideFieldMarker(section: 'background' | 'foreground', field: string) {
     if (!editingContext) return null
     const custom = section === 'background'
@@ -3613,14 +3810,15 @@ export function App({
       <div className={styles.fileMenuPanel} aria-label={t('project.actions')}>
         <button
           type="button"
-          onClick={handleSaveProject}
+          onClick={(event) => dispatchWorkbenchCommand({ id: 'project.save' }, 'visible', event.currentTarget)}
           disabled={!project || busy || textDraftDirty || activeTextUnready}
           aria-describedby={error?.surface === 'project' && error.projectControl === 'save' ? 'project-action-error' : undefined}
         >
           {activity === 'save' ? t('project.saving') : t('project.save')}
         </button>
-        <label className={styles.projectOpen}>
+        <div className={styles.projectOpen}>
           <input
+            ref={projectOpenInputRef}
             type="file"
             accept=".icon-project,application/vnd.icon-project+zip"
             aria-label={t('project.open')}
@@ -3629,8 +3827,14 @@ export function App({
             disabled={busy}
             onChange={handleOpenProject}
           />
-          <span>{t('project.open')}</span>
-        </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={(event) => dispatchWorkbenchCommand({ id: 'project.open' }, 'visible', event.currentTarget)}
+          >
+            {t('project.open')}
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => { void handleClearProject() }}
@@ -4730,7 +4934,11 @@ export function App({
                 aria-pressed={activeTarget === target.id}
                 tabIndex={activeTarget === target.id && enabled ? 0 : -1}
                 disabled={!project || busy || !enabled}
-                onClick={() => activateTarget(target.id)}
+                onClick={(event) => dispatchWorkbenchCommand(
+                  { id: 'preview.target.select', payload: { targetId: target.id } },
+                  'visible',
+                  event.currentTarget,
+                )}
                 onKeyDown={(event) => handleTargetPreviewKeyDown(event, target.id)}
               >
                 <strong>{target.name}</strong>
@@ -5058,7 +5266,11 @@ export function App({
               <button
                 type="button"
                 disabled={busy || compareMatchesCurrent}
-                onClick={handleUpdateCompareBaseline}
+                onClick={(event) => dispatchWorkbenchCommand(
+                  { id: 'comparison.update-baseline' },
+                  'visible',
+                  event.currentTarget,
+                )}
               >
                 {wt('preview.updateBaseline')}
               </button>
@@ -5066,7 +5278,11 @@ export function App({
                 ref={compareExitButtonRef}
                 type="button"
                 disabled={busy}
-                onClick={handleExitCompare}
+                onClick={(event) => dispatchWorkbenchCommand(
+                  { id: 'comparison.exit' },
+                  'visible',
+                  event.currentTarget,
+                )}
               >
                 {wt('preview.exitCompare')}
               </button>
@@ -5076,7 +5292,11 @@ export function App({
               ref={compareButtonRef}
               className={styles.compareButton}
               type="button"
-              onClick={handleStartCompare}
+              onClick={(event) => dispatchWorkbenchCommand(
+                { id: 'comparison.start' },
+                'visible',
+                event.currentTarget,
+              )}
             >
               {wt('preview.compare')}
             </button>
@@ -5118,7 +5338,11 @@ export function App({
                           aria-checked={checked}
                           tabIndex={checked ? 0 : -1}
                           disabled={busy || !project.enabledTargets.includes(group.target)}
-                          onClick={() => activateGalleryScenario(scenario)}
+                          onClick={(event) => dispatchWorkbenchCommand(
+                            { id: 'preview.scenario.select', payload: { scenarioId: scenario.id } },
+                            'visible',
+                            event.currentTarget,
+                          )}
                           onKeyDown={(event) => handleGalleryScenarioKeyDown(event, index)}
                         >
                           <span aria-hidden="true" data-scenario={scenario.id} />
@@ -5520,6 +5744,56 @@ export function App({
     </aside>
   ) : null
 
+  const helpPanel = helpOpen ? (
+    <div className={styles.commandHelpBackdrop}>
+      <section
+        className={styles.commandHelp}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="command-help-title"
+        aria-describedby="command-help-description"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            closeWorkbenchHelp()
+          }
+          if (event.key === 'Tab') {
+            event.preventDefault()
+            helpCloseButtonRef.current?.focus({ preventScroll: true })
+          }
+        }}
+      >
+        <header className={styles.commandHelpHeader}>
+          <div>
+            <h2 id="command-help-title">{wt('commands.help.title')}</h2>
+            <p id="command-help-description">{wt('commands.help.description')}</p>
+          </div>
+          <button
+            ref={helpCloseButtonRef}
+            type="button"
+            aria-label={wt('commands.help.close')}
+            onClick={closeWorkbenchHelp}
+          >
+            ×
+          </button>
+        </header>
+        <ul className={styles.commandHelpList}>
+          {workbenchCommandIds.map((commandId) => {
+            const shortcut = workbenchCommandRegistry[commandId].shortcut
+            return (
+              <li key={commandId}>
+                <span>{wt(workbenchCommandMessageIds[commandId])}</span>
+                <kbd>{shortcut
+                  ? workbenchShortcutLabel(shortcut, workbenchPlatform)
+                  : wt('commands.shortcut.unassigned')}</kbd>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </div>
+  ) : null
+
   const doctorPresentation = !project
     ? { indicator: styles.doctorIdle, label: t('doctor.waiting') }
     : doctorState === 'validating'
@@ -5571,12 +5845,16 @@ export function App({
             type="button"
             aria-expanded={doctorDetailsVisible}
             aria-controls="doctor-details"
-            disabled={doctorRequiresDetails}
-            onClick={() => setDoctorExpanded((current) => !current)}
+            disabled={doctorDetailsVisible}
+            onClick={(event) => dispatchWorkbenchCommand(
+              { id: 'doctor.open' },
+              'visible',
+              event.currentTarget,
+            )}
           >
-            {doctorRequiresDetails
+            {doctorDetailsVisible
               ? t('doctor.details.open')
-              : doctorExpanded ? t('doctor.details.hide') : t('doctor.details.show')}
+              : t('doctor.details.show')}
           </button>
         ) : null}
       </div>
@@ -5808,10 +6086,23 @@ export function App({
             </select>
           </label>
           {projectActions}
+          {activeDownloadReview ? (
+            <button
+              className={styles.toolbarButton}
+              type="button"
+              onClick={(event) => dispatchWorkbenchCommand(
+                { id: 'download-review.open' },
+                'visible',
+                event.currentTarget,
+              )}
+            >
+              {wt('commands.downloadReview.open')}
+            </button>
+          ) : null}
           <button
             className={styles.toolbarButton}
             type="button"
-            onClick={handleUndo}
+            onClick={(event) => dispatchWorkbenchCommand({ id: 'history.undo' }, 'visible', event.currentTarget)}
             disabled={busy || Boolean(history?.gestureStart) || !history?.past.length}
           >
             {t('history.undo')}
@@ -5819,10 +6110,20 @@ export function App({
           <button
             className={styles.toolbarButton}
             type="button"
-            onClick={handleRedo}
+            onClick={(event) => dispatchWorkbenchCommand({ id: 'history.redo' }, 'visible', event.currentTarget)}
             disabled={busy || Boolean(history?.gestureStart) || !history?.future.length}
           >
             {t('history.redo')}
+          </button>
+          <button
+            ref={helpButtonRef}
+            className={styles.toolbarButton}
+            type="button"
+            aria-label={wt('commands.help.title')}
+            disabled={helpOpen || Boolean(activeDownloadReview)}
+            onClick={(event) => dispatchWorkbenchCommand({ id: 'help.open' }, 'visible', event.currentTarget)}
+          >
+            ?
           </button>
         </div>
       </header>
@@ -5862,6 +6163,7 @@ export function App({
         )}
       </main>
       {downloadReviewPanel}
+      {helpPanel}
     </div>
   )
 }
