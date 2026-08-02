@@ -14,6 +14,7 @@ that the generated public inventory covers shipped runtime, Workbox, fonts, and 
 | fflate | Runtime ZIP and DEFLATE encode/decode | MIT |
 | opentype.js 2.0.0 | Built-in TTF parsing and glyph outline access | MIT |
 | pathkit-wasm 1.0.0 | Skia PathOps filled-region bounds | BSD-3-Clause |
+| unicode-segmenter 0.17.3 | Unicode 17 UAX #29 grapheme segmentation | MIT |
 | vite-plugin-pwa 1.3.0 | Service Worker generation and prompt-style PWA registration | MIT |
 | workbox-core, workbox-routing, workbox-cacheable-response, workbox-expiration, workbox-strategies, workbox-precaching, workbox-window 7.4.1 | Generated Service Worker and browser update runtime | MIT |
 | idb 7.1.1 | IndexedDB helper embedded by Workbox expiration | ISC |
@@ -31,7 +32,7 @@ that the generated public inventory covers shipped runtime, Workbox, fonts, and 
 | @types/node, @types/react, @types/react-dom | Type declarations | MIT |
 | globals | Runtime global definitions for linting | MIT |
 
-License values were checked against package registry metadata on 2026-07-20. Dependency updates must
+License values were checked against package registry metadata on 2026-08-02. Dependency updates must
 update this ledger in the same change.
 
 ## Project-original Source Examples
