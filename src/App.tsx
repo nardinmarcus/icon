@@ -3821,6 +3821,7 @@ export function App({
             ref={projectOpenInputRef}
             type="file"
             hidden
+            aria-label="Open Project"
             accept=".icon-project,application/vnd.icon-project+zip"
             disabled={busy}
             onChange={handleOpenProject}

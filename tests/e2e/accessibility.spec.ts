@@ -24,6 +24,10 @@ async function importPathOnlySource(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
+function getOpenProjectInput(page: Page) {
+  return page.getByLabel('Open Project')
+}
+
 async function expectNoWcagViolations(page: Page, state: string, include?: string) {
   let builder = new AxeBuilder({ page }).withTags([...WCAG_TAGS])
   if (include) builder = builder.include(include)
@@ -69,7 +73,7 @@ test('keeps Open Project as the single visible Tab stop', async ({ page }) => {
     const style = getComputedStyle(element)
     return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
   })).toBe(true)
-  await expect(page.locator('input[type="file"][accept*=".icon-project"]')).toHaveAttribute('hidden', '')
+  await expect(getOpenProjectInput(page)).toHaveAttribute('hidden', '')
 })
 
 for (const viewport of VIEWPORTS) {
@@ -645,7 +649,7 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
     const fileSummary = page.locator('summary').filter({ hasText: 'File' })
     await fileSummary.focus()
     await page.keyboard.press('Enter')
-    const openProjectInput = page.locator('input[type="file"][accept*=".icon-project"]')
+    const openProjectInput = getOpenProjectInput(page)
     await openProjectInput.setInputFiles({
       name: 'wrong.txt',
       mimeType: 'text/plain',
