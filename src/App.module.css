@@ -2278,7 +2278,9 @@
 }
 
 .artifactGalleryState button {
+  display: inline-flex;
   min-height: 44px;
+  align-items: center;
   justify-self: start;
   touch-action: manipulation;
 }
@@ -2290,7 +2292,11 @@
 }
 
 .artifactGallerySummary {
+  min-height: 44px;
+  padding-block: var(--space-4);
+  align-items: center;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .artifactGallerySummary [data-target-status='failed'] {

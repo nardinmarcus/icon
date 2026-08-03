@@ -1976,7 +1976,8 @@ export function App({
     const attempt = activeArtifactGallery?.attempt
     const entry = selectedArtifact?.entry
     if (
-      !attempt
+      activeArtifactGallery?.phase !== 'prepared'
+      || !attempt
       || !entry
       || !isBrowserDisplayableArtifact(entry)
       || typeof URL.createObjectURL !== 'function'
@@ -2003,6 +2004,7 @@ export function App({
     activeArtifactGallery?.attempt,
     activeArtifactGallery?.manifest?.identity,
     activeArtifactGallery?.manifest?.revision,
+    activeArtifactGallery?.phase,
     activeTarget,
     project,
     selectedArtifact?.entry,

@@ -46,7 +46,14 @@ test('inspects actual active-target bytes from one eager attempt with accessible
   await expect(gallery.locator('details')).not.toHaveAttribute('open', '')
   const options = gallery.locator('[role="option"]')
   await expect(options.first()).toBeHidden()
-  await gallery.locator('summary').click()
+  const summary = gallery.locator('summary')
+  const summaryTouchMetrics = await summary.evaluate((element) => ({
+    height: element.getBoundingClientRect().height,
+    touchAction: getComputedStyle(element).touchAction,
+  }))
+  expect(summaryTouchMetrics.height).toBeGreaterThanOrEqual(44)
+  expect(summaryTouchMetrics.touchAction).toBe('manipulation')
+  await summary.click()
   await expect(gallery.locator('details')).toHaveAttribute('open', '')
   await expect(options.first()).toBeVisible()
   const attemptId = await gallery.getAttribute('data-attempt-id')
@@ -116,6 +123,27 @@ test('inspects actual active-target bytes from one eager attempt with accessible
     .analyze()
   expect(axe.violations, JSON.stringify(axe.violations, null, 2)).toEqual([])
 
+  await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const cancellationReview = page.getByRole('dialog', { name: 'Download Review' })
+  await cancellationReview.getByRole('button', { name: 'Confirm & Download' }).click()
+  await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Cancel Export' }).click()
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'cancelled')
+  const prepareAgain = gallery.getByRole('button', { name: 'Prepare again' })
+  const prepareAgainTouchMetrics = await prepareAgain.evaluate((element) => ({
+    height: element.getBoundingClientRect().height,
+    touchAction: getComputedStyle(element).touchAction,
+  }))
+  expect(prepareAgainTouchMetrics.height).toBeGreaterThanOrEqual(44)
+  expect(prepareAgainTouchMetrics.touchAction).toBe('manipulation')
+  await prepareAgain.click()
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+  const repreparedAttemptId = await gallery.getAttribute('data-attempt-id')
+  expect(repreparedAttemptId).toMatch(/^delivery-attempt-/)
+  expect(repreparedAttemptId).not.toBe(attemptId)
+
   await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
   await expect(page.getByRole('region', { name: '产物画廊' })).toBeVisible()
   await expect(page.getByText('选择仅用于检查，绝不会改变项目、配方、历史记录、保存字节或编译器输入。')).toBeVisible()
@@ -138,6 +166,6 @@ test('inspects actual active-target bytes from one eager attempt with accessible
   await page.getByRole('button', { name: '下载 ZIP' }).click()
   const review = page.getByRole('dialog', { name: '下载复核' })
   await expect(review).toBeVisible()
-  expect(await review.getAttribute('data-attempt-id')).toBe(attemptId)
+  expect(await review.getAttribute('data-attempt-id')).toBe(repreparedAttemptId)
   await expect(review.getByRole('button', { name: '确认并下载' })).toBeVisible()
 })

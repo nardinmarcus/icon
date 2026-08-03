@@ -1204,7 +1204,7 @@ describe('App', () => {
 
     expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
     expect(androidEnabled).toBeChecked()
-    expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready')
+    await waitFor(() => expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready'))
     expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
 
     fireEvent.click(iosPreview)
@@ -2736,6 +2736,9 @@ describe('App', () => {
   it('recovers a user-cancelled Download through Prepare again with a fresh attempt', async () => {
     const firstManifest = testGalleryManifest('delivery-attempt-cancelled-gallery')
     const replacementManifest = testGalleryManifest('delivery-attempt-reprepared-gallery')
+    const createObjectURL = vi.fn(() => 'blob:cancelled-gallery-preview')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
     let rejectFinalize: ((reason: DOMException) => void) | undefined
     const finalizing = new Promise<never>((_resolve, reject) => { rejectFinalize = reject })
     const firstAttempt = {
@@ -2766,7 +2769,8 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'cancelled-gallery')
     await waitFor(() => expect(firstAttempt.prepare).toHaveBeenCalledOnce())
-    mockZipDownload()
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     const review = await screen.findByRole('dialog', { name: 'Download Review' })
@@ -2776,6 +2780,8 @@ describe('App', () => {
 
     const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'cancelled'))
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:cancelled-gallery-preview'))
+    expect(gallery.querySelector('img[src="blob:cancelled-gallery-preview"]')).not.toBeInTheDocument()
     expect(firstAttempt.cancel).toHaveBeenCalledWith('user-cancelled')
     fireEvent.click(within(gallery).getByRole('button', { name: 'Prepare again' }))
 
