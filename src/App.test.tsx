@@ -3906,7 +3906,7 @@ describe('App', () => {
     expect(exporter.createAttempt).toHaveBeenCalledOnce()
   })
 
-  it('opens a bilingual modal Help surface, traps focus, closes with Escape, and restores focus', async () => {
+  it('opens a bilingual modal Help surface, traps focus, and closes explicitly', async () => {
     vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
     render(<App />)
 
@@ -3920,6 +3920,8 @@ describe('App', () => {
     expect(within(dialog).getByText('Ctrl+S')).toBeVisible()
     expect(within(dialog).getByText('Ctrl+Shift+Z')).toBeVisible()
     expect(within(dialog).getAllByText('Not assigned')).toHaveLength(7)
+    fireEvent.click(dialog)
+    expect(dialog).toBeVisible()
 
     fireEvent.keyDown(dialog, { key: 'Tab' })
     expect(within(dialog).getByRole('button', { name: 'Close keyboard shortcuts' })).toHaveFocus()
@@ -3927,12 +3929,19 @@ describe('App', () => {
     expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument()
     await waitFor(() => expect(help).toHaveFocus())
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+    const locale = screen.getByRole('combobox', { name: 'Display Locale' })
+    fireEvent.change(locale, {
       target: { value: 'zh-CN' },
     })
+    locale.focus()
     fireEvent.keyDown(window, { key: '?', shiftKey: true })
-    expect(screen.getByRole('dialog', { name: '键盘快捷键' })).toBeVisible()
+    const localizedDialog = screen.getByRole('dialog', { name: '键盘快捷键' })
+    expect(localizedDialog).toBeVisible()
     expect(screen.getByText('可见控件与键盘快捷键使用同一组受保护的工作台命令。')).toBeVisible()
+    expect(localizedDialog.parentElement).not.toBeNull()
+    fireEvent.click(localizedDialog.parentElement!)
+    expect(screen.queryByRole('dialog', { name: '键盘快捷键' })).not.toBeInTheDocument()
+    await waitFor(() => expect(locale).toHaveFocus())
   })
 
   it('dispatches visible and keyboard project commands once while preserving native text editing', async () => {

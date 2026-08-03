@@ -5746,7 +5746,12 @@ export function App({
   ) : null
 
   const helpPanel = helpOpen ? (
-    <div className={styles.commandHelpBackdrop}>
+    <div
+      className={styles.commandHelpBackdrop}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) closeWorkbenchHelp()
+      }}
+    >
       <section
         className={styles.commandHelp}
         role="dialog"
