@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -134,31 +134,16 @@ function normalizedCommandResult(command, args, result, durationMs) {
 
 function runCommand(command, args, timeout = 30_000) {
   const started = Date.now()
-  try {
-    const stdout = execFileSync(command, args, {
-      cwd: repositoryRoot,
-      encoding: 'utf8',
-      timeout,
-      killSignal: 'SIGTERM',
-      maxBuffer: commandMaxBuffer,
-      env: executionEnvironment,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    return normalizedCommandResult(command, args, {
-      status: 0,
-      signal: null,
-      stdout,
-      stderr: '',
-    }, Date.now() - started)
-  } catch (error) {
-    return normalizedCommandResult(command, args, {
-      status: error?.status ?? null,
-      signal: error?.signal ?? null,
-      stdout: error?.stdout ?? '',
-      stderr: error?.stderr ?? '',
-      error,
-    }, Date.now() - started)
-  }
+  const result = spawnSync(command, args, {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+    timeout,
+    killSignal: 'SIGTERM',
+    maxBuffer: commandMaxBuffer,
+    env: executionEnvironment,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  return normalizedCommandResult(command, args, result, Date.now() - started)
 }
 
 function requirePassed(result, label) {

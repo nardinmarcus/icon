@@ -904,11 +904,51 @@ function inspectOfficialConsumerChildOptions(source) {
     sourceFile,
     (node) => isIdentifierCall(node, 'spawnSync'),
   )
-  assert.equal(allSpawnCalls.length, 1)
-  assert.equal(allSpawnCalls[0], spawnCall)
+  const runCommandFunctions = sourceFile.statements.filter((statement) => (
+    ts.isFunctionDeclaration(statement)
+    && statement.name?.text === 'runCommand'
+  ))
+  assert.equal(runCommandFunctions.length, 1)
+  const runCommandFunction = runCommandFunctions[0]
+  const runCommandSpawnCalls = collectAstNodes(
+    runCommandFunction.body,
+    (node) => isIdentifierCall(node, 'spawnSync'),
+  )
+  assert.equal(runCommandSpawnCalls.length, 1)
+  const runCommandSpawnCall = runCommandSpawnCalls[0]
+  assert.ok(ts.isVariableDeclaration(runCommandSpawnCall.parent))
+  assert.equal(runCommandSpawnCall.parent.initializer, runCommandSpawnCall)
+  assert.ok(ts.isIdentifier(runCommandSpawnCall.parent.name))
+  assert.equal(runCommandSpawnCall.arguments.length, 3)
+  const runCommandSpawnOptions = runCommandSpawnCall.arguments[2]
+  assert.ok(ts.isObjectLiteralExpression(runCommandSpawnOptions))
+  const stdioProperties = runCommandSpawnOptions.properties.filter((property) => (
+    ts.isPropertyAssignment(property) && propertyName(property.name) === 'stdio'
+  ))
+  assert.equal(stdioProperties.length, 1)
+  assert.ok(ts.isArrayLiteralExpression(stdioProperties[0].initializer))
+  assert.deepEqual(stdioProperties[0].initializer.elements.map((element) => {
+    assert.ok(ts.isStringLiteral(element))
+    return element.text
+  }), ['ignore', 'pipe', 'pipe'])
+  const normalizedResultCalls = collectAstNodes(
+    runCommandFunction.body,
+    (node) => isIdentifierCall(node, 'normalizedCommandResult'),
+  )
+  assert.equal(normalizedResultCalls.length, 1)
+  assert.equal(normalizedResultCalls[0].arguments.length, 4)
+  assert.ok(ts.isIdentifier(normalizedResultCalls[0].arguments[2]))
+  assert.equal(
+    normalizedResultCalls[0].arguments[2].text,
+    runCommandSpawnCall.parent.name.text,
+  )
+  assert.ok(ts.isReturnStatement(normalizedResultCalls[0].parent))
+  assert.equal(allSpawnCalls.length, 2)
+  assert.ok(allSpawnCalls.includes(spawnCall))
+  assert.ok(allSpawnCalls.includes(runCommandSpawnCall))
   assert.equal(collectAstNodes(sourceFile, (node) => (
     ts.isIdentifier(node) && node.text === 'spawnSync'
-  )).length, 2)
+  )).length, 3)
 
   const buildCommandStatement = buildCommand.parent.parent.parent
   assert.equal(callbacks.showBuildSettings.callback.body.statements.length, 2)
@@ -945,6 +985,30 @@ test('native runner receives the final source commit and tree externally instead
 test('native runner requires the independently frozen canonical prepared-receipt digest', async () => {
   const source = await readFile(new URL('./run-native.mjs', import.meta.url), 'utf8')
   assert.match(source, /--expected-prepared-receipt-sha256/)
+})
+
+test('native runner fail-closes when a successful child writes a warning to stderr', async () => {
+  const runnerUrl = new URL('./run-native.mjs', import.meta.url)
+  const source = await readFile(runnerUrl, 'utf8')
+  const localImportRoot = new URL('./', runnerUrl).href
+  const isolatedSource = source
+    .replaceAll("from './", `from '${localImportRoot}`)
+    .replace(/\nawait main\(\)\s*$/, '\nexport { requirePassed, runCommand }\n')
+  const isolatedUrl = `data:text/javascript;base64,${Buffer.from(isolatedSource).toString('base64')}`
+  const { requirePassed, runCommand } = await import(isolatedUrl)
+
+  const result = runCommand(process.execPath, [
+    '--input-type=module',
+    '--eval',
+    "process.stdout.write('valid stdout\\n'); process.stderr.write('warning: child warning\\n')",
+  ])
+
+  assert.equal(result.exitCode, 0)
+  assert.equal(result.stdout, 'valid stdout\n')
+  assert.throws(
+    () => requirePassed(result, 'warning probe'),
+    /macos\.phase-a\.NON_PASS/,
+  )
 })
 
 test('prepared receipt bytes and identities are checked against independent expected authority', () => {
@@ -1246,6 +1310,10 @@ import { nativeBuildCommand } from './xcode-verifier.mjs'
 function execute(command, args, timeout, childOptions) {
   const result = spawnSync(command, args, { cwd: repositoryRoot, ...childOptions })
   return result
+}
+function runCommand(command, args) {
+  const result = spawnSync(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+  return normalizedCommandResult(command, args, result, 0)
 }
 async function main() {
 const frozenProject = await freezeInjectedMacosProject(freezeOptions)
