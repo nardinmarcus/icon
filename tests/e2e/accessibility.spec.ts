@@ -24,6 +24,10 @@ async function importPathOnlySource(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
+function getOpenProjectInput(page: Page) {
+  return page.getByLabel('Open Project')
+}
+
 async function expectNoWcagViolations(page: Page, state: string, include?: string) {
   let builder = new AxeBuilder({ page }).withTags([...WCAG_TAGS])
   if (include) builder = builder.include(include)
@@ -51,6 +55,26 @@ async function visibleFocusOutline(page: Page, selector: string): Promise<boolea
     return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
   })
 }
+
+test('keeps Open Project as the single visible Tab stop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+
+  const fileSummary = page.locator('summary').filter({ hasText: 'File' })
+  await fileSummary.focus()
+  await page.keyboard.press('Enter')
+
+  const openProject = page.getByRole('button', { name: 'Open Project' })
+  await expect(openProject).toHaveCount(1)
+  await fileSummary.focus()
+  await page.keyboard.press('Tab')
+  await expect(openProject).toBeFocused()
+  expect(await openProject.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
+  })).toBe(true)
+  await expect(getOpenProjectInput(page)).toHaveAttribute('hidden', '')
+})
 
 for (const viewport of VIEWPORTS) {
   test(`passes empty and ready accessibility at ${viewport.label} ${viewport.width}x${viewport.height}`, async ({ page }) => {
@@ -218,7 +242,7 @@ for (const viewport of VIEWPORTS) {
       await fileSummary.focus()
       await page.keyboard.press('Enter')
       await expect(page.getByRole('button', { name: 'Save Project' })).toBeVisible()
-      await expect(page.getByLabel('Open Project')).toBeEnabled()
+      await expect(page.getByRole('button', { name: 'Open Project' })).toBeEnabled()
       await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
       expect((await fileSummary.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
@@ -447,7 +471,7 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await page.keyboard.press('ArrowDown')
   await expect(canvasScene).toBeFocused()
   await expect(canvasScene).toHaveAttribute('aria-checked', 'true')
-  expect(await visibleFocusOutline(page, 'button[role="radio"][aria-checked="true"]')).toBe(true)
+  expect(await visibleFocusOutline(page, '[role="radiogroup"][aria-label="Preview scene"] button[role="radio"][aria-checked="true"]')).toBe(true)
   await page.keyboard.press('Home')
   await expect(homeScreen).toBeFocused()
   await page.keyboard.press('End')
@@ -622,12 +646,16 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
     await expectNoWcagViolations(page, `${viewport.label} source error`)
 
     await page.reload()
-    const openProject = page.getByLabel('Open Project')
-    await openProject.setInputFiles({
+    const fileSummary = page.locator('summary').filter({ hasText: 'File' })
+    await fileSummary.focus()
+    await page.keyboard.press('Enter')
+    const openProjectInput = getOpenProjectInput(page)
+    await openProjectInput.setInputFiles({
       name: 'wrong.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('not a project'),
     })
+    const openProject = page.getByRole('button', { name: 'Open Project' })
     await expect(openProject).toHaveAttribute('aria-invalid', 'true')
     await expect(openProject).toHaveAccessibleDescription(/\.icon-project/i)
     await expectNoWcagViolations(page, `${viewport.label} project error`)
