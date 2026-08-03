@@ -52,6 +52,26 @@ async function visibleFocusOutline(page: Page, selector: string): Promise<boolea
   })
 }
 
+test('keeps Open Project as the single visible Tab stop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+
+  const fileSummary = page.locator('summary').filter({ hasText: 'File' })
+  await fileSummary.focus()
+  await page.keyboard.press('Enter')
+
+  const openProject = page.getByRole('button', { name: 'Open Project' })
+  await expect(openProject).toHaveCount(1)
+  await fileSummary.focus()
+  await page.keyboard.press('Tab')
+  await expect(openProject).toBeFocused()
+  expect(await openProject.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
+  })).toBe(true)
+  await expect(page.locator('input[type="file"][accept*=".icon-project"]')).toHaveAttribute('hidden', '')
+})
+
 for (const viewport of VIEWPORTS) {
   test(`passes empty and ready accessibility at ${viewport.label} ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
@@ -218,7 +238,7 @@ for (const viewport of VIEWPORTS) {
       await fileSummary.focus()
       await page.keyboard.press('Enter')
       await expect(page.getByRole('button', { name: 'Save Project' })).toBeVisible()
-      await expect(page.getByLabel('Open Project')).toBeEnabled()
+      await expect(page.getByRole('button', { name: 'Open Project' })).toBeEnabled()
       await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
       expect((await fileSummary.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
@@ -622,12 +642,16 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
     await expectNoWcagViolations(page, `${viewport.label} source error`)
 
     await page.reload()
-    const openProject = page.getByLabel('Open Project')
-    await openProject.setInputFiles({
+    const fileSummary = page.locator('summary').filter({ hasText: 'File' })
+    await fileSummary.focus()
+    await page.keyboard.press('Enter')
+    const openProjectInput = page.locator('input[type="file"][accept*=".icon-project"]')
+    await openProjectInput.setInputFiles({
       name: 'wrong.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('not a project'),
     })
+    const openProject = page.getByRole('button', { name: 'Open Project' })
     await expect(openProject).toHaveAttribute('aria-invalid', 'true')
     await expect(openProject).toHaveAccessibleDescription(/\.icon-project/i)
     await expectNoWcagViolations(page, `${viewport.label} project error`)

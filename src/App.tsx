@@ -3820,16 +3820,16 @@ export function App({
           <input
             ref={projectOpenInputRef}
             type="file"
+            hidden
             accept=".icon-project,application/vnd.icon-project+zip"
-            aria-label={t('project.open')}
-            aria-invalid={error?.surface === 'project' && error.projectControl === 'open'}
-            aria-describedby={error?.surface === 'project' && error.projectControl === 'open' ? 'project-action-error' : undefined}
             disabled={busy}
             onChange={handleOpenProject}
           />
           <button
             type="button"
             disabled={busy}
+            aria-invalid={error?.surface === 'project' && error.projectControl === 'open'}
+            aria-describedby={error?.surface === 'project' && error.projectControl === 'open' ? 'project-action-error' : undefined}
             onClick={(event) => dispatchWorkbenchCommand({ id: 'project.open' }, 'visible', event.currentTarget)}
           >
             {t('project.open')}

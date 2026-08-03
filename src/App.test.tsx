@@ -32,6 +32,12 @@ function sourceFile(name: string, contents: string | Promise<string> = svg): Fil
   return file
 }
 
+function projectOpenInput(): HTMLInputElement {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"][accept*=".icon-project"]')
+  if (!input) throw new Error('Project file input is missing.')
+  return input
+}
+
 function sourceTransfer(
   files: readonly File[],
   options: Readonly<{ mixed?: boolean; directory?: boolean }> = {},
@@ -498,7 +504,7 @@ describe('App', () => {
       redoDisabled: (screen.getByRole('button', { name: 'Redo' }) as HTMLButtonElement).disabled,
       saveProjectDisabled: (screen.getByRole('button', { name: 'Save Project' }) as HTMLButtonElement).disabled,
       downloadZipDisabled: (screen.getByRole('button', { name: 'Download ZIP' }) as HTMLButtonElement).disabled,
-      openProjectDisabled: (screen.getByLabelText('Open Project') as HTMLInputElement).disabled,
+      openProjectDisabled: (screen.getByRole('button', { name: 'Open Project' }) as HTMLButtonElement).disabled,
       doctorDetailsVisible: screen.queryByRole('button', { name: 'Show details' }) !== null,
       downloadReviewVisible: screen.queryByRole('dialog', { name: 'Download Review' }) !== null,
       lastExportVisible: screen.queryByText('Last export passed') !== null,
@@ -850,7 +856,7 @@ describe('App', () => {
     expect(within(publicInformation).getByRole('link', { name: 'Integration help' })).toHaveAttribute('href', '/integration.html')
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Save Project' })).toBeDisabled()
-    expect(screen.getByLabelText('Open Project')).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Open Project' })).toBeEnabled()
     expect(screen.getAllByRole('status').some((status) => status.textContent?.includes('Choose an icon'))).toBe(true)
   })
 
@@ -861,7 +867,7 @@ describe('App', () => {
     render(<App recovery={service} />)
 
     expect(beforeUnloadPrevented()).toBe(false)
-    fireEvent.change(screen.getByLabelText('Open Project'), {
+    fireEvent.change(projectOpenInput(), {
       target: {
         files: [{
           name: 'clean.icon-project',
@@ -1047,7 +1053,7 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Later' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Save Project' })).toBeEnabled()
-    expect(screen.getByLabelText('Open Project')).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Open Project' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Clear Project' })).toBeEnabled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
@@ -1103,7 +1109,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Secure work and update' }))
     await waitFor(() => expect(activateUpdate).toHaveBeenCalledOnce())
     expect(checkpoint).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Open Project')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Open Project' })).toBeDisabled()
   })
 
   it('marks exact cached and unavailable fonts while offline', async () => {
@@ -2380,7 +2386,7 @@ describe('App', () => {
         fireEvent.click(screen.getByRole('radio', { name: /Orbit/ }))
         await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Sample.*Orbit/))
       } else if (action === 'Open') {
-        fireEvent.change(screen.getByLabelText('Open Project'), {
+        fireEvent.change(projectOpenInput(), {
           target: {
             files: [{
               name: 'orbit.icon-project',
@@ -3336,7 +3342,7 @@ describe('App', () => {
     })
     await expectCurrentUpload('current')
 
-    fireEvent.change(screen.getByLabelText('Open Project'), {
+    fireEvent.change(projectOpenInput(), {
       target: {
         files: [{
           name: 'future.icon-project',
