@@ -283,6 +283,53 @@ function testDeliveryManifest(attemptId: string): DeliveryManifestRevision {
   }
 }
 
+function testGalleryManifest(attemptId: string): DeliveryManifestRevision {
+  const manifest = testDeliveryManifest(attemptId)
+  return {
+    ...manifest,
+    targets: [
+      { target: 'android', status: 'ready' },
+      { target: 'ios', status: 'ready' },
+      { target: 'web', status: 'ready' },
+    ],
+    entries: [
+      {
+        ...manifest.entries[0],
+        target: 'android',
+        artifactIdentity: 'android:first',
+        artifactId: 'first',
+        path: 'mipmap/first.png',
+        byteLength: 4,
+      },
+      {
+        ...manifest.entries[0],
+        target: 'android',
+        artifactIdentity: 'android:second',
+        artifactId: 'second',
+        path: 'mipmap/second.png',
+        mediaType: 'application/json',
+        byteLength: 2,
+      },
+      {
+        ...manifest.entries[0],
+        target: 'ios',
+        artifactIdentity: 'ios:any',
+        artifactId: 'ios-appicon-any',
+        path: 'Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png',
+        byteLength: 4,
+      },
+      {
+        ...manifest.entries[0],
+        target: 'web',
+        artifactIdentity: 'web:favicon',
+        artifactId: 'web-favicon',
+        path: 'favicon.png',
+        byteLength: 4,
+      },
+    ],
+  }
+}
+
 function attemptExporterForTest(
   exportProject: (
     project: ProjectDocument,
@@ -1157,7 +1204,7 @@ describe('App', () => {
 
     expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
     expect(androidEnabled).toBeChecked()
-    expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready')
+    await waitFor(() => expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready'))
     expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
 
     fireEvent.click(iosPreview)
@@ -2604,6 +2651,274 @@ describe('App', () => {
     expect(exporter.exportProject).not.toHaveBeenCalled()
   })
 
+  it('prepares every Enabled Target with active priority, projects only the active target, and reuses that attempt for Download', async () => {
+    const manifest = testGalleryManifest('delivery-attempt-eager-gallery')
+    const artifactBytes = new Uint8Array([7, 8, 9, 10])
+    const prepare = vi.fn(async () => ({ manifest, issues: [] }))
+    const finalize = vi.fn(async () => ({
+      filename: 'eager-gallery.zip',
+      bytes: new Uint8Array([1]),
+      report: { status: 'passed' as const, artifacts: [], issues: [] },
+    }))
+    const readArtifactBytes = vi.fn((artifactIdentity: string) => (
+      artifactIdentity === 'android:first' ? artifactBytes : new Uint8Array([11, 12])
+    ))
+    const attempt = {
+      attemptId: manifest.attemptId,
+      projectIdentity: 'project-eager-gallery',
+      dependencies: {},
+      manifest,
+      prepare,
+      finalize,
+      cancel: vi.fn(),
+      readArtifactBytes,
+    }
+    const exporter = {
+      createAttempt: vi.fn(async () => attempt),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const createObjectURL = vi.fn((blob: Blob) => {
+      void blob
+      return 'blob:artifact-gallery'
+    })
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() })
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'eager-gallery')
+
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    expect(gallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
+    expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+    expect(gallery).toHaveAttribute('data-doctor-state', 'prepared')
+    expect(gallery).toHaveAttribute('data-doctor-attempt-id', manifest.attemptId)
+    expect(exporter.createAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ enabledTargets: ['android', 'ios', 'web'] }),
+      expect.objectContaining({ activeTarget: 'android' }),
+    )
+    const disclosure = gallery.querySelector('details')
+    const summary = gallery.querySelector('summary')
+    expect(disclosure).not.toHaveAttribute('open')
+    if (!summary) throw new Error('Artifact Gallery summary is missing.')
+    fireEvent.click(summary)
+    expect(disclosure).toHaveAttribute('open')
+    expect(within(gallery).getAllByRole('option')).toHaveLength(2)
+    expect(within(gallery).queryByText(/AppIcon-1024|favicon\.png/)).not.toBeInTheDocument()
+    expect(within(gallery).getByText('Doctor prepared for this attempt; final pass awaits Download.')).toBeVisible()
+    expect(screen.queryByText('Last export passed')).not.toBeInTheDocument()
+    expect(within(gallery).getByText('Default', { exact: true })).toBeVisible()
+    expect(readArtifactBytes).toHaveBeenCalledWith('android:first')
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    const previewBlob = createObjectURL.mock.calls[0][0]
+    expect(previewBlob).toBeInstanceOf(Blob)
+    await expect(previewBlob.arrayBuffer()).resolves.toEqual(artifactBytes.buffer)
+    expect(finalize).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    expect(within(gallery).getByText('清单修订 1 · 2 个当前目标文件')).toBeVisible()
+    expect(within(gallery).getByText('已编译', { exact: true })).toBeVisible()
+    expect(gallery.textContent).not.toMatch(/\b(?:revision|pending|ready|failed)\b/i)
+    fireEvent.change(screen.getByRole('combobox', { name: '显示语言' }), { target: { value: 'en' } })
+
+    const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    const review = await screen.findByRole('dialog', { name: 'Download Review' })
+    expect(review).toHaveAttribute('data-attempt-id', manifest.attemptId)
+    fireEvent.click(within(review).getByRole('button', { name: 'Confirm & Download' }))
+
+    await waitFor(() => expect(download).toHaveBeenCalledOnce())
+    expect(exporter.createAttempt).toHaveBeenCalledOnce()
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(finalize).toHaveBeenCalledOnce()
+    expect(exporter.exportProject).not.toHaveBeenCalled()
+  })
+
+  it('recovers a user-cancelled Download through Prepare again with a fresh attempt', async () => {
+    const firstManifest = testGalleryManifest('delivery-attempt-cancelled-gallery')
+    const replacementManifest = testGalleryManifest('delivery-attempt-reprepared-gallery')
+    const createObjectURL = vi.fn(() => 'blob:cancelled-gallery-preview')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    let rejectFinalize: ((reason: DOMException) => void) | undefined
+    const finalizing = new Promise<never>((_resolve, reject) => { rejectFinalize = reject })
+    const firstAttempt = {
+      attemptId: firstManifest.attemptId,
+      projectIdentity: 'project-cancelled-gallery',
+      dependencies: {},
+      manifest: firstManifest,
+      prepare: vi.fn(async () => ({ manifest: firstManifest, issues: [] })),
+      finalize: vi.fn(() => finalizing),
+      cancel: vi.fn(() => rejectFinalize?.(new DOMException('Cancelled.', 'AbortError'))),
+      readArtifactBytes: vi.fn(() => new Uint8Array([1, 2, 3, 4])),
+    }
+    const replacementAttempt = {
+      ...firstAttempt,
+      attemptId: replacementManifest.attemptId,
+      projectIdentity: 'project-reprepared-gallery',
+      manifest: replacementManifest,
+      prepare: vi.fn(async () => ({ manifest: replacementManifest, issues: [] })),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+    }
+    const exporter = {
+      createAttempt: vi.fn()
+        .mockResolvedValueOnce(firstAttempt)
+        .mockResolvedValueOnce(replacementAttempt),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'cancelled-gallery')
+    await waitFor(() => expect(firstAttempt.prepare).toHaveBeenCalledOnce())
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    const review = await screen.findByRole('dialog', { name: 'Download Review' })
+    fireEvent.click(within(review).getByRole('button', { name: 'Confirm & Download' }))
+    await waitFor(() => expect(firstAttempt.finalize).toHaveBeenCalledOnce())
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel Export' }))
+
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'cancelled'))
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:cancelled-gallery-preview'))
+    expect(gallery.querySelector('img[src="blob:cancelled-gallery-preview"]')).not.toBeInTheDocument()
+    expect(firstAttempt.cancel).toHaveBeenCalledWith('user-cancelled')
+    fireEvent.click(within(gallery).getByRole('button', { name: 'Prepare again' }))
+
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(gallery).toHaveAttribute('data-attempt-id', replacementManifest.attemptId))
+    expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+    expect(replacementAttempt.prepare).toHaveBeenCalledOnce()
+  })
+
+  it('keeps Gallery selection read-only and revokes display URLs when selection changes and on unmount', async () => {
+    const manifest = testGalleryManifest('delivery-attempt-gallery-lifecycle')
+    const projectArguments: ProjectDocument[] = []
+    const attempt = {
+      attemptId: manifest.attemptId,
+      projectIdentity: 'project-gallery-lifecycle',
+      dependencies: {},
+      manifest,
+      prepare: vi.fn(async () => ({ manifest, issues: [] })),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn((artifactIdentity: string) => (
+        artifactIdentity === 'android:first'
+          ? new Uint8Array([1, 2, 3, 4])
+          : new Uint8Array([5, 6])
+      )),
+    }
+    const exporter = {
+      createAttempt: vi.fn(async (project: ProjectDocument) => {
+        projectArguments.push(project)
+        return attempt
+      }),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const createObjectURL = vi.fn((blob: Blob) => {
+      void blob
+      return 'blob:gallery-first'
+    })
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    const view = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(view.container, 'gallery-lifecycle')
+
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
+    const originalProject = projectArguments[0]
+    const disclosure = gallery.querySelector('details')
+    const summary = gallery.querySelector('summary')
+    if (!summary) throw new Error('Artifact Gallery summary is missing.')
+    fireEvent.click(summary)
+    expect(disclosure).toHaveAttribute('open')
+    fireEvent.click(within(gallery).getByRole('option', { name: /mipmap\/second\.png/ }))
+
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:gallery-first'))
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(exporter.createAttempt).toHaveBeenCalledOnce()
+    expect(projectArguments).toEqual([originalProject])
+    expect(within(gallery).getByText('No browser visual preview')).toBeVisible()
+
+    fireEvent.click(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ }))
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(2))
+    view.unmount()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:gallery-first')
+  })
+
+  it('suppresses late Manifest, Doctor and byte publication from a superseded eager attempt', async () => {
+    const oldManifest = testGalleryManifest('delivery-attempt-gallery-stale')
+    const lateManifest = {
+      ...oldManifest,
+      revision: oldManifest.revision + 1,
+      entries: [{
+        ...oldManifest.entries[0],
+        artifactIdentity: 'android:stale',
+        artifactId: 'stale',
+        path: 'mipmap/stale.png',
+      }],
+    }
+    let releaseOldPrepare: ((value: Readonly<{ manifest: typeof oldManifest; issues: readonly DoctorIssue[] }>) => void) | undefined
+    const oldPreparing = new Promise<Readonly<{ manifest: typeof oldManifest; issues: readonly DoctorIssue[] }>>((resolve) => {
+      releaseOldPrepare = resolve
+    })
+    let oldOptions: Parameters<(typeof ExportService)['createAttempt']>[1] | undefined
+    const oldAttempt = {
+      attemptId: oldManifest.attemptId,
+      projectIdentity: 'project-gallery-stale',
+      dependencies: {},
+      manifest: oldManifest,
+      prepare: vi.fn(() => oldPreparing),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(() => new Uint8Array([1, 2, 3, 4])),
+    }
+    const replacementManifest = testGalleryManifest('delivery-attempt-gallery-current')
+    const replacementAttempt = {
+      ...oldAttempt,
+      attemptId: replacementManifest.attemptId,
+      manifest: replacementManifest,
+      prepare: vi.fn(async () => ({ manifest: replacementManifest, issues: [] })),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(() => new Uint8Array([7, 8, 9, 10])),
+    }
+    const exporter = {
+      createAttempt: vi.fn(async (_project: ProjectDocument, options) => {
+        if (!oldOptions) {
+          oldOptions = options
+          return oldAttempt
+        }
+        return replacementAttempt
+      }),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const view = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(view.container, 'gallery-stale')
+    await waitFor(() => expect(oldAttempt.prepare).toHaveBeenCalledOnce())
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' }))
+    await waitFor(() => expect(oldAttempt.cancel).toHaveBeenCalledOnce())
+
+    await act(async () => {
+      oldOptions?.onManifest?.(lateManifest)
+      oldOptions?.onIssues?.([testDoctorIssue({
+        issueId: 'stale-gallery-warning',
+        severity: 'warning',
+        title: 'Stale Gallery warning',
+      })])
+      releaseOldPrepare?.({ manifest: lateManifest, issues: [] })
+      await oldPreparing
+    })
+
+    expect(screen.queryByText('mipmap/stale.png')).not.toBeInTheDocument()
+    expect(screen.queryByText('Stale Gallery warning')).not.toBeInTheDocument()
+    expect(oldAttempt.readArtifactBytes).not.toHaveBeenCalledWith('android:stale')
+    expect(screen.getByRole('region', { name: 'Artifact Gallery' })).toHaveAttribute(
+      'data-attempt-id',
+      replacementManifest.attemptId,
+    )
+  })
+
   it('cancels a superseded project attempt and ignores its late prepare state', async () => {
     const lateWarning = testDoctorIssue({
       issueId: 'superseded-project-warning',
@@ -2628,11 +2943,23 @@ describe('App', () => {
       cancel,
       readArtifactBytes: vi.fn(),
     }
-    let attemptOptions: Parameters<(typeof ExportService)['createAttempt']>[1] | undefined
+    const replacementManifest = testDeliveryManifest('delivery-attempt-replacement-project')
+    const replacementAttempt = {
+      ...attempt,
+      attemptId: replacementManifest.attemptId,
+      projectIdentity: 'project-replacement',
+      manifest: replacementManifest,
+      prepare: vi.fn(async () => ({ manifest: replacementManifest, issues: [] })),
+      cancel: vi.fn(),
+    }
+    let firstAttemptOptions: Parameters<(typeof ExportService)['createAttempt']>[1] | undefined
     const exporter = {
       createAttempt: vi.fn(async (_project, options) => {
-        attemptOptions = options
-        return attempt
+        if (!firstAttemptOptions) {
+          firstAttemptOptions = options
+          return attempt
+        }
+        return replacementAttempt
       }),
       exportProject: vi.fn(),
     } as unknown as typeof ExportService
@@ -2660,8 +2987,8 @@ describe('App', () => {
     const replacementStatus = screen.getByRole('status').textContent
 
     await act(async () => {
-      attemptOptions?.onProgress?.('package')
-      attemptOptions?.onIssues?.([lateWarning])
+      firstAttemptOptions?.onProgress?.('package')
+      firstAttemptOptions?.onIssues?.([lateWarning])
       releasePrepare?.({ manifest, issues: [lateWarning] })
       await preparing
     })
@@ -2821,9 +3148,11 @@ describe('App', () => {
     expect(signalWasAborted).toBe(true)
     expect(exporter.exportProject).toHaveBeenCalledOnce()
     expect(download).not.toHaveBeenCalled()
-    expect(screen.getByText('Ready to validate')).toBeVisible()
+    const gallery = screen.getByRole('region', { name: 'Artifact Gallery' })
+    expect(gallery).toHaveAttribute('data-gallery-phase', 'cancelled')
+    expect(within(gallery).getByRole('button', { name: 'Prepare again' })).toBeVisible()
     expect(screen.queryByText('Last export passed')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download ZIP' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   })
 
   it('offers Fix only for the five approved warning rule identities', async () => {
@@ -3267,7 +3596,7 @@ describe('App', () => {
       target: { files: [{ name: 'failed.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
     await expectCurrentUpload('failed')
-    expect(screen.getByText('Ready to validate')).toBeVisible()
+    expect(await screen.findByText('Ready to validate')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
@@ -3284,7 +3613,7 @@ describe('App', () => {
     expect(screen.getByText(/Maskable icons must match/)).toBeVisible()
     expect(screen.getByText(/Web App Manifest image resources/)).toBeVisible()
     expect(screen.getByText(/Regenerate the affected Web maskable icon/)).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
     expect(screen.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toHaveFocus()
   })
 
@@ -3903,7 +4232,7 @@ describe('App', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Download Review' })).not.toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.queryByRole('dialog', { name: 'Download Review' })).not.toBeInTheDocument()
-    expect(exporter.createAttempt).toHaveBeenCalledOnce()
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledTimes(3))
   })
 
   it('opens a bilingual modal Help surface, traps focus, and closes explicitly', async () => {
