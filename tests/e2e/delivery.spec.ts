@@ -1712,6 +1712,9 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
 
   const downloadPromise = page.waitForEvent('download')
   await downloadButton.click()
+  const downloadReview = page.getByRole('dialog', { name: 'Download Review' })
+  await expect(downloadReview).toBeVisible()
+  await downloadReview.getByRole('button', { name: 'Confirm & Download' }).click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('path-only.zip')
   const entries = unzipSync(await downloadBytes(download))
