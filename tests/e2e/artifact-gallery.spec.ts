@@ -34,6 +34,91 @@ async function selectOrbitSample(page: Page): Promise<void> {
   await expect(orbit).toBeChecked()
 }
 
+type DigestGateMode = 'hold' | 'reject'
+
+async function installSourceExampleDigestGate(page: Page, mode: DigestGateMode): Promise<void> {
+  await page.addInitScript(({ mode: gateMode }: { mode: DigestGateMode }) => {
+    const nativeDigest = crypto.subtle.digest.bind(crypto.subtle)
+    let matches = 0
+    let released = gateMode !== 'hold'
+    let releaseHold = () => {}
+    const holdPromise = gateMode === 'hold'
+      ? new Promise<void>((resolve) => {
+        releaseHold = () => {
+          released = true
+          resolve()
+        }
+      })
+      : Promise.resolve()
+    Object.defineProperty(window, '__sourceExampleDigestGate', {
+      configurable: false,
+      value: {
+        get matches() { return matches },
+        get released() { return released },
+        release() { releaseHold() },
+      },
+    })
+    Object.defineProperty(crypto.subtle, 'digest', {
+      configurable: true,
+      value: async (algorithm: AlgorithmIdentifier, data: BufferSource): Promise<ArrayBuffer> => {
+        const bytes = data instanceof ArrayBuffer
+          ? new Uint8Array(data)
+          : new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+        const algorithmName = typeof algorithm === 'string' ? algorithm : algorithm.name
+        const text = new TextDecoder().decode(bytes)
+        const isSourceExampleFixture = algorithmName.toUpperCase() === 'SHA-256'
+          && text.startsWith('{"checkedAt":')
+          && text.includes('"fixtureId":"source-examples"')
+          && text.includes('"licenseNotice":')
+          && text.includes('"samples":[')
+        if (isSourceExampleFixture) {
+          matches += 1
+          if (gateMode === 'hold') await holdPromise
+          if (gateMode === 'reject') throw new Error('Test source-examples fixture digest rejected.')
+        }
+        return nativeDigest(algorithm, data)
+      },
+    })
+  }, { mode })
+}
+
+async function digestGateMatches(page: Page): Promise<number> {
+  return page.evaluate(() => (
+    (window as typeof window & {
+      __sourceExampleDigestGate?: { matches: number }
+    }).__sourceExampleDigestGate?.matches ?? 0
+  ))
+}
+
+async function releaseSourceExampleDigestGate(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const gate = (window as typeof window & {
+      __sourceExampleDigestGate?: { release: () => void }
+    }).__sourceExampleDigestGate
+    if (!gate) throw new Error('Source-example digest gate is not installed.')
+    gate.release()
+  })
+}
+
+async function establishOrbitRecovery(page: Page): Promise<void> {
+  await page.goto('/')
+  await selectOrbitSample(page)
+  const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+  await expect(gallery).toBeVisible()
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+}
+
+async function expectReloadedAttemptPreparing(page: Page): Promise<ReturnType<Page['getByRole']>> {
+  const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+  await expect(gallery).toBeVisible()
+  await expect(gallery).toHaveAttribute('data-attempt-id', /^delivery-attempt-/)
+  await expect(gallery).toHaveAttribute('data-manifest-revision', /^\d+$/)
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
+  await expect(gallery).toHaveAttribute('data-doctor-state', 'pending')
+  return gallery
+}
+
 test('inspects actual active-target bytes from one eager attempt with accessible responsive lifecycle', async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -169,4 +254,44 @@ test('inspects actual active-target bytes from one eager attempt with accessible
   await expect(review).toBeVisible()
   expect(await review.getAttribute('data-attempt-id')).toBe(repreparedAttemptId)
   await expect(review.getByRole('button', { name: '确认并下载' })).toBeVisible()
+})
+
+test('holds the real recovered Orbit prepare pending until the exact Chinese Doctor state is inspected', async ({ page }) => {
+  test.setTimeout(120_000)
+  await establishOrbitRecovery(page)
+  await installSourceExampleDigestGate(page, 'hold')
+  await page.reload()
+
+  await expectReloadedAttemptPreparing(page)
+  await expect.poll(() => digestGateMatches(page), { timeout: 30_000 }).toBeGreaterThan(0)
+  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  const chineseGallery = page.getByRole('region', { name: '产物画廊' })
+  await expect(chineseGallery).toHaveAttribute('data-gallery-phase', 'preparing')
+  const details = chineseGallery.locator('details')
+  await details.locator('summary').click()
+  await expect(details).toHaveAttribute('open', '')
+  await expect(chineseGallery.getByText('本次编译尝试的 Doctor 尚未就绪。', { exact: true })).toBeVisible()
+
+  await releaseSourceExampleDigestGate(page)
+  await expect(chineseGallery).toHaveAttribute('data-gallery-phase', 'prepared')
+  await expect(chineseGallery).toHaveAttribute('data-doctor-state', 'prepared')
+})
+
+test('rejects the real recovered Orbit prepare through the source-examples digest and shows exact Chinese failure copy', async ({ page }) => {
+  test.setTimeout(120_000)
+  await establishOrbitRecovery(page)
+  await installSourceExampleDigestGate(page, 'reject')
+  await page.reload()
+
+  const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+  await expect(gallery).toBeVisible()
+  await expect(gallery).toHaveAttribute('data-attempt-id', /^delivery-attempt-/)
+  await expect(gallery).toHaveAttribute('data-manifest-revision', /^\d+$/)
+  await expect.poll(() => digestGateMatches(page), { timeout: 30_000 }).toBeGreaterThan(0)
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'failed')
+  await expect(gallery).toHaveAttribute('data-doctor-state', 'failed')
+
+  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  const chineseGallery = page.getByRole('region', { name: '产物画廊' })
+  await expect(chineseGallery.getByText('本次编译尝试已失败，无法下载。', { exact: true })).toBeVisible()
 })

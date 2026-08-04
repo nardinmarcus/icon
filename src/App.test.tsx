@@ -2866,7 +2866,7 @@ describe('App', () => {
 
   it('shows the exact Chinese Doctor-pending copy while the current attempt is preparing', async () => {
     const manifest = testGalleryManifest('delivery-attempt-pending-gallery')
-    let resolvePrepare: ((result: { manifest: DeliveryManifestRevision; issues: never[] }) => void) | undefined
+    let resolvePrepare!: (result: { manifest: DeliveryManifestRevision; issues: never[] }) => void
     const prepare = vi.fn(() => new Promise<{ manifest: DeliveryManifestRevision; issues: never[] }>((resolve) => {
       resolvePrepare = resolve
     }))
@@ -2892,6 +2892,8 @@ describe('App', () => {
 
     const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing'))
+    await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
+    await waitFor(() => expect(resolvePrepare).toEqual(expect.any(Function)))
     fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
     const summary = gallery.querySelector('summary')
     if (!summary) throw new Error('Artifact Gallery summary is missing.')
@@ -2899,7 +2901,7 @@ describe('App', () => {
     expect(within(gallery).getByText('本次编译尝试的 Doctor 尚未就绪。', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
 
-    resolvePrepare?.({ manifest, issues: [] })
+    resolvePrepare({ manifest, issues: [] })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
   })
 
