@@ -2845,9 +2845,10 @@ describe('App', () => {
     expect(finalize).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    expect(within(gallery).getByText('来自本次交付编译尝试中当前目标的真实已完成文件。', { exact: true })).toBeVisible()
     expect(within(gallery).getByText('清单修订 1 · 2 个当前目标文件')).toBeVisible()
     expect(within(gallery).getByText('已编译', { exact: true })).toBeVisible()
-    expect(gallery.textContent).not.toMatch(/\b(?:revision|pending|ready|failed)\b/i)
+    expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
     fireEvent.change(screen.getByRole('combobox', { name: '显示语言' }), { target: { value: 'en' } })
 
     const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -2861,6 +2862,66 @@ describe('App', () => {
     expect(prepare).toHaveBeenCalledOnce()
     expect(finalize).toHaveBeenCalledOnce()
     expect(exporter.exportProject).not.toHaveBeenCalled()
+  })
+
+  it('shows the exact Chinese Doctor-pending copy while the current attempt is preparing', async () => {
+    const manifest = testGalleryManifest('delivery-attempt-pending-gallery')
+    let resolvePrepare!: (result: { manifest: DeliveryManifestRevision; issues: never[] }) => void
+    const prepare = vi.fn(() => new Promise<{ manifest: DeliveryManifestRevision; issues: never[] }>((resolve) => {
+      resolvePrepare = resolve
+    }))
+    const attempt = {
+      attemptId: manifest.attemptId,
+      projectIdentity: 'project-pending-gallery',
+      dependencies: {},
+      manifest,
+      prepare,
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(),
+    }
+    const exporter = {
+      createAttempt: vi.fn(async (_project: ProjectDocument, options) => {
+        options.onManifest?.(manifest)
+        return attempt
+      }),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'pending-gallery')
+
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing'))
+    await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
+    await waitFor(() => expect(resolvePrepare).toEqual(expect.any(Function)))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    const summary = gallery.querySelector('summary')
+    if (!summary) throw new Error('Artifact Gallery summary is missing.')
+    fireEvent.click(summary)
+    expect(within(gallery).getByText('本次编译尝试的 Doctor 尚未就绪。', { exact: true })).toBeVisible()
+    expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
+
+    resolvePrepare({ manifest, issues: [] })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+  })
+
+  it('shows the exact Chinese failure copy when the current attempt fails', async () => {
+    const manifest = testGalleryManifest('delivery-attempt-failed-gallery')
+    const exporter = {
+      createAttempt: vi.fn(async (_project: ProjectDocument, options) => {
+        options.onManifest?.(manifest)
+        throw new Error('Test delivery preparation failed.')
+      }),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'failed-gallery')
+
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'failed'))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    expect(within(gallery).getByText('本次编译尝试已失败，无法下载。', { exact: true })).toBeVisible()
+    expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
   })
 
   it('recovers a user-cancelled Download through Prepare again with a fresh attempt', async () => {
