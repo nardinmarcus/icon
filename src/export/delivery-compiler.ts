@@ -92,6 +92,8 @@ export type DeliveryCompilationAttempt = Readonly<{
   dependencies: DeliveryDependencySnapshot
   readonly manifest: DeliveryManifestRevision
   prepare(): Promise<PreparedDeliveryCompilation>
+  prepareTarget?: (target: Target) => Promise<DeliveryManifestRevision>
+  prioritizeTarget?: (target: Target) => void
   finalize(options?: DeliveryFinalizeOptions): Promise<ExportResult>
   cancel(reason?: unknown): void
   readArtifactBytes(artifactIdentity: string): Uint8Array | undefined
@@ -517,10 +519,111 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
           await publishManifest(false)
         }
 
-        const prepareImplementation = async (): Promise<PreparedDeliveryCompilation> => {
-          let currentStage: DiagnosticStage = 'validate'
-          let currentTarget: Target | undefined
+        type TargetJob = {
+          promise: Promise<DeliveryManifestRevision>
+          resolve: (manifest: DeliveryManifestRevision) => void
+          reject: (error: unknown) => void
+          started: boolean
+          settled: boolean
+        }
+
+        const createTargetJob = (): TargetJob => {
+          let resolve: TargetJob['resolve'] = () => {}
+          let reject: TargetJob['reject'] = () => {}
+          const promise = new Promise<DeliveryManifestRevision>((resolvePromise, rejectPromise) => {
+            resolve = resolvePromise
+            reject = rejectPromise
+          })
+          promise.catch(() => {})
+          return { promise, resolve, reject, started: false, settled: false }
+        }
+
+        const targetJobs = new Map(enabledTargets.map((target) => [target, createTargetJob()]))
+        const eagerTarget = enabledTargets.find((target) => target === options.activeTarget) ?? enabledTargets[0]
+        const queuedTargets: Target[] = eagerTarget
+          ? [eagerTarget, ...enabledTargets.filter((target) => target !== eagerTarget)]
+          : []
+        let schedulerPromise: Promise<void> | undefined
+        let eagerTargetStarted = false
+        let firstTargetFailure: Error | undefined
+        let failurePublished = false
+        let schedulerStage: DiagnosticStage = 'validate'
+        let schedulerTarget: Target | undefined
+        let currentTarget: Target | undefined
+
+        const rejectUnsettledTargetJobs = (error: unknown) => {
+          for (const job of targetJobs.values()) {
+            if (job.settled) continue
+            job.settled = true
+            job.reject(error)
+          }
+        }
+
+        const compileTarget = async (target: Target): Promise<void> => {
+          const job = targetJobs.get(target)
+          if (!job || job.started) return
+          job.started = true
+          if (target === eagerTarget) eagerTargetStarted = true
+          schedulerStage = 'render'
+          schedulerTarget = target
+          currentTarget = target
           try {
+            reportProgress('render', target)
+            const adapter = attemptAdapters.find((candidate) => candidate.target === target)
+            if (!adapter) throw diagnosticError(
+              new IconError('export.adapter-missing', `No adapter is registered for ${target}.`),
+              'render',
+              target,
+              plans,
+            )
+            const deliveryPlan = plans.find((candidate) => candidate.target === target)
+            if (!deliveryPlan) throw diagnosticError(
+              new IconError('export.delivery-plan-missing', `No delivery plan is available for ${target}.`),
+              'render',
+              target,
+              plans,
+            )
+            const rendered = await runStage(
+              'render',
+              target,
+              plans,
+              () => adapter.render(deliveryPlan, controller.signal),
+            )
+            ensureCurrent()
+            if (rendered.some((node) => !isPlatformArtifact(node) || node.target !== target)) {
+              throw diagnosticError(
+                new IconError('export.adapter-target', `The ${target} adapter returned another target's Artifact.`),
+                'render',
+                target,
+                plans,
+              )
+            }
+            staged.push(...(await Promise.all(rendered.map(ownNode))))
+            rebuildNodeIndex()
+            statusByTarget.set(target, Object.freeze({ target, status: 'ready' }))
+            const published = await publishManifest(false)
+            job.settled = true
+            job.resolve(published)
+          } catch (caught) {
+            if (isAbortError(caught) || controller.signal.aborted || attemptGeneration !== generation) throw caught
+            const error = caught instanceof IconError && typeof caught.details?.stage === 'string'
+              ? caught
+              : diagnosticError(caught, 'render', target, plans)
+            await publishFailure(error, 'render', target)
+            failurePublished = true
+            firstTargetFailure ??= error
+            job.settled = true
+            job.reject(error)
+          } finally {
+            currentTarget = undefined
+            schedulerTarget = undefined
+          }
+        }
+
+        const runScheduler = async (): Promise<void> => {
+          try {
+            schedulerStage = 'validate'
+            schedulerTarget = undefined
             reportProgress('validate')
             await runStage('validate', undefined, plans, async () => {
               const results = await dependencies.verifyFixtures(snapshot)
@@ -533,55 +636,92 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
               }
             })
 
-            const schedule = [
-              ...(options.activeTarget && enabledTargets.includes(options.activeTarget)
-                ? [options.activeTarget]
-                : []),
-              ...enabledTargets.filter((target) => target !== options.activeTarget),
-            ]
-            for (const [index, target] of schedule.entries()) {
-              currentStage = 'render'
-              currentTarget = target
-              reportProgress('render', target)
-              const adapter = attemptAdapters.find((candidate) => candidate.target === target)
-              if (!adapter) throw diagnosticError(
-                new IconError('export.adapter-missing', `No adapter is registered for ${target}.`),
-                'render',
-                target,
-                plans,
-              )
-              const deliveryPlan = plans.find((candidate) => candidate.target === target)
-              if (!deliveryPlan) throw diagnosticError(
-                new IconError('export.delivery-plan-missing', `No delivery plan is available for ${target}.`),
-                'render',
-                target,
-                plans,
-              )
-              const rendered = await runStage(
-                'render',
-                target,
-                plans,
-                () => adapter.render(deliveryPlan, controller.signal),
-              )
+            while (queuedTargets.length > 0) {
               ensureCurrent()
-              if (rendered.some((node) => !isPlatformArtifact(node) || node.target !== target)) {
-                throw diagnosticError(
-                  new IconError('export.adapter-target', `The ${target} adapter returned another target's Artifact.`),
-                  'render',
-                  target,
-                  plans,
-                )
-              }
-              staged.push(...(await Promise.all(rendered.map(ownNode))))
-              rebuildNodeIndex()
-              if (index < schedule.length - 1) {
-                statusByTarget.set(target, Object.freeze({ target, status: 'ready' }))
-              }
-              await publishManifest(false)
+              const target = queuedTargets.shift() as Target
+              await compileTarget(target)
             }
-
+          } catch (caught) {
+            if (isAbortError(caught) || controller.signal.aborted || attemptGeneration !== generation) {
+              rejectUnsettledTargetJobs(caught)
+              throw caught
+            }
+            const error = caught instanceof IconError && typeof caught.details?.stage === 'string'
+              ? caught
+              : diagnosticError(caught, schedulerStage, schedulerTarget, plans)
+            await publishFailure(error, schedulerStage, schedulerTarget)
+            failurePublished = true
+            rejectUnsettledTargetJobs(error)
+            throw error
+          } finally {
             currentTarget = undefined
+            schedulerTarget = undefined
+          }
+        }
+
+        const startScheduler = (): Promise<void> => {
+          schedulerPromise ??= runScheduler()
+          schedulerPromise.catch(() => {})
+          return schedulerPromise
+        }
+
+        const prepareTarget = (target: Target): Promise<DeliveryManifestRevision> => {
+          const job = targetJobs.get(target)
+          if (!job) {
+            return Promise.reject(new IconError(
+              'export.target-disabled',
+              `The ${target} target is not enabled in this Delivery Compilation Attempt.`,
+              { target },
+            ))
+          }
+          if (attemptGeneration !== generation || controller.signal.aborted) {
+            return Promise.reject(abortError(
+              controller.signal.reason,
+              'Delivery compilation was cancelled or superseded.',
+            ))
+          }
+          startScheduler()
+          return job.promise
+        }
+
+        const prioritizeTarget = (target: Target): void => {
+          if (
+            attemptGeneration !== generation
+            || controller.signal.aborted
+            || lifecycle === 'complete'
+            || lifecycle === 'failed'
+            || !targetJobs.has(target)
+          ) return
+          const job = targetJobs.get(target)
+          if (!job || job.started) return
+          const index = queuedTargets.indexOf(target)
+          if (index < 0) return
+          queuedTargets.splice(index, 1)
+          if (!eagerTargetStarted && eagerTarget && target !== eagerTarget) {
+            const eagerIndex = queuedTargets.indexOf(eagerTarget)
+            queuedTargets.splice(eagerIndex < 0 ? 0 : eagerIndex + 1, 0, target)
+          } else {
+            queuedTargets.unshift(target)
+          }
+        }
+
+        const waitForTargetJobs = async (): Promise<void> => {
+          const failures: unknown[] = []
+          await Promise.all([...targetJobs.values()].map((job) => job.promise.catch((error: unknown) => {
+            failures.push(error)
+          })))
+          if (failures.length > 0) throw failures[0]
+        }
+
+        const prepareImplementation = async (): Promise<PreparedDeliveryCompilation> => {
+          let currentStage: DiagnosticStage = 'validate'
+          try {
+            await startScheduler()
+            await waitForTargetJobs()
+            if (firstTargetFailure) throw firstTargetFailure
+
             currentStage = 'render'
+            currentTarget = undefined
             const auxiliary = await runStage(
               'render',
               undefined,
@@ -635,7 +775,10 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
             const error = caught instanceof IconError && typeof caught.details?.stage === 'string'
               ? caught
               : diagnosticError(caught, currentStage, currentTarget, plans)
-            await publishFailure(error, currentStage, currentTarget)
+            if (!failurePublished) {
+              await publishFailure(error, currentStage, currentTarget)
+              failurePublished = true
+            }
             lifecycle = 'failed'
             cleanupExternalSignal()
             throw error
@@ -756,6 +899,8 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
             return manifest
           },
           prepare,
+          prepareTarget,
+          prioritizeTarget,
           finalize(finalizeOptions: DeliveryFinalizeOptions = {}) {
             finalizePromise ??= finalizeImplementation(finalizeOptions)
             return finalizePromise
