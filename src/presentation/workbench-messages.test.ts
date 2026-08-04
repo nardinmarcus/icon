@@ -155,13 +155,13 @@ describe('Scenario Gallery workbench messages', () => {
     ] as const
 
     expect(messageIds.map((id) => translateWorkbenchMessage('en', id))).toEqual([
-      'Project share failed.',
+      'Project share failed. The project is unchanged; use Save Project to keep it.',
       'System sharing was not allowed · use Save Project to keep this project',
       'Share cancelled · project remains unsaved',
       'Project share stopped · project unchanged',
     ])
     expect(messageIds.map((id) => translateWorkbenchMessage('zh-CN', id))).toEqual([
-      '项目共享失败。',
+      '项目共享失败。项目未改变；请使用“保存项目”保留此项目。',
       '系统不允许共享 · 请使用“保存项目”保留此项目',
       '已取消共享 · 项目仍未保存',
       '项目共享已停止 · 项目未改变',

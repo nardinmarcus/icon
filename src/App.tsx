@@ -3204,7 +3204,6 @@ export function App({
     try {
       const result = await shareIconProject(project, { adapter: projectShareAdapter })
       if (result.kind === 'shared') {
-        setSavedProject(project)
         updateStatus(localizedMessage('status.projectShared'))
       } else if (result.kind === 'unavailable') {
         triggerDownload(result.fallback.bytes, result.fallback.filename, 'application/vnd.icon-project+zip')

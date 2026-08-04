@@ -961,7 +961,7 @@ describe('App', () => {
     expect(beforeUnloadPrevented()).toBe(false)
   })
 
-  it('marks a shared project saved without changing history, recovery, Doctor, Manifest, or storage', async () => {
+  it('keeps a dirty shared project dirty without changing history, recovery, Doctor, Manifest, or storage', async () => {
     const exportProject = vi.fn()
     const { service: recovery, save: recoverySave } = memoryRecovery()
     const adapter: ProjectShareAdapter = {
@@ -981,6 +981,7 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
     expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    expect(beforeUnloadPrevented()).toBe(true)
     recoverySave.mockClear()
     const doctorBefore = screen.getByLabelText('Android diagnostic').textContent
     const storageBefore = Array.from({ length: window.localStorage.length }, (_, index) => {
@@ -1004,13 +1005,13 @@ describe('App', () => {
       const key = window.localStorage.key(index)
       return key ? [key, window.localStorage.getItem(key)] : undefined
     }).filter(Boolean)).toEqual(storageBefore)
-    expect(beforeUnloadPrevented()).toBe(false)
+    expect(beforeUnloadPrevented()).toBe(true)
   })
 
   it.each([
     ['rejected', 'System sharing was not allowed · use Save Project to keep this project', false],
     ['cancelled', 'Share cancelled · project remains unsaved', false],
-    ['failed', 'Project share failed.', true],
+    ['failed', 'Project share failed. The project is unchanged; use Save Project to keep it.', true],
   ] as const)('keeps the project dirty, downloads nothing, and returns focus to Save when sharing is %s', async (outcome, message, alerts) => {
     const adapter: ProjectShareAdapter = {
       canShare: vi.fn(() => true),
