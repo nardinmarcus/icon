@@ -477,6 +477,86 @@ describe('Delivery Compilation Attempt', () => {
     expect(prepared.manifest.entries.map(({ target }) => target)).toEqual(['android', 'ios', 'web'])
   })
 
+  it('shares target preparation promises and reprioritizes queued targets without duplicate compilation', async () => {
+    const gates = new Map<Target, Deferred<readonly ArtifactNode[]>>([
+      ['android', deferred<readonly ArtifactNode[]>()],
+      ['ios', deferred<readonly ArtifactNode[]>()],
+      ['web', deferred<readonly ArtifactNode[]>()],
+    ])
+    const order: Target[] = []
+    const enabledTargets: readonly Target[] = ['android', 'ios', 'web']
+    const deliveryCompiler = compiler(enabledTargets.map((target) => (
+      adapter(target, () => {
+        order.push(target)
+        return gates.get(target)?.promise ?? Promise.reject(new Error(`Missing gate for ${target}.`))
+      })
+    )))
+    const attempt = await deliveryCompiler.createAttempt(project(), { activeTarget: 'web' })
+    const prepareTarget = attempt.prepareTarget
+    const prioritizeTarget = attempt.prioritizeTarget
+    if (!prepareTarget || !prioritizeTarget) throw new Error('Expected Phase A target scheduler API.')
+
+    const webPreparation = prepareTarget('web')
+    expect(prepareTarget('web')).toBe(webPreparation)
+    await vi.waitFor(() => expect(order).toEqual(['web']))
+
+    const finalization = attempt.finalize()
+    prioritizeTarget('ios')
+    gates.get('web')?.resolve([await node('web')])
+    await vi.waitFor(() => expect(order).toEqual(['web', 'ios']))
+    expect(order).not.toContain('android')
+
+    gates.get('ios')?.resolve([await node('ios')])
+    await vi.waitFor(() => expect(order).toEqual(['web', 'ios', 'android']))
+    gates.get('android')?.resolve([await node('android')])
+
+    await expect(webPreparation).resolves.toMatchObject({
+      targets: expect.arrayContaining([expect.objectContaining({ target: 'web', status: 'ready' })]),
+    })
+    await expect(finalization).resolves.toMatchObject({
+      report: expect.objectContaining({
+        deliveryManifest: expect.objectContaining({ isFinal: true }),
+      }),
+    })
+  })
+
+  it('isolates a failed target while continuing queued target compilation', async () => {
+    const order: Target[] = []
+    const attempt = await compiler([
+      adapter('android', async () => {
+        order.push('android')
+        return [await node('android')]
+      }),
+      adapter('ios', async () => {
+        order.push('ios')
+        throw new Error('iOS compiler failed')
+      }),
+      adapter('web', async () => {
+        order.push('web')
+        return [await node('web')]
+      }),
+    ]).createAttempt(project())
+    const prepareTarget = attempt.prepareTarget
+    if (!prepareTarget) throw new Error('Expected Phase A target scheduler API.')
+
+    const webPreparation = prepareTarget('web')
+    await expect(attempt.prepare()).rejects.toThrow('iOS compiler failed')
+    await expect(webPreparation).resolves.toMatchObject({
+      targets: expect.arrayContaining([expect.objectContaining({ target: 'web', status: 'ready' })]),
+    })
+    expect(order).toEqual(['android', 'ios', 'web'])
+    expect(attempt.manifest.targets).toEqual([
+      expect.objectContaining({ target: 'android', status: 'ready' }),
+      expect.objectContaining({
+        target: 'ios',
+        status: 'failed',
+        failure: expect.objectContaining({ phase: 'render' }),
+      }),
+      expect.objectContaining({ target: 'web', status: 'ready' }),
+    ])
+    expect(attempt.manifest.entries.every(({ target }) => target !== 'ios')).toBe(true)
+  })
+
   it('drops late progress, bytes, and terminal publication after cancellation', async () => {
     const controller = new AbortController()
     const gate = deferred<readonly ArtifactNode[]>()
