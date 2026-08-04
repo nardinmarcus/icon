@@ -63,6 +63,8 @@ import {
   saveReadOnlyAssets,
   type ReadOnlyProjectOpenResult,
 } from './project-file/icon-project'
+import { browserProjectShareAdapter } from './project-file/browser-project-share'
+import { shareIconProject, type ProjectShareAdapter } from './project-file/project-share'
 import { recoveryService } from './recovery/recovery'
 import { createRenderProject } from './render/plan'
 import { renderProjectPixels } from './render/raster'
@@ -352,7 +354,7 @@ type WorkbenchError = Readonly<{
   surface: 'project' | 'source' | 'preview' | 'doctor'
   message: WorkbenchCopy
   sourceControl?: 'icons' | 'image' | 'examples' | 'text'
-  projectControl?: 'save' | 'open' | 'extract' | 'clear'
+  projectControl?: 'save' | 'share' | 'open' | 'extract' | 'clear'
 }>
 
 function captureResponsiveFocusTarget(): ResponsiveFocusTarget | undefined {
@@ -496,6 +498,7 @@ type AppProps = Readonly<{
   textCompiler?: typeof sourceTextCompiler
   sourceIcons?: ReturnType<typeof createSourceIconsService>
   pwaRuntime?: PwaRuntime
+  projectShareAdapter?: ProjectShareAdapter
 }>
 
 type ForegroundNumericField = 'scale' | 'positionX' | 'positionY' | 'padding'
@@ -1372,6 +1375,7 @@ export function App({
   textCompiler = sourceTextCompiler,
   sourceIcons = defaultSourceIconsService,
   pwaRuntime,
+  projectShareAdapter = browserProjectShareAdapter,
 }: AppProps = {}) {
   const contextPwaRuntime = usePwaRuntime()
   const pwa = pwaRuntime ?? contextPwaRuntime
@@ -1412,7 +1416,7 @@ export function App({
   const [backgroundImageError, setBackgroundImageError] = useState<WorkbenchCopy>()
   const [recipeNumericDraft, setRecipeNumericDraft] = useState<RecipeNumericDraft>()
   const [status, setStatus] = useState<WorkbenchStatus>(() => localizedMessage('status.chooseSource'))
-  const [activity, setActivity] = useState<'export' | 'save' | 'open' | 'background' | 'update' | 'clear'>()
+  const [activity, setActivity] = useState<'export' | 'save' | 'share' | 'open' | 'background' | 'update' | 'clear'>()
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [warningReview, setWarningReview] = useState<WarningReviewState>()
@@ -1436,6 +1440,8 @@ export function App({
   const compareButtonRef = useRef<HTMLButtonElement>(null)
   const compareExitButtonRef = useRef<HTMLButtonElement>(null)
   const projectOpenInputRef = useRef<HTMLInputElement>(null)
+  const saveButtonRef = useRef<HTMLButtonElement>(null)
+  const shareReturnFocusPending = useRef(false)
   const helpButtonRef = useRef<HTMLButtonElement>(null)
   const helpCloseButtonRef = useRef<HTMLButtonElement>(null)
   const helpReturnFocusRef = useRef<HTMLElement | null>(null)
@@ -2098,6 +2104,12 @@ export function App({
     && !textDraftDirty
     && textCompilation.state !== 'ready'
   const busy = activity !== undefined
+
+  useEffect(() => {
+    if (activity !== undefined || !shareReturnFocusPending.current) return
+    shareReturnFocusPending.current = false
+    saveButtonRef.current?.focus({ preventScroll: true })
+  }, [activity])
   const compareAvailable = Boolean(
     compareLayout
     && project
@@ -3175,6 +3187,46 @@ export function App({
     }
   }
 
+  async function handleShareProject() {
+    if (!project || busy) return
+    const stopShare = () => {
+      setError({
+        surface: 'project',
+        projectControl: 'share',
+        message: workbenchMessage('error.projectShare'),
+      })
+      updateStatus(workbenchMessage('status.projectShareStopped'))
+      shareReturnFocusPending.current = true
+    }
+    setActivity('share')
+    setError(undefined)
+    updateStatus(localizedMessage('status.projectSharing'))
+    try {
+      const result = await shareIconProject(project, { adapter: projectShareAdapter })
+      if (result.kind === 'shared') {
+        setSavedProject(project)
+        updateStatus(localizedMessage('status.projectShared'))
+      } else if (result.kind === 'unavailable') {
+        triggerDownload(result.fallback.bytes, result.fallback.filename, 'application/vnd.icon-project+zip')
+        setSavedProject(project)
+        updateStatus(localizedMessage('status.projectShareFallback', { filename: result.fallback.filename }))
+      } else if (result.kind === 'rejected') {
+        updateStatus(workbenchMessage('status.projectShareRejected'))
+      } else if (result.kind === 'cancelled') {
+        updateStatus(workbenchMessage('status.projectShareCancelled'))
+      } else {
+        stopShare()
+      }
+      if (result.kind === 'rejected' || result.kind === 'cancelled') {
+        shareReturnFocusPending.current = true
+      }
+    } catch {
+      stopShare()
+    } finally {
+      setActivity(undefined)
+    }
+  }
+
   async function handleOpenProject(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -4093,12 +4145,21 @@ export function App({
       <summary>{t('project.menu')}</summary>
       <div className={styles.fileMenuPanel} aria-label={t('project.actions')}>
         <button
+          ref={saveButtonRef}
           type="button"
           onClick={(event) => dispatchWorkbenchCommand({ id: 'project.save' }, 'visible', event.currentTarget)}
           disabled={!project || busy || textDraftDirty || activeTextUnready}
           aria-describedby={error?.surface === 'project' && error.projectControl === 'save' ? 'project-action-error' : undefined}
         >
           {activity === 'save' ? t('project.saving') : t('project.save')}
+        </button>
+        <button
+          type="button"
+          onClick={() => { void handleShareProject() }}
+          disabled={!project || busy || textDraftDirty || activeTextUnready}
+          aria-describedby={error?.surface === 'project' && error.projectControl === 'share' ? 'project-action-error' : undefined}
+        >
+          {activity === 'share' ? t('project.sharing') : t('project.share')}
         </button>
         <div className={styles.projectOpen}>
           <input

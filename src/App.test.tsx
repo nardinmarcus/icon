@@ -16,6 +16,7 @@ import type { DoctorIssue, DoctorSeverity } from './diagnostics/issues'
 import type { PwaRuntime } from './pwa'
 import { sourceTextCatalog } from './source-text/catalog'
 import { saveIconProject } from './project-file/icon-project'
+import type { ProjectShareAdapter } from './project-file/project-share'
 import { setPathKitFactoryForTests } from './import/pathkit-engine'
 import { createSourceIconsService, type SourceIconRegistryEntry } from './source-icons/service'
 import type { CatalogIconRecord } from './source-icons/compiler'
@@ -905,6 +906,134 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Save Project' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Open Project' })).toBeEnabled()
     expect(screen.getAllByRole('status').some((status) => status.textContent?.includes('Choose an icon'))).toBe(true)
+  })
+
+  it('shares the exact normal Save bytes once and marks the unchanged project saved', async () => {
+    const adapter: ProjectShareAdapter = {
+      canShare: vi.fn(() => true),
+      share: vi.fn(async () => 'shared' as const),
+    }
+    const { container } = render(
+      <App exporter={attemptExporterForTest(vi.fn())} projectShareAdapter={adapter} />,
+    )
+    await uploadSvg(container, 'share-exact')
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Project' }))
+    await screen.findByText(/Saved .*\.icon-project · verified project round trip/)
+    const createObjectURL = vi.mocked(URL.createObjectURL)
+    const savedBlob = createObjectURL.mock.calls[0]?.[0]
+    if (!(savedBlob instanceof Blob)) throw new Error('The normal Save download is missing.')
+    const savedBytes = new Uint8Array(await savedBlob.arrayBuffer())
+    createObjectURL.mockClear()
+    download.mockClear()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share Project' }))
+
+    await waitFor(() => expect(adapter.share).toHaveBeenCalledOnce())
+    const sharedPayload = vi.mocked(adapter.share).mock.calls[0][0]
+    expect(sharedPayload.bytes).toEqual(savedBytes)
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(download).not.toHaveBeenCalled()
+    expect(beforeUnloadPrevented()).toBe(false)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Project shared · exact project file handed to the system',
+    )
+  })
+
+  it('downloads the same canonical fallback once when file sharing is unavailable', async () => {
+    const adapter: ProjectShareAdapter = {
+      canShare: vi.fn(() => false),
+      share: vi.fn(async () => 'shared' as const),
+    }
+    const { container } = render(
+      <App exporter={attemptExporterForTest(vi.fn())} projectShareAdapter={adapter} />,
+    )
+    await uploadSvg(container, 'share-fallback')
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share Project' }))
+
+    await screen.findByText('File sharing unavailable · saved share-fallback.icon-project instead')
+    expect(adapter.canShare).toHaveBeenCalledOnce()
+    expect(adapter.share).not.toHaveBeenCalled()
+    expect(download).toHaveBeenCalledOnce()
+    expect(beforeUnloadPrevented()).toBe(false)
+  })
+
+  it('marks a shared project saved without changing history, recovery, Doctor, Manifest, or storage', async () => {
+    const exportProject = vi.fn()
+    const { service: recovery, save: recoverySave } = memoryRecovery()
+    const adapter: ProjectShareAdapter = {
+      canShare: vi.fn(() => true),
+      share: vi.fn(async () => 'shared' as const),
+    }
+    const { container } = render(
+      <App
+        exporter={attemptExporterForTest(exportProject)}
+        recovery={recovery}
+        projectShareAdapter={adapter}
+      />,
+    )
+    await uploadSvg(container, 'share-state')
+    await waitFor(() => expect(recoverySave).toHaveBeenCalled())
+
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    recoverySave.mockClear()
+    const doctorBefore = screen.getByLabelText('Android diagnostic').textContent
+    const storageBefore = Array.from({ length: window.localStorage.length }, (_, index) => {
+      const key = window.localStorage.key(index)
+      return key ? [key, window.localStorage.getItem(key)] : undefined
+    }).filter(Boolean)
+    const manifestBefore = screen.queryByText('Last export passed')?.textContent
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share Project' }))
+    await screen.findByText('Project shared · exact project file handed to the system')
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
+
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent(doctorBefore ?? '')
+    expect(screen.queryByText('Last export passed')?.textContent).toBe(manifestBefore)
+    expect(recoverySave).not.toHaveBeenCalled()
+    expect(exportProject).not.toHaveBeenCalled()
+    expect(download).not.toHaveBeenCalled()
+    expect(Array.from({ length: window.localStorage.length }, (_, index) => {
+      const key = window.localStorage.key(index)
+      return key ? [key, window.localStorage.getItem(key)] : undefined
+    }).filter(Boolean)).toEqual(storageBefore)
+    expect(beforeUnloadPrevented()).toBe(false)
+  })
+
+  it.each([
+    ['rejected', 'System sharing was not allowed · use Save Project to keep this project', false],
+    ['cancelled', 'Share cancelled · project remains unsaved', false],
+    ['failed', 'Project share failed.', true],
+  ] as const)('keeps the project dirty, downloads nothing, and returns focus to Save when sharing is %s', async (outcome, message, alerts) => {
+    const adapter: ProjectShareAdapter = {
+      canShare: vi.fn(() => true),
+      share: outcome === 'failed'
+        ? vi.fn(async () => { throw new DOMException('The document is not active.', 'InvalidStateError') })
+        : vi.fn(async () => outcome),
+    }
+    const { container } = render(
+      <App exporter={attemptExporterForTest(vi.fn())} projectShareAdapter={adapter} />,
+    )
+    await uploadSvg(container, `share-${outcome}`)
+    const download = mockZipDownload()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share Project' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Project' })).toHaveFocus())
+    expect(screen.getByRole('status')).toHaveTextContent(
+      outcome === 'failed' ? 'Project share stopped · project unchanged' : message,
+    )
+    expect(screen.queryAllByRole('alert')).toHaveLength(alerts ? 1 : 0)
+    if (alerts) expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(download).not.toHaveBeenCalled()
+    expect(beforeUnloadPrevented()).toBe(true)
   })
 
   it('warns only for work that differs from the last formal Open or Save baseline', async () => {

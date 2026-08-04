@@ -20,6 +20,8 @@ type MessageValues = Readonly<{
   'project.actions': undefined
   'project.save': undefined
   'project.saving': undefined
+  'project.share': undefined
+  'project.sharing': undefined
   'project.open': undefined
   'project.clear': undefined
   'project.clearing': undefined
@@ -115,6 +117,9 @@ type MessageValues = Readonly<{
   'status.recoverySaved': undefined
   'status.projectSaving': undefined
   'status.projectSaved': Readonly<{ filename: string }>
+  'status.projectSharing': undefined
+  'status.projectShared': undefined
+  'status.projectShareFallback': Readonly<{ filename: string }>
   'status.exportProgress': Readonly<{ phase: DisplayExportPhase; target?: string }>
   'status.downloaded': Readonly<{ filename: string; artifactCount: number }>
   'status.diagnosticsCopied': undefined
@@ -201,6 +206,8 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'project.actions': () => 'Project actions',
     'project.save': () => 'Save Project',
     'project.saving': () => 'Saving…',
+    'project.share': () => 'Share Project',
+    'project.sharing': () => 'Sharing…',
     'project.open': () => 'Open Project',
     'project.clear': () => 'Clear Project',
     'project.clearing': () => 'Clearing…',
@@ -296,6 +303,9 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'status.recoverySaved': () => 'Recovery snapshot saved · project file remains the long-term source of truth',
     'status.projectSaving': () => 'Saving project · verifying round trip',
     'status.projectSaved': ({ filename }) => `Saved ${filename} · verified project round trip`,
+    'status.projectSharing': () => 'Sharing project · preparing exact Save bytes',
+    'status.projectShared': () => 'Project shared · exact project file handed to the system',
+    'status.projectShareFallback': ({ filename }) => `File sharing unavailable · saved ${filename} instead`,
     'status.exportProgress': ({ phase, target }) => `${englishPhases[phase]}${target ? ` · ${target}` : ''}`,
     'status.downloaded': ({ filename, artifactCount }) => `Downloaded ${filename} · ${artifactCount} verified ${artifactCount === 1 ? 'artifact' : 'artifacts'}`,
     'status.diagnosticsCopied': () => 'Doctor diagnostics copied · project data excluded',
@@ -312,6 +322,8 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'project.actions': () => '项目操作',
     'project.save': () => '保存项目',
     'project.saving': () => '正在保存…',
+    'project.share': () => '共享项目',
+    'project.sharing': () => '正在共享…',
     'project.open': () => '打开项目',
     'project.clear': () => '清除项目',
     'project.clearing': () => '正在清除…',
@@ -407,6 +419,9 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'status.recoverySaved': () => '已保存恢复快照 · 项目文件仍是长期事实来源',
     'status.projectSaving': () => '正在保存项目 · 验证往返一致性',
     'status.projectSaved': ({ filename }) => `已保存 ${filename} · 项目往返验证通过`,
+    'status.projectSharing': () => '正在共享项目 · 准备精确的保存字节',
+    'status.projectShared': () => '项目已共享 · 已将精确项目文件交给系统',
+    'status.projectShareFallback': ({ filename }) => `文件共享不可用 · 已改为保存 ${filename}`,
     'status.exportProgress': ({ phase, target }) => `${chinesePhases[phase]}${target ? ` · ${target}` : ''}`,
     'status.downloaded': ({ filename, artifactCount }) => `已下载 ${filename} · ${artifactCount} 个已验证产物`,
     'status.diagnosticsCopied': () => '已复制 Icon 医生诊断信息 · 已排除项目数据',
