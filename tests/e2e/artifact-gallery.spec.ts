@@ -147,6 +147,7 @@ test('inspects actual active-target bytes from one eager attempt with accessible
   await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
   await expect(page.getByRole('region', { name: '产物画廊' })).toBeVisible()
   await expect(page.getByText('选择仅用于检查，绝不会改变项目、配方、历史记录、保存字节或编译器输入。')).toBeVisible()
+  await expect(page.getByText('来自本次交付编译尝试中当前目标的真实已完成文件。', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: '产物画廊' })).toContainText('清单修订')
   expect(await page.getByRole('region', { name: '产物画廊' }).innerText()).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
 
