@@ -2847,7 +2847,7 @@ describe('App', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
     expect(within(gallery).getByText('清单修订 1 · 2 个当前目标文件')).toBeVisible()
     expect(within(gallery).getByText('已编译', { exact: true })).toBeVisible()
-    expect(gallery.textContent).not.toMatch(/\b(?:revision|pending|ready|failed)\b/i)
+    expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
     fireEvent.change(screen.getByRole('combobox', { name: '显示语言' }), { target: { value: 'en' } })
 
     const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
