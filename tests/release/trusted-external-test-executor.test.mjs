@@ -227,11 +227,13 @@ test('passes only descriptor-bound snapshots through the fixed bwrap contract', 
   assert.ok(captured.args.includes('--unshare-net'))
   assert.ok(captured.args.includes('--die-with-parent'))
   assert.ok(captured.args.includes('--new-session'))
-  assert.deepEqual(captured.args.slice(captured.args.indexOf('--ro-bind-data'), captured.args.indexOf('--ro-bind-data') + 8), [
+  assert.deepEqual(captured.args.slice(captured.args.indexOf('--ro-bind-data'), captured.args.indexOf('--chdir')), [
     '--ro-bind-data', '3', '/runner/module.mjs',
     '--perms', '0755',
-    '--ro-bind-data', '4', '/runner/node',
+    '--file', '4', '/runner/node',
+    '--remount-ro', '/runner',
   ])
+  assert.equal(captured.args.some((value, index) => value === '--ro-bind-data' && captured.args[index + 1] === '4'), false)
   assert.equal(captured.args.includes('--chmod'), false)
   assert.equal(captured.args.includes(fixturePath.pathname), false)
   assert.equal(captured.args.includes(runtimePath), false)
