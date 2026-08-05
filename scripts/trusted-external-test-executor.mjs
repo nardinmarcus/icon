@@ -122,6 +122,12 @@ function collectOutput(stream) {
   const chunks = []
   let byteLength = 0
   let overflow = false
+  let resolveTerminalFlush
+  const terminalFlush = new Promise((resolve) => { resolveTerminalFlush = resolve })
+  const finish = () => resolveTerminalFlush()
+  stream?.once?.('end', finish)
+  stream?.once?.('close', finish)
+  stream?.once?.('error', finish)
   stream?.on('data', (chunk) => {
     const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
     if (byteLength + bytes.length > MAX_OUTPUT_BYTES) {
@@ -131,9 +137,11 @@ function collectOutput(stream) {
     chunks.push(bytes)
     byteLength += bytes.length
   })
+  if (!stream) finish()
   return {
     bytes() { return Buffer.concat(chunks) },
     overflowed() { return overflow },
+    terminalFlush,
   }
 }
 
@@ -171,6 +179,49 @@ function endSnapshot(stream, bytes) {
       finish(false)
     },
   }
+}
+
+function waitForInputWrites(inputWrites) {
+  return new Promise((resolve) => {
+    let pending = inputWrites.length
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      resolve(result)
+    }
+    for (const write of inputWrites) {
+      write.promise.then((ok) => {
+        if (!ok) {
+          for (const peer of inputWrites) peer.cancel()
+          finish({ kind: 'inputs', ok: false })
+          return
+        }
+        pending -= 1
+        if (pending === 0) finish({ kind: 'inputs', ok: true })
+      })
+    }
+  })
+}
+
+async function terminalReceipt({ failureCode, exitCode = null, signal = null, timedOut = false, residual, stdout, stderr }) {
+  if (residual === 'sandbox-reaped') {
+    await Promise.all([stdout.terminalFlush, stderr.terminalFlush])
+  }
+  const stdoutBytes = stdout.bytes()
+  const stderrBytes = stderr.bytes()
+  const canonicalFailureCode = stdout.overflowed() || stderr.overflowed()
+    ? 'OUTPUT_LIMIT_EXCEEDED'
+    : failureCode
+  return baseReceipt({
+    failureCode: canonicalFailureCode,
+    exitCode,
+    signal,
+    timedOut,
+    residual,
+    stdout: stdoutBytes,
+    stderr: stderrBytes,
+  })
 }
 
 function observeChild(child, timeoutMs) {
@@ -290,6 +341,8 @@ export async function runTrustedExternalTest({
 
   let child
   let lifecycle
+  let stdout
+  let stderr
   try {
     child = spawnProcess(`/proc/self/fd/${BWRAP_EXECUTION_FD}`, createArguments(args), {
       cwd: '/',
@@ -298,6 +351,8 @@ export async function runTrustedExternalTest({
       detached: false,
       stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe', bwrapHandle.descriptor],
     })
+    stdout = collectOutput(child.stdout)
+    stderr = collectOutput(child.stderr)
     lifecycle = observeChild(child, timeoutMs)
   } catch {
     bwrapHandle.close()
@@ -305,18 +360,13 @@ export async function runTrustedExternalTest({
   }
   bwrapHandle.close()
 
-  const stdout = collectOutput(child.stdout)
-  const stderr = collectOutput(child.stderr)
   const inputWrites = [
     endSnapshot(child.stdio?.[MODULE_FD], moduleBytes),
     endSnapshot(child.stdio?.[RUNTIME_FD], runtimeBytes),
   ]
   try {
     const inputResult = await Promise.race([
-      Promise.all(inputWrites.map(({ promise }) => promise)).then((results) => ({
-        kind: 'inputs',
-        ok: results.every(Boolean),
-      })),
+      waitForInputWrites(inputWrites),
       lifecycle.event.then((result) => ({ kind: 'lifecycle', result })),
     ])
 
@@ -324,104 +374,84 @@ export async function runTrustedExternalTest({
       for (const write of inputWrites) write.cancel()
       if (inputResult.result.kind === 'timeout') {
         const terminal = await terminateChild(child, lifecycle, terminationGraceMs)
-        return baseReceipt({
+        return terminalReceipt({
           failureCode: terminal.kind === 'close' ? 'TIMEOUT' : 'TIMEOUT_SANDBOX_REAP_UNPROVEN',
           exitCode: terminal.kind === 'close' ? terminal.exitCode : null,
           signal: terminal.kind === 'close' ? terminal.signal : null,
           timedOut: true,
           residual: terminal.kind === 'close' ? 'sandbox-reaped' : 'unproven',
-          stdout: stdout.bytes(),
-          stderr: stderr.bytes(),
+          stdout,
+          stderr,
         })
       }
       if (inputResult.result.kind === 'error') {
         const terminal = await terminateChild(child, lifecycle, terminationGraceMs)
-        return baseReceipt({
+        return terminalReceipt({
           failureCode: 'BWRAP_PROCESS_ERROR',
           exitCode: terminal.kind === 'close' ? terminal.exitCode : null,
           signal: terminal.kind === 'close' ? terminal.signal : null,
           residual: terminal.kind === 'close' ? 'sandbox-reaped' : 'unproven',
-          stdout: stdout.bytes(),
-          stderr: stderr.bytes(),
+          stdout,
+          stderr,
         })
       }
-      return baseReceipt({
+      return terminalReceipt({
         failureCode: 'BWRAP_CLOSED_BEFORE_INPUT',
         exitCode: inputResult.result.exitCode,
         signal: inputResult.result.signal,
         residual: 'sandbox-reaped',
-        stdout: stdout.bytes(),
-        stderr: stderr.bytes(),
+        stdout,
+        stderr,
       })
     }
 
     if (!inputResult.ok) {
       for (const write of inputWrites) write.cancel()
       const terminal = await terminateChild(child, lifecycle, terminationGraceMs)
-      return baseReceipt({
+      return terminalReceipt({
         failureCode: 'INPUT_PIPE_FAILED',
         exitCode: terminal.kind === 'close' ? terminal.exitCode : null,
         signal: terminal.kind === 'close' ? terminal.signal : null,
         residual: terminal.kind === 'close' ? 'sandbox-reaped' : 'unproven',
-        stdout: stdout.bytes(),
-        stderr: stderr.bytes(),
+        stdout,
+        stderr,
       })
     }
 
     const result = await lifecycle.event
     if (result.kind === 'timeout') {
       const terminal = await terminateChild(child, lifecycle, terminationGraceMs)
-      return baseReceipt({
+      return terminalReceipt({
         failureCode: terminal.kind === 'close' ? 'TIMEOUT' : 'TIMEOUT_SANDBOX_REAP_UNPROVEN',
         exitCode: terminal.kind === 'close' ? terminal.exitCode : null,
         signal: terminal.kind === 'close' ? terminal.signal : null,
         timedOut: true,
         residual: terminal.kind === 'close' ? 'sandbox-reaped' : 'unproven',
-        stdout: stdout.bytes(),
-        stderr: stderr.bytes(),
+        stdout,
+        stderr,
       })
     }
     if (result.kind === 'error') {
       const terminal = await terminateChild(child, lifecycle, terminationGraceMs)
-      return baseReceipt({
+      return terminalReceipt({
         failureCode: 'BWRAP_PROCESS_ERROR',
         exitCode: terminal.kind === 'close' ? terminal.exitCode : null,
         signal: terminal.kind === 'close' ? terminal.signal : null,
         residual: terminal.kind === 'close' ? 'sandbox-reaped' : 'unproven',
-        stdout: stdout.bytes(),
-        stderr: stderr.bytes(),
+        stdout,
+        stderr,
       })
     }
 
-    const stdoutBytes = stdout.bytes()
-    const stderrBytes = stderr.bytes()
-    if (stdout.overflowed() || stderr.overflowed()) {
-      return baseReceipt({
-        failureCode: 'OUTPUT_LIMIT_EXCEEDED',
-        exitCode: result.exitCode,
-        signal: result.signal,
-        residual: 'sandbox-reaped',
-        stdout: stdoutBytes,
-        stderr: stderrBytes,
-      })
-    }
-    if (result.exitCode !== 0 || result.signal !== null) {
-      return baseReceipt({
-        failureCode: result.signal === null ? 'CHILD_EXITED_NONZERO' : 'CHILD_TERMINATED_BY_SIGNAL',
-        exitCode: result.exitCode,
-        signal: result.signal,
-        residual: 'sandbox-reaped',
-        stdout: stdoutBytes,
-        stderr: stderrBytes,
-      })
-    }
-    return baseReceipt({
-      failureCode: null,
+    return terminalReceipt({
+      failureCode: result.exitCode !== 0 || result.signal !== null
+        ? result.signal === null ? 'CHILD_EXITED_NONZERO' : 'CHILD_TERMINATED_BY_SIGNAL'
+        : null,
       exitCode: result.exitCode,
       signal: result.signal,
       residual: 'sandbox-reaped',
-      stdout: stdoutBytes,
-      stderr: stderrBytes,
+      stdout,
+      stderr,
     })
   } finally {
     for (const write of inputWrites) write.cancel()

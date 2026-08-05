@@ -10,6 +10,7 @@ import {
 } from '../../scripts/trusted-external-test-executor.mjs'
 
 const fixturePath = new URL('./fixtures/trusted-external-test-executor/linux-adversary.mjs', import.meta.url)
+const outputPrefix = Buffer.alloc(65_536, 0x61)
 
 function digest(bytes) {
   return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
@@ -31,6 +32,7 @@ function fakeBwrapHandle() {
 function inputStream({ stall = false, error = null } = {}) {
   const stream = new EventEmitter()
   stream.chunks = []
+  stream.destroyed = false
   stream.end = (chunk, callback) => {
     stream.chunks.push(Buffer.from(chunk))
     if (error) throw error
@@ -40,7 +42,10 @@ function inputStream({ stall = false, error = null } = {}) {
     }
     return stream
   }
-  stream.destroy = () => stream
+  stream.destroy = () => {
+    stream.destroyed = true
+    return stream
+  }
   return stream
 }
 
@@ -54,6 +59,8 @@ function fakeChild({
   moduleError = null,
   runtimeError = null,
   closedBeforeReturn = false,
+  outputChunks = [],
+  outputOnClose = false,
 } = {}) {
   const child = new EventEmitter()
   const stdin = new Writable({ write(_chunk, _encoding, callback) { callback() } })
@@ -65,10 +72,15 @@ function fakeChild({
   let finishedInputs = 0
   let closed = false
 
+  const emitOutput = () => {
+    for (const chunk of outputChunks) stdout.write(chunk)
+  }
+
   const publishClose = (resultCode, resultSignal) => {
     child.closed = true
     child.exitCode = resultCode
     child.signalCode = resultSignal
+    if (outputOnClose) emitOutput()
     stdout.end('sandbox-ok\n')
     stderr.end()
   }
@@ -104,8 +116,19 @@ function fakeChild({
     if (closeOnKill) close(null, killSignal)
     return true
   }
+  if (!outputOnClose && outputChunks.length > 0) queueMicrotask(emitOutput)
   if (closedBeforeReturn) close(exitCode, signal)
-  return { child, moduleData, runtimeData, killed }
+  return { child, moduleData, runtimeData, killed, close }
+}
+
+function overflowOutput() {
+  return [outputPrefix, Buffer.from('overflow')]
+}
+
+function assertOutputOverflow(receipt) {
+  assert.equal(receipt.failureCode, 'OUTPUT_LIMIT_EXCEEDED')
+  assert.equal(receipt.output.stdout.byteLength, outputPrefix.length)
+  assert.equal(receipt.output.stdout.sha256, digest(outputPrefix))
 }
 
 async function settleWithin(promise, timeoutMs = 100) {
@@ -362,6 +385,122 @@ test('escalates an input-pipe failure from SIGTERM to SIGKILL', async () => {
   assert.equal(receipt.failureCode, 'INPUT_PIPE_FAILED')
   assert.deepEqual(fake.child.killedSignals, ['SIGTERM', 'SIGKILL'])
   assert.equal(receipt.containment.residual, 'unproven')
+})
+
+test('does not let a stalled peer mask a known input-pipe failure', async () => {
+  const fake = fakeChild({
+    closeOnKill: false,
+    closeOnInputs: false,
+    moduleError: new Error('module fd failed'),
+    stallRuntime: true,
+  })
+  let overallDeadlineReached = false
+  const deadlineTimer = setTimeout(() => { overallDeadlineReached = true }, 50)
+  const receipt = await runTrustedExternalTest({
+    modulePath: fixturePath.pathname,
+    runtimePath: '/bin/sh',
+    platform: 'linux',
+    timeoutMs: 200,
+    terminationGraceMs: 1,
+    openExecutable: fakeBwrapHandle,
+    probeExecutable: () => true,
+    spawnProcess: () => fake.child,
+  })
+  clearTimeout(deadlineTimer)
+
+  assert.equal(receipt.failureCode, 'INPUT_PIPE_FAILED')
+  assert.equal(overallDeadlineReached, false)
+  assert.deepEqual(fake.child.killedSignals, ['SIGTERM', 'SIGKILL'])
+  assert.equal(fake.runtimeData.destroyed, true)
+})
+
+test('preserves overflow semantics before timeout termination', async () => {
+  const fake = fakeChild({
+    closeOnInputs: false,
+    stallModule: true,
+    stallRuntime: true,
+    outputChunks: overflowOutput(),
+  })
+  const receipt = await runTrustedExternalTest({
+    modulePath: fixturePath.pathname,
+    runtimePath: '/bin/sh',
+    platform: 'linux',
+    timeoutMs: 10,
+    openExecutable: fakeBwrapHandle,
+    probeExecutable: () => true,
+    spawnProcess: () => fake.child,
+  })
+
+  assertOutputOverflow(receipt)
+  assert.equal(receipt.timedOut, true)
+  assert.deepEqual(fake.child.killedSignals, ['SIGTERM'])
+})
+
+test('preserves overflow semantics before process-error termination', async () => {
+  const fake = fakeChild({
+    closeOnInputs: false,
+    outputChunks: overflowOutput(),
+  })
+  const receipt = await runTrustedExternalTest({
+    modulePath: fixturePath.pathname,
+    runtimePath: '/bin/sh',
+    platform: 'linux',
+    platform: 'linux',
+    openExecutable: fakeBwrapHandle,
+    probeExecutable: () => true,
+    spawnProcess: () => {
+      queueMicrotask(() => fake.child.emit('error', new Error('bwrap setup failed')))
+      return fake.child
+    },
+  })
+
+  assertOutputOverflow(receipt)
+  assert.deepEqual(fake.child.killedSignals, ['SIGTERM'])
+})
+
+test('preserves overflow semantics before input-pipe failure termination', async () => {
+  const fake = fakeChild({
+    closeOnKill: false,
+    closeOnInputs: false,
+    moduleError: new Error('module fd failed'),
+    runtimeError: new Error('runtime fd failed'),
+    outputChunks: overflowOutput(),
+  })
+  const receipt = await runTrustedExternalTest({
+    modulePath: fixturePath.pathname,
+    runtimePath: '/bin/sh',
+    platform: 'linux',
+    terminationGraceMs: 1,
+    openExecutable: fakeBwrapHandle,
+    probeExecutable: () => true,
+    spawnProcess: () => fake.child,
+  })
+
+  assertOutputOverflow(receipt)
+  assert.deepEqual(fake.child.killedSignals, ['SIGTERM', 'SIGKILL'])
+})
+
+test('preserves overflow semantics before an early close receipt', async () => {
+  const fake = fakeChild({
+    closeOnInputs: false,
+    stallModule: true,
+    stallRuntime: true,
+    closedBeforeReturn: true,
+    outputChunks: overflowOutput(),
+    outputOnClose: true,
+  })
+  const receipt = await runTrustedExternalTest({
+    modulePath: fixturePath.pathname,
+    runtimePath: '/bin/sh',
+    platform: 'linux',
+    openExecutable: fakeBwrapHandle,
+    probeExecutable: () => true,
+    spawnProcess: () => fake.child,
+  })
+
+  assertOutputOverflow(receipt)
+  assert.equal(receipt.exitCode, 0)
+  assert.equal(receipt.signal, null)
 })
 
 test('uses only the minimal read-only runtime mounts', async () => {
