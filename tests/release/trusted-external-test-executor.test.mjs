@@ -445,7 +445,6 @@ test('preserves overflow semantics before process-error termination', async () =
     modulePath: fixturePath.pathname,
     runtimePath: '/bin/sh',
     platform: 'linux',
-    platform: 'linux',
     openExecutable: fakeBwrapHandle,
     probeExecutable: () => true,
     spawnProcess: () => {
