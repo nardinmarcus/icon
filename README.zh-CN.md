@@ -73,11 +73,11 @@ npm run dev          # Vite 工作台
 npm test             # Vitest 单测
 npm run lint
 npm run typecheck
-npm run build        # 生产构建 + 公开发布检查
+npm run build        # 一次生产构建（含公开文件校验）
 npm run preview      # 预览生产构建
 ```
 
-更重的发布 / 工具链脚本（`test:e2e`、`test:golden`、原生 toolchain、证据包等）在 `package.json` 里，给维护者用，日常改 UI 不必先跑全套。
+开发时只跑聚焦测试；PR CI 会运行完整单测、一次构建和三个浏览器引擎。候选、证据、原生和部署门禁只用于明确的 Public MVP Release Qualification 工作。详见[验证策略](docs/agents/verification.md)。
 
 ## 文档
 
@@ -91,6 +91,7 @@ npm run preview      # 预览生产构建
 | [public/integration.html](public/integration.html) | 集成说明文案 |
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | 第三方声明 |
 | [AGENTS.md](AGENTS.md) | Agent / 协作入口 |
+| [docs/agents/verification.md](docs/agents/verification.md) | 开发、PR 与发布验证分层 |
 
 ## 许可证
 

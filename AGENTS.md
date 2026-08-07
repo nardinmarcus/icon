@@ -12,6 +12,10 @@ Use the canonical labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 
 This is a single-context repository using root `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
 
+### Verification
+
+Follow the tiered verification policy in `docs/agents/verification.md`; ordinary implementation work must not run Public MVP Release Qualification gates.
+
 ## Release worktree ownership
 
 - A release worktree has exactly one active executor from the first persisted browser release plan or candidate freeze, whichever happens first, through the final evidence commit or terminal failure cleanup. The window ends only after the terminal action completes and every command owned by that executor has stopped.
