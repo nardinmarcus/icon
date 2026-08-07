@@ -73,11 +73,11 @@ npm run dev          # Vite workbench
 npm test             # Vitest unit tests
 npm run lint
 npm run typecheck
-npm run build        # production build + public release checks
+npm run build        # one production build (including public-file validation)
 npm run preview      # preview the production build
 ```
 
-Heavier release / toolchain scripts (`test:e2e`, `test:golden`, native toolchains, evidence packs) are available in `package.json` for maintainers; they are not required for day-to-day UI work.
+Use focused tests while developing; pull-request CI runs the full unit suite, one build, and all three browser engines. Candidate, evidence, native, and deployment gates run only for explicit Public MVP Release Qualification work. See the [verification policy](docs/agents/verification.md).
 
 ## Docs
 
@@ -91,6 +91,7 @@ Heavier release / toolchain scripts (`test:e2e`, `test:golden`, native toolchain
 | [public/integration.html](public/integration.html) | Integration copy |
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Third-party notices |
 | [AGENTS.md](AGENTS.md) | Agent / contributor routing |
+| [docs/agents/verification.md](docs/agents/verification.md) | Development, PR, and release verification tiers |
 
 ## License
 
