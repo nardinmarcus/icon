@@ -4,6 +4,11 @@ import test from 'node:test'
 
 const workflowUrl = new URL('../../.github/workflows/verify.yml', import.meta.url)
 const playwrightConfigUrl = new URL('../../playwright.config.ts', import.meta.url)
+const smokeJourneys = [
+  [new URL('../e2e/accessibility.spec.ts', import.meta.url), 'keeps Open Project as the single visible Tab stop'],
+  [new URL('../e2e/appearance-preference.spec.ts', import.meta.url), 'keeps exactly one OS-matching theme color when all built modules abort'],
+  [new URL('../e2e/delivery.spec.ts', import.meta.url), 'imports a safe SVG and downloads one verified atomic ZIP'],
+]
 
 const jobSource = (workflow, id) => {
   const start = workflow.indexOf(`  ${id}:\n`)
@@ -41,7 +46,7 @@ test('PR verification builds once and reuses the artifact across three browsers'
   assert.deepEqual(runSteps(browser), [
     'npm ci',
     'npx playwright install --with-deps "${{ matrix.browser }}"',
-    'npx playwright test --project="${{ matrix.browser }}" --workers=1 --retries=0',
+    'npx playwright test --project="${{ matrix.browser }}" --workers=1 --retries=0 --grep="keeps Open Project as the single visible Tab stop|keeps exactly one OS-matching theme color when all built modules abort|imports a safe SVG and downloads one verified atomic ZIP"',
   ])
   assert.equal(allRunSteps.filter((step) => step === 'npm run build').length, 1)
   assert.match(browser, /needs: quality/)
@@ -51,7 +56,7 @@ test('PR verification builds once and reuses the artifact across three browsers'
   assert.match(quality, /name: production-dist\s*\n\s+path: dist/)
   assert.match(quality, /include-hidden-files: true/)
   assert.match(browser, /name: production-dist\s*\n\s+path: dist/)
-  assert.match(browser, /playwright test --project="\$\{\{ matrix\.browser \}\}" --workers=1 --retries=0/)
+  assert.match(browser, /playwright test --project="\$\{\{ matrix\.browser \}\}" --workers=1 --retries=0 --grep=/)
   assert.match(browser, /name: playwright-report-\$\{\{ matrix\.browser \}\}/)
   assert.match(verification, /name: PR verification/)
   assert.match(verification, /needs: \[quality, browser\]/)
@@ -86,4 +91,11 @@ test('PR verification builds once and reuses the artifact across three browsers'
   }
   assert.match(playwrightConfig, /command: 'npm run preview(?: |')/)
   assert.doesNotMatch(playwrightConfig, /command: .*build/)
+
+  for (const [specUrl, title] of smokeJourneys) {
+    const spec = await readFile(specUrl, 'utf8')
+    const escapedTitle = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const executableDeclaration = new RegExp(`^test\\('${escapedTitle}',`, 'gm')
+    assert.equal([...spec.matchAll(executableDeclaration)].length, 1, `smoke journey must be executable exactly once: ${title}`)
+  }
 })

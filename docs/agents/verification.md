@@ -15,9 +15,9 @@ An issue checkpoint is part of this tier. It does not require the full repositor
 
 ## 2. Pull-request verification
 
-Pull requests and pushes to `main` run the repository workflow. It performs lint, typecheck, the complete Vitest suite, one production build, and Chromium, Firefox, and WebKit tests against the same uploaded `dist` artifact. The stable aggregate check name is `PR verification`.
+Pull requests and pushes to `main` run the repository workflow. It performs lint, typecheck, the complete Vitest suite, one production build, and the same bounded smoke journeys in Chromium, Firefox, and WebKit against the uploaded `dist` artifact. The smoke journeys cover the accessible entry point, production startup/theme behavior, and the core SVG-to-atomic-ZIP path. The stable aggregate check name is `PR verification`.
 
-Run the full repository verification once at the end of local implementation when practical; CI remains the canonical PR result. Do not invoke `test:e2e`, `test:golden`, or `test:performance` from PR CI because each rebuilds the application.
+Run the full repository verification once at the end of local implementation when practical; CI remains the canonical PR result. The complete three-engine E2E suite remains Public MVP Release Qualification because it is deliberately serial and candidate-grade. Do not invoke `test:e2e`, `test:golden`, or `test:performance` from PR CI because each rebuilds the application.
 
 ## 3. Public MVP Release Qualification
 
