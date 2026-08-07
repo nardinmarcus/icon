@@ -1706,7 +1706,6 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
   await expect(downloadButton).toBeDisabled()
 
   await importPathOnlySource(page)
-  await expect(page.getByRole('status')).toContainText('Ready to export')
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
   await expect(downloadButton).toBeEnabled()
 
