@@ -35,7 +35,7 @@ test('PR verification builds once and reuses the artifact across three browsers'
     'npm run test:ci-contract',
     'npm run lint',
     'npm run typecheck',
-    'npm test',
+    'npm test -- --maxWorkers=1',
     'npm run build',
   ])
   assert.deepEqual(runSteps(browser), [
