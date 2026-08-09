@@ -20,6 +20,8 @@ import {
   type WarningReviewDecision,
 } from './export/export-project'
 import type { DeliveryManifestRevision } from './export/delivery-manifest'
+import type { ExtrasBundle } from './export/extras-compiler'
+import { createExtrasService } from './export/extras-service'
 import {
   doctorIssueFromError,
   serializeDoctorDiagnostics,
@@ -489,6 +491,7 @@ function alphaPercentage(alpha: number): string {
 
 type AppProps = Readonly<{
   exporter?: typeof exportService
+  extrasService?: ReturnType<typeof createExtrasService>
   recovery?: typeof recoveryService
   textCompiler?: typeof sourceTextCompiler
   sourceIcons?: ReturnType<typeof createSourceIconsService>
@@ -753,6 +756,12 @@ type TextCompilationState = Readonly<
   | { state: 'loading' }
   | { state: 'ready'; source: ImportedText }
   | { state: 'error'; message: WorkbenchCopy }
+>
+
+type ExtrasBundleState = Readonly<
+  | { state: 'pending'; project: ProjectDocument }
+  | { state: 'ready'; project: ProjectDocument; bundle: ExtrasBundle }
+  | { state: 'error'; project: ProjectDocument; message: string }
 >
 
 type CatalogSearchState = Readonly<
@@ -1356,6 +1365,7 @@ function targetCustomScopeCount(project: ProjectDocument | undefined): number {
 
 export function App({
   exporter = exportService,
+  extrasService: injectedExtrasService,
   recovery = recoveryService,
   textCompiler = sourceTextCompiler,
   sourceIcons = defaultSourceIconsService,
@@ -1365,6 +1375,7 @@ export function App({
 }: AppProps = {}) {
   const contextPwaRuntime = usePwaRuntime()
   const pwa = pwaRuntime ?? contextPwaRuntime
+  const [extrasService] = useState(() => injectedExtrasService ?? createExtrasService())
   const [history, setHistory] = useState<ProjectHistory>()
   const [displayLocale, setDisplayLocale] = useState(readDisplayLocale)
   const [appearancePreference, setAppearancePreference] = useState(readAppearancePreference)
@@ -1407,6 +1418,8 @@ export function App({
   const [activity, setActivity] = useState<'export' | 'save' | 'share' | 'open' | 'background' | 'update' | 'clear'>()
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
   const [livePreflightState, setLivePreflightState] = useState<LivePreflightState>()
+  const [extrasSizeDraft, setExtrasSizeDraft] = useState('64, 128, 256, 512')
+  const [extrasBundleState, setExtrasBundleState] = useState<ExtrasBundleState>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [warningReview, setWarningReview] = useState<WarningReviewState>()
   const [downloadReview, setDownloadReview] = useState<DownloadReviewState>()
@@ -1675,6 +1688,12 @@ export function App({
   const project: ProjectDocument | undefined = history?.present
   const projectGestureChanged = hasProjectGestureChange(history)
   const activeTargetEnabled = Boolean(project?.enabledTargets.includes(activeTarget))
+  const activeExtrasBundleState = extrasBundleState?.project === project
+    ? extrasBundleState
+    : undefined
+  useEffect(() => () => {
+    extrasService.cancel('extras-project-superseded')
+  }, [extrasService, project])
   useEffect(() => {
     if (!project) return undefined
     let active = true
@@ -2916,6 +2935,32 @@ export function App({
     anchor.click()
     anchor.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
+  }
+
+  async function handleGenerateExtras() {
+    if (!project) return
+    const snapshotProject = project
+    setExtrasBundleState({ state: 'pending', project: snapshotProject })
+    try {
+      const bundle = await extrasService.start(snapshotProject, extrasSizeDraft)
+      if (historyRef.current?.present !== snapshotProject) return
+      setExtrasBundleState({ state: 'ready', project: snapshotProject, bundle })
+    } catch (caught) {
+      if (
+        historyRef.current?.present !== snapshotProject
+        || (caught instanceof DOMException && caught.name === 'AbortError')
+      ) return
+      setExtrasBundleState({
+        state: 'error',
+        project: snapshotProject,
+        message: caught instanceof Error ? caught.message : wt('extras.error'),
+      })
+    }
+  }
+
+  function handleDownloadExtras() {
+    if (activeExtrasBundleState?.state !== 'ready') return
+    triggerDownload(activeExtrasBundleState.bundle.bytes, activeExtrasBundleState.bundle.filename, 'application/zip')
   }
 
   function updateDownloadReview(
@@ -6083,6 +6128,65 @@ export function App({
     </button>
   )
 
+  const extrasPanel = (
+    <section className={styles.panel} role="region" aria-labelledby="extras-bundle-title">
+      <div className={styles.panelHeading}>
+        <div>
+          <span className={styles.step}>Extras</span>
+          <h2 id="extras-bundle-title">{wt('extras.heading')}</h2>
+        </div>
+        <span className={styles.fileState}>{wt('extras.separate')}</span>
+      </div>
+      <p>{wt('extras.boundary')}</p>
+      <label htmlFor="extras-size-draft">{wt('extras.sizeLabel')}</label>
+      <input
+        id="extras-size-draft"
+        type="text"
+        value={extrasSizeDraft}
+        aria-describedby="extras-size-help"
+        disabled={activeExtrasBundleState?.state === 'pending'}
+        onChange={(event) => setExtrasSizeDraft(event.currentTarget.value)}
+      />
+      <p id="extras-size-help">{wt('extras.sizeHelp')}</p>
+      <button
+        type="button"
+        disabled={!project || activeExtrasBundleState?.state === 'pending'}
+        onClick={() => { void handleGenerateExtras() }}
+      >
+        {activeExtrasBundleState?.state === 'pending' ? wt('extras.generating') : wt('extras.generate')}
+      </button>
+      {activeExtrasBundleState?.state === 'error' ? (
+        <p role="alert">{activeExtrasBundleState.message}</p>
+      ) : null}
+      {activeExtrasBundleState?.state === 'ready' ? (
+        <div data-extras-bundle-identity={activeExtrasBundleState.bundle.inventory.identity}>
+          <p aria-live="polite">
+            {wt('extras.ready', { count: activeExtrasBundleState.bundle.inventory.entries.length })}
+          </p>
+          <p>
+            {wt('extras.inventoryIdentity')} · <code>{activeExtrasBundleState.bundle.inventory.identity}</code>
+          </p>
+          <p>
+            {wt('extras.projectIdentity')} · <code>{activeExtrasBundleState.bundle.inventory.projectIdentity}</code>
+          </p>
+          <ul aria-label={wt('extras.inventory')}>
+            {activeExtrasBundleState.bundle.inventory.entries.map((entry) => (
+              <li key={entry.path}>
+                <code>{entry.path}</code>
+                {' · '}{wt('extras.entryFacts', {
+                  width: entry.width,
+                  height: entry.height,
+                  count: entry.byteLength,
+                })}
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={handleDownloadExtras}>{wt('extras.download')}</button>
+        </div>
+      ) : null}
+    </section>
+  )
+
   const downloadReviewPanel = activeDownloadReview && downloadReviewProjection ? (
     <aside
       className={styles.downloadReview}
@@ -6795,6 +6899,7 @@ export function App({
             {sourcePanel}
             {foregroundPanel}
             {backgroundPanel}
+            {extrasPanel}
             {livePreflightPanel}
             {doctorPanel}
             {publicInformation}
@@ -6810,6 +6915,7 @@ export function App({
               {foregroundPanel}
               {backgroundPanel}
               {targetPanel}
+              {extrasPanel}
               {publicInformation}
             </section>
             <section className={styles.output} aria-label={t('workbench.output')}>

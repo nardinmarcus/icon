@@ -22,6 +22,7 @@ import { createSourceIconsService, type SourceIconRegistryEntry } from './source
 import type { CatalogIconRecord } from './source-icons/compiler'
 import type { DeliveryManifestRevision } from './export/delivery-manifest'
 import type { LivePreflightSnapshot } from './diagnostics/live-preflight'
+import type { ExtrasBundle } from './export/extras-compiler'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
 const sourceExamples = sourceExampleCatalog.list()
@@ -264,6 +265,80 @@ function mockZipDownload() {
     revokeObjectURL: vi.fn(),
   })
   return click
+}
+
+function testExtrasBundle(): ExtrasBundle {
+  const projectIdentity = `sha256-${'a'.repeat(64)}`
+  const requestIdentity = `sha256-${'b'.repeat(64)}`
+  const compilerIdentity = { id: 'icon-extras-compiler', version: '1.0.0', hash: `sha256-${'c'.repeat(64)}` }
+  const provenanceContractIdentity = { id: 'icon-extras-provenance', version: '1.0.0', hash: `sha256-${'d'.repeat(64)}` }
+  const rendererIdentity = { id: 'icon-project-renderer', version: '1.0.0', hash: `sha256-${'e'.repeat(64)}` }
+  const encoderIdentities = [
+    { id: 'icon-png-encoder', version: '1.0.0', hash: `sha256-${'f'.repeat(64)}` },
+    { id: 'icon-zip-encoder', version: '1.0.0', hash: `sha256-${'1'.repeat(64)}` },
+  ]
+  const provenance = {
+    schemaVersion: 1,
+    identity: `sha256-${'2'.repeat(64)}`,
+    platformValidated: false,
+    semantics: 'non-platform-extras',
+    projectIdentity,
+    requestIdentity,
+    compilerIdentity,
+    provenanceContractIdentity,
+    rendererIdentity,
+    encoderIdentities,
+    source: {
+      kind: 'safe-svg',
+      sha256: `sha256-${'3'.repeat(64)}`,
+      origin: 'upload',
+    },
+  } satisfies ExtrasBundle['provenance']
+  const inventory = {
+    schemaVersion: 1,
+    identity: `sha256-${'4'.repeat(64)}`,
+    platformValidated: false,
+    semantics: 'non-platform-extras',
+    projectIdentity,
+    requestIdentity,
+    compilerIdentity,
+    provenanceContractIdentity,
+    rendererIdentity,
+    encoderIdentities,
+    provenanceIdentity: provenance.identity,
+    archivePolicy: {
+      maximumAssets: 20,
+      metadataEntries: 2,
+      maximumEntries: 22,
+      inventoryPath: 'extras-inventory.json',
+      provenancePath: 'extras-provenance.json',
+    },
+    entries: [
+      {
+        path: 'png/icon-64x64.png',
+        format: 'png',
+        width: 64,
+        height: 64,
+        byteLength: 64,
+        sha256: `sha256-${'5'.repeat(64)}`,
+      },
+      {
+        path: 'png/icon-128x128.png',
+        format: 'png',
+        width: 128,
+        height: 128,
+        byteLength: 128,
+        sha256: `sha256-${'6'.repeat(64)}`,
+      },
+    ],
+  } satisfies ExtrasBundle['inventory']
+
+  return {
+    filename: 'icon-extras.zip',
+    bytes: new Uint8Array([11, 22, 33]),
+    inventory,
+    provenance,
+  } satisfies ExtrasBundle
 }
 
 let testAttemptSequence = 0
@@ -510,6 +585,52 @@ function criticalUpdateRuntime(targetVersion = '9.0.0'): PwaRuntime {
 }
 
 describe('App', () => {
+  it('downloads one separately labeled PNG Extras Bundle from the bilingual Workbench surface', async () => {
+    const bundle = testExtrasBundle()
+    const extrasService = {
+      start: vi.fn(async () => bundle),
+      cancel: vi.fn(),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const download = mockZipDownload()
+    const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
+
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    expect(within(panel).getByText(/Not platform-validated/)).toBeVisible()
+    expect(within(panel).getByRole('button', { name: 'Generate Extras Bundle' })).toBeDisabled()
+
+    await uploadSvg(container, 'extras-surface')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    const platformAttemptCount = vi.mocked(exporter.createAttempt).mock.calls.length
+
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'PNG square sizes' }), {
+      target: { value: '64, 128' },
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+
+    const extrasDownload = await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    expect(extrasService.start).toHaveBeenCalledOnce()
+    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 128')
+    expect(within(panel).getByText('png/icon-64x64.png')).toBeVisible()
+    expect(within(panel).getByText(bundle.inventory.identity)).toBeVisible()
+    expect(download).not.toHaveBeenCalled()
+    expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
+    expect(exporter.exportProject).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+      target: { value: 'zh-CN' },
+    })
+    expect(within(panel).getByText(/未经平台验证/)).toBeVisible()
+    fireEvent.click(within(panel).getByRole('button', { name: '下载 Extras Bundle' }))
+
+    await waitFor(() => expect(download).toHaveBeenCalledOnce())
+    const downloadedBlob = vi.mocked(URL.createObjectURL).mock.calls[0]?.[0]
+    if (!(downloadedBlob instanceof Blob)) throw new Error('The Extras Bundle download is missing.')
+    await expect(downloadedBlob.arrayBuffer()).resolves.toEqual(bundle.bytes.buffer)
+    expect(extrasDownload).toBeInTheDocument()
+    expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
+  })
+
   it('presents only current bilingual Live Preflight states accessibly', async () => {
     const oldRequest = deferred<LivePreflightSnapshot>()
     const currentRequest = deferred<LivePreflightSnapshot>()
