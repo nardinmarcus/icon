@@ -1,4 +1,5 @@
 import { deepFreeze } from '../core/freeze'
+import { commitProject, type ProjectHistory } from '../history/project-history'
 import type { Color, ProjectDocument, SharedRecipe } from '../model/types'
 import { resolveGovernedRecipePreset, type RecipePreset } from './catalog'
 
@@ -113,4 +114,11 @@ export function applyRecipePreset(
       presetFingerprint: preset.fingerprint,
     },
   })
+}
+
+export function applyRecipePresetToHistory(
+  history: ProjectHistory,
+  input: RecipePreset,
+): ProjectHistory {
+  return commitProject(history, applyRecipePreset(history.present, input))
 }
