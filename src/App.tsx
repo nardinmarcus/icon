@@ -761,6 +761,7 @@ type TextCompilationState = Readonly<
 
 type ExtrasBundleState = Readonly<
   | { state: 'pending'; project: ProjectDocument }
+  | { state: 'cancelled'; project: ProjectDocument; message: WorkbenchCopy }
   | { state: 'ready'; project: ProjectDocument; bundle: ExtrasBundle }
   | { state: 'error'; project: ProjectDocument; message: WorkbenchCopy }
 >
@@ -1469,6 +1470,7 @@ export function App({
   const previewContextRef = useRef<HTMLSpanElement>(null)
   const doctorHeadingRef = useRef<HTMLHeadingElement>(null)
   const downloadButtonRef = useRef<HTMLButtonElement>(null)
+  const extrasGenerateButtonRef = useRef<HTMLButtonElement>(null)
   const downloadReviewHeadingRef = useRef<HTMLHeadingElement>(null)
   const downloadReviewTreeRef = useRef<HTMLDivElement>(null)
   const previousDownloadReviewTreeFocusId = useRef<string | undefined>(undefined)
@@ -1695,6 +1697,11 @@ export function App({
   useEffect(() => () => {
     extrasService.cancel('extras-project-superseded')
   }, [extrasService, project])
+  useLayoutEffect(() => {
+    if (activeExtrasBundleState?.state === 'cancelled') {
+      extrasGenerateButtonRef.current?.focus({ preventScroll: true })
+    }
+  }, [activeExtrasBundleState])
   useEffect(() => {
     if (!project) return undefined
     let active = true
@@ -2945,20 +2952,38 @@ export function App({
     try {
       const bundle = await extrasService.start(snapshotProject, extrasSizeDraft)
       if (historyRef.current?.present !== snapshotProject) return
-      setExtrasBundleState({ state: 'ready', project: snapshotProject, bundle })
+      setExtrasBundleState((current) => (
+        current?.state === 'pending' && current.project === snapshotProject
+          ? { state: 'ready', project: snapshotProject, bundle }
+          : current
+      ))
     } catch (caught) {
       if (
         historyRef.current?.present !== snapshotProject
         || (caught instanceof DOMException && caught.name === 'AbortError')
       ) return
-      setExtrasBundleState({
-        state: 'error',
-        project: snapshotProject,
-        message: caught instanceof IconError
-          ? presentExtrasRequestError(caught.code) ?? workbenchMessage('extras.error')
-          : workbenchMessage('extras.error'),
-      })
+      setExtrasBundleState((current) => (
+        current?.state === 'pending' && current.project === snapshotProject
+          ? {
+              state: 'error',
+              project: snapshotProject,
+              message: caught instanceof IconError
+                ? presentExtrasRequestError(caught.code) ?? workbenchMessage('extras.error')
+                : workbenchMessage('extras.error'),
+            }
+          : current
+      ))
     }
+  }
+
+  function handleCancelExtras() {
+    if (activeExtrasBundleState?.state !== 'pending') return
+    extrasService.cancel('extras-user-cancelled')
+    setExtrasBundleState({
+      state: 'cancelled',
+      project: activeExtrasBundleState.project,
+      message: workbenchMessage('extras.cancelled'),
+    })
   }
 
   function handleDownloadExtras() {
@@ -6152,13 +6177,20 @@ export function App({
       />
       <p id="extras-size-help">{wt('extras.sizeHelp')}</p>
       <button
+        ref={extrasGenerateButtonRef}
         type="button"
         disabled={!project || activeExtrasBundleState?.state === 'pending'}
         onClick={() => { void handleGenerateExtras() }}
       >
         {activeExtrasBundleState?.state === 'pending' ? wt('extras.generating') : wt('extras.generate')}
       </button>
+      {activeExtrasBundleState?.state === 'pending' ? (
+        <button type="button" onClick={handleCancelExtras}>{wt('extras.cancel')}</button>
+      ) : null}
       {activeExtrasBundleState?.state === 'error' ? (
+        <p role="alert">{displayWorkbenchCopy(activeExtrasBundleState.message)}</p>
+      ) : null}
+      {activeExtrasBundleState?.state === 'cancelled' ? (
         <p role="alert">{displayWorkbenchCopy(activeExtrasBundleState.message)}</p>
       ) : null}
       {activeExtrasBundleState?.state === 'ready' ? (

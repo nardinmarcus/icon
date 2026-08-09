@@ -676,6 +676,61 @@ describe('App', () => {
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
   })
 
+  it('cancels a pending Extras Bundle and restores focus without exposing a late download', async () => {
+    const pendingBundle = deferred<ExtrasBundle>()
+    const extrasService = {
+      start: vi.fn(() => pendingBundle.promise),
+      cancel: vi.fn(),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const { service: recovery, save: recoverySave } = memoryRecovery()
+    const download = mockZipDownload()
+    const { container } = render(
+      <App exporter={exporter} extrasService={extrasService} recovery={recovery} />,
+    )
+
+    await uploadSvg(container, 'extras-cancel')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    await waitFor(() => expect(recoverySave).toHaveBeenCalledOnce(), { timeout: 1_500 })
+    recoverySave.mockClear()
+    const platformAttemptCount = vi.mocked(exporter.createAttempt).mock.calls.length
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    const generate = within(panel).getByRole('button', { name: 'Generate Extras Bundle' })
+
+    fireEvent.click(generate)
+    expect(generate).toBeDisabled()
+    expect(within(panel).getByRole('button', { name: 'Cancel Extras Bundle' })).toBeEnabled()
+    const cancelCallCount = extrasService.cancel.mock.calls.length
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+      target: { value: 'zh-CN' },
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: '取消 Extras Bundle' }))
+
+    expect(extrasService.cancel).toHaveBeenCalledTimes(cancelCallCount + 1)
+    expect(within(panel).getByRole('alert')).toHaveTextContent('Extras Bundle 生成已取消。')
+    expect(within(panel).getByRole('button', { name: '生成 Extras Bundle' })).toBe(document.activeElement)
+
+    await act(async () => {
+      pendingBundle.resolve(testExtrasBundle())
+      await pendingBundle.promise
+    })
+
+    expect(extrasService.cancel).toHaveBeenCalledTimes(cancelCallCount + 1)
+    expect(within(panel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: '生成 Extras Bundle' })).toBe(document.activeElement)
+    expect(download).not.toHaveBeenCalled()
+    expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
+    expect(exporter.exportProject).not.toHaveBeenCalled()
+    expect(recoverySave).not.toHaveBeenCalled()
+    expect(recovery.clear).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByRole('combobox', { name: '显示语言' }), {
+      target: { value: 'en' },
+    })
+    expect(within(panel).getByRole('alert')).toHaveTextContent('Extras Bundle generation cancelled.')
+  })
+
   it('presents only current bilingual Live Preflight states accessibly', async () => {
     const oldRequest = deferred<LivePreflightSnapshot>()
     const currentRequest = deferred<LivePreflightSnapshot>()
