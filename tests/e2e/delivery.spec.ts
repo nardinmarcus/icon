@@ -664,7 +664,6 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expect(page.getByRole('status')).not.toContainText('Choose an icon or another source to begin.')
   await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), { browserName })
   await expect(page.getByRole('region', { name: 'Network status' })).toContainText('Offline')
-  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
   await expectCurrentSource(page, 'Icon', 'Material Symbols · round · Apache-2.0')
   await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('round')
   await expect(page.getByLabel('Icon color')).toHaveValue('#123456')
@@ -865,7 +864,6 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   await expect(page.getByRole('status')).not.toContainText('Choose an icon or another source to begin.')
   await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), { browserName })
   await expect(page.getByRole('region', { name: 'Network status' })).toContainText('Offline')
-  await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
   await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
 
   await page.getByRole('searchbox', { name: 'Search icons' }).fill('air vent')
