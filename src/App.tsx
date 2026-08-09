@@ -6451,7 +6451,7 @@ export function App({
       </div>
       {currentLivePreflight?.state === 'ready' ? (
         <div className={styles.doctorDetails}>
-          <p className={styles.doctorIntent} role="status" aria-live="polite">
+          <p className={styles.doctorIntent} aria-live="polite">
             {wt('livePreflight.ready', { identity: currentLivePreflight.snapshot.projectIdentity })}
           </p>
           {currentLivePreflight.snapshot.issues.length > 0 ? (
@@ -6480,7 +6480,7 @@ export function App({
       ) : currentLivePreflight?.state === 'rejected' ? (
         <p className={styles.error} role="alert">{wt('livePreflight.rejected')}</p>
       ) : (
-        <p className={styles.doctorIntent} role="status" aria-live="polite">
+        <p className={styles.doctorIntent} aria-live="polite">
           {wt('livePreflight.pending')}
         </p>
       )}

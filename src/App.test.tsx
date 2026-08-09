@@ -522,9 +522,9 @@ describe('App', () => {
     await uploadSvg(container, 'old-preflight')
     await waitFor(() => expect(createLivePreflight).toHaveBeenCalledTimes(1))
     let region = screen.getByRole('region', { name: 'Live Preflight' })
-    expect(within(region).getByRole('status')).toHaveTextContent(
+    expect(within(region).getByText(
       'Checking the partial Live Preflight for the current immutable project snapshot.',
-    )
+    )).toHaveAttribute('aria-live', 'polite')
     expect(within(region).queryByRole('button')).not.toBeInTheDocument()
     expect(within(region).queryByRole('link')).not.toBeInTheDocument()
 
@@ -544,9 +544,9 @@ describe('App', () => {
       await oldRequest.promise
     })
     region = screen.getByRole('region', { name: 'Live Preflight' })
-    expect(within(region).getByRole('status')).toHaveTextContent(
+    expect(within(region).getByText(
       'Checking the partial Live Preflight for the current immutable project snapshot.',
-    )
+    )).toHaveAttribute('aria-live', 'polite')
     expect(region).not.toHaveTextContent('old-snapshot-identity')
     expect(region).not.toHaveTextContent('Play icon outer-shadow review')
 
@@ -564,18 +564,18 @@ describe('App', () => {
       await currentRequest.promise
     })
     region = screen.getByRole('region', { name: 'Live Preflight' })
-    expect(within(region).getByRole('status')).toHaveTextContent(
+    expect(within(region).getByText(
       'Partial advisory for current immutable project snapshot · current-snapshot-identity',
-    )
+    )).toHaveAttribute('aria-live', 'polite')
     expect(region).toHaveTextContent('Adaptive icon safe-zone review')
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
       target: { value: 'zh-CN' },
     })
     region = screen.getByRole('region', { name: '实时预检' })
-    expect(within(region).getByRole('status')).toHaveTextContent(
+    expect(within(region).getByText(
       '当前不可变项目快照的部分建议 · current-snapshot-identity',
-    )
+    )).toHaveAttribute('aria-live', 'polite')
     expect(region).toHaveTextContent('Adaptive 图标安全区复核')
 
     const rejectedInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
@@ -586,7 +586,10 @@ describe('App', () => {
     ))
     await waitFor(() => expect(createLivePreflight).toHaveBeenCalledTimes(3))
     region = screen.getByRole('region', { name: '实时预检' })
-    expect(within(region).getByRole('status')).toHaveTextContent('正在检查当前不可变项目快照的部分实时预检。')
+    expect(within(region).getByText('正在检查当前不可变项目快照的部分实时预检。')).toHaveAttribute(
+      'aria-live',
+      'polite',
+    )
     await act(async () => {
       rejectedRequest.reject(new Error('controlled current rejection'))
       await rejectedRequest.promise.catch(() => undefined)
