@@ -21,9 +21,20 @@ import { setPathKitFactoryForTests } from './import/pathkit-engine'
 import { createSourceIconsService, type SourceIconRegistryEntry } from './source-icons/service'
 import type { CatalogIconRecord } from './source-icons/compiler'
 import type { DeliveryManifestRevision } from './export/delivery-manifest'
+import type { LivePreflightSnapshot } from './diagnostics/live-preflight'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
 const sourceExamples = sourceExampleCatalog.list()
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
 
 function sourceFile(name: string, contents: string | Promise<string> = svg): File {
   const file = new File([], name, { type: 'image/svg+xml' })
@@ -499,6 +510,96 @@ function criticalUpdateRuntime(targetVersion = '9.0.0'): PwaRuntime {
 }
 
 describe('App', () => {
+  it('presents only current bilingual Live Preflight states accessibly', async () => {
+    const oldRequest = deferred<LivePreflightSnapshot>()
+    const currentRequest = deferred<LivePreflightSnapshot>()
+    const rejectedRequest = deferred<LivePreflightSnapshot>()
+    const requests = [oldRequest, currentRequest, rejectedRequest]
+    let requestIndex = 0
+    const createLivePreflight = vi.fn(() => requests[requestIndex++].promise)
+    const { container } = render(<App createLivePreflight={createLivePreflight} />)
+
+    await uploadSvg(container, 'old-preflight')
+    await waitFor(() => expect(createLivePreflight).toHaveBeenCalledTimes(1))
+    let region = screen.getByRole('region', { name: 'Live Preflight' })
+    expect(within(region).getByText(
+      'Checking the partial Live Preflight for the current immutable project snapshot.',
+    )).toHaveAttribute('aria-live', 'polite')
+    expect(within(region).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(region).queryByRole('link')).not.toBeInTheDocument()
+
+    await uploadSvg(container, 'current-preflight')
+    await waitFor(() => expect(createLivePreflight).toHaveBeenCalledTimes(2))
+    await act(async () => {
+      oldRequest.resolve({
+        scope: 'partial',
+        projectIdentity: 'old-snapshot-identity',
+        issues: [testDoctorIssue({
+          issueId: 'old-shadow',
+          ruleId: 'android.play.icon.no-outer-shadow',
+          severity: 'warning',
+          title: 'Old outer shadow warning',
+        })],
+      })
+      await oldRequest.promise
+    })
+    region = screen.getByRole('region', { name: 'Live Preflight' })
+    expect(within(region).getByText(
+      'Checking the partial Live Preflight for the current immutable project snapshot.',
+    )).toHaveAttribute('aria-live', 'polite')
+    expect(region).not.toHaveTextContent('old-snapshot-identity')
+    expect(region).not.toHaveTextContent('Play icon outer-shadow review')
+
+    await act(async () => {
+      currentRequest.resolve({
+        scope: 'partial',
+        projectIdentity: 'current-snapshot-identity',
+        issues: [testDoctorIssue({
+          issueId: 'current-safe-zone',
+          ruleId: 'android.launcher.adaptive.safe-zone',
+          severity: 'warning',
+          title: 'Current safe-zone warning',
+        })],
+      })
+      await currentRequest.promise
+    })
+    region = screen.getByRole('region', { name: 'Live Preflight' })
+    expect(within(region).getByText(
+      'Partial advisory for current immutable project snapshot · current-snapshot-identity',
+    )).toHaveAttribute('aria-live', 'polite')
+    expect(region).toHaveTextContent('Adaptive icon safe-zone review')
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+      target: { value: 'zh-CN' },
+    })
+    region = screen.getByRole('region', { name: '实时预检' })
+    expect(within(region).getByText(
+      '当前不可变项目快照的部分建议 · current-snapshot-identity',
+    )).toHaveAttribute('aria-live', 'polite')
+    expect(region).toHaveTextContent('Adaptive 图标安全区复核')
+
+    const rejectedInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
+    if (!rejectedInput) throw new Error('Source input is missing.')
+    fireEvent.change(rejectedInput, { target: { files: [sourceFile('rejected-preflight.svg')] } })
+    await waitFor(() => expect(screen.getByRole('group', { name: '当前来源' })).toHaveTextContent(
+      /上传.*rejected-preflight.*1 条路径/,
+    ))
+    await waitFor(() => expect(createLivePreflight).toHaveBeenCalledTimes(3))
+    region = screen.getByRole('region', { name: '实时预检' })
+    expect(within(region).getByText('正在检查当前不可变项目快照的部分实时预检。')).toHaveAttribute(
+      'aria-live',
+      'polite',
+    )
+    await act(async () => {
+      rejectedRequest.reject(new Error('controlled current rejection'))
+      await rejectedRequest.promise.catch(() => undefined)
+    })
+    expect(within(region).getByRole('alert')).toHaveTextContent(
+      '当前不可变项目快照的部分实时预检失败。项目未改变；完整 Icon Doctor 仍是下载就绪性的唯一权威。',
+    )
+    expect(region).not.toHaveTextContent('current-snapshot-identity')
+  })
+
   it('defaults to English and persists a device-local Chinese Display Locale', () => {
     const view = render(<App />)
 

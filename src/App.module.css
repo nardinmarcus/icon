@@ -313,7 +313,7 @@
 .output {
   display: grid;
   min-height: 0;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   overflow: hidden;
 }
 
@@ -2981,6 +2981,7 @@
   font-family: var(--font-mono);
   font-size: var(--type-caption);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .doctorIntents .doctorIntent {
