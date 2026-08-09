@@ -2,6 +2,28 @@ import { describe, expect, it } from 'vitest'
 import { translateWorkbenchMessage } from './workbench-messages'
 
 describe('Scenario Gallery workbench messages', () => {
+  it('keeps the explicit raw SVG text entry surface bilingual and separate from remote sources', () => {
+    const messageIds = [
+      'source.rawSvg.group',
+      'source.rawSvg.label',
+      'source.rawSvg.help',
+      'source.rawSvg.use',
+    ] as const
+
+    expect(messageIds.map((id) => translateWorkbenchMessage('en', id))).toEqual([
+      'Raw SVG text source',
+      'Raw SVG text',
+      'Paste SVG markup here · local only · no remote URL source',
+      'Use pasted SVG',
+    ])
+    expect(messageIds.map((id) => translateWorkbenchMessage('zh-CN', id))).toEqual([
+      '原始 SVG 文本来源',
+      '原始 SVG 文本',
+      '在此粘贴 SVG 标记 · 仅限本地 · 不支持远程 URL 来源',
+      '使用粘贴的 SVG',
+    ])
+  })
+
   it('keeps the English surface explicitly preview-only and separate from delivery evidence', () => {
     expect(translateWorkbenchMessage('en', 'scenario.heading')).toBe('Scenario Gallery')
     expect(translateWorkbenchMessage('en', 'scenario.description')).toBe(

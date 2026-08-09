@@ -2482,6 +2482,53 @@ describe('App', () => {
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
   })
 
+  it('applies explicit raw SVG text as one atomic Source replacement and rejects invalid text without changing the project', async () => {
+    const { service, save } = memoryRecovery()
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'before-paste')
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    save.mockClear()
+
+    const intake = screen.getByRole('group', { name: 'Image source intake' })
+    const rawSvg = screen.getByRole('group', { name: 'Raw SVG text source' })
+    expect(rawSvg).not.toBe(intake)
+
+    const input = within(rawSvg).getByRole('textbox', { name: 'Raw SVG text' })
+    fireEvent.change(input, {
+      target: {
+        value: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path fill="#0b6bd3" d="M1 1h10v10H1z"/></svg>',
+      },
+    })
+    fireEvent.click(within(rawSvg).getByRole('button', { name: 'Use pasted SVG' }))
+
+    await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Upload.*Pasted SVG.*1 paths/))
+    await waitFor(() => expect(save).toHaveBeenCalledOnce())
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(currentSourceSummary()).toHaveTextContent(/Upload.*before-paste/)
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(currentSourceSummary()).toHaveTextContent(/Upload.*Pasted SVG/)
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(save.mock.lastCall?.[0].source.name).toBe('Pasted SVG')
+    save.mockClear()
+    fireEvent.change(input, {
+      target: { value: '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>' },
+    })
+    fireEvent.click(within(rawSvg).getByRole('button', { name: 'Use pasted SVG' }))
+
+    expect(await within(rawSvg).findByRole('alert')).toBeVisible()
+    expect(currentSourceSummary()).toHaveTextContent(/Upload.*Pasted SVG/)
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
+    expect(save).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Display Locale'), { target: { value: 'zh-CN' } })
+    const chineseRawSvg = screen.getByRole('group', { name: '原始 SVG 文本来源' })
+    expect(within(chineseRawSvg).getByRole('textbox', { name: '原始 SVG 文本' })).toBeVisible()
+    expect(within(chineseRawSvg).getByRole('button', { name: '使用粘贴的 SVG' })).toBeVisible()
+  })
+
   it('keeps the newest SVG selection when an older file read finishes later', async () => {
     let releaseSlow: ((value: string) => void) | undefined
     const slowText = new Promise<string>((resolve) => { releaseSlow = resolve })

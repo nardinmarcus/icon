@@ -25,10 +25,9 @@ import {
   serializeDoctorDiagnostics,
   type DoctorIssue,
 } from './diagnostics/issues'
-import { importPathOnlySvg } from './import/svg'
 import { rasterImporter } from './import/raster'
-import { safeSvgImporter } from './import/safe-svg'
 import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from './import/source-transfer'
+import { importSvgSource } from './import/svg-source'
 import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
 import { resolveTargetRecipe } from './model/target-recipe'
 import { resolveTargetDeliveryPlan } from './platforms/delivery-plan'
@@ -467,14 +466,6 @@ function useCompareLayout(onChange: (matches: boolean) => void): boolean {
   return matches
 }
 
-function decodeUtf8(bytes: Uint8Array): string {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    throw new IconError('source.invalid-utf8', 'SVG source must be valid UTF-8.')
-  }
-}
-
 function colorHex(color: Color): string {
   return `#${[color.red, color.green, color.blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
 }
@@ -785,22 +776,6 @@ function sourceViewForProject(project: ProjectDocument): SourceView {
     : project.sourceOrigin.kind === 'text'
       ? 'text'
       : 'image'
-}
-
-const safeSvgFallbackErrorCodes = new Set([
-  'svg.incomplete-size',
-  'svg.paths-required',
-  'svg.text-forbidden',
-  'svg.unsupported-attribute',
-  'svg.unsupported-element',
-  'svg.unsupported-fill',
-  'svg.unsupported-fill-rule',
-  'svg.unsupported-length',
-  'svg.viewbox-required',
-])
-
-function canRetryAsSafeSvg(error: unknown): boolean {
-  return error instanceof IconError && safeSvgFallbackErrorCodes.has(error.code)
 }
 
 function replaceSourceHistory(
@@ -1398,6 +1373,8 @@ export function App({
   const [catalogAction, setCatalogAction] = useState<'select' | 'style' | 'color'>()
   const [activeCatalogResult, setActiveCatalogResult] = useState<SourceIconResult>()
   const [selectingExampleId, setSelectingExampleId] = useState<string>()
+  const [rawSvgDraft, setRawSvgDraft] = useState('')
+  const [rawSvgError, setRawSvgError] = useState<string>()
   const [textDraft, setTextDraft] = useState('')
   const [textFontId, setTextFontId] = useState(defaultSourceFontId)
   const textComposing = useRef(false)
@@ -2700,14 +2677,7 @@ export function App({
       const source = svgFile
         ? await (async () => {
             if (file.type !== 'image/svg+xml') throw new IconError('svg.mime', 'The file MIME type is not image/svg+xml.')
-            const bytes = new Uint8Array(await file.arrayBuffer())
-            const text = decodeUtf8(bytes)
-            try {
-              return await importPathOnlySvg({ name: file.name, text, byteLength: bytes.byteLength })
-            } catch (pathOnlyError) {
-              if (!canRetryAsSafeSvg(pathOnlyError)) throw pathOnlyError
-              return safeSvgImporter.importSafeSvg({ name: file.name, text, byteLength: bytes.byteLength })
-            }
+            return importSvgSource({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })
           })()
         : await rasterImporter.importRaster({
             name: file.name,
@@ -2750,6 +2720,46 @@ export function App({
     const file = event.target.files?.[0]
     event.target.value = ''
     if (file) void handleSourceFileIntake(file, event.timeStamp)
+  }
+
+  async function handleRawSvgSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || sourceImporting || rawSvgDraft.length === 0) return
+    discardCompareBaseline()
+    const generation = userActionGeneration.current + 1
+    userActionGeneration.current = generation
+    clearSupersededSourceImport()
+    sourceImportingRef.current = true
+    setSourceImporting(true)
+    setSelectingExampleId(undefined)
+    setError(undefined)
+    setRawSvgError(undefined)
+    setBackgroundImageError(undefined)
+    try {
+      const source = await importSvgSource({ name: 'Pasted SVG.svg', text: rawSvgDraft })
+      if (userActionGeneration.current !== generation) return
+      const nextHistory = replaceSourceHistory(historyRef.current, source, { kind: 'upload' })
+      historyRef.current = nextHistory
+      setHistory(nextHistory)
+      setReadOnlyProject(undefined)
+      setSourceView('image')
+      syncTextDraftFromProject(undefined)
+      setBackgroundDraft(undefined)
+      setBackgroundError(undefined)
+      setBackgroundImageError(undefined)
+      updateStatus(workbenchMessage(source.kind === 'safe-svg'
+        ? 'status.sourceSafeSvgReady'
+        : 'status.sourceVectorReady'))
+    } catch (caught) {
+      if (userActionGeneration.current !== generation) return
+      setRawSvgError(caught instanceof Error ? caught.message : wt('error.importSource'))
+      updateStatus(workbenchMessage('status.imageRejected'))
+    } finally {
+      if (userActionGeneration.current === generation) {
+        sourceImportingRef.current = false
+        setSourceImporting(false)
+      }
+    }
   }
 
   function intakeSourceTransfer(transfer: DataTransfer, kind: SourceTransferKind, startedAt: number) {
@@ -4486,6 +4496,36 @@ export function App({
             </span>
           </label>
         </div>
+        <form
+          className={styles.rawSvgSource}
+          role="group"
+          aria-label={wt('source.rawSvg.group')}
+          aria-busy={sourceImporting}
+          onSubmit={handleRawSvgSubmit}
+        >
+          <label htmlFor="raw-svg-source">{wt('source.rawSvg.label')}</label>
+          <textarea
+            id="raw-svg-source"
+            value={rawSvgDraft}
+            spellCheck={false}
+            disabled={busy || sourceImporting}
+            aria-invalid={rawSvgError !== undefined}
+            aria-describedby={rawSvgError ? 'raw-svg-error' : 'raw-svg-help'}
+            onChange={(event) => {
+              setRawSvgDraft(event.target.value)
+              setRawSvgError(undefined)
+            }}
+          />
+          <small id="raw-svg-help">{wt('source.rawSvg.help')}</small>
+          <button
+            className={styles.rawSvgApply}
+            type="submit"
+            disabled={busy || sourceImporting || rawSvgDraft.length === 0}
+          >
+            {wt('source.rawSvg.use')}
+          </button>
+          {rawSvgError ? <p id="raw-svg-error" className={styles.rawSvgError} role="alert">{rawSvgError}</p> : null}
+        </form>
         {!project ? (
           <button className={styles.trySample} type="button" onClick={() => activateSourceView('examples', true)}>
             {wt('source.image.trySample')}
