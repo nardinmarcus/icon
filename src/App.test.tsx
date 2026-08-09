@@ -4667,6 +4667,8 @@ describe('App', () => {
   })
 
   it('keeps Doctor reveal-only and Download Review reveal-current-only', async () => {
+    let releaseAttemptCreation: (() => void) | undefined
+    const attemptCreationGate = new Promise<void>((resolve) => { releaseAttemptCreation = resolve })
     const attemptId = 'command-review-attempt'
     const manifest = testDeliveryManifest(attemptId)
     const warning = testDoctorIssue({
@@ -4692,6 +4694,7 @@ describe('App', () => {
       readArtifactBytes: vi.fn(),
     }
     const createAttempt = vi.fn(async (_project: ProjectDocument, options = {}) => {
+        await attemptCreationGate
         ;(options as Parameters<(typeof ExportService)['createAttempt']>[1])?.onManifest?.(manifest)
         return attempt
       })
@@ -4706,6 +4709,14 @@ describe('App', () => {
     expect(exporter.createAttempt).not.toHaveBeenCalled()
 
     await uploadSvg(container, 'command-review')
+    await waitFor(() => expect(createAttempt).toHaveBeenCalledOnce())
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
+    await act(async () => {
+      releaseAttemptCreation?.()
+      await attemptCreationGate
+    })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await screen.findByRole('dialog', { name: 'Download Review' })
     await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
