@@ -4,9 +4,19 @@
 
 ![Calibrated icon preview with platform mask, safe zone, and Icon Doctor](assets/readme/hero.svg)
 
-**Ship one logo (or short text) as validated Android, iOS, and Web app icon packages, with real platform masks and safe zones, entirely in the browser.**
+**Compile one image, catalog icon, or short text source into validated Android, iOS, and Web app-icon packages, with governed platform masks and safe zones, entirely in the browser.**
 
 Status: **Web technical preview / limited release** (`v0.1.0`, private package). Not a public MVP claim.
+
+## Current scope
+
+[PLAN.md](PLAN.md) carries the complete implementation ledger; the full [GitHub Issues tracker](https://github.com/nardinmarcus/icon/issues) carries live work status. [#100](https://github.com/nardinmarcus/icon/issues/100) governs its product program and child tickets only, not independent maintenance, delivery, or qualification work.
+
+- **Supported now:** Android, iOS, and Web. New projects enable all three by default.
+- **Reserved, not Supported:** macOS and Windows Win32. Candidate compilers and fixtures exist, but neither target can be enabled or included in Download until its independent official-toolchain and Workbench acceptance closes.
+- **Partially delivered:** Artifact Gallery covers the active target, and Project Share has browser integration; complete Enabled Target inspection and supported-device sharing evidence remain governed work. See the PLAN ledger for current tickets.
+- **Not complete in this baseline:** Live Preflight, Pasted SVG, full Unicode Registered Font authoring, the Recipe Preset UI/lifecycle, the PNG Extras Workbench/lifecycle closure, WebP Extras, complete SVG Extras, the combined Extras Bundle, macOS/Windows enablement, cross-capability closure, and Public MVP Release Qualification.
+- **Delivery status:** current `main` is not yet traceably deployed. [#157](https://github.com/nardinmarcus/icon/issues/157) is the independent current-main Web Technical Preview delivery lane, not Public MVP Release Qualification.
 
 ## Quick start
 
@@ -26,16 +36,19 @@ Open the URL Vite prints (typically `http://localhost:5173`).
 
 Icon is a developer-facing **app icon compiler and validator**, not a general logo designer.
 
-You bring an existing mark (image, safe SVG, or short text), tune a shared recipe, preview how it sits under Android / iOS / Web masks, resolve **Icon Doctor** issues, then download one atomic ZIP for every enabled target, with integration notes and validation report.
+You bring an existing mark (catalog icon, image, safe SVG, or short ASCII text), tune a shared recipe, inspect governed Android / iOS / Web scenarios and compiled artifacts, resolve **Icon Doctor** issues, review the immutable delivery manifest, then download one atomic ZIP for every enabled target with integration notes and a validation report.
 
 ## Features
 
-- **Sources:** local PNG / JPEG / static WebP / safe SVG upload; short text with built-in licensed fonts; a few labeled samples via Try a sample
-- **Targets:** Android (adaptive, legacy, monochrome / themed, Play Store 512), iOS AppIcon catalog (Any, optional Dark / Tinted), Web (favicon, touch, regular + maskable PWA icons, manifest fragment)
-- **Calibrated preview:** platform masks, safe-zone guides, and live recipe edits
+- **Sources:** governed offline and open-source icon catalogs plus Iconify discovery; local PNG / JPEG / static WebP / safe SVG choose, drop, and clipboard intake; short ASCII text with 12 built-in licensed fonts; labeled samples
+- **Targets:** Supported Android (adaptive, legacy, monochrome / themed, Play Store 512), iOS AppIcon catalog (Any, optional Dark / Tinted), and Web (favicon, touch, regular + maskable PWA icons, manifest fragment)
+- **Calibrated preview:** platform masks, safe-zone guides, Home Screen / Canvas scenes, desktop A/B Compare, and a read-only Layers summary
+- **Scenario Gallery:** governed Android, iOS, and Web Preview Contexts, explicitly separate from compiled proof
+- **Artifact inspection:** Manifest-backed Download Review plus an active-target Artifact Gallery built from real compiled bytes
 - **Icon Doctor:** blocking errors stop export; warnings can be reviewed before download
-- **Atomic export:** Download packages all enabled targets, or none if any target is blocked
-- **Project file:** save / open `.icon-project`; browser recovery for interrupted sessions
+- **Atomic export:** Download finalizes the reviewed Delivery Compilation Attempt and packages all enabled targets, or none if any target is blocked
+- **Project file:** save / open / system-share the exact `.icon-project` bytes; browser recovery for interrupted sessions
+- **Workbench presentation:** English and Simplified Chinese, System / Light / Dark appearance, keyboard commands, and discoverable shortcut help
 - **Local-first:** after the app and assets load, core edit / preview / default three-target export can work offline
 
 ## Usage
@@ -43,23 +56,23 @@ You bring an existing mark (image, safe SVG, or short text), tune a shared recip
 1. Open the workbench empty state and **Upload** a source (or try a labeled sample).
 2. Confirm **Android**, **iOS**, and **Web** targets (new projects enable all three by default).
 3. Adjust foreground scale / position / padding / trim, background, and deterministic effects as needed.
-4. Switch targets to inspect masks and safe zones.
-5. Run through **Icon Doctor**; fix blockers before export.
-6. **Download** the atomic ZIP for every enabled target.
-7. Optionally **Save** a `.icon-project` to continue later.
+4. Switch targets or Scenario Gallery entries to inspect governed masks, safe zones, and platform contexts.
+5. Inspect real active-target files in Artifact Gallery, then run through **Icon Doctor** and fix blockers.
+6. Open **Download Review** to inspect intermediate pending / failed / ready Manifest state; confirm only the final all-ready tree, then finalize the atomic ZIP for every enabled target.
+7. Optionally **Save** or **Share** the same canonical `.icon-project` bytes to continue elsewhere.
 
-UI chrome is English in the MVP.
+The Workbench UI is available in English and Simplified Chinese. Machine identifiers, serialized contracts, Artifact paths, packaged files, and copied diagnostics remain canonical English.
 
 ## How it works
 
 <details>
 <summary>Pipeline (short)</summary>
 
-1. Import normalizes source into a project document (shared recipe + sparse target overrides).
-2. Render plans produce canonical pixels for each artifact definition.
-3. Platform adapters materialize Android / iOS / Web trees from versioned fixtures.
-4. Doctor validates structure and policy (for example maskable safe zone).
-5. Export packs artifacts, integration readmes, and a validation report into one ZIP.
+1. Import normalizes the Source into one Icon Project (shared recipe + sparse target overrides).
+2. One immutable Delivery Compilation Attempt snapshots the project and governed dependency identities.
+3. Render plans and platform adapters produce real Android / iOS / Web Artifact bytes from versioned fixtures.
+4. Immutable Delivery Manifest revisions are the sole file inventory for Download Review, Artifact Gallery, Icon Doctor projection, and final delivery.
+5. After review, the same attempt packages the final Manifest entries plus the canonical Doctor report, then reopens the ZIP to verify closure and hashes.
 
 Product contracts and release gates live in [PLAN.md](PLAN.md). Visual rules live in [DESIGN.md](DESIGN.md).
 
@@ -77,7 +90,7 @@ npm run build        # one production build (including public-file validation)
 npm run preview      # preview the production build
 ```
 
-Use focused tests while developing; pull-request CI runs the full unit suite, one build, and all three browser engines. Candidate, evidence, native, and deployment gates run only for explicit Public MVP Release Qualification work. See the [verification policy](docs/agents/verification.md).
+Use focused tests while developing; pull-request CI runs the full unit suite, one build, and all three browser engines. Candidate, evidence, and native gates run only for explicit Public MVP Release Qualification work. Deployment runs only from an explicit delivery or qualification ticket; [#157](https://github.com/nardinmarcus/icon/issues/157) is the separate current-main Web Technical Preview delivery lane. See the [verification policy](docs/agents/verification.md).
 
 ## Docs
 
