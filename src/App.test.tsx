@@ -336,9 +336,11 @@ function attemptExporterForTest(
     project: ProjectDocument,
     options?: Parameters<(typeof ExportService)['exportProject']>[1],
   ) => Promise<unknown>,
+  createAttemptGate?: Promise<void>,
 ): typeof ExportService {
   return {
     createAttempt: vi.fn(async (project, options = {}) => {
+      if (createAttemptGate) await createAttemptGate
       const attemptId = `delivery-attempt-test-${testAttemptSequence += 1}`
       const manifest = testDeliveryManifest(attemptId)
       options.onManifest?.(manifest)
@@ -2759,11 +2761,14 @@ describe('App', () => {
   })
 
   it('cancels the active ExportAttempt through its AbortSignal without creating a download', async () => {
+    let releaseAttemptCreation: (() => void) | undefined
+    const attemptCreationGate = new Promise<void>((resolve) => { releaseAttemptCreation = resolve })
     const exporter = attemptExporterForTest(
       vi.fn((_project, options) => new Promise((_resolve, reject) => {
         const signal = options?.signal
         signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
       })),
+      attemptCreationGate,
     )
     const recovery = {
       load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
@@ -2778,6 +2783,12 @@ describe('App', () => {
     })
     await expectCurrentUpload('cancel')
 
+    await act(async () => {
+      releaseAttemptCreation?.()
+      await attemptCreationGate
+    })
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel Export' }))
