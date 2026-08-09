@@ -263,7 +263,6 @@ test('graceful HTTP shutdown drains an active response before closing', async (c
 test('stops Service Worker test servers gracefully without forcing response sockets closed', () => {
   for (const file of [
     'tests/e2e/delivery.spec.ts',
-    'tests/e2e/iconify-offline.spec.ts',
     'scripts/run-w3c-browser.mjs',
   ]) {
     const source = readFileSync(file, 'utf8')
@@ -294,19 +293,35 @@ test('offline recovery waits for stable exportability instead of a transient sta
 })
 
 test('Iconify offline recovery uses stable product state instead of transient live-region copy', () => {
-  const source = readFileSync('tests/e2e/iconify-offline.spec.ts', 'utf8')
-  const start = source.indexOf('async function selectAndProveRecovery')
-  const end = source.indexOf('async function proveFreshOfflineOpen')
-  const recoveryFlow = source.slice(start, end)
+  const source = readFileSync('tests/e2e/delivery.spec.ts', 'utf8')
+  const journeys = [
+    [
+      "test('selects, saves, reopens, recovers, and exports the verified offline icon catalog'",
+      "test('fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline'",
+    ],
+    [
+      "test('fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline'",
+      "test('isolates one exact sparse scale edit through project, recovery, Preview, Doctor, and ZIP outputs'",
+    ],
+  ]
 
-  assert.notEqual(start, -1)
-  assert.notEqual(end, -1)
-  assert.doesNotMatch(recoveryFlow, /getByRole\('status'\)\)\.toContainText\('Restored recovery snapshot'\)/)
-  assert.match(recoveryFlow, /getByRole\('region', \{ name: 'Network status' \}\)\)\.toContainText\('Offline'\)/)
-  assert.match(recoveryFlow, /getByRole\('group', \{ name: 'Current source' \}\)\)\.toContainText/)
-  assert.match(recoveryFlow, /getByLabel\('Rendered icon preview'\)\)\.toBeVisible\(\)/)
-  assert.match(recoveryFlow, /expect\(requests\)\.toHaveLength\(requestCount\)/)
-  assert.match(recoveryFlow, /expect\(await saveProject\(page\)\)\.toEqual\(projectBytes\)/)
+  for (const [startMarker, endMarker] of journeys) {
+    const start = source.indexOf(startMarker)
+    const end = source.indexOf(endMarker)
+    const recoveryFlow = source.slice(start, end)
+
+    assert.notEqual(start, -1)
+    assert.ok(end > start)
+    assert.doesNotMatch(recoveryFlow, /getByRole\('status'\)\)\.toContainText\('Restored recovery snapshot'\)/)
+    assert.match(recoveryFlow, /getByRole\('region', \{ name: 'Network status' \}\)\)\.toContainText\('Offline'\)/)
+    assert.match(recoveryFlow, /expectCurrentSource\(page,/)
+    assert.match(recoveryFlow, /getByLabel\('Rendered icon preview'\)\)\.toBeVisible\(\)/)
+    assert.match(recoveryFlow, /recoverySnapshot\(page\)/)
+    assert.match(recoveryFlow, /clickProjectAction\(page, 'Save Project'\)/)
+    assert.match(recoveryFlow, /getByLabel\('Open Project'\)\.setInputFiles/)
+    assert.match(recoveryFlow, /icon-doctor\.json/)
+    assert.match(recoveryFlow, /getByRole\('button', \{ name: 'Download ZIP' \}\)/)
+  }
 })
 
 test('production Firefox accepts an interactive future document without waiting for DOMContentLoaded', async () => {
@@ -702,7 +717,6 @@ test('fails closed with zero application body when uncontrolled WebKit reaches t
 test('routes every stopped-server offline reload through an explicit engine strategy', () => {
   for (const [file, expectedCalls] of [
     ['tests/e2e/delivery.spec.ts', 5],
-    ['tests/e2e/iconify-offline.spec.ts', 2],
   ]) {
     const source = readFileSync(file, 'utf8')
     assert.doesNotMatch(
