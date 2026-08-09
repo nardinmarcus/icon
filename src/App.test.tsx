@@ -3737,6 +3737,8 @@ describe('App', () => {
 
   it('uses the visible Preview Context as the narrow-layout Fix destination', async () => {
     stubNarrowLayout()
+    let releaseAttemptCreation: (() => void) | undefined
+    const attemptCreationGate = new Promise<void>((resolve) => { releaseAttemptCreation = resolve })
     const warning = testDoctorIssue({
       issueId: 'narrow-maskable-scale',
       ruleId: 'web.maskable.safe-zone',
@@ -3750,10 +3752,17 @@ describe('App', () => {
         await options?.reviewWarnings?.([warning])
         throw new DOMException('Cancelled.', 'AbortError')
       }),
+      attemptCreationGate,
     )
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'fix-narrow-layout')
+    await act(async () => {
+      releaseAttemptCreation?.()
+      await attemptCreationGate
+    })
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
