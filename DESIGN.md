@@ -1,8 +1,8 @@
 ---
-version: "1.0"
+version: "1.1"
 name: "Icon — Calibrated Gallery"
 status: "project design source of truth"
-last_updated: "2026-07-26"
+last_updated: "2026-08-09"
 description: "An Apple-influenced, artifact-first workbench for compiling and validating Android, iOS, and Web app icon assets. The icon preview is the exhibit; UI chrome recedes into precise surfaces, hairlines, and one Compiler Blue."
 reference:
   - "/Users/dapeng/design/getdesign-design-md/DESIGN-apple.md"
@@ -17,9 +17,23 @@ PLAN.md 为准；本文件负责把这些合同翻译为可实现的界面规则
 PLAN.md，再修改本文件，不允许由运行时缓存、旧截图或临时样机反向覆盖两者。
 
 参考 Apple 的产品优先、单一动作色、克制层级、材质与动效原则，但不复制 Apple 的
-品牌、文案、图标、设备图、营销布局或专有素材。MVP 界面使用 English；本文使用中文
-描述规范。所有 UI 文案集中管理，为后续本地化保留边界。frontmatter 中的 reference
+品牌、文案、图标、设备图、营销布局或专有素材。Workbench 的人类可见界面支持 English
+与简体中文；machine ID、serialized contract、Artifact path、packaged file 与 copied diagnostics
+保持 canonical English。本文使用中文描述规范。frontmatter 中的 reference
 只记录设计来源，不是构建或运行时依赖。
+
+## 0. 当前实现基线
+
+完整实现账本与可变 Issue 状态以 PLAN 和 GitHub Issues tracker 为准；本节只保留会影响界面诚实性的必要摘要，防止把 domain core 或候选 target 误写成用户已可用能力。
+
+| 层级 | 当前设计事实 |
+|---|---|
+| 已进入 Workbench | Icons/Image/Text/Examples Source tabs；Home Screen/Canvas、calibration guides、Scenario Gallery、A/B Compare、Layers；active-target Artifact Gallery；Manifest-backed Download Review；Icon Doctor/Fix；Save/Open/Project Share；中英文 Display Locale；System/Light/Dark Appearance；command registry、shortcuts 与 Help。 |
+| 当前限制 | Text UI 仍是 1–12 个 U+0020–U+007E 字符；Artifact Gallery 只完整覆盖 active target；Project Share 的真实支持设备证据与 Live Preflight 仍受各自验收约束，状态见 PLAN。 |
+| 有核心但无完整表面 | Unicode grapheme policy、Recipe Preset catalog/diff/apply-by-value domain、PNG Extras compiler、Extras SVG eligibility/serializer core，以及 macOS/Windows candidate compilers。它们不能显示成已完成入口、Supported Target 或可下载能力。 |
+| Reserved Targets | macOS 与 Windows Win32 只可作为候选/保留状态出现在内部事实中；完整 Target Slice 验收关闭前，用户不可启用，Target rail、Scenario/Artifact Gallery、Doctor 与 Download 也不得暗示已支持。 |
+| 仍未交付 | Pasted SVG、完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras Workbench/lifecycle 收口、WebP Extras、完整 SVG/combined Extras、所有 Enabled Targets Gallery、两个新 Supported Targets、Live Preflight 与跨能力收口。 |
+| 发布语言 | 当前产品只能显示 Web Technical Preview。Public MVP 必须等待 future fresh candidate 的完整 qualification；历史证据、部署可访问或自动测试通过都不能改变该标签。 |
 
 ## 1. 视觉主题与氛围
 
@@ -275,8 +289,7 @@ UI 英文与数字：
 - 桌面高度 52px，移动高度至少 52px，并适配 safe-area-inset-top。
 - background 为 surface 的 88% alpha；backdrop-filter: saturate(180%) blur(20px)。
 - 底部只有 1px hairline，无 box-shadow。
-- 左：产品名或 File 菜单；中：可空项目名与保存状态；右：Save/Open 的收纳入口、Theme、
-  唯一 Download。
+- 左：产品名；中：可空项目名与保存状态；右：Appearance、Display Locale、File actions（Save/Share/Open/Clear）、Undo/Redo、Help 与唯一 Download。
 - 顶栏不复制 Apple global nav，不出现 Apple logo、设备图或营销导航。
 - 离线、只读恢复、可用更新用顶栏下方的 full-width banner 表达，不挤进项目名。
 - `Offline ready` 仅更新固定高度的 app-bar phase；不得在交互控件上方迟到插入成功 banner 并推动工作区。
@@ -284,6 +297,7 @@ UI 英文与数字：
 ### 4.4 Target rail
 
 - Android、iOS、Web 默认全部 enabled。
+- `macos` 与 `windows-win32` 当前为 Reserved Target，不进入可交互 rail，也不能以 disabled option 暗示用户即将获得 Supported 输出。
 - 每个 target item 包含平台名、enabled 状态、当前诊断摘要和是否存在 sparse override。
 - activeTarget 只决定当前预览与编辑上下文；不得用视觉语言暗示 Download 只导出当前目标。
 - active item 使用 Compiler Blue 文字、soft background 和 2px 内 focus ring；不使用左侧色条。
@@ -300,7 +314,8 @@ UI 英文与数字：
 - Primary：Upload；Secondary：Try a sample；同时支持 drag/drop 与 paste。
 - hover 只在 fine pointer 设备显示边框强化；拖入文件时用 Compiler Blue soft surface。
 - 错误在上传区内联显示，说明文件、问题和下一步。拒绝文件时必须保留当前项目。
-- Image、Text、Examples 是互斥 source mode，使用 segmented control 或 tabs；不混成三张同权卡片。
+- Icons、Image、Text、Examples 是互斥 source mode，使用可访问 tabs；不混成四张同权卡片。Icons 提供 governed catalog search/category/results，来源、许可证、品牌标记和离线/缓存状态不能藏起。
+- Pasted SVG 完成独立验收前不得出现空壳入口或把 clipboard file paste 误写成 raw-SVG-text support。
 - Future AI 上线前不得在 MVP 留“Coming soon”按钮占位。
 
 ### 4.6 Inspector 与属性控件
@@ -327,7 +342,9 @@ Inspector 固定显示三类用户意图：
 字段合同：
 
 - Source / Image：文件摘要、Replace、原始与规范化尺寸；损坏、多帧、格式伪装或超限时整文件拒绝。
-- Source / Text：Text 与 Font 使用单列原生表单，草稿通过明确的 Use Text / Update Text 操作原子编译并提交；一次成功 Apply 对应一次 Undo，失败保留当前有效 Source。12 款内置字体的选项继续使用 UI 字体显示，不用目标字体制造假预览。
+- Source / Icons：搜索、分类、结果选择、style 和可用 color control 都复用 canonical catalog service；选中摘要持续显示 provider、collection、variant、license/attribution 与 brand/trademark 提示。
+- Source / Text：当前输入明确标注 1–12 个 U+0020–U+007E 字符。Text 与 Font 使用单列原生表单，草稿通过明确的 Use Text / Update Text 操作原子编译并提交；一次成功 Apply 对应一次 Undo，失败保留当前有效 Source。12 款内置字体的选项继续使用 UI 字体显示，不用目标字体制造假预览。
+- Source / Text 的 Unicode grapheme、weight 与 letter-spacing 控件只有在实际 font-bound shaping 和完整 lifecycle 关闭后才能替换当前 ASCII 表面；现有 grapheme policy module 本身不构成 UI 交付。
 - Source / Text 状态：空输入显示版本化字符边界；检查/编译时使用局部 `aria-busy`；缺字、字体完整性或 outline/raster 失败以内联 Error 关联字段，且不得移动焦点。系统字体、CSS font、`FontFace` 与 Canvas `fillText` 不参与 Source 渲染。
 - 已提交 Text 摘要显示原文、字体名与 glyph 数；项目保存 intent 与内嵌 canonical bitmap。历史项目即使字体 registry 已更新仍按内嵌资产预览和导出，只有再次编辑文字或字体时才要求精确字体版本可用。
 - Source / Examples：Image 与 Examples 使用可访问 tabs；少量 Sample 来自带版本与完整性校验的 CC0 registry，选择后仍经同一安全 path-only SVG importer。项目嵌入规范化资产并保留 sample 身份，不依赖运行时 registry 还原画面。
@@ -380,7 +397,7 @@ Preview stage 是界面唯一视觉焦点。
 ### 4.8 Segmented control、tabs 与 disclosure
 
 - 2–4 个互斥视图使用 segmented control，例如 Home Screen / Canvas。
-- Image / Text / Examples 若内容区域与 URL/状态语义明显，使用 tabs；tab 支持方向键、Home、End。
+- Icons / Image / Text / Examples 使用 tabs；tab 支持方向键、Home、End。
 - Android / iOS / Web target rail 不同时充当 enabled 控件和 tab；启用状态与 active 状态必须分开。
 - Advanced、Customize 和平台细项使用 disclosure；Error 不能因 disclosure 收起而消失。
 - selected surface 使用 1px hairline + Compiler Blue focus，不依赖 shadow。
@@ -399,7 +416,7 @@ Icon Doctor 是持久区域，不是导出后才出现的 modal。
 行为：
 
 - Error 是可重复规则证明的阻断错误；Download 不产生 ZIP。
-- Warning 是启发式风险；用户确认后才可导出，并记录到 ExportAttempt。
+- Warning 是启发式风险；用户确认后才可导出，并记录到同一 Delivery Compilation Attempt。
 - Info 不要求确认。
 - 视觉 warning 不得自动修改配方；Fix 必须先回到 Preview。
 - 过滤、展开和选中状态按实例管理，不能用一个全局布尔量控制全部条目。
@@ -408,17 +425,22 @@ Icon Doctor 是持久区域，不是导出后才出现的 modal。
 - Doctor 必须显示当前 foreground effect intent，并明确 monochrome 使用 effect-free 派生；平台输出因效果从 vector 转为 raster 时仍要逐层显示实际格式与校验结果。
 - 无结果、规则不可用、permission、error 必须与真正的零诊断区分。
 - 更新后规则变化时展示 structured diff，要求用户确认；旧 runtime cache 不能覆盖当前 fixture。
+- Live Preflight 若交付，必须明确显示 `Partial` 与 snapshot identity，只投影 canonical Doctor rules；完整 Icon Doctor 仍是唯一 Download-readiness authority。该能力完成独立验收前，不得把普通 `Ready to validate` 状态称为 Live Preflight。
 
-### 4.10 Download 与 ExportAttempt
+### 4.10 Download、Download Review 与 Delivery Compilation Attempt
 
 - Download 是唯一蓝色实心动作，始终表示全部 enabled targets。
-- 点击后冻结 ProjectDocument、enabled targets 与 fixture hashes，并锁定编辑。
+- 点击后冻结 ProjectDocument、enabled targets 与 dependency identities，创建一个 immutable Delivery Compilation Attempt 并锁定编辑。
 - 底部出现 64px frosted progress rail，按平台与 render / encode / validate / package 显示真实阶段。
 - 已知进度使用 progress bar；未知阶段使用 indicator，禁止伪造百分比。
 - 导出期间唯一可用动作是 Cancel。
 - Cancel、任一 target Error、encode、package 或最终校验失败都销毁全部 staging artifacts。
 - 失败后自动展开相关 Doctor group，并提供 Fix；不提供 partial ZIP。
-- 成功只触发一次浏览器下载，然后用 Toast 告知文件名和覆盖目标。
+- Download Review 随 attempt 展示 intermediate Manifest revisions，按 Enabled Target 呈现 pending/failed/ready、真实 path/format/byte/hash 和固定 Doctor envelope；不预测文件，也不允许编辑或选择部分交付。
+- Review 的 tree selection 只改变检查。只有 final all-ready Manifest 才启用确认；用户显式确认后 finalize 同一个 attempt，不重新 render 或建立第二份清单；ZIP 复开校验完成才触发一次浏览器下载。
+- Artifact Gallery 使用该 attempt 的真实 compiled bytes。当前表面只完整覆盖 active target；所有 Enabled Targets 的独立验收完成前，不能用 tab/rail 假装它们都已准备。
+- Scenario Gallery 继续与 Artifact Gallery 分开：前者是 fixture-backed contextual simulation，后者是 compiled evidence；二者都不是 official-toolchain 或 device certification。
+- 下载完成后用 Toast 告知文件名和覆盖目标。
 - Export progress 使用 aria-live polite；失败与完成要把焦点移动到对应状态标题，Cancel 后返还 Download。
 
 ### 4.11 Dialog、popover、sheet 与 Toast
@@ -431,9 +453,10 @@ Icon Doctor 是持久区域，不是导出后才出现的 modal。
 - Toast 位于视口底部安全区上方，3–5 秒消退，aria-live polite，可手动关闭；Undo Toast 在时限内保持可操作。
 - 错误不能只存在于 Toast，必须在对应 surface 持久显示。
 
-### 4.12 Save、Open、恢复、离线与更新
+### 4.12 Save、Share、Open、恢复、离线与更新
 
 - Save / Open 使用原生文件选择路径，状态文案明确为 .icon-project。
+- Share 调用 canonical Save 一次，并把返回的同一组 `.icon-project` bytes 交给 system file sharing；unavailable 时回退 Save，rejected/cancelled/failed 时保留项目与显式下一步。不得出现 share URL、hosted project、loose JSON 或第二套 schema。
 - 未保存修改时离开页面必须警告；自动恢复不能假装等同正式 Save。
 - IndexedDB 不可用时显示 non-dismissible session banner：
   “Auto-recovery is unavailable. Save an .icon-project before leaving.”
@@ -698,7 +721,7 @@ Entry → Progress → Result → Exception → Recovery → Exit 必须完整�
 - Modal：中心 origin，opacity 0 + translateY(8px) + scale(.96) 进入；Esc 立即响应。
 - Disclosure：内容高度变化优先使用可访问的 CSS grid rows 或无动画切换；不得用固定 max-height。
 - Toast：从固定底部位置进入，退出更快；标签页隐藏时暂停自动消退。
-- Theme change：直接切换 token，不做全页长时间 crossfade，避免掩盖 PreviewContext。
+- Appearance Preference change：直接切换 token，不做全页长时间 crossfade，避免掩盖 PreviewContext。
 - Doctor item：新增诊断用短暂 background-color 提示，不位移整列。
 - Export rail：从底部 translateY 进入；Cancel 后在 staging 清理完成前显示 “Canceling…”。
 - Success：不播放烟花、彩屑或弹跳；一次轻量 check transition 足够。

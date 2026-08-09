@@ -1,14 +1,14 @@
 # Icon：开发者级 App Icon 资产编译器产品与实施计划
 
-> 日期：2026-07-25
-> 版本：v2.1（双路线决策版）
+> 日期：2026-08-09
+> 版本：v2.2（权威性增量盘点版）
 > 状态：产品与发布合同已冻结为两条独立路线。**Product MVP / Web Technical Preview** 可以持续交付和改善，不等待发布资格路线；**Public MVP Release Qualification** 仍要求同一冻结候选完成 Android、iOS、Web、真实浏览器、真人无障碍、用户任务和目标设备的全部证据。旧 #62/#65 macOS 资格路线已停止，不得阻断产品路线，也不得被解释为 Public MVP 已通过。对外冻结边界保持：当前线上 Web 仅为 **Web technical preview / limited release**。
 > 项目目录：`/Users/dapeng/projects/icon`  
 > 内部代号：`Icon`，不作为最终公开品牌
 
 ## 0. 文档权威性
 
-本文是产品范围、平台输出、项目格式和发布门禁的单一事实源。旧版计划、访谈过程和运行时缓存均不能覆盖本文；实施任务可以拆分本文，但不得悄悄改变本文的硬合同。
+本文是产品范围、平台输出、项目格式和发布门禁的单一事实源；所有实施、维护、交付和资格工作的实时 tracker 是完整 GitHub Issues 集合。#100 只负责其产品 program 与子票，不覆盖独立的 #84、#157 或 Public MVP Release Qualification 路线。文档与 tracker 发生账实冲突时必须对账，不能用 Issue 状态替代代码，也不能用已存在的候选代码替代 Supported Target 验收。旧版计划、访谈过程和运行时缓存均不能覆盖本文；实施任务可以拆分本文，但不得悄悄改变本文的硬合同。
 
 实现细节若不改变产品范围、用户数据安全或发布承诺，由实现者按“最小、确定、可验证”原则决定，不再逐项发起产品访谈。只有无法合理推断且会改变硬合同的事项才重新请求决策。
 
@@ -48,18 +48,32 @@
 
 两条路线共享产品合同，但不共享完成状态。产品变更可以使旧资格候选失效，并要求资格路线以后从当时的 clean `main` 冻结新候选；这不构成暂停产品路线的理由。Web Technical Preview 必须持续使用诚实的预览标签，不能把线上可访问、自动测试通过或历史候选证据写成 Public MVP 资格通过。
 
+### 2.2 当前实施基线与剩余承诺
+
+下表是绑定 `be04e80` 的完整实施账本摘要；后续状态以对应 GitHub Issue 的新证据更新，而不是一律归入 #100。“Issue 已关闭”“存在 branch/候选模块”或“focused test 通过”都不能单独提升产品声明。
+
+| 状态 | 当前事实 |
+|---|---|
+| Supported Targets | Android、iOS、Web；新项目默认全部启用。它们进入 Preview、Delivery Compiler、Download Review、Artifact Gallery、Icon Doctor 和原子 Download。 |
+| Reserved Targets | `macos`、`windows-win32`。候选 compiler、fixture、materializer 与验证 harness 已存在，但 registry 仍标记 `reserved`；在 #123/#125 分别完成官方工具链和完整 Workbench 验收前不可启用、不可称 Supported。 |
+| 已进入 Workbench | 中英文 Display Locale、System/Light/Dark Appearance、命令 registry 与快捷键帮助、Scenario Gallery、Manifest-backed Download Review、active-target Artifact Gallery、Project Share、A/B Compare、Layers、Icon Doctor Fix，以及完整图标目录 Source。 |
+| 已有部分核心、尚未形成完整用户能力 | #109 的 lazy target scheduler；#116 的 Unicode grapheme policy；#117 的 preset catalog/diff/apply-by-value domain；#118 的 deterministic PNG Extras compiler；#120 的 Extras SVG eligibility/serializer core；#122/#124 及后续合入的 macOS/Windows candidate infrastructure。 |
+| 仍需闭合 | #84、#109、#111、#114–#121、#123、#125、#126，以及 triage 后继续保留的原始 backlog（含 #78 的账实对账）。#111 Live Preflight、#115 Pasted SVG、完整 Unicode Registered Font shaping、Preset UI/lifecycle、PNG Extras Workbench/lifecycle、WebP、完整 SVG/combined Extras 与两个新 Supported Target 都不能按部分代码宣称完成。 |
+| 已发现的 tracker 漂移 | #78 仍 OPEN，但 desktop Layers 已在 `main`。它必须对账，当前文档按代码事实视为“能力已存在/票据未关闭”。#111 已重开，与当前源码缺少 Live Preflight 的事实一致。 |
+| 发布状态 | Product MVP 核心链可作为 Web Technical Preview 使用；当前 main 尚无可追溯部署，独立 delivery lane #157 负责该闭环。Public MVP 的 fresh-candidate 全量资格是另一条独立路线，目前未获声明。 |
+
 ## 3. 用户目标与成功指标
 
 ### 3.1 核心用户任务
 
 用户无需手工掌握 density、Asset Catalog、maskable safe zone 或 XML/JSON 结构，即可：
 
-1. 上传已有 Logo 或源图；也可输入短文本或试用少量示例素材。
+1. 从 governed Icons catalog 选择图标、上传已有 Logo/源图、输入短文本，或试用少量示例素材。
 2. 调整前景构图、背景和确定性效果。
-3. 在 Android、iOS、Web 的平台上下文中检查安全区与外观。
+3. 在 Android、iOS、Web 的 Preview Context 与 Scenario Gallery 中检查安全区和外观，并在 Artifact Gallery 中检查真实 active-target 产物。
 4. 处理 Icon Doctor 的阻断错误或确认启发式警告。
-5. 一次下载包含全部启用目标、集成说明和验证报告的原子 ZIP。
-6. 保存可完整往返的 `.icon-project`，以后继续编辑。
+5. 在 Download Review 中检查 intermediate Manifest 状态，只确认 final all-ready file tree，再一次下载包含全部启用目标、集成说明和验证报告的原子 ZIP。
+6. 保存或通过系统 file sharing 传递可完整往返的 `.icon-project`，以后继续编辑。
 
 ### 3.2 MVP 指标
 
@@ -81,15 +95,18 @@
 
 #### 素材来源
 
-- **Image（主入口）**：本地选择、拖放、粘贴 PNG、JPEG、静态 WebP 或安全 SVG。
-- **Text**：单段短文本，12 款许可证已核对的内置字体。
-- **Examples**：仅提供少量明确标为示例的内置矢量素材；不提供完整 Material Symbols 浏览器和搜索器。
+- **Icons**：可搜索的 governed catalog，包含离线核心、固定版本开源集合、Emoji/Brands 分类与 Iconify discovery；选中后保存 canonical asset、来源与许可证信息，不把运行时目录当项目事实源。
+- **Image**：本地选择、拖放、粘贴 PNG、JPEG、静态 WebP 或安全 SVG。
+- **Text（当前）**：单行 1–12 个 U+0020–U+007E 字符，使用 12 款许可证已核对、版本锁定的内置字体。
+- **Examples**：少量明确标为示例的内置矢量素材。
 
 首次进入是空白上传态，主操作为上传素材，次操作为 Try a sample。样例不会让空白项目在用户不知情时变成可直接导出的默认作品。
 
-Text 保持单段短文本与 12 款内置字体。精确字符范围和长度由 Slice 3 的字体覆盖 fixture 决定，不再追加产品访谈；无论最终边界如何，所选字体必须包含全部字形，字体未加载或缺字时阻断导出，且不得使用系统字体或 Inter 静默回退。
+当前 Text 保持单行短文本与 12 款内置字体；精确边界由下一段的 Slice 3F v1 合同固定。#116 的 Unicode 扩展同样要求所选 Registered Font 包含全部字形，字体未加载、缺字或 provenance 漂移时阻断提交，且不得使用系统字体或 Inter 静默回退。
 
 Slice 3F v1 将输入冻结为 NFC 后 1–12 个 U+0020–U+007E Unicode 标量，拒绝首尾空格、控制字符、换行、combining mark、emoji 与双向文本。内置字体固定为 ABeeZee、Anton、Bungee、Crimson Text、DM Serif Display、Pacifico、Press Start 2P、Space Mono、UnifrakturCook、Righteous、Saira Stencil One、Rubik Mono One 的单一静态 style；字体字节、family/version/style、许可证、来源 commit 与 SHA-256 全部进入版本化 registry。
+
+#116 承诺把当前 ASCII 边界扩展为 1–12 个 Unicode grapheme clusters、CJK 等受治理字形、Registered Font weights 与确定性 letter spacing。`be04e80` 已包含 grapheme policy 核心，但 Workbench 仍使用上述 ASCII 校验，且实际 font-bound shaping 与完整生命周期未闭合；不得把该核心模块描述为用户已可用的 Unicode Text Source。
 
 Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code point 校验 cmap、应用固定 advance/kerning 并生成 outline，随后一次栅格化为透明 sRGB canonical PNG。ProjectDocument 同时保存可编辑 Text intent、font/registry/renderer provenance 与内嵌 bitmap；Preview、RenderPlan 和 Android/iOS/Web adapter 永远只消费该 bitmap。不得使用 `FontFace`、CSS font、Canvas `fillText`/`measureText` 或系统 fallback，Text/Monogram 固定不具备 VectorDrawable 资格。
 
@@ -110,29 +127,33 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 - Android：Legacy、Adaptive、Themed、round icon 和独立 Play Store 512 子配置。
 - iOS：经当前 Xcode 验证的 AppIcon Asset Catalog，支持 Any 及用户显式启用的 Dark/Tinted 变体。
 - Web：favicon、touch icon、普通 PWA icon、maskable icon 和可合并的 manifest `icons` 片段。
-- `.icon-project` Save/Open、恢复快照、会话内 Undo/Redo。
-- 亮/暗主题、桌面与移动响应式布局、Icon Doctor、原子 ZIP、基础离线能力。
+- `.icon-project` Save/Open/Project Share、恢复快照、会话内 Undo/Redo。
+- 中英文 Display Locale、System/Light/Dark Appearance、桌面与移动响应式布局、命令快捷键与 Help。
+- Scenario Gallery、active-target Artifact Gallery、Manifest-backed Download Review、Icon Doctor、原子 ZIP 与基础离线能力。
 
 ### 4.2 MVP 明确不做
 
 - 账号、团队协作、云端素材或项目同步。
 - 远程图片 URL、GIF、动画 WebP、APNG、HEIC、PSD。
-- 背景移除、完整素材市场、全量 Material Symbols 搜索。
+- 背景移除或无治理的素材市场。
 - 自定义字体上传、Mesh、纹理和通用图层编辑器。
 - URL 配方分享；项目分享只使用 `.icon-project`。
 - Badge 资产导出。系统通知 badge 以后只能作为 `PreviewContext` 模拟层。
 - Apple Icon Composer 原生文件生成承诺。
-- macOS、watchOS、tvOS、Android TV；visionOS 不在已承诺路线中。
+- 当前 Supported Target 不包含 macOS、Windows、watchOS、tvOS 或 Android TV；其中 macOS 与 Windows Win32 已由 #100 明确承诺为独立、opt-in Target Slice，其他平台仍延期。visionOS 不在已承诺路线中。
 - AI 生成或任何需要上传当前素材的能力。
 
-### 4.3 MVP 后已承诺路线
+### 4.3 #100 后续已承诺闭环
 
-按以下顺序推进，不能用后续功能拖延 MVP：
+以下承诺按依赖推进，但无阻塞且文件边界独立的 Issue 可以在不同 task/worktree 中并行。每一项仍由自己的 Issue 验收，不能用本表代替 tracker：
 
-1. **Apple modern + System Appearance Lab + PWA 硬化**：内部 Default/Dark/Mono 模型、Clear/Tinted 与 Light/Dark 预览上下文、经当前 Xcode 验证的原生 Icon Composer 文件或 Handoff Bundle，以及通知 badge 预览。PWA 部分只补安装 UX、长期缓存治理和回滚演练；基础离线、安全更新交接和关键更新阻断仍是 MVP 门禁。该里程碑只交付 iOS/iPadOS handoff，不提前开放 macOS、watchOS 或 tvOS 输出。
-2. **完整创作能力**：Mesh Gradient、12 种纹理、自定义字体上传；自定义字体不嵌入项目，只保存 fingerprint、原始文本和已用 glyph outline。没有匹配字体时可以按 outline 渲染，但重新编辑文本前必须 relink。
-3. **Extended-platform assets 批次**：macOS、watchOS、tvOS、Android TV 全部验收后一次公开发布，不拆成对外增量；不包含 visionOS 和 Play Store Banner。
-4. **用户可选使用的 AI source generator**：作为已承诺的后续能力，只生成可继续编辑的源图，不代替平台渲染、校验或最终导出。
+1. **交付检查闭环**：#109 完成所有 Enabled Targets 的 lazy Artifact Gallery；#111 按验收交付 canonical Icon Doctor Live Preflight。
+2. **受控创作与工作流**：#114 补真实支持设备 Share Sheet 证据；#115 交付经同一 safe-SVG 合同的 Pasted SVG；#116 完成 Unicode Text 与 Registered Fonts；#117 完成 preset diff、UI、Undo/Redo、recovery 与 Save/Open 生命周期。
+3. **独立 Extras Compiler**：#118 保留已合入的 deterministic PNG 核心，补齐双语 Workbench、可见范围、取消/stale lifecycle 与最大 PNG 请求验收；其关闭后 #119 与 #120 可并行补齐 deterministic WebP 和完整 SVG 闭环；#121 最后关闭三格式最大请求、archive bound、取消和性能合同。Extras 始终独立于平台 Delivery Manifest 与 Download。
+4. **独立平台 Target Slices**：#123 与 #125 可并行完成 macOS Asset Catalog 和 Windows Win32 的官方工具链验收与 Workbench enablement。二者分别获得 Supported Target 身份，不再与 watchOS/tvOS/Android TV 捆绑成一次批次。
+5. **跨能力收口**：所有前置 Issue 关闭后，由 #126 做代表性的 real-build、offline、accessibility、performance 与 cross-browser 一致性验证；不把这些高成本门禁复制到每个普通 Issue。
+
+#99 继续承载明确延期的通用创作能力，例如任意旋转/翻转、渐变与纹理扩展、任意 mask、badge、丰富文字布局和通用图层编辑器。它们只有经过独立 compiler-first 规格与子票后才进入交付；AI source generator、Apple layered Icon Composer、watchOS/tvOS/Android TV 等也保持 deferred，不属于 #100 当前闭环。
 
 ## 5. 交互与状态规则
 
@@ -151,6 +172,7 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 ### 5.2 目标生命周期
 
 - 新项目默认启用三目标。
+- 当前 registry 只有 Android、iOS、Web 为 Supported；`macos` 与 `windows-win32` 是 Reserved，不能通过 UI 或项目迁移启用。
 - Remove target 实际为禁用：排除预览矩阵与导出，但保留该目标覆盖。
 - Reset target 才清除其覆盖；该操作进入 Undo 历史。
 - Download 总是处理全部启用目标；用户必须显式禁用目标，不能由导出器自动跳过。
@@ -164,9 +186,10 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 
 ### 5.4 导出期间
 
-- 导出时锁定编辑，只允许 Cancel。
+- 点击 Download 后建立一个不可变 Delivery Compilation Attempt；准备期间锁定编辑，只允许 Cancel。
 - 展示平台与阶段级进度，例如 render、encode、validate、package。
 - Cancel 或任一阻断错误都销毁暂存产物，不提供部分 ZIP。
+- Download Review 必须随 attempt 展示 intermediate Manifest revisions，包括真实的 pending、failed 与 ready 状态；只有 final all-ready Manifest 就绪后才允许用户确认并 finalize 同一个 attempt，不得重新渲染或生成第二份文件清单。
 
 ### 5.5 桌面与移动
 
@@ -177,8 +200,8 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 
 ### 5.6 UI shell 与视觉基线
 
-- MVP 使用英文界面；所有产品文案集中管理，为后续中文等本地化保留边界。
-- 首次访问跟随系统明暗主题，用户选择持久化；同时支持 `prefers-reduced-motion`。
+- Workbench 的人类可见界面支持 English 与简体中文；machine ID、serialized contract、Artifact path、packaged file 和 copied diagnostics 保持 canonical English。
+- Appearance Preference 支持 System、Light、Dark 并在本机持久化；System 持续跟随操作系统变化，同时支持 `prefers-reduced-motion`。Display Locale 与 Appearance 都不进入 Icon Project 或改变输出。
 - 桌面采用两列工作台：左侧固定槽位编辑器，右侧预览与 Doctor；不设置阻挡首次任务的营销首页。
 - 移动顺序为目标列表、预览、属性编辑；Download 始终是唯一高强调操作。
 - 视觉使用自有、克制的工具型系统：实体面板、清晰边框、有限阴影与 150–200ms 短过渡；不使用参考产品品牌、设备图或成套视觉表达。
@@ -228,14 +251,15 @@ VectorDrawable 资格使用的 path-only 子集由锁定的 PathKit 1.0.0 先按
 
 从 MVP 起，渲染阶段使用有序 group/layer tree；用户界面与持久化文档仍保持 Source、Foreground、Background 等固定意图槽位，不开放通用图层编辑器。SceneTree 由这些意图和稀疏覆盖确定性派生，不作为第二份持久化事实源。
 
-状态分为四个边界：
+状态分为五个边界：
 
-- `ProjectDocument`：`schemaVersion`、项目名、启用目标、source、foreground、background、目标/appearance/maskable/Play Store 稀疏覆盖，以及上次保存时的 spec baseline；不保存派生 SceneTree。
-- `SessionState`：当前目标、PreviewContext、UI 偏好、Undo/Redo 栈，以及 A/B Compare 开启时的临时冻结基线。
-- `ExportAttempt`：不可变 ProjectDocument 快照、启用目标、fixture hash、阶段进度，以及仅对当前配方和规则有效的警告确认。
+- `ProjectDocument`：`schemaVersion`、项目名、启用目标、source、foreground、background、目标/appearance/maskable/Play Store 稀疏覆盖、可选的 applied preset provenance，以及上次保存时的 spec baseline；不保存派生 SceneTree。
+- `SessionState`：当前目标、PreviewContext、Display Locale、Appearance、UI 选择、Undo/Redo 栈，以及 A/B Compare 开启时的临时冻结基线。
+- `Delivery Compilation Attempt`：不可变 ProjectDocument 与 dependency identity 快照、调度状态、实际 Artifact bytes、阶段进度，以及仅对当前快照和规则有效的警告确认。
+- `Delivery Manifest revision`：一个 attempt 的唯一版本化文件清单，只记录已真实完成的 Artifact 与每个 target 的 pending/ready/failed 状态；最终 all-ready revision 是 Download 文件权威。
 - `RecoverySnapshot`：IndexedDB 中对 ProjectDocument、素材 Blob 和恢复元数据的可丢弃快照。
 
-Canvas、ImageBitmap、Object URL 和 preview data URL 不进入 ProjectDocument。警告确认绑定 `recipe hash + target + fixture hash + rule ID`，只属于当前 ExportAttempt；相关编辑、目标变化或规范变化后自动失效。
+Canvas、ImageBitmap、Object URL、preview data URL、Gallery 选择、compiler cache、Extras request 和 Extras output 不进入 ProjectDocument。警告确认绑定 immutable attempt identity 与 rule ID，只属于当前 Delivery Compilation Attempt；相关编辑、目标变化或规范变化后自动失效。
 
 ### 7.2 RenderPlan 与 PreviewContext
 
@@ -253,7 +277,7 @@ Canvas、ImageBitmap、Object URL 和 preview data URL 不进入 ProjectDocument
 - A 是不可编辑的视觉参照，B 是唯一编辑权威。配方编辑、Undo/Redo 与 target / iOS appearance 交付开关只更新 B；两侧分别标明捕获时与当前的 `Delivered` 或 `Preview only` 状态。
 - `Update baseline` 用当前完整 B 替换 A，不创建 history、dirty 或 recovery 变化；A 与 B 的 ProjectDocument 完全相同时禁用该动作并显示 `No project changes since baseline`。`Exit compare` 只丢弃 A；不提供 Apply、Restore、Promote、Swap、pixel diff、difference score 或 overlay-diff 算法。
 - Choose / Drop / Paste、Text Apply、Sample、Open、Clear，或任何导致 source identity 改变的 Undo/Redo 都立即退出 A/B Compare。布局缩窄到 `1180px` 以下同样退出并丢弃基线；重新进入时重新捕获，不跨断点、刷新或重新挂载恢复。
-- A/B Compare 不进入 ProjectDocument、Save/Open、Undo/Redo、dirty、RecoverySnapshot、Icon Doctor、ExportAttempt、artifact graph 或 ZIP。Save、Doctor 与 Download 始终只使用 B；Download 继续表示 B 中全部 enabled targets，而不是当前 pane 或 Preview Context。
+- A/B Compare 不进入 ProjectDocument、Save/Open、Undo/Redo、dirty、RecoverySnapshot、Icon Doctor、Delivery Compilation Attempt、Delivery Manifest 或 ZIP。Save、Doctor 与 Download 始终只使用 B；Download 继续表示 B 中全部 enabled targets，而不是当前 pane 或 Preview Context。
 - A/B Compare 不引入第三个永久侧栏，不持久化两个项目分支，也不构成平台/OEM/device 认证或 Public MVP Release Qualification 证据。
 
 ### 7.3 Android monochrome
@@ -312,7 +336,7 @@ Canvas、ImageBitmap、Object URL 和 preview data URL 不进入 ProjectDocument
 - 维持真实 background/group/layer 顺序，不能从 flattened 1024 PNG 反推。
 - 只有公开、稳定且由当前 Xcode 验证的格式才能称原生 Icon Composer 文件。
 - 没有稳定公开格式时，正式交付 `IconComposer-Handoff/`：有序 SVG/PNG 图层、appearance manifest、预览、hash 和导入说明；不逆向私有格式。
-- 该里程碑只开放已验证的 iOS/iPadOS handoff；macOS、watchOS、tvOS 仍等待 Extended-platform assets 整批发布。
+- 该里程碑只开放已验证的 iOS/iPadOS handoff；macOS Asset Catalog 由 #123 独立推进，不依赖该 handoff。watchOS 与 tvOS 仍延期。
 
 ### 8.4 Web
 
@@ -325,6 +349,12 @@ Canvas、ImageBitmap、Object URL 和 preview data URL 不进入 ProjectDocument
 - 经过 schema 校验的 manifest `icons` JSON 片段和合并说明。
 
 Maskable 使用独立的 scale/position/background 稀疏覆盖与 safe-zone 视图；当前 W3C 基线以图标中心、半径为尺寸 40% 的圆作为 safe zone，并写入 fixture。产品不编辑或生成用户的完整 PWA manifest。
+
+### 8.5 Reserved Target candidates
+
+- `macos`：按 ADR 0003 固定为完整多尺寸 AppIcon Asset Catalog。#122/canonical main 已有 candidate compiler、fixture、materializer、integration guidance 与验证 infrastructure；只有 #123 的 official Xcode acceptance 和完整 Workbench enablement 关闭后才进入 Supported registry。
+- `windows-win32`：按 ADR 0002 固定为 closed multi-image ICO 与 Win32 resource integration。#124/canonical main 已有 candidate compiler、fixture、materializer、integration files 与验证 infrastructure；只有 #125 的 official Windows toolchain acceptance 和完整 Workbench enablement 关闭后才进入 Supported registry。
+- 两者默认关闭，旧项目迁移不得静默启用；一个平台的缺失工具链或失败不得弱化另一个平台的独立验收，也不得影响 Android/iOS/Web 的 Supported 状态。
 
 ## 9. Icon Doctor 与原子导出
 
@@ -344,19 +374,29 @@ ZIP 根目录只生成一份 `icon-doctor.json`，覆盖全部目标，至少记
 
 - app version、project schema version、导出时间。
 - fixture ID、规则版本、官方来源、核对日期和 fixture hash。
-- 每个目标的产物清单与 hash。
+- 最终 Delivery Manifest identity，以及该 Manifest 产物清单与 hash 的只读兼容 projection。
 - pass、warning、error、用户确认的 warning。
 - VectorDrawable 资格与 raster fallback 的精确原因。
 
-平台 README 只讲集成，不复制另一套诊断事实。
+Delivery Manifest 是平台文件的唯一 inventory authority；`icon-doctor.json` 是固定的 package-envelope entry，不进入 Manifest 自身，也不得新增、删除或重命名平台文件。平台 README 只讲集成，不复制另一套诊断事实。
 
 ### 9.3 原子行为
 
-- 导出先冻结 `ProjectDocument + enabledTargets + fixture hashes` 为不可变 ExportAttempt，再由各平台生成临时 `ArtifactGraph`；全部平台验证、根报告生成、打包和最终 ZIP 校验通过后，才触发唯一一次下载。
+- 导出先冻结 `ProjectDocument + enabledTargets + dependency identities` 为一个不可变 Delivery Compilation Attempt。active target 优先，其余 Enabled Targets 懒调度；每个完成结果只发布带真实 bytes/facts 的 immutable Manifest revision。
+- Download Review 与 Artifact Gallery 只消费该 attempt 的 Manifest revision；Gallery selection 只改变检查，不能编辑、单文件下载或改变 Download。
+- Intermediate Manifest revisions 可进入 Download Review，明确展示 pending、failed 与 ready；只有最终 all-ready Manifest 才能启用确认并进入 finalize。确认后同一 attempt 直接打包最终 Manifest entries 加一份 canonical Doctor envelope，不允许第二次 render 或重建文件清单。
 - 任一启用目标失败时不生成 ZIP，并定位到平台、阶段、规则和修复入口。
-- 取消会丢弃整个临时 ArtifactGraph 并释放资源，不留下可下载的中间文件。
+- 取消或 stale attempt 会释放 Artifact buffers/Object URLs 并禁止晚到结果更新 Gallery、Doctor 或 Download，不留下可下载的中间文件。
+- ZIP 生成后必须重新打开，逐项核对 entry closure、byte length、SHA-256、Manifest identity 与 Doctor report identity，再触发唯一一次下载。
 - 用户可以修复错误后重新导出，也可显式禁用问题目标后重新导出；系统不得自行禁用，且禁用保留覆盖。
 - 项目名只影响 ZIP 根名与报告显示；平台内部资源名不随项目名漂移。
+
+### 9.4 检查表面与权威边界
+
+- Download Review 展示当前 attempt 的真实 Manifest tree、target 状态、entry path/format/bytes/hash 和固定 Doctor envelope；它是 attempt 的只读状态与文件复核表面，不预测节点，且只在 final all-ready revision 上提供确认/finalize。
+- Artifact Gallery 使用 Manifest 中的真实 compiled bytes，只读展示 appearance/path/status；不运行独立验证，不提供 per-file download，也不改变项目。`be04e80` 只完整交付 active target Gallery；#109 负责把同一 attempt 的状态扩展到所有 Enabled Targets。
+- Scenario Gallery 使用 governed fixture-backed Preview Contexts，当前覆盖 Android Adaptive/Themed/Legacy/Play Store、iOS Any/Dark/Tinted 与 Web favicon/Apple Touch/regular PWA/maskable PWA。它是 contextual simulation，不是 Artifact、toolchain 或 device 证据。
+- Live Preflight 必须是 canonical Icon Doctor rules 的 declared partial subset，并持续标为 partial/snapshot-bound。该能力不在 `be04e80`，由已重开的 #111 继续追踪。
 
 ## 10. `.icon-project` 与本地恢复
 
@@ -373,6 +413,8 @@ MVP 内置字体项目只保存文本、内置 font ID、版本与 fingerprint�
 内置示例素材同时保存素材 ID、库版本和实际规范化 SVG。旧项目默认使用内嵌副本；升级素材必须由用户主动触发。
 
 JSON 使用稳定键顺序，项目与产物 hash 使用 SHA-256。可复现合同是恢复用户意图、规范化素材和所用规范版本，不要求不同应用版本生成字节完全相同的 ZIP。
+
+Project Share 只能调用 canonical Save 一次并把返回的同一组 `.icon-project` bytes 交给系统 file sharing。系统能力不可用时回退到 Save；拒绝、取消或失败不改变项目。它不产生 hosted project、share URL、recipe URL、loose JSON 或第二套项目 schema。#114 在 `be04e80` 已完成浏览器集成，但票据仍等待真实支持设备的 Share Sheet 成功、取消和接收文件重开证据。
 
 ### 10.2 版本兼容
 
@@ -392,7 +434,7 @@ JSON 使用稳定键顺序，项目与产物 hash 使用 SHA-256。可复现合�
 - localStorage 仅保存主题、分栏等 UI 偏好。
 - IndexedDB 不可用时进入内存模式，并明确提示当前会话无法自动恢复。
 - 存储不足时停止写入新资源，不删除旧恢复数据。
-- 不实现 URL 配方序列化或分享。
+- 不实现 URL 配方序列化或远程分享；系统 Project Share 只传递 canonical `.icon-project` 文件 bytes。
 
 ## 11. 离线、更新与回滚
 
@@ -429,30 +471,30 @@ JSON 使用稳定键顺序，项目与产物 hash 使用 SHA-256。可复现合�
 ### 13.1 数据流
 
 ```text
-React UI
-  -> project actions / selectors
-ProjectDocument + sparse overrides
+React Workbench
+  -> project actions / history / presentation preferences
+Icon Project schema 10 + sparse overrides
   -> TargetRecipeResolver (adapter interprets fixtures)
-  -> SceneBuilder
-  -> RenderPlan / ordered SceneTree
-Render Backends
-  -> Canvas raster backend -> Preview / raster artifacts
-  -> Android VectorDrawable backend
-Artifact Builders
-  -> temporary ArtifactGraphs
-Artifact Validators
-  -> global validation
-  -> atomic ZIP + icon-doctor.json
+  -> RenderPlan / deterministic render backends
+  -> platform adapters and materializers
+Delivery Compiler
+  -> immutable Delivery Compilation Attempt
+  -> real Artifact bytes + immutable Delivery Manifest revisions
+  -> Download Review / Artifact Gallery
+  -> one final Icon Doctor report
+  -> finalize the same attempt -> atomic ZIP -> reopen and verify
+Extras Compiler (separate)
+  -> its own bounded request, inventory, provenance, and Bundle
 ```
 
-核心场景、几何、项目 schema、渲染后端、平台适配和校验不依赖 React。Fixture 拥有声明式尺寸、appearance、目录与诊断规则；平台 adapter 只解释 fixture、构造 render jobs 和产物，不能成为第二份规则事实源。核心 scene/render 模块不写 `if (platform === ...)`。
+核心几何、项目 schema、渲染后端、平台适配、Delivery Compiler、Manifest 和校验不依赖 React。Fixture 拥有声明式尺寸、appearance、目录与诊断规则；平台 adapter 只解释 fixture、构造 render jobs 和产物，不能成为第二份规则事实源。Delivery Manifest 是平台文件清单权威；Doctor projection、Review、Gallery 或 ZIP plan 都不得复制另一份 inventory。Extras Compiler 可以复用 RenderPlan 和低层 encoder，但不能返回或修改 Delivery Manifest。
 
 ### 13.2 技术选择
 
 - React、TypeScript、Vite；CSS Modules + CSS Variables。
 - Canvas 2D 为统一 raster 路径；安全 SVG 由解析后的内部几何渲染。
 - Skia PathKit 1.0.0 / BSD-3-Clause 作为 path-only filled-region 与 PathOps 权威，以延迟 WASM 加载；生产构建验证其锁定字节、SHA-256、正确 MIME、Service Worker precache、CSP 与公开 notices。
-- JSZip 或经许可审计的同类库生成项目与交付 ZIP。
+- 固定版本 `fflate` 生成项目、交付与 Extras ZIP；每个正式包在交付前重新打开并校验闭包与 hash。
 - Vitest 负责单元/结构测试，Playwright 负责 Chromium/Firefox/WebKit 引擎的交互回归；真实 Safari、iOS Safari 和各浏览器精确版本由发布矩阵另行留证。
 - Vite Service Worker 生态提供基础离线与版本化更新。
 - Cloudflare Pages 静态部署；无需运行时业务后端。
@@ -476,7 +518,7 @@ src/
     android/           # adapter 与 VectorDrawable backend
     ios/
     web/
-  export/              # orchestration、progress、atomic staging
+  export/              # Delivery Compiler、Manifest、Extras、progress 与 atomic staging
   diagnostics/
   styles/
 fixtures/
@@ -506,7 +548,18 @@ tasks/
 
 本节是 **Public MVP Release Qualification** 的证据合同，不是 Product MVP / Web Technical Preview 的路线前置条件。产品路线仍须对每次产品变更运行与风险相称的自动化、可访问性和 Web 交付验证；只有 Public MVP 声明才要求本节所有原生、浏览器、真人、用户任务和目标设备证据在同一冻结候选上闭合。
 
-### 14.1 每次变更的自动测试
+### 14.0 分层验证预算
+
+- 普通产品 Issue 只做 focused RED/GREEN、affected tests、targeted lint/typecheck、一次 fresh Standards + Spec review，以及一次 PR CI。
+- 普通 Issue 不运行 full E2E、golden、performance、native/device、deployment 或 release-evidence 门禁；只有对应 Issue 明确改变该合同，或 candidate/qualification 工作显式要求时才运行。
+- 不为降低耗时而删除仍验证有效外部行为的回归测试。只有已经证明绑定旧文件结构、与当前产品合同无关的 stale contract 才随所属 Issue 删除或迁移。
+- #126 可以聚合 #100 的代表性高成本跨能力验证；Public MVP Qualification 必须从 fresh candidate 运行第 14.2–14.5 节和第 17.1 节要求的完整证据，不能复用普通 PR 的窄绿灯。
+
+具体命令分层以 `docs/agents/verification.md` 为执行准则。
+
+### 14.1 自动合同覆盖范围（按变更影响选择）
+
+以下是仓库应持续拥有的合同覆盖，不表示每个普通 Issue 都要重跑全部项目：
 
 - 几何、安全区、contain/cover、scale/position、Trim。
 - sRGB 转换、alpha、渐变、effects、monochrome 派生。
@@ -557,11 +610,18 @@ Android runner 已包含 API 37.0 Gradle/AAPT2、候选 ZIP 绑定的 canonical 
 
 Read-only observer 可以检查文件、状态和日志，但不得运行会修改 candidate、browser release plan、manifest、runtime output、evidence、Git state 或 resource lifecycle 的命令。不同 Issue 必须继续使用不同 task 与 worktree，不得共享同一个候选发布工作树。
 
-## 15. 纵向实施切片
+## 15. 实施切片与当前执行图
 
 在第一个切片完成前不承诺 17–23 天或其他日历排期。范围与质量门槛固定；完成切片后根据实测吞吐重新估算。
 
-当前执行顺序已从单一发布链改为双路线：下一步在全新任务中先运行 `/to-spec`，再在另一个全新任务中运行 `/to-tickets`，恢复 Product MVP / Web Technical Preview 的用户可感知改进；后续第一张可执行 Issue 不得是发布基础设施工作。Public MVP Release Qualification 独立排期，旧 #62/#65 macOS 路线保持停止，且不作为产品切片的依赖。
+#100 已经是 parent specification，#101–#126 已经是带依赖边的 tracer-bullet tickets；不得重新运行 `/to-spec` 或 `/to-tickets` 复制同一计划。当前执行规则如下：
+
+1. 账本/文档对账、#84 诊断与当前 main 的 Web Technical Preview 部署准备可在独立 task/worktree 中并行。
+2. #111 已重开且 #101/#105 blockers 已关闭，因此回到 runnable frontier；它与 #109、#115、#116、#117、#118、#123/#125 中依赖已满足且文件所有权不重叠的工作可以并行，但任何触及 `App.tsx` 的实现必须服从同一时刻单写者约束，Supported Target registry 与最终 Workbench 集成也保持单写者收口。
+3. #119 与 #120 必须等待重开的 #118 关闭，之后可以并行；#121 必须再等待 #119/#120 完整关闭。#123 与 #125 可以独立获得各自 Supported Target 资格；#126 必须等待 #100 所有要求的能力 Issue 真正完成。
+4. canonical main 合并、部署、candidate freeze 与最终 release evidence 始终由一个 active executor 严格串行；Public MVP Qualification 独立排期，且不作为普通产品 Issue 的前置。
+
+下面 Slice 0–4 描述已形成当前 Product MVP 核心的纵向演进合同；它们不是剩余 Issue 清单。Slice 5 仍是 Public MVP Release Qualification，必须在未来 fresh candidate 上重新证明。
 
 ### Slice 0：规范与骨架
 
@@ -638,7 +698,7 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 | Service Worker 旧缓存 | 版本化 cache、恢复快照回读、关键更新持久阻断、回滚演练 |
 | Apple 原生格式不稳定 | 只使用公开格式；否则交付经验证的 handoff bundle |
 | 浏览器能力不一致 | 受支持浏览器必须有兼容路径；做不到就不进入支持矩阵 |
-| 扩展平台范围膨胀 | MVP 冻结三目标；扩展平台作为一次批次发布，不混入 MVP |
+| 扩展平台范围膨胀 | 当前 Supported Targets 冻结为三目标；macOS 与 Windows Win32 各自通过完整 Target Slice 独立晋级，其他平台保持 deferred |
 | 项目长期不可读 | 永久迁移链、内嵌关键素材、未知 schema 只读恢复 |
 | AI 破坏隐私边界 | MVP 不接入；未来逐项披露发送内容并按项目会话授权 |
 
@@ -648,16 +708,22 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 
 - [x] 用户可以在浏览器工作台导入或创建 source、编辑共享配方、检查 Android/iOS/Web 预览与 Doctor，并原子下载全部已启用目标。
 - [x] 当前交付明确标记为 **Web Technical Preview**，不暗示原生、真实浏览器、真人或设备资格已经通过。
-- [ ] 每个后续产品增量都有独立规格、用户可感知验收和与风险相称的 Web/产品验证；发布资格基础设施不得成为其前置 Issue。
+- [x] Delivery Compiler、Delivery Manifest、Download Review 和 active-target Artifact Gallery 共用同一真实 Artifact/file authority；finalize 不重新渲染。
+- [x] 已交付 governed Icons Source、Scenario Gallery、中英文界面、System/Light/Dark Appearance、命令/快捷键帮助与 exact-byte Project Share 浏览器路线。
 - [x] 已交付完整桌面 A/B Compare：以同一 Preview Context 并排比较临时冻结的 Baseline 与当前可编辑项目，同时保持 ProjectDocument、Doctor 与 Download 权威不变。
 - [x] 已交付 deterministic Icon Doctor Fix navigation：从 Doctor 返回获批的 Preview 目标、scope 与控件，由用户修正 B · Current 后重新发起 Download，且不改变 ProjectDocument、A · Baseline 或原子 ZIP 权威。
-- 后续 Product MVP 增量以 GitHub Issue tracker 中经批准的票据为事实源；本计划不硬编码尚未批准的后继。
+- [ ] #78 的 tracker/code 漂移已经对账；所有 #100 剩余票据均进入完成、明确暂停或明确延期之一。
+- [ ] #109、#111、#114–#121、#123、#125、#126 及 triage 后保留的原始 backlog 已按各自验收闭合；部分核心模块不再被误当完整用户能力。
+- [ ] canonical current `main` 的 Web Technical Preview 已部署且可由 source SHA、build/deployment identity 与线上验证追溯。
+- 后续 Product MVP 增量以 GitHub Issue tracker 中经批准的票据为事实源；普通 Issue 遵守第 14.0 节的比例验证预算。
 
 ### 17.1 公共 MVP
 
 本节是 **Public MVP Release Qualification** 的机器可读硬合同；标题与 14 项顺序保持稳定，不能被 Product MVP / Web Technical Preview 的完成状态替代。
 
 以下勾选记录最近一份持久候选中已经闭合的能力门禁，不代表当前 Git 可见源码已获得 candidate-bound 认证。当前候选身份已经失效；runtime cache、旧候选和线上可访问性均不能补足这一证明。只有 successor candidate 在同一冻结源码上重建全部证据，并让本节 14 项同时通过，才可把当前 Web technical preview / limited release 改称公共 MVP。
+
+增量盘点：`be04e80` 对应的 current `main` 没有一份仍有效且同时关闭全部 14 项的 frozen candidate，因此当前 Public MVP Qualification 仍是 **NON_PASS / UNPROVEN**。这不会改写上面的历史证据语义；`scripts/verify-public-release.mjs` 将冻结 marker、14 项顺序与历史 10 项已闭合 / 4 项仍开放作为 build contract，future fresh candidate 必须在同一冻结源码上重新证明完整闭包。
 
 - [ ] Android、iOS、Web 同时通过资产合同与真实项目验证。
 - [x] Download 对全部启用目标保持原子性，取消和错误不留下部分 ZIP。
@@ -674,12 +740,12 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 - [x] notices、隐私说明、规范来源和集成帮助公开可查。
 - [x] 不包含参考产品品牌、文案、代码或未授权素材。
 
-### 17.2 后续里程碑
+### 17.2 明确延期范围
 
-- Apple modern 能力只能称“原生文件”或“handoff bundle”中真实验证通过的那一种。
-- Mesh、12 种纹理和自定义字体是完整创作版本发布门槛。
-- macOS、watchOS、tvOS、Android TV 必须全部完成后，才能发布 Extended-platform assets 里程碑。
-- Badge 始终只作系统预览模拟，Play Store Banner 与 visionOS 不进入承诺范围。
+- Apple layered Icon Composer 只有在公开格式与当前 Xcode 真实验证闭合后，才可称原生文件；否则只能交付并诚实命名 handoff bundle。
+- #99 中的任意旋转/翻转、额外渐变/纹理、任意 mask、badge、丰富文字布局、任意字体与通用图层编辑器保持 deferred，不是 #100 或 Public MVP 的隐性完成条件。
+- watchOS、tvOS、Android TV、MSIX、WinUI 和 AI source generator 均等待独立 compiler-first 规格；macOS Asset Catalog 与 Windows Win32 不再等待这些平台，可分别由 #123/#125 晋级。
+- Badge 始终只作系统预览模拟；Play Store Banner 与 visionOS 不进入当前承诺范围。
 
 ## 18. 官方规范基线
 

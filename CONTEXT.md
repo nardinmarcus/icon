@@ -12,6 +12,10 @@ _Avoid_: Homepage, hero page
 A platform target with its own closed artifact contract, deterministic Icon Doctor diagnostics, integration guidance, and atomic delivery proven consumable by the platform's official toolchain. Support is earned independently per target; experimental or partial output does not count.
 _Avoid_: Export format, preview target, experimental platform
 
+**Reserved Target**:
+A governed target identity whose Target Slice or candidate tooling may exist, but whose complete official-toolchain acceptance and Workbench delivery contract have not closed. A project schema may round-trip dormant governed intent for that identity without loss, but the UI cannot enable it, it cannot become an Enabled or Supported Target, and it cannot enter Preview, Icon Doctor, Artifact Gallery, or Download.
+_Avoid_: Beta target, hidden Supported Target, optional export format
+
 **Enabled Target**:
 A Supported Target included in an Icon Project's validation and atomic Download scope. Newly supported targets are opt-in for both new and existing projects.
 _Avoid_: Preview Context, export format, default platform
@@ -60,6 +64,14 @@ _Avoid_: Predicted file tree, Doctor artifact list, ZIP plan
 The read-only inspection surface for an Enabled Target's actual compiled Artifacts bound to the current immutable project snapshot, including their appearance, format, path, and status projected from the project's single Icon Doctor report. It never substitutes preview approximations, runs separate validation, or exports files; pending or failed compilation is explicit, and selecting an Artifact changes inspection only.
 _Avoid_: Size editor, canvas gallery, export browser
 
+**Scenario Gallery**:
+The read-only collection of governed, fixture-backed Preview Contexts used to inspect platform situations. It is contextual simulation, not compiled Artifact evidence, official-toolchain proof, device certification, or Download authority.
+_Avoid_: Artifact Gallery, device mockup proof, platform certification
+
+**Live Preflight**:
+A declared, snapshot-bound subset of canonical Icon Doctor rules whose inputs are available while editing. It is early partial feedback; the complete Icon Doctor result over the final Delivery Manifest remains the only Download-readiness authority.
+_Avoid_: Live Doctor, complete validation, aesthetic score
+
 **Layers**:
 The lightweight, read-only desktop summary of how Foreground, its Source, and Background compose the active target and scope. It labels effective intent as Shared or Customized and can navigate to existing authoritative controls without creating another editing, comparison, diagnostic, or export authority.
 _Avoid_: Layer editor, object stack, RenderPlan layers
@@ -84,6 +96,14 @@ _Avoid_: Release qualification, platform coverage, product maturity
 The smallest end-to-end, independently verifiable expansion of one target's delivery contract across platform rules, artifacts, diagnostics, integration guidance, and toolchain consumption. A Target Slice does not confer Supported Target status before the target's complete contract closes.
 _Avoid_: Implementation phase, horizontal layer, platform support
 
+**Extras Bundle**:
+A separate, deterministic non-platform package derived from an immutable Icon Project snapshot and a bounded Extras request. It owns its own inventory and provenance and never enters the Delivery Manifest, Artifact Gallery, Icon Doctor readiness, or atomic platform Download.
+_Avoid_: Supported Target, custom platform export, Delivery Manifest extension
+
+**Project Share**:
+The system file-sharing route for the exact bytes produced by canonical `.icon-project` Save. It creates no hosted project, share URL, alternate schema, or remote source of truth; Save remains the fallback.
+_Avoid_: Share link, cloud project, JSON export
+
 ## Delivery Language
 
 **Product MVP**:
@@ -101,3 +121,11 @@ _Avoid_: Product roadmap, preview blocker, infrastructure milestone
 **Public MVP**:
 The release claim reserved for a single frozen candidate that has passed the complete product, native, browser, human, task, and device evidence contract.
 _Avoid_: Live site, latest build, technical preview
+
+## Current Target Baseline
+
+The complete implementation ledger lives in `PLAN.md`; live work status belongs to the GitHub Issues tracker. #100 governs its product program and child tickets only, not independent maintenance, delivery, or qualification work.
+
+- Android, iOS, and Web are Supported Targets and are enabled by default for a new Icon Project.
+- `macos` and `windows-win32` are Reserved Targets. Candidate compilers and fixtures exist, but neither target is user-enableable or part of Preview, Icon Doctor, Artifact Gallery, or atomic Download until its independent official-toolchain and Workbench acceptance closes.
+- Product MVP capabilities are delivered under the Web Technical Preview label. Public MVP Release Qualification is incomplete, so no current build, deployment, historical candidate, or partial native result carries a Public MVP claim.

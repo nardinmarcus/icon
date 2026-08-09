@@ -4,9 +4,19 @@
 
 ![带平台遮罩、安全区与 Icon Doctor 的图标校准预览](assets/readme/hero.svg)
 
-**把一份 Logo（或短文本）在浏览器本地编译成通过校验的 Android / iOS / Web 图标资产包，预览真实平台遮罩与安全区。**
+**把一份图片、目录图标或短文本 Source 在浏览器本地编译成通过校验的 Android / iOS / Web App 图标资产包，并检查受治理的平台遮罩与安全区。**
 
 状态：**Web 技术预览 / 有限发布**（`v0.1.0`，私有包）。这不是「公共 MVP 已就绪」的声明。
+
+## 当前范围
+
+[PLAN.md](PLAN.md) 保留完整实施账本；全部工作的实时状态以完整的 [GitHub Issues tracker](https://github.com/nardinmarcus/icon/issues) 为准。[#100](https://github.com/nardinmarcus/icon/issues/100) 只负责其产品 program 与子票，不覆盖独立的维护、交付或资格工作。
+
+- **当前 Supported：** Android、iOS、Web；新项目默认启用全部三个目标。
+- **Reserved、尚非 Supported：** macOS 与 Windows Win32 已有 candidate compiler 和 fixture，但在各自官方工具链与 Workbench 验收关闭前，不能启用或进入 Download。
+- **部分交付：** Artifact Gallery 目前覆盖 active target，Project Share 已有浏览器集成；完整 Enabled Target 检查与真实支持设备共享证据仍是受治理工作。当前票据见 PLAN 账本。
+- **本基线尚未完成：** Live Preflight、Pasted SVG、完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras Workbench/lifecycle 收口、WebP Extras、完整 SVG Extras、combined Extras Bundle、macOS/Windows enablement、跨能力收口和 Public MVP Release Qualification。
+- **交付状态：** current `main` 尚未形成可追溯部署。[#157](https://github.com/nardinmarcus/icon/issues/157) 是独立的 current-main Web Technical Preview delivery lane，不是 Public MVP Release Qualification。
 
 ## 快速开始
 
@@ -26,16 +36,19 @@ npm run dev
 
 Icon 是给开发者用的 **App 图标编译器与校验器**，不是通用 Logo 设计器。
 
-你带上已有标识（图片、安全 SVG 或短文本），调一份共享配方，在 Android / iOS / Web 遮罩下预览，处理 **Icon Doctor** 问题，然后一次下载包含全部已启用目标的原子 ZIP（含集成说明与校验报告）。
+你带上已有标识（目录图标、图片、安全 SVG 或短 ASCII 文本），调一份共享配方，检查 Android / iOS / Web 的受治理场景与真实编译产物，处理 **Icon Doctor** 问题，复核不可变 Delivery Manifest，再一次下载包含全部已启用目标的原子 ZIP（含集成说明与校验报告）。
 
 ## 功能
 
-- **素材：** 本地 PNG / JPEG / 静态 WebP / 安全 SVG；短文本 + 内置已核对许可证字体；少量标明「示例」的 Try a sample
-- **目标：** Android（自适应、Legacy、单色 / Themed、Play Store 512）、iOS AppIcon 目录（Any，可选 Dark / Tinted）、Web（favicon、touch、普通与 maskable PWA 图标、manifest 片段）
-- **校准预览：** 平台遮罩、安全区参考线、配方实时更新
+- **素材：** governed offline/open-source icon catalogs 与 Iconify discovery；本地 PNG / JPEG / 静态 WebP / 安全 SVG 的选择、拖放和剪贴板输入；1–12 个 ASCII 字符 + 12 款内置已核对许可证字体；标明来源的示例
+- **目标：** Supported Android（自适应、Legacy、单色 / Themed、Play Store 512）、iOS AppIcon 目录（Any，可选 Dark / Tinted）与 Web（favicon、touch、普通与 maskable PWA 图标、manifest 片段）
+- **校准预览：** 平台遮罩、安全区参考线、Home Screen / Canvas scene、桌面 A/B Compare 与只读 Layers summary
+- **Scenario Gallery：** 受治理的 Android、iOS、Web Preview Context，与编译证据明确分开
+- **产物检查：** Manifest-backed Download Review，以及由真实编译 bytes 构建的 active-target Artifact Gallery
 - **Icon Doctor：** 阻断错误会拦住导出；警告可在下载前确认
-- **原子导出：** Download 打包全部已启用目标；任一目标被阻断则不生成 ZIP
-- **项目文件：** 保存 / 打开 `.icon-project`；会话中断可用浏览器恢复
+- **原子导出：** Download finalize 已复核的同一个 Delivery Compilation Attempt，打包全部已启用目标；任一目标被阻断则不生成 ZIP
+- **项目文件：** 保存 / 打开 / 系统共享完全相同的 `.icon-project` bytes；会话中断可用浏览器恢复
+- **Workbench 呈现：** English / 简体中文、System / Light / Dark Appearance、keyboard commands 与可发现的快捷键 Help
 - **本地优先：** 应用与资产加载后，核心编辑、预览与默认三目标导出可离线进行
 
 ## 使用
@@ -43,23 +56,23 @@ Icon 是给开发者用的 **App 图标编译器与校验器**，不是通用 Lo
 1. 进入空白工作台，**Upload** 素材（或选一个标明示例的 sample）。
 2. 确认 **Android**、**iOS**、**Web** 目标（新项目默认全开）。
 3. 按需调整前景缩放 / 位置 / padding / trim、背景和确定性效果。
-4. 切换目标查看遮罩与安全区。
-5. 过一遍 **Icon Doctor**，先修阻断项。
-6. **Download** 一次拿到全部已启用目标的 ZIP。
-7. 需要续作时 **Save** `.icon-project`。
+4. 切换 target 或 Scenario Gallery entry，检查受治理的遮罩、安全区和平台 context。
+5. 在 Artifact Gallery 检查真实 active-target files，再过一遍 **Icon Doctor** 并修复阻断项。
+6. 打开 **Download Review** 检查 intermediate pending / failed / ready Manifest 状态；只确认 final all-ready tree，再 finalize 全部已启用目标的原子 ZIP。
+7. 需要续作时 **Save** 或 **Share** 同一组 canonical `.icon-project` bytes。
 
-MVP 界面文案为 English。
+Workbench UI 支持 English 与简体中文。Machine identifier、serialized contract、Artifact path、packaged file 和 copied diagnostics 保持 canonical English。
 
 ## 原理
 
 <details>
 <summary>流水线（简）</summary>
 
-1. 导入把素材收成项目文档（共享配方 + 稀疏目标覆盖）。
-2. 渲染计划为各产物定义生成规范像素。
-3. 平台适配器按版本化 fixture 生成 Android / iOS / Web 目录树。
-4. Doctor 做结构与策略校验（例如 maskable 安全区）。
-5. 导出把产物、集成说明和校验报告打进同一个 ZIP。
+1. 导入把 Source 规范化为一份 Icon Project（共享配方 + 稀疏目标覆盖）。
+2. 一个不可变 Delivery Compilation Attempt 冻结项目与受治理 dependency identities。
+3. RenderPlan 与平台 adapter 按版本化 fixture 生成真实 Android / iOS / Web Artifact bytes。
+4. Immutable Delivery Manifest revisions 是 Download Review、Artifact Gallery、Icon Doctor projection 与最终交付的唯一文件清单。
+5. 复核后由同一个 attempt 打包最终 Manifest entries 与 canonical Doctor report，再复开 ZIP 校验闭包与 hash。
 
 产品合同与发布门禁见 [PLAN.md](PLAN.md)。界面规则见 [DESIGN.md](DESIGN.md)。
 
@@ -77,7 +90,7 @@ npm run build        # 一次生产构建（含公开文件校验）
 npm run preview      # 预览生产构建
 ```
 
-开发时只跑聚焦测试；PR CI 会运行完整单测、一次构建和三个浏览器引擎。候选、证据、原生和部署门禁只用于明确的 Public MVP Release Qualification 工作。详见[验证策略](docs/agents/verification.md)。
+开发时只跑聚焦测试；PR CI 会运行完整单测、一次构建和三个浏览器引擎。候选、证据和原生门禁只用于明确的 Public MVP Release Qualification 工作。部署只由明确的 delivery 或 qualification ticket 触发；[#157](https://github.com/nardinmarcus/icon/issues/157) 是独立的 current-main Web Technical Preview delivery lane。详见[验证策略](docs/agents/verification.md)。
 
 ## 文档
 
