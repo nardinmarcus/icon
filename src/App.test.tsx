@@ -15,7 +15,7 @@ import { IconError } from './core/IconError'
 import type { DoctorIssue, DoctorSeverity } from './diagnostics/issues'
 import type { PwaRuntime } from './pwa'
 import { sourceTextCatalog } from './source-text/catalog'
-import { saveIconProject } from './project-file/icon-project'
+import * as iconProject from './project-file/icon-project'
 import type { ProjectShareAdapter } from './project-file/project-share'
 import { setPathKitFactoryForTests } from './import/pathkit-engine'
 import { createSourceIconsService, type SourceIconRegistryEntry } from './source-icons/service'
@@ -1050,7 +1050,7 @@ describe('App', () => {
 
   it('warns only for work that differs from the last formal Open or Save baseline', async () => {
     const selected = await sourceExampleCatalog.select('orbit')
-    const saved = await saveIconProject(createDefaultProject(selected.source, selected.origin))
+    const saved = await iconProject.saveIconProject(createDefaultProject(selected.source, selected.origin))
     const { service } = memoryRecovery()
     render(<App recovery={service} />)
 
@@ -2593,7 +2593,7 @@ describe('App', () => {
     'keeps %s authoritative after a superseded image import finishes',
     async (action) => {
       const selected = await sourceExampleCatalog.select('orbit')
-      const saved = await saveIconProject(createDefaultProject(selected.source, selected.origin))
+      const saved = await iconProject.saveIconProject(createDefaultProject(selected.source, selected.origin))
       const { service, save } = memoryRecovery()
       const compiler = {
         compile: vi.fn(async (request: Readonly<{ text: string; fontId: string }>) => compiledText(request.text, request.fontId)),
@@ -4564,12 +4564,29 @@ describe('App', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Keyboard command is currently unavailable')
 
     await uploadSvg(container, 'command-dispatch')
+    const saveIconProject = iconProject.saveIconProject
+    let releaseSave!: () => void
+    const saveGate = new Promise<void>((resolve) => { releaseSave = resolve })
+    vi.spyOn(iconProject, 'saveIconProject').mockImplementationOnce(async (...args) => {
+      await saveGate
+      return saveIconProject(...args)
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Save Project' }))
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Saving project · verifying round trip')
+    })
     const busySave = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true })
-    act(() => window.dispatchEvent(busySave))
+    await act(async () => {
+      window.dispatchEvent(busySave)
+    })
     expect(busySave.defaultPrevented).toBe(true)
-    expect(screen.getByRole('status')).toHaveTextContent('Keyboard command blocked while the Workbench is busy')
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Keyboard command blocked while the Workbench is busy')
+    })
+    expect(iconProject.saveIconProject).toHaveBeenCalledTimes(1)
+    await act(async () => { releaseSave() })
     await waitFor(() => expect(downloadClick).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Project' })).toBeEnabled())
 
     const saveShortcut = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true })
     window.dispatchEvent(saveShortcut)
