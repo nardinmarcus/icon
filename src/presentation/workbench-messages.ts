@@ -379,6 +379,20 @@ const english = {
   'doctor.reviewActions': () => 'Warning review actions',
   'doctor.reviewCount': ({ reviewed, total }) => `${reviewed} of ${total} reviewed`,
   'doctor.continue': () => 'Continue & Download',
+  'extras.heading': () => 'Extras Bundle',
+  'extras.separate': () => 'Separate package',
+  'extras.boundary': () => 'Not platform-validated · Separate from Enabled Targets, Icon Doctor, Delivery Manifest, Artifact Gallery, and platform Download.',
+  'extras.sizeLabel': () => 'PNG square sizes',
+  'extras.sizeHelp': () => 'Enter one or more integer sizes from 16 through 4096, separated by commas or spaces.',
+  'extras.generate': () => 'Generate Extras Bundle',
+  'extras.generating': () => 'Generating Extras Bundle…',
+  'extras.ready': ({ count }) => `Extras Bundle ready · ${count} PNG files`,
+  'extras.inventoryIdentity': () => 'Extras Bundle identity',
+  'extras.projectIdentity': () => 'Immutable project identity',
+  'extras.inventory': () => 'Extras Bundle inventory',
+  'extras.entryFacts': ({ width, height, count }) => `${width} × ${height} px · ${count} bytes`,
+  'extras.download': () => 'Download Extras Bundle',
+  'extras.error': () => 'Extras Bundle generation stopped.',
   'livePreflight.heading': () => 'Live Preflight',
   'livePreflight.boundary': () => 'Partial and snapshot-bound only · Complete Icon Doctor remains the sole Download-readiness authority.',
   'livePreflight.pending': () => 'Checking the partial Live Preflight for the current immutable project snapshot.',
@@ -644,6 +658,8 @@ type ParameterizedWorkbenchMessageValues = {
   'doctor.reviewedLabel': Readonly<{ state: string; title: string }>
   'doctor.fixLabel': Readonly<{ title: string }>
   'doctor.reviewCount': Readonly<{ reviewed: number; total: number }>
+  'extras.ready': Readonly<{ count: number }>
+  'extras.entryFacts': Readonly<{ width: number; height: number; count: number }>
   'livePreflight.ready': Readonly<{ identity: string }>
   'downloadReview.summary': Readonly<{ revision: number; count: number }>
   'downloadReview.targetCount': Readonly<{ count: number }>
@@ -1000,6 +1016,20 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'doctor.reviewActions': () => '警告复核操作',
   'doctor.reviewCount': ({ reviewed, total }) => `已复核 ${reviewed}/${total}`,
   'doctor.continue': () => '继续并下载',
+  'extras.heading': () => '额外资源包',
+  'extras.separate': () => '独立包',
+  'extras.boundary': () => '未经平台验证 · 独立于已启用目标、Icon Doctor、交付清单、产物画廊与平台下载。',
+  'extras.sizeLabel': () => 'PNG 正方形尺寸',
+  'extras.sizeHelp': () => '输入一个或多个 16 至 4096 的整数尺寸，以逗号或空格分隔。',
+  'extras.generate': () => '生成 Extras Bundle',
+  'extras.generating': () => '正在生成 Extras Bundle…',
+  'extras.ready': ({ count }) => `Extras Bundle 已就绪 · ${count} 个 PNG 文件`,
+  'extras.inventoryIdentity': () => 'Extras Bundle 身份',
+  'extras.projectIdentity': () => '不可变项目身份',
+  'extras.inventory': () => 'Extras Bundle 库存',
+  'extras.entryFacts': ({ width, height, count }) => `${width} × ${height} 像素 · ${count} 字节`,
+  'extras.download': () => '下载 Extras Bundle',
+  'extras.error': () => 'Extras Bundle 生成已停止。',
   'livePreflight.heading': () => '实时预检',
   'livePreflight.boundary': () => '仅限部分规则并绑定当前快照 · 完整 Icon Doctor 仍是下载就绪性的唯一权威。',
   'livePreflight.pending': () => '正在检查当前不可变项目快照的部分实时预检。',
