@@ -25,6 +25,10 @@ import {
   serializeDoctorDiagnostics,
   type DoctorIssue,
 } from './diagnostics/issues'
+import {
+  createLivePreflightSnapshot,
+  type LivePreflightSnapshot,
+} from './diagnostics/live-preflight'
 import { rasterImporter } from './import/raster'
 import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from './import/source-transfer'
 import { importSvgSource } from './import/svg-source'
@@ -490,6 +494,7 @@ type AppProps = Readonly<{
   sourceIcons?: ReturnType<typeof createSourceIconsService>
   pwaRuntime?: PwaRuntime
   projectShareAdapter?: ProjectShareAdapter
+  createLivePreflight?: typeof createLivePreflightSnapshot
 }>
 
 type ForegroundNumericField = 'scale' | 'positionX' | 'positionY' | 'padding'
@@ -647,6 +652,11 @@ function RecipeNumericInput({
 }
 type BackgroundColorField = 'solid' | 'start' | 'end'
 type DoctorState = 'unvalidated' | 'validating' | 'prepared' | 'reviewing' | 'passed' | 'passed-with-warnings' | 'failed'
+type LivePreflightState = Readonly<
+  | { state: 'pending'; project: ProjectDocument }
+  | { state: 'ready'; project: ProjectDocument; snapshot: LivePreflightSnapshot }
+  | { state: 'rejected'; project: ProjectDocument }
+>
 type DoctorResult = Readonly<{
   state: Exclude<DoctorState, 'unvalidated'>
   project: ProjectDocument
@@ -1351,6 +1361,7 @@ export function App({
   sourceIcons = defaultSourceIconsService,
   pwaRuntime,
   projectShareAdapter = browserProjectShareAdapter,
+  createLivePreflight = createLivePreflightSnapshot,
 }: AppProps = {}) {
   const contextPwaRuntime = usePwaRuntime()
   const pwa = pwaRuntime ?? contextPwaRuntime
@@ -1395,6 +1406,7 @@ export function App({
   const [status, setStatus] = useState<WorkbenchStatus>(() => localizedMessage('status.chooseSource'))
   const [activity, setActivity] = useState<'export' | 'save' | 'share' | 'open' | 'background' | 'update' | 'clear'>()
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
+  const [livePreflightState, setLivePreflightState] = useState<LivePreflightState>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [warningReview, setWarningReview] = useState<WarningReviewState>()
   const [downloadReview, setDownloadReview] = useState<DownloadReviewState>()
@@ -1663,6 +1675,23 @@ export function App({
   const project: ProjectDocument | undefined = history?.present
   const projectGestureChanged = hasProjectGestureChange(history)
   const activeTargetEnabled = Boolean(project?.enabledTargets.includes(activeTarget))
+  useEffect(() => {
+    if (!project) return undefined
+    let active = true
+    // Live Preflight is an external snapshot request; publish pending at its project boundary.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLivePreflightState({ state: 'pending', project })
+    void createLivePreflight(project).then(
+      (snapshot) => {
+        if (active) setLivePreflightState({ state: 'ready', project, snapshot })
+      },
+      () => {
+        if (active) setLivePreflightState({ state: 'rejected', project })
+      },
+    )
+    return () => { active = false }
+  }, [createLivePreflight, project])
+
   useEffect(() => {
     downloadReviewProjectGeneration.current += 1
     if (activeDeliveryRun.current) {
@@ -6397,6 +6426,67 @@ export function App({
     || doctorState === 'failed'
   const doctorDetailsVisible = singleColumnLayout || doctorExpanded || doctorRequiresDetails
 
+  const currentLivePreflight = livePreflightState?.project === project
+    ? livePreflightState
+    : undefined
+  const livePreflightPanel = project ? (
+    <section
+      className={styles.doctorPanel}
+      role="region"
+      aria-labelledby="live-preflight-title"
+    >
+      <div className={styles.doctorSummary}>
+        <span
+          className={currentLivePreflight?.state === 'rejected'
+            ? styles.doctorError
+            : currentLivePreflight?.state === 'ready' && currentLivePreflight.snapshot.issues.length > 0
+              ? styles.doctorWarning
+              : styles.doctorIdle}
+          aria-hidden="true"
+        />
+        <div className={styles.doctorSummaryCopy}>
+          <h2 id="live-preflight-title">{wt('livePreflight.heading')}</h2>
+          <span>{wt('livePreflight.boundary')}</span>
+        </div>
+      </div>
+      {currentLivePreflight?.state === 'ready' ? (
+        <div className={styles.doctorDetails}>
+          <p className={styles.doctorIntent} role="status" aria-live="polite">
+            {wt('livePreflight.ready', { identity: currentLivePreflight.snapshot.projectIdentity })}
+          </p>
+          {currentLivePreflight.snapshot.issues.length > 0 ? (
+            <ul className={styles.doctorIssues}>
+              {currentLivePreflight.snapshot.issues.map((issue) => {
+                const issuePresentation = translateDoctorIssue(displayLocale, issue)
+                return (
+                  <li
+                    className={styles.doctorIssue}
+                    data-severity={issue.severity}
+                    key={issue.issueId}
+                  >
+                    <div className={styles.doctorIssueHeader}>
+                      <span>{issue.severity}</span>
+                      <code>{issue.target} · {issue.ruleId}</code>
+                    </div>
+                    <strong className={styles.doctorIssueTitle}>{issuePresentation.title}</strong>
+                    <p>{issuePresentation.summary}</p>
+                    <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : <p className={styles.doctorIntent}>{wt('livePreflight.noIssues')}</p>}
+        </div>
+      ) : currentLivePreflight?.state === 'rejected' ? (
+        <p className={styles.error} role="alert">{wt('livePreflight.rejected')}</p>
+      ) : (
+        <p className={styles.doctorIntent} role="status" aria-live="polite">
+          {wt('livePreflight.pending')}
+        </p>
+      )}
+    </section>
+  ) : null
+
   const doctorPanel = (
     <section className={styles.doctorPanel} data-workbench-section="doctor" aria-labelledby="icon-doctor-title">
       <div className={styles.doctorSummary}>
@@ -6705,6 +6795,7 @@ export function App({
             {sourcePanel}
             {foregroundPanel}
             {backgroundPanel}
+            {livePreflightPanel}
             {doctorPanel}
             {publicInformation}
             <div className={styles.mobileDownloadRail} aria-label={t('workbench.exportActions')}>
@@ -6723,6 +6814,7 @@ export function App({
             </section>
             <section className={styles.output} aria-label={t('workbench.output')}>
               {previewPanel}
+              {livePreflightPanel}
               {doctorPanel}
             </section>
           </>

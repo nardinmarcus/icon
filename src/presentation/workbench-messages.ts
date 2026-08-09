@@ -379,6 +379,12 @@ const english = {
   'doctor.reviewActions': () => 'Warning review actions',
   'doctor.reviewCount': ({ reviewed, total }) => `${reviewed} of ${total} reviewed`,
   'doctor.continue': () => 'Continue & Download',
+  'livePreflight.heading': () => 'Live Preflight',
+  'livePreflight.boundary': () => 'Partial and snapshot-bound only · Complete Icon Doctor remains the sole Download-readiness authority.',
+  'livePreflight.pending': () => 'Checking the partial Live Preflight for the current immutable project snapshot.',
+  'livePreflight.ready': ({ identity }) => `Partial advisory for current immutable project snapshot · ${identity}`,
+  'livePreflight.rejected': () => 'The partial Live Preflight failed for the current immutable project snapshot. The project is unchanged; complete Icon Doctor remains the sole Download-readiness authority.',
+  'livePreflight.noIssues': () => 'No issues from the declared partial rules for this snapshot.',
   'downloadReview.title': () => 'Download Review',
   'downloadReview.eyebrow': () => 'Immutable Delivery Manifest',
   'downloadReview.close': () => 'Close Download Review',
@@ -638,6 +644,7 @@ type ParameterizedWorkbenchMessageValues = {
   'doctor.reviewedLabel': Readonly<{ state: string; title: string }>
   'doctor.fixLabel': Readonly<{ title: string }>
   'doctor.reviewCount': Readonly<{ reviewed: number; total: number }>
+  'livePreflight.ready': Readonly<{ identity: string }>
   'downloadReview.summary': Readonly<{ revision: number; count: number }>
   'downloadReview.targetCount': Readonly<{ count: number }>
   'downloadReview.failure': Readonly<{ phase: string; code: string }>
@@ -993,6 +1000,12 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'doctor.reviewActions': () => '警告复核操作',
   'doctor.reviewCount': ({ reviewed, total }) => `已复核 ${reviewed}/${total}`,
   'doctor.continue': () => '继续并下载',
+  'livePreflight.heading': () => '实时预检',
+  'livePreflight.boundary': () => '仅限部分规则并绑定当前快照 · 完整 Icon Doctor 仍是下载就绪性的唯一权威。',
+  'livePreflight.pending': () => '正在检查当前不可变项目快照的部分实时预检。',
+  'livePreflight.ready': ({ identity }) => `当前不可变项目快照的部分建议 · ${identity}`,
+  'livePreflight.rejected': () => '当前不可变项目快照的部分实时预检失败。项目未改变；完整 Icon Doctor 仍是下载就绪性的唯一权威。',
+  'livePreflight.noIssues': () => '此快照的已声明部分规则未发现问题。',
   'downloadReview.title': () => '下载复核',
   'downloadReview.eyebrow': () => '不可变交付清单',
   'downloadReview.close': () => '关闭下载复核',
