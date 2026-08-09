@@ -294,13 +294,23 @@ function parseVerifiedFont(entry: RegisteredFont, bytes: Uint8Array, issues: str
   if (englishName(font, 'fontSubfamily') !== entry.style) issues.push(`${entry.id}: style metadata does not match.`)
   if (englishName(font, 'postScriptName') !== entry.postScriptName) issues.push(`${entry.id}: PostScript metadata does not match.`)
   if (englishName(font, 'version') !== entry.versionString) issues.push(`${entry.id}: version metadata does not match.`)
-  for (let codePoint = 32; codePoint <= 126; codePoint += 1) {
-    if (font.charToGlyph(String.fromCodePoint(codePoint)).index === 0) {
-      issues.push(`${entry.id}: cmap is missing U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}.`)
-      break
-    }
+  const missingCodePoint = firstMissingRequiredCodePoint(font, sourceTextCoverage.allowedRanges)
+  if (missingCodePoint !== undefined) {
+    issues.push(`${entry.id}: cmap is missing U+${missingCodePoint.toString(16).toUpperCase().padStart(4, '0')}.`)
   }
   return font
+}
+
+function firstMissingRequiredCodePoint(
+  font: Pick<Font, 'charToGlyphIndex'>,
+  ranges: readonly Readonly<{ start: number; end: number }>[],
+): number | undefined {
+  for (const range of ranges) {
+    for (let codePoint = range.start; codePoint <= range.end; codePoint += 1) {
+      if (font.charToGlyphIndex(String.fromCodePoint(codePoint)) === 0) return codePoint
+    }
+  }
+  return undefined
 }
 
 async function verifyFont(entry: RegisteredFont, bytes: Uint8Array, issues: string[]): Promise<Font | undefined> {
