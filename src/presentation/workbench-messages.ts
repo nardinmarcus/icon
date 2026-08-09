@@ -383,7 +383,7 @@ const english = {
   'extras.separate': () => 'Separate package',
   'extras.boundary': () => 'Not platform-validated · Separate from Enabled Targets, Icon Doctor, Delivery Manifest, Artifact Gallery, and platform Download.',
   'extras.sizeLabel': () => 'PNG square sizes',
-  'extras.sizeHelp': () => 'Enter one or more integer sizes from 16 through 4096, separated by commas or spaces.',
+  'extras.sizeHelp': () => 'Enter up to 20 unique square PNG sizes from 16 through 4096, separated by commas or spaces.',
   'extras.generate': () => 'Generate Extras Bundle',
   'extras.generating': () => 'Generating Extras Bundle…',
   'extras.ready': ({ count }) => `Extras Bundle ready · ${count} PNG files`,
@@ -393,6 +393,12 @@ const english = {
   'extras.entryFacts': ({ width, height, count }) => `${width} × ${height} px · ${count} bytes`,
   'extras.download': () => 'Download Extras Bundle',
   'extras.error': () => 'Extras Bundle generation stopped.',
+  'extras.requestCount': () => 'Request between 1 and 20 unique square PNG sizes.',
+  'extras.requestFormat': () => 'Extras outputs must use PNG format.',
+  'extras.requestSize': () => 'Each Extras PNG size must be an integer.',
+  'extras.requestSquare': () => 'Extras PNG outputs must be square.',
+  'extras.requestRange': () => 'Each Extras PNG size must be from 16 through 4096.',
+  'extras.requestDuplicate': () => 'Each Extras PNG size can be requested only once.',
   'livePreflight.heading': () => 'Live Preflight',
   'livePreflight.boundary': () => 'Partial and snapshot-bound only · Complete Icon Doctor remains the sole Download-readiness authority.',
   'livePreflight.pending': () => 'Checking the partial Live Preflight for the current immutable project snapshot.',
@@ -1020,7 +1026,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'extras.separate': () => '独立包',
   'extras.boundary': () => '未经平台验证 · 独立于已启用目标、Icon Doctor、交付清单、产物画廊与平台下载。',
   'extras.sizeLabel': () => 'PNG 正方形尺寸',
-  'extras.sizeHelp': () => '输入一个或多个 16 至 4096 的整数尺寸，以逗号或空格分隔。',
+  'extras.sizeHelp': () => '最多输入 20 个唯一的正方形 PNG 尺寸，范围为 16 至 4096，以逗号或空格分隔。',
   'extras.generate': () => '生成 Extras Bundle',
   'extras.generating': () => '正在生成 Extras Bundle…',
   'extras.ready': ({ count }) => `Extras Bundle 已就绪 · ${count} 个 PNG 文件`,
@@ -1030,6 +1036,12 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'extras.entryFacts': ({ width, height, count }) => `${width} × ${height} 像素 · ${count} 字节`,
   'extras.download': () => '下载 Extras Bundle',
   'extras.error': () => 'Extras Bundle 生成已停止。',
+  'extras.requestCount': () => '请输入 1 至 20 个唯一的正方形 PNG 尺寸。',
+  'extras.requestFormat': () => 'Extras 输出必须使用 PNG 格式。',
+  'extras.requestSize': () => '每个 Extras PNG 尺寸必须是整数。',
+  'extras.requestSquare': () => 'Extras PNG 输出必须是正方形。',
+  'extras.requestRange': () => '每个 Extras PNG 尺寸必须在 16 至 4096 范围内。',
+  'extras.requestDuplicate': () => '每个 Extras PNG 尺寸只能请求一次。',
   'livePreflight.heading': () => '实时预检',
   'livePreflight.boundary': () => '仅限部分规则并绑定当前快照 · 完整 Icon Doctor 仍是下载就绪性的唯一权威。',
   'livePreflight.pending': () => '正在检查当前不可变项目快照的部分实时预检。',
@@ -1269,6 +1281,20 @@ export function workbenchMessage<Key extends WorkbenchMessageId>(
 ): WorkbenchMessage {
   const values = Object.freeze({ ...(args[0] ?? {}) }) as WorkbenchMessageValues<Key>
   return Object.freeze({ kind: 'workbench-message', id, values }) as WorkbenchMessage
+}
+
+const extrasRequestErrorMessageIds: Readonly<Record<string, WorkbenchMessageId>> = Object.freeze({
+  'extras.request-count': 'extras.requestCount',
+  'extras.request-format': 'extras.requestFormat',
+  'extras.request-size': 'extras.requestSize',
+  'extras.request-square': 'extras.requestSquare',
+  'extras.request-range': 'extras.requestRange',
+  'extras.request-duplicate': 'extras.requestDuplicate',
+})
+
+export function presentExtrasRequestError(code: string): WorkbenchMessage | undefined {
+  const id = extrasRequestErrorMessageIds[code]
+  return id ? workbenchMessage(id) : undefined
 }
 
 const recoveryWarningMessageIds: Readonly<Record<string, WorkbenchMessageId>> = Object.freeze({

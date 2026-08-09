@@ -129,6 +129,7 @@ import {
 } from './presentation/appearance-preference'
 import {
   createWorkbenchTranslator,
+  presentExtrasRequestError,
   presentRecoveryWarning,
   translateStoredWorkbenchMessage,
   workbenchMessage,
@@ -761,7 +762,7 @@ type TextCompilationState = Readonly<
 type ExtrasBundleState = Readonly<
   | { state: 'pending'; project: ProjectDocument }
   | { state: 'ready'; project: ProjectDocument; bundle: ExtrasBundle }
-  | { state: 'error'; project: ProjectDocument; message: string }
+  | { state: 'error'; project: ProjectDocument; message: WorkbenchCopy }
 >
 
 type CatalogSearchState = Readonly<
@@ -2953,7 +2954,9 @@ export function App({
       setExtrasBundleState({
         state: 'error',
         project: snapshotProject,
-        message: caught instanceof Error ? caught.message : wt('extras.error'),
+        message: caught instanceof IconError
+          ? presentExtrasRequestError(caught.code) ?? workbenchMessage('extras.error')
+          : workbenchMessage('extras.error'),
       })
     }
   }
@@ -6156,7 +6159,7 @@ export function App({
         {activeExtrasBundleState?.state === 'pending' ? wt('extras.generating') : wt('extras.generate')}
       </button>
       {activeExtrasBundleState?.state === 'error' ? (
-        <p role="alert">{activeExtrasBundleState.message}</p>
+        <p role="alert">{displayWorkbenchCopy(activeExtrasBundleState.message)}</p>
       ) : null}
       {activeExtrasBundleState?.state === 'ready' ? (
         <div data-extras-bundle-identity={activeExtrasBundleState.bundle.inventory.identity}>

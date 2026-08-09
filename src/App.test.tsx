@@ -631,6 +631,51 @@ describe('App', () => {
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
   })
 
+  it('renders compiler-owned Extras request failures bilingually without exposing a download', async () => {
+    const compilerMessage = 'Duplicate size from the compiler must not reach the Workbench.'
+    const extrasService = {
+      start: vi.fn(async () => {
+        throw new IconError('extras.request-duplicate', compilerMessage)
+      }),
+      cancel: vi.fn(),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
+
+    await uploadSvg(container, 'extras-invalid-request')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    const platformAttemptCount = vi.mocked(exporter.createAttempt).mock.calls.length
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+
+    expect(within(panel).getByText(
+      'Enter up to 20 unique square PNG sizes from 16 through 4096, separated by commas or spaces.',
+    )).toBeVisible()
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'PNG square sizes' }), {
+      target: { value: '64, 64' },
+    })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Each Extras PNG size can be requested only once.',
+    )
+    expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
+    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 64')
+    expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
+    expect(exporter.exportProject).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+      target: { value: 'zh-CN' },
+    })
+    expect(within(panel).getByText(
+      '最多输入 20 个唯一的正方形 PNG 尺寸，范围为 16 至 4096，以逗号或空格分隔。',
+    )).toBeVisible()
+    expect(within(panel).getByRole('alert')).toHaveTextContent('每个 Extras PNG 尺寸只能请求一次。')
+    expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
+    expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
+  })
+
   it('presents only current bilingual Live Preflight states accessibly', async () => {
     const oldRequest = deferred<LivePreflightSnapshot>()
     const currentRequest = deferred<LivePreflightSnapshot>()
