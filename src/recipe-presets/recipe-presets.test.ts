@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { createProjectHistory, redoProject, undoProject, type ProjectHistory } from '../history/project-history'
 import { importPathOnlySvg } from '../import/svg'
 import { createDefaultProject, snapshotProject } from '../model/project'
 import type { ProjectDocument } from '../model/types'
 import { recipePresetCatalog, type RecipePreset } from './catalog'
+import * as recipePresetOperations from './recipe-presets'
 import { applyRecipePreset, diffRecipePreset } from './recipe-presets'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0h4v4z"/></svg>'
@@ -95,6 +97,35 @@ describe('Recipe Preset domain operations', () => {
     expect(applied.overrides).toBe(input.overrides)
     expect(applied.overrides).toEqual(input.overrides)
     expect(Object.isFrozen(applied)).toBe(true)
+  })
+
+  it('applies one preset as exactly one undoable project edit', async () => {
+    const input = await project()
+    const preset = await recipePresetCatalog.select('soft-depth')
+    const history = createProjectHistory(input)
+    const applyRecipePresetToHistory = Reflect.get(
+      recipePresetOperations,
+      'applyRecipePresetToHistory',
+    ) as ((current: ProjectHistory, selected: RecipePreset) => ProjectHistory) | undefined
+
+    expect(applyRecipePresetToHistory).toBeTypeOf('function')
+    const applied = applyRecipePresetToHistory!(history, preset)
+
+    expect(applied.past).toHaveLength(1)
+    expect(applied.future).toHaveLength(0)
+    expect(applied.present.recipe).toEqual(preset.recipe)
+    expect(applied.present.appliedRecipePreset).toEqual({
+      presetId: preset.id,
+      presetVersion: preset.version,
+      presetFingerprint: preset.fingerprint,
+    })
+    expect(applied.present.source).toEqual(history.present.source)
+    expect(applied.present.enabledTargets).toEqual(history.present.enabledTargets)
+    expect(applied.present.overrides).toEqual(history.present.overrides)
+
+    const undone = undoProject(applied)
+    expect(undone.present).toEqual(history.present)
+    expect(redoProject(undone).present).toEqual(applied.present)
   })
 
   it('replaces historical provenance without creating a live registry link', async () => {
