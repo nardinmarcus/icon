@@ -38,6 +38,7 @@ function fakeLoadedFont(): LoadedSourceTextFont {
   const font: Font = {
     names: {},
     unitsPerEm: 1000,
+    charToGlyphIndex: (character) => (glyphs[character] ?? glyph(3)).index,
     charToGlyph: (character) => glyphs[character] ?? glyph(3),
     getKerningValue: (left, right) => left.index === 1 && right.index === 2 ? -10 : 0,
   }

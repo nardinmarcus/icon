@@ -28,6 +28,7 @@ declare module 'opentype.js/dist/opentype.mjs' {
       macintosh?: FontNameSet
     }>
     unitsPerEm: number
+    charToGlyphIndex(character: string): number
     charToGlyph(character: string): Glyph
     getKerningValue(leftGlyph: Glyph, rightGlyph: Glyph): number
   }>
