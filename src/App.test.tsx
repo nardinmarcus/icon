@@ -1015,11 +1015,16 @@ describe('App', () => {
     ['cancelled', 'Share cancelled · project remains unsaved', false],
     ['failed', 'Project share failed. The project is unchanged; use Save Project to keep it.', true],
   ] as const)('keeps the project dirty, downloads nothing, and returns focus to Save when sharing is %s', async (outcome, message, alerts) => {
+    let settleShare!: () => void
+    const shareResult = new Promise<'shared' | 'rejected' | 'cancelled'>((resolve, reject) => {
+      settleShare = () => {
+        if (outcome === 'failed') reject(new DOMException('The document is not active.', 'InvalidStateError'))
+        else resolve(outcome)
+      }
+    })
     const adapter: ProjectShareAdapter = {
       canShare: vi.fn(() => true),
-      share: outcome === 'failed'
-        ? vi.fn(async () => { throw new DOMException('The document is not active.', 'InvalidStateError') })
-        : vi.fn(async () => outcome),
+      share: vi.fn(() => shareResult),
     }
     const { container } = render(
       <App exporter={attemptExporterForTest(vi.fn())} projectShareAdapter={adapter} />,
@@ -1029,6 +1034,10 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Share Project' }))
 
+    await act(async () => {
+      settleShare()
+      await shareResult.catch(() => undefined)
+    })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save Project' })).toHaveFocus())
     expect(screen.getByRole('status')).toHaveTextContent(
       outcome === 'failed' ? 'Project share stopped · project unchanged' : message,
@@ -2008,7 +2017,8 @@ describe('App', () => {
   it('announces pending Iconify results while cached results and the global workflow status remain available', async () => {
     const { service, registry } = testSourceIconsService()
     let finishComplete!: (entries: SourceIconRegistryEntry[]) => void
-    registry.search.mockImplementation(() => new Promise((resolve) => { finishComplete = resolve }))
+    const completeSearch = new Promise<SourceIconRegistryEntry[]>((resolve) => { finishComplete = resolve })
+    registry.search.mockImplementation(() => completeSearch)
 
     render(<App sourceIcons={service} />)
 
@@ -2017,7 +2027,10 @@ describe('App', () => {
     expect(screen.getByRole('status')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeVisible()
 
-    finishComplete([])
+    await act(async () => {
+      finishComplete([])
+      await completeSearch
+    })
     await waitFor(() => expect(screen.getByText('No matching verified icons.')).toBeVisible())
   })
 
@@ -3867,6 +3880,8 @@ describe('App', () => {
   })
 
   it('copies serialized Doctor diagnostics without project or report data and catches clipboard failure', async () => {
+    let releaseAttemptCreation: (() => void) | undefined
+    const attemptCreationGate = new Promise<void>((resolve) => { releaseAttemptCreation = resolve })
     const exporter = attemptExporterForTest(
       vi.fn(async () => {
         throw new IconError('artifact.validation', 'Private-source validation failed.', {
@@ -3875,10 +3890,17 @@ describe('App', () => {
           path: 'mipmap/icon.png',
         })
       }),
+      attemptCreationGate,
     )
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'private-project-source')
+    await act(async () => {
+      releaseAttemptCreation?.()
+      await attemptCreationGate
+    })
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     await screen.findByText('Export failed during validation')
