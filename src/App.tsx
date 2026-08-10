@@ -1857,6 +1857,9 @@ export function App({
           onManifest: (manifest) => {
             if (!isCurrent()) return
             run.manifest = manifest
+            const currentTargetReady = manifest.targets.some((state) => (
+              state.target === run.target && state.status === 'ready'
+            ))
             setArtifactGallery({
               project,
               target: run.target,
@@ -1864,7 +1867,7 @@ export function App({
                 ? 'failed'
                 : run.state === 'cancelled'
                   ? 'cancelled'
-                  : run.state === 'prepared' || run.state === 'complete'
+                  : currentTargetReady || run.state === 'prepared' || run.state === 'complete'
                     ? 'prepared'
                     : 'preparing',
               attempt: run.attempt,
