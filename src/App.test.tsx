@@ -1414,7 +1414,8 @@ describe('App', () => {
     await uploadSvg(container, `share-${outcome}`)
     const download = mockZipDownload()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Share Project' }))
+    const shareButton = screen.getByRole('button', { name: 'Share Project' })
+    fireEvent.click(shareButton)
     await waitFor(() => expect(adapter.share).toHaveBeenCalledOnce())
 
     await act(async () => {
@@ -1425,8 +1426,16 @@ describe('App', () => {
       outcome === 'failed' ? 'Project share stopped · project unchanged' : message,
     ))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save Project' })).toHaveFocus())
-    expect(screen.queryAllByRole('alert')).toHaveLength(alerts ? 1 : 0)
-    if (alerts) expect(screen.getByRole('alert')).toHaveTextContent(message)
+    const projectActionError = document.querySelector('#project-action-error')
+    if (alerts) {
+      expect(shareButton).toHaveAttribute('aria-describedby', 'project-action-error')
+      expect(projectActionError).toHaveAttribute('role', 'alert')
+      expect(projectActionError).toHaveTextContent(message)
+    } else {
+      const shareDescriptionIds = shareButton.getAttribute('aria-describedby')?.split(/\s+/) ?? []
+      expect(shareDescriptionIds).not.toContain('project-action-error')
+      expect(projectActionError).not.toBeInTheDocument()
+    }
     expect(download).not.toHaveBeenCalled()
     expect(beforeUnloadPrevented()).toBe(true)
   })
