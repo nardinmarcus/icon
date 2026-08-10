@@ -14,9 +14,9 @@
 
 - **当前 Supported：** Android、iOS、Web；新项目默认启用全部三个目标。
 - **Reserved、尚非 Supported：** macOS 与 Windows Win32 已有 candidate compiler 和 fixture，但在各自官方工具链与 Workbench 验收关闭前，不能启用或进入 Download。
-- **部分交付：** Artifact Gallery 目前覆盖 active target，Project Share 已有浏览器集成；完整 Enabled Target 检查与真实支持设备共享证据仍是受治理工作。当前票据见 PLAN 账本。
-- **本基线尚未完成：** Live Preflight、Pasted SVG、完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras Workbench/lifecycle 收口、WebP Extras、完整 SVG Extras、combined Extras Bundle、macOS/Windows enablement、跨能力收口和 Public MVP Release Qualification。
-- **交付状态：** current `main` 尚未形成可追溯部署。[#157](https://github.com/nardinmarcus/icon/issues/157) 是独立的 current-main Web Technical Preview delivery lane，不是 Public MVP Release Qualification。
+- **已交付的 Workbench 增量：** Live Preflight 与 Pasted SVG 已进入 `main`，#111/#115 均已关闭。PNG Extras 已有 deterministic compiler/service、双语 Workbench 和六类受治理的请求错误表面。
+- **本基线尚未完成：** 完整 Enabled Target Artifact Gallery、真实支持设备 Project Share 证据、完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras 的显式 Cancel/focus 与有 authority 的 maximum-request performance 证据、WebP Extras、完整 SVG Extras、combined Extras Bundle、macOS/Windows enablement、跨能力收口和 Public MVP Release Qualification。
+- **交付状态：** 现有线上部署是否对应 current `main` 仍为 stale / UNPROVEN。[#157](https://github.com/nardinmarcus/icon/issues/157) 是独立的 `needs-info` current-main Web Technical Preview delivery lane，不是 Public MVP Release Qualification。
 
 ## 快速开始
 
@@ -40,14 +40,15 @@ Icon 是给开发者用的 **App 图标编译器与校验器**，不是通用 Lo
 
 ## 功能
 
-- **素材：** governed offline/open-source icon catalogs 与 Iconify discovery；本地 PNG / JPEG / 静态 WebP / 安全 SVG 的选择、拖放和剪贴板输入；1–12 个 ASCII 字符 + 12 款内置已核对许可证字体；标明来源的示例
+- **素材：** governed offline/open-source icon catalogs 与 Iconify discovery；本地 PNG / JPEG / 静态 WebP / 安全 SVG 的选择、拖放和剪贴板输入；经同一 safe-SVG 合同处理的 raw SVG text 粘贴；1–12 个 ASCII 字符 + 12 款内置已核对许可证字体；标明来源的示例
 - **目标：** Supported Android（自适应、Legacy、单色 / Themed、Play Store 512）、iOS AppIcon 目录（Any，可选 Dark / Tinted）与 Web（favicon、touch、普通与 maskable PWA 图标、manifest 片段）
 - **校准预览：** 平台遮罩、安全区参考线、Home Screen / Canvas scene、桌面 A/B Compare 与只读 Layers summary
 - **Scenario Gallery：** 受治理的 Android、iOS、Web Preview Context，与编译证据明确分开
 - **产物检查：** Manifest-backed Download Review，以及由真实编译 bytes 构建的 active-target Artifact Gallery
-- **Icon Doctor：** 阻断错误会拦住导出；警告可在下载前确认
+- **Icon Doctor：** 阻断错误会拦住导出；警告可在下载前确认；snapshot-bound Live Preflight 只展示 declared partial subset，不替代完整 Download readiness
 - **原子导出：** Download finalize 已复核的同一个 Delivery Compilation Attempt，打包全部已启用目标；任一目标被阻断则不生成 ZIP
 - **项目文件：** 保存 / 打开 / 系统共享完全相同的 `.icon-project` bytes；会话中断可用浏览器恢复
+- **PNG Extras：** 为 1–20 个唯一的 16–4096 正方形 PNG 尺寸生成独立 deterministic bundle，并提供 inventory 与 provenance；Workbench 显式 Cancel/focus 与 maximum-request performance 验收仍开放
 - **Workbench 呈现：** English / 简体中文、System / Light / Dark Appearance、keyboard commands 与可发现的快捷键 Help
 - **本地优先：** 应用与资产加载后，核心编辑、预览与默认三目标导出可离线进行
 

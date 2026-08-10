@@ -28,11 +28,11 @@ PLAN.md，再修改本文件，不允许由运行时缓存、旧截图或临时�
 
 | 层级 | 当前设计事实 |
 |---|---|
-| 已进入 Workbench | Icons/Image/Text/Examples Source tabs；Home Screen/Canvas、calibration guides、Scenario Gallery、A/B Compare、Layers；active-target Artifact Gallery；Manifest-backed Download Review；Icon Doctor/Fix；Save/Open/Project Share；中英文 Display Locale；System/Light/Dark Appearance；command registry、shortcuts 与 Help。 |
-| 当前限制 | Text UI 仍是 1–12 个 U+0020–U+007E 字符；Artifact Gallery 只完整覆盖 active target；Project Share 的真实支持设备证据与 Live Preflight 仍受各自验收约束，状态见 PLAN。 |
-| 有核心但无完整表面 | Unicode grapheme policy、Recipe Preset catalog/diff/apply-by-value domain、PNG Extras compiler、Extras SVG eligibility/serializer core，以及 macOS/Windows candidate compilers。它们不能显示成已完成入口、Supported Target 或可下载能力。 |
+| 已进入 Workbench | Icons/Image/Text/Examples Source tabs 与 Pasted SVG；Home Screen/Canvas、calibration guides、Scenario Gallery、A/B Compare、Layers；active-target Artifact Gallery；Manifest-backed Download Review；Icon Doctor/Fix 与 snapshot-bound Live Preflight；PNG Extras Bundle 双语 Workbench；Save/Open/Project Share；中英文 Display Locale；System/Light/Dark Appearance；command registry、shortcuts 与 Help。 |
+| 当前限制 | Text UI 仍是 1–12 个 U+0020–U+007E 字符；#109 的 lazy Enabled Target coordinator 已存在，但 Artifact Gallery 的 App 表面只完整覆盖 active target；Project Share 仍缺真实支持设备证据；PNG Extras 仍缺显式 Cancel/focus 和有 authority 的 maximum-request performance 验收，状态见 PLAN。 |
+| 有核心但无完整表面 | Unicode grapheme policy、Recipe Preset catalog/diff/apply-by-value domain、Extras SVG eligibility/serializer core，以及 macOS/Windows candidate compilers。它们不能显示成已完成入口、Supported Target 或可下载能力。 |
 | Reserved Targets | macOS 与 Windows Win32 只可作为候选/保留状态出现在内部事实中；完整 Target Slice 验收关闭前，用户不可启用，Target rail、Scenario/Artifact Gallery、Doctor 与 Download 也不得暗示已支持。 |
-| 仍未交付 | Pasted SVG、完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras Workbench/lifecycle 收口、WebP Extras、完整 SVG/combined Extras、所有 Enabled Targets Gallery、两个新 Supported Targets、Live Preflight 与跨能力收口。 |
+| 仍未交付 | 完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras 的显式 Cancel/focus 与 maximum-request performance 闭合、WebP Extras、完整 SVG/combined Extras、所有 Enabled Targets Gallery、两个新 Supported Targets 与跨能力收口。 |
 | 发布语言 | 当前产品只能显示 Web Technical Preview。Public MVP 必须等待 future fresh candidate 的完整 qualification；历史证据、部署可访问或自动测试通过都不能改变该标签。 |
 
 ## 1. 视觉主题与氛围
@@ -315,7 +315,7 @@ UI 英文与数字：
 - hover 只在 fine pointer 设备显示边框强化；拖入文件时用 Compiler Blue soft surface。
 - 错误在上传区内联显示，说明文件、问题和下一步。拒绝文件时必须保留当前项目。
 - Icons、Image、Text、Examples 是互斥 source mode，使用可访问 tabs；不混成四张同权卡片。Icons 提供 governed catalog search/category/results，来源、许可证、品牌标记和离线/缓存状态不能藏起。
-- Pasted SVG 完成独立验收前不得出现空壳入口或把 clipboard file paste 误写成 raw-SVG-text support。
+- Pasted SVG 已通过独立验收；raw SVG text 使用与 SVG 文件一致的 safe-SVG 导入合同，拒绝时在 Source 表面显示错误并保留当前项目。
 - Future AI 上线前不得在 MVP 留“Coming soon”按钮占位。
 
 ### 4.6 Inspector 与属性控件
@@ -425,7 +425,7 @@ Icon Doctor 是持久区域，不是导出后才出现的 modal。
 - Doctor 必须显示当前 foreground effect intent，并明确 monochrome 使用 effect-free 派生；平台输出因效果从 vector 转为 raster 时仍要逐层显示实际格式与校验结果。
 - 无结果、规则不可用、permission、error 必须与真正的零诊断区分。
 - 更新后规则变化时展示 structured diff，要求用户确认；旧 runtime cache 不能覆盖当前 fixture。
-- Live Preflight 若交付，必须明确显示 `Partial` 与 snapshot identity，只投影 canonical Doctor rules；完整 Icon Doctor 仍是唯一 Download-readiness authority。该能力完成独立验收前，不得把普通 `Ready to validate` 状态称为 Live Preflight。
+- Live Preflight 已通过独立验收；它必须明确显示 `Partial` 与 snapshot identity，只投影 canonical Doctor rules；完整 Icon Doctor 仍是唯一 Download-readiness authority，普通 `Ready to validate` 状态不得冒充 Live Preflight。
 
 ### 4.10 Download、Download Review 与 Delivery Compilation Attempt
 

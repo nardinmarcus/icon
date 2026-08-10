@@ -14,9 +14,9 @@ Status: **Web technical preview / limited release** (`v0.1.0`, private package).
 
 - **Supported now:** Android, iOS, and Web. New projects enable all three by default.
 - **Reserved, not Supported:** macOS and Windows Win32. Candidate compilers and fixtures exist, but neither target can be enabled or included in Download until its independent official-toolchain and Workbench acceptance closes.
-- **Partially delivered:** Artifact Gallery covers the active target, and Project Share has browser integration; complete Enabled Target inspection and supported-device sharing evidence remain governed work. See the PLAN ledger for current tickets.
-- **Not complete in this baseline:** Live Preflight, Pasted SVG, full Unicode Registered Font authoring, the Recipe Preset UI/lifecycle, the PNG Extras Workbench/lifecycle closure, WebP Extras, complete SVG Extras, the combined Extras Bundle, macOS/Windows enablement, cross-capability closure, and Public MVP Release Qualification.
-- **Delivery status:** current `main` is not yet traceably deployed. [#157](https://github.com/nardinmarcus/icon/issues/157) is the independent current-main Web Technical Preview delivery lane, not Public MVP Release Qualification.
+- **Delivered Workbench additions:** Live Preflight and Pasted SVG are in `main`, and #111/#115 are closed. PNG Extras has a deterministic compiler/service, a bilingual Workbench, and six governed request-error surfaces.
+- **Not complete in this baseline:** the complete Enabled Target Artifact Gallery, supported-device Project Share evidence, full Unicode Registered Font authoring, the Recipe Preset UI/lifecycle, explicit PNG Extras Cancel/focus and authorized maximum-request performance evidence, WebP Extras, complete SVG Extras, the combined Extras Bundle, macOS/Windows enablement, cross-capability closure, and Public MVP Release Qualification.
+- **Delivery status:** whether the existing online deployment corresponds to current `main` remains stale / UNPROVEN. [#157](https://github.com/nardinmarcus/icon/issues/157) is the independent `needs-info` current-main Web Technical Preview delivery lane, not Public MVP Release Qualification.
 
 ## Quick start
 
@@ -40,14 +40,15 @@ You bring an existing mark (catalog icon, image, safe SVG, or short ASCII text),
 
 ## Features
 
-- **Sources:** governed offline and open-source icon catalogs plus Iconify discovery; local PNG / JPEG / static WebP / safe SVG choose, drop, and clipboard intake; short ASCII text with 12 built-in licensed fonts; labeled samples
+- **Sources:** governed offline and open-source icon catalogs plus Iconify discovery; local PNG / JPEG / static WebP / safe SVG choose, drop, and clipboard intake; pasted raw SVG text through the same safe-SVG contract; short ASCII text with 12 built-in licensed fonts; labeled samples
 - **Targets:** Supported Android (adaptive, legacy, monochrome / themed, Play Store 512), iOS AppIcon catalog (Any, optional Dark / Tinted), and Web (favicon, touch, regular + maskable PWA icons, manifest fragment)
 - **Calibrated preview:** platform masks, safe-zone guides, Home Screen / Canvas scenes, desktop A/B Compare, and a read-only Layers summary
 - **Scenario Gallery:** governed Android, iOS, and Web Preview Contexts, explicitly separate from compiled proof
 - **Artifact inspection:** Manifest-backed Download Review plus an active-target Artifact Gallery built from real compiled bytes
-- **Icon Doctor:** blocking errors stop export; warnings can be reviewed before download
+- **Icon Doctor:** blocking errors stop export; warnings can be reviewed before download; snapshot-bound Live Preflight exposes a declared partial subset without replacing complete Download readiness
 - **Atomic export:** Download finalizes the reviewed Delivery Compilation Attempt and packages all enabled targets, or none if any target is blocked
 - **Project file:** save / open / system-share the exact `.icon-project` bytes; browser recovery for interrupted sessions
+- **PNG Extras:** generate a separate deterministic bundle for 1–20 unique square PNG sizes from 16 through 4096, with inventory and provenance; explicit Workbench Cancel/focus and maximum-request performance acceptance remain open
 - **Workbench presentation:** English and Simplified Chinese, System / Light / Dark appearance, keyboard commands, and discoverable shortcut help
 - **Local-first:** after the app and assets load, core edit / preview / default three-target export can work offline
 

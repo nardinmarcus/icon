@@ -50,17 +50,17 @@
 
 ### 2.2 当前实施基线与剩余承诺
 
-下表是绑定 `be04e80` 的完整实施账本摘要；后续状态以对应 GitHub Issue 的新证据更新，而不是一律归入 #100。“Issue 已关闭”“存在 branch/候选模块”或“focused test 通过”都不能单独提升产品声明。
+下表是以 `main` `1d553652166262036439aa6902c48ea97ee392f8` 为基线形成的本次实施对账快照；后续状态以对应 GitHub Issue 的新证据更新，而不是一律归入 #100。“Issue 已关闭”“存在 branch/候选模块”或“focused test 通过”都不能单独提升产品声明。
 
 | 状态 | 当前事实 |
 |---|---|
 | Supported Targets | Android、iOS、Web；新项目默认全部启用。它们进入 Preview、Delivery Compiler、Download Review、Artifact Gallery、Icon Doctor 和原子 Download。 |
 | Reserved Targets | `macos`、`windows-win32`。候选 compiler、fixture、materializer 与验证 harness 已存在，但 registry 仍标记 `reserved`；在 #123/#125 分别完成官方工具链和完整 Workbench 验收前不可启用、不可称 Supported。 |
-| 已进入 Workbench | 中英文 Display Locale、System/Light/Dark Appearance、命令 registry 与快捷键帮助、Scenario Gallery、Manifest-backed Download Review、active-target Artifact Gallery、Project Share、A/B Compare、Layers、Icon Doctor Fix，以及完整图标目录 Source。 |
-| 已有部分核心、尚未形成完整用户能力 | #109 的 lazy target scheduler；#116 的 Unicode grapheme policy；#117 的 preset catalog/diff/apply-by-value domain；#118 的 deterministic PNG Extras compiler；#120 的 Extras SVG eligibility/serializer core；#122/#124 及后续合入的 macOS/Windows candidate infrastructure。 |
-| 仍需闭合 | #84、#109、#111、#114–#121、#123、#125、#126，以及 triage 后继续保留的原始 backlog（含 #78 的账实对账）。#111 Live Preflight、#115 Pasted SVG、完整 Unicode Registered Font shaping、Preset UI/lifecycle、PNG Extras Workbench/lifecycle、WebP、完整 SVG/combined Extras 与两个新 Supported Target 都不能按部分代码宣称完成。 |
-| 已发现的 tracker 漂移 | #78 仍 OPEN，但 desktop Layers 已在 `main`。它必须对账，当前文档按代码事实视为“能力已存在/票据未关闭”。#111 已重开，与当前源码缺少 Live Preflight 的事实一致。 |
-| 发布状态 | Product MVP 核心链可作为 Web Technical Preview 使用；当前 main 尚无可追溯部署，独立 delivery lane #157 负责该闭环。Public MVP 的 fresh-candidate 全量资格是另一条独立路线，目前未获声明。 |
+| 已进入 Workbench | 中英文 Display Locale、System/Light/Dark Appearance、命令 registry 与快捷键帮助、Scenario Gallery、Manifest-backed Download Review、active-target Artifact Gallery、Project Share、A/B Compare、Layers、Icon Doctor Fix、snapshot-bound Live Preflight、Pasted SVG，以及 PNG Extras Bundle 双语 Workbench。 |
+| 已有部分核心、尚未形成完整用户能力 | #109 的 lazy Enabled Target coordinator 已合入，但 App 表面仍只完整展示 active target；#116 的 Unicode grapheme policy；#117 的 preset catalog/diff/apply-by-value domain；#118 的 deterministic PNG compiler/service 与双语 Workbench 已存在，但显式 Cancel/focus 与 maximum-request performance authority 未闭合；#120 的 Extras SVG eligibility/serializer core；#122/#124 及后续合入的 macOS/Windows candidate infrastructure。 |
+| 仍需闭合 | #84、#109、#114、#116–#121、#123、#125、#126，以及 triage 后继续保留的原始 backlog。#118 已提供 1–20 个唯一正方形 PNG 尺寸、inventory/provenance 与六类双语验证错误；PR #174 已关闭且未合入，因此 current `main` 仍缺显式 Cancel/focus，最大请求性能阈值也没有 authority。 |
+| Tracker 对账 | #78 Layers、#111 Live Preflight 与 #115 Pasted SVG 的能力已在 `main`，三票均已 CLOSED。#109 仍为 `ready-for-agent`，#118 与 #157 为 `needs-info`，#100/#120/#121/#126 为 `needs-triage`。 |
+| 发布状态 | Product MVP 核心链可作为 Web Technical Preview 使用；现有线上部署与 current `main` 的对应关系仍是 stale / UNPROVEN，独立 delivery lane #157 处于 `needs-info`。Public MVP 的 fresh-candidate 全量资格是另一条独立路线，目前未获声明。 |
 
 ## 3. 用户目标与成功指标
 
@@ -106,7 +106,7 @@
 
 Slice 3F v1 将输入冻结为 NFC 后 1–12 个 U+0020–U+007E Unicode 标量，拒绝首尾空格、控制字符、换行、combining mark、emoji 与双向文本。内置字体固定为 ABeeZee、Anton、Bungee、Crimson Text、DM Serif Display、Pacifico、Press Start 2P、Space Mono、UnifrakturCook、Righteous、Saira Stencil One、Rubik Mono One 的单一静态 style；字体字节、family/version/style、许可证、来源 commit 与 SHA-256 全部进入版本化 registry。
 
-#116 承诺把当前 ASCII 边界扩展为 1–12 个 Unicode grapheme clusters、CJK 等受治理字形、Registered Font weights 与确定性 letter spacing。`be04e80` 已包含 grapheme policy 核心，但 Workbench 仍使用上述 ASCII 校验，且实际 font-bound shaping 与完整生命周期未闭合；不得把该核心模块描述为用户已可用的 Unicode Text Source。
+#116 承诺把当前 ASCII 边界扩展为 1–12 个 Unicode grapheme clusters、CJK 等受治理字形、Registered Font weights 与确定性 letter spacing。Current `main` 已包含 grapheme policy 核心，但 Workbench 仍使用上述 ASCII 校验，且实际 font-bound shaping 与完整生命周期未闭合；不得把该核心模块描述为用户已可用的 Unicode Text Source。
 
 Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code point 校验 cmap、应用固定 advance/kerning 并生成 outline，随后一次栅格化为透明 sRGB canonical PNG。ProjectDocument 同时保存可编辑 Text intent、font/registry/renderer provenance 与内嵌 bitmap；Preview、RenderPlan 和 Android/iOS/Web adapter 永远只消费该 bitmap。不得使用 `FontFace`、CSS font、Canvas `fillText`/`measureText` 或系统 fallback，Text/Monogram 固定不具备 VectorDrawable 资格。
 
@@ -147,9 +147,9 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 
 以下承诺按依赖推进，但无阻塞且文件边界独立的 Issue 可以在不同 task/worktree 中并行。每一项仍由自己的 Issue 验收，不能用本表代替 tracker：
 
-1. **交付检查闭环**：#109 完成所有 Enabled Targets 的 lazy Artifact Gallery；#111 按验收交付 canonical Icon Doctor Live Preflight。
-2. **受控创作与工作流**：#114 补真实支持设备 Share Sheet 证据；#115 交付经同一 safe-SVG 合同的 Pasted SVG；#116 完成 Unicode Text 与 Registered Fonts；#117 完成 preset diff、UI、Undo/Redo、recovery 与 Save/Open 生命周期。
-3. **独立 Extras Compiler**：#118 保留已合入的 deterministic PNG 核心，补齐双语 Workbench、可见范围、取消/stale lifecycle 与最大 PNG 请求验收；其关闭后 #119 与 #120 可并行补齐 deterministic WebP 和完整 SVG 闭环；#121 最后关闭三格式最大请求、archive bound、取消和性能合同。Extras 始终独立于平台 Delivery Manifest 与 Download。
+1. **交付检查闭环**：#111 已交付 canonical Icon Doctor Live Preflight 并关闭；#109 的 lazy Enabled Target coordinator 已合入，仍需补齐 App 表面的全部 Enabled Targets Gallery。
+2. **受控创作与工作流**：#115 已交付经同一 safe-SVG 合同的 Pasted SVG 并关闭；#114 补真实支持设备 Share Sheet 证据；#116 完成 Unicode Text 与 Registered Fonts；#117 完成 preset diff、UI、Undo/Redo、recovery 与 Save/Open 生命周期。
+3. **独立 Extras Compiler**：#118 已合入 deterministic PNG compiler/service、双语 Workbench 与六类请求错误，仍需闭合显式 Cancel/focus 和有 authority 的 maximum-request performance 验收；其关闭后 #119 与 #120 可并行补齐 deterministic WebP 和完整 SVG 闭环；#121 最后关闭三格式最大请求、archive bound、取消和性能合同。Extras 始终独立于平台 Delivery Manifest 与 Download。
 4. **独立平台 Target Slices**：#123 与 #125 可并行完成 macOS Asset Catalog 和 Windows Win32 的官方工具链验收与 Workbench enablement。二者分别获得 Supported Target 身份，不再与 watchOS/tvOS/Android TV 捆绑成一次批次。
 5. **跨能力收口**：所有前置 Issue 关闭后，由 #126 做代表性的 real-build、offline、accessibility、performance 与 cross-browser 一致性验证；不把这些高成本门禁复制到每个普通 Issue。
 
@@ -394,9 +394,9 @@ Delivery Manifest 是平台文件的唯一 inventory authority；`icon-doctor.js
 ### 9.4 检查表面与权威边界
 
 - Download Review 展示当前 attempt 的真实 Manifest tree、target 状态、entry path/format/bytes/hash 和固定 Doctor envelope；它是 attempt 的只读状态与文件复核表面，不预测节点，且只在 final all-ready revision 上提供确认/finalize。
-- Artifact Gallery 使用 Manifest 中的真实 compiled bytes，只读展示 appearance/path/status；不运行独立验证，不提供 per-file download，也不改变项目。`be04e80` 只完整交付 active target Gallery；#109 负责把同一 attempt 的状态扩展到所有 Enabled Targets。
+- Artifact Gallery 使用 Manifest 中的真实 compiled bytes，只读展示 appearance/path/status；不运行独立验证，不提供 per-file download，也不改变项目。Current `main` 已有同一 attempt 的 lazy Enabled Target coordinator，但 App 表面仍只完整交付 active target Gallery；#109 继续追踪该表面缺口。
 - Scenario Gallery 使用 governed fixture-backed Preview Contexts，当前覆盖 Android Adaptive/Themed/Legacy/Play Store、iOS Any/Dark/Tinted 与 Web favicon/Apple Touch/regular PWA/maskable PWA。它是 contextual simulation，不是 Artifact、toolchain 或 device 证据。
-- Live Preflight 必须是 canonical Icon Doctor rules 的 declared partial subset，并持续标为 partial/snapshot-bound。该能力不在 `be04e80`，由已重开的 #111 继续追踪。
+- Live Preflight 已在 current `main` 交付并由已关闭的 #111 验收；它仍必须是 canonical Icon Doctor rules 的 declared partial subset，持续标为 partial/snapshot-bound，不替代完整 Icon Doctor 的 Download-readiness authority。
 
 ## 10. `.icon-project` 与本地恢复
 
@@ -414,7 +414,7 @@ MVP 内置字体项目只保存文本、内置 font ID、版本与 fingerprint�
 
 JSON 使用稳定键顺序，项目与产物 hash 使用 SHA-256。可复现合同是恢复用户意图、规范化素材和所用规范版本，不要求不同应用版本生成字节完全相同的 ZIP。
 
-Project Share 只能调用 canonical Save 一次并把返回的同一组 `.icon-project` bytes 交给系统 file sharing。系统能力不可用时回退到 Save；拒绝、取消或失败不改变项目。它不产生 hosted project、share URL、recipe URL、loose JSON 或第二套项目 schema。#114 在 `be04e80` 已完成浏览器集成，但票据仍等待真实支持设备的 Share Sheet 成功、取消和接收文件重开证据。
+Project Share 只能调用 canonical Save 一次并把返回的同一组 `.icon-project` bytes 交给系统 file sharing。系统能力不可用时回退到 Save；拒绝、取消或失败不改变项目。它不产生 hosted project、share URL、recipe URL、loose JSON 或第二套项目 schema。#114 在 current `main` 已完成浏览器集成，但票据仍等待真实支持设备的 Share Sheet 成功、取消和接收文件重开证据。
 
 ### 10.2 版本兼容
 
@@ -616,9 +616,9 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 
 #100 已经是 parent specification，#101–#126 已经是带依赖边的 tracer-bullet tickets；不得重新运行 `/to-spec` 或 `/to-tickets` 复制同一计划。当前执行规则如下：
 
-1. 账本/文档对账、#84 诊断与当前 main 的 Web Technical Preview 部署准备可在独立 task/worktree 中并行。
-2. #111 已重开且 #101/#105 blockers 已关闭，因此回到 runnable frontier；它与 #109、#115、#116、#117、#118、#123/#125 中依赖已满足且文件所有权不重叠的工作可以并行，但任何触及 `App.tsx` 的实现必须服从同一时刻单写者约束，Supported Target registry 与最终 Workbench 集成也保持单写者收口。
-3. #119 与 #120 必须等待重开的 #118 关闭，之后可以并行；#121 必须再等待 #119/#120 完整关闭。#123 与 #125 可以独立获得各自 Supported Target 资格；#126 必须等待 #100 所有要求的能力 Issue 真正完成。
+1. 账本/文档对账与只读信息收集可在独立 task/worktree 中并行；#84 与 #157 的 Issue 工作必须先分别取得对应的 triage 结论或缺失信息 authority，方可派发。
+2. #111 与 #115 已交付并关闭，不再属于 runnable frontier。只有标记为 `ready-for-agent` 的 Issue 才可自动派发；当前 #109 可继续执行。标记为 `needs-triage`、`needs-info` 或 `ready-for-human` 的 #116、#117、#118、#123/#125，必须先分别取得 triage 结论、缺失信息或人工 authority，不能仅凭依赖已满足进入执行。获得相应 authority 后，文件所有权不重叠的工作可以并行；任何触及 `App.tsx` 的实现仍须服从同一时刻单写者约束，Supported Target registry 与最终 Workbench 集成也保持单写者收口。
+3. #118 仍为 `needs-info`；#119 与当前 `needs-triage` 的 #120 必须等待 #118 关闭，之后可以并行；当前 `needs-triage` 的 #121 必须再等待 #119/#120 完整关闭。#123 与 #125 可以独立获得各自 Supported Target 资格；当前 `needs-triage` 的 #100/#126 必须在所有要求的能力 Issue 真正完成后再收口。
 4. canonical main 合并、部署、candidate freeze 与最终 release evidence 始终由一个 active executor 严格串行；Public MVP Qualification 独立排期，且不作为普通产品 Issue 的前置。
 
 下面 Slice 0–4 描述已形成当前 Product MVP 核心的纵向演进合同；它们不是剩余 Issue 清单。Slice 5 仍是 Public MVP Release Qualification，必须在未来 fresh candidate 上重新证明。
@@ -712,9 +712,10 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 - [x] 已交付 governed Icons Source、Scenario Gallery、中英文界面、System/Light/Dark Appearance、命令/快捷键帮助与 exact-byte Project Share 浏览器路线。
 - [x] 已交付完整桌面 A/B Compare：以同一 Preview Context 并排比较临时冻结的 Baseline 与当前可编辑项目，同时保持 ProjectDocument、Doctor 与 Download 权威不变。
 - [x] 已交付 deterministic Icon Doctor Fix navigation：从 Doctor 返回获批的 Preview 目标、scope 与控件，由用户修正 B · Current 后重新发起 Download，且不改变 ProjectDocument、A · Baseline 或原子 ZIP 权威。
-- [ ] #78 的 tracker/code 漂移已经对账；所有 #100 剩余票据均进入完成、明确暂停或明确延期之一。
-- [ ] #109、#111、#114–#121、#123、#125、#126 及 triage 后保留的原始 backlog 已按各自验收闭合；部分核心模块不再被误当完整用户能力。
-- [ ] canonical current `main` 的 Web Technical Preview 已部署且可由 source SHA、build/deployment identity 与线上验证追溯。
+- [x] #78 Layers、#111 Live Preflight 与 #115 Pasted SVG 已完成 tracker/code 对账；三票均已关闭。
+- [ ] 所有 #100 剩余票据均进入完成、明确暂停或明确延期之一。
+- [ ] #109、#114、#116–#121、#123、#125、#126 及 triage 后保留的原始 backlog 已按各自验收闭合；部分核心模块不再被误当完整用户能力。
+- [ ] canonical current `main` 的 Web Technical Preview 已部署且可由 source SHA、build/deployment identity 与线上验证追溯；现有线上状态仍是 stale / UNPROVEN，#157 为 `needs-info`。
 - 后续 Product MVP 增量以 GitHub Issue tracker 中经批准的票据为事实源；普通 Issue 遵守第 14.0 节的比例验证预算。
 
 ### 17.1 公共 MVP
@@ -723,7 +724,7 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 
 以下勾选记录最近一份持久候选中已经闭合的能力门禁，不代表当前 Git 可见源码已获得 candidate-bound 认证。当前候选身份已经失效；runtime cache、旧候选和线上可访问性均不能补足这一证明。只有 successor candidate 在同一冻结源码上重建全部证据，并让本节 14 项同时通过，才可把当前 Web technical preview / limited release 改称公共 MVP。
 
-增量盘点：`be04e80` 对应的 current `main` 没有一份仍有效且同时关闭全部 14 项的 frozen candidate，因此当前 Public MVP Qualification 仍是 **NON_PASS / UNPROVEN**。这不会改写上面的历史证据语义；`scripts/verify-public-release.mjs` 将冻结 marker、14 项顺序与历史 10 项已闭合 / 4 项仍开放作为 build contract，future fresh candidate 必须在同一冻结源码上重新证明完整闭包。
+增量盘点：以 `main` `1d553652166262036439aa6902c48ea97ee392f8` 为基线的本次对账快照中，没有一份仍有效且同时关闭全部 14 项的 frozen candidate，因此该基线的 Public MVP Qualification 仍是 **NON_PASS / UNPROVEN**。这不会改写上面的历史证据语义；`scripts/verify-public-release.mjs` 将冻结 marker、14 项顺序与历史 10 项已闭合 / 4 项仍开放作为 build contract，future fresh candidate 必须在同一冻结源码上重新证明完整闭包。
 
 - [ ] Android、iOS、Web 同时通过资产合同与真实项目验证。
 - [x] Download 对全部启用目标保持原子性，取消和错误不留下部分 ZIP。
