@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -146,6 +147,10 @@ import {
   type ArtifactGalleryEntry,
   type ArtifactGalleryProjection,
 } from './presentation/artifact-gallery'
+import {
+  createArtifactGalleryAttemptBinding,
+  type ArtifactGalleryAttemptBinding,
+} from './presentation/artifact-gallery-attempt-binding'
 import {
   deriveScenarioGallery,
   type ScenarioGalleryId,
@@ -685,8 +690,11 @@ type WarningReviewState = Readonly<{
 }>
 type ActiveDeliveryRun = {
   readonly project: ProjectDocument
-  readonly target: Target
+  target: Target
   readonly controller: AbortController
+  binding?: ArtifactGalleryAttemptBinding
+  galleryRequestGeneration: number
+  requestGalleryTarget?: (target: Target) => void
   preparation?: Promise<Readonly<{
     attempt: DeliveryCompilationAttempt
     manifest: DeliveryManifestRevision
@@ -1426,6 +1434,8 @@ export function App({
   const [downloadReview, setDownloadReview] = useState<DownloadReviewState>()
   const [artifactGallery, setArtifactGallery] = useState<ArtifactGalleryState>()
   const [deliveryPreparationRevision, setDeliveryPreparationRevision] = useState(0)
+  const [artifactGalleryBindingRevision, setArtifactGalleryBindingRevision] = useState(0)
+  const [shareReturnFocusRevision, setShareReturnFocusRevision] = useState(0)
   const [selectedArtifactIdentity, setSelectedArtifactIdentity] = useState<string>()
   const [artifactPreview, setArtifactPreview] = useState<ArtifactPreviewState>()
   const [doctorFixRevision, setDoctorFixRevision] = useState(0)
@@ -1522,6 +1532,7 @@ export function App({
     statusGeneration.current += 1
     setStatus(value)
   }, [])
+  const readActiveTarget = useEffectEvent(() => activeTarget)
   const t = createTranslator(displayLocale)
   const wt = createWorkbenchTranslator(displayLocale)
   const workbenchPlatform = currentWorkbenchPlatform()
@@ -1730,13 +1741,14 @@ export function App({
       setDoctorResult(undefined)
       return
     }
+    const initialTarget = readActiveTarget()
     if (projectGestureChanged) {
-      setArtifactGallery({ project, target: activeTarget, phase: 'editing' })
+      setArtifactGallery({ project, target: initialTarget, phase: 'editing' })
       setDoctorResult(undefined)
       return
     }
-    if (!activeTargetEnabled) {
-      setArtifactGallery({ project, target: activeTarget, phase: 'out-of-scope' })
+    if (!project.enabledTargets.includes(initialTarget)) {
+      setArtifactGallery({ project, target: initialTarget, phase: 'out-of-scope' })
       setDoctorResult(undefined)
       return
     }
@@ -1744,15 +1756,16 @@ export function App({
     const controller = new AbortController()
     const run: ActiveDeliveryRun = {
       project,
-      target: activeTarget,
+      target: initialTarget,
       controller,
+      galleryRequestGeneration: 0,
       issues: [],
       phase: 'validate',
       state: 'preparing',
       downloadRequested: false,
     }
     activeDeliveryRun.current = run
-    setArtifactGallery({ project, target: activeTarget, phase: 'preparing' })
+    setArtifactGallery({ project, target: initialTarget, phase: 'preparing' })
     setDoctorResult((current) => current?.project === project
       ? current
       : { state: 'validating', project, issues: [], phase: 'validate' })
@@ -1761,13 +1774,57 @@ export function App({
     const isCurrent = () => (
       activeDeliveryRun.current === run
       && historyRef.current?.present === project
-      && run.target === activeTarget
       && !controller.signal.aborted
     )
+    run.requestGalleryTarget = (target) => {
+      if (!isCurrent()) return
+      run.target = target
+      const requestGeneration = run.galleryRequestGeneration += 1
+      setSelectedArtifactIdentity(undefined)
+      setArtifactPreview(undefined)
+      const binding = run.binding
+      if (!binding) {
+        setArtifactGallery({
+          project,
+          target,
+          phase: 'preparing',
+          attempt: run.attempt,
+          ...(run.manifest ? { manifest: run.manifest } : {}),
+        })
+        return
+      }
+      const request = binding.coordinator.request(target)
+      if (request.kind === 'out-of-scope') {
+        setArtifactGallery({ project, target, phase: 'out-of-scope' })
+        return
+      }
+      setArtifactGallery({
+        project,
+        target,
+        phase: 'preparing',
+        attempt: binding.attempt,
+        manifest: binding.attempt.manifest,
+      })
+      void request.preparation.then((manifest) => {
+        if (
+          !isCurrent()
+          || run.target !== target
+          || run.galleryRequestGeneration !== requestGeneration
+        ) return
+        run.manifest = manifest
+        setArtifactGallery({
+          project,
+          target,
+          phase: 'prepared',
+          attempt: binding.attempt,
+          manifest,
+        })
+      }, () => {})
+    }
     const preparation = (async () => {
       try {
-        const attempt = await exporter.createAttempt(project, {
-          activeTarget,
+        const binding = await createArtifactGalleryAttemptBinding(exporter, project, {
+          activeTarget: initialTarget,
           signal: controller.signal,
           onProgress: (phase) => {
             if (!isCurrent()) return
@@ -1794,7 +1851,7 @@ export function App({
             run.manifest = manifest
             setArtifactGallery({
               project,
-              target: activeTarget,
+              target: run.target,
               phase: run.state === 'failed'
                 ? 'failed'
                 : run.state === 'cancelled'
@@ -1808,6 +1865,9 @@ export function App({
             if (run.downloadRequested) updateDownloadReview(run, manifest)
           },
         })
+        run.binding = binding
+        setArtifactGalleryBindingRevision((revision) => revision + 1)
+        const { attempt } = binding
         run.attempt = attempt
         run.manifest = attempt.manifest
         if (!isCurrent()) {
@@ -1816,7 +1876,7 @@ export function App({
         }
         setArtifactGallery({
           project,
-          target: activeTarget,
+          target: run.target,
           phase: 'preparing',
           attempt,
           manifest: attempt.manifest,
@@ -1830,7 +1890,7 @@ export function App({
         run.issues = prepared.issues
         setArtifactGallery({
           project,
-          target: activeTarget,
+          target: run.target,
           phase: 'prepared',
           attempt,
           manifest: prepared.manifest,
@@ -1861,7 +1921,7 @@ export function App({
         const manifest = run.attempt?.manifest ?? run.manifest
         setArtifactGallery({
           project,
-          target: activeTarget,
+          target: run.target,
           phase: 'failed',
           attempt: run.attempt,
           ...(manifest ? { manifest } : {}),
@@ -1891,13 +1951,23 @@ export function App({
     }
   }, [
     abortActiveDelivery,
-    activeTarget,
-    activeTargetEnabled,
     deliveryPreparationRevision,
     exporter,
     project,
     projectGestureChanged,
     updateStatus,
+  ])
+  useEffect(() => {
+    if (!project || !activeTargetEnabled || projectGestureChanged) return
+    const run = activeDeliveryRun.current
+    if (run?.project !== project || run.controller.signal.aborted) return
+    run.requestGalleryTarget?.(activeTarget)
+  }, [
+    activeTarget,
+    activeTargetEnabled,
+    artifactGalleryBindingRevision,
+    project,
+    projectGestureChanged,
   ])
   const enabledSupportedTargets = project ? enabledSupportedTargetsFor(project) : []
   const singleColumnLayout = useSingleColumnLayout(() => {
@@ -1990,10 +2060,12 @@ export function App({
   const doctorState: DoctorState = doctorResult && doctorResult.project === project
     ? doctorResult.state
     : 'unvalidated'
-  const activeArtifactGallery = artifactGallery
-    && artifactGallery.project === project
-    && artifactGallery.target === activeTarget
-    ? artifactGallery
+  const activeArtifactGallery = artifactGallery && artifactGallery.project === project
+    ? artifactGallery.phase === 'editing'
+      ? { ...artifactGallery, target: activeTarget }
+      : artifactGallery.target === activeTarget
+        ? artifactGallery
+        : undefined
     : undefined
   const artifactGalleryProjection: ArtifactGalleryProjection | undefined = activeArtifactGallery?.manifest
     ? projectArtifactGallery(
@@ -2135,7 +2207,7 @@ export function App({
     if (activity !== undefined || !shareReturnFocusPending.current) return
     shareReturnFocusPending.current = false
     saveButtonRef.current?.focus({ preventScroll: true })
-  }, [activity])
+  }, [activity, shareReturnFocusRevision])
   const compareAvailable = Boolean(
     compareLayout
     && project
@@ -3284,6 +3356,7 @@ export function App({
       })
       updateStatus(workbenchMessage('status.projectShareStopped'))
       shareReturnFocusPending.current = true
+      setShareReturnFocusRevision((revision) => revision + 1)
     }
     setActivity('share')
     setError(undefined)
@@ -3305,6 +3378,7 @@ export function App({
       }
       if (result.kind === 'rejected' || result.kind === 'cancelled') {
         shareReturnFocusPending.current = true
+        setShareReturnFocusRevision((revision) => revision + 1)
       }
     } catch {
       stopShare()
