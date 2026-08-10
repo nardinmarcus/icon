@@ -2444,7 +2444,12 @@ describe('App', () => {
 
   it('loads real Catalog artwork only after a result enters the preview boundary', async () => {
     const callbacks: IntersectionObserverCallback[] = []
-    const observe = vi.fn()
+    const observedTargets: Element[] = []
+    const previewBoundaryRegistered = deferred<void>()
+    const observe = vi.fn((target: Element) => {
+      observedTargets.push(target)
+      if (observedTargets.length === 3) previewBoundaryRegistered.resolve()
+    })
     const disconnect = vi.fn()
     class TestIntersectionObserver implements IntersectionObserver {
       readonly root = null
@@ -2462,9 +2467,13 @@ describe('App', () => {
     render(<App sourceIcons={service} />)
     const home = await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
 
+    await act(async () => {
+      await previewBoundaryRegistered.promise
+    })
     expect(observe).toHaveBeenCalledTimes(3)
     expect(registry.resolve).not.toHaveBeenCalled()
-    const target = observe.mock.calls[0][0] as Element
+    const target = observedTargets.find((observedTarget) => home.contains(observedTarget))
+    if (!target) throw new Error('Home preview target was not observed.')
     await act(async () => {
       callbacks[0]?.([{ isIntersecting: true, target } as IntersectionObserverEntry], {} as IntersectionObserver)
     })
