@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { constants, existsSync, fstatSync, lstatSync, readdirSync, renameSync } from 'node:fs'
-import { chmod, cp, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, cp, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import * as contracts from './contracts.mjs'
 import * as project from './project.mjs'
@@ -507,14 +508,19 @@ function assertExclusiveNamedImportSource(sourceFile, moduleName, requiredNames)
   for (const requiredName of requiredNames) assert.ok(importedNames.includes(requiredName))
 }
 
-function inspectOfficialConsumerChildOptions(source) {
-  const sourceFile = ts.createSourceFile(
+function runNativeSourceFile(source) {
+  if (ts.isSourceFile(source)) return source
+  return ts.createSourceFile(
     'run-native.mjs',
     source,
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.JS,
   )
+}
+
+function inspectOfficialConsumerChildOptions(source) {
+  const sourceFile = runNativeSourceFile(source)
   assert.equal(sourceFile.parseDiagnostics.length, 0)
   assertExclusiveNamedImportSource(sourceFile, 'node:child_process', ['spawnSync'])
   assertExclusiveNamedImportSource(
@@ -570,14 +576,20 @@ function inspectOfficialConsumerChildOptions(source) {
   assert.equal(mainCall.parent.expression, mainCall)
   assert.ok(ts.isExpressionStatement(mainCall.parent.parent))
   const mainStatement = mainCall.parent.parent
-  assert.equal(mainStatement.parent, sourceFile)
-  const mainStatementIndex = sourceFile.statements.indexOf(mainStatement)
-  assert.notEqual(mainStatementIndex, -1)
   assert.ok(consumerContainer.getStart(sourceFile) < mainStatement.getStart(sourceFile))
-  assert.equal(sourceFile.statements.slice(0, mainStatementIndex).filter((statement) => (
-    ts.isExpressionStatement(statement)
-    && isProcessExitCall(statement.expression)
-  )).length, 0)
+  if (mainStatement.parent === sourceFile) {
+    const mainStatementIndex = sourceFile.statements.indexOf(mainStatement)
+    assert.notEqual(mainStatementIndex, -1)
+    assert.equal(sourceFile.statements.slice(0, mainStatementIndex).filter((statement) => (
+      ts.isExpressionStatement(statement)
+      && isProcessExitCall(statement.expression)
+    )).length, 0)
+  } else {
+    const boundaryContainer = containingFunctionOrSourceFile(mainCall)
+    assert.ok(ts.isFunctionDeclaration(boundaryContainer))
+    assert.equal(boundaryContainer.name?.text, 'runNativeWithTerminalBoundary')
+    inspectTerminalBoundary(sourceFile)
+  }
   assert.equal(collectAstNodes(sourceFile, (node) => (
     ts.isIdentifier(node) && node.text === 'main'
   )).length, 2)
@@ -968,6 +980,184 @@ function inspectOfficialConsumerChildOptions(source) {
   return { sourceFile, consumerCall, callbacks }
 }
 
+function inspectTerminalBoundary(source) {
+  const sourceFile = runNativeSourceFile(source)
+  const namedFunction = (name) => {
+    const matches = sourceFile.statements.filter((statement) => (
+      ts.isFunctionDeclaration(statement) && statement.name?.text === name
+    ))
+    assert.equal(matches.length, 1)
+    const [fn] = matches
+    assert.ok(fn.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword))
+    assert.equal(fn.asteriskToken === undefined, true)
+    assert.equal(fn.parameters.length, 0)
+    assert.ok(fn.body)
+    return fn
+  }
+  const mainFunction = namedFunction('main')
+  const boundaryFunction = namedFunction('runNativeWithTerminalBoundary')
+
+  const uniqueCallStart = (root, name) => {
+    const calls = collectAstNodes(root, (node) => isIdentifierCall(node, name), {
+      skipNestedFunctions: true,
+    })
+    assert.equal(calls.length, 1)
+    return calls[0].getStart(sourceFile)
+  }
+  const bootstrapStart = uniqueCallStart(mainFunction.body, 'establishTerminalContext')
+  const argumentReads = collectAstNodes(mainFunction.body, (node) => (
+    ts.isCallExpression(node)
+    && ts.isPropertyAccessExpression(node.expression)
+    && node.expression.name.text === 'slice'
+    && isIdentifierProperty(node.expression.expression, 'process', 'argv')
+  ), { skipNestedFunctions: true })
+  assert.equal(argumentReads.length, 1)
+  const argumentReadStart = argumentReads[0].getStart(sourceFile)
+  const rootValidationStart = uniqueCallStart(mainFunction.body, 'requirePreparedRoot')
+  const preparedRootAdoptionStart = uniqueCallStart(mainFunction.body, 'adoptPreparedRoot')
+  assert.equal(bootstrapStart < argumentReadStart, true)
+  assert.equal(argumentReadStart < rootValidationStart, true)
+  assert.equal(rootValidationStart < preparedRootAdoptionStart, true)
+
+  const preparedRootFunctions = sourceFile.statements.filter((statement) => (
+    ts.isFunctionDeclaration(statement) && statement.name?.text === 'requirePreparedRoot'
+  ))
+  assert.equal(preparedRootFunctions.length, 1)
+  const preparedRootBody = preparedRootFunctions[0].body
+  assert.ok(preparedRootBody)
+  const lstatStart = uniqueCallStart(preparedRootBody, 'lstat')
+  const realpathStart = uniqueCallStart(preparedRootBody, 'realpath')
+  const symlinkChecks = collectAstNodes(preparedRootBody, (node) => (
+    ts.isCallExpression(node)
+    && ts.isPropertyAccessExpression(node.expression)
+    && ts.isIdentifier(node.expression.expression)
+    && node.expression.expression.text === 'stats'
+    && node.expression.name.text === 'isSymbolicLink'
+  ), { skipNestedFunctions: true })
+  assert.equal(symlinkChecks.length, 1)
+  assert.equal(lstatStart < symlinkChecks[0].getStart(sourceFile), true)
+  assert.equal(symlinkChecks[0].getStart(sourceFile) < realpathStart, true)
+  assert.match(sourceFile.text, /receipt: 'UNAVAILABLE_STORAGE'/)
+
+  assert.equal(boundaryFunction.body.statements.length, 1)
+  const [boundaryTry] = boundaryFunction.body.statements
+  assert.ok(ts.isTryStatement(boundaryTry))
+  assert.equal(boundaryTry.finallyBlock === undefined, true)
+  assert.equal(boundaryTry.tryBlock.statements.length, 1)
+  assert.ok(boundaryTry.catchClause)
+  assert.equal(boundaryTry.catchClause.block.statements.length, 1)
+
+  const assertedAwaitedCall = (statement, name, expectedArgument) => {
+    assert.ok(ts.isExpressionStatement(statement))
+    assert.ok(ts.isAwaitExpression(statement.expression))
+    const call = statement.expression.expression
+    assert.ok(ts.isCallExpression(call))
+    assert.ok(ts.isIdentifier(call.expression))
+    assert.equal(call.expression.text, name)
+    assert.equal(call.arguments.length, expectedArgument ? 1 : 0)
+    if (expectedArgument) {
+      assert.ok(ts.isIdentifier(call.arguments[0]))
+      assert.equal(call.arguments[0].text, expectedArgument)
+    }
+    return call
+  }
+  assertedAwaitedCall(boundaryTry.tryBlock.statements[0], 'main')
+  assert.ok(boundaryTry.catchClause.variableDeclaration)
+  assert.ok(ts.isIdentifier(boundaryTry.catchClause.variableDeclaration.name))
+  const errorName = boundaryTry.catchClause.variableDeclaration.name.text
+  assertedAwaitedCall(boundaryTry.catchClause.block.statements[0], 'closeTerminalFailure', errorName)
+
+  const topLevelBoundaryCalls = sourceFile.statements.filter((statement) => {
+    if (!ts.isExpressionStatement(statement) || !ts.isAwaitExpression(statement.expression)) return false
+    const call = statement.expression.expression
+    return isIdentifierCall(call, 'runNativeWithTerminalBoundary')
+  })
+  assert.equal(topLevelBoundaryCalls.length, 1)
+  assert.equal(topLevelBoundaryCalls[0] === sourceFile.statements.at(-1), true)
+  assertedAwaitedCall(topLevelBoundaryCalls[0], 'runNativeWithTerminalBoundary')
+  assert.equal(collectAstNodes(sourceFile, isProcessExitCall).length, 0)
+  const topLevelExpressionStatements = sourceFile.statements.filter(ts.isExpressionStatement)
+  assert.equal(topLevelExpressionStatements.length, 1)
+  assert.equal(topLevelExpressionStatements[0] === topLevelBoundaryCalls[0], true)
+  const topLevelInitializers = sourceFile.statements.flatMap((statement) => (
+    ts.isVariableStatement(statement)
+      ? statement.declarationList.declarations.flatMap((declaration) => declaration.initializer ? [declaration.initializer] : [])
+      : []
+  ))
+  assert.equal(topLevelInitializers.flatMap((initializer) => collectAstNodes(initializer, (node) => (
+    ts.isCallExpression(node)
+    || ts.isNewExpression(node)
+    || ts.isAwaitExpression(node)
+    || ts.isYieldExpression(node)
+    || ts.isTaggedTemplateExpression(node)
+  ))).length, 0)
+  assert.equal(collectAstNodes(boundaryFunction.body, (node) => (
+    ts.isReturnStatement(node) || ts.isThrowStatement(node) || isProcessExitCall(node)
+  ), { skipNestedFunctions: true }).length, 0)
+  assert.equal(identifierWrites(sourceFile, new Set(['main', 'runNativeWithTerminalBoundary', 'closeTerminalFailure'])).length, 0)
+  return { sourceFile, mainFunction, boundaryFunction }
+}
+
+function inspectToolchainIdentityReaders(source) {
+  const sourceFile = runNativeSourceFile(source)
+  const helperFunctions = sourceFile.statements.filter((statement) => (
+    ts.isFunctionDeclaration(statement) && statement.name?.text === 'requireSuccessfulIdentity'
+  ))
+  assert.equal(helperFunctions.length, 1)
+  const [helperFunction] = helperFunctions
+  assert.ok(helperFunction.body)
+  assert.equal(helperFunction.body.statements.length, 2)
+  const [requirePassedStatement, returnStatement] = helperFunction.body.statements
+  assert.ok(ts.isExpressionStatement(requirePassedStatement))
+  assert.equal(isIdentifierCall(requirePassedStatement.expression, 'requirePassed'), true)
+  assert.ok(ts.isReturnStatement(returnStatement))
+  assert.equal(isIdentifierCall(returnStatement.expression, 'successfulVersionText'), true)
+
+  const mainFunctions = sourceFile.statements.filter((statement) => (
+    ts.isFunctionDeclaration(statement) && statement.name?.text === 'main'
+  ))
+  assert.equal(mainFunctions.length, 1)
+  const [mainFunction] = mainFunctions
+  assert.ok(mainFunction.body)
+  const identityCalls = collectAstNodes(mainFunction.body, (node) => (
+    isIdentifierCall(node, 'requireSuccessfulIdentity')
+  ))
+  const identityInputs = identityCalls.map((call) => {
+    assert.equal(call.arguments.length, 2)
+    const [input] = call.arguments
+    if (
+      ts.isPropertyAccessExpression(input)
+      && ts.isIdentifier(input.expression)
+      && input.expression.text === 'probes'
+    ) return `probes.${input.name.text}`
+    assert.ok(ts.isIdentifier(input))
+    return input.text
+  }).sort()
+  assert.deepEqual(identityInputs, [
+    'actoolVersion',
+    'assetutilVersion',
+    'probes.actoolPath',
+    'probes.assetutilPath',
+    'probes.clang',
+    'probes.clangPath',
+    'probes.developerDir',
+    'probes.sdkBuild',
+    'probes.sdkVersion',
+    'probes.swift',
+    'probes.swiftcPath',
+    'probes.xcode',
+  ])
+  for (const probeName of ['license', 'firstLaunch']) {
+    assert.equal(collectAstNodes(mainFunction.body, (node) => (
+      isIdentifierCall(node, 'requirePassed')
+      && ts.isPropertyAccessExpression(node.arguments[0])
+      && ts.isIdentifier(node.arguments[0].expression)
+      && node.arguments[0].expression.text === 'probes'
+      && node.arguments[0].name.text === probeName
+    )).length, 1)
+  }
+}
+
 test('prepare receives the final source commit and tree externally instead of hard-coding a candidate', async () => {
   const source = await readFile(new URL('./prepare.mjs', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /const expected(?:Commit|Tree) = '[a-f0-9]{40}'/)
@@ -987,15 +1177,184 @@ test('native runner requires the independently frozen canonical prepared-receipt
   assert.match(source, /--expected-prepared-receipt-sha256/)
 })
 
+test('native runner terminal boundary is zero-argument, async, non-generator, and the only top-level execution', async () => {
+  const source = await readFile(new URL('./run-native.mjs', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /terminalReceipt(?:Started|Persisted|Written)/)
+  const sourceFile = runNativeSourceFile(source)
+  inspectTerminalBoundary(sourceFile)
+  inspectToolchainIdentityReaders(sourceFile)
+  for (const invalidSource of [
+    source.replace('async function runNativeWithTerminalBoundary()', 'async function runNativeWithTerminalBoundary(sideEffect())'),
+    source.replace('async function runNativeWithTerminalBoundary()', 'async function* runNativeWithTerminalBoundary()'),
+    source.replace('async function main()', 'async function main(sideEffect())'),
+    source.replace('await runNativeWithTerminalBoundary()', 'await runNativeWithTerminalBoundary(sideEffect())'),
+    source.replace('await runNativeWithTerminalBoundary()', 'process.exit(1)\nawait runNativeWithTerminalBoundary()'),
+    source.replace('    await main()', '    return await main()'),
+    source.replace('    await main()', '    throw sentinel\n    await main()'),
+  ]) assert.throws(() => inspectTerminalBoundary(invalidSource))
+})
+
+test('native runner invalid or already-consumed roots write exactly one sanitized fallback NON_PASS receipt without touching raw paths', async () => {
+  const fixtureRoot = await realpath(await mkdtemp(path.join(os.tmpdir(), 'icon-issue123-root-fixtures.')))
+  const nonexistentRoot = path.join(fixtureRoot, 'icon-issue123-phase-a.nonexistent')
+  const regularFileRoot = path.join(fixtureRoot, 'icon-issue123-phase-a.file')
+  const symlinkTarget = path.join(fixtureRoot, 'symlink-target')
+  const symlinkRoot = path.join(fixtureRoot, 'icon-issue123-phase-a.symlink')
+  const staleReceiptRoot = path.join(fixtureRoot, 'icon-issue123-phase-a.stale-receipt')
+  const staleReceiptPath = path.join(staleReceiptRoot, 'phase-a-native-result.json')
+  const staleReceiptBytes = 'sentinel terminal receipt\n'
+  const relativeRoot = `icon-issue123-phase-a.relative-${path.basename(fixtureRoot)}`
+  await writeFile(regularFileRoot, 'unchanged\n')
+  await mkdir(symlinkTarget)
+  await symlink(symlinkTarget, symlinkRoot)
+  await mkdir(staleReceiptRoot)
+  await writeFile(staleReceiptPath, staleReceiptBytes)
+  assert.equal(existsSync(path.resolve(relativeRoot)), false)
+  try {
+    for (const { name, args, rawRoot, expectedError } of [
+      { name: 'missing', args: [], rawRoot: undefined },
+      { name: 'relative', args: [relativeRoot], rawRoot: relativeRoot },
+      { name: 'nonexistent', args: [nonexistentRoot], rawRoot: nonexistentRoot },
+      { name: 'non-directory', args: [regularFileRoot], rawRoot: regularFileRoot },
+      { name: 'symlink', args: [symlinkRoot], rawRoot: symlinkRoot },
+      {
+        name: 'stale-receipt',
+        args: [staleReceiptRoot],
+        rawRoot: staleReceiptRoot,
+        expectedError: 'prepared root already has terminal receipt',
+      },
+    ]) {
+      let fallbackRoot
+      try {
+        const result = spawnSync(process.execPath, [
+          fileURLToPath(new URL('./run-native.mjs', import.meta.url)),
+          ...args,
+        ], {
+          cwd: process.cwd(),
+          encoding: 'utf8',
+          timeout: 5_000,
+          killSignal: 'SIGTERM',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
+        assert.equal(result.status, 1, `${name}: ${result.stderr}`)
+        assert.equal(result.signal, null, name)
+        assert.equal(result.error, undefined, name)
+        assert.equal(result.stderr, '', name)
+        const envelopes = result.stdout.trim().split('\n').filter(Boolean).map(JSON.parse)
+        assert.equal(envelopes.length, 1, name)
+        const [envelope] = envelopes
+        assert.equal(envelope.status, 'NON_PASS', name)
+        assert.equal(envelope.phase, 'argument-preflight', name)
+        assert.equal(path.isAbsolute(envelope.evidence), true, name)
+        assert.equal(path.basename(envelope.evidence), 'phase-a-native-result.json', name)
+        fallbackRoot = path.dirname(envelope.evidence)
+        assert.equal(path.basename(fallbackRoot).startsWith('icon-issue123-phase-a-terminal.'), true, name)
+        assert.equal((await lstat(fallbackRoot)).mode & 0o777, 0o700, name)
+        assert.deepEqual(await readdir(fallbackRoot), ['phase-a-native-result.json'], name)
+        const receiptText = await readFile(envelope.evidence, 'utf8')
+        const receipt = JSON.parse(receiptText)
+        assert.equal(receipt.status, 'NON_PASS', name)
+        assert.equal(receipt.exitCode, 1, name)
+        assert.equal(receipt.phase, 'argument-preflight', name)
+        assert.equal(receipt.attempt, undefined, name)
+        if (expectedError) assert.equal(receipt.error, `macos.phase-a.NON_PASS: ${expectedError}.`, name)
+        if (rawRoot) {
+          assert.equal(receiptText.includes(rawRoot), false, name)
+          assert.equal(result.stdout.includes(rawRoot), false, name)
+          assert.notEqual(fallbackRoot, rawRoot, name)
+        }
+      } finally {
+        if (fallbackRoot) {
+          await rm(fallbackRoot, { recursive: true, force: true })
+          assert.equal(existsSync(fallbackRoot), false, `${name}: caller cleanup`)
+        }
+      }
+    }
+    assert.equal(existsSync(nonexistentRoot), false)
+    assert.equal(existsSync(path.resolve(relativeRoot)), false)
+    assert.equal(await readFile(regularFileRoot, 'utf8'), 'unchanged\n')
+    assert.deepEqual(await readdir(symlinkTarget), [])
+    assert.equal((await lstat(symlinkRoot)).isSymbolicLink(), true)
+    assert.deepEqual(await readdir(staleReceiptRoot), ['phase-a-native-result.json'])
+    assert.equal(await readFile(staleReceiptPath, 'utf8'), staleReceiptBytes)
+  } finally {
+    await rm(fixtureRoot, { recursive: true, force: true })
+  }
+})
+
+test('native runner argument failure in a valid prepared root writes exactly one sanitized terminal NON_PASS receipt', async () => {
+  const temporaryRoot = await realpath(await mkdtemp(path.join(os.tmpdir(), 'icon-issue123-phase-a.')))
+  try {
+    const result = spawnSync(process.execPath, [
+      fileURLToPath(new URL('./run-native.mjs', import.meta.url)),
+      temporaryRoot,
+    ], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      timeout: 5_000,
+      killSignal: 'SIGTERM',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    assert.equal(result.status, 1, result.stderr)
+    assert.equal(result.stderr, '')
+    const resultFiles = (await readdir(temporaryRoot)).filter((entry) => entry === 'phase-a-native-result.json')
+    assert.deepEqual(resultFiles, ['phase-a-native-result.json'])
+    const receiptText = await readFile(path.join(temporaryRoot, resultFiles[0]), 'utf8')
+    const receipt = JSON.parse(receiptText)
+    assert.equal(receipt.status, 'NON_PASS')
+    assert.equal(receipt.exitCode, 1)
+    assert.equal(receipt.phase, 'argument-preflight')
+    assert.match(receipt.error, /expected exactly one --timeout-ms value/i)
+    for (const rawPath of [temporaryRoot, process.cwd(), os.homedir()]) {
+      assert.equal(receiptText.includes(rawPath), false)
+      assert.equal(result.stdout.includes(rawPath), false)
+    }
+    const envelopes = result.stdout.trim().split('\n').filter(Boolean).map(JSON.parse)
+    assert.equal(envelopes.length, 1)
+    assert.deepEqual(envelopes[0], {
+      status: 'NON_PASS',
+      durationMs: receipt.durationMs,
+      phase: 'argument-preflight',
+      evidence: '<PHASE_A_TEMP_ROOT>/phase-a-native-result.json',
+    })
+  } finally {
+    await rm(temporaryRoot, { recursive: true, force: true })
+  }
+})
+
 test('native runner fail-closes when a successful child writes a warning to stderr', async () => {
   const runnerUrl = new URL('./run-native.mjs', import.meta.url)
   const source = await readFile(runnerUrl, 'utf8')
   const localImportRoot = new URL('./', runnerUrl).href
   const isolatedSource = source
     .replaceAll("from './", `from '${localImportRoot}`)
-    .replace(/\nawait main\(\)\s*$/, '\nexport { requirePassed, runCommand }\n')
+    .replace(
+      /\nawait runNativeWithTerminalBoundary\(\)\s*$/,
+      '\nexport { requirePassed, requireSuccessfulIdentity, runCommand }\n',
+    )
   const isolatedUrl = `data:text/javascript;base64,${Buffer.from(isolatedSource).toString('base64')}`
-  const { requirePassed, runCommand } = await import(isolatedUrl)
+  const { requirePassed, requireSuccessfulIdentity, runCommand } = await import(isolatedUrl)
+
+  const successfulProbe = (stderr) => ({
+    exitCode: 0,
+    signal: null,
+    timedOut: false,
+    durationMs: 1,
+    stdout: '',
+    stderr,
+    error: undefined,
+  })
+  assert.equal(
+    requireSuccessfulIdentity(
+      successfulProbe('Xcode 26.6\nBuild version 17F113\n'),
+      'xcodebuild -version',
+    ),
+    'Xcode 26.6\nBuild version 17F113',
+  )
+  assert.equal(
+    requireSuccessfulIdentity(successfulProbe('26.5\n'), 'macOS SDK version'),
+    '26.5',
+  )
 
   const result = runCommand(process.execPath, [
     '--input-type=module',
@@ -1800,7 +2159,7 @@ await main()
     )))
 
     const nativeSource = await readFile(new URL('./run-native.mjs', import.meta.url), 'utf8')
-    const inspected = inspectOfficialConsumerChildOptions(nativeSource)
+    const inspected = inspectOfficialConsumerChildOptions(runNativeSourceFile(nativeSource))
     const showArguments = inspected.callbacks.showBuildSettings.executeCall.arguments[1]
     assert.ok(ts.isArrayLiteralExpression(showArguments))
     const showArgumentValues = showArguments.elements.map((element) => (

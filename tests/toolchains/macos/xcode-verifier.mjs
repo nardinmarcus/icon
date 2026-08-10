@@ -39,6 +39,18 @@ function fail(message) {
   throw new Error(`macos.phase-a.NON_PASS: ${message}`)
 }
 
+function normalizedIdentityText(value) {
+  return String(value ?? '').replace(/\r\n?/g, '\n').trim()
+}
+
+export function successfulVersionText({ stdout, stderr }) {
+  const identity = [stdout, stderr]
+    .map(normalizedIdentityText)
+    .find((value) => value.length > 0)
+  if (!identity) fail('successful version probe returned no identity text.')
+  return identity
+}
+
 export function sanitizedToolchainProbeEvidence(probes, sanitizeValue = (value) => String(value ?? '')) {
   return Object.freeze(Object.fromEntries(Object.entries(probes).map(([name, result]) => [
     name,
