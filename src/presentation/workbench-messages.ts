@@ -25,6 +25,12 @@ const englishTerm = (term: string | number | boolean | undefined): string => ({
   legacy: 'Legacy',
   maskable: 'Maskable',
   'play-store': 'Play Store',
+  solid: 'Solid',
+  'linear-gradient': 'Linear Gradient',
+  none: 'None',
+  'drop-shadow': 'Drop Shadow',
+  'cast-shadow': 'Cast Shadow',
+  score: 'Score',
 }[String(term)] ?? String(term))
 
 const chineseTerm = (term: string | number | boolean | undefined): string => ({
@@ -53,6 +59,12 @@ const chineseTerm = (term: string | number | boolean | undefined): string => ({
   legacy: '传统',
   maskable: '可遮罩',
   'play-store': 'Play Store',
+  solid: '纯色',
+  'linear-gradient': '线性渐变',
+  none: '无',
+  'drop-shadow': '贴合阴影',
+  'cast-shadow': '投射阴影',
+  score: '刻痕',
   'Drop Shadow': '贴合阴影',
   'Cast Shadow': '投射阴影',
   Score: '刻痕',
@@ -76,6 +88,52 @@ const chineseTerm = (term: string | number | boolean | undefined): string => ({
   'Enabled for delivery': '已启用交付',
   'Disabled; saved recipe preserved': '已禁用；保留已保存配方',
 }[String(term)] ?? String(term))
+
+const englishRecipePresetField = (field: string | number | boolean | undefined): string => ({
+  'background.kind': 'Background type',
+  'background.color.red': 'Background red',
+  'background.color.green': 'Background green',
+  'background.color.blue': 'Background blue',
+  'background.color.alpha': 'Background alpha',
+  'background.startColor.red': 'Gradient start red',
+  'background.startColor.green': 'Gradient start green',
+  'background.startColor.blue': 'Gradient start blue',
+  'background.startColor.alpha': 'Gradient start alpha',
+  'background.endColor.red': 'Gradient end red',
+  'background.endColor.green': 'Gradient end green',
+  'background.endColor.blue': 'Gradient end blue',
+  'background.endColor.alpha': 'Gradient end alpha',
+  'background.angleDegrees': 'Gradient angle',
+  'foreground.scale': 'Foreground scale',
+  'foreground.positionX': 'Foreground position X',
+  'foreground.positionY': 'Foreground position Y',
+  'foreground.padding': 'Foreground padding',
+  'foreground.trim': 'Trim transparent edges',
+  'foreground.effect': 'Foreground effect',
+}[String(field)] ?? String(field))
+
+const chineseRecipePresetField = (field: string | number | boolean | undefined): string => ({
+  'background.kind': '背景类型',
+  'background.color.red': '背景红色通道',
+  'background.color.green': '背景绿色通道',
+  'background.color.blue': '背景蓝色通道',
+  'background.color.alpha': '背景透明度',
+  'background.startColor.red': '渐变起始红色通道',
+  'background.startColor.green': '渐变起始绿色通道',
+  'background.startColor.blue': '渐变起始蓝色通道',
+  'background.startColor.alpha': '渐变起始透明度',
+  'background.endColor.red': '渐变结束红色通道',
+  'background.endColor.green': '渐变结束绿色通道',
+  'background.endColor.blue': '渐变结束蓝色通道',
+  'background.endColor.alpha': '渐变结束透明度',
+  'background.angleDegrees': '渐变角度',
+  'foreground.scale': '前景缩放',
+  'foreground.positionX': '前景水平位置',
+  'foreground.positionY': '前景垂直位置',
+  'foreground.padding': '前景内边距',
+  'foreground.trim': '裁剪透明边缘',
+  'foreground.effect': '前景效果',
+}[String(field)] ?? String(field))
 
 const english = {
   'source.state.catalog': () => 'Catalog',
@@ -144,6 +202,22 @@ const english = {
   'source.licenseUnavailable': () => 'License unavailable',
   'source.text.update': () => 'Update Text',
   'source.text.use': () => 'Use Text',
+  'recipePreset.heading': () => 'Recipe Presets',
+  'recipePreset.description': () => 'Review Shared Recipe changes before applying. Source, enabled Targets, and Target Overrides stay unchanged.',
+  'recipePreset.select': () => 'Recipe Preset',
+  'recipePreset.choose': () => 'Choose a Recipe',
+  'recipePreset.selected': ({ name, version }) => `${name} · v${version}`,
+  'recipePreset.review': () => 'Review Recipe changes',
+  'recipePreset.field': () => 'Field',
+  'recipePreset.before': () => 'Before',
+  'recipePreset.after': () => 'After',
+  'recipePreset.fieldName': ({ field }) => englishRecipePresetField(field),
+  'recipePreset.value': ({ value }) => englishTerm(value),
+  'recipePreset.value.on': () => 'On',
+  'recipePreset.value.off': () => 'Off',
+  'recipePreset.value.unset': () => 'Not set',
+  'recipePreset.noChanges': () => 'No Shared Recipe changes.',
+  'recipePreset.apply': () => 'Apply Recipe',
   'foreground.heading': () => 'Foreground',
   'foreground.scale': () => 'Scale',
   'foreground.scaleLabel': () => 'Foreground scale',
@@ -589,6 +663,8 @@ const english = {
   'status.recipeValue': ({ label, value: displayValue }) => `${label} · ${displayValue}`,
   'status.recipeInvalid': ({ label }) => `${label} unchanged · invalid draft discarded`,
   'status.recipeRestored': ({ label }) => `${label} restored · project unchanged`,
+  'status.recipePresetApplied': ({ name }) => `Recipe applied · ${name} · undoable`,
+  'status.recipePresetUnavailable': () => 'Recipe unchanged · Recipe Preset unavailable',
   'status.trim': ({ enabled }) => `Trim transparent edges · ${enabled ? 'On' : 'Off'}`,
   'status.effect': ({ effect }) => `Foreground effect · ${effect}`,
   'status.backgroundKind': ({ kind }) => `Background · ${kind}`,
@@ -684,6 +760,9 @@ type ParameterizedWorkbenchMessageValues = {
   'status.fixWideRequired': Readonly<{ target: string; scope: string; property: string; alternative?: string }>
   'status.recoveryRestoredReadOnly': Readonly<{ name: string; schema: number }>
   'status.iconSelected': Readonly<{ name: string }>
+  'recipePreset.selected': Readonly<{ name: string; version: string }>
+  'recipePreset.fieldName': Readonly<{ field: string }>
+  'recipePreset.value': Readonly<{ value: string }>
   'status.layersDestination': Readonly<{ destination: string; state: string }>
   'status.textApplied': Readonly<{ text: string; font: string }>
   'status.warningReview': Readonly<{ count: number }>
@@ -695,6 +774,7 @@ type ParameterizedWorkbenchMessageValues = {
   'status.recipeValue': Readonly<{ label: string; value: string }>
   'status.recipeInvalid': Readonly<{ label: string }>
   'status.recipeRestored': Readonly<{ label: string }>
+  'status.recipePresetApplied': Readonly<{ name: string }>
   'status.trim': Readonly<{ enabled: boolean }>
   'status.effect': Readonly<{ effect: string }>
   'status.backgroundKind': Readonly<{ kind: string }>
@@ -787,6 +867,22 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'source.licenseUnavailable': () => '许可证不可用',
   'source.text.update': () => '更新文字',
   'source.text.use': () => '使用文字',
+  'recipePreset.heading': () => '配方预设',
+  'recipePreset.description': () => '应用前复核共享配方更改。来源、已启用目标和所有目标覆盖保持不变。',
+  'recipePreset.select': () => '配方预设',
+  'recipePreset.choose': () => '选择配方',
+  'recipePreset.selected': ({ name, version }) => `${name} · v${version}`,
+  'recipePreset.review': () => '复核配方更改',
+  'recipePreset.field': () => '字段',
+  'recipePreset.before': () => '更改前',
+  'recipePreset.after': () => '更改后',
+  'recipePreset.fieldName': ({ field }) => chineseRecipePresetField(field),
+  'recipePreset.value': ({ value }) => chineseTerm(value),
+  'recipePreset.value.on': () => '开',
+  'recipePreset.value.off': () => '关',
+  'recipePreset.value.unset': () => '未设置',
+  'recipePreset.noChanges': () => '共享配方无更改。',
+  'recipePreset.apply': () => '应用配方',
   'foreground.heading': () => '前景',
   'foreground.scale': () => '缩放',
   'foreground.scaleLabel': () => '前景缩放',
@@ -1232,6 +1328,8 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'status.recipeValue': ({ label, value: displayValue }) => `${chineseTerm(label)} · ${displayValue}`,
   'status.recipeInvalid': ({ label }) => `${chineseTerm(label)} 未改变 · 已丢弃无效草稿`,
   'status.recipeRestored': ({ label }) => `${chineseTerm(label)} 已恢复 · 项目未改变`,
+  'status.recipePresetApplied': ({ name }) => `已应用配方 · ${name} · 可撤销`,
+  'status.recipePresetUnavailable': () => '配方未改变 · 配方预设不可用',
   'status.trim': ({ enabled }) => `裁剪透明边缘 · ${enabled ? '开' : '关'}`,
   'status.effect': ({ effect }) => `前景效果 · ${chineseTerm(effect)}`,
   'status.backgroundKind': ({ kind }) => `背景 · ${chineseTerm(kind)}`,

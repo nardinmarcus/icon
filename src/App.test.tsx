@@ -803,6 +803,101 @@ describe('App', () => {
     expect(screen.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
   })
 
+  it('previews and applies one Recipe Preset as one recoverable project edit', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project: ProjectDocument = {
+      ...createDefaultProject(selected.source, selected.origin),
+      enabledTargets: ['android', 'web'],
+      overrides: { android: { recipe: { foreground: { scale: 0.9 } } } },
+    }
+    const recoverySave = vi.fn(async (projectToSave: ProjectDocument) => {
+      void projectToSave
+      return { mode: 'indexeddb' as const }
+    })
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save: recoverySave,
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    render(<App recovery={recovery} />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    await waitFor(() => expect(recoverySave).toHaveBeenCalledOnce(), { timeout: 1_500 })
+    recoverySave.mockClear()
+
+    const selector = screen.getByRole('combobox', { name: 'Recipe Preset' })
+    expect(within(selector).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Choose a Recipe',
+      'Calm Blue',
+      'Soft Depth',
+    ])
+    fireEvent.change(selector, { target: { value: 'soft-depth' } })
+
+    const review = await screen.findByRole('region', { name: 'Review Recipe changes' })
+    expect(within(review).getByRole('columnheader', { name: 'Field' })).toBeVisible()
+    expect(within(review).getByRole('columnheader', { name: 'Before' })).toBeVisible()
+    expect(within(review).getByRole('columnheader', { name: 'After' })).toBeVisible()
+    expect(within(review).getByRole('row', {
+      name: /Background type.*Solid.*Linear Gradient/,
+    })).toBeVisible()
+    expect(within(review).getByRole('row', {
+      name: /Foreground scale.*0\.7272727272727273.*0\.78/,
+    })).toBeVisible()
+    expect(recoverySave).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
+      target: { value: 'zh-CN' },
+    })
+    const localizedReview = screen.getByRole('region', { name: '复核配方更改' })
+    expect(within(localizedReview).getByRole('columnheader', { name: '更改前' })).toBeVisible()
+    expect(within(localizedReview).getByRole('columnheader', { name: '更改后' })).toBeVisible()
+    expect(within(localizedReview).getByRole('row', {
+      name: /背景类型.*纯色.*线性渐变/,
+    })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: '应用配方' }))
+    expect(screen.getByRole('status')).toHaveTextContent('已应用配方 · Soft Depth · 可撤销')
+    expect(screen.getByRole('button', { name: '撤销' })).toBeEnabled()
+
+    await waitFor(() => expect(recoverySave).toHaveBeenCalledOnce(), { timeout: 1_500 })
+    const recovered = recoverySave.mock.calls[0]?.[0]
+    expect(recovered).toBeDefined()
+    expect(recovered?.source).toEqual(project.source)
+    expect(recovered?.sourceOrigin).toEqual(project.sourceOrigin)
+    expect(recovered?.enabledTargets).toEqual(project.enabledTargets)
+    expect(recovered?.overrides).toEqual(project.overrides)
+    expect(recovered?.recipe).toEqual({
+      background: {
+        kind: 'linear-gradient',
+        startColor: { red: 45, green: 52, blue: 90, alpha: 255 },
+        endColor: { red: 99, green: 102, blue: 241, alpha: 255 },
+        angleDegrees: 135,
+      },
+      foreground: {
+        scale: 0.78,
+        positionX: 0.04,
+        positionY: -0.03,
+        padding: 0.06,
+        trim: true,
+        effect: 'drop-shadow',
+      },
+    })
+    expect(recovered?.appliedRecipePreset).toEqual({
+      presetId: 'soft-depth',
+      presetVersion: '1.0.0',
+      presetFingerprint: '189a6618471c526c5254c23e56b12b9d67657eb13a344513673414edc9d6cfd4',
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '撤销' }))
+    expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '重做' })).toBeEnabled()
+    expect(screen.getByRole('region', { name: '复核配方更改' })).toBeVisible()
+  }, 10_000)
+
   it('keeps Workbench Appearance device-local, bilingual, and separate from Preview Context and history', async () => {
     const exportProject = vi.fn()
     const exporter = attemptExporterForTest(exportProject)

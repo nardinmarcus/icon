@@ -44,6 +44,10 @@ _Avoid_: Canvas, Preview scene
 The project-wide visual intent inherited by every Enabled Target unless a Target Override explicitly changes part of it.
 _Avoid_: Master icon, base layer, default-platform recipe
 
+**Recipe Preset**:
+A versioned, fingerprinted item in the offline Recipe Preset catalog that can first produce a deterministic before/after Shared Recipe diff, then be explicitly applied by value as exactly one recoverable project edit. Application preserves the Source, Enabled Targets, and every Target Override, records preset provenance, and never retains a live link to the catalog item.
+_Avoid_: Live template, linked recipe, project variant
+
 **Target Override**:
 A sparse, explicit departure from the Shared Recipe for one Enabled Target; every unspecified field continues to inherit. It does not create another project or export variant.
 _Avoid_: Platform recipe, copied recipe, target variant
