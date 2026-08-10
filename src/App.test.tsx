@@ -3541,27 +3541,50 @@ describe('App', () => {
 
   it('keeps the active Gallery preview URL across sibling Manifest revisions and revokes it once on unmount', async () => {
     const manifest = testGalleryManifest('delivery-attempt-gallery-preview-ownership')
-    const siblingRevision: DeliveryManifestRevision = {
+    const activeTargetRevision: DeliveryManifestRevision = {
       ...manifest,
-      revision: manifest.revision + 1,
+      isFinal: false,
+      targets: manifest.targets.map((state) => state.target === 'android'
+        ? state
+        : { ...state, status: 'pending' as const }),
+      entries: manifest.entries.filter((entry) => entry.target === 'android'),
+    }
+    const firstSiblingRevision: DeliveryManifestRevision = {
+      ...activeTargetRevision,
+      revision: activeTargetRevision.revision + 1,
       identity: `sha256-${'c'.repeat(64)}`,
-      entries: manifest.entries.map((entry) => entry.target === 'ios'
-        ? {
-            ...entry,
-            artifactIdentity: 'ios:replacement',
-            artifactId: 'ios-appicon-replacement',
-            path: 'Assets.xcassets/AppIcon.appiconset/AppIcon-1024-replacement.png',
-          }
-        : { ...entry }),
+      targets: manifest.targets.map((state) => state.target === 'web'
+        ? { target: state.target, status: 'pending' }
+        : state),
+      entries: manifest.entries.filter((entry) => entry.target !== 'web'),
+    }
+    const secondSiblingRevision: DeliveryManifestRevision = {
+      ...manifest,
+      revision: firstSiblingRevision.revision + 1,
+      identity: `sha256-${'d'.repeat(64)}`,
+      isFinal: false,
+    }
+    const finalRevision: DeliveryManifestRevision = {
+      ...manifest,
+      revision: secondSiblingRevision.revision + 1,
+      identity: `sha256-${'e'.repeat(64)}`,
     }
     let attemptOptions: Parameters<(typeof ExportService)['createAttempt']>[1] | undefined
+    let resolveOverallPreparation: ((result: Readonly<{
+      manifest: DeliveryManifestRevision
+      issues: readonly DoctorIssue[]
+    }>) => void) | undefined
+    const overallPreparation = new Promise<Readonly<{
+      manifest: DeliveryManifestRevision
+      issues: readonly DoctorIssue[]
+    }>>((resolve) => { resolveOverallPreparation = resolve })
     const attempt = {
       attemptId: manifest.attemptId,
       projectIdentity: 'project-gallery-preview-ownership',
       dependencies: {},
-      manifest,
-      ...attemptGalleryCapabilitiesForTest(manifest),
-      prepare: vi.fn(async () => ({ manifest, issues: [] })),
+      manifest: activeTargetRevision,
+      ...attemptGalleryCapabilitiesForTest(activeTargetRevision),
+      prepare: vi.fn(() => overallPreparation),
       finalize: vi.fn(),
       cancel: vi.fn(),
       readArtifactBytes: vi.fn(() => new Uint8Array([1, 2, 3, 4])),
@@ -3583,11 +3606,36 @@ describe('App', () => {
 
     const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+    expect(gallery).toHaveAttribute('data-manifest-revision', String(activeTargetRevision.revision))
+    expect(gallery).toHaveAttribute('data-doctor-state', 'pending')
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('aria-selected', 'true')
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('data-artifact-identity', 'android:first')
 
-    act(() => { attemptOptions?.onManifest?.(siblingRevision) })
+    act(() => { attemptOptions?.onManifest?.(firstSiblingRevision) })
 
-    await waitFor(() => expect(gallery).toHaveAttribute('data-manifest-revision', String(siblingRevision.revision)))
+    await waitFor(() => expect(gallery).toHaveAttribute('data-manifest-revision', String(firstSiblingRevision.revision)))
+    expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('aria-selected', 'true')
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('data-artifact-identity', 'android:first')
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+
+    act(() => { attemptOptions?.onManifest?.(secondSiblingRevision) })
+
+    await waitFor(() => expect(gallery).toHaveAttribute('data-manifest-revision', String(secondSiblingRevision.revision)))
+    expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('aria-selected', 'true')
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('data-artifact-identity', 'android:first')
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+
+    act(() => { resolveOverallPreparation?.({ manifest: finalRevision, issues: [] }) })
+
+    await waitFor(() => expect(gallery).toHaveAttribute('data-manifest-revision', String(finalRevision.revision)))
+    expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('aria-selected', 'true')
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('data-artifact-identity', 'android:first')
     expect(createObjectURL).toHaveBeenCalledOnce()
     expect(revokeObjectURL).not.toHaveBeenCalled()
 
