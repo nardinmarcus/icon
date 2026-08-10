@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdtemp, readFile, readdir, realpath, rmdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -22,14 +22,18 @@ import {
   inspectMacosAppIconRenditions,
   nativeBuildCommand,
   sanitizedToolchainProbeEvidence,
+  successfulVersionText,
   toolchainIdentityMismatches,
   verifyBuildLog,
 } from './xcode-verifier.mjs'
 
-const repositoryRoot = process.cwd()
-const [temporaryRootArgument, ...commandArguments] = process.argv.slice(2)
-const startedAt = new Date()
+let repositoryRoot
+let temporaryRootArgument
+let untrustedTemporaryRoot
+let commandArguments = []
+let startedAt
 let temporaryRoot
+let terminalContext
 let attempt
 let recordedToolchainVersions
 let timeoutMs
@@ -39,7 +43,10 @@ let expectedPreparedReceiptSha256
 let expectedBinding
 let expectedToolchainIdentity
 let executionEnvironment
+let phase = 'terminal-bootstrap'
 const commandMaxBuffer = 67_108_864
+const terminalReceiptFileName = 'phase-a-native-result.json'
+const terminalRootPrefix = 'icon-issue123-phase-a-terminal.'
 const xcodeSelectPath = '/usr/bin/xcode-select'
 const xcrunPath = '/usr/bin/xcrun'
 const plutilPath = '/usr/bin/plutil'
@@ -74,6 +81,9 @@ function requiredAbsolutePath(flag) {
 
 function configureExpectedEnvelope() {
   timeoutMs = Number(requiredArgument('--timeout-ms'))
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 60_000 || timeoutMs > 900_000) {
+    fail('expected a 60000-900000ms timeout.')
+  }
   expectedCommit = requiredGitIdentity('--expected-source-commit')
   expectedTree = requiredGitIdentity('--expected-source-tree')
   expectedPreparedReceiptSha256 = requiredSha256('--expected-prepared-receipt-sha256')
@@ -94,10 +104,33 @@ function configureExpectedEnvelope() {
 }
 
 function sanitize(value) {
-  return String(value ?? '')
-    .split(temporaryRoot ?? '__no_temp_root__').join('<PHASE_A_TEMP_ROOT>')
-    .split(repositoryRoot).join('<REPOSITORY_ROOT>')
-    .split(os.homedir()).join('<USER_HOME>')
+  let sanitized = String(value ?? '')
+  for (const [sensitive, placeholder] of [
+    [temporaryRoot, '<PHASE_A_TEMP_ROOT>'],
+    [untrustedTemporaryRoot, '<UNTRUSTED_PHASE_A_ROOT>'],
+    [repositoryRoot, '<REPOSITORY_ROOT>'],
+  ]) {
+    if (sensitive) sanitized = sanitized.split(sensitive).join(placeholder)
+  }
+  try {
+    const userHome = os.homedir()
+    if (userHome) sanitized = sanitized.split(userHome).join('<USER_HOME>')
+  } catch {
+    // A missing home directory must not bypass terminal receipt persistence.
+  }
+  return sanitized
+}
+
+function sanitizedReceiptValue(value) {
+  if (typeof value === 'string') return sanitize(value)
+  if (Array.isArray(value)) return Object.freeze(value.map(sanitizedReceiptValue))
+  if (value && typeof value === 'object') {
+    return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [
+      key,
+      sanitizedReceiptValue(item),
+    ])))
+  }
+  return value
 }
 
 function commandText(command, args) {
@@ -160,6 +193,11 @@ function requirePassed(result, label) {
   return result.stdout.trim()
 }
 
+function requireSuccessfulIdentity(result, label) {
+  requirePassed(result, label)
+  return successfulVersionText(result)
+}
+
 function git(...args) {
   return requirePassed(runCommand('git', args), `git ${args.join(' ')}`)
 }
@@ -211,14 +249,53 @@ async function requirePreparedRoot(argument) {
     !argument
     || !path.isAbsolute(argument)
     || !path.basename(argument).startsWith('icon-issue123-phase-a.')
-    || !Number.isInteger(timeoutMs)
-    || timeoutMs < 60_000
-    || timeoutMs > 900_000
-  ) fail('expected the reserved absolute temp root and a 60000-900000ms timeout.')
-  const stats = await lstat(argument)
-  const resolved = await realpath(argument)
-  if (!stats.isDirectory() || stats.isSymbolicLink() || resolved !== argument) fail('temporary root is not a real canonical directory.')
+  ) fail('expected the reserved absolute temp root.')
+  untrustedTemporaryRoot = argument
+  let stats
+  try {
+    stats = await lstat(argument)
+  } catch {
+    fail('temporary root is not an existing readable directory.')
+  }
+  if (!stats.isDirectory() || stats.isSymbolicLink()) fail('temporary root is not a real canonical directory.')
+  let resolved
+  try {
+    resolved = await realpath(argument)
+  } catch {
+    fail('temporary root is not a real canonical directory.')
+  }
+  if (resolved !== argument) fail('temporary root is not a real canonical directory.')
   return resolved
+}
+
+async function establishTerminalContext() {
+  const root = await mkdtemp(path.join(os.tmpdir(), terminalRootPrefix))
+  terminalContext = Object.freeze({
+    root,
+    receiptPath: path.join(root, terminalReceiptFileName),
+    evidence: path.join(root, terminalReceiptFileName),
+  })
+  await chmod(root, 0o700)
+  phase = 'argument-preflight'
+}
+
+async function adoptPreparedRoot(root) {
+  let hasTerminalReceipt = false
+  try {
+    await lstat(path.join(root, terminalReceiptFileName))
+    hasTerminalReceipt = true
+  } catch (error) {
+    if (error?.code !== 'ENOENT') fail('prepared root already has terminal receipt.')
+  }
+  if (hasTerminalReceipt) fail('prepared root already has terminal receipt.')
+  const preparedContext = Object.freeze({
+    root,
+    receiptPath: path.join(root, terminalReceiptFileName),
+    evidence: `<PHASE_A_TEMP_ROOT>/${terminalReceiptFileName}`,
+  })
+  await rmdir(terminalContext.root)
+  temporaryRoot = root
+  terminalContext = preparedContext
 }
 
 async function verifySource(prepared) {
@@ -244,30 +321,66 @@ async function verifySource(prepared) {
 
 async function finish(status, details, exitCode) {
   const endedAt = new Date()
-  const result = Object.freeze({
+  const effectiveStartedAt = startedAt ?? endedAt
+  const result = sanitizedReceiptValue({
     schemaVersion: 1,
     status,
-    startedAt: startedAt.toISOString(),
+    exitCode,
+    startedAt: effectiveStartedAt.toISOString(),
     endedAt: endedAt.toISOString(),
-    durationMs: endedAt.getTime() - startedAt.getTime(),
+    durationMs: endedAt.getTime() - effectiveStartedAt.getTime(),
     attempt,
     ...details,
   })
-  if (temporaryRoot) {
-    await writeFile(path.join(temporaryRoot, 'phase-a-native-result.json'), `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' })
-  }
-  process.stdout.write(`${JSON.stringify({
-    status,
-    durationMs: result.durationMs,
-    phase: details.phase,
-    evidence: temporaryRoot ? path.join(temporaryRoot, 'phase-a-native-result.json') : undefined,
-  })}\n`)
+  if (terminalContext) await writeFile(terminalContext.receiptPath, `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx' })
   process.exitCode = exitCode
+  const terminalEnvelope = {
+    ...sanitizedReceiptValue({
+      status,
+      durationMs: result.durationMs,
+      phase: details.phase,
+    }),
+    ...(terminalContext
+      ? { evidence: terminalContext.evidence }
+      : { receipt: 'UNAVAILABLE_STORAGE' }),
+  }
+  try {
+    process.stdout.write(`${JSON.stringify(terminalEnvelope)}\n`)
+  } catch {
+    // The result file is the terminal authority; stdout is only its sanitized envelope.
+  }
+}
+
+async function closeTerminalFailure(error) {
+  try {
+    await finish('NON_PASS', {
+      phase,
+      error: sanitize(error instanceof Error ? error.message : String(error ?? 'unknown failure')),
+      ...(recordedToolchainVersions ? { versions: recordedToolchainVersions } : {}),
+    }, 1)
+  } catch (receiptError) {
+    process.exitCode = 1
+    try {
+      process.stderr.write(`${JSON.stringify(sanitizedReceiptValue({
+        status: 'NON_PASS',
+        phase,
+        error: receiptError instanceof Error ? receiptError.message : String(receiptError),
+      }))}\n`)
+    } catch {
+      // Setting the nonzero exit code remains the final fail-closed fallback.
+    }
+  }
 }
 
 async function main() {
+  startedAt = new Date()
+  await establishTerminalContext()
+  repositoryRoot = process.cwd()
+  ;[temporaryRootArgument, ...commandArguments] = process.argv.slice(2)
+  const preparedRoot = await requirePreparedRoot(temporaryRootArgument)
+  await adoptPreparedRoot(preparedRoot)
   configureExpectedEnvelope()
-  temporaryRoot = await requirePreparedRoot(temporaryRootArgument)
+  phase = 'prepared-evidence'
   const preparedBytes = await readFile(path.join(temporaryRoot, 'phase-a-prepared.json'))
   const prepared = validatePreparedReceipt({
     bytes: preparedBytes,
@@ -321,7 +434,7 @@ async function main() {
     'COMPILER_INDEX_STORE_ENABLE=NO',
     'build',
   ])
-  attempt = Object.freeze({
+  attempt = sanitizedReceiptValue({
     attemptCount: 1,
     noRetry: true,
     source: prepared.source,
@@ -334,6 +447,7 @@ async function main() {
   })
   await writeFile(path.join(temporaryRoot, 'phase-a-native-attempt.json'), `${JSON.stringify(attempt, null, 2)}\n`, { flag: 'wx' })
 
+  phase = 'toolchain-identity'
   const probes = {
     developerDir: runCommand(xcodeSelectPath, ['-p']),
     xcode: runCommand(expectedToolchainIdentity.xcodebuildPath, ['-version']),
@@ -357,17 +471,17 @@ async function main() {
   requirePassed(probes.license, 'Xcode license')
   requirePassed(probes.firstLaunch, 'Xcode first-launch status')
   const versions = {
-    developerDir: requirePassed(probes.developerDir, 'xcode-select').trim(),
-    xcode: requirePassed(probes.xcode, 'xcodebuild -version'),
-    sdkVersion: requirePassed(probes.sdkVersion, 'macOS SDK version'),
-    sdkBuild: requirePassed(probes.sdkBuild, 'macOS SDK build'),
-    actoolPath: requirePassed(probes.actoolPath, 'actool path'),
-    assetutilPath: requirePassed(probes.assetutilPath, 'assetutil path'),
-    swiftcPath: requirePassed(probes.swiftcPath, 'swiftc path'),
-    clangPath: requirePassed(probes.clangPath, 'clang path'),
+    developerDir: requireSuccessfulIdentity(probes.developerDir, 'xcode-select'),
+    xcode: requireSuccessfulIdentity(probes.xcode, 'xcodebuild -version'),
+    sdkVersion: requireSuccessfulIdentity(probes.sdkVersion, 'macOS SDK version'),
+    sdkBuild: requireSuccessfulIdentity(probes.sdkBuild, 'macOS SDK build'),
+    actoolPath: requireSuccessfulIdentity(probes.actoolPath, 'actool path'),
+    assetutilPath: requireSuccessfulIdentity(probes.assetutilPath, 'assetutil path'),
+    swiftcPath: requireSuccessfulIdentity(probes.swiftcPath, 'swiftc path'),
+    clangPath: requireSuccessfulIdentity(probes.clangPath, 'clang path'),
     xcodebuildPath: expectedToolchainIdentity.xcodebuildPath,
-    swift: requirePassed(probes.swift, 'Swift version').split('\n')[0],
-    clang: requirePassed(probes.clang, 'clang version').split('\n')[0],
+    swift: requireSuccessfulIdentity(probes.swift, 'Swift version').split('\n')[0],
+    clang: requireSuccessfulIdentity(probes.clang, 'clang version').split('\n')[0],
     licenseExit: probes.license.exitCode,
     firstLaunchExit: probes.firstLaunch.exitCode,
   }
@@ -385,8 +499,8 @@ async function main() {
     `${JSON.stringify(sanitizedToolchainProbeEvidence({ actoolVersion, assetutilVersion }, sanitize), null, 2)}\n`,
     { flag: 'wx' },
   )
-  versions.actool = requirePassed(actoolVersion, 'actool version')
-  versions.assetutil = requirePassed(assetutilVersion, 'assetutil version')
+  versions.actool = requireSuccessfulIdentity(actoolVersion, 'actool version')
+  versions.assetutil = requireSuccessfulIdentity(assetutilVersion, 'assetutil version')
   recordedToolchainVersions = Object.freeze(Object.fromEntries(Object.entries(versions).map(([field, value]) => [
     field,
     typeof value === 'string' ? sanitize(value) : value,
@@ -396,6 +510,7 @@ async function main() {
     fail(`official toolchain identity differs from the capability receipt: ${JSON.stringify(identityMismatches)}.`)
   }
 
+  phase = 'official-xcode-consumption'
   await consumeFrozenMacosProject({
     frozenProject: frozenProject,
     showBuildSettings: (binding) => {
@@ -523,4 +638,12 @@ async function main() {
   }, 0)
 }
 
-await main()
+export async function runNativeWithTerminalBoundary() {
+  try {
+    await main()
+  } catch (error) {
+    await closeTerminalFailure(error)
+  }
+}
+
+await runNativeWithTerminalBoundary()

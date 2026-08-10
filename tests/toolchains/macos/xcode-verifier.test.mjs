@@ -4,6 +4,7 @@ import {
   inspectMacosAppIconRenditions,
   nativeBuildCommand,
   sanitizedToolchainProbeEvidence,
+  successfulVersionText,
   toolchainIdentityMismatches,
   verifyBuildLog,
 } from './xcode-verifier.mjs'
@@ -76,4 +77,16 @@ test('toolchain probes are sanitized before persistence and mismatches name exac
     clang: 'Apple clang version 21.0.0',
   })
   assert.deepEqual(mismatches, [{ field: 'sdkBuild', expected: '25F70', actual: '25F71' }])
+})
+
+test('successful version identity uses the first non-empty normalized stdout or stderr value', () => {
+  assert.equal(successfulVersionText({
+    stdout: '  actool version 26.6 (24765)\r\n',
+    stderr: 'ignored stderr identity\n',
+  }), 'actool version 26.6 (24765)')
+  assert.equal(successfulVersionText({
+    stdout: ' \r\n ',
+    stderr: '  assetutil version 975.00\r\n',
+  }), 'assetutil version 975.00')
+  assert.throws(() => successfulVersionText({ stdout: '\n', stderr: '\r\n' }), /NON_PASS.*no identity text/i)
 })
