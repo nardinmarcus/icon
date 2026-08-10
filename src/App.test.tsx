@@ -5151,7 +5151,7 @@ describe('App', () => {
 
   it('dispatches visible and keyboard project commands once while preserving native text editing', async () => {
     vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
-    const { container } = render(<App />)
+    const { container } = render(<App exporter={attemptExporterForTest(vi.fn())} />)
     const downloadClick = mockZipDownload()
 
     const disabledUndo = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true })
@@ -5160,6 +5160,8 @@ describe('App', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Keyboard command is currently unavailable')
 
     await uploadSvg(container, 'command-dispatch')
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     const saveIconProject = iconProject.saveIconProject
     let releaseSave!: () => void
     const saveGate = new Promise<void>((resolve) => { releaseSave = resolve })
