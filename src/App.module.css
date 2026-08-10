@@ -378,6 +378,128 @@
   background: var(--color-surface-subtle);
 }
 
+.recipePreset {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+}
+
+.recipePresetHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.recipePresetHeading > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.recipePresetHeading h3,
+.recipePresetHeading p,
+.recipePresetReview h4,
+.recipePresetReview p {
+  margin: 0;
+}
+
+.recipePresetHeading h3,
+.recipePresetReview h4 {
+  color: var(--color-ink);
+  font-size: var(--type-control);
+}
+
+.recipePresetHeading p,
+.recipePresetReview p {
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  line-height: 1.45;
+}
+
+.recipePresetHeading > span {
+  flex: 0 0 auto;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+}
+
+.recipePresetSelect {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-ink);
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.recipePresetSelect select {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.recipePresetReview {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.recipePresetTableScroll {
+  overflow-x: auto;
+}
+
+.recipePresetTable {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  text-align: left;
+}
+
+.recipePresetTable th,
+.recipePresetTable td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-hairline);
+  white-space: nowrap;
+}
+
+.recipePresetTable th {
+  color: var(--color-ink);
+  font-weight: 650;
+}
+
+.recipePresetTable td {
+  font-family: var(--font-mono);
+}
+
+.recipePresetReview button {
+  min-height: 44px;
+  justify-self: start;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.recipePresetReview button:disabled,
+.recipePresetSelect select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .recipeHeading {
   display: flex;
   align-items: baseline;

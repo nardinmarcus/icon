@@ -86,6 +86,12 @@ import {
   updateProjectGesture,
   type ProjectHistory,
 } from './history/project-history'
+import { recipePresetCatalog, type RecipePreset } from './recipe-presets/catalog'
+import {
+  applyRecipePresetToHistory,
+  diffRecipePreset,
+  type RecipePresetDiffValue,
+} from './recipe-presets/recipe-presets'
 import { sourceExampleCatalog } from './source-examples/catalog'
 import { sourceTextCatalog } from './source-text/catalog'
 import { sourceTextCompiler } from './source-text/compiler'
@@ -1423,6 +1429,8 @@ export function App({
   const [backgroundError, setBackgroundError] = useState<Readonly<{ field: BackgroundColorField; message: WorkbenchCopy }>>()
   const [backgroundImageError, setBackgroundImageError] = useState<WorkbenchCopy>()
   const [recipeNumericDraft, setRecipeNumericDraft] = useState<RecipeNumericDraft>()
+  const [selectedRecipePreset, setSelectedRecipePreset] = useState<RecipePreset>()
+  const [recipePresetLoading, setRecipePresetLoading] = useState(false)
   const [status, setStatus] = useState<WorkbenchStatus>(() => localizedMessage('status.chooseSource'))
   const [activity, setActivity] = useState<'export' | 'save' | 'share' | 'open' | 'background' | 'update' | 'clear'>()
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
@@ -2033,6 +2041,15 @@ export function App({
   const editingOverride = project && editingContext
     ? targetRecipeOverrideAtContext(project, editingContext)
     : undefined
+  const recipePresetDiff = project && selectedRecipePreset
+    ? diffRecipePreset(project.recipe, selectedRecipePreset)
+    : []
+  const selectedRecipePresetProvenanceMatches = Boolean(
+    selectedRecipePreset
+    && project?.appliedRecipePreset?.presetId === selectedRecipePreset.id
+    && project.appliedRecipePreset.presetVersion === selectedRecipePreset.version
+    && project.appliedRecipePreset.presetFingerprint === selectedRecipePreset.fingerprint,
+  )
   const totalOverrideFields = targets.reduce((total, target) => total + targetOverrideCount(project, target.id), 0)
   const totalOverrideScopes = targetCustomScopeCount(project)
   const activeSampleId = project?.sourceOrigin.kind === 'sample' ? project.sourceOrigin.sampleId : undefined
@@ -3554,6 +3571,37 @@ export function App({
       : { ...current, recipe: nextRecipe }
   }
 
+  async function handleRecipePresetSelection(id: string): Promise<void> {
+    setSelectedRecipePreset(undefined)
+    if (!id) return
+    setRecipePresetLoading(true)
+    try {
+      setSelectedRecipePreset(await recipePresetCatalog.select(id))
+    } catch {
+      updateStatus(workbenchMessage('status.recipePresetUnavailable'))
+    } finally {
+      setRecipePresetLoading(false)
+    }
+  }
+
+  function handleApplyRecipePreset(): void {
+    if (!selectedRecipePreset || busy || history?.gestureStart) return
+    setHistory((current) => current
+      ? applyRecipePresetToHistory(current, selectedRecipePreset)
+      : current)
+    updateStatus(workbenchMessage('status.recipePresetApplied', { name: selectedRecipePreset.name }))
+  }
+
+  function displayRecipePresetDiffValue(value: RecipePresetDiffValue): string {
+    if (value === null) return wt('recipePreset.value.unset')
+    if (typeof value === 'boolean') {
+      return wt(value ? 'recipePreset.value.on' : 'recipePreset.value.off')
+    }
+    return typeof value === 'number'
+      ? String(value)
+      : wt('recipePreset.value', { value })
+  }
+
   function editedForegroundProject(
     current: ProjectDocument,
     field: ForegroundNumericField,
@@ -4874,6 +4922,77 @@ export function App({
             : wt('authoring.shared')}
         </span>
       </div>
+      {!editingContext ? (
+        <section className={styles.recipePreset} aria-labelledby="recipe-preset-title">
+          <div className={styles.recipePresetHeading}>
+            <div>
+              <h3 id="recipe-preset-title">{wt('recipePreset.heading')}</h3>
+              <p>{wt('recipePreset.description')}</p>
+            </div>
+            {selectedRecipePreset ? (
+              <span>{wt('recipePreset.selected', {
+                name: selectedRecipePreset.name,
+                version: selectedRecipePreset.version,
+              })}</span>
+            ) : null}
+          </div>
+          <label className={styles.recipePresetSelect}>
+            <span>{wt('recipePreset.select')}</span>
+            <select
+              aria-label={wt('recipePreset.select')}
+              value={selectedRecipePreset?.id ?? ''}
+              disabled={busy || recipePresetLoading || Boolean(history?.gestureStart)}
+              onChange={(event) => { void handleRecipePresetSelection(event.currentTarget.value) }}
+            >
+              <option value="">{wt('recipePreset.choose')}</option>
+              {recipePresetCatalog.list().map((preset) => (
+                <option key={preset.id} value={preset.id}>{preset.name}</option>
+              ))}
+            </select>
+          </label>
+          {selectedRecipePreset ? (
+            <section
+              className={styles.recipePresetReview}
+              role="region"
+              aria-labelledby="recipe-preset-review-title"
+            >
+              <h4 id="recipe-preset-review-title">{wt('recipePreset.review')}</h4>
+              {recipePresetDiff.length > 0 ? (
+                <div className={styles.recipePresetTableScroll}>
+                  <table className={styles.recipePresetTable}>
+                    <thead>
+                      <tr>
+                        <th scope="col">{wt('recipePreset.field')}</th>
+                        <th scope="col">{wt('recipePreset.before')}</th>
+                        <th scope="col">{wt('recipePreset.after')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recipePresetDiff.map((change) => (
+                        <tr key={change.field}>
+                          <th scope="row">{wt('recipePreset.fieldName', { field: change.field })}</th>
+                          <td>{displayRecipePresetDiffValue(change.before)}</td>
+                          <td>{displayRecipePresetDiffValue(change.after)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <p>{wt('recipePreset.noChanges')}</p>}
+              <button
+                type="button"
+                disabled={busy
+                  || recipePresetLoading
+                  || Boolean(history?.gestureStart)
+                  || (recipePresetDiff.length === 0 && selectedRecipePresetProvenanceMatches)}
+                onClick={handleApplyRecipePreset}
+              >
+                {wt('recipePreset.apply')}
+              </button>
+            </section>
+          ) : null}
+        </section>
+      ) : null}
       <div className={styles.recipeEditor}>
         <div className={styles.recipeControl}>
           <div className={styles.recipeHeading}>
