@@ -96,7 +96,7 @@ test('PR verification builds once and reuses the artifact across three browsers'
   for (const [specUrl, title] of smokeJourneys) {
     const spec = await readFile(specUrl, 'utf8')
     const escapedTitle = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const executableDeclaration = new RegExp(`^test\\('${escapedTitle}',`, 'gm')
+    const executableDeclaration = new RegExp(`^[ \\t]*test\\('${escapedTitle}',`, 'gm')
     assert.equal([...spec.matchAll(executableDeclaration)].length, 1, `smoke journey must be executable exactly once: ${title}`)
   }
 })

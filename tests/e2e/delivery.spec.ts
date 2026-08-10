@@ -475,123 +475,126 @@ test('keeps slider and exact numeric authoring equivalent through Preview, histo
   expect(numeric.zipBytes).toEqual(slider.zipBytes)
 })
 
-test('preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open', async ({ browser, baseURL }) => {
-  if (!baseURL) throw new Error('Expected the Workbench base URL.')
-  const presets = [
-    {
-      id: 'calm-blue',
-      fingerprint: 'd00db36d9bd60ce7802557fd75a37f31661b69337d4e8bb3c284fde94c096d6b',
-      warningCount: 0,
-    },
-    {
-      id: 'soft-depth',
-      fingerprint: '189a6618471c526c5254c23e56b12b9d67657eb13a344513673414edc9d6cfd4',
-      warningCount: 1,
-    },
-  ] as const
+const representativeRecipePresets = [
+  {
+    id: 'calm-blue',
+    fingerprint: 'd00db36d9bd60ce7802557fd75a37f31661b69337d4e8bb3c284fde94c096d6b',
+    warningCount: 0,
+  },
+  {
+    id: 'soft-depth',
+    fingerprint: '189a6618471c526c5254c23e56b12b9d67657eb13a344513673414edc9d6cfd4',
+    warningCount: 1,
+  },
+] as const
 
-  const withCleanPage = async <Result>(run: (page: Page) => Promise<Result>): Promise<Result> => {
-    const context = await browser.newContext({ baseURL })
-    const page = await context.newPage()
-    try {
-      await page.route('https://api.iconify.design/**', (route) => route.abort('blockedbyclient'))
-      await page.clock.setFixedTime(new Date('2026-08-10T00:00:00.000Z'))
-      await page.goto('/')
-      return await run(page)
-    } finally {
-      await context.close()
-    }
-  }
+for (const preset of representativeRecipePresets) {
+  test.describe(`Recipe Preset ${preset.id}`, () => {
+    test('preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open', async ({ browser, baseURL }) => {
+      if (!baseURL) throw new Error('Expected the Workbench base URL.')
 
-  const downloadProject = async (page: Page, warningCount: number) => {
-    const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
-    await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download ZIP' }).click()
-    const review = page.getByRole('dialog', { name: 'Download Review' })
-    await expect(review.locator('[data-review-phase]')).toHaveAttribute('data-review-phase', 'reviewing')
-    await review.getByRole('button', { name: 'Confirm & Download' }).click()
-    if (warningCount > 0) await reviewWarnings(page, warningCount)
-    const zipBytes = await downloadBytes(await downloadPromise)
-    const entries = unzipSync(zipBytes)
-    const doctorBytes = entries['icon-doctor.json']
-    if (!doctorBytes) throw new Error('Expected the canonical Icon Doctor envelope.')
-    const doctor = JSON.parse(new TextDecoder().decode(doctorBytes)) as {
-      deliveryManifest?: {
-        isFinal: boolean
-        targets: Array<{ target: string; status: string }>
+      const withCleanPage = async <Result>(run: (page: Page) => Promise<Result>): Promise<Result> => {
+        const context = await browser.newContext({ baseURL })
+        const page = await context.newPage()
+        try {
+          await page.route('https://api.iconify.design/**', (route) => route.abort('blockedbyclient'))
+          await page.clock.setFixedTime(new Date('2026-08-10T00:00:00.000Z'))
+          await page.goto('/')
+          return await run(page)
+        } finally {
+          await context.close()
+        }
       }
-    }
-    if (!doctor.deliveryManifest) throw new Error('Expected the final Delivery Manifest.')
-    await review.getByRole('button', { name: 'Close Download Review' }).click()
-    await expect(review).toHaveCount(0)
-    return { zipBytes, doctorBytes, deliveryManifest: doctor.deliveryManifest }
-  }
 
-  for (const preset of presets) {
-    const beforeSaveOpen = await withCleanPage(async (page) => {
-      await importPathOnlySource(page)
-      const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
-      await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
-      const initialAttemptId = await gallery.getAttribute('data-attempt-id')
-      if (!initialAttemptId) throw new Error('Expected the initial Delivery Compilation Attempt.')
+      const downloadProject = async (page: Page, warningCount: number) => {
+        const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+        await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+        const downloadPromise = page.waitForEvent('download')
+        await page.getByRole('button', { name: 'Download ZIP' }).click()
+        const review = page.getByRole('dialog', { name: 'Download Review' })
+        await expect(review.locator('[data-review-phase]')).toHaveAttribute('data-review-phase', 'reviewing')
+        await review.getByRole('button', { name: 'Confirm & Download' }).click()
+        if (warningCount > 0) await reviewWarnings(page, warningCount)
+        const zipBytes = await downloadBytes(await downloadPromise)
+        const entries = unzipSync(zipBytes)
+        const doctorBytes = entries['icon-doctor.json']
+        if (!doctorBytes) throw new Error('Expected the canonical Icon Doctor envelope.')
+        const doctor = JSON.parse(new TextDecoder().decode(doctorBytes)) as {
+          deliveryManifest?: {
+            isFinal: boolean
+            targets: Array<{ target: string; status: string }>
+          }
+        }
+        if (!doctor.deliveryManifest) throw new Error('Expected the final Delivery Manifest.')
+        await review.getByRole('button', { name: 'Close Download Review' }).click()
+        await expect(review).toHaveCount(0)
+        return { zipBytes, doctorBytes, deliveryManifest: doctor.deliveryManifest }
+      }
 
-      const selector = page.getByRole('combobox', { name: 'Recipe Preset' })
-      await selector.selectOption(preset.id)
-      await expect(selector).toHaveValue(preset.id)
-      const recipeReview = page.getByRole('region', { name: 'Review Recipe changes' })
-      await expect(recipeReview).toBeVisible()
-      await recipeReview.getByRole('button', { name: 'Apply Recipe' }).click()
-      await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
-      await expect(gallery).not.toHaveAttribute('data-attempt-id', initialAttemptId)
+      const beforeSaveOpen = await withCleanPage(async (page) => {
+        await importPathOnlySource(page)
+        const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+        await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+        const initialAttemptId = await gallery.getAttribute('data-attempt-id')
+        if (!initialAttemptId) throw new Error('Expected the initial Delivery Compilation Attempt.')
 
-      const download = await downloadProject(page, preset.warningCount)
-      expect(download.deliveryManifest).toMatchObject({ isFinal: true })
-      expect(download.deliveryManifest.targets).toEqual([
-        { target: 'android', status: 'ready' },
-        { target: 'ios', status: 'ready' },
-        { target: 'web', status: 'ready' },
-      ])
+        const selector = page.getByRole('combobox', { name: 'Recipe Preset' })
+        await selector.selectOption(preset.id)
+        await expect(selector).toHaveValue(preset.id)
+        const recipeReview = page.getByRole('region', { name: 'Review Recipe changes' })
+        await expect(recipeReview).toBeVisible()
+        await recipeReview.getByRole('button', { name: 'Apply Recipe' }).click()
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
+        await expect(gallery).not.toHaveAttribute('data-attempt-id', initialAttemptId)
 
-      const savePromise = page.waitForEvent('download')
-      await clickProjectAction(page, 'Save Project')
-      const projectBytes = await downloadBytes(await savePromise)
-      const projectEntries = unzipSync(projectBytes)
-      const projectDocumentBytes = projectEntries['project.json']
-      if (!projectDocumentBytes) throw new Error('Expected schema 10 project.json.')
-      const projectDocument = JSON.parse(new TextDecoder().decode(projectDocumentBytes)) as unknown
-      expect(projectDocument).toMatchObject({
-        schemaVersion: 10,
-        enabledTargets: ['android', 'ios', 'web'],
-        appliedRecipePreset: {
-          presetId: preset.id,
-          presetVersion: '1.0.0',
-          presetFingerprint: preset.fingerprint,
-        },
+        const download = await downloadProject(page, preset.warningCount)
+        expect(download.deliveryManifest).toMatchObject({ isFinal: true })
+        expect(download.deliveryManifest.targets).toEqual([
+          { target: 'android', status: 'ready' },
+          { target: 'ios', status: 'ready' },
+          { target: 'web', status: 'ready' },
+        ])
+
+        const savePromise = page.waitForEvent('download')
+        await clickProjectAction(page, 'Save Project')
+        const projectBytes = await downloadBytes(await savePromise)
+        const projectEntries = unzipSync(projectBytes)
+        const projectDocumentBytes = projectEntries['project.json']
+        if (!projectDocumentBytes) throw new Error('Expected schema 10 project.json.')
+        const projectDocument = JSON.parse(new TextDecoder().decode(projectDocumentBytes)) as unknown
+        expect(projectDocument).toMatchObject({
+          schemaVersion: 10,
+          enabledTargets: ['android', 'ios', 'web'],
+          appliedRecipePreset: {
+            presetId: preset.id,
+            presetVersion: '1.0.0',
+            presetFingerprint: preset.fingerprint,
+          },
+        })
+        return { download, projectBytes }
       })
-      return { download, projectBytes }
-    })
 
-    const afterSaveOpen = await withCleanPage(async (page) => {
-      await page.getByLabel('Open Project').setInputFiles({
-        name: `path-only-${preset.id}.icon-project`,
-        mimeType: 'application/vnd.icon-project+zip',
-        buffer: beforeSaveOpen.projectBytes,
+      const afterSaveOpen = await withCleanPage(async (page) => {
+        await page.getByLabel('Open Project').setInputFiles({
+          name: `path-only-${preset.id}.icon-project`,
+          mimeType: 'application/vnd.icon-project+zip',
+          buffer: beforeSaveOpen.projectBytes,
+        })
+        await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+        const selector = page.getByRole('combobox', { name: 'Recipe Preset' })
+        await selector.selectOption(preset.id)
+        await expect(selector).toHaveValue(preset.id)
+        await expect(page.getByRole('region', { name: 'Review Recipe changes' })
+          .getByRole('button', { name: 'Apply Recipe' })).toBeDisabled()
+        return downloadProject(page, preset.warningCount)
       })
-      await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-      const selector = page.getByRole('combobox', { name: 'Recipe Preset' })
-      await selector.selectOption(preset.id)
-      await expect(selector).toHaveValue(preset.id)
-      await expect(page.getByRole('region', { name: 'Review Recipe changes' })
-        .getByRole('button', { name: 'Apply Recipe' })).toBeDisabled()
-      return downloadProject(page, preset.warningCount)
-    })
 
-    expect(afterSaveOpen.deliveryManifest).toEqual(beforeSaveOpen.download.deliveryManifest)
-    expect(afterSaveOpen.doctorBytes).toEqual(beforeSaveOpen.download.doctorBytes)
-    expect(afterSaveOpen.zipBytes).toEqual(beforeSaveOpen.download.zipBytes)
-  }
-})
+      expect(afterSaveOpen.deliveryManifest).toEqual(beforeSaveOpen.download.deliveryManifest)
+      expect(afterSaveOpen.doctorBytes).toEqual(beforeSaveOpen.download.doctorBytes)
+      expect(afterSaveOpen.zipBytes).toEqual(beforeSaveOpen.download.zipBytes)
+    })
+  })
+}
 
 test('selects, saves, reopens, recovers, and exports the verified offline icon catalog', async ({ page, browser, browserName, context }) => {
   test.setTimeout(180_000)
