@@ -474,11 +474,22 @@ function openDoctorDetails(): void {
   if (disclosure) fireEvent.click(disclosure)
 }
 
+async function openPreparedDownloadReview(
+  downloadName = 'Download ZIP',
+  dialogName = 'Download Review',
+): Promise<HTMLElement> {
+  const gallery = await screen.findByRole('region', { name: /^(?:Artifact Gallery|产物画廊)$/ })
+  await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+  fireEvent.click(screen.getByRole('button', { name: downloadName }))
+  return screen.findByRole('dialog', { name: dialogName })
+}
+
 async function confirmDownloadReview(
   dialogName = 'Download Review',
   buttonName = 'Confirm & Download',
+  downloadName = 'Download ZIP',
 ): Promise<void> {
-  const review = await screen.findByRole('dialog', { name: dialogName })
+  const review = await openPreparedDownloadReview(downloadName, dialogName)
   fireEvent.click(within(review).getByRole('button', { name: buttonName }))
 }
 
@@ -1210,7 +1221,6 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Project' }))
     expect(await screen.findByText(/Saved .*\.icon-project · verified project round trip/)).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     expect(await screen.findByText('Last export passed')).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 verified artifact')
@@ -1249,8 +1259,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '保存项目' }))
     expect(await screen.findByText(/\u5df2\u4fdd\u5b58 .*\.icon-project · 项目往返验证通过/)).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: '下载 ZIP' }))
-    await confirmDownloadReview('下载复核', '确认并下载')
+    await confirmDownloadReview('下载复核', '确认并下载', '下载 ZIP')
     expect(await screen.findByText('已下载 icon-delivery.zip · 1 个已验证产物')).toBeVisible()
 
     expect(exportProject).toHaveBeenCalledTimes(2)
@@ -1478,8 +1487,9 @@ describe('App', () => {
   })
 
   it('clears UI only after deleting recovery and preserves the project when deletion fails', async () => {
+    const firstClear = deferred<void>()
     const clear = vi.fn()
-      .mockRejectedValueOnce(new Error('IndexedDB delete failed.'))
+      .mockImplementationOnce(() => firstClear.promise)
       .mockResolvedValueOnce(undefined)
     const recovery = {
       load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
@@ -1496,7 +1506,12 @@ describe('App', () => {
 
     confirm.mockReturnValue(true)
     fireEvent.click(screen.getByRole('button', { name: 'Clear Project' }))
-    await screen.findByText('IndexedDB delete failed.')
+    expect(clear).toHaveBeenCalledOnce()
+    await act(async () => {
+      firstClear.reject(new Error('IndexedDB delete failed.'))
+      await firstClear.promise.catch(() => undefined)
+    })
+    expect(await screen.findByText('IndexedDB delete failed.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
     expect(screen.getByLabelText('Current source')).toHaveTextContent('clear-boundary')
 
@@ -1646,7 +1661,6 @@ describe('App', () => {
     })
     const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     await waitFor(() => expect(exporter.exportProject).toHaveBeenCalledOnce())
     expect(exportSignal?.aborted).toBe(false)
@@ -1813,7 +1827,6 @@ describe('App', () => {
     fireEvent.keyDown(exactScale, { key: 'Enter' })
     expect(screen.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
     mockZipDownload()
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     await waitFor(() => expect(exportProject).toHaveBeenCalledOnce())
     expect(screen.getByRole('slider', { name: 'Foreground scale' })).toBeDisabled()
@@ -2551,7 +2564,6 @@ describe('App', () => {
     expect(save).not.toHaveBeenCalled()
 
     mockZipDownload()
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     await waitFor(() => expect(exportProject).toHaveBeenCalledOnce())
     const exported = exportProject.mock.calls[0][0] as ProjectDocument
@@ -3202,7 +3214,6 @@ describe('App', () => {
     })
     const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel Export' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export cancelled'))
@@ -3238,11 +3249,11 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'same-attempt')
     const download = mockZipDownload()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
 
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
-    const review = await screen.findByRole('dialog', { name: 'Download Review' })
+    const review = await openPreparedDownloadReview()
     expect(finalize).not.toHaveBeenCalled()
     expect(download).not.toHaveBeenCalled()
     fireEvent.click(within(review).getByRole('button', { name: 'Confirm & Download' }))
@@ -3325,8 +3336,7 @@ describe('App', () => {
     fireEvent.change(screen.getByRole('combobox', { name: '显示语言' }), { target: { value: 'en' } })
 
     const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
-    const review = await screen.findByRole('dialog', { name: 'Download Review' })
+    const review = await openPreparedDownloadReview()
     expect(review).toHaveAttribute('data-attempt-id', manifest.attemptId)
     fireEvent.click(within(review).getByRole('button', { name: 'Confirm & Download' }))
 
@@ -3511,8 +3521,7 @@ describe('App', () => {
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
-    const review = await screen.findByRole('dialog', { name: 'Download Review' })
+    const review = await openPreparedDownloadReview()
     fireEvent.click(within(review).getByRole('button', { name: 'Confirm & Download' }))
     await waitFor(() => expect(firstAttempt.finalize).toHaveBeenCalledOnce())
     fireEvent.click(screen.getByRole('button', { name: 'Cancel Export' }))
@@ -3801,9 +3810,7 @@ describe('App', () => {
     await uploadSvg(container, 'warning-review')
     const download = mockZipDownload()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
-
-    const downloadReview = await screen.findByRole('dialog', { name: 'Download Review' })
+    const downloadReview = await openPreparedDownloadReview()
     expect(finalize).not.toHaveBeenCalled()
     expect(download).not.toHaveBeenCalled()
     fireEvent.click(within(downloadReview).getByRole('button', { name: 'Confirm & Download' }))
@@ -3886,7 +3893,6 @@ describe('App', () => {
     await uploadSvg(container, 'review-cancel')
     const download = mockZipDownload()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     await screen.findByRole('button', { name: 'Review warning: Review this warning' })
     fireEvent.click(screen.getByRole('button', { name: 'Cancel Export' }))
@@ -3987,7 +3993,6 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'fix-warning-matrix')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     await screen.findByRole('button', { name: 'Review warning: Android adaptive safe zone' })
 
@@ -4024,7 +4029,6 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'fix-ios-error')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
 
     const fix = await screen.findByRole('button', { name: 'Fix: iOS Dark transparency' })
@@ -4124,7 +4128,6 @@ describe('App', () => {
       recoverySaves: save.mock.calls.length,
     }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     fireEvent.click(await screen.findByRole('button', { name: `Fix: ${title}` }))
 
@@ -4172,7 +4175,6 @@ describe('App', () => {
         .map((checkbox) => (checkbox as HTMLInputElement).checked),
     }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     fireEvent.click(await screen.findByRole('button', { name: 'Fix: Stale Android shadow destination' }))
 
@@ -4209,7 +4211,6 @@ describe('App', () => {
     await uploadSvg(container, 'fix-missing-control')
     const previewBeforeFix = screen.getByText('Preview · Android / Adaptive · Home Screen')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     const fix = await screen.findByRole('button', { name: 'Fix: Missing Effect destination' })
     screen.getByRole('group', { name: 'Effect' }).remove()
@@ -4250,7 +4251,6 @@ describe('App', () => {
     const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     fireEvent.click(await screen.findByRole('button', { name: 'Fix: Narrow Web maskable destination' }))
 
@@ -4295,7 +4295,6 @@ describe('App', () => {
     await uploadSvg(container, 'review-unmount')
     const download = mockZipDownload()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     await screen.findByRole('button', { name: 'Review warning: Review before unmount' })
     unmount()
@@ -4355,7 +4354,6 @@ describe('App', () => {
     await expectCurrentUpload('failed')
     expect(await screen.findByText('Ready to validate')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
 
     expect(await screen.findByText('Artifact validation failed.')).toBeVisible()
@@ -4396,7 +4394,6 @@ describe('App', () => {
     })
     const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     await screen.findByText('Export failed during validation')
     const writeText = vi.fn(async (payload: string) => { void payload })
@@ -4935,8 +4932,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'tree-navigation')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
-    const review = await screen.findByRole('dialog', { name: 'Download Review' })
+    const review = await openPreparedDownloadReview()
     const tree = within(review).getByRole('tree', { name: 'Delivery Manifest files' })
     const group = within(review).getByRole('treeitem', { name: 'web · Ready · 1 files' })
     const entry = within(review).getByRole('treeitem', { name: 'web/icons/test-icon.png' })
@@ -4960,8 +4956,7 @@ describe('App', () => {
     const view = render(<App exporter={exporter} recovery={service} pwaRuntime={clearRuntime} />)
     await uploadSvg(view.container, 'critical-review-focus')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
-    const review = await screen.findByRole('dialog', { name: 'Download Review' })
+    const review = await openPreparedDownloadReview()
     const entry = within(review).getByRole('treeitem', { name: 'web/icons/test-icon.png' })
     entry.focus()
     expect(entry).toHaveFocus()
@@ -4983,9 +4978,7 @@ describe('App', () => {
     await uploadSvg(container, 'review-source')
     mockZipDownload()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
-
-    const review = await screen.findByRole('dialog', { name: 'Download Review' })
+    const review = await openPreparedDownloadReview()
     expect(exporter.createAttempt).toHaveBeenCalledOnce()
     expect(exportProject).not.toHaveBeenCalled()
     expect(within(review).getByRole('button', { name: 'Confirm & Download' })).toBeEnabled()
@@ -5206,8 +5199,7 @@ describe('App', () => {
       await attemptCreationGate
     })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
-    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
-    await screen.findByRole('dialog', { name: 'Download Review' })
+    await openPreparedDownloadReview()
     await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
     prepare.mockClear()
     createAttempt.mockClear()
