@@ -57,7 +57,7 @@ jobs:
           name: production-dist
           path: dist
       - run: npx playwright install --with-deps "${{ matrix.browser }}"
-      - run: npx playwright test --project="${{ matrix.browser }}" --workers=1 --retries=0 --grep="keeps Open Project as the single visible Tab stop|keeps exactly one OS-matching theme color when all built modules abort|imports a safe SVG and downloads one verified atomic ZIP"
+      - run: npx playwright test --project="${{ matrix.browser }}" --workers=1 --retries=0 --grep="keeps Open Project as the single visible Tab stop|keeps exactly one OS-matching theme color when all built modules abort|imports a safe SVG and downloads one verified atomic ZIP|preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open$"
       - name: Upload browser diagnostics
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
