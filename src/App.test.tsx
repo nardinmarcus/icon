@@ -3539,6 +3539,63 @@ describe('App', () => {
     expect(replacementAttempt.prepare).toHaveBeenCalledOnce()
   })
 
+  it('keeps the active Gallery preview URL across sibling Manifest revisions and revokes it once on unmount', async () => {
+    const manifest = testGalleryManifest('delivery-attempt-gallery-preview-ownership')
+    const siblingRevision: DeliveryManifestRevision = {
+      ...manifest,
+      revision: manifest.revision + 1,
+      identity: `sha256-${'c'.repeat(64)}`,
+      entries: manifest.entries.map((entry) => entry.target === 'ios'
+        ? {
+            ...entry,
+            artifactIdentity: 'ios:replacement',
+            artifactId: 'ios-appicon-replacement',
+            path: 'Assets.xcassets/AppIcon.appiconset/AppIcon-1024-replacement.png',
+          }
+        : { ...entry }),
+    }
+    let attemptOptions: Parameters<(typeof ExportService)['createAttempt']>[1] | undefined
+    const attempt = {
+      attemptId: manifest.attemptId,
+      projectIdentity: 'project-gallery-preview-ownership',
+      dependencies: {},
+      manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest),
+      prepare: vi.fn(async () => ({ manifest, issues: [] })),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(() => new Uint8Array([1, 2, 3, 4])),
+    }
+    const exporter = {
+      createAttempt: vi.fn(async (_project: ProjectDocument, options) => {
+        attemptOptions = options
+        return attempt
+      }),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const createObjectURL = vi.fn()
+      .mockReturnValueOnce('blob:gallery-first')
+      .mockReturnValue('blob:gallery-recreated')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    const view = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(view.container, 'gallery-preview-ownership')
+
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
+
+    act(() => { attemptOptions?.onManifest?.(siblingRevision) })
+
+    await waitFor(() => expect(gallery).toHaveAttribute('data-manifest-revision', String(siblingRevision.revision)))
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+
+    view.unmount()
+    expect(revokeObjectURL).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:gallery-first')
+  })
+
   it('keeps Gallery selection read-only and revokes display URLs when selection changes and on unmount', async () => {
     const manifest = testGalleryManifest('delivery-attempt-gallery-lifecycle')
     const projectArguments: ProjectDocument[] = []

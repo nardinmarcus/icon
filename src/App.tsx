@@ -2092,28 +2092,36 @@ export function App({
       )
     : undefined
   const selectedArtifact = artifactGalleryProjection?.selected
+  const artifactPreviewAttempt = activeArtifactGallery?.attempt
+  const artifactPreviewPhase = activeArtifactGallery?.phase
+  const artifactPreviewIdentity = selectedArtifact?.entry.artifactIdentity
+  const artifactPreviewMediaType = selectedArtifact?.entry.mediaType
+  const artifactPreviewByteLength = selectedArtifact?.entry.byteLength
+  const artifactPreviewIsDisplayable = selectedArtifact
+    ? isBrowserDisplayableArtifact(selectedArtifact.entry)
+    : false
 
   useEffect(() => {
-    const attempt = activeArtifactGallery?.attempt
-    const entry = selectedArtifact?.entry
     if (
-      activeArtifactGallery?.phase !== 'prepared'
-      || !attempt
-      || !entry
-      || !isBrowserDisplayableArtifact(entry)
+      artifactPreviewPhase !== 'prepared'
+      || !artifactPreviewAttempt
+      || !artifactPreviewIdentity
+      || !artifactPreviewMediaType
+      || artifactPreviewByteLength === undefined
+      || !artifactPreviewIsDisplayable
       || typeof URL.createObjectURL !== 'function'
       || typeof URL.revokeObjectURL !== 'function'
     ) return
-    const sourceBytes = attempt.readArtifactBytes(entry.artifactIdentity)
-    if (!sourceBytes || sourceBytes.byteLength !== entry.byteLength) return
+    const sourceBytes = artifactPreviewAttempt.readArtifactBytes(artifactPreviewIdentity)
+    if (!sourceBytes || sourceBytes.byteLength !== artifactPreviewByteLength) return
     const blobBytes = Uint8Array.from(sourceBytes)
-    const url = URL.createObjectURL(new Blob([blobBytes.buffer], { type: entry.mediaType }))
+    const url = URL.createObjectURL(new Blob([blobBytes.buffer], { type: artifactPreviewMediaType }))
     let active = true
     void Promise.resolve().then(() => {
       if (!active) return
       setArtifactPreview({
-        attemptId: attempt.attemptId,
-        artifactIdentity: entry.artifactIdentity,
+        attemptId: artifactPreviewAttempt.attemptId,
+        artifactIdentity: artifactPreviewIdentity,
         url,
       })
     })
@@ -2122,13 +2130,12 @@ export function App({
       URL.revokeObjectURL(url)
     }
   }, [
-    activeArtifactGallery?.attempt,
-    activeArtifactGallery?.manifest?.identity,
-    activeArtifactGallery?.manifest?.revision,
-    activeArtifactGallery?.phase,
-    activeTarget,
-    project,
-    selectedArtifact?.entry,
+    artifactPreviewAttempt,
+    artifactPreviewByteLength,
+    artifactPreviewIdentity,
+    artifactPreviewIsDisplayable,
+    artifactPreviewMediaType,
+    artifactPreviewPhase,
   ])
 
   const activeDownloadReview = downloadReview && downloadReview.project === project

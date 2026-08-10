@@ -1690,13 +1690,89 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.61')
 })
 
-test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }) => {
-  const consoleErrors: string[] = []
-  const failedRequests: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }, testInfo) => {
+  const consoleErrors: Array<Readonly<{
+    type: string
+    text: string
+    location: Readonly<{ url: string, lineNumber: number, columnNumber: number }>
+  }>> = []
+  const nonSuccessfulResponses: Array<Readonly<{
+    url: string
+    status: number
+    resourceType: string
+  }>> = []
+  const failedRequests: Array<Readonly<{
+    url: string
+    errorText: string
+    resourceType: string
+  }>> = []
+  await page.addInitScript(() => {
+    type ObjectUrlLedger = {
+      events: Array<Readonly<{
+        sequence: number
+        operation: 'create' | 'revoke'
+        url: string
+        elapsedMs: number
+        objectType?: string
+        byteLength?: number
+      }>>
+      droppedEventCount: number
+    }
+    const ledger: ObjectUrlLedger = { events: [], droppedEventCount: 0 }
+    const record = (event: ObjectUrlLedger['events'][number]) => {
+      if (ledger.events.length < 64) ledger.events.push(event)
+      else ledger.droppedEventCount += 1
+    }
+    const createObjectURL = URL.createObjectURL.bind(URL)
+    const revokeObjectURL = URL.revokeObjectURL.bind(URL)
+    URL.createObjectURL = (object: Blob | MediaSource) => {
+      const url = createObjectURL(object)
+      const blob = object instanceof Blob ? object : undefined
+      record({
+        sequence: ledger.events.length + ledger.droppedEventCount,
+        operation: 'create',
+        url,
+        elapsedMs: performance.now(),
+        ...(blob ? { objectType: blob.type, byteLength: blob.size } : { objectType: 'MediaSource' }),
+      })
+      return url
+    }
+    URL.revokeObjectURL = (url: string) => {
+      record({
+        sequence: ledger.events.length + ledger.droppedEventCount,
+        operation: 'revoke',
+        url,
+        elapsedMs: performance.now(),
+      })
+      revokeObjectURL(url)
+    }
+    ;(window as typeof window & { __ICON_E2E_OBJECT_URL_LEDGER__: ObjectUrlLedger })
+      .__ICON_E2E_OBJECT_URL_LEDGER__ = ledger
   })
-  page.on('requestfailed', (request) => failedRequests.push(request.url()))
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      consoleErrors.push({
+        type: message.type(),
+        text: message.text(),
+        location: message.location(),
+      })
+    }
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 200 && response.status() < 300) return
+    nonSuccessfulResponses.push({
+      url: response.url(),
+      status: response.status(),
+      resourceType: response.request().resourceType(),
+    })
+  })
+  page.on('requestfailed', (request) => {
+    failedRequests.push({
+      url: request.url(),
+      errorText: request.failure()?.errorText ?? 'Unknown request failure',
+      resourceType: request.resourceType(),
+    })
+  })
 
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
@@ -1836,7 +1912,32 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
   }
   await expect(page.getByRole('status')).toContainText('28 verified artifacts')
   await expect(page.getByText('Last export passed')).toBeVisible()
+  const objectUrlLedger = await page.evaluate(() => (
+    (window as typeof window & {
+      __ICON_E2E_OBJECT_URL_LEDGER__?: Readonly<{
+        events: readonly Readonly<{
+          sequence: number
+          operation: 'create' | 'revoke'
+          url: string
+          elapsedMs: number
+          objectType?: string
+          byteLength?: number
+        }>[]
+        droppedEventCount: number
+      }>
+    }).__ICON_E2E_OBJECT_URL_LEDGER__ ?? { events: [], droppedEventCount: 0 }
+  ))
+  await testInfo.attach('webkit-resource-diagnostics.json', {
+    body: JSON.stringify({
+      consoleErrors,
+      nonSuccessfulResponses,
+      failedRequests,
+      objectUrlLedger,
+    }, null, 2),
+    contentType: 'application/json',
+  })
   expect(consoleErrors).toEqual([])
+  expect(nonSuccessfulResponses).toEqual([])
   expect(failedRequests).toEqual([])
 })
 
