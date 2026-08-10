@@ -3456,9 +3456,9 @@ describe('App', () => {
     await uploadSvg(container, 'pending-gallery')
 
     const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
-    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing'))
     await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
     await waitFor(() => expect(resolvePrepare).toEqual(expect.any(Function)))
+    expect(gallery).toHaveAttribute('data-doctor-state', 'pending')
     fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
     const summary = gallery.querySelector('summary')
     if (!summary) throw new Error('Artifact Gallery summary is missing.')
@@ -3651,6 +3651,120 @@ describe('App', () => {
     view.unmount()
     expect(revokeObjectURL).toHaveBeenCalledOnce()
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:gallery-first')
+  })
+
+  it('keeps the active Gallery preview URL when a ready target crosses the binding handoff', async () => {
+    const manifest = testGalleryManifest('delivery-attempt-gallery-binding-handoff')
+    const activeTargetRevision: DeliveryManifestRevision = {
+      ...manifest,
+      isFinal: false,
+      targets: manifest.targets.map((state) => state.target === 'android'
+        ? state
+        : { ...state, status: 'pending' as const }),
+      entries: manifest.entries.filter((entry) => entry.target === 'android'),
+    }
+    const firstSiblingRevision: DeliveryManifestRevision = {
+      ...activeTargetRevision,
+      revision: activeTargetRevision.revision + 1,
+      identity: `sha256-${'c'.repeat(64)}`,
+      targets: manifest.targets.map((state) => state.target === 'web'
+        ? { target: state.target, status: 'pending' }
+        : state),
+      entries: manifest.entries.filter((entry) => entry.target !== 'web'),
+    }
+    const secondSiblingRevision: DeliveryManifestRevision = {
+      ...manifest,
+      revision: firstSiblingRevision.revision + 1,
+      identity: `sha256-${'d'.repeat(64)}`,
+      isFinal: false,
+    }
+    const finalRevision: DeliveryManifestRevision = {
+      ...manifest,
+      revision: secondSiblingRevision.revision + 1,
+      identity: `sha256-${'e'.repeat(64)}`,
+    }
+    let attemptOptions: Parameters<(typeof ExportService)['createAttempt']>[1] | undefined
+    let resolveTargetPreparation: ((manifest: DeliveryManifestRevision) => void) | undefined
+    const targetPreparation = new Promise<DeliveryManifestRevision>((resolve) => {
+      resolveTargetPreparation = resolve
+    })
+    let resolveOverallPreparation: ((result: Readonly<{
+      manifest: DeliveryManifestRevision
+      issues: readonly DoctorIssue[]
+    }>) => void) | undefined
+    const overallPreparation = new Promise<Readonly<{
+      manifest: DeliveryManifestRevision
+      issues: readonly DoctorIssue[]
+    }>>((resolve) => { resolveOverallPreparation = resolve })
+    const attempt = {
+      attemptId: manifest.attemptId,
+      projectIdentity: 'project-gallery-binding-handoff',
+      dependencies: {},
+      manifest: activeTargetRevision,
+      ...attemptGalleryCapabilitiesForTest(activeTargetRevision, targetPreparation),
+      prepare: vi.fn(() => {
+        attemptOptions?.onManifest?.(activeTargetRevision)
+        return overallPreparation
+      }),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(() => new Uint8Array([1, 2, 3, 4])),
+    }
+    const exporter = {
+      createAttempt: vi.fn(async (_project: ProjectDocument, options) => {
+        attemptOptions = options
+        return attempt
+      }),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const createObjectURL = vi.fn()
+      .mockReturnValueOnce('blob:gallery-binding-handoff')
+      .mockReturnValue('blob:gallery-binding-handoff-recreated')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    const view = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(view.container, 'gallery-binding-handoff')
+
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(attempt.prepareTarget).toHaveBeenCalledOnce())
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
+    const phaseDuringHandoff = gallery.getAttribute('data-gallery-phase')
+
+    act(() => { resolveTargetPreparation?.(activeTargetRevision) })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+    expect(gallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('aria-selected', 'true')
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('data-artifact-identity', 'android:first')
+
+    act(() => { attemptOptions?.onManifest?.(firstSiblingRevision) })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-manifest-revision', String(firstSiblingRevision.revision)))
+    expect(gallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('aria-selected', 'true')
+
+    act(() => { attemptOptions?.onManifest?.(secondSiblingRevision) })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-manifest-revision', String(secondSiblingRevision.revision)))
+    expect(gallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
+    expect(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ })).toHaveAttribute('data-artifact-identity', 'android:first')
+
+    act(() => { resolveOverallPreparation?.({ manifest: finalRevision, issues: [] }) })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-manifest-revision', String(finalRevision.revision)))
+    expect({
+      phaseDuringHandoff,
+      finalPhase: gallery.getAttribute('data-gallery-phase'),
+      previewSource: gallery.querySelector('img')?.getAttribute('src'),
+      createCount: createObjectURL.mock.calls.length,
+      revokeCount: revokeObjectURL.mock.calls.length,
+    }).toEqual({
+      phaseDuringHandoff: 'prepared',
+      finalPhase: 'prepared',
+      previewSource: 'blob:gallery-binding-handoff',
+      createCount: 1,
+      revokeCount: 0,
+    })
+
+    view.unmount()
+    expect(revokeObjectURL).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:gallery-binding-handoff')
   })
 
   it('keeps Gallery selection read-only and revokes display URLs when selection changes and on unmount', async () => {

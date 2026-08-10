@@ -720,6 +720,19 @@ type ArtifactGalleryState = Readonly<{
   attempt?: DeliveryCompilationAttempt
   manifest?: DeliveryManifestRevision
 }>
+
+function deriveArtifactGalleryPhase(
+  run: Pick<ActiveDeliveryRun, 'state' | 'target'>,
+  manifest: DeliveryManifestRevision,
+): ArtifactGalleryState['phase'] {
+  if (run.state === 'failed') return 'failed'
+  if (run.state === 'cancelled') return 'cancelled'
+  if (run.state === 'prepared' || run.state === 'complete') return 'prepared'
+  return manifest.targets.some((state) => state.target === run.target && state.status === 'ready')
+    ? 'prepared'
+    : 'preparing'
+}
+
 type ArtifactPreviewState = Readonly<{
   attemptId: string
   artifactIdentity: string
@@ -1809,7 +1822,7 @@ export function App({
       setArtifactGallery({
         project,
         target,
-        phase: 'preparing',
+        phase: deriveArtifactGalleryPhase(run, binding.attempt.manifest),
         attempt: binding.attempt,
         manifest: binding.attempt.manifest,
       })
@@ -1857,19 +1870,10 @@ export function App({
           onManifest: (manifest) => {
             if (!isCurrent()) return
             run.manifest = manifest
-            const currentTargetReady = manifest.targets.some((state) => (
-              state.target === run.target && state.status === 'ready'
-            ))
             setArtifactGallery({
               project,
               target: run.target,
-              phase: run.state === 'failed'
-                ? 'failed'
-                : run.state === 'cancelled'
-                  ? 'cancelled'
-                  : currentTargetReady || run.state === 'prepared' || run.state === 'complete'
-                    ? 'prepared'
-                    : 'preparing',
+              phase: deriveArtifactGalleryPhase(run, manifest),
               attempt: run.attempt,
               manifest,
             })
