@@ -3436,6 +3436,211 @@ describe('App', () => {
     expect(editingAndroidGallery).toHaveAttribute('data-gallery-phase', 'editing')
   })
 
+  it('treats fulfilled target preparation as ready without substituting its lagging Manifest', async () => {
+    const completeManifest = testGalleryManifest('delivery-attempt-fulfilled-target-lag')
+    const latestPendingManifest = {
+      ...completeManifest,
+      isFinal: false,
+      identity: `sha256-${'c'.repeat(64)}`,
+      targets: completeManifest.targets.map((state) => ({ ...state, status: 'pending' as const })),
+      entries: [],
+    } satisfies DeliveryManifestRevision
+    const fulfilledReadyManifest = {
+      ...latestPendingManifest,
+      revision: latestPendingManifest.revision + 1,
+      identity: `sha256-${'d'.repeat(64)}`,
+      targets: latestPendingManifest.targets.map((state) => state.target === 'android'
+        ? { ...state, status: 'ready' as const }
+        : state),
+      entries: completeManifest.entries.filter((entry) => entry.target === 'android'),
+    } satisfies DeliveryManifestRevision
+    const overallPreparation = deferred<{
+      manifest: DeliveryManifestRevision
+      issues: readonly DoctorIssue[]
+    }>()
+    const targetPreparation = deferred<DeliveryManifestRevision>()
+    const prepareTarget = vi.fn(() => targetPreparation.promise)
+    const attempt: DeliveryCompilationAttempt = {
+      attemptId: latestPendingManifest.attemptId,
+      projectIdentity: 'project-fulfilled-target-lag',
+      dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+      get manifest() { return latestPendingManifest },
+      prepare: vi.fn(() => overallPreparation.promise),
+      prepareTarget,
+      prioritizeTarget: vi.fn(),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(),
+    }
+    const exporter = {
+      createAttempt: vi.fn(async () => attempt),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'fulfilled-target-lag')
+
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(prepareTarget).toHaveBeenCalledWith('android'))
+    expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
+    expect(gallery).toHaveAttribute('data-manifest-identity', latestPendingManifest.identity)
+
+    await act(async () => {
+      targetPreparation.resolve(fulfilledReadyManifest)
+      await targetPreparation.promise
+    })
+
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+    expect(gallery).toHaveAttribute('data-manifest-identity', latestPendingManifest.identity)
+    expect(gallery).not.toHaveAttribute('data-manifest-identity', fulfilledReadyManifest.identity)
+    expect(gallery.querySelector('[data-target-status]')).toHaveAttribute('data-target-status', 'pending')
+  })
+
+  it("keeps each Enabled Target's Artifact Gallery state honest before terminal failure and preserves the terminal failure override", async () => {
+    const completeManifest = testGalleryManifest('delivery-attempt-target-truth-live')
+    const androidEntry = completeManifest.entries.find((entry) => entry.target === 'android')
+    if (!androidEntry) throw new Error('Android Gallery fixture is missing.')
+    const androidReadyManifest = {
+      ...completeManifest,
+      isFinal: false,
+      targets: [
+        { target: 'android', status: 'ready' as const },
+        { target: 'ios', status: 'pending' as const },
+        { target: 'web', status: 'pending' as const },
+      ],
+      entries: [androidEntry],
+    } satisfies DeliveryManifestRevision
+    const webFailedManifest = {
+      ...androidReadyManifest,
+      revision: androidReadyManifest.revision + 1,
+      identity: `sha256-${'e'.repeat(64)}`,
+      targets: androidReadyManifest.targets.map((state) => state.target === 'web'
+        ? {
+            target: 'web' as const,
+            status: 'failed' as const,
+            failure: { phase: 'render', code: 'test.web.failed' },
+          }
+        : state),
+    } satisfies DeliveryManifestRevision
+    const overallPreparation = deferred<{
+      manifest: DeliveryManifestRevision
+      issues: readonly DoctorIssue[]
+    }>()
+    const webPreparation = deferred<DeliveryManifestRevision>()
+    const androidPreparation = Promise.resolve(androidReadyManifest)
+    const prepareTarget = vi.fn<(
+      target: ProjectDocument['enabledTargets'][number]
+    ) => Promise<DeliveryManifestRevision>>((target) => (
+      target === 'android' ? androidPreparation : webPreparation.promise
+    ))
+    const prioritizeTarget = vi.fn()
+    const prepare = vi.fn(() => overallPreparation.promise)
+    const finalize = vi.fn()
+    const cancel = vi.fn()
+    const exportProject = vi.fn()
+    const androidBytes = new Uint8Array([7, 8, 9, 10])
+    const readArtifactBytes = vi.fn((artifactIdentity: string) => {
+      if (artifactIdentity !== androidEntry.artifactIdentity) {
+        throw new Error(`Unexpected Artifact identity: ${artifactIdentity}`)
+      }
+      return androidBytes
+    })
+    let currentManifest: DeliveryManifestRevision = androidReadyManifest
+    const attempt: DeliveryCompilationAttempt = {
+      attemptId: androidReadyManifest.attemptId,
+      projectIdentity: 'project-target-truth-live',
+      dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+      get manifest() { return currentManifest },
+      prepare,
+      prepareTarget,
+      prioritizeTarget,
+      finalize,
+      cancel,
+      readArtifactBytes,
+    }
+    const exporter = {
+      createAttempt: vi.fn(async () => attempt),
+      exportProject,
+    } as unknown as typeof ExportService
+    const firstPreviewUrl = 'blob:target-truth-live-first'
+    const secondPreviewUrl = 'blob:target-truth-live-second'
+    const createObjectURL = vi.fn()
+      .mockReturnValueOnce(firstPreviewUrl)
+      .mockReturnValueOnce(secondPreviewUrl)
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'target-truth-live')
+
+    const currentGallery = () => screen.getByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(currentGallery()).toHaveAttribute('data-gallery-phase', 'prepared'))
+    expect(currentGallery()).toHaveAttribute('data-manifest-identity', androidReadyManifest.identity)
+    expect(currentGallery().querySelector('[data-target-status]')).toHaveAttribute('data-target-status', 'ready')
+    expect(within(currentGallery()).getByRole('option')).toHaveAttribute(
+      'data-artifact-identity',
+      androidEntry.artifactIdentity,
+    )
+    await waitFor(() => expect(readArtifactBytes).toHaveBeenCalledWith(androidEntry.artifactIdentity))
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(currentGallery().querySelector('img')).toHaveAttribute('src', firstPreviewUrl)
+    const firstPreviewBlob = createObjectURL.mock.calls[0][0]
+    expect(firstPreviewBlob).toBeInstanceOf(Blob)
+    await expect(firstPreviewBlob.arrayBuffer()).resolves.toEqual(androidBytes.buffer)
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Web' }))
+    await waitFor(() => expect(prepareTarget).toHaveBeenCalledWith('web'))
+    await waitFor(() => expect(within(currentGallery()).getByText('web', { selector: 'code' })).toBeVisible())
+    await waitFor(() => expect(currentGallery()).toHaveAttribute('data-gallery-phase', 'preparing'))
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith(firstPreviewUrl))
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(currentGallery().querySelector(`img[src="${firstPreviewUrl}"]`)).not.toBeInTheDocument()
+    await act(async () => {
+      currentManifest = webFailedManifest
+      webPreparation.reject(new Error('Web target failed.'))
+      await expect(webPreparation.promise).rejects.toThrow('Web target failed.')
+    })
+    await waitFor(() => expect(currentGallery()).toHaveAttribute('data-gallery-phase', 'failed'))
+    expect(within(currentGallery()).getByText('This attempt failed. No Download is available.')).toBeVisible()
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).toHaveBeenCalledOnce()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Android' }))
+    await waitFor(() => expect(within(currentGallery()).getByText('android', { selector: 'code' })).toBeVisible())
+    await waitFor(() => expect(currentGallery()).toHaveAttribute('data-gallery-phase', 'prepared'))
+    expect(currentGallery()).toHaveAttribute('data-manifest-identity', webFailedManifest.identity)
+    expect(currentGallery().querySelector('[data-target-status]')).toHaveAttribute('data-target-status', 'ready')
+    expect(within(currentGallery()).getByRole('option')).toHaveAttribute(
+      'data-artifact-identity',
+      androidEntry.artifactIdentity,
+    )
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(2))
+    expect(revokeObjectURL).toHaveBeenCalledOnce()
+    expect(currentGallery().querySelector('img')).toHaveAttribute('src', secondPreviewUrl)
+    const secondPreviewBlob = createObjectURL.mock.calls[1][0]
+    expect(secondPreviewBlob).toBeInstanceOf(Blob)
+    await expect(secondPreviewBlob.arrayBuffer()).resolves.toEqual(androidBytes.buffer)
+    expect(readArtifactBytes.mock.calls.map(([artifactIdentity]) => artifactIdentity)).toEqual([
+      androidEntry.artifactIdentity,
+      androidEntry.artifactIdentity,
+    ])
+
+    await act(async () => {
+      overallPreparation.reject(new Error('Overall delivery failed.'))
+    })
+    await waitFor(() => expect(currentGallery()).toHaveAttribute('data-gallery-phase', 'failed'))
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2))
+    expect(within(currentGallery()).getByText('This attempt failed. No Download is available.')).toBeVisible()
+    expect(revokeObjectURL.mock.calls.map(([url]) => url)).toEqual([firstPreviewUrl, secondPreviewUrl])
+    expect(currentGallery().querySelector('img')).not.toBeInTheDocument()
+    expect(exporter.createAttempt).toHaveBeenCalledOnce()
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(prioritizeTarget.mock.calls.map(([target]) => target)).toEqual(['android', 'web', 'android'])
+    expect(prepareTarget.mock.calls.map(([target]) => target)).toEqual(['android', 'web'])
+    expect(finalize).not.toHaveBeenCalled()
+    expect(exportProject).not.toHaveBeenCalled()
+    expect(cancel).not.toHaveBeenCalled()
+  })
+
   it('shows the exact Chinese Doctor-pending copy while the current attempt is preparing', async () => {
     const manifest = testGalleryManifest('delivery-attempt-pending-gallery')
     let resolvePrepare!: (result: { manifest: DeliveryManifestRevision; issues: never[] }) => void

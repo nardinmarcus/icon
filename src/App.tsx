@@ -727,10 +727,9 @@ function deriveArtifactGalleryPhase(
 ): ArtifactGalleryState['phase'] {
   if (run.state === 'failed') return 'failed'
   if (run.state === 'cancelled') return 'cancelled'
-  if (run.state === 'prepared' || run.state === 'complete') return 'prepared'
-  return manifest.targets.some((state) => state.target === run.target && state.status === 'ready')
-    ? 'prepared'
-    : 'preparing'
+  const targetStatus = manifest.targets.find((state) => state.target === run.target)?.status
+  if (targetStatus === 'failed') return 'failed'
+  return targetStatus === 'ready' ? 'prepared' : 'preparing'
 }
 
 type ArtifactPreviewState = Readonly<{
@@ -1805,12 +1804,13 @@ export function App({
       setArtifactPreview(undefined)
       const binding = run.binding
       if (!binding) {
+        const manifest = run.attempt?.manifest ?? run.manifest
         setArtifactGallery({
           project,
           target,
-          phase: 'preparing',
+          phase: manifest ? deriveArtifactGalleryPhase(run, manifest) : 'preparing',
           attempt: run.attempt,
-          ...(run.manifest ? { manifest: run.manifest } : {}),
+          ...(manifest ? { manifest } : {}),
         })
         return
       }
@@ -1819,28 +1819,35 @@ export function App({
         setArtifactGallery({ project, target, phase: 'out-of-scope' })
         return
       }
+      const manifest = binding.attempt.manifest
       setArtifactGallery({
         project,
         target,
-        phase: deriveArtifactGalleryPhase(run, binding.attempt.manifest),
+        phase: deriveArtifactGalleryPhase(run, manifest),
         attempt: binding.attempt,
-        manifest: binding.attempt.manifest,
+        manifest,
       })
-      void request.preparation.then((manifest) => {
+      const settleRequest = (targetPrepared: boolean) => {
         if (
           !isCurrent()
           || run.target !== target
           || run.galleryRequestGeneration !== requestGeneration
         ) return
+        const manifest = binding.attempt.manifest
         run.manifest = manifest
+        const derivedPhase = deriveArtifactGalleryPhase(run, manifest)
         setArtifactGallery({
           project,
           target,
-          phase: 'prepared',
+          phase: targetPrepared && derivedPhase === 'preparing' ? 'prepared' : derivedPhase,
           attempt: binding.attempt,
           manifest,
         })
-      }, () => {})
+      }
+      void request.preparation.then(
+        () => settleRequest(true),
+        () => settleRequest(false),
+      )
     }
     const preparation = (async () => {
       try {
@@ -1906,7 +1913,7 @@ export function App({
         setArtifactGallery({
           project,
           target: run.target,
-          phase: 'prepared',
+          phase: deriveArtifactGalleryPhase(run, prepared.manifest),
           attempt,
           manifest: prepared.manifest,
         })
@@ -1937,7 +1944,7 @@ export function App({
         setArtifactGallery({
           project,
           target: run.target,
-          phase: 'failed',
+          phase: manifest ? deriveArtifactGalleryPhase(run, manifest) : 'failed',
           attempt: run.attempt,
           ...(manifest ? { manifest } : {}),
         })
