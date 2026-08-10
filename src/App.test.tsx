@@ -4903,6 +4903,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'review-revision')
 
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Artifact Gallery' })).toHaveAttribute('data-gallery-phase', 'preparing'))
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     const review = await screen.findByRole('dialog', { name: 'Download Review' })
     expect(review.querySelector('[data-review-phase]')).toHaveAttribute('data-review-phase', 'preparing')
