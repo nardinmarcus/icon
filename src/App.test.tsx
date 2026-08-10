@@ -1300,15 +1300,16 @@ describe('App', () => {
     const download = mockZipDownload()
 
     fireEvent.click(screen.getByRole('button', { name: 'Share Project' }))
+    await waitFor(() => expect(adapter.share).toHaveBeenCalledOnce())
 
     await act(async () => {
       settleShare()
       await shareResult.catch(() => undefined)
     })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Project' })).toHaveFocus())
-    expect(screen.getByRole('status')).toHaveTextContent(
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(
       outcome === 'failed' ? 'Project share stopped · project unchanged' : message,
-    )
+    ))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Project' })).toHaveFocus())
     expect(screen.queryAllByRole('alert')).toHaveLength(alerts ? 1 : 0)
     if (alerts) expect(screen.getByRole('alert')).toHaveTextContent(message)
     expect(download).not.toHaveBeenCalled()
@@ -1516,6 +1517,8 @@ describe('App', () => {
   })
 
   it('aborts an in-flight ExportAttempt when a critical update arrives and never hands off its late ZIP', async () => {
+    let releaseAttemptCreation: (() => void) | undefined
+    const attemptCreationGate = new Promise<void>((resolve) => { releaseAttemptCreation = resolve })
     let resolveExport: ((value: unknown) => void) | undefined
     let exportSignal: AbortSignal | undefined
     const exporter = attemptExporterForTest(
@@ -1523,6 +1526,7 @@ describe('App', () => {
         exportSignal = options?.signal
         resolveExport = resolve
       })),
+      attemptCreationGate,
     )
     const { service } = memoryRecovery()
     const clearRuntime = testPwaRuntime()
@@ -1530,6 +1534,12 @@ describe('App', () => {
     await uploadSvg(view.container, 'critical-race')
     const download = mockZipDownload()
 
+    await act(async () => {
+      releaseAttemptCreation?.()
+      await attemptCreationGate
+    })
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
     await confirmDownloadReview()
     await waitFor(() => expect(exporter.exportProject).toHaveBeenCalledOnce())
@@ -2283,11 +2293,12 @@ describe('App', () => {
 
   it('announces pending Iconify results while cached results and the global workflow status remain available', async () => {
     const { service, registry } = testSourceIconsService()
+    const { service: recovery } = memoryRecovery()
     let finishComplete!: (entries: SourceIconRegistryEntry[]) => void
     const completeSearch = new Promise<SourceIconRegistryEntry[]>((resolve) => { finishComplete = resolve })
     registry.search.mockImplementation(() => completeSearch)
 
-    render(<App sourceIcons={service} />)
+    render(<App sourceIcons={service} recovery={recovery} />)
 
     expect(await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })).toBeVisible()
     expect(screen.getByText('Loading Iconify results… 3 of 3 local and cached results shown.')).toBeVisible()
@@ -2298,7 +2309,9 @@ describe('App', () => {
       finishComplete([])
       await completeSearch
     })
-    await waitFor(() => expect(screen.getByText('No matching verified icons.')).toBeVisible())
+    const iconsPanel = screen.getByRole('tabpanel', { name: 'Icons' })
+    expect(iconsPanel).toBeVisible()
+    await waitFor(() => expect(within(iconsPanel).getByText('No matching verified icons.')).toBeVisible())
   })
 
   it('loads real Catalog artwork only after a result enters the preview boundary', async () => {
@@ -2338,19 +2351,33 @@ describe('App', () => {
     let rejectPending!: (error: Error) => void
     const pending = new Promise<CatalogIconRecord>((_resolve, reject) => { rejectPending = reject })
     const { service, registry } = testSourceIconsService()
+    const { service: recovery } = memoryRecovery()
     registry.resolve.mockImplementation(() => pending)
-    const rendered = render(<App sourceIcons={service} />)
+    const rendered = render(<App sourceIcons={service} recovery={recovery} />)
     await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
     await waitFor(() => expect(registry.resolve).toHaveBeenCalled())
     const signal = registry.resolve.mock.calls[0]?.[1]?.signal
     expect(signal).toBeInstanceOf(AbortSignal)
     rendered.unmount()
     expect(signal?.aborted).toBe(true)
-    rejectPending(new Error('superseded preview'))
+    await act(async () => {
+      rejectPending(new Error('superseded preview'))
+      await pending.catch(() => undefined)
+    })
 
-    registry.resolve.mockRejectedValue(new Error('catalog hash mismatch'))
-    render(<App sourceIcons={service} />)
-    await expect(screen.findAllByRole('status', { name: /preview unavailable/i }))
+    let rejectIntegrityFailure!: (error: Error) => void
+    const integrityFailure = new Promise<CatalogIconRecord>((_resolve, reject) => { rejectIntegrityFailure = reject })
+    const resolveCallsBeforeFailure = registry.resolve.mock.calls.length
+    registry.resolve.mockImplementation(() => integrityFailure)
+    render(<App sourceIcons={service} recovery={recovery} />)
+    await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
+    await waitFor(() => expect(registry.resolve.mock.calls.length).toBeGreaterThan(resolveCallsBeforeFailure))
+    await act(async () => {
+      rejectIntegrityFailure(new Error('catalog hash mismatch'))
+      await integrityFailure.catch(() => undefined)
+    })
+    const iconsPanel = screen.getByRole('tabpanel', { name: 'Icons' })
+    await expect(within(iconsPanel).findAllByRole('status', { name: /preview unavailable/i }))
       .resolves.not.toHaveLength(0)
   })
 
