@@ -67,6 +67,7 @@ type DeepReadonly<T> = T extends object
   ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
   : T
 
+type RecipePresetCatalogValue = DeepReadonly<RecipePresetCatalogFixture>
 export type RecipePreset = DeepReadonly<z.infer<typeof presetSchema>>
 
 export type RecipePresetCatalogIntegrityResult = Readonly<{
@@ -80,8 +81,17 @@ export type RecipePresetCatalogIntegrityResult = Readonly<{
 
 export type RecipePresetSummary = Readonly<Pick<RecipePreset, 'id' | 'version' | 'name'>>
 
-const fixture = deepFreeze(catalogSchema.parse(fixtureData))
-const summaries = deepFreeze(fixture.presets.map(({ id, version, name }) => ({ id, version, name })))
+export type RecipePresetCatalog = Readonly<{
+  identity: Readonly<{
+    registryId: string
+    registryVersion: string
+    registryFingerprint: string
+  }>
+  list(): readonly RecipePresetSummary[]
+  select(id: string): Promise<RecipePreset>
+  verifyIntegrity(value?: unknown): Promise<RecipePresetCatalogIntegrityResult>
+  resolve(value: unknown): RecipePreset
+}>
 
 async function sha256(value: unknown): Promise<string> {
   const bytes = new TextEncoder().encode(canonicalJson(value))
@@ -101,68 +111,80 @@ function normalizedPresetEntry(registryVersion: string, preset: RecipePreset) {
   }
 }
 
-async function verifyIntegrity(
-  value: unknown = fixture,
-): Promise<RecipePresetCatalogIntegrityResult> {
-  const candidate = catalogSchema.parse(value)
-  const issues: string[] = []
-  for (const preset of candidate.presets) {
-    const actualFingerprint = await sha256(normalizedPresetEntry(candidate.registryVersion, preset))
-    if (actualFingerprint !== preset.fingerprint) {
-      issues.push(`${preset.id}: normalized preset fingerprint does not match.`)
+export function createRecipePresetCatalogSnapshot(value: unknown): RecipePresetCatalog {
+  const fixture: RecipePresetCatalogValue = deepFreeze(catalogSchema.parse(value))
+  const summaries = deepFreeze(fixture.presets.map(({ id, version, name }) => ({ id, version, name })))
+
+  async function verifyIntegrity(
+    input: unknown = fixture,
+  ): Promise<RecipePresetCatalogIntegrityResult> {
+    const candidate = catalogSchema.parse(input)
+    const issues: string[] = []
+    for (const preset of candidate.presets) {
+      const actualFingerprint = await sha256(normalizedPresetEntry(candidate.registryVersion, preset))
+      if (actualFingerprint !== preset.fingerprint) {
+        issues.push(`${preset.id}: normalized preset fingerprint does not match.`)
+      }
     }
+    const { registryFingerprint, ...registryContent } = candidate
+    const actualFingerprint = await sha256(registryContent)
+    if (actualFingerprint !== registryFingerprint) {
+      issues.push('Recipe Preset registry content does not match registryFingerprint.')
+    }
+    return deepFreeze({
+      registryId: candidate.registryId,
+      registryVersion: candidate.registryVersion,
+      expectedFingerprint: registryFingerprint,
+      actualFingerprint,
+      valid: issues.length === 0,
+      issues,
+    })
   }
-  const { registryFingerprint, ...registryContent } = candidate
-  const actualFingerprint = await sha256(registryContent)
-  if (actualFingerprint !== registryFingerprint) {
-    issues.push('Recipe Preset registry content does not match registryFingerprint.')
+
+  async function select(id: string): Promise<RecipePreset> {
+    const integrity = await verifyIntegrity()
+    if (!integrity.valid) {
+      throw new IconError('recipe-preset.integrity', 'Recipe Preset catalog integrity verification failed.', {
+        issues: integrity.issues,
+      })
+    }
+    const preset = fixture.presets.find((candidate) => candidate.id === id)
+    if (!preset) throw new IconError('recipe-preset.unknown', `Unknown Recipe Preset: ${id}.`)
+    return preset
   }
+
+  function resolve(input: unknown): RecipePreset {
+    const candidate = presetSchema.parse(input)
+    const governed = fixture.presets.find((preset) => (
+      preset.id === candidate.id && preset.version === candidate.version
+    ))
+    if (!governed || canonicalJson(candidate) !== canonicalJson(governed)) {
+      throw new IconError(
+        'recipe-preset.integrity',
+        'Recipe Preset does not match its governed catalog entry.',
+        { presetId: candidate.id, presetVersion: candidate.version },
+      )
+    }
+    return governed
+  }
+
   return deepFreeze({
-    registryId: candidate.registryId,
-    registryVersion: candidate.registryVersion,
-    expectedFingerprint: registryFingerprint,
-    actualFingerprint,
-    valid: issues.length === 0,
-    issues,
+    identity: {
+      registryId: fixture.registryId,
+      registryVersion: fixture.registryVersion,
+      registryFingerprint: fixture.registryFingerprint,
+    },
+    list: (): readonly RecipePresetSummary[] => summaries,
+    select,
+    verifyIntegrity,
+    resolve,
   })
 }
 
-async function select(id: string): Promise<RecipePreset> {
-  const integrity = await verifyIntegrity()
-  if (!integrity.valid) {
-    throw new IconError('recipe-preset.integrity', 'Recipe Preset catalog integrity verification failed.', {
-      issues: integrity.issues,
-    })
-  }
-  const preset = fixture.presets.find((candidate) => candidate.id === id)
-  if (!preset) throw new IconError('recipe-preset.unknown', `Unknown Recipe Preset: ${id}.`)
-  return preset
-}
+export const recipePresetCatalog = createRecipePresetCatalogSnapshot(fixtureData)
 
 export function resolveGovernedRecipePreset(value: unknown): RecipePreset {
-  const candidate = presetSchema.parse(value)
-  const governed = fixture.presets.find((preset) => (
-    preset.id === candidate.id && preset.version === candidate.version
-  ))
-  if (!governed || canonicalJson(candidate) !== canonicalJson(governed)) {
-    throw new IconError(
-      'recipe-preset.integrity',
-      'Recipe Preset does not match its governed catalog entry.',
-      { presetId: candidate.id, presetVersion: candidate.version },
-    )
-  }
-  return governed
+  return recipePresetCatalog.resolve(value)
 }
-
-export const recipePresetCatalog = deepFreeze({
-  identity: {
-    registryId: fixture.registryId,
-    registryVersion: fixture.registryVersion,
-    registryFingerprint: fixture.registryFingerprint,
-  },
-  list: (): readonly RecipePresetSummary[] => summaries,
-  select,
-  verifyIntegrity,
-})
 
 export type { RecipePresetCatalogFixture }
