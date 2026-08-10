@@ -417,6 +417,16 @@ function testGalleryManifest(attemptId: string): DeliveryManifestRevision {
   }
 }
 
+function attemptGalleryCapabilitiesForTest(
+  manifest: DeliveryManifestRevision,
+  preparation: Promise<DeliveryManifestRevision> = Promise.resolve(manifest),
+): Pick<DeliveryCompilationAttempt, 'prepareTarget' | 'prioritizeTarget'> {
+  return {
+    prepareTarget: vi.fn(() => preparation),
+    prioritizeTarget: vi.fn(),
+  }
+}
+
 function attemptExporterForTest(
   exportProject: (
     project: ProjectDocument,
@@ -435,6 +445,7 @@ function attemptExporterForTest(
         projectIdentity: `project-test-${testAttemptSequence}`,
         dependencies: {} as DeliveryCompilationAttempt['dependencies'],
         manifest,
+        ...attemptGalleryCapabilitiesForTest(manifest),
         prepare: vi.fn(async () => ({ manifest, issues: [] })),
         finalize: vi.fn(async (finalizeOptions = {}) => (
           await exportProject(project, {
@@ -3089,6 +3100,7 @@ describe('App', () => {
       projectIdentity: 'project-workbench-test',
       dependencies: {},
       manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest),
       prepare,
       finalize,
       cancel: vi.fn(),
@@ -3136,6 +3148,7 @@ describe('App', () => {
       projectIdentity: 'project-eager-gallery',
       dependencies: {},
       manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest),
       prepare,
       finalize,
       cancel: vi.fn(),
@@ -3202,17 +3215,90 @@ describe('App', () => {
     expect(exporter.exportProject).not.toHaveBeenCalled()
   })
 
+  it('keeps one Delivery Compilation Attempt while switching the Artifact Gallery Android to Web and back', async () => {
+    const manifest = testGalleryManifest('delivery-attempt-gallery-switch')
+    const prioritizeTrace: string[] = []
+    const prepareTarget = vi.fn<(
+      target: ProjectDocument['enabledTargets'][number]
+    ) => Promise<DeliveryManifestRevision>>()
+    prepareTarget.mockResolvedValue(manifest)
+    const prioritizeTarget = vi.fn((target: ProjectDocument['enabledTargets'][number]) => {
+      prioritizeTrace.push(target)
+    })
+    const cancel = vi.fn()
+    const attempt: DeliveryCompilationAttempt = {
+      attemptId: manifest.attemptId,
+      projectIdentity: 'project-gallery-switch',
+      dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+      manifest,
+      prepare: vi.fn(async () => ({ manifest, issues: [] })),
+      prepareTarget,
+      prioritizeTarget,
+      finalize: vi.fn(),
+      cancel,
+      readArtifactBytes: vi.fn(),
+    }
+    const exporter = {
+      createAttempt: vi.fn(async (_project: ProjectDocument, options = {}) => {
+        ;(options as Parameters<(typeof ExportService)['createAttempt']>[1])?.onManifest?.(manifest)
+        return attempt
+      }),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'gallery-switch')
+
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+    expect(gallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Web' }))
+    const webGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(within(webGallery).getByText('web', { selector: 'code' })).toBeVisible())
+    await waitFor(() => expect(webGallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+    expect(webGallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Android' }))
+    const androidGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(within(androidGallery).getByText('android', { selector: 'code' })).toBeVisible())
+    await waitFor(() => expect(androidGallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+    expect(androidGallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
+
+    expect(exporter.createAttempt).toHaveBeenCalledOnce()
+    expect(cancel).not.toHaveBeenCalled()
+    expect(prioritizeTrace).toEqual(['android', 'web', 'android'])
+    expect(prepareTarget.mock.calls.map(([target]) => target)).toEqual(['android', 'web'])
+
+    const scale = screen.getByRole('slider', { name: 'Foreground scale' })
+    fireEvent.pointerDown(scale)
+    fireEvent.change(scale, { target: { value: '0.8' } })
+    const editingGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(editingGallery).toHaveAttribute('data-gallery-phase', 'editing'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Web' }))
+    const editingWebGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    expect(within(editingWebGallery).getByText('web', { selector: 'code' })).toBeVisible()
+    expect(editingWebGallery).toHaveAttribute('data-gallery-phase', 'editing')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Android' }))
+    const editingAndroidGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    expect(within(editingAndroidGallery).getByText('android', { selector: 'code' })).toBeVisible()
+    expect(editingAndroidGallery).toHaveAttribute('data-gallery-phase', 'editing')
+  })
+
   it('shows the exact Chinese Doctor-pending copy while the current attempt is preparing', async () => {
     const manifest = testGalleryManifest('delivery-attempt-pending-gallery')
     let resolvePrepare!: (result: { manifest: DeliveryManifestRevision; issues: never[] }) => void
-    const prepare = vi.fn(() => new Promise<{ manifest: DeliveryManifestRevision; issues: never[] }>((resolve) => {
+    const preparing = new Promise<{ manifest: DeliveryManifestRevision; issues: never[] }>((resolve) => {
       resolvePrepare = resolve
-    }))
+    })
+    const prepare = vi.fn(() => preparing)
     const attempt = {
       attemptId: manifest.attemptId,
       projectIdentity: 'project-pending-gallery',
       dependencies: {},
       manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest, preparing.then((result) => result.manifest)),
       prepare,
       finalize: vi.fn(),
       cancel: vi.fn(),
@@ -3275,6 +3361,7 @@ describe('App', () => {
       projectIdentity: 'project-cancelled-gallery',
       dependencies: {},
       manifest: firstManifest,
+      ...attemptGalleryCapabilitiesForTest(firstManifest),
       prepare: vi.fn(async () => ({ manifest: firstManifest, issues: [] })),
       finalize: vi.fn(() => finalizing),
       cancel: vi.fn(() => rejectFinalize?.(new DOMException('Cancelled.', 'AbortError'))),
@@ -3285,6 +3372,7 @@ describe('App', () => {
       attemptId: replacementManifest.attemptId,
       projectIdentity: 'project-reprepared-gallery',
       manifest: replacementManifest,
+      ...attemptGalleryCapabilitiesForTest(replacementManifest),
       prepare: vi.fn(async () => ({ manifest: replacementManifest, issues: [] })),
       finalize: vi.fn(),
       cancel: vi.fn(),
@@ -3328,6 +3416,7 @@ describe('App', () => {
       projectIdentity: 'project-gallery-lifecycle',
       dependencies: {},
       manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest),
       prepare: vi.fn(async () => ({ manifest, issues: [] })),
       finalize: vi.fn(),
       cancel: vi.fn(),
@@ -3397,6 +3486,10 @@ describe('App', () => {
       projectIdentity: 'project-gallery-stale',
       dependencies: {},
       manifest: oldManifest,
+      ...attemptGalleryCapabilitiesForTest(
+        oldManifest,
+        oldPreparing.then((result) => result.manifest),
+      ),
       prepare: vi.fn(() => oldPreparing),
       finalize: vi.fn(),
       cancel: vi.fn(),
@@ -3407,6 +3500,7 @@ describe('App', () => {
       ...oldAttempt,
       attemptId: replacementManifest.attemptId,
       manifest: replacementManifest,
+      ...attemptGalleryCapabilitiesForTest(replacementManifest),
       prepare: vi.fn(async () => ({ manifest: replacementManifest, issues: [] })),
       cancel: vi.fn(),
       readArtifactBytes: vi.fn(() => new Uint8Array([7, 8, 9, 10])),
@@ -3467,6 +3561,7 @@ describe('App', () => {
       projectIdentity: 'project-superseded',
       dependencies: {},
       manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest, preparing.then((result) => result.manifest)),
       prepare,
       finalize,
       cancel,
@@ -3478,6 +3573,7 @@ describe('App', () => {
       attemptId: replacementManifest.attemptId,
       projectIdentity: 'project-replacement',
       manifest: replacementManifest,
+      ...attemptGalleryCapabilitiesForTest(replacementManifest),
       prepare: vi.fn(async () => ({ manifest: replacementManifest, issues: [] })),
       cancel: vi.fn(),
     }
@@ -3568,6 +3664,7 @@ describe('App', () => {
       projectIdentity: 'project-warning-review',
       dependencies: {},
       manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest),
       prepare,
       finalize,
       cancel: vi.fn(),
@@ -4665,12 +4762,14 @@ describe('App', () => {
       entries: [],
     }
     let attemptOptions: Parameters<(typeof ExportService)['createAttempt']>[1] | undefined
+    const preparing = new Promise<never>(() => {})
     const attempt = {
       attemptId: initialManifest.attemptId,
       projectIdentity: 'project-review-revision',
       dependencies: {},
       manifest: initialManifest,
-      prepare: vi.fn(() => new Promise<never>(() => {})),
+      ...attemptGalleryCapabilitiesForTest(initialManifest, preparing),
+      prepare: vi.fn(() => preparing),
       finalize: vi.fn(),
       cancel: vi.fn(),
       readArtifactBytes: vi.fn(),
@@ -4955,6 +5054,7 @@ describe('App', () => {
       projectIdentity: 'command-project',
       dependencies: {} as DeliveryCompilationAttempt['dependencies'],
       manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest),
       prepare,
       finalize,
       cancel: vi.fn(),
