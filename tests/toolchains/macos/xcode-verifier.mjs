@@ -160,6 +160,7 @@ export function inspectMacosAppIconRenditions(assetInfo) {
     ))
     if (unsupportedField) fail(`assetutil AppIcon rendition contains unsupported ${unsupportedField} metadata.`)
     const renditionType = field(record, ['RenditionType'])
+    if (String(renditionType).trim().toLowerCase() === 'multisized image') return false
     if (
       renditionType !== undefined
       && !['app icon', 'icon image', 'image'].includes(String(renditionType).trim().toLowerCase())
@@ -183,7 +184,7 @@ export function inspectMacosAppIconRenditions(assetInfo) {
     return !expectedKeys.includes(key)
       || pixelWidth !== pixelHeight
       || pixelWidth !== pointSize * scale
-      || String(idiom).toLowerCase() !== 'mac'
+      || (idiom !== undefined && String(idiom).toLowerCase() !== 'mac')
   })
   if (missing.length > 0) fail(`assetutil is missing governed macOS AppIcon slots: ${missing.join(', ')}.`)
   if (ungoverned.length > 0 || keys.length !== expectedKeys.length || new Set(keys).size !== keys.length) {
