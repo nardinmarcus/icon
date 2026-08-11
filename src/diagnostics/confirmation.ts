@@ -3,6 +3,7 @@ import { IconError } from '../core/IconError'
 import { sha256Hex, textBytes } from '../export/artifact'
 import type { BackgroundRecipe, ForegroundRecipe, Target } from '../model/types'
 import { fixtureCatalog } from '../platforms/fixtures'
+import { formalMacosFixture } from '../platforms/macos/formal-fixture'
 import { isSupportedTarget } from '../platforms/supported-targets'
 
 type ReportImageBackground = Readonly<{
@@ -123,7 +124,7 @@ export async function validateClosedDoctorReport(report: ClosedReport): Promise<
     if (issueIdentities.has(issueIdentity)) fail(`Doctor report repeats issue ${issueIdentity}.`)
     issueIdentities.add(issueIdentity)
 
-    const bundle = fixtureCatalog.get(target)
+    const bundle = target === 'macos' ? formalMacosFixture : fixtureCatalog.get(target)
     const fixture = report.fixtures.find((candidate) => candidate.target === target)
     if (
       !fixture?.spec

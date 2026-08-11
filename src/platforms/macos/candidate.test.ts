@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import sampleContents from '../../../fixtures/sample-projects/macos/Assets.xcassets/AppIcon.appiconset/Contents.json'
 import sampleReadme from '../../../fixtures/sample-projects/macos/README.md?raw'
-import { exportService } from '../../export/export-project'
 import { packageZip, unpackZip } from '../../export/zip'
 import { createDefaultProject } from '../../model/project'
 import type { ImportedRaster, ProjectDocument } from '../../model/types'
@@ -133,9 +132,6 @@ describe('macOS governed candidate Target Slice', () => {
       expect.objectContaining({ fixtureId: 'macos-appicon-spec', valid: true }),
       expect.objectContaining({ fixtureId: 'macos-mvp-artifacts', valid: true }),
     ])
-    await expect(exportService.exportProject(project())).rejects.toMatchObject({
-      code: 'export.target-unsupported',
-    })
     await expect(createMacosCandidateCompiler().createAttempt(createDefaultProject(source())))
       .rejects.toMatchObject({ code: 'macos.candidate.opt-in-required' })
   })

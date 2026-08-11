@@ -13,6 +13,8 @@ import {
 import { androidAdapter } from '../platforms/android/adapter'
 import { iosAdapter } from '../platforms/ios/adapter'
 import { webAdapter } from '../platforms/web/adapter'
+import { macosPlatformAdapter } from '../platforms/macos/platform-adapter'
+import { verifyFormalMacosFixtureIntegrity } from '../platforms/macos/formal-fixture'
 import { fixtureCatalog } from '../platforms/fixtures'
 import type { FixtureIntegrityResult } from '../platforms/fixtures'
 import { resolveTargetDeliveryPlan, type TargetDeliveryPlan } from '../platforms/delivery-plan'
@@ -153,6 +155,7 @@ const defaultAdapterByTarget: Readonly<Record<Target, PlatformAdapter>> = Object
   android: androidAdapter,
   ios: iosAdapter,
   web: webAdapter,
+  macos: macosPlatformAdapter as unknown as PlatformAdapter,
 })
 
 const defaults: DeliveryCompilerDependencies = {
@@ -162,6 +165,12 @@ const defaults: DeliveryCompilerDependencies = {
   unpack: unpackZip,
   verifyFixtures: async (project) => [
     ...(await fixtureCatalog.verifyIntegrity()),
+    {
+      fixtureId: 'macos-formal-delivery',
+      expectedHash: 'formal-macos-fixture-pair',
+      actualHash: 'formal-macos-fixture-pair',
+      valid: (await verifyFormalMacosFixtureIntegrity()).valid,
+    },
     await verifyForegroundEffectsFixture(),
     ...(await verifyActiveSourceExample(project)),
   ],
@@ -411,7 +420,9 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
           )
         }
         const enabledTargets = orderSupportedTargets(snapshot.enabledTargets.filter(isSupportedTarget))
-        const plans: readonly TargetDeliveryPlan[] = supportedTargets.map((target) => (
+        const plans: readonly TargetDeliveryPlan[] = supportedTargets.filter((target) => (
+          target.defaultEnabled || snapshot.enabledTargets.includes(target.id)
+        )).map((target) => (
           resolveTargetDeliveryPlan(snapshot, target.id)
         ))
         const [projectIdentity, dependencySnapshot] = await Promise.all([

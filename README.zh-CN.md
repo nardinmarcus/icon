@@ -12,10 +12,10 @@
 
 [PLAN.md](PLAN.md) 保留完整实施账本；全部工作的实时状态以完整的 [GitHub Issues tracker](https://github.com/nardinmarcus/icon/issues) 为准。[#100](https://github.com/nardinmarcus/icon/issues/100) 只负责其产品 program 与子票，不覆盖独立的维护、交付或资格工作。
 
-- **当前 Supported：** Android、iOS、Web；新项目默认启用全部三个目标。
-- **Reserved、尚非 Supported：** macOS 与 Windows Win32 已有 candidate compiler 和 fixture，但在各自官方工具链与 Workbench 验收关闭前，不能启用或进入 Download。
+- **当前 Supported：** Android、iOS、Web 与 opt-in macOS；新项目默认启用前三个目标，显式启用 macOS 后交付正式 AppIcon Asset Catalog。
+- **Reserved、尚非 Supported：** Windows Win32 已有 candidate compiler 和 fixture，但在官方工具链与 Workbench 验收关闭前，不能启用或进入 Download。
 - **已交付的 Workbench 增量：** Live Preflight 与 Pasted SVG 已进入 `main`，#111/#115 均已关闭。PNG Extras 已有 deterministic compiler/service、双语 Workbench 和六类受治理的请求错误表面。
-- **本基线尚未完成：** 完整 Enabled Target Artifact Gallery、真实支持设备 Project Share 证据、完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras 的显式 Cancel/focus 与有 authority 的 maximum-request performance 证据、WebP Extras、完整 SVG Extras、combined Extras Bundle、macOS/Windows enablement、跨能力收口和 Public MVP Release Qualification。
+- **本基线尚未完成：** 真实支持设备 Project Share 证据、完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras 的显式 Cancel/focus 与有 authority 的 maximum-request performance 证据、WebP Extras、完整 SVG Extras、combined Extras Bundle、Windows enablement、跨能力收口和 Public MVP Release Qualification。
 - **交付状态：** 现有线上部署是否对应 current `main` 仍为 stale / UNPROVEN。[#157](https://github.com/nardinmarcus/icon/issues/157) 是独立的 `needs-info` current-main Web Technical Preview delivery lane，不是 Public MVP Release Qualification。
 
 ## 快速开始
@@ -41,7 +41,7 @@ Icon 是给开发者用的 **App 图标编译器与校验器**，不是通用 Lo
 ## 功能
 
 - **素材：** governed offline/open-source icon catalogs 与 Iconify discovery；本地 PNG / JPEG / 静态 WebP / 安全 SVG 的选择、拖放和剪贴板输入；经同一 safe-SVG 合同处理的 raw SVG text 粘贴；1–12 个 ASCII 字符 + 12 款内置已核对许可证字体；标明来源的示例
-- **目标：** Supported Android（自适应、Legacy、单色 / Themed、Play Store 512）、iOS AppIcon 目录（Any，可选 Dark / Tinted）与 Web（favicon、touch、普通与 maskable PWA 图标、manifest 片段）
+- **目标：** Supported Android（自适应、Legacy、单色 / Themed、Play Store 512）、iOS AppIcon 目录（Any，可选 Dark / Tinted）、Web（favicon、touch、普通与 maskable PWA 图标、manifest 片段），以及显式启用后的 macOS AppIcon Asset Catalog（十个扁平 PNG 槽位、`Contents.json`、集成 README）
 - **校准预览：** 平台遮罩、安全区参考线、Home Screen / Canvas scene、桌面 A/B Compare 与只读 Layers summary
 - **Scenario Gallery：** 受治理的 Android、iOS、Web Preview Context，与编译证据明确分开
 - **产物检查：** Manifest-backed Download Review，以及由真实编译 bytes 构建的 active-target Artifact Gallery

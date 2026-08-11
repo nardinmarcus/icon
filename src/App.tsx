@@ -51,6 +51,7 @@ import type {
   ImportedSource,
   ImportedText,
   IosTargetOverrides,
+  MacosTargetOverrides,
   ProjectDocument,
   RecipeOverride,
   SharedRecipe,
@@ -260,7 +261,7 @@ type SourceView = (typeof sourceTabs)[number]['id']
 type CatalogCategory = (typeof catalogCategories)[number]['id']
 type PreviewScene = (typeof previewScenes)[number]['id']
 type WorkbenchStatus = string | LocalizedMessage | WorkbenchMessage
-type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable'
+type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable' | 'appicon'
 type IosAppearance = 'dark' | 'tinted'
 type DoctorFixControl = 'background' | 'effect' | 'foreground-scale' | 'ios-dark-transparent-background'
 
@@ -289,11 +290,13 @@ const defaultTargetScopes: Readonly<Record<Target, TargetScope>> = {
   android: 'adaptive',
   ios: 'any',
   web: 'base',
+  macos: 'appicon',
 }
 const targetScopeMessageIds = {
   adaptive: 'scope.adaptive',
   any: 'scope.any',
   base: 'scope.base',
+  appicon: 'scope.appicon',
   dark: 'scope.dark',
   monochrome: 'scope.monochrome',
   legacy: 'scope.legacy',
@@ -933,14 +936,14 @@ function targetRecipeContext(target: Target, scope: TargetScope): TargetRecipeCo
     return { target }
   }
   if (target === 'web') return scope === 'maskable' ? { target, subconfig: 'maskable' } : { target }
-  return { target: 'ios' }
+  return { target: 'macos' }
 }
 
 function targetScopeOptions(target: Target): readonly TargetScope[] {
   if (target === 'android') return ['adaptive', 'monochrome', 'legacy', 'play-store']
   if (target === 'ios') return ['any', 'dark', 'tinted']
   if (target === 'web') return ['base', 'maskable']
-  return ['any']
+  return ['appicon']
 }
 
 function doctorFixDestination(issue: DoctorIssue): DoctorFixDestination | undefined {
@@ -1013,6 +1016,7 @@ function targetRecipeOverrideAtContext(
       ? project.overrides.web?.subconfigs?.maskable?.recipe
       : project.overrides.web?.recipe
   }
+  if (context.target === 'macos') return project.overrides.macos?.recipe
   if (context.appearance === 'dark') return project.overrides.ios?.appearances?.dark?.recipe
   if (context.appearance === 'tinted') return project.overrides.ios?.appearances?.tinted?.recipe
   return project.overrides.ios?.recipe
@@ -1117,7 +1121,7 @@ function recipeOverrideForScope(
 function replaceTargetOverride(
   overrides: TargetOverrides,
   target: Target,
-  next: AndroidTargetOverrides | IosTargetOverrides | WebTargetOverrides | undefined,
+  next: AndroidTargetOverrides | IosTargetOverrides | MacosTargetOverrides | WebTargetOverrides | undefined,
 ): TargetOverrides {
   return {
     ...(target === 'android'
@@ -1129,6 +1133,9 @@ function replaceTargetOverride(
     ...(target === 'web'
       ? next && Object.keys(next).length > 0 ? { web: next as WebTargetOverrides } : {}
       : overrides.web ? { web: overrides.web } : {}),
+    ...(target === 'macos'
+      ? next && Object.keys(next).length > 0 ? { macos: next as MacosTargetOverrides } : {}
+      : overrides.macos ? { macos: overrides.macos } : {}),
   }
 }
 
@@ -1221,6 +1228,11 @@ function applyResolvedTargetRecipe(
     return { ...project, overrides: replaceTargetOverride(project.overrides, 'web', next) }
   }
 
+  if (context.target === 'macos') {
+    const next: MacosTargetOverrides = hasOverride ? { recipe: override } : {}
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'macos', next) }
+  }
+
   const current = project.overrides.ios
   if (context.appearance) {
     const appearances = {
@@ -1271,6 +1283,9 @@ function resetTargetScopeOverride(project: ProjectDocument, context: TargetRecip
       ...(context.subconfig !== 'maskable' && current?.subconfigs ? { subconfigs: current.subconfigs } : {}),
     }
     return { ...project, overrides: replaceTargetOverride(project.overrides, 'web', next) }
+  }
+  if (context.target === 'macos') {
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'macos', undefined) }
   }
   const current = project.overrides.ios
   if (context.appearance) {
@@ -1345,6 +1360,7 @@ function targetOverrideCount(project: ProjectDocument | undefined, target: Targe
       + recipeOverrideCount(override?.appearances?.tinted?.recipe)
       + (override?.appearances?.tinted ? 1 : 0)
   }
+  if (target === 'macos') return recipeOverrideCount(project.overrides.macos?.recipe)
   const override = project.overrides.web
   return recipeOverrideCount(override?.recipe) + recipeOverrideCount(override?.subconfigs?.maskable?.recipe)
 }
@@ -1367,6 +1383,7 @@ function targetScopeOverrideCount(project: ProjectDocument | undefined, target: 
       ? recipeOverrideCount(project.overrides.web?.subconfigs?.maskable?.recipe)
       : recipeOverrideCount(project.overrides.web?.recipe)
   }
+  if (target === 'macos') return recipeOverrideCount(project.overrides.macos?.recipe)
   const appearance = iosAppearanceForScope(scope)
   if (appearance) {
     const node = project.overrides.ios?.appearances?.[appearance]
@@ -1387,6 +1404,7 @@ function targetCustomScopeCount(project: ProjectDocument | undefined): number {
     project.overrides.ios?.appearances?.tinted ? 1 : 0,
     recipeOverrideCount(project.overrides.web?.recipe),
     recipeOverrideCount(project.overrides.web?.subconfigs?.maskable?.recipe),
+    recipeOverrideCount(project.overrides.macos?.recipe),
   ].filter((count) => count > 0).length
 }
 

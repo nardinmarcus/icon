@@ -27,14 +27,16 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-function attemptDouble(preparations: Readonly<Record<Target, Promise<DeliveryManifestRevision>>>) {
+function attemptDouble(preparations: Readonly<Partial<Record<Target, Promise<DeliveryManifestRevision>>>>) {
   const trace: string[] = []
   const prioritizeTarget = vi.fn((target: Target) => {
     trace.push(`prioritize:${target}`)
   })
   const prepareTarget = vi.fn((target: Target) => {
     trace.push(`prepare:${target}`)
-    return preparations[target]
+    const preparation = preparations[target]
+    if (!preparation) throw new Error(`Missing preparation for ${target}.`)
+    return preparation
   })
   const cancel = vi.fn()
   const finalize = vi.fn()

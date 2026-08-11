@@ -30,9 +30,9 @@ PLAN.md，再修改本文件，不允许由运行时缓存、旧截图或临时�
 |---|---|
 | 已进入 Workbench | Icons/Image/Text/Examples Source tabs 与 Pasted SVG；Home Screen/Canvas、calibration guides、Scenario Gallery、A/B Compare、Layers；active-target Artifact Gallery；Manifest-backed Download Review；Icon Doctor/Fix 与 snapshot-bound Live Preflight；PNG Extras Bundle 双语 Workbench；Save/Open/Project Share；中英文 Display Locale；System/Light/Dark Appearance；command registry、shortcuts 与 Help。 |
 | 当前限制 | Text UI 仍是 1–12 个 U+0020–U+007E 字符；#109 的 lazy Enabled Target coordinator 已存在，但 Artifact Gallery 的 App 表面只完整覆盖 active target；Project Share 仍缺真实支持设备证据；PNG Extras 仍缺显式 Cancel/focus 和有 authority 的 maximum-request performance 验收，状态见 PLAN。 |
-| 有核心但无完整表面 | Unicode grapheme policy、Recipe Preset catalog/diff/apply-by-value domain、Extras SVG eligibility/serializer core，以及 macOS/Windows candidate compilers。它们不能显示成已完成入口、Supported Target 或可下载能力。 |
-| Reserved Targets | macOS 与 Windows Win32 只可作为候选/保留状态出现在内部事实中；完整 Target Slice 验收关闭前，用户不可启用，Target rail、Scenario/Artifact Gallery、Doctor 与 Download 也不得暗示已支持。 |
-| 仍未交付 | 完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras 的显式 Cancel/focus 与 maximum-request performance 闭合、WebP Extras、完整 SVG/combined Extras、所有 Enabled Targets Gallery、两个新 Supported Targets 与跨能力收口。 |
+| 有核心但无完整表面 | Unicode grapheme policy、Recipe Preset catalog/diff/apply-by-value domain、Extras SVG eligibility/serializer core，以及 Windows candidate compiler。它们不能显示成已完成入口、Supported Target 或可下载能力。 |
+| Windows Reserved Target | macOS 是 default-off 的正式 AppIcon Target Slice：显式启用后进入 Target rail、Scenario/Artifact Gallery、Doctor 与 Download。Windows Win32 是唯一仍只可作为候选/保留状态出现在内部事实中的 Target，用户不可启用。 |
+| 仍未交付 | 完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras 的显式 Cancel/focus 与 maximum-request performance 闭合、WebP Extras、完整 SVG/combined Extras、所有 Enabled Targets Gallery、一个新的 Windows Supported Target 与跨能力收口。 |
 | 发布语言 | 当前产品只能显示 Web Technical Preview。Public MVP 必须等待 future fresh candidate 的完整 qualification；历史证据、部署可访问或自动测试通过都不能改变该标签。 |
 
 ## 1. 视觉主题与氛围
@@ -297,7 +297,7 @@ UI 英文与数字：
 ### 4.4 Target rail
 
 - Android、iOS、Web 默认全部 enabled。
-- `macos` 与 `windows-win32` 当前为 Reserved Target，不进入可交互 rail，也不能以 disabled option 暗示用户即将获得 Supported 输出。
+- `macos` 是 default-off Supported Target，使用正式 AppIcon 交付；`windows-win32` 仍为 Reserved Target，不进入可交互 rail，也不能以 disabled option 暗示用户即将获得 Supported 输出。
 - 每个 target item 包含平台名、enabled 状态、当前诊断摘要和是否存在 sparse override。
 - activeTarget 只决定当前预览与编辑上下文；不得用视觉语言暗示 Download 只导出当前目标。
 - active item 使用 Compiler Blue 文字、soft background 和 2px 内 focus ring；不使用左侧色条。

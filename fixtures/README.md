@@ -26,10 +26,10 @@ The iOS modern appearance selectors remain `candidate-needs-xcode` until the com
 generated and built with the Xcode version named by the fixture. Structural JSON validation is not a
 substitute for that evidence.
 
-The macOS AppIcon documents define a governed, dormant, default-disabled candidate Target Slice.
-They do not add macOS to the Supported Target registry: official Xcode acceptance remains a separate
-gate. The closed candidate emits ten flattened multi-size AppIcon PNG slots, `Contents.json`, and
-integration guidance, with no Layered Icon Composer output.
+The macOS AppIcon documents define a formal, default-disabled Supported Target Slice. Explicit
+macOS intent selects the formal fixture for the ten flattened multi-size AppIcon PNG slots,
+`Contents.json`, and integration guidance with no Layered Icon Composer output. The separate
+candidate fixture remains historical-only and is not the formal product delivery contract.
 
 The Windows Win32 documents define a separate governed, dormant, default-disabled candidate. Its
 closed contract emits one five-entry 32-bit PNG-compressed ICO in ascending size order plus exact

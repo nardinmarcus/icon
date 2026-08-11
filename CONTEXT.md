@@ -130,6 +130,6 @@ _Avoid_: Live site, latest build, technical preview
 
 The complete implementation ledger lives in `PLAN.md`; live work status belongs to the GitHub Issues tracker. #100 governs its product program and child tickets only, not independent maintenance, delivery, or qualification work.
 
-- Android, iOS, and Web are Supported Targets and are enabled by default for a new Icon Project.
-- `macos` and `windows-win32` are Reserved Targets. Candidate compilers and fixtures exist, but neither target is user-enableable or part of Preview, Icon Doctor, Artifact Gallery, or atomic Download until its independent official-toolchain and Workbench acceptance closes.
+- Android, iOS, and Web are Supported Targets and are enabled by default for a new Icon Project. `macos` is also Supported, but remains opt-in by default; its formal AppIcon delivery joins Preview, Icon Doctor, Artifact Gallery, and atomic Download only when explicitly enabled.
+- `windows-win32` remains a Reserved Target. Its candidate compiler and fixtures do not make it user-enableable or part of Preview, Icon Doctor, Artifact Gallery, or atomic Download.
 - Product MVP capabilities are delivered under the Web Technical Preview label. Public MVP Release Qualification is incomplete, so no current build, deployment, historical candidate, or partial native result carries a Public MVP claim.

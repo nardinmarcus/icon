@@ -33,6 +33,9 @@ import { serializeForegroundVector } from '../platforms/android/vector-drawable'
 import { renderIosAppearancePng, type IosAppearance } from '../platforms/ios/appearance'
 import { createIosContentsDocument } from '../platforms/ios/contents'
 import { serializeIosIntegrationReadme } from '../platforms/ios/integration-readme'
+import { createMacosContentsDocument } from '../platforms/macos/contents'
+import { serializeMacosFormalIntegrationReadme } from '../platforms/macos/integration-readme'
+import type { MacosDeliveryPlan } from '../platforms/macos/types'
 
 function fail(code: string, message: string, node?: StagedArtifactNode): never {
   throw new IconError(code, message, {
@@ -208,7 +211,7 @@ function validateAndroidXml(
 function validateJson(
   node: ArtifactNode,
   nodes: readonly ArtifactNode[],
-  plan: IosTargetDeliveryPlan | WebTargetDeliveryPlan,
+  plan: IosTargetDeliveryPlan | MacosDeliveryPlan | WebTargetDeliveryPlan,
 ): void {
   let value: unknown
   try {
@@ -247,6 +250,25 @@ function validateJson(
     for (const icon of expected.icons) {
       if (!nodes.some((candidate) => candidate.target === 'web' && candidate.relativePath === icon.src)) {
         fail('web.manifest.image-resource', `Web fragment references missing ${icon.src}.`, node)
+      }
+    }
+  }
+
+  if (node.target === 'macos') {
+    if (plan.target !== 'macos') fail('macos.delivery-plan', 'macOS JSON requires the formal macOS delivery plan.', node)
+    const expected = createMacosContentsDocument(plan)
+    if (JSON.stringify(value) !== JSON.stringify(expected)) {
+      fail(
+        'macos.appicon.contents-file-reference',
+        'macOS Contents.json selectors must exactly match the formal AppIcon slots.',
+        node,
+      )
+    }
+    const directory = node.relativePath.slice(0, node.relativePath.lastIndexOf('/') + 1)
+    for (const selector of expected.images) {
+      const referenced = `${directory}${selector.filename}`
+      if (!nodes.some((candidate) => candidate.target === 'macos' && candidate.relativePath === referenced)) {
+        fail('macos.appicon.contents-file-reference', `Contents.json references missing ${selector.filename}.`, node)
       }
     }
   }
@@ -460,6 +482,12 @@ export async function validateArtifactGraph(
               fail('web.icon-render', 'Web raster differs from the resolved target RenderPlan.', node)
             }
           }
+          if (node.target === 'macos') {
+            if (plan.target !== 'macos') fail('macos.delivery-plan', 'macOS raster requires the formal macOS delivery plan.', node)
+            if (!equalBytes(node.bytes, renderProjectPng(plan.renderProject, { size: width, safeZoneRatio: 1 }))) {
+              fail('macos.appicon-render', 'macOS AppIcon PNG differs from the formal resolved RenderPlan.', node)
+            }
+          }
         } else if (definition.kind === 'vector-xml' || definition.kind === 'resource-xml') {
           if (plan.target !== 'android') fail('android.delivery-plan', 'Android XML requires the Android delivery plan.', node)
           validateAndroidXml(plan, node, definition, platformNodes)
@@ -512,6 +540,12 @@ export async function validateArtifactGraph(
             && (plan.target !== 'ios' || content !== serializeIosIntegrationReadme())
           ) {
             fail('ios.readme-profile', 'iOS integration README differs from the MVP appearance contract.', node)
+          }
+          if (
+            target === 'macos'
+            && (plan.target !== 'macos' || content !== serializeMacosFormalIntegrationReadme())
+          ) {
+            fail('macos.appicon.readme-formal', 'macOS integration README differs from the formal AppIcon contract.', node)
           }
         }
       }

@@ -23,9 +23,14 @@ function revisionWithTarget(target: unknown): DeliveryManifestRevision {
 }
 
 describe('Delivery Manifest governed candidate boundary', () => {
-  it('rejects macOS unless its dormant unsupported status is explicit', async () => {
+  it('rejects malformed historical macOS candidate status', async () => {
     await expect(verifyDeliveryManifestRevision(revisionWithTarget({
       target: 'macos',
+      candidate: {
+        status: 'governed-dormant',
+        supported: false,
+        defaultEnabled: false,
+      },
       status: 'pending',
     }))).rejects.toMatchObject({ code: 'delivery.manifest-candidate-target' })
   })

@@ -119,6 +119,7 @@ type DeliveryManifestStateFields = Readonly<{
 export type DeliveryManifestTargetState =
   | (DeliveryManifestStateFields & Readonly<{
   target: Target
+  candidate?: never
   }>)
   | (DeliveryManifestStateFields & Readonly<{
     target: 'macos'
@@ -539,18 +540,18 @@ export async function createDeliveryManifestRevision(input: Readonly<{
   nodes: readonly DeliveryManifestStagedNode[]
 }>): Promise<DeliveryManifestRevision> {
   const targets = deepFreeze(input.targets.map((state): DeliveryManifestTargetState => {
-    if (state.target === 'macos') {
+    if (state.target === 'macos' && 'candidate' in state) {
       return {
         target: state.target,
-        candidate: { ...state.candidate },
+        candidate: { ...(state.candidate as MacosGovernedCandidateStatus) },
         status: state.status,
         ...(state.failure ? { failure: { ...state.failure } } : {}),
       }
     }
-    if (state.target === 'windows-win32') {
+    if (state.target === 'windows-win32' && 'candidate' in state) {
       return {
         target: state.target,
-        candidate: { ...state.candidate },
+        candidate: { ...(state.candidate as WindowsWin32GovernedCandidateStatus) },
         status: state.status,
         ...(state.failure ? { failure: { ...state.failure } } : {}),
       }
@@ -676,9 +677,9 @@ export async function verifyDeliveryManifestRevision(
     }
     if (
       state.target === 'macos'
+      && 'candidate' in state
       && (
-        !('candidate' in state)
-        || !hasExactOwnKeys(state.candidate, [
+        !hasExactOwnKeys(state.candidate, [
           'defaultEnabled',
           'officialXcodeAcceptance',
           'status',
@@ -716,7 +717,7 @@ export async function verifyDeliveryManifestRevision(
         'A governed candidate Manifest must preserve its dormant, unsupported status.',
       )
     }
-    if (isSupportedTarget(state.target) && 'candidate' in state) {
+    if (isSupportedTarget(state.target) && state.target !== 'macos' && 'candidate' in state) {
       throw new IconError(
         'delivery.manifest-candidate-target',
         'A Supported Target state cannot carry governed candidate status.',

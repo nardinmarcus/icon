@@ -18,6 +18,7 @@ const trimRecipeContexts: readonly TargetRecipeContext[] = Object.freeze([
   { target: 'ios', appearance: 'tinted' },
   { target: 'web' },
   { target: 'web', subconfig: 'maskable' },
+  { target: 'macos' },
 ])
 
 function snapshotRasterReference(raster: ImportedRaster): ImportedRaster {
@@ -63,7 +64,10 @@ function contextualOverride(project: ProjectDocument, context: TargetRecipeConte
     if (context.appearance === 'tinted') return project.overrides.ios?.appearances?.tinted?.recipe
     return undefined
   }
-  return context.subconfig === 'maskable' ? project.overrides.web?.subconfigs?.maskable?.recipe : undefined
+  if (context.target === 'web') {
+    return context.subconfig === 'maskable' ? project.overrides.web?.subconfigs?.maskable?.recipe : undefined
+  }
+  return undefined
 }
 
 export function resolveTargetRecipe(project: ProjectDocument, context: TargetRecipeContext): SharedRecipe {
