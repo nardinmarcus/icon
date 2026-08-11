@@ -8,8 +8,7 @@ import {
   pngEncoderDeclaration,
   textEncoderDeclaration,
 } from '../../export/compiler-dependencies'
-import { renderProjectPng } from '../../render/raster'
-import { serializeMacosContents } from './contents'
+import { compileMacosAppIconDrafts } from './appicon-kernel'
 import { serializeMacosCandidateIntegrationReadme } from './integration-readme'
 import type {
   MacosCandidateAdapter,
@@ -51,43 +50,30 @@ async function createMacosCandidateArtifactNode(input: Readonly<{
   })
 }
 
+function rethrowMacosCandidateFixtureError(caught: unknown): never {
+  if (caught instanceof Error && caught.message === 'Expected macOS AppIcon fixture.') {
+    throw new Error('Expected macOS candidate fixture.')
+  }
+  throw caught
+}
+
 export const macosCandidateAdapter: MacosCandidateAdapter = Object.freeze({
   target: 'macos',
   renderer: macosCandidateRendererDeclaration,
   encoders: Object.freeze([pngEncoderDeclaration, textEncoderDeclaration]),
   async render(plan, signal) {
-    signal?.throwIfAborted()
     const nodes: MacosCandidateArtifactNode[] = []
+    try {
+      const drafts = compileMacosAppIconDrafts(plan, signal)
+      for (const draft of drafts) {
+        signal?.throwIfAborted()
+        nodes.push(await createMacosCandidateArtifactNode({ plan, ...draft }))
+      }
+    } catch (caught) {
+      rethrowMacosCandidateFixtureError(caught)
+    }
     for (const definition of plan.definitions) {
       signal?.throwIfAborted()
-      if (definition.artifactId === 'macos-appicon-contents') {
-        nodes.push(await createMacosCandidateArtifactNode({
-          plan,
-          artifactId: definition.artifactId,
-          relativePath: definition.pathTemplate,
-          mediaType: definition.mediaType,
-          sourceRuleIds: definition.sourceRuleIds,
-          bytes: textBytes(serializeMacosContents(plan)),
-        }))
-        continue
-      }
-      if (definition.artifactId === 'macos-appicon-images' && definition.kind === 'raster') {
-        for (const variant of definition.variants ?? []) {
-          nodes.push(await createMacosCandidateArtifactNode({
-            plan,
-            artifactId: definition.artifactId,
-            variantId: variant.variantId,
-            relativePath: variant.path,
-            mediaType: definition.mediaType,
-            sourceRuleIds: definition.sourceRuleIds,
-            bytes: renderProjectPng(plan.renderProject, {
-              size: variant.widthPx,
-              safeZoneRatio: 1,
-            }),
-          }))
-        }
-        continue
-      }
       if (definition.artifactId === 'macos-integration-readme') {
         nodes.push(await createMacosCandidateArtifactNode({
           plan,
@@ -97,9 +83,7 @@ export const macosCandidateAdapter: MacosCandidateAdapter = Object.freeze({
           sourceRuleIds: definition.sourceRuleIds,
           bytes: textBytes(serializeMacosCandidateIntegrationReadme()),
         }))
-        continue
       }
-      throw new Error(`Unsupported macOS candidate Artifact: ${definition.artifactId}.`)
     }
     return Object.freeze(nodes)
   },
