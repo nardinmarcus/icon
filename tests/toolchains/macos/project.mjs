@@ -16,10 +16,33 @@ const EXPECTED_FILES = Object.freeze([
 const INJECTED_PROJECT_FILES = Object.freeze(MACOS_CANDIDATE_FILES.filter(({ kind }) => kind !== 'readme')
   .map(({ path: relativePath }) => `MacosToolchain/${relativePath}`))
 
+const TARGET_RELEASE_CONFIGURATION = 'B10000000000000000000013 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {'
+
+const REQUIRED_TARGET_RELEASE_SETTINGS = Object.freeze([
+  'EXTRACT_APP_INTENTS_METADATA = NO;',
+  'INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.graphics-design;',
+])
+
 const FROZEN_PROJECTS = new WeakMap()
 
 function fail(message) {
   throw new Error(`macos.phase-a.NON_PASS: ${message}`)
+}
+
+function requireTargetReleaseSettings(project) {
+  const configurationStart = project.indexOf(TARGET_RELEASE_CONFIGURATION)
+  const configurationEnd = project.indexOf('}; name = Release; };', configurationStart)
+  if (configurationStart < 0 || configurationEnd < 0) {
+    fail('project target Release configuration is missing.')
+  }
+  const releaseSettings = project.slice(
+    configurationStart + TARGET_RELEASE_CONFIGURATION.length,
+    configurationEnd,
+  )
+  for (const setting of REQUIRED_TARGET_RELEASE_SETTINGS) {
+    if (!releaseSettings.includes(setting)) fail(`target Release configuration is missing ${setting}`)
+  }
+  return REQUIRED_TARGET_RELEASE_SETTINGS
 }
 
 function canonicalFileIdentities(files) {
@@ -90,6 +113,7 @@ async function verifyProject(
   }
   const projectPath = path.join(root, 'MacosToolchain.xcodeproj/project.pbxproj')
   const project = await readFile(projectPath, 'utf8')
+  const releaseSettings = requireTargetReleaseSettings(project)
   for (const setting of [
     'ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;',
     'GENERATE_INFOPLIST_FILE = YES;',
@@ -113,7 +137,7 @@ async function verifyProject(
     const schemeResult = spawnSync('/usr/bin/xmllint', ['--noout', schemePath], { encoding: 'utf8' })
     if (projectResult.status !== 0 || schemeResult.status !== 0) fail('project or shared scheme is not parseable.')
   }
-  return Object.freeze({ target: 'MacosToolchain', appIconName: 'AppIcon', platform: 'macosx', files })
+  return Object.freeze({ target: 'MacosToolchain', appIconName: 'AppIcon', platform: 'macosx', releaseSettings, files })
 }
 
 export async function verifyMacosSampleProject(root) {
