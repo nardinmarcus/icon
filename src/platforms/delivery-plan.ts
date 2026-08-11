@@ -86,7 +86,12 @@ export type WebTargetDeliveryPlan = Readonly<{
   scopes: readonly [TargetDeliveryScope<'regular'>, TargetDeliveryScope<'maskable'>]
 }>
 
-export type TargetDeliveryPlan = AndroidTargetDeliveryPlan | IosTargetDeliveryPlan | WebTargetDeliveryPlan
+type SupportedTargetDeliveryPlan = AndroidTargetDeliveryPlan | IosTargetDeliveryPlan | WebTargetDeliveryPlan
+
+export type TargetDeliveryPlan<TargetName extends Target = Target> = Extract<
+  SupportedTargetDeliveryPlan,
+  { target: TargetName }
+>
 
 function scopeDelivery(
   definitions: readonly ArtifactDefinition[],

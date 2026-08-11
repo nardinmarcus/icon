@@ -1,4 +1,4 @@
-import type { CompilerDependencyDeclaration } from '../../export/artifact'
+import type { ArtifactNode, PlatformAdapter } from '../../export/artifact'
 import type { SharedRecipe } from '../../model/types'
 import type { RenderProject } from '../../render/plan'
 import type {
@@ -12,28 +12,16 @@ export type MacosAppIconFixtureBundle = Omit<PlatformFixtureBundle, 'platform' |
   spec: Extract<PlatformSpecDocument, { platform: 'macos' }>
 }>
 
-export type MacosCandidateFixtureBundle = MacosAppIconFixtureBundle
-
-export type MacosCandidateArtifactNode = Readonly<{
-  artifactId: string
-  variantId?: string
-  target: 'macos'
-  relativePath: string
-  mediaType: string
-  bytes: Uint8Array
-  byteLength: number
-  sha256: string
-  sourceRuleIds: readonly string[]
-  fixture: Readonly<{
-    specId: string
-    specVersion: string
-    specHash: string
-    contractId: string
-    contractVersion: string
-    contractHash: string
-    profile: 'mvp'
-  }>
+export type MacosCandidateFixtureBundle = Omit<MacosAppIconFixtureBundle, 'spec'> & Readonly<{
+  spec: Extract<PlatformSpecDocument, { fixtureId: 'macos-appicon-spec' }>
 }>
+
+export type MacosFormalFixtureBundle = Omit<MacosAppIconFixtureBundle, 'spec'> & Readonly<{
+  spec: Extract<PlatformSpecDocument, { fixtureId: 'macos-appicon-delivery' }>
+}>
+
+export type MacosCandidateArtifactNode = ArtifactNode<'macos'>
+export type MacosFormalArtifactNode = ArtifactNode<'macos'>
 
 export type MacosAppIconCompilationPlan = Readonly<{
   fixtures: MacosAppIconFixtureBundle
@@ -61,12 +49,9 @@ export type MacosCandidateDeliveryPlan = MacosAppIconCompilationPlan & Readonly<
   }>
 }>
 
-export type MacosCandidateAdapter = Readonly<{
-  target: 'macos'
-  renderer: CompilerDependencyDeclaration
-  encoders: readonly CompilerDependencyDeclaration[]
-  render(
-    plan: MacosCandidateDeliveryPlan,
-    signal?: AbortSignal,
-  ): Promise<readonly MacosCandidateArtifactNode[]>
+export type MacosDeliveryPlan = Omit<MacosCandidateDeliveryPlan, 'fixtures'> & Readonly<{
+  fixtures: MacosFormalFixtureBundle
 }>
+
+export type MacosCandidateAdapter = PlatformAdapter<'macos', MacosCandidateDeliveryPlan>
+export type MacosPlatformAdapter = PlatformAdapter<'macos', MacosDeliveryPlan>
