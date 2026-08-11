@@ -10,8 +10,9 @@ test('sample project is a closed shared-scheme macOS app with an empty AppIcon m
   assert.equal(result.appIconName, 'AppIcon')
   assert.equal(result.platform, 'macosx')
   assert.deepEqual(result.releaseSettings, [
-    'EXTRACT_APP_INTENTS_METADATA = NO;',
+    'LM_SKIP_METADATA_EXTRACTION = YES;',
     'INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.graphics-design;',
   ])
+  assert.equal(result.releaseSettings.some((setting) => setting.includes('EXTRACT_APP_INTENTS_METADATA')), false)
   assert.equal(result.files.length, 5)
 })
