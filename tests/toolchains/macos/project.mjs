@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { constants, lstatSync } from 'node:fs'
 import { chmod, cp, lstat, open, readFile, readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { MACOS_CANDIDATE_FILES, sha256 } from './contracts.mjs'
 
 const EXPECTED_FILES = Object.freeze([
   'MacosToolchain.xcodeproj/project.pbxproj',
@@ -13,8 +13,21 @@ const EXPECTED_FILES = Object.freeze([
   'README.md',
 ])
 
-const INJECTED_PROJECT_FILES = Object.freeze(MACOS_CANDIDATE_FILES.filter(({ kind }) => kind !== 'readme')
-  .map(({ path: relativePath }) => `MacosToolchain/${relativePath}`))
+export const MACOS_APPICON_PROJECT_FILES = Object.freeze([
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-16x16@1x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-16x16@2x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-32x32@1x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-32x32@2x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-128x128@1x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-128x128@2x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-256x256@1x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-256x256@2x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-512x512@1x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/AppIcon-512x512@2x.png',
+  'MacosToolchain/Assets.xcassets/AppIcon.appiconset/Contents.json',
+])
+
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
 const TARGET_RELEASE_CONFIGURATION = 'B10000000000000000000013 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {'
 
@@ -95,14 +108,14 @@ async function verifyProject(
   root,
   expectedFiles,
   { expectedProjectFiles, expectedInjectedFiles } = {},
-  { allowBoundRoot = false } = {},
+  { allowBoundRoot = false, injectedProjectFiles = MACOS_APPICON_PROJECT_FILES } = {},
 ) {
   const files = await collectFiles(root, { allowBoundRoot })
   const filePaths = files.map(({ path: relativePath }) => relativePath)
   if (JSON.stringify(filePaths) !== JSON.stringify([...expectedFiles].sort())) {
     fail(`sample project closure differs: ${JSON.stringify(filePaths)}.`)
   }
-  const injectedFiles = files.filter(({ path: relativePath }) => INJECTED_PROJECT_FILES.includes(relativePath))
+  const injectedFiles = files.filter(({ path: relativePath }) => injectedProjectFiles.includes(relativePath))
     .map(({ path: relativePath, byteLength, sha256: digest }) => Object.freeze({
       path: relativePath.slice('MacosToolchain/'.length),
       byteLength,
@@ -147,8 +160,17 @@ export async function verifyMacosSampleProject(root) {
   return verifyProject(root, EXPECTED_FILES)
 }
 
-export async function verifyInjectedMacosProject(root, expectedIdentity) {
-  return verifyProject(root, [...EXPECTED_FILES, ...INJECTED_PROJECT_FILES], expectedIdentity)
+export async function verifyInjectedMacosProject(
+  root,
+  expectedIdentity,
+  injectedProjectFiles = MACOS_APPICON_PROJECT_FILES,
+) {
+  return verifyProject(
+    root,
+    [...EXPECTED_FILES, ...injectedProjectFiles],
+    expectedIdentity,
+    { injectedProjectFiles },
+  )
 }
 
 function requireExpectedIdentities(expectedProjectFiles, expectedInjectedFiles) {
@@ -227,7 +249,7 @@ async function verifyCanonicalFrozenProject(frozenProject, state) {
     || stats.isSymbolicLink()
     || !sameObjectIdentity(objectIdentity(stats), state.rootIdentity)
   ) fail('frozen project canonical path identity changed.')
-  await verifyInjectedMacosProject(frozenProject.root, state.expectedIdentity)
+  await verifyInjectedMacosProject(frozenProject.root, state.expectedIdentity, state.injectedProjectFiles)
 }
 
 function consumeFromBoundParentCwd({ frozenProject, state, binding, consumer, label }) {
@@ -286,13 +308,14 @@ export async function freezeInjectedMacosProject({
   frozenRoot,
   expectedProjectFiles,
   expectedInjectedFiles,
+  injectedProjectFiles = MACOS_APPICON_PROJECT_FILES,
 }) {
   const expectedIdentity = requireExpectedIdentities(expectedProjectFiles, expectedInjectedFiles)
   await requireCanonicalDirectory(sourceRoot, 'prepared project root')
   await requireAvailableFrozenRoot(sourceRoot, frozenRoot)
-  await verifyInjectedMacosProject(sourceRoot, expectedIdentity)
+  await verifyInjectedMacosProject(sourceRoot, expectedIdentity, injectedProjectFiles)
   await cp(sourceRoot, frozenRoot, { recursive: true, errorOnExist: true, force: false })
-  const frozenIdentity = await verifyInjectedMacosProject(frozenRoot, expectedIdentity)
+  const frozenIdentity = await verifyInjectedMacosProject(frozenRoot, expectedIdentity, injectedProjectFiles)
   await makeSnapshotReadOnly(frozenRoot)
   const rootStats = await requireCanonicalDirectory(frozenRoot, 'frozen project root')
   const containerStats = await requireCanonicalDirectory(path.dirname(frozenRoot), 'frozen project container')
@@ -310,6 +333,7 @@ export async function freezeInjectedMacosProject({
     consumption: undefined,
     containerIdentity: objectIdentity(containerStats),
     expectedIdentity,
+    injectedProjectFiles: Object.freeze([...injectedProjectFiles]),
     rootIdentity: objectIdentity(rootStats),
   })
   return frozenProject
