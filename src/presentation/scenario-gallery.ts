@@ -1,5 +1,6 @@
 import type { Target } from '../model/types'
 import { fixtureCatalog } from '../platforms/fixtures/catalog'
+import { formalMacosFixture } from '../platforms/macos/formal-fixture'
 import { workbenchMessage, type WorkbenchMessage } from './workbench-messages'
 
 export type ScenarioGalleryId =
@@ -14,6 +15,7 @@ export type ScenarioGalleryId =
   | 'web-apple-touch'
   | 'web-regular-pwa'
   | 'web-maskable-pwa'
+  | 'macos-appicon'
 
 export type ScenarioGalleryScope =
   | 'adaptive'
@@ -25,6 +27,7 @@ export type ScenarioGalleryScope =
   | 'tinted'
   | 'base'
   | 'maskable'
+  | 'appicon'
 
 export type ScenarioGalleryLabelMessageId =
   | 'scenario.androidAdaptive'
@@ -38,6 +41,7 @@ export type ScenarioGalleryLabelMessageId =
   | 'scenario.webAppleTouch'
   | 'scenario.webRegularPwa'
   | 'scenario.webMaskablePwa'
+  | 'scenario.macosAppIcon'
 
 export type ScenarioGalleryItem = Readonly<{
   id: ScenarioGalleryId
@@ -60,6 +64,7 @@ const labelMessageIdByScenario = {
   'web-apple-touch': 'scenario.webAppleTouch',
   'web-regular-pwa': 'scenario.webRegularPwa',
   'web-maskable-pwa': 'scenario.webMaskablePwa',
+  'macos-appicon': 'scenario.macosAppIcon',
 } as const satisfies Readonly<Record<ScenarioGalleryId, ScenarioGalleryLabelMessageId>>
 
 export type ScenarioGalleryGroup = Readonly<{
@@ -96,6 +101,7 @@ export function deriveScenarioGallery(): readonly ScenarioGalleryGroup[] {
   const androidSpec = android.spec.spec
   const iosSpec = ios.spec.spec.assetCatalog
   const webSpec = web.spec.spec
+  const macosSpec = formalMacosFixture.spec.spec.assetCatalog
   const iosScenarios = iosSpec.appearances.map((appearance) => freezeScenario(
     `ios-${appearance.appearance}`,
     'ios',
@@ -211,6 +217,23 @@ export function deriveScenarioGallery(): readonly ScenarioGalleryGroup[] {
             sizes: manifestSizes('maskable').join('/'),
             purpose: 'maskable',
             safeZone: webSpec.maskableSafeZone.radiusOfMinimumDimensionRatio * 200,
+          }),
+        ),
+      ]),
+    }),
+    Object.freeze({
+      target: 'macos' as const,
+      fixtureId: formalMacosFixture.spec.fixtureId,
+      scenarios: Object.freeze([
+        freezeScenario(
+          'macos-appicon',
+          'macos',
+          'appicon',
+          `${formalMacosFixture.spec.fixtureId}#spec.assetCatalog.slots`,
+          workbenchMessage('scenario.authority.macosAppIcon', {
+            pointSizes: [...new Set(macosSpec.slots.map(({ size }) => Number.parseInt(size, 10)))].join('/'),
+            scales: [...new Set(macosSpec.slots.map(({ scale }) => scale))].join('/'),
+            slotCount: macosSpec.slots.length,
           }),
         ),
       ]),

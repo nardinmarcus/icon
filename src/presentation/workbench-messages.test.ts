@@ -54,6 +54,7 @@ describe('Scenario Gallery workbench messages', () => {
       'scenario.webAppleTouch',
       'scenario.webRegularPwa',
       'scenario.webMaskablePwa',
+      'scenario.macosAppIcon',
     ] as const).map((id) => translateWorkbenchMessage('zh-CN', id))).toEqual([
       'Adaptive',
       '主题图标',
@@ -66,6 +67,7 @@ describe('Scenario Gallery workbench messages', () => {
       'Apple Touch',
       '常规 PWA',
       '可遮罩 PWA',
+      'AppIcon',
     ])
   })
 
@@ -83,6 +85,13 @@ describe('Scenario Gallery workbench messages', () => {
       alphaPolicy: 'requires-transparency',
       colorPolicy: 'srgb',
     })).toBe('1024×1024px · 需要透明度 · sRGB')
+    const macosValues = { pointSizes: '16/32/128/256/512', scales: '1x/2x', slotCount: 10 }
+    expect(translateWorkbenchMessage('en', 'scenario.authority.macosAppIcon', macosValues)).toBe(
+      '16/32/128/256/512pt · 1x/2x · 10 AppIcon slots',
+    )
+    expect(translateWorkbenchMessage('zh-CN', 'scenario.authority.macosAppIcon', macosValues)).toBe(
+      '16/32/128/256/512pt · 1x/2x · 10 个 AppIcon 槽位',
+    )
   })
 
   it('centralizes every bilingual Workbench Appearance control message', () => {

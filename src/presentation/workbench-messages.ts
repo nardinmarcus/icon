@@ -380,6 +380,7 @@ const english = {
   'scenario.webAppleTouch': () => 'Apple Touch',
   'scenario.webRegularPwa': () => 'regular PWA',
   'scenario.webMaskablePwa': () => 'maskable PWA',
+  'scenario.macosAppIcon': () => 'AppIcon',
   'scenario.authority.androidAdaptive': ({ layerCanvasDp, maskedViewportDp, safeZoneDp }) => `${layerCanvasDp}dp layer · ${maskedViewportDp}dp viewport · ${safeZoneDp}dp safe zone`,
   'scenario.authority.androidThemed': ({ minimumApi, explicitMonochrome }) => `API ${minimumApi}+ · ${explicitMonochrome ? 'explicit monochrome' : 'themed'}`,
   'scenario.authority.androidLegacy': ({ baseSizeDp, densityCount }) => `${baseSizeDp}dp base · ${densityCount} densities`,
@@ -387,6 +388,7 @@ const english = {
   'scenario.authority.iosAppearance': ({ widthPx, heightPx, alphaPolicy, colorPolicy }) => `${widthPx}×${heightPx}px · ${alphaPolicy === 'xcode-validated' ? 'Xcode validated' : 'requires transparency'} · ${colorPolicy === 'grayscale-srgb' ? 'grayscale sRGB' : 'sRGB'}`,
   'scenario.authority.webSizes': ({ sizes }) => `${sizes}px`,
   'scenario.authority.webPwa': ({ sizes, purpose, safeZone }) => `${sizes}px · ${purpose === 'maskable' ? 'maskable' : 'regular'}${safeZone === undefined ? '' : ` · ${safeZone}% safe zone`}`,
+  'scenario.authority.macosAppIcon': ({ pointSizes, scales, slotCount }) => `${pointSizes}pt · ${scales} · ${slotCount} AppIcon slots`,
   'gallery.heading': () => 'Artifact Gallery',
   'gallery.description': () => 'Actual completed files from the active target in this Delivery Compilation Attempt.',
   'gallery.files': () => 'Active target Artifact files',
@@ -693,6 +695,7 @@ type ParameterizedWorkbenchMessageValues = {
   'scenario.authority.iosAppearance': Readonly<{ widthPx: number; heightPx: number; alphaPolicy: string; colorPolicy: string }>
   'scenario.authority.webSizes': Readonly<{ sizes: string }>
   'scenario.authority.webPwa': Readonly<{ sizes: string; purpose: 'any' | 'maskable'; safeZone: number | undefined }>
+  'scenario.authority.macosAppIcon': Readonly<{ pointSizes: string; scales: string; slotCount: number }>
   'gallery.summary': Readonly<{ revision: number; count: number }>
   'gallery.previewAlt': Readonly<{ path: string }>
   'source.selected.provider': Readonly<{ provider: string }>
@@ -1046,6 +1049,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'scenario.webAppleTouch': () => 'Apple Touch',
   'scenario.webRegularPwa': () => '常规 PWA',
   'scenario.webMaskablePwa': () => '可遮罩 PWA',
+  'scenario.macosAppIcon': () => 'AppIcon',
   'scenario.authority.androidAdaptive': ({ layerCanvasDp, maskedViewportDp, safeZoneDp }) => `${layerCanvasDp}dp 图层 · ${maskedViewportDp}dp 视口 · ${safeZoneDp}dp 安全区`,
   'scenario.authority.androidThemed': ({ minimumApi, explicitMonochrome }) => `API ${minimumApi}+ · ${explicitMonochrome ? '显式单色图层' : '主题图标'}`,
   'scenario.authority.androidLegacy': ({ baseSizeDp, densityCount }) => `${baseSizeDp}dp 基准 · ${densityCount} 个密度`,
@@ -1053,6 +1057,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'scenario.authority.iosAppearance': ({ widthPx, heightPx, alphaPolicy, colorPolicy }) => `${widthPx}×${heightPx}px · ${alphaPolicy === 'xcode-validated' ? 'Xcode 验证' : '需要透明度'} · ${colorPolicy === 'grayscale-srgb' ? '灰度 sRGB' : 'sRGB'}`,
   'scenario.authority.webSizes': ({ sizes }) => `${sizes}px`,
   'scenario.authority.webPwa': ({ sizes, purpose, safeZone }) => `${sizes}px · ${purpose === 'maskable' ? '可遮罩' : '常规'}${safeZone === undefined ? '' : ` · ${safeZone}% 安全区`}`,
+  'scenario.authority.macosAppIcon': ({ pointSizes, scales, slotCount }) => `${pointSizes}pt · ${scales} · ${slotCount} 个 AppIcon 槽位`,
   'gallery.heading': () => '产物画廊',
   'gallery.description': () => '来自本次交付编译尝试中当前目标的真实已完成文件。',
   'gallery.files': () => '当前目标产物文件',
