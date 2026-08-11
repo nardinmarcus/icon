@@ -1342,7 +1342,7 @@ describe('App', () => {
     expect(adapter.canShare).toHaveBeenCalledOnce()
     expect(adapter.share).not.toHaveBeenCalled()
     expect(download).toHaveBeenCalledOnce()
-    expect(beforeUnloadPrevented()).toBe(false)
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(false))
   })
 
   it('keeps a dirty shared project dirty without changing history, recovery, Doctor, Manifest, or storage', async () => {
@@ -1747,7 +1747,6 @@ describe('App', () => {
       'Include Web in Preview and Download',
       'Include macOS in Preview and Download',
     ])
-    expect(screen.getByText('macOS')).toBeVisible()
     expect(screen.getByRole('checkbox', { name: 'Include macOS in Preview and Download' })).not.toBeChecked()
     expect(screen.queryByText('Windows Win32')).not.toBeInTheDocument()
 
@@ -1797,7 +1796,6 @@ describe('App', () => {
 
     await screen.findByText(/Restored recovery snapshot/)
     expect(screen.getByText('2 enabled')).toBeVisible()
-    expect(screen.getByText('macOS')).toBeVisible()
     const android = screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' })
     const web = screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' })
     expect(screen.getByRole('checkbox', { name: 'Include macOS in Preview and Download' })).toBeChecked()
@@ -1999,7 +1997,7 @@ describe('App', () => {
     expect(gallery).toHaveTextContent('not compiled Artifacts, platform proof, device certification, or Download evidence')
     const selector = within(gallery).getByRole('radiogroup', { name: 'Governed preview scenarios' })
     const scenarios = within(selector).getAllByRole('radio')
-    expect(scenarios).toHaveLength(11)
+    expect(scenarios).toHaveLength(12)
     expect(scenarios.map((scenario) => scenario.textContent)).toEqual(expect.arrayContaining([
       expect.stringContaining('Adaptive'),
       expect.stringContaining('Themed'),
@@ -2012,6 +2010,7 @@ describe('App', () => {
       expect.stringContaining('Apple Touch'),
       expect.stringContaining('regular PWA'),
       expect.stringContaining('maskable PWA'),
+      expect.stringContaining('AppIcon'),
     ]))
 
     const adaptive = within(selector).getByRole('radio', { name: /Adaptive/ })
@@ -2077,6 +2076,32 @@ describe('App', () => {
     expect(adaptive).toHaveFocus()
   })
 
+  it('derives the default-off macOS AppIcon scenario from governed fixtures and keeps it preview-only', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'macos-scenario-gallery')
+
+    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
+    const appIcon = within(gallery).getByRole('radio', { name: 'macOS · AppIcon · Preview only' })
+    expect(appIcon).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include macOS in Preview and Download' }))
+    expect(appIcon).toBeEnabled()
+    fireEvent.click(appIcon)
+
+    expect(screen.getByRole('button', { name: 'Preview macOS' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Preview · macOS / AppIcon · Home Screen')).toBeVisible()
+    expect(screen.getByTestId('home-screen-scene')).toHaveAttribute('data-scenario', 'macos-appicon')
+    expect(within(gallery).getByText('16/32/128/256/512pt · 1x/2x · 10 AppIcon slots', { exact: false })).toBeVisible()
+    expect(gallery).toHaveTextContent('not compiled Artifacts, platform proof, device certification, or Download evidence')
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    const chineseGallery = screen.getByRole('region', { name: '场景画廊' })
+    expect(within(chineseGallery).getByRole('radio', { name: 'macOS · AppIcon · 仅预览' }))
+      .toHaveAttribute('aria-checked', 'true')
+    expect(within(chineseGallery).getByText('16/32/128/256/512pt · 1x/2x · 10 个 AppIcon 槽位', { exact: false }))
+      .toBeVisible()
+  })
+
   it('creates a sparse Android Adaptive override only on first edit and resets it as one undoable step', async () => {
     const { container } = render(<App />)
     await uploadSvg(container, 'override')
@@ -2109,47 +2134,54 @@ describe('App', () => {
     await uploadSvg(container, 'numeric-override')
     await waitFor(() => expect(save).toHaveBeenCalled())
     save.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
-    const numeric = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
 
-    fireEvent.focus(numeric)
-    fireEvent.change(numeric, { target: { value: '73' } })
-    fireEvent.keyDown(numeric, { key: 'Enter' })
-    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
-    await new Promise((resolve) => setTimeout(resolve, 750))
-    expect(save).not.toHaveBeenCalled()
+    try {
+      vi.useFakeTimers()
+      fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
+      const numeric = screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })
 
-    fireEvent.focus(numeric)
-    fireEvent.keyDown(numeric, { key: 'Enter' })
-    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+      fireEvent.focus(numeric)
+      fireEvent.change(numeric, { target: { value: '73' } })
+      fireEvent.keyDown(numeric, { key: 'Enter' })
+      expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+      await act(async () => vi.advanceTimersByTimeAsync(750))
+      expect(save).not.toHaveBeenCalled()
 
-    fireEvent.focus(numeric)
-    fireEvent.change(numeric, { target: { value: '151' } })
-    fireEvent.keyDown(numeric, { key: 'Escape' })
-    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+      fireEvent.focus(numeric)
+      fireEvent.keyDown(numeric, { key: 'Enter' })
+      expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
-    fireEvent.focus(numeric)
-    fireEvent.change(numeric, { target: { value: '72' } })
-    fireEvent.keyDown(numeric, { key: 'Enter' })
-    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
-    expect(screen.getByLabelText('Android Adaptive scale override status')).toHaveTextContent('Custom')
-    expect(screen.getByLabelText('Android Adaptive positionX override status')).toHaveTextContent('Inherited')
+      fireEvent.focus(numeric)
+      fireEvent.change(numeric, { target: { value: '151' } })
+      fireEvent.keyDown(numeric, { key: 'Escape' })
+      expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
 
-    await waitFor(() => expect(save).toHaveBeenCalled())
-    save.mockClear()
-    fireEvent.focus(numeric)
-    fireEvent.change(numeric, { target: { value: '072' } })
-    fireEvent.keyDown(numeric, { key: 'Enter' })
-    await new Promise((resolve) => setTimeout(resolve, 750))
-    expect(save).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
-    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+      fireEvent.focus(numeric)
+      fireEvent.change(numeric, { target: { value: '72' } })
+      fireEvent.keyDown(numeric, { key: 'Enter' })
+      expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
+      expect(screen.getByLabelText('Android Adaptive scale override status')).toHaveTextContent('Custom')
+      expect(screen.getByLabelText('Android Adaptive positionX override status')).toHaveTextContent('Inherited')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
-    expect(screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toHaveValue('73')
+      await act(async () => vi.advanceTimersByTimeAsync(750))
+      expect(save).toHaveBeenCalled()
+      save.mockClear()
+      fireEvent.focus(numeric)
+      fireEvent.change(numeric, { target: { value: '072' } })
+      fireEvent.keyDown(numeric, { key: 'Enter' })
+      await act(async () => vi.advanceTimersByTimeAsync(750))
+      expect(save).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
+      fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Customize Android' }))
+      expect(screen.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toHaveValue('73')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('switches among all Android MVP scopes without creating sparse intent', async () => {

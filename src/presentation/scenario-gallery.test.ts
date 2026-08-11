@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { deriveScenarioGallery } from './scenario-gallery'
 
 describe('deriveScenarioGallery', () => {
-  it('projects the exact governed Android, iOS, and Web scenario sets', () => {
+  it('projects the exact governed Supported Target scenario sets', () => {
     const gallery = deriveScenarioGallery()
 
     expect(gallery.map(({ target, scenarios }) => ({
@@ -20,6 +20,10 @@ describe('deriveScenarioGallery', () => {
       {
         target: 'web',
         ids: ['web-favicon', 'web-apple-touch', 'web-regular-pwa', 'web-maskable-pwa'],
+      },
+      {
+        target: 'macos',
+        ids: ['macos-appicon'],
       },
     ])
 
@@ -128,6 +132,14 @@ describe('deriveScenarioGallery', () => {
       authorityMessage: {
         id: 'scenario.authority.webPwa',
         values: { sizes: '192/512', purpose: 'maskable', safeZone: 80 },
+      },
+    })
+    expect(byId['macos-appicon']).toMatchObject({
+      scope: 'appicon',
+      fixtureRef: 'macos-appicon-delivery#spec.assetCatalog.slots',
+      authorityMessage: {
+        id: 'scenario.authority.macosAppIcon',
+        values: { pointSizes: '16/32/128/256/512', scales: '1x/2x', slotCount: 10 },
       },
     })
   })
