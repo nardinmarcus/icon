@@ -1,28 +1,65 @@
 import { createHash } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Download, type Page } from '@playwright/test'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
+
+type ArtifactUrlLog = Readonly<{
+  created: readonly string[]
+  revoked: readonly string[]
+  events: readonly Readonly<{ kind: 'create' | 'revoke'; url: string }>[]
+  live: readonly string[]
+  maxLive: number
+}>
+
+type ArtifactGallerySnapshot = Readonly<{
+  present: boolean
+  attemptId: string | null
+  manifestIdentity: string | null
+  manifestRevision: string | null
+  phase: string | null
+}>
+
+type ArtifactGalleryObservation = Readonly<{
+  snapshots: readonly ArtifactGallerySnapshot[]
+  checkpoint: () => number
+  settle: () => Promise<void>
+  disconnect: () => void
+}>
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://api.iconify.design/**', (route) => route.abort('blockedbyclient'))
   await page.addInitScript(() => {
     const created: string[] = []
     const revoked: string[] = []
+    const events: Array<{ kind: 'create' | 'revoke'; url: string }> = []
+    const live = new Set<string>()
+    let maxLive = 0
     const createObjectURL = URL.createObjectURL.bind(URL)
     const revokeObjectURL = URL.revokeObjectURL.bind(URL)
     URL.createObjectURL = (object) => {
       const url = createObjectURL(object)
       created.push(url)
+      events.push({ kind: 'create', url })
+      live.add(url)
+      maxLive = Math.max(maxLive, live.size)
       return url
     }
     URL.revokeObjectURL = (url) => {
       revoked.push(url)
+      events.push({ kind: 'revoke', url })
+      live.delete(url)
       revokeObjectURL(url)
     }
     Object.defineProperty(window, '__artifactUrlLog', {
       configurable: false,
-      value: { created, revoked },
+      value: {
+        created,
+        revoked,
+        events,
+        get live() { return [...live] },
+        get maxLive() { return maxLive },
+      },
     })
   })
 })
@@ -41,6 +78,7 @@ async function installSourceExampleDigestGate(page: Page, mode: DigestGateMode):
     const nativeDigest = crypto.subtle.digest.bind(crypto.subtle)
     let matches = 0
     let released = gateMode !== 'hold'
+    let releaseCalls = 0
     let releaseHold = () => {}
     const holdPromise = gateMode === 'hold'
       ? new Promise<void>((resolve) => {
@@ -55,7 +93,11 @@ async function installSourceExampleDigestGate(page: Page, mode: DigestGateMode):
       value: {
         get matches() { return matches },
         get released() { return released },
-        release() { releaseHold() },
+        get releaseCalls() { return releaseCalls },
+        release() {
+          releaseCalls += 1
+          releaseHold()
+        },
       },
     })
     Object.defineProperty(crypto.subtle, 'digest', {
@@ -98,6 +140,150 @@ async function releaseSourceExampleDigestGate(page: Page): Promise<void> {
     if (!gate) throw new Error('Source-example digest gate is not installed.')
     gate.release()
   })
+}
+
+async function sourceExampleDigestGateState(page: Page): Promise<Readonly<{
+  matches: number
+  released: boolean
+  releaseCalls: number
+}>> {
+  return page.evaluate(() => {
+    const gate = (window as typeof window & {
+      __sourceExampleDigestGate?: { matches: number; released: boolean; releaseCalls: number }
+    }).__sourceExampleDigestGate
+    if (!gate) throw new Error('Source-example digest gate is not installed.')
+    return {
+      matches: gate.matches,
+      released: gate.released,
+      releaseCalls: gate.releaseCalls,
+    }
+  })
+}
+
+async function artifactUrlLog(page: Page): Promise<ArtifactUrlLog> {
+  return page.evaluate(() => {
+    const log = (window as typeof window & {
+      __artifactUrlLog?: ArtifactUrlLog
+    }).__artifactUrlLog
+    if (!log) throw new Error('Artifact URL log is not installed.')
+    return {
+      created: [...log.created],
+      revoked: [...log.revoked],
+      events: log.events.map((event) => ({ ...event })),
+      live: [...log.live],
+      maxLive: log.maxLive,
+    }
+  })
+}
+
+async function beginArtifactGalleryObservation(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const snapshots: ArtifactGallerySnapshot[] = []
+    let previous = ''
+    const record = () => {
+      const gallery = document.querySelector<HTMLElement>(
+        'section[role="region"][aria-labelledby="artifact-gallery-title"]',
+      )
+      const snapshot = {
+        present: gallery !== null,
+        attemptId: gallery?.getAttribute('data-attempt-id') ?? null,
+        manifestIdentity: gallery?.getAttribute('data-manifest-identity') ?? null,
+        manifestRevision: gallery?.getAttribute('data-manifest-revision') ?? null,
+        phase: gallery?.getAttribute('data-gallery-phase') ?? null,
+      }
+      const encoded = JSON.stringify(snapshot)
+      if (encoded !== previous) snapshots.push(snapshot)
+      previous = encoded
+    }
+    record()
+    const observer = new MutationObserver(record)
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: [
+        'data-attempt-id',
+        'data-manifest-identity',
+        'data-manifest-revision',
+        'data-gallery-phase',
+      ],
+    })
+    Object.defineProperty(window, '__artifactGalleryObservation', {
+      configurable: false,
+      value: {
+        snapshots,
+        checkpoint: () => snapshots.length,
+        settle: () => new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve))
+        }),
+        disconnect: () => observer.disconnect(),
+      },
+    })
+  })
+}
+
+async function artifactGallerySnapshots(page: Page): Promise<readonly ArtifactGallerySnapshot[]> {
+  return page.evaluate(() => {
+    const observation = (window as typeof window & {
+      __artifactGalleryObservation?: ArtifactGalleryObservation
+    }).__artifactGalleryObservation
+    if (!observation) throw new Error('Artifact Gallery observation is not installed.')
+    return observation.snapshots.map((snapshot) => ({ ...snapshot }))
+  })
+}
+
+async function artifactGalleryObservationCheckpoint(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const observation = (window as typeof window & {
+      __artifactGalleryObservation?: ArtifactGalleryObservation
+    }).__artifactGalleryObservation
+    if (!observation) throw new Error('Artifact Gallery observation is not installed.')
+    return observation.checkpoint()
+  })
+}
+
+async function settleArtifactGalleryObservation(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const observation = (window as typeof window & {
+      __artifactGalleryObservation?: ArtifactGalleryObservation
+    }).__artifactGalleryObservation
+    if (!observation) throw new Error('Artifact Gallery observation is not installed.')
+    return observation.settle()
+  })
+}
+
+async function stopArtifactGalleryObservation(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const observation = (window as typeof window & {
+      __artifactGalleryObservation?: ArtifactGalleryObservation
+    }).__artifactGalleryObservation
+    if (!observation) throw new Error('Artifact Gallery observation is not installed.')
+    observation.disconnect()
+  })
+}
+
+async function downloadBytes(download: Download): Promise<Buffer> {
+  const stream = await download.createReadStream()
+  if (!stream) throw new Error('Download stream is unavailable.')
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks)
+}
+
+async function openFileMenu(page: Page): Promise<void> {
+  const fileMenu = page.locator('details').filter({ has: page.getByText('File', { exact: true }) })
+  if (!(await fileMenu.evaluate((element) => (element as HTMLDetailsElement).open))) {
+    await fileMenu.locator('summary').click()
+  }
+}
+
+async function saveProjectBytes(page: Page): Promise<Buffer> {
+  await openFileMenu(page)
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save Project' }).click()
+  const bytes = await downloadBytes(await downloadPromise)
+  await expect(page.getByRole('status')).toContainText('Saved')
+  return bytes
 }
 
 async function establishOrbitRecovery(page: Page): Promise<void> {
@@ -294,4 +480,128 @@ test('rejects the real recovered Orbit prepare through the source-examples diges
   await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
   const chineseGallery = page.getByRole('region', { name: '产物画廊' })
   await expect(chineseGallery.getByText('本次编译尝试已失败，无法下载。', { exact: true })).toBeVisible()
+})
+
+test('cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs', async ({ page }) => {
+  await establishOrbitRecovery(page)
+  const effectGroup = page.getByRole('group', { name: 'Effect' })
+  const noEffect = effectGroup.getByRole('radio', { name: 'None', exact: true })
+  const dropShadow = effectGroup.getByRole('radio', { name: 'Drop Shadow', exact: true })
+  await expect(noEffect).toBeChecked()
+  const projectBytes = await saveProjectBytes(page)
+  await effectGroup.getByText('Drop Shadow', { exact: true }).click()
+  await expect(dropShadow).toBeChecked()
+  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+
+  await installSourceExampleDigestGate(page, 'hold')
+  await page.reload()
+
+  const gallery = await expectReloadedAttemptPreparing(page)
+  await expect.poll(() => digestGateMatches(page)).toBeGreaterThan(0)
+  const obsoleteAttemptId = await gallery.getAttribute('data-attempt-id')
+  const obsoleteManifestIdentity = await gallery.getAttribute('data-manifest-identity')
+  const obsoleteManifestRevision = await gallery.getAttribute('data-manifest-revision')
+  const obsoleteGateMatches = await digestGateMatches(page)
+  if (!obsoleteAttemptId || !obsoleteManifestIdentity || !obsoleteManifestRevision) {
+    throw new Error('Held Artifact Gallery content identity is missing.')
+  }
+  await expect(dropShadow).toBeChecked()
+
+  await page.getByRole('button', { name: 'Preview Android' }).click()
+  await expect(page.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(gallery).toHaveAttribute('data-attempt-id', obsoleteAttemptId)
+  await expect(gallery).toHaveAttribute('data-manifest-identity', obsoleteManifestIdentity)
+  await expect(gallery).toHaveAttribute('data-manifest-revision', obsoleteManifestRevision)
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
+  await page.getByRole('button', { name: 'Preview Web' }).click()
+  await expect(page.getByRole('button', { name: 'Preview Web' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(gallery).toHaveAttribute('data-attempt-id', obsoleteAttemptId)
+  await expect(gallery).toHaveAttribute('data-manifest-identity', obsoleteManifestIdentity)
+  await expect(gallery).toHaveAttribute('data-manifest-revision', obsoleteManifestRevision)
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
+  await page.getByRole('button', { name: 'Preview Android' }).click()
+  await expect(page.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(gallery).toHaveAttribute('data-attempt-id', obsoleteAttemptId)
+  await expect(gallery).toHaveAttribute('data-manifest-identity', obsoleteManifestIdentity)
+  await expect(gallery).toHaveAttribute('data-manifest-revision', obsoleteManifestRevision)
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
+
+  await page.getByLabel('Open Project').setInputFiles({
+    name: 'artifact-gallery-lifecycle.icon-project',
+    mimeType: 'application/vnd.icon-project+zip',
+    buffer: projectBytes,
+  })
+  await expect(noEffect).toBeChecked()
+  await expect(page.getByRole('status')).toContainText('Opened artifact-gallery-lifecycle.icon-project')
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
+  await expect.poll(() => digestGateMatches(page)).toBeGreaterThan(obsoleteGateMatches)
+  await expect.poll(() => gallery.getAttribute('data-attempt-id')).not.toBe(obsoleteAttemptId)
+  await expect.poll(() => gallery.getAttribute('data-manifest-identity')).not.toBe(obsoleteManifestIdentity)
+  const currentAttemptId = await gallery.getAttribute('data-attempt-id')
+  if (!currentAttemptId) {
+    throw new Error('Opened project did not publish its Delivery Compilation attempt identity.')
+  }
+  expect(await sourceExampleDigestGateState(page)).toMatchObject({
+    released: false,
+    releaseCalls: 0,
+  })
+  await beginArtifactGalleryObservation(page)
+  const releaseCheckpoint = await artifactGalleryObservationCheckpoint(page)
+
+  await releaseSourceExampleDigestGate(page)
+  await expect.poll(() => sourceExampleDigestGateState(page)).toMatchObject({
+    released: true,
+    releaseCalls: 1,
+  })
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+  await expect(gallery).toHaveAttribute('data-attempt-id', currentAttemptId)
+  await expect(gallery).not.toHaveAttribute('data-manifest-identity', obsoleteManifestIdentity)
+  await settleArtifactGalleryObservation(page)
+  const releaseSuffix = (await artifactGallerySnapshots(page)).slice(releaseCheckpoint)
+  expect(releaseSuffix.filter((snapshot) => snapshot.present).map((snapshot) => snapshot.attemptId))
+    .not.toContain(obsoleteAttemptId)
+  expect(releaseSuffix.filter((snapshot) => snapshot.present).map((snapshot) => snapshot.manifestIdentity))
+    .not.toContain(obsoleteManifestIdentity)
+  const preview = gallery.locator('img[src^="blob:"]')
+  await expect(preview).toHaveCount(1)
+  const publishedUrl = await preview.getAttribute('src')
+  if (!publishedUrl) throw new Error('Current Artifact Gallery preview URL is missing.')
+  const publishedLog = await artifactUrlLog(page)
+  expect(publishedLog.created).toEqual([publishedUrl])
+  expect(publishedLog.live).toEqual([publishedUrl])
+  expect(publishedLog.maxLive).toBeLessThanOrEqual(1)
+
+  const clearCheckpoint = await artifactGalleryObservationCheckpoint(page)
+  page.once('dialog', (dialog) => void dialog.accept())
+  await openFileMenu(page)
+  await page.getByRole('button', { name: 'Clear Project' }).click()
+  await expect(page.getByRole('status')).toContainText('Project cleared')
+  await expect(page.getByRole('region', { name: 'Artifact Gallery' })).toHaveCount(0)
+  await expect.poll(async () => (await artifactUrlLog(page)).live).toEqual([])
+
+  const clearedLog = await artifactUrlLog(page)
+  expect(clearedLog.revoked).toContain(publishedUrl)
+  expect(clearedLog.maxLive).toBeLessThanOrEqual(1)
+  const createIndex = clearedLog.events.findIndex((event) => event.kind === 'create' && event.url === publishedUrl)
+  const revokeIndex = clearedLog.events.findIndex((event) => event.kind === 'revoke' && event.url === publishedUrl)
+  expect(createIndex).toBeGreaterThanOrEqual(0)
+  expect(revokeIndex).toBeGreaterThan(createIndex)
+  expect(await page.evaluate(async (url) => {
+    try {
+      await (await fetch(url)).arrayBuffer()
+      return true
+    } catch {
+      return false
+    }
+  }, publishedUrl)).toBe(false)
+  await settleArtifactGalleryObservation(page)
+  const clearSuffix = (await artifactGallerySnapshots(page)).slice(clearCheckpoint)
+  expect(clearSuffix).toEqual([{
+    present: false,
+    attemptId: null,
+    manifestIdentity: null,
+    manifestRevision: null,
+    phase: null,
+  }])
+  await stopArtifactGalleryObservation(page)
 })

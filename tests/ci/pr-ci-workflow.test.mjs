@@ -9,6 +9,7 @@ const smokeJourneys = [
   [new URL('../e2e/appearance-preference.spec.ts', import.meta.url), 'keeps exactly one OS-matching theme color when all built modules abort'],
   [new URL('../e2e/delivery.spec.ts', import.meta.url), 'imports a safe SVG and downloads one verified atomic ZIP'],
   [new URL('../e2e/delivery.spec.ts', import.meta.url), 'preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open'],
+  [new URL('../e2e/artifact-gallery.spec.ts', import.meta.url), 'cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs'],
 ]
 
 const jobSource = (workflow, id) => {
@@ -47,7 +48,7 @@ test('PR verification builds once and reuses the artifact across three browsers'
   assert.deepEqual(runSteps(browser), [
     'npm ci',
     'npx playwright install --with-deps "${{ matrix.browser }}"',
-    'npx playwright test --project="${{ matrix.browser }}" --workers=1 --retries=0 --grep="keeps Open Project as the single visible Tab stop|keeps exactly one OS-matching theme color when all built modules abort|imports a safe SVG and downloads one verified atomic ZIP|preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open$"',
+    'npx playwright test --project="${{ matrix.browser }}" --workers=1 --retries=0 --grep="keeps Open Project as the single visible Tab stop|keeps exactly one OS-matching theme color when all built modules abort|imports a safe SVG and downloads one verified atomic ZIP|preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open|cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs$"',
   ])
   assert.equal(allRunSteps.filter((step) => step === 'npm run build').length, 1)
   assert.match(browser, /needs: quality/)
