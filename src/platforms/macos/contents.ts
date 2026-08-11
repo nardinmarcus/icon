@@ -1,4 +1,4 @@
-import type { MacosCandidateDeliveryPlan } from './types'
+import type { MacosAppIconCompilationPlan } from './types'
 
 export type MacosContentsDocument = Readonly<{
   images: readonly Readonly<{
@@ -11,9 +11,9 @@ export type MacosContentsDocument = Readonly<{
 }>
 
 export function createMacosContentsDocument(
-  plan: MacosCandidateDeliveryPlan,
+  plan: MacosAppIconCompilationPlan,
 ): MacosContentsDocument {
-  if (plan.fixtures.spec.platform !== 'macos') throw new Error('Expected macOS candidate fixture.')
+  if (plan.fixtures.spec.platform !== 'macos') throw new Error('Expected macOS AppIcon fixture.')
   const images = plan.fixtures.spec.spec.assetCatalog.slots.map((slot) => Object.freeze({
     filename: slot.filename,
     idiom: plan.fixtures.spec.spec.assetCatalog.idiom,
@@ -29,6 +29,6 @@ export function createMacosContentsDocument(
   })
 }
 
-export function serializeMacosContents(plan: MacosCandidateDeliveryPlan): string {
+export function serializeMacosContents(plan: MacosAppIconCompilationPlan): string {
   return `${JSON.stringify(createMacosContentsDocument(plan), null, 2)}\n`
 }

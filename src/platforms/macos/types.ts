@@ -7,10 +7,12 @@ import type {
   PlatformSpecDocument,
 } from '../fixtures/schema'
 
-export type MacosCandidateFixtureBundle = Omit<PlatformFixtureBundle, 'platform' | 'spec'> & Readonly<{
+export type MacosAppIconFixtureBundle = Omit<PlatformFixtureBundle, 'platform' | 'spec'> & Readonly<{
   platform: 'macos'
   spec: Extract<PlatformSpecDocument, { platform: 'macos' }>
 }>
+
+export type MacosCandidateFixtureBundle = MacosAppIconFixtureBundle
 
 export type MacosCandidateArtifactNode = Readonly<{
   artifactId: string
@@ -33,12 +35,24 @@ export type MacosCandidateArtifactNode = Readonly<{
   }>
 }>
 
-export type MacosCandidateDeliveryPlan = Readonly<{
-  target: 'macos'
-  profile: 'mvp'
-  fixtures: MacosCandidateFixtureBundle
+export type MacosAppIconCompilationPlan = Readonly<{
+  fixtures: MacosAppIconFixtureBundle
   definitions: readonly ArtifactDefinition[]
   renderProject: RenderProject
+}>
+
+export type MacosAppIconArtifactDraft = Readonly<{
+  artifactId: string
+  variantId?: string
+  relativePath: string
+  mediaType: string
+  sourceRuleIds: readonly string[]
+  bytes: Uint8Array
+}>
+
+export type MacosCandidateDeliveryPlan = MacosAppIconCompilationPlan & Readonly<{
+  target: 'macos'
+  profile: 'mvp'
   scope: Readonly<{
     scope: 'appicon'
     delivery: 'mvp'
