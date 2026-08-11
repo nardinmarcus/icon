@@ -2388,11 +2388,14 @@ test('native build and native runner never resolve Xcode tools through inherited
   assert.doesNotMatch(source, /execute\('(xcode-select|xcodebuild|xcrun|actool|assetutil|swiftc?|clang)'/)
 })
 
-test('project injection paths derive from MACOS_CANDIDATE_FILES as the single authority', async () => {
+test('project injection paths are contract-neutral while preserving the historical candidate closure', async () => {
   const source = await readFile(new URL('./project.mjs', import.meta.url), 'utf8')
-  assert.doesNotMatch(source, /const INJECTED_FILES =/)
-  assert.match(source, /import .*MACOS_CANDIDATE_FILES.* from '.\/contracts\.mjs'/s)
-  assert.match(source, /MACOS_CANDIDATE_FILES\.filter/)
+  const candidateProjectFiles = contracts.MACOS_CANDIDATE_FILES
+    .filter(({ kind }) => kind !== 'readme')
+    .map(({ path: relativePath }) => `MacosToolchain/${relativePath}`)
+  assert.deepEqual(project.MACOS_APPICON_PROJECT_FILES, candidateProjectFiles)
+  assert.doesNotMatch(source, /from '.\/contracts\.mjs'/)
+  assert.match(source, /injectedProjectFiles = MACOS_APPICON_PROJECT_FILES/)
 })
 
 test('parent cwd object keeps the trusted child on the original frozen project after outer-container replacement', async () => {
