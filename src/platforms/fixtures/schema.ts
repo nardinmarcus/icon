@@ -224,6 +224,15 @@ const macosSlotSchema = z.object({
   filename: z.string().regex(/^AppIcon-(16|32|128|256|512)x\1@(1x|2x)\.png$/),
 }).strict()
 
+const macosAssetCatalogSchema = z.object({
+    directoryName: z.literal('Assets.xcassets/AppIcon.appiconset'),
+    contentsFilename: z.literal('Contents.json'),
+    contentsFormatVersion: z.literal(1),
+    contentsAuthor: z.literal('icon'),
+    idiom: z.literal('mac'),
+    slots: z.array(macosSlotSchema).length(10),
+  }).strict()
+
 const macosSpecDocumentSchema = z.object({
   ...commonSpecFields,
   fixtureId: z.literal('macos-appicon-spec'),
@@ -232,17 +241,23 @@ const macosSpecDocumentSchema = z.object({
     candidateStatus: z.literal('governed-dormant'),
     defaultEnabled: z.literal(false),
     officialXcodeAcceptance: z.literal('pending'),
-    assetCatalog: z.object({
-      directoryName: z.literal('Assets.xcassets/AppIcon.appiconset'),
-      contentsFilename: z.literal('Contents.json'),
-      contentsFormatVersion: z.literal(1),
-      contentsAuthor: z.literal('icon'),
-      idiom: z.literal('mac'),
-      slots: z.array(macosSlotSchema).length(10),
-    }).strict(),
+    assetCatalog: macosAssetCatalogSchema,
     layeredIconComposer: z.object({
       output: z.literal('excluded'),
       futureTargetSlice: z.literal(true),
+    }).strict(),
+  }).strict(),
+}).strict()
+
+const macosDeliverySpecDocumentSchema = z.object({
+  ...commonSpecFields,
+  fixtureId: z.literal('macos-appicon-delivery'),
+  platform: z.literal('macos'),
+  spec: z.object({
+    assetCatalog: macosAssetCatalogSchema,
+    layeredIconComposer: z.object({
+      output: z.literal('excluded'),
+      futureTargetSlice: z.literal(false),
     }).strict(),
   }).strict(),
 }).strict()
@@ -401,7 +416,7 @@ export const artifactContractDocumentSchema = z
   .object({
     ...commonDocumentFields,
     documentType: z.literal('artifact-contract'),
-    fixtureId: z.string().regex(new RegExp(`^(${fixturePlatformPattern})-mvp-artifacts$`)),
+    fixtureId: z.string().regex(new RegExp(`^(${fixturePlatformPattern})-mvp-artifacts$|^macos-delivery-mvp-artifacts$`)),
     platform: fixturePlatformSchema,
     artifacts: z.array(artifactSchema).min(1),
     deliveryProfiles: z.record(
@@ -411,6 +426,13 @@ export const artifactContractDocumentSchema = z
   })
   .strict()
   .superRefine((document, context) => {
+    if (document.fixtureId === 'macos-delivery-mvp-artifacts' && document.platform !== 'macos') {
+      context.addIssue({
+        code: 'custom',
+        message: 'macOS delivery artifact fixture must use the macOS platform.',
+        path: ['platform'],
+      })
+    }
     const artifactIds = new Set<string>()
     const pathTemplates = new Set<string>()
 
@@ -487,14 +509,20 @@ export const artifactContractDocumentSchema = z
     }
   })
 
-export const platformSpecDocumentSchema = z
-  .discriminatedUnion('platform', [
+const nonMacosPlatformSpecDocumentSchema = z.discriminatedUnion('platform', [
     androidSpecDocumentSchema,
     iosSpecDocumentSchema,
-    macosSpecDocumentSchema,
     windowsWin32SpecDocumentSchema,
     webSpecDocumentSchema,
   ])
+
+const macosPlatformSpecDocumentSchema = z.union([
+  macosSpecDocumentSchema,
+  macosDeliverySpecDocumentSchema,
+])
+
+export const platformSpecDocumentSchema = z
+  .union([nonMacosPlatformSpecDocumentSchema, macosPlatformSpecDocumentSchema])
   .superRefine((document, context) => {
     const sourceIds = new Set<string>()
     const ruleIds = new Set<string>()

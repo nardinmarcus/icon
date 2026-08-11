@@ -3,10 +3,10 @@ import type { Target } from '../model/types'
 import type { TargetDeliveryPlan } from '../platforms/delivery-plan'
 import type { ArtifactDefinition, PlatformFixtureBundle } from '../platforms/fixtures/schema'
 
-export type ArtifactNode = Readonly<{
+export type ArtifactNode<TargetName extends string = Target> = Readonly<{
   artifactId: string
   variantId?: string
-  target: Target
+  target: TargetName
   relativePath: string
   mediaType: string
   bytes: Uint8Array
@@ -61,14 +61,19 @@ export function artifactArchivePath(node: StagedArtifactNode): string {
   return isPlatformArtifact(node) ? `${node.target}/${node.relativePath}` : node.relativePath
 }
 
-export type PlatformAdapter<TargetName extends Target = Target> = Readonly<{
+type AdapterArtifactTarget<TargetName extends string> = TargetName extends Target ? Target : TargetName
+
+export type PlatformAdapter<
+  TargetName extends string = Target,
+  Plan extends { target: TargetName } = TargetName extends Target ? TargetDeliveryPlan<TargetName> : never,
+> = Readonly<{
   target: TargetName
   renderer: CompilerDependencyDeclaration
   encoders: readonly CompilerDependencyDeclaration[]
   render(
-    plan: Extract<TargetDeliveryPlan, { target: TargetName }>,
+    plan: Plan,
     signal?: AbortSignal,
-  ): Promise<readonly ArtifactNode[]>
+  ): Promise<readonly ArtifactNode<AdapterArtifactTarget<TargetName>>[]>
 }>
 
 export function assertArtifactPath(relativePath: string): void {
@@ -88,15 +93,15 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export async function createArtifactNode(input: Readonly<{
-  target: Target
+export async function createArtifactNode<TargetName extends Target>(input: Readonly<{
+  target: TargetName
   definition: ArtifactDefinition
   variantId?: string
   relativePath?: string
   bytes: Uint8Array
   fixtures: PlatformFixtureBundle
   profile: string
-}>): Promise<ArtifactNode> {
+}>): Promise<ArtifactNode<TargetName>> {
   const relativePath = input.relativePath ?? input.definition.pathTemplate
   assertArtifactPath(relativePath)
   const bytes = input.bytes.slice()

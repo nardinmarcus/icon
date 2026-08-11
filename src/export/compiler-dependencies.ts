@@ -32,6 +32,12 @@ export const macosCandidateRendererDeclaration = declaration(
   'governed-dormant-macos-appicon:ten-slot-canonical-png:contents-v1:no-layered-output',
 )
 
+export const macosFormalRendererDeclaration = declaration(
+  'icon-macos-appicon-formal-renderer',
+  '1.0.0',
+  'macos-appicon-formal-delivery:ten-slot-canonical-png:contents-v1:no-layered-output',
+)
+
 export const macosCandidateCompilerDeclaration = declaration(
   'icon-macos-candidate-delivery-compiler',
   '1.0.0',

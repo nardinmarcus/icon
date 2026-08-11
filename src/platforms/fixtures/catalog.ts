@@ -21,6 +21,22 @@ import {
 } from './schema'
 
 type FixtureDocument = PlatformSpecDocument | ArtifactContractDocument
+type CandidateMacosFixtureBundle = Omit<PlatformFixtureBundle, 'platform' | 'spec'> & Readonly<{
+  platform: 'macos'
+  spec: Extract<PlatformSpecDocument, { fixtureId: 'macos-appicon-spec' }>
+}>
+
+type FixtureCatalog = Readonly<{
+  get(platform: 'macos'): CandidateMacosFixtureBundle
+  get(platform: Platform): PlatformFixtureBundle
+  list(): readonly PlatformFixtureBundle[]
+  resolveArtifacts(
+    platform: Platform,
+    profileId: string,
+    context: ArtifactResolutionContext,
+  ): readonly ArtifactDefinition[]
+  verifyIntegrity(): Promise<readonly FixtureIntegrityResult[]>
+}>
 
 const specDataByPlatform = {
   android: androidSpecData,
@@ -219,29 +235,52 @@ async function calculateFixtureHash(document: FixtureDocument): Promise<string> 
   return `sha256-${hex}`
 }
 
-const specs = fixturePlatforms.map((platform) =>
-  deepFreeze(platformSpecDocumentSchema.parse(specDataByPlatform[platform])),
-)
-
-const artifactContracts = fixturePlatforms.map((platform) =>
-  deepFreeze(artifactContractDocumentSchema.parse(artifactDataByPlatform[platform])),
-)
-
-const bundles = deepFreeze(specs.map((spec) => {
-  const artifacts = artifactContracts.find((candidate) => candidate.platform === spec.platform)
-
-  if (!artifacts) {
-    throw new Error(`Missing artifact contract for ${spec.platform}.`)
+export function createFixtureBundle(
+  specData: unknown,
+  artifactData: unknown,
+): PlatformFixtureBundle {
+  const spec = deepFreeze(platformSpecDocumentSchema.parse(specData))
+  const artifacts = deepFreeze(artifactContractDocumentSchema.parse(artifactData))
+  if (spec.platform !== artifacts.platform) {
+    throw new Error(`Mismatched fixture platforms: ${spec.platform} and ${artifacts.platform}.`)
   }
-
+  const expectedMacosArtifactFixtureId = spec.fixtureId === 'macos-appicon-spec'
+    ? 'macos-mvp-artifacts'
+    : spec.fixtureId === 'macos-appicon-delivery'
+      ? 'macos-delivery-mvp-artifacts'
+      : undefined
+  if (expectedMacosArtifactFixtureId && artifacts.fixtureId !== expectedMacosArtifactFixtureId) {
+    throw new Error(`Mismatched macOS fixture identities: ${spec.fixtureId} and ${artifacts.fixtureId}.`)
+  }
   assertFixtureBundleInvariants(spec, artifacts)
-
   return deepFreeze({ platform: spec.platform, spec, artifacts })
-}))
+}
+
+export async function verifyFixtureBundleIntegrity(
+  bundle: PlatformFixtureBundle,
+): Promise<Readonly<{ spec: FixtureIntegrityResult; artifacts: FixtureIntegrityResult }>> {
+  const verify = async (document: FixtureDocument): Promise<FixtureIntegrityResult> => {
+    const actualHash = await calculateFixtureHash(document)
+    return deepFreeze({
+      fixtureId: document.fixtureId,
+      expectedHash: document.fixtureHash,
+      actualHash,
+      valid: actualHash === document.fixtureHash,
+    })
+  }
+  return deepFreeze({
+    spec: await verify(bundle.spec),
+    artifacts: await verify(bundle.artifacts),
+  })
+}
+
+const bundles = deepFreeze(fixturePlatforms.map((platform) =>
+  createFixtureBundle(specDataByPlatform[platform], artifactDataByPlatform[platform]),
+))
 
 const bundleByPlatform = new Map(bundles.map((bundle) => [bundle.platform, bundle]))
 
-export const fixtureCatalog = deepFreeze({
+const fixtureCatalogImplementation = deepFreeze({
   get(platform: Platform): PlatformFixtureBundle {
     const bundle = bundleByPlatform.get(platform)
 
@@ -283,18 +322,9 @@ export const fixtureCatalog = deepFreeze({
   },
 
   async verifyIntegrity(): Promise<readonly FixtureIntegrityResult[]> {
-    const documents: readonly FixtureDocument[] = [...specs, ...artifactContracts]
-
-    return Promise.all(
-      documents.map(async (document) => {
-        const actualHash = await calculateFixtureHash(document)
-        return deepFreeze({
-          fixtureId: document.fixtureId,
-          expectedHash: document.fixtureHash,
-          actualHash,
-          valid: actualHash === document.fixtureHash,
-        })
-      }),
-    )
+    const results = await Promise.all(bundles.map(verifyFixtureBundleIntegrity))
+    return results.flatMap(({ spec, artifacts }) => [spec, artifacts])
   },
 })
+
+export const fixtureCatalog = fixtureCatalogImplementation as FixtureCatalog

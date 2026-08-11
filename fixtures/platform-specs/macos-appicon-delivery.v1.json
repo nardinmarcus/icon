@@ -1,0 +1,108 @@
+{
+  "documentType": "platform-spec",
+  "fixtureId": "macos-appicon-delivery",
+  "fixtureVersion": "1.0.0",
+  "platform": "macos",
+  "checkedAt": "2026-08-11",
+  "supersedes": [],
+  "fixtureHash": "sha256-d4bf5f15e7bfa863a421cd86a0fb034002177e60a552d0fc1fe794029091e6fb",
+  "platformVersion": {
+    "target": "macOS AppIcon delivery",
+    "acceptance": "Formal plan"
+  },
+  "sources": [
+    {
+      "sourceId": "apple-configure-app-icon",
+      "title": "Configuring your app icon using an asset catalog",
+      "sourceUrl": "https://developer.apple.com/documentation/xcode/configuring-your-app-icon/",
+      "locator": "Specify app icon variations; macOS requires an asset for each size; Change the default app icon set",
+      "documentVersion": "Apple Developer Documentation checked 2026-08-11",
+      "sourceKind": "official-guidance",
+      "checkedAt": "2026-08-11"
+    },
+    {
+      "sourceId": "apple-appicon-format",
+      "title": "Asset Catalog Format Reference: App Icon Type",
+      "sourceUrl": "https://developer.apple.com/library/archive/documentation/Xcode/Reference/xcode_ref-Asset_Catalog_Format/AppIconType.html",
+      "locator": "Contents.json File (Required); images filename, idiom, size, and scale; OS X size values",
+      "documentVersion": "Archived structural reference checked 2026-08-11",
+      "sourceKind": "normative",
+      "checkedAt": "2026-08-11"
+    }
+  ],
+  "rules": [
+    {
+      "ruleId": "macos.appicon.complete-size-set",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["appicon-images"],
+      "sourceIds": ["apple-configure-app-icon", "apple-appicon-format"],
+      "platformVersion": "macOS asset catalog",
+      "summary": "The delivery emits every 1x and 2x AppIcon slot for 16, 32, 128, 256, and 512 point sizes."
+    },
+    {
+      "ruleId": "macos.appicon.contents-file-reference",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "official",
+      "enforcement": "validator",
+      "appliesTo": ["contents-json", "appicon-images"],
+      "sourceIds": ["apple-appicon-format"],
+      "platformVersion": "Asset Catalog app icon format",
+      "summary": "Contents.json uses version 1 and references each delivered mac idiom PNG exactly once in deterministic selector order."
+    },
+    {
+      "ruleId": "macos.appicon.no-layered-composer-output",
+      "classification": "deterministic",
+      "severity": "error",
+      "origin": "project-contract",
+      "enforcement": "validator",
+      "appliesTo": ["delivery-manifest"],
+      "sourceIds": ["apple-configure-app-icon"],
+      "platformVersion": "ADR 0003 delivery boundary",
+      "summary": "This delivery contains only flattened AppIcon asset catalog files and no Layered Icon Composer output."
+    },
+    {
+      "ruleId": "macos.appicon.asset-catalog-integration",
+      "classification": "deterministic",
+      "severity": "info",
+      "origin": "official",
+      "enforcement": "integration-doc",
+      "appliesTo": ["integration-readme"],
+      "sourceIds": ["apple-configure-app-icon", "apple-appicon-format"],
+      "platformVersion": "macOS asset catalog",
+      "summary": "The generated AppIcon.appiconset is copied into the app asset catalog and selected as the target App Icon set.",
+      "presentation": {
+        "title": "Integrate the AppIcon asset catalog",
+        "nextAction": "Follow README.md to add AppIcon.appiconset to Assets.xcassets and select AppIcon in Xcode."
+      }
+    }
+  ],
+  "spec": {
+    "assetCatalog": {
+      "directoryName": "Assets.xcassets/AppIcon.appiconset",
+      "contentsFilename": "Contents.json",
+      "contentsFormatVersion": 1,
+      "contentsAuthor": "icon",
+      "idiom": "mac",
+      "slots": [
+        { "slotId": "16-1x", "size": "16x16", "scale": "1x", "widthPx": 16, "heightPx": 16, "filename": "AppIcon-16x16@1x.png" },
+        { "slotId": "16-2x", "size": "16x16", "scale": "2x", "widthPx": 32, "heightPx": 32, "filename": "AppIcon-16x16@2x.png" },
+        { "slotId": "32-1x", "size": "32x32", "scale": "1x", "widthPx": 32, "heightPx": 32, "filename": "AppIcon-32x32@1x.png" },
+        { "slotId": "32-2x", "size": "32x32", "scale": "2x", "widthPx": 64, "heightPx": 64, "filename": "AppIcon-32x32@2x.png" },
+        { "slotId": "128-1x", "size": "128x128", "scale": "1x", "widthPx": 128, "heightPx": 128, "filename": "AppIcon-128x128@1x.png" },
+        { "slotId": "128-2x", "size": "128x128", "scale": "2x", "widthPx": 256, "heightPx": 256, "filename": "AppIcon-128x128@2x.png" },
+        { "slotId": "256-1x", "size": "256x256", "scale": "1x", "widthPx": 256, "heightPx": 256, "filename": "AppIcon-256x256@1x.png" },
+        { "slotId": "256-2x", "size": "256x256", "scale": "2x", "widthPx": 512, "heightPx": 512, "filename": "AppIcon-256x256@2x.png" },
+        { "slotId": "512-1x", "size": "512x512", "scale": "1x", "widthPx": 512, "heightPx": 512, "filename": "AppIcon-512x512@1x.png" },
+        { "slotId": "512-2x", "size": "512x512", "scale": "2x", "widthPx": 1024, "heightPx": 1024, "filename": "AppIcon-512x512@2x.png" }
+      ]
+    },
+    "layeredIconComposer": {
+      "output": "excluded",
+      "futureTargetSlice": false
+    }
+  }
+}
