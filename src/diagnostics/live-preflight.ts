@@ -29,7 +29,9 @@ export async function createLivePreflightSnapshot(
   project: ProjectDocument,
 ): Promise<LivePreflightSnapshot> {
   const snapshot = isolateProject(project)
-  const plans = supportedTargets.map(({ id }) => resolveTargetDeliveryPlan(snapshot, id))
+  const plans = supportedTargets
+    .filter(({ id }) => snapshot.enabledTargets.includes(id))
+    .map(({ id }) => resolveTargetDeliveryPlan(snapshot, id))
   const [projectIdentity, doctorIssues] = await Promise.all([
     createDeliveryProjectIdentity(snapshot),
     evaluateDoctorIssues(snapshot, [], plans),

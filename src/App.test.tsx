@@ -1745,8 +1745,10 @@ describe('App', () => {
       'Include Android in Preview and Download',
       'Include iOS in Preview and Download',
       'Include Web in Preview and Download',
+      'Include macOS in Preview and Download',
     ])
-    expect(screen.queryByText('macOS')).not.toBeInTheDocument()
+    expect(screen.getByText('macOS')).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: 'Include macOS in Preview and Download' })).not.toBeChecked()
     expect(screen.queryByText('Windows Win32')).not.toBeInTheDocument()
 
     expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
@@ -1773,7 +1775,7 @@ describe('App', () => {
     expect(screen.getByRole('checkbox', { name: 'Include iOS in Preview and Download' })).toBeDisabled()
   })
 
-  it('keeps reserved target intent hidden while current target controls remain coherent', async () => {
+  it('keeps explicit macOS intent visible while current target controls remain coherent', async () => {
     const selected = await sourceExampleCatalog.select('orbit')
     const project: ProjectDocument = {
       ...createDefaultProject(selected.source, selected.origin),
@@ -1794,19 +1796,52 @@ describe('App', () => {
     render(<App recovery={recovery} />)
 
     await screen.findByText(/Restored recovery snapshot/)
-    expect(screen.getByText('1 enabled')).toBeVisible()
-    expect(screen.queryByText('macOS')).not.toBeInTheDocument()
+    expect(screen.getByText('2 enabled')).toBeVisible()
+    expect(screen.getByText('macOS')).toBeVisible()
     const android = screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' })
     const web = screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' })
-    expect(web).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Include macOS in Preview and Download' })).toBeChecked()
+    expect(web).toBeEnabled()
 
     fireEvent.click(android)
     expect(android).toBeChecked()
     expect(web).toBeEnabled()
     fireEvent.click(web)
     expect(web).not.toBeChecked()
-    expect(screen.getByText('1 enabled')).toBeVisible()
+    expect(screen.getByText('2 enabled')).toBeVisible()
     await waitFor(() => expect(save.mock.calls.at(-1)?.[0].enabledTargets).toEqual(['android', 'macos']))
+  })
+
+  it('customizes the explicit macOS AppIcon scope without writing an iOS override', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project: ProjectDocument = {
+      ...createDefaultProject(selected.source, selected.origin),
+      enabledTargets: ['macos'],
+    }
+    const save = vi.fn(async (projectToSave: ProjectDocument) => {
+      void projectToSave
+      return { mode: 'indexeddb' as const }
+    })
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save,
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    render(<App recovery={recovery} />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    fireEvent.click(screen.getByRole('button', { name: 'Preview macOS' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Customize macOS' }))
+    expect(screen.getByRole('button', { name: 'AppIcon' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+
+    await waitFor(() => expect(save.mock.calls.at(-1)?.[0].overrides).toMatchObject({
+      macos: { recipe: { foreground: { scale: 0.9 } } },
+    }))
+    expect(save.mock.calls.at(-1)?.[0].overrides.ios).toBeUndefined()
   })
 
   it('offers Compare only for an editable desktop project and keeps Doctor/Download bound to Current', async () => {

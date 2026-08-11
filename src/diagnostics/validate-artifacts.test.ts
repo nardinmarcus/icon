@@ -9,6 +9,7 @@ import { androidAdapter } from '../platforms/android/adapter'
 import { iosAdapter } from '../platforms/ios/adapter'
 import { webAdapter } from '../platforms/web/adapter'
 import { resolveTargetDeliveryPlan, type TargetDeliveryPlan } from '../platforms/delivery-plan'
+import { macosPlatformAdapter } from '../platforms/macos/platform-adapter'
 import { validateArtifactGraph } from './validate-artifacts'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z" fill="#fff"/></svg>'
@@ -420,6 +421,54 @@ describe('artifact graph validation', () => {
     }))
 
     await expect(validate(project, tampered)).rejects.toMatchObject({ code: 'ios.appicon.contents-file-reference' })
+  })
+
+  it('rejects macOS Contents.json that differs from the formal AppIcon slots', async () => {
+    const source = await importPathOnlySvg({ name: 'macOS.svg', text: svg, byteLength: svg.length })
+    const project = snapshotProject({ ...createDefaultProject(source), enabledTargets: ['macos'] })
+    const plan = resolveTargetDeliveryPlan(project, 'macos')
+    const nodes = await macosPlatformAdapter.render(plan)
+    const tampered = await Promise.all(nodes.map(async (node) => {
+      if (node.artifactId !== 'macos-appicon-contents') return node
+      const bytes = textBytes(new TextDecoder().decode(node.bytes).replace('AppIcon-16x16@1x.png', 'Layered.png'))
+      return { ...node, bytes, byteLength: bytes.byteLength, sha256: await sha256Hex(bytes) }
+    }))
+
+    await expect(validateArtifactGraph(project, tampered, [plan])).rejects.toMatchObject({
+      code: 'macos.appicon.contents-file-reference',
+    })
+  })
+
+  it('rejects a formal macOS AppIcon PNG that differs from the resolved RenderPlan', async () => {
+    const source = await importPathOnlySvg({ name: 'macOS render.svg', text: svg, byteLength: svg.length })
+    const project = snapshotProject({ ...createDefaultProject(source), enabledTargets: ['macos'] })
+    const plan = resolveTargetDeliveryPlan(project, 'macos')
+    const nodes = await macosPlatformAdapter.render(plan)
+    const bytes = encodeRgbaPng(16, 16, new Uint8ClampedArray(16 * 16 * 4).fill(255))
+    const tampered = await Promise.all(nodes.map(async (node) => node.artifactId === 'macos-appicon-images'
+      && node.variantId === '16-1x'
+      ? { ...node, bytes, byteLength: bytes.byteLength, sha256: await sha256Hex(bytes) }
+      : node))
+
+    await expect(validateArtifactGraph(project, tampered, [plan])).rejects.toMatchObject({
+      code: 'macos.appicon-render',
+    })
+  })
+
+  it('rejects a formal macOS integration README with candidate wording', async () => {
+    const source = await importPathOnlySvg({ name: 'macOS README.svg', text: svg, byteLength: svg.length })
+    const project = snapshotProject({ ...createDefaultProject(source), enabledTargets: ['macos'] })
+    const plan = resolveTargetDeliveryPlan(project, 'macos')
+    const nodes = await macosPlatformAdapter.render(plan)
+    const tampered = await Promise.all(nodes.map(async (node) => {
+      if (node.artifactId !== 'macos-integration-readme') return node
+      const bytes = textBytes('# macOS candidate\n\nCandidate-only delivery.\n')
+      return { ...node, bytes, byteLength: bytes.byteLength, sha256: await sha256Hex(bytes) }
+    }))
+
+    await expect(validateArtifactGraph(project, tampered, [plan])).rejects.toMatchObject({
+      code: 'macos.appicon.readme-formal',
+    })
   })
 
   it('rejects an exact but fully transparent iOS appearance', async () => {

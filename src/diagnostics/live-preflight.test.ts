@@ -29,7 +29,7 @@ function withoutConfirmation(issue: DoctorIssue): Omit<DoctorIssue, 'confirmatio
 }
 
 describe('Live Preflight domain snapshot', () => {
-  it('projects the declared canonical Doctor rules from one editable project snapshot', async () => {
+  it('resolves canonical plans only for the snapshot Enabled Targets, leaving default-off macOS dormant', async () => {
     const modulePath = ['./live', 'preflight'].join('-')
     const {
       createLivePreflightSnapshot,
@@ -48,7 +48,7 @@ describe('Live Preflight domain snapshot', () => {
       },
     })
     const canonicalProject = isolateProject(project)
-    const canonicalPlans = supportedTargets.map(({ id }) => (
+    const canonicalPlans = supportedTargets.filter(({ id }) => canonicalProject.enabledTargets.includes(id)).map(({ id }) => (
       resolveTargetDeliveryPlan(canonicalProject, id)
     ))
     const canonicalIssues = (await evaluateDoctorIssues(canonicalProject, [], canonicalPlans))
@@ -63,6 +63,8 @@ describe('Live Preflight domain snapshot', () => {
       'android.launcher.adaptive.safe-zone',
       'android.play.icon.no-outer-shadow',
     ])
+    expect(canonicalProject.enabledTargets).not.toContain('macos')
+    expect(canonicalPlans.map(({ target }) => target)).toEqual(canonicalProject.enabledTargets)
     expect(snapshot).toMatchObject({
       scope: 'partial',
       projectIdentity: await createDeliveryProjectIdentity(canonicalProject),

@@ -14,7 +14,7 @@ import type {
   Target,
 } from '../model/types'
 import type { DeliveryProfile } from '../platforms/delivery-profile'
-import type { TargetDeliveryPlan } from '../platforms/delivery-plan'
+import { resolveTargetDeliveryPlan, type TargetDeliveryPlan } from '../platforms/delivery-plan'
 import { isSupportedTarget, orderSupportedTargets } from '../platforms/supported-targets'
 import type { AndroidVectorEligibility } from '../platforms/android/eligibility'
 import { foregroundEffectsFixture } from '../render/effects'
@@ -35,7 +35,7 @@ type ReportBackground = Readonly<
 
 export type ResolvedScopeReport = Readonly<{
   target: Target
-  scope: 'adaptive' | 'monochrome' | 'legacy' | 'play-store' | 'any' | 'dark' | 'tinted' | 'regular' | 'maskable'
+  scope: 'adaptive' | 'monochrome' | 'legacy' | 'play-store' | 'any' | 'dark' | 'tinted' | 'regular' | 'maskable' | 'appicon'
   delivery: DeliveryProfile | 'preview-only'
   enabled?: boolean
   shape?: AndroidLegacyShape
@@ -141,8 +141,10 @@ export async function createDoctorReport(
   plans: readonly TargetDeliveryPlan[],
   issues: readonly DoctorIssue[],
 ): Promise<DoctorReport> {
-  const androidPlan = plans.find((plan) => plan.target === 'android')
-  if (!androidPlan || androidPlan.target !== 'android') throw new Error('Doctor requires an Android delivery plan.')
+  const enabledAndroidPlan = plans.find((plan) => plan.target === 'android')
+  const androidPlan = enabledAndroidPlan?.target === 'android'
+    ? enabledAndroidPlan
+    : resolveTargetDeliveryPlan(project, 'android')
   const androidRecipe = androidPlan.renderProjects.base.recipe
   const vectorEligibility = androidPlan.vectorEligibility
   const fixtures = plans

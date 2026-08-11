@@ -19,6 +19,8 @@ import type {
   ArtifactResolutionContext,
   PlatformFixtureBundle,
 } from './fixtures/schema'
+import { resolveMacosDeliveryPlan } from './macos/formal-fixture'
+import type { MacosDeliveryPlan } from './macos/types'
 
 export type ScopeDelivery = DeliveryProfile | 'preview-only'
 
@@ -86,7 +88,11 @@ export type WebTargetDeliveryPlan = Readonly<{
   scopes: readonly [TargetDeliveryScope<'regular'>, TargetDeliveryScope<'maskable'>]
 }>
 
-type SupportedTargetDeliveryPlan = AndroidTargetDeliveryPlan | IosTargetDeliveryPlan | WebTargetDeliveryPlan
+type MacosSupportedDeliveryPlan = MacosDeliveryPlan & Readonly<{
+  scopes: readonly [MacosDeliveryPlan['scope']]
+}>
+
+type SupportedTargetDeliveryPlan = AndroidTargetDeliveryPlan | IosTargetDeliveryPlan | WebTargetDeliveryPlan | MacosSupportedDeliveryPlan
 
 export type TargetDeliveryPlan<TargetName extends Target = Target> = Extract<
   SupportedTargetDeliveryPlan,
@@ -308,12 +314,20 @@ export function resolveTargetDeliveryPlan(
 ): AndroidTargetDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: 'ios'): IosTargetDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: 'web'): WebTargetDeliveryPlan
+export function resolveTargetDeliveryPlan(project: ProjectDocument, target: 'macos'): MacosSupportedDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: Target): TargetDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: Target): TargetDeliveryPlan {
   switch (target) {
     case 'android': return resolveAndroidPlan(project)
     case 'ios': return resolveIosPlan(project)
     case 'web': return resolveWebPlan(project)
+    case 'macos': {
+      const plan = resolveMacosDeliveryPlan(project)
+      return Object.freeze({
+        ...plan,
+        scopes: Object.freeze([plan.scope]) as unknown as readonly [MacosDeliveryPlan['scope']],
+      }) as MacosSupportedDeliveryPlan
+    }
     default: {
       const unsupportedTarget: never = target
       throw new Error(`Unsupported delivery target: ${unsupportedTarget}.`)

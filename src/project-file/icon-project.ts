@@ -22,6 +22,7 @@ import type {
   TargetOverrides,
 } from '../model/types'
 import { fixtureCatalog } from '../platforms/fixtures'
+import { formalMacosFixture } from '../platforms/macos/formal-fixture'
 import {
   projectFileV1Schema,
   projectFileV2Schema,
@@ -124,10 +125,12 @@ function safeFilename(name: string): string {
 function currentFixtureBaselines(
   enabledTargets: readonly string[] = [],
 ): ProjectFileV10['fixtureBaselines'] {
-  return fixtureCatalog.list()
+  const catalogBaselines = fixtureCatalog.list()
     .filter((bundle) => (
-      (bundle.platform !== 'macos' && bundle.platform !== 'windows-win32')
+      bundle.platform !== 'macos'
+      && (bundle.platform !== 'windows-win32'
       || enabledTargets.includes(bundle.platform)
+      )
     ))
     .flatMap((bundle) => [
       {
@@ -145,6 +148,25 @@ function currentFixtureBaselines(
         kind: 'artifact-contract' as const,
       },
     ])
+  const formalMacosBaselines = enabledTargets.includes('macos')
+    ? [
+        {
+          fixtureId: formalMacosFixture.spec.fixtureId,
+          fixtureVersion: formalMacosFixture.spec.fixtureVersion,
+          fixtureHash: formalMacosFixture.spec.fixtureHash,
+          platform: 'macos' as const,
+          kind: 'spec' as const,
+        },
+        {
+          fixtureId: formalMacosFixture.artifacts.fixtureId,
+          fixtureVersion: formalMacosFixture.artifacts.fixtureVersion,
+          fixtureHash: formalMacosFixture.artifacts.fixtureHash,
+          platform: 'macos' as const,
+          kind: 'artifact-contract' as const,
+        },
+      ]
+    : []
+  return [...catalogBaselines, ...formalMacosBaselines]
     .sort((left, right) => left.fixtureId.localeCompare(right.fixtureId))
 }
 

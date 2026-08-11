@@ -19,13 +19,13 @@ describe('governed Supported Target registry', () => {
       { id: 'android', status: 'supported', defaultEnabled: true, deliveryProfile: 'mvp', integrationKey: 'android' },
       { id: 'ios', status: 'supported', defaultEnabled: true, deliveryProfile: 'mvp', integrationKey: 'ios' },
       { id: 'web', status: 'supported', defaultEnabled: true, deliveryProfile: 'mvp', integrationKey: 'web' },
-      { id: 'macos', status: 'reserved', defaultEnabled: false, deliveryProfile: undefined, integrationKey: undefined },
+      { id: 'macos', status: 'supported', defaultEnabled: false, deliveryProfile: 'mvp', integrationKey: 'macos' },
       { id: 'windows-win32', status: 'reserved', defaultEnabled: false, deliveryProfile: undefined, integrationKey: undefined },
     ])
     expect(governedTargetIds).toEqual(['android', 'ios', 'web', 'macos', 'windows-win32'])
-    expect(supportedTargets.map((target) => target.id)).toEqual(['android', 'ios', 'web'])
+    expect(supportedTargets.map((target) => target.id)).toEqual(['android', 'ios', 'web', 'macos'])
     expect(defaultEnabledTargets).toEqual(['android', 'ios', 'web'])
-    expect(isSupportedTarget('macos')).toBe(false)
+    expect(isSupportedTarget('macos')).toBe(true)
     expect(isSupportedTarget('windows-win32')).toBe(false)
     expect(Object.isFrozen(supportedTargetRegistry)).toBe(true)
     expect(supportedTargetRegistry.every(Object.isFrozen)).toBe(true)

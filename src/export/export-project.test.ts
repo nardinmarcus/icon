@@ -391,8 +391,9 @@ describe('atomic export service', () => {
     expect(result.filename).toBe('Atomic-sample.zip')
     expect(plans).toHaveLength(3)
     expect(plans.map((plan) => plan.target)).toEqual(['android', 'ios', 'web'])
-    expect(plans.every((plan) => Object.isFrozen(plan) && Object.isFrozen(plan.renderProjects))).toBe(true)
-    expect(plans.every((plan) => Object.values(plan.renderProjects).every((renderProject) => (
+    const defaultPlans = plans.filter((plan): plan is Exclude<TargetDeliveryPlan, { target: 'macos' }> => plan.target !== 'macos')
+    expect(defaultPlans.every((plan) => Object.isFrozen(plan) && Object.isFrozen(plan.renderProjects))).toBe(true)
+    expect(defaultPlans.every((plan) => Object.values(plan.renderProjects).every((renderProject) => (
       renderProject.recipe !== input.recipe && Object.isFrozen(renderProject.recipe)
     )))).toBe(true)
     expect(result.report.artifacts).toHaveLength(3)
@@ -517,7 +518,7 @@ describe('atomic export service', () => {
     expect(render).not.toHaveBeenCalled()
   })
 
-  it.each(['macos', 'windows-win32'] as const)(
+  it.each(['windows-win32'] as const)(
     'fails closed before validation when governed target %s has no supported delivery',
     async (target) => {
       const verifyFixtures = vi.fn(async () => [])

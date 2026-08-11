@@ -28,10 +28,18 @@ const currentSupportedTargets = [
     deliveryProfile: 'mvp',
     integrationKey: 'web',
   },
+  {
+    id: 'macos',
+    name: 'macOS',
+    detail: 'AppIcon · 1x · 2x',
+    status: 'supported',
+    defaultEnabled: false,
+    deliveryProfile: 'mvp',
+    integrationKey: 'macos',
+  },
 ] as const
 
 const reservedTargets = [
-  { id: 'macos', name: 'macOS', status: 'reserved', defaultEnabled: false },
   { id: 'windows-win32', name: 'Windows Win32', status: 'reserved', defaultEnabled: false },
 ] as const
 

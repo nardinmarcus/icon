@@ -28,7 +28,7 @@
         <dl class="metadata">
           <div>
             <dt>Output targets</dt>
-            <dd>Android · iOS · Web</dd>
+            <dd>Android · iOS · macOS · Web</dd>
           </div>
           <div>
             <dt>Release status</dt>
@@ -61,6 +61,11 @@
           <p>Any is always emitted. Dark and Tinted are emitted only when explicitly enabled. Dark preserves the resolved recipe and must contain transparency. Tinted is converted to grayscale after final composition while preserving alpha. iOS applies the system mask, so do not pre-mask these files.</p>
         </article>
         <article class="platform">
+          <span class="scope-label">macOS</span>
+          <h3>Copy <code>Assets.xcassets/AppIcon.appiconset</code> into the app asset catalog</h3>
+          <p>macOS is off by default; enable it in the workbench before Download. Then select <code>AppIcon</code> as the target App Icon set in Xcode. The formal delivery contains every 1x and 2x slot for 16, 32, 128, 256, and 512 point sizes, with flattened AppIcon PNG files and <code>Contents.json</code> only.</p>
+        </article>
+        <article class="platform">
           <span class="scope-label">Web</span>
           <h3>Merge only the <code>icons</code> member</h3>
           <p>Merge only the <code>icons</code> member from <code>manifest-icons.fragment.json</code> into the application's existing Web App Manifest. Do not replace the whole manifest. Link <code>favicon.ico</code> with <code>rel="icon"</code> and <code>apple-touch-icon.png</code> with <code>rel="apple-touch-icon"</code>; the regular and maskable PWA PNGs are referenced by the fragment.</p>
@@ -72,6 +77,7 @@
         <ul>
           <li><strong>Android:</strong> build with the target project's supported JDK and Android SDK, then inspect legacy, round, adaptive, and themed launcher presentations.</li>
           <li><strong>iOS:</strong> build with the current supported full Xcode, then inspect Any and every enabled appearance.</li>
+          <li><strong>macOS:</strong> build the consuming Xcode project, confirm <code>AppIcon</code> is selected from <code>Assets.xcassets/AppIcon.appiconset</code>, and inspect the installed app icon.</li>
           <li><strong>Web:</strong> build the merged manifest, install the PWA, and confirm regular, maskable, favicon, and Apple touch icon references.</li>
           <li>Return to the workbench and regenerate the entire ZIP if the source or recipe changes; do not mix files from different runs.</li>
         </ul>

@@ -4,7 +4,7 @@
 
 ![Calibrated icon preview with platform mask, safe zone, and Icon Doctor](assets/readme/hero.svg)
 
-**Compile one image, catalog icon, or short text source into validated Android, iOS, and Web app-icon packages, with governed platform masks and safe zones, entirely in the browser.**
+**Compile one image, catalog icon, or short text source into validated Android, iOS, Web, and opt-in macOS AppIcon packages, with governed platform masks and safe zones, entirely in the browser.**
 
 Status: **Web technical preview / limited release** (`v0.1.0`, private package). Not a public MVP claim.
 
@@ -12,10 +12,10 @@ Status: **Web technical preview / limited release** (`v0.1.0`, private package).
 
 [PLAN.md](PLAN.md) carries the complete implementation ledger; the full [GitHub Issues tracker](https://github.com/nardinmarcus/icon/issues) carries live work status. [#100](https://github.com/nardinmarcus/icon/issues/100) governs its product program and child tickets only, not independent maintenance, delivery, or qualification work.
 
-- **Supported now:** Android, iOS, and Web. New projects enable all three by default.
-- **Reserved, not Supported:** macOS and Windows Win32. Candidate compilers and fixtures exist, but neither target can be enabled or included in Download until its independent official-toolchain and Workbench acceptance closes.
+- **Supported now:** Android, iOS, Web, and opt-in macOS. New projects enable Android, iOS, and Web by default; enable macOS explicitly for the formal AppIcon Asset Catalog.
+- **Reserved, not Supported:** Windows Win32. Its candidate compiler and fixtures do not make it enableable or downloadable.
 - **Delivered Workbench additions:** Live Preflight and Pasted SVG are in `main`, and #111/#115 are closed. PNG Extras has a deterministic compiler/service, a bilingual Workbench, and six governed request-error surfaces.
-- **Not complete in this baseline:** the complete Enabled Target Artifact Gallery, supported-device Project Share evidence, full Unicode Registered Font authoring, the Recipe Preset UI/lifecycle, explicit PNG Extras Cancel/focus and authorized maximum-request performance evidence, WebP Extras, complete SVG Extras, the combined Extras Bundle, macOS/Windows enablement, cross-capability closure, and Public MVP Release Qualification.
+- **Not complete in this baseline:** supported-device Project Share evidence, full Unicode Registered Font authoring, the Recipe Preset UI/lifecycle, explicit PNG Extras Cancel/focus and authorized maximum-request performance evidence, WebP Extras, complete SVG Extras, the combined Extras Bundle, Windows enablement, cross-capability closure, and Public MVP Release Qualification.
 - **Delivery status:** whether the existing online deployment corresponds to current `main` remains stale / UNPROVEN. [#157](https://github.com/nardinmarcus/icon/issues/157) is the independent `needs-info` current-main Web Technical Preview delivery lane, not Public MVP Release Qualification.
 
 ## Quick start
@@ -41,7 +41,7 @@ You bring an existing mark (catalog icon, image, safe SVG, or short ASCII text),
 ## Features
 
 - **Sources:** governed offline and open-source icon catalogs plus Iconify discovery; local PNG / JPEG / static WebP / safe SVG choose, drop, and clipboard intake; pasted raw SVG text through the same safe-SVG contract; short ASCII text with 12 built-in licensed fonts; labeled samples
-- **Targets:** Supported Android (adaptive, legacy, monochrome / themed, Play Store 512), iOS AppIcon catalog (Any, optional Dark / Tinted), and Web (favicon, touch, regular + maskable PWA icons, manifest fragment)
+- **Targets:** Supported Android (adaptive, legacy, monochrome / themed, Play Store 512), iOS AppIcon catalog (Any, optional Dark / Tinted), Web (favicon, touch, regular + maskable PWA icons, manifest fragment), and explicitly enabled macOS AppIcon Asset Catalog (ten flattened PNG slots, `Contents.json`, integration README)
 - **Calibrated preview:** platform masks, safe-zone guides, Home Screen / Canvas scenes, desktop A/B Compare, and a read-only Layers summary
 - **Scenario Gallery:** governed Android, iOS, and Web Preview Contexts, explicitly separate from compiled proof
 - **Artifact inspection:** Manifest-backed Download Review plus an active-target Artifact Gallery built from real compiled bytes
@@ -71,7 +71,7 @@ The Workbench UI is available in English and Simplified Chinese. Machine identif
 
 1. Import normalizes the Source into one Icon Project (shared recipe + sparse target overrides).
 2. One immutable Delivery Compilation Attempt snapshots the project and governed dependency identities.
-3. Render plans and platform adapters produce real Android / iOS / Web Artifact bytes from versioned fixtures.
+3. Render plans and platform adapters produce real Android / iOS / Web / explicitly enabled macOS Artifact bytes from versioned fixtures.
 4. Immutable Delivery Manifest revisions are the sole file inventory for Download Review, Artifact Gallery, Icon Doctor projection, and final delivery.
 5. After review, the same attempt packages the final Manifest entries plus the canonical Doctor report, then reopens the ZIP to verify closure and hashes.
 

@@ -323,6 +323,7 @@ export type TargetRecipeContext = Readonly<
   | { target: 'android'; subconfig?: 'monochrome' | 'legacy' | 'play-store' }
   | { target: 'ios'; appearance?: 'dark' | 'tinted' }
   | { target: 'web'; subconfig?: 'maskable' }
+  | { target: 'macos' }
 >
 
 export type AppliedRecipePresetProvenance = Readonly<{

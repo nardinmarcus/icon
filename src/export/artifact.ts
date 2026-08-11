@@ -61,7 +61,7 @@ export function artifactArchivePath(node: StagedArtifactNode): string {
   return isPlatformArtifact(node) ? `${node.target}/${node.relativePath}` : node.relativePath
 }
 
-type AdapterArtifactTarget<TargetName extends string> = TargetName extends Target ? Target : TargetName
+type AdapterArtifactTarget<TargetName extends string> = TargetName extends 'macos' ? TargetName : TargetName extends Target ? Target : TargetName
 
 export type PlatformAdapter<
   TargetName extends string = Target,

@@ -9,6 +9,7 @@ import { createRasterImporter } from '../import/raster'
 import { encodeRgbaPng } from '../export/png'
 import type { ImportedRaster, ImportedSource, ImportedText, ProjectDocument, SourceOrigin } from '../model/types'
 import { sourceExampleCatalog } from '../source-examples/catalog'
+import { formalMacosFixture } from '../platforms/macos/formal-fixture'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#fff"/></svg>'
 
@@ -198,6 +199,21 @@ describe('.icon-project', () => {
     if (opened.mode !== 'editable') throw new Error('Expected editable governed target identities.')
     expect(opened.project.enabledTargets).toEqual(['web', 'macos', 'windows-win32'])
     expect((await saveIconProject(opened.project)).bytes).toEqual(saved.bytes)
+  })
+
+  it('persists the formal macOS fixture baseline only when macOS delivery is explicitly enabled', async () => {
+    const base = await project()
+    const input = snapshotProject({ ...base, enabledTargets: ['macos'] })
+
+    const saved = await saveIconProject(input)
+    const document = JSON.parse(new TextDecoder().decode(unpackZip(saved.bytes)['project.json'])) as {
+      fixtureBaselines: readonly { platform: string; fixtureId: string }[]
+    }
+    expect(document.fixtureBaselines.filter((fixture) => fixture.platform === 'macos')).toMatchObject([
+      { platform: 'macos', fixtureId: formalMacosFixture.spec.fixtureId },
+      { platform: 'macos', fixtureId: formalMacosFixture.artifacts.fixtureId },
+    ])
+    expect(await openIconProject(saved.bytes)).toEqual({ mode: 'editable', project: input, fixtureDifferences: [] })
   })
 
   it('rebuilds path filled bounds while round-tripping Trim without persisting derived geometry', async () => {
