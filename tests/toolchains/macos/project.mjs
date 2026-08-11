@@ -19,7 +19,7 @@ const INJECTED_PROJECT_FILES = Object.freeze(MACOS_CANDIDATE_FILES.filter(({ kin
 const TARGET_RELEASE_CONFIGURATION = 'B10000000000000000000013 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {'
 
 const REQUIRED_TARGET_RELEASE_SETTINGS = Object.freeze([
-  'EXTRACT_APP_INTENTS_METADATA = NO;',
+  'LM_SKIP_METADATA_EXTRACTION = YES;',
   'INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.graphics-design;',
 ])
 
@@ -41,6 +41,9 @@ function requireTargetReleaseSettings(project) {
   )
   for (const setting of REQUIRED_TARGET_RELEASE_SETTINGS) {
     if (!releaseSettings.includes(setting)) fail(`target Release configuration is missing ${setting}`)
+  }
+  if (releaseSettings.includes('EXTRACT_APP_INTENTS_METADATA')) {
+    fail('target Release configuration still uses legacy EXTRACT_APP_INTENTS_METADATA.')
   }
   return REQUIRED_TARGET_RELEASE_SETTINGS
 }
