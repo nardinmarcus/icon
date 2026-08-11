@@ -34,20 +34,46 @@ test('build log is fail-closed for warning, error, nonzero, timeout, and unknown
   ]) assert.throws(() => verifyBuildLog(result), /NON_PASS/)
 })
 
-test('assetutil proof requires exactly the ten governed mac slots and rejects ungoverned AppIcon renditions', () => {
+test('assetutil accepts the Xcode 26.6 Icon Image leaves without Idiom and rejects invalid AppIcon shapes', () => {
   const sizes = [16, 32, 128, 256, 512]
-  const assetInfo = sizes.flatMap((size) => [1, 2].map((scale) => ({
+  const leaves = sizes.flatMap((size) => [1, 2].map((scale) => ({
     Name: 'AppIcon',
-    Idiom: 'mac',
+    RenditionType: 'Icon Image',
     Scale: scale,
     PixelWidth: size * scale,
     PixelHeight: size * scale,
   })))
+  const assetInfo = [{
+    Name: 'AppIcon',
+    RenditionType: 'MultiSized Image',
+    Renditions: leaves,
+  }]
+
   assert.equal(inspectMacosAppIconRenditions(assetInfo).slots.length, 10)
-  assert.throws(() => inspectMacosAppIconRenditions(assetInfo.slice(1)), /missing/i)
-  assert.throws(() => inspectMacosAppIconRenditions([...assetInfo, {
-    Name: 'AppIcon', Idiom: 'mac', Scale: 1, PixelWidth: 1024, PixelHeight: 1024,
+  for (const idiom of ['universal', 'iphone']) {
+    assert.throws(() => inspectMacosAppIconRenditions([{
+      ...assetInfo[0],
+      Renditions: [{ ...leaves[0], Idiom: idiom }, ...leaves.slice(1)],
+    }]), /ungoverned/i)
+  }
+  assert.throws(() => inspectMacosAppIconRenditions([{
+    ...assetInfo[0], Renditions: leaves.slice(1),
+  }]), /missing/i)
+  assert.throws(() => inspectMacosAppIconRenditions([{
+    ...assetInfo[0], Renditions: [...leaves, { ...leaves[0] }],
   }]), /ungoverned/i)
+  assert.throws(() => inspectMacosAppIconRenditions([{
+    ...assetInfo[0],
+    Renditions: [...leaves, {
+      Name: 'AppIcon', RenditionType: 'Icon Image', Scale: 1, PixelWidth: 1024, PixelHeight: 1024,
+    }],
+  }]), /ungoverned/i)
+  assert.throws(() => inspectMacosAppIconRenditions([{
+    ...assetInfo[0], Renditions: [{ ...leaves[0], Appearance: 'dark' }, ...leaves.slice(1)],
+  }]), /unsupported Appearance/i)
+  assert.throws(() => inspectMacosAppIconRenditions([{
+    ...assetInfo[0], Renditions: [{ ...leaves[0], Layer: 0 }, ...leaves.slice(1)],
+  }]), /unsupported Layer/i)
 })
 
 test('toolchain probes are sanitized before persistence and mismatches name exact fields and values', () => {
