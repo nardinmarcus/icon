@@ -415,3 +415,4 @@
 
 - When adding a pinned deployment CLI, generate the lockfile in an isolated worktree with an exact package version and a nested install strategy; reject a default lockfile refresh that rewrites unrelated transitive packages before copying the reviewed lockfile into the implementation worktree.
 - Deployment contract tests that spawn real CLIs must set a finite child timeout and assert spawn errors separately; clean their exclusive evidence roots by unlinking entries and removing only empty directories, never with recursive force deletion.
+- Exercise a deployment provenance verifier against the real post-`npm ci` dependency tree before release preflight. npm may install executable aliases as hardlinks; accept them only when every filesystem link to the inode is inside the sealed tree, and reject any unobserved external alias.

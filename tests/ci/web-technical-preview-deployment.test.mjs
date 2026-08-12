@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import {
   chmod,
+  link,
   mkdir,
   mkdtemp,
   readFile,
   readdir,
   realpath,
   rmdir,
+  stat,
+  truncate,
   unlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -205,6 +209,15 @@ test('creates and verifies a closed-role deployment provenance receipt', async (
   assert.equal(verified.status, 0, verified.stdout || verified.stderr)
   assert.equal(verified.stdout, '')
 
+  await writeFile(path.join(controlledRoot, 'unrelated-root-sibling'), 'not selected\n')
+  const siblingChurn = runProvenanceManifest([
+    'verify',
+    '--manifest', manifestPath,
+    '--root', controlledRoot,
+    '--expected-role', 'wrangler-executable-closure-v1',
+  ])
+  assert.equal(siblingChurn.status, 0, siblingChurn.stdout || siblingChurn.stderr)
+
   await writeFile(path.join(controlledRoot, 'package-lock.json'), '{"lockfileVersion":2}\n')
   const drifted = runProvenanceManifest([
     'verify',
@@ -312,4 +325,137 @@ test('binds a bounded installed dependency tree for Wrangler execution', async (
 
   await writeFile(path.join(wranglerRoot, 'bin', 'wrangler.js'), 'drifted\n')
   assert.equal(runProvenanceManifest(verifiedArguments).status, 78)
+})
+
+test('accepts only a complete hardlink set inside the frozen dependency tree', async (context) => {
+  const temporaryRoot = await realpath(
+    await mkdtemp(path.join(tmpdir(), 'icon-wrangler-hardlinks.')),
+  )
+  context.after(() => removeOwnedTree(temporaryRoot))
+  const controlledRoot = path.join(temporaryRoot, 'controlled')
+  const wranglerRoot = path.join(controlledRoot, 'node_modules', 'wrangler')
+  const primaryBinary = path.join(wranglerRoot, 'node_modules', 'workerd', 'bin', 'workerd')
+  const platformBinary = path.join(
+    wranglerRoot,
+    'node_modules',
+    'workerd',
+    'node_modules',
+    '@cloudflare',
+    'workerd-darwin-arm64',
+    'bin',
+    'workerd',
+  )
+  const specPath = path.join(temporaryRoot, 'spec.json')
+  const manifestPath = path.join(temporaryRoot, 'manifest.json')
+  await mkdir(path.dirname(primaryBinary), { recursive: true })
+  await mkdir(path.dirname(platformBinary), { recursive: true })
+  await writeFile(primaryBinary, 'frozen-workerd-bytes\n')
+  await link(primaryBinary, platformBinary)
+  const treeLimits = {
+    maxDepth: 12,
+    maxDirectories: 30,
+    maxEntries: 60,
+    maxFileBytes: 1024,
+    maxFiles: 20,
+    maxTotalBytes: 4096,
+  }
+  await writeFile(specPath, `${JSON.stringify({
+    format: 'icon-deployment-provenance-spec-v1',
+    role: 'wrangler-executable-closure-v1',
+    root: controlledRoot,
+    records: [{ kind: 'tree', path: 'node_modules/wrangler', limits: treeLimits }],
+  })}\n`, { mode: 0o600 })
+  await chmod(specPath, 0o600)
+
+  const created = runProvenanceManifest([
+    'create', '--spec', specPath, '--manifest', manifestPath,
+  ])
+  assert.equal(created.status, 0, created.stdout || created.stderr)
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  assert.equal(manifest.records[0].hardlinkGroupCount, 1)
+  assert.equal(manifest.records[0].hardlinkPathCount, 2)
+
+  const verifiedArguments = [
+    'verify',
+    '--manifest', manifestPath,
+    '--root', controlledRoot,
+    '--expected-role', 'wrangler-executable-closure-v1',
+  ]
+  assert.equal(runProvenanceManifest(verifiedArguments).status, 0)
+
+  await link(primaryBinary, path.join(controlledRoot, 'outside-workerd'))
+  assert.equal(runProvenanceManifest(verifiedArguments).status, 78)
+})
+
+const runPostObservationHardlinkRace = async (context, initialPathCount) => {
+  const temporaryRoot = await realpath(
+    await mkdtemp(path.join(tmpdir(), `icon-wrangler-link-${initialPathCount}-race.`)),
+  )
+  context.after(() => removeOwnedTree(temporaryRoot))
+  const controlledRoot = path.join(temporaryRoot, 'controlled')
+  const wranglerRoot = path.join(controlledRoot, 'node_modules', 'wrangler')
+  const linkedRoot = path.join(wranglerRoot, 'a-linked')
+  const primaryBinary = path.join(linkedRoot, 'workerd')
+  const sentinelPath = path.join(wranglerRoot, 'z-sentinel.bin')
+  const externalAlias = path.join(controlledRoot, 'outside-workerd')
+  const specPath = path.join(temporaryRoot, 'spec.json')
+  const manifestPath = path.join(temporaryRoot, 'manifest.json')
+  await mkdir(linkedRoot, { recursive: true })
+  await writeFile(primaryBinary, 'frozen-workerd-bytes\n')
+  if (initialPathCount === 2) {
+    await link(primaryBinary, path.join(linkedRoot, 'workerd-platform'))
+  }
+  await writeFile(sentinelPath, '')
+  await truncate(sentinelPath, 256 * 1024 * 1024)
+  const oldAccessTime = new Date('2000-01-01T00:00:00.000Z')
+  await utimes(sentinelPath, oldAccessTime, new Date())
+  const initialAccessTime = (await stat(sentinelPath)).atimeMs
+  await writeFile(specPath, `${JSON.stringify({
+    format: 'icon-deployment-provenance-spec-v1',
+    role: 'wrangler-executable-closure-v1',
+    root: controlledRoot,
+    records: [{
+      kind: 'tree',
+      path: 'node_modules/wrangler',
+      limits: {
+        maxDepth: 8,
+        maxDirectories: 20,
+        maxEntries: 50,
+        maxFileBytes: 512 * 1024 * 1024,
+        maxFiles: 20,
+        maxTotalBytes: 512 * 1024 * 1024,
+      },
+    }],
+  })}\n`, { mode: 0o600 })
+  await chmod(specPath, 0o600)
+
+  const child = spawn(process.execPath, [
+    provenanceManifestPath,
+    'create', '--spec', specPath, '--manifest', manifestPath,
+  ], { stdio: ['ignore', 'pipe', 'pipe'], timeout: 5_000 })
+  let stdout = ''
+  let stderr = ''
+  child.stdout.setEncoding('utf8')
+  child.stderr.setEncoding('utf8')
+  child.stdout.on('data', (chunk) => { stdout += chunk })
+  child.stderr.on('data', (chunk) => { stderr += chunk })
+  const completion = new Promise((resolve, reject) => {
+    child.once('error', reject)
+    child.once('close', (code, signal) => resolve({ code, signal }))
+  })
+  const deadline = Date.now() + 4_000
+  while ((await stat(sentinelPath)).atimeMs === initialAccessTime && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  assert.notEqual((await stat(sentinelPath)).atimeMs, initialAccessTime)
+  await link(primaryBinary, externalAlias)
+  const result = await completion
+  return { result, output: stdout || stderr }
+}
+
+test('rejects a tree-external hardlink added after any file identity was observed', async (context) => {
+  for (const initialPathCount of [1, 2]) {
+    const { result, output } = await runPostObservationHardlinkRace(context, initialPathCount)
+    assert.deepEqual(result, { code: 78, signal: null }, output)
+  }
 })
