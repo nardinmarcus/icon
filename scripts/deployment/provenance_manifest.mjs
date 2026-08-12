@@ -120,13 +120,35 @@ const statIdentity = (metadata) => ({
   inode: metadata.ino.toString(),
   mode: safeInteger(Number(metadata.mode & 0o777n)),
   mtimeNs: metadata.mtimeNs.toString(),
+  nlink: safeInteger(Number(metadata.nlink)),
   size: safeInteger(Number(metadata.size)),
+  uid: safeInteger(Number(metadata.uid)),
+})
+
+const rootDirectoryIdentity = (metadata) => ({
+  device: metadata.dev.toString(),
+  gid: safeInteger(Number(metadata.gid)),
+  inode: metadata.ino.toString(),
+  mode: safeInteger(Number(metadata.mode & 0o777n)),
   uid: safeInteger(Number(metadata.uid)),
 })
 
 const sameIdentity = (first, second) => {
   try {
     assert.deepEqual(statIdentity(first), statIdentity(second))
+    return true
+  } catch {
+    return false
+  }
+}
+
+const matchesObservedIdentity = (observed, metadata) => {
+  const current = statIdentity(metadata)
+  const recorded = Object.fromEntries(
+    Object.keys(current).map((key) => [key, observed[key]]),
+  )
+  try {
+    assert.deepEqual(current, recorded)
     return true
   } catch {
     return false
@@ -146,7 +168,7 @@ const digestFileHandle = async (handle) => {
   return digest.digest('hex')
 }
 
-const observeFile = async (root, record) => {
+const observeFile = async (root, record, { allowHardlinks = false } = {}) => {
   exactKeys(record, ['kind', 'path'])
   if (record.kind !== 'file') blocked()
   const relativePath = safeRelativePath(record.path)
@@ -154,7 +176,11 @@ const observeFile = async (root, record) => {
   const physicalPath = await realpath(absolutePath).catch(blocked)
   if (physicalPath !== absolutePath) blocked()
   const beforePath = await lstat(absolutePath, { bigint: true }).catch(blocked)
-  if (!beforePath.isFile() || beforePath.isSymbolicLink() || beforePath.nlink !== 1n) blocked()
+  if (
+    !beforePath.isFile()
+    || beforePath.isSymbolicLink()
+    || (!allowHardlinks && beforePath.nlink !== 1n)
+  ) blocked()
   const handle = await open(absolutePath, constants.O_RDONLY | constants.O_NOFOLLOW).catch(blocked)
   try {
     const beforeHandle = await handle.stat({ bigint: true })
@@ -275,6 +301,8 @@ const observeTree = async (root, record) => {
     directoryCount: 0,
     entryCount: 0,
     fileCount: 0,
+    files: [],
+    hardlinkGroups: new Map(),
     symlinkCount: 0,
     totalBytes: 0,
   }
@@ -310,7 +338,22 @@ const observeTree = async (root, record) => {
         if (state.totalBytes + fileSize > limits.maxTotalBytes) blocked()
         state.fileCount += 1
         state.totalBytes += fileSize
-        const observed = await observeFile(root, { kind: 'file', path: relativeChild })
+        const observed = await observeFile(
+          root,
+          { kind: 'file', path: relativeChild },
+          { allowHardlinks: true },
+        )
+        state.files.push({ absolutePath: absoluteChild, observed })
+        if (observed.nlink > 1) {
+          const identity = `${observed.device}:${observed.inode}`
+          const group = state.hardlinkGroups.get(identity) ?? {
+            expectedPathCount: observed.nlink,
+            observedPathCount: 0,
+          }
+          if (group.expectedPathCount !== observed.nlink) blocked()
+          group.observedPathCount += 1
+          state.hardlinkGroups.set(identity, group)
+        }
         addRecord(observed)
       } else if (metadata.isSymbolicLink()) {
         reserveEntry()
@@ -331,10 +374,25 @@ const observeTree = async (root, record) => {
   }
 
   await walk(absoluteRoot, relativePath, 0)
+  for (const file of state.files) {
+    const current = await lstat(file.absolutePath, { bigint: true }).catch(blocked)
+    if (
+      !current.isFile()
+      || current.isSymbolicLink()
+      || !matchesObservedIdentity(file.observed, current)
+    ) blocked()
+  }
+  let hardlinkPathCount = 0
+  for (const group of state.hardlinkGroups.values()) {
+    if (group.observedPathCount !== group.expectedPathCount) blocked()
+    hardlinkPathCount += group.observedPathCount
+  }
   return {
     directoryCount: state.directoryCount,
     entryCount: state.entryCount,
     fileCount: state.fileCount,
+    hardlinkGroupCount: state.hardlinkGroups.size,
+    hardlinkPathCount,
     kind: 'tree',
     limits,
     path: relativePath,
@@ -356,7 +414,7 @@ const observeRecord = async (root, record) => {
 
 const observeRoot = async (root) => {
   const metadata = await requirePhysicalDirectory(root)
-  return statIdentity(metadata)
+  return rootDirectoryIdentity(metadata)
 }
 
 const canonicalize = (value) => {
