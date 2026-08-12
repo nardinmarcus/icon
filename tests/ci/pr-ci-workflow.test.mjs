@@ -4,6 +4,7 @@ import test from 'node:test'
 
 const workflowUrl = new URL('../../.github/workflows/verify.yml', import.meta.url)
 const playwrightConfigUrl = new URL('../../playwright.config.ts', import.meta.url)
+const packageJsonUrl = new URL('../../package.json', import.meta.url)
 const smokeJourneys = [
   [new URL('../e2e/accessibility.spec.ts', import.meta.url), 'keeps Open Project as the single visible Tab stop'],
   [new URL('../e2e/appearance-preference.spec.ts', import.meta.url), 'keeps exactly one OS-matching theme color when all built modules abort'],
@@ -22,6 +23,12 @@ const jobSource = (workflow, id) => {
 
 const runSteps = (source) =>
   [...source.matchAll(/^\s+- run: ([^|\n].*)$/gm)].map((match) => match[1])
+
+test('CI contract collects every repository CI contract test', async () => {
+  const packageJson = JSON.parse(await readFile(packageJsonUrl, 'utf8'))
+
+  assert.equal(packageJson.scripts['test:ci-contract'], 'node --test tests/ci/*.test.mjs')
+})
 
 test('PR verification builds once and reuses the artifact across three browsers', async () => {
   const workflow = await readFile(workflowUrl, 'utf8')

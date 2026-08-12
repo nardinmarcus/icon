@@ -410,3 +410,8 @@
 # Issue #96 WebKit production verifier lessons
 
 - A CONNECT rejected by a test-only localhost cutoff proxy is not an origin fallback. Keep local `rejectedAttempts` as diagnostics, but judge the offline authority boundary by zero post-cutoff successful upstream connections and zero bytes forwarded to the frozen origin; do not turn connection-pool retry noise into a stricter product contract.
+
+# Issue #157 Web Technical Preview deployment lessons
+
+- When adding a pinned deployment CLI, generate the lockfile in an isolated worktree with an exact package version and a nested install strategy; reject a default lockfile refresh that rewrites unrelated transitive packages before copying the reviewed lockfile into the implementation worktree.
+- Deployment contract tests that spawn real CLIs must set a finite child timeout and assert spawn errors separately; clean their exclusive evidence roots by unlinking entries and removing only empty directories, never with recursive force deletion.
