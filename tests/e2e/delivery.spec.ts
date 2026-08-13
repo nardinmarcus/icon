@@ -1455,8 +1455,8 @@ test('keeps canonical preview pixels identical between Home Screen and Canvas fo
 
   const homeScreen = page.getByRole('radio', { name: 'Home Screen' })
   const canvas = page.getByRole('radio', { name: 'Canvas' })
-  await expect(homeScreen).toHaveAttribute('aria-checked', 'true')
-  await expect(page.getByText('Preview · Android / Adaptive · Home Screen', { exact: true })).toBeVisible()
+  await expect(canvas).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByText('Preview · Android / Adaptive · Canvas', { exact: true })).toBeVisible()
 
   const scopes = [
     { target: 'Android', names: ['Adaptive', 'Monochrome', 'Legacy', 'Play Store'] },
@@ -3399,15 +3399,15 @@ test('enables and delivers explicit iOS Dark and Tinted appearance variants', as
   const scopes = page.getByRole('group', { name: 'iOS override scope' })
 
   await scopes.getByRole('button', { name: 'Dark' }).click()
-  await expect(page.getByText('Preview · iOS / Dark · Home Screen')).toBeVisible()
+  await expect(page.getByText('Preview · iOS / Dark · Canvas')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enable iOS Dark appearance' })).toBeVisible()
   await page.getByRole('button', { name: 'Enable iOS Dark appearance' }).click()
-  await expect(page.getByRole('alert')).toContainText('Dark appearance requires a transparent background')
+  await expect(page.getByText('Dark appearance requires a transparent background', { exact: false }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Use transparent background' }).click()
   await expect(page.getByText('Dark appearance background transparency is explicit in this scope.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByRole('alert')).toContainText('Dark appearance requires a transparent background')
+  await expect(page.getByText('Dark appearance requires a transparent background', { exact: false }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(page.getByText('Dark appearance background transparency is explicit in this scope.')).toBeVisible()
 

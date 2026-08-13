@@ -1746,6 +1746,15 @@ describe('App', () => {
     expect(preview).toContainElement(screen.getByRole('heading', { name: 'Live Preview' }))
     expect(scenarios).toContainElement(screen.getByRole('region', { name: 'Scenario Gallery' }))
     expect(preview).not.toContainElement(screen.getByRole('region', { name: 'Scenario Gallery' }))
+    expect(preview).toContainElement(screen.getByTestId('canvas-scene'))
+    const artifactGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const previewStage = preview.querySelector('[data-scene]')
+    const doctor = screen.getByRole('heading', { name: 'Icon Doctor' }).closest('section')
+    expect(preview).toContainElement(artifactGallery)
+    expect(previewStage).not.toBeNull()
+    expect(doctor).not.toBeNull()
+    expect(previewStage?.compareDocumentPosition(artifactGallery)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(doctor?.compareDocumentPosition(artifactGallery)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(container.querySelectorAll('[data-workbench-step]')).toHaveLength(0)
   })
 
@@ -1958,7 +1967,7 @@ describe('App', () => {
     expect(screen.getByRole('slider', { name: 'Foreground scale' })).toHaveFocus()
   })
 
-  it('defaults a valid source to one keyboard-operable Home Screen scene selection', async () => {
+  it('defaults a valid source to the calibrated Canvas while keeping both scenes keyboard-operable', async () => {
     const { container } = render(<App recovery={memoryRecovery().service} />)
 
     expect(screen.queryByRole('radiogroup', { name: 'Preview scene' })).not.toBeInTheDocument()
@@ -1974,26 +1983,26 @@ describe('App', () => {
     const homeScreen = within(sceneSelector).getByRole('radio', { name: 'Home Screen' })
     const canvas = within(sceneSelector).getByRole('radio', { name: 'Canvas' })
     expect(within(sceneSelector).getAllByRole('radio')).toHaveLength(2)
-    expect(homeScreen).toHaveAttribute('aria-checked', 'true')
-    expect(canvas).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByTestId('home-screen-scene')).toBeVisible()
-    expect(screen.getByText('Preview · Android / Adaptive · Home Screen')).toBeVisible()
-
-    homeScreen.focus()
-    fireEvent.keyDown(homeScreen, { key: 'End' })
-    expect(canvas).toHaveFocus()
+    expect(homeScreen).toHaveAttribute('aria-checked', 'false')
     expect(canvas).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByTestId('home-screen-scene')).not.toBeInTheDocument()
     expect(screen.getByTestId('canvas-scene')).toBeVisible()
     expect(screen.getByText('Preview · Android / Adaptive · Canvas')).toBeVisible()
 
+    canvas.focus()
     fireEvent.keyDown(canvas, { key: 'Home' })
     expect(homeScreen).toHaveFocus()
     expect(homeScreen).toHaveAttribute('aria-checked', 'true')
-    fireEvent.keyDown(homeScreen, { key: 'ArrowRight' })
+    expect(screen.getByTestId('home-screen-scene')).toBeVisible()
+    expect(screen.getByText('Preview · Android / Adaptive · Home Screen')).toBeVisible()
+
+    fireEvent.keyDown(homeScreen, { key: 'End' })
     expect(canvas).toHaveFocus()
+    expect(canvas).toHaveAttribute('aria-checked', 'true')
     fireEvent.keyDown(canvas, { key: 'ArrowLeft' })
     expect(homeScreen).toHaveFocus()
+    fireEvent.keyDown(homeScreen, { key: 'ArrowRight' })
+    expect(canvas).toHaveFocus()
   })
 
   it('keeps keyboard Scenario Gallery selection outside project, history, recovery, Doctor, and Download', async () => {
@@ -2015,6 +2024,9 @@ describe('App', () => {
     const selector = within(gallery).getByRole('radiogroup', { name: 'Governed preview scenarios' })
     const scenarios = within(selector).getAllByRole('radio')
     expect(scenarios).toHaveLength(12)
+    expect(scenarios.every((scenario) => (
+      scenario.querySelector('canvas[data-scenario-preview]')?.getAttribute('aria-hidden') === 'true'
+    ))).toBe(true)
     expect(scenarios.map((scenario) => scenario.textContent)).toEqual(expect.arrayContaining([
       expect.stringContaining('Adaptive'),
       expect.stringContaining('Themed'),
@@ -2039,7 +2051,7 @@ describe('App', () => {
     expect(maskable).toHaveFocus()
     expect(maskable).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('button', { name: 'Preview Web' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Preview · Web / Maskable · Home Screen')).toBeVisible()
+    expect(screen.getByText('Preview · Web / Maskable · Canvas')).toBeVisible()
     expect(screen.getByRole('group', { name: 'Web Maskable calibration guides' })).toBeVisible()
     expect(within(gallery).getByText('Selection changes only this read-only preview.')).toBeVisible()
 
@@ -2050,7 +2062,7 @@ describe('App', () => {
       [/Web · maskable PWA · Preview only/, 'web-maskable-pwa', '192/512px · maskable · 80% safe zone'],
     ] as const) {
       fireEvent.click(within(gallery).getByRole('radio', { name }))
-      expect(screen.getByTestId('home-screen-scene')).toHaveAttribute('data-scenario', scenarioId)
+      expect(screen.getByTestId('canvas-scene')).toHaveAttribute('data-scenario', scenarioId)
       expect(within(gallery).getByText(authority, { exact: false })).toBeVisible()
     }
     expect(save).not.toHaveBeenCalled()
@@ -2082,7 +2094,7 @@ describe('App', () => {
     expect(favicon).toBeDisabled()
     fireEvent.click(favicon)
     expect(screen.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Preview · Android / Adaptive · Home Screen')).toBeVisible()
+    expect(screen.getByText('Preview · Android / Adaptive · Canvas')).toBeVisible()
 
     const adaptive = within(gallery).getByRole('radio', { name: /Android · Adaptive/ })
     const tinted = within(gallery).getByRole('radio', { name: /iOS · Tinted/ })
@@ -2106,8 +2118,8 @@ describe('App', () => {
     fireEvent.click(appIcon)
 
     expect(screen.getByRole('button', { name: 'Preview macOS' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Preview · macOS / AppIcon · Home Screen')).toBeVisible()
-    expect(screen.getByTestId('home-screen-scene')).toHaveAttribute('data-scenario', 'macos-appicon')
+    expect(screen.getByText('Preview · macOS / AppIcon · Canvas')).toBeVisible()
+    expect(screen.getByTestId('canvas-scene')).toHaveAttribute('data-scenario', 'macos-appicon')
     expect(within(gallery).getByText('16/32/128/256/512pt · 1x/2x · 10 AppIcon slots', { exact: false })).toBeVisible()
     expect(gallery).toHaveTextContent('not compiled Artifacts, platform proof, device certification, or Download evidence')
 
@@ -2214,13 +2226,13 @@ describe('App', () => {
     expect(within(scopes).getByRole('button', { name: 'Play Store' })).toBeVisible()
 
     fireEvent.click(within(scopes).getByRole('button', { name: 'Legacy' }))
-    expect(screen.getByText('Preview · Android / Legacy · Home Screen')).toBeVisible()
+    expect(screen.getByText('Preview · Android / Legacy · Canvas')).toBeVisible()
     expect(screen.getByRole('radio', { name: 'Square' })).toBeChecked()
     expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
     fireEvent.click(within(scopes).getByRole('button', { name: 'Play Store' }))
-    expect(screen.getByText('Preview · Android / Play Store · Home Screen')).toBeVisible()
+    expect(screen.getByText('Preview · Android / Play Store · Canvas')).toBeVisible()
     expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
   })
@@ -2687,17 +2699,18 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
     const baseline = screen.getByRole('group', { name: /A · Baseline/ })
-    expect(baseline).toHaveTextContent('Home')
+    expect(baseline).toHaveAccessibleName(/A · Baseline · Android · Adaptive · Canvas · Delivered/)
     fireEvent.change(screen.getByRole('combobox', { name: 'Icon style' }), { target: { value: 'round' } })
     await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/round/))
     expect(screen.getByRole('button', { name: 'Exit compare' })).toBeVisible()
-    expect(baseline).toHaveTextContent('Home')
+    expect(baseline).toHaveAccessibleName(/A · Baseline · Android · Adaptive · Canvas · Delivered/)
     expect(screen.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
 
     fireEvent.change(screen.getByLabelText('Icon color'), { target: { value: '#ff0000' } })
     await waitFor(() => expect(screen.getByLabelText('Icon color')).toHaveValue('#ff0000'))
     expect(screen.getByRole('button', { name: 'Exit compare' })).toBeVisible()
-    expect(screen.getByRole('group', { name: /B · Current/ })).toHaveTextContent('Home')
+    expect(screen.getByRole('group', { name: /B · Current/ }))
+      .toHaveAccessibleName(/B · Current · Android · Adaptive · Canvas · Delivered/)
   })
 
   it('restores a delayed recovery project without overriding a source tab chosen by the user', async () => {
@@ -4770,7 +4783,7 @@ describe('App', () => {
     const { service } = memoryRecovery()
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'fix-missing-control')
-    const previewBeforeFix = screen.getByText('Preview · Android / Adaptive · Home Screen')
+    const previewBeforeFix = screen.getByText('Preview · Android / Adaptive · Canvas')
 
     await confirmDownloadReview()
     const fix = await screen.findByRole('button', { name: 'Fix: Missing Effect destination' })
@@ -4779,7 +4792,7 @@ describe('App', () => {
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Fix destination unavailable · follow Next action'))
     expect(reviewDecision).toEqual({ kind: 'cancel' })
-    expect(screen.getByText('Preview · Android / Adaptive · Home Screen')).toBe(previewBeforeFix)
+    expect(screen.getByText('Preview · Android / Adaptive · Canvas')).toBe(previewBeforeFix)
     expect(screen.getByText('Missing Effect destination').closest('li')).toHaveFocus()
   })
 
@@ -4820,7 +4833,7 @@ describe('App', () => {
     ))
     expect(screen.getByRole('button', { name: 'Preview Web' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: 'Customize Web' })).not.toBeInTheDocument()
-    expect(screen.getByText('Preview · Web / Maskable · Home Screen')).toHaveFocus()
+    expect(screen.getByText('Preview · Web / Maskable · Canvas')).toHaveFocus()
     expect(screen.queryByRole('group', { name: 'Web override scope' })).not.toBeInTheDocument()
   })
 
