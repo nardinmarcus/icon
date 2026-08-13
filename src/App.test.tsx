@@ -2396,7 +2396,7 @@ describe('App', () => {
     expect(screen.getByText('Not delivered · iOS / Dark is disabled')).toBeVisible()
   })
 
-  it('preserves target overrides as a read-only summary below 900px', async () => {
+  it('preserves target overrides in the read-only settings drawer below 1180px', async () => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
       matches: query === '(max-width: 1179px)',
       media: query,
@@ -2423,6 +2423,9 @@ describe('App', () => {
 
     render(<App recovery={recovery} />)
 
+    const settings = await screen.findByText('Source and settings', { selector: 'summary' })
+    expect(settings.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(settings)
     expect(await screen.findByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
     expect(screen.queryByRole('button', { name: 'Customize Android' })).not.toBeInTheDocument()
     expect(screen.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
