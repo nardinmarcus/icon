@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-13T10:18:05Z",
+  "title": "Design System: Icon",
+  "extensions": {
+    "colorMeta": {
+      "canvas": { "role": "neutral", "displayName": "Mineral Canvas", "canonical": "#eeeff1", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
+      "surface": { "role": "neutral", "displayName": "Instrument Surface", "canonical": "#f7f8f9", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
+      "surface-raised": { "role": "neutral", "displayName": "Raised Paper", "canonical": "#ffffff", "tonalRamp": ["oklch(15% 0 0)", "oklch(27% 0 0)", "oklch(39% 0 0)", "oklch(51% 0 0)", "oklch(63% 0 0)", "oklch(75% 0 0)", "oklch(87% 0 0)", "oklch(95% 0 0)"] },
+      "surface-subtle": { "role": "neutral", "displayName": "Subtle Instrument", "canonical": "#f2f3f4", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
+      "surface-sunken": { "role": "neutral", "displayName": "Sunken Mineral", "canonical": "#e3e5e8", "tonalRamp": ["oklch(15% 0.008 255)", "oklch(27% 0.008 255)", "oklch(39% 0.008 255)", "oklch(51% 0.008 255)", "oklch(63% 0.008 255)", "oklch(75% 0.008 255)", "oklch(87% 0.008 255)", "oklch(95% 0.008 255)"] },
+      "preview-well": { "role": "neutral", "displayName": "Preview Well", "canonical": "#121316", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
+      "ink": { "role": "neutral", "displayName": "Ledger Ink", "canonical": "#121316", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
+      "text": { "role": "neutral", "displayName": "Operational Text", "canonical": "rgb(18 19 22 / 88%)", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
+      "text-secondary": { "role": "neutral", "displayName": "Secondary Graphite", "canonical": "#5d616a", "tonalRamp": ["oklch(15% 0.016 260)", "oklch(27% 0.016 260)", "oklch(39% 0.016 260)", "oklch(51% 0.016 260)", "oklch(63% 0.016 260)", "oklch(75% 0.016 260)", "oklch(87% 0.016 260)", "oklch(95% 0.016 260)"] },
+      "text-tertiary": { "role": "neutral", "displayName": "Tertiary Graphite", "canonical": "#8b909a", "tonalRamp": ["oklch(15% 0.014 260)", "oklch(27% 0.014 260)", "oklch(39% 0.014 260)", "oklch(51% 0.014 260)", "oklch(63% 0.014 260)", "oklch(75% 0.014 260)", "oklch(87% 0.014 260)", "oklch(95% 0.014 260)"] },
+      "hairline": { "role": "neutral", "displayName": "Ledger Hairline", "canonical": "#d5d7dc", "tonalRamp": ["oklch(15% 0.008 255)", "oklch(27% 0.008 255)", "oklch(39% 0.008 255)", "oklch(51% 0.008 255)", "oklch(63% 0.008 255)", "oklch(75% 0.008 255)", "oklch(87% 0.008 255)", "oklch(95% 0.008 255)"] },
+      "hairline-strong": { "role": "neutral", "displayName": "Strong Ledger Hairline", "canonical": "#b9bdc5", "tonalRamp": ["oklch(15% 0.012 255)", "oklch(27% 0.012 255)", "oklch(39% 0.012 255)", "oklch(51% 0.012 255)", "oklch(63% 0.012 255)", "oklch(75% 0.012 255)", "oklch(87% 0.012 255)", "oklch(95% 0.012 255)"] },
+      "measure": { "role": "primary", "displayName": "Measure Cyan", "canonical": "#0b7a8a", "tonalRamp": ["oklch(15% 0.055 205)", "oklch(27% 0.07 205)", "oklch(39% 0.085 205)", "oklch(51% 0.1 205)", "oklch(63% 0.09 205)", "oklch(75% 0.075 205)", "oklch(87% 0.05 205)", "oklch(95% 0.025 205)"] },
+      "measure-hover": { "role": "primary", "displayName": "Deep Measure Cyan", "canonical": "#095f6b", "tonalRamp": ["oklch(15% 0.05 205)", "oklch(27% 0.065 205)", "oklch(39% 0.08 205)", "oklch(51% 0.09 205)", "oklch(63% 0.08 205)", "oklch(75% 0.065 205)", "oklch(87% 0.045 205)", "oklch(95% 0.02 205)"] },
+      "action-fill": { "role": "primary", "displayName": "Ink Action", "canonical": "#121316", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
+      "success": { "role": "tertiary", "displayName": "Ready Green", "canonical": "#1f7a45", "tonalRamp": ["oklch(15% 0.06 150)", "oklch(27% 0.08 150)", "oklch(39% 0.1 150)", "oklch(51% 0.12 150)", "oklch(63% 0.105 150)", "oklch(75% 0.085 150)", "oklch(87% 0.055 150)", "oklch(95% 0.025 150)"] },
+      "warning": { "role": "tertiary", "displayName": "Review Amber", "canonical": "#8a4b00", "tonalRamp": ["oklch(15% 0.07 65)", "oklch(27% 0.09 65)", "oklch(39% 0.11 65)", "oklch(51% 0.13 65)", "oklch(63% 0.115 65)", "oklch(75% 0.09 65)", "oklch(87% 0.06 65)", "oklch(95% 0.03 65)"] },
+      "error": { "role": "tertiary", "displayName": "Blocking Red", "canonical": "#c0172a", "tonalRamp": ["oklch(15% 0.08 25)", "oklch(27% 0.12 25)", "oklch(39% 0.16 25)", "oklch(51% 0.2 25)", "oklch(63% 0.17 25)", "oklch(75% 0.13 25)", "oklch(87% 0.08 25)", "oklch(95% 0.04 25)"] },
+      "measure-soft": { "role": "primary", "displayName": "Measure Wash", "canonical": "rgb(11 122 138 / 14%)", "tonalRamp": ["oklch(15% 0.03 205)", "oklch(27% 0.04 205)", "oklch(39% 0.05 205)", "oklch(51% 0.06 205)", "oklch(63% 0.05 205)", "oklch(75% 0.04 205)", "oklch(87% 0.025 205)", "oklch(95% 0.012 205)"] },
+      "on-action-fill": { "role": "neutral", "displayName": "Mineral on Ink", "canonical": "#eeeff1", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
+      "dark-canvas": { "role": "neutral", "displayName": "Dark Mineral Canvas", "canonical": "#121316", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
+      "dark-surface": { "role": "neutral", "displayName": "Dark Instrument Surface", "canonical": "#1a1b1e", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
+      "dark-surface-raised": { "role": "neutral", "displayName": "Dark Raised Surface", "canonical": "#24262b", "tonalRamp": ["oklch(15% 0.012 260)", "oklch(27% 0.012 260)", "oklch(39% 0.012 260)", "oklch(51% 0.012 260)", "oklch(63% 0.012 260)", "oklch(75% 0.012 260)", "oklch(87% 0.012 260)", "oklch(95% 0.012 260)"] },
+      "dark-surface-subtle": { "role": "neutral", "displayName": "Dark Subtle Surface", "canonical": "#202227", "tonalRamp": ["oklch(15% 0.012 260)", "oklch(27% 0.012 260)", "oklch(39% 0.012 260)", "oklch(51% 0.012 260)", "oklch(63% 0.012 260)", "oklch(75% 0.012 260)", "oklch(87% 0.012 260)", "oklch(95% 0.012 260)"] },
+      "dark-surface-sunken": { "role": "neutral", "displayName": "Dark Sunken Surface", "canonical": "#0c0d0f", "tonalRamp": ["oklch(15% 0.008 260)", "oklch(27% 0.008 260)", "oklch(39% 0.008 260)", "oklch(51% 0.008 260)", "oklch(63% 0.008 260)", "oklch(75% 0.008 260)", "oklch(87% 0.008 260)", "oklch(95% 0.008 260)"] },
+      "dark-ink": { "role": "neutral", "displayName": "Dark Ledger Ink", "canonical": "#eeeff1", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
+      "dark-text": { "role": "neutral", "displayName": "Dark Operational Text", "canonical": "rgb(238 239 241 / 88%)", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
+      "dark-text-secondary": { "role": "neutral", "displayName": "Dark Secondary Graphite", "canonical": "#aeb2ba", "tonalRamp": ["oklch(15% 0.012 255)", "oklch(27% 0.012 255)", "oklch(39% 0.012 255)", "oklch(51% 0.012 255)", "oklch(63% 0.012 255)", "oklch(75% 0.012 255)", "oklch(87% 0.012 255)", "oklch(95% 0.012 255)"] },
+      "dark-hairline": { "role": "neutral", "displayName": "Dark Ledger Hairline", "canonical": "#303239", "tonalRamp": ["oklch(15% 0.012 260)", "oklch(27% 0.012 260)", "oklch(39% 0.012 260)", "oklch(51% 0.012 260)", "oklch(63% 0.012 260)", "oklch(75% 0.012 260)", "oklch(87% 0.012 260)", "oklch(95% 0.012 260)"] },
+      "dark-measure": { "role": "primary", "displayName": "Dark Measure Cyan", "canonical": "#45bdca", "tonalRamp": ["oklch(15% 0.055 205)", "oklch(27% 0.07 205)", "oklch(39% 0.085 205)", "oklch(51% 0.1 205)", "oklch(63% 0.09 205)", "oklch(75% 0.075 205)", "oklch(87% 0.05 205)", "oklch(95% 0.025 205)"] },
+      "dark-measure-hover": { "role": "primary", "displayName": "Light Measure Cyan", "canonical": "#76d3dc", "tonalRamp": ["oklch(15% 0.05 205)", "oklch(27% 0.065 205)", "oklch(39% 0.08 205)", "oklch(51% 0.09 205)", "oklch(63% 0.08 205)", "oklch(75% 0.065 205)", "oklch(87% 0.045 205)", "oklch(95% 0.02 205)"] },
+      "dark-measure-soft": { "role": "primary", "displayName": "Dark Measure Wash", "canonical": "rgb(69 189 202 / 16%)", "tonalRamp": ["oklch(15% 0.03 205)", "oklch(27% 0.04 205)", "oklch(39% 0.05 205)", "oklch(51% 0.06 205)", "oklch(63% 0.05 205)", "oklch(75% 0.04 205)", "oklch(87% 0.025 205)", "oklch(95% 0.012 205)"] },
+      "dark-success": { "role": "tertiary", "displayName": "Dark Ready Green", "canonical": "#53b979", "tonalRamp": ["oklch(15% 0.06 150)", "oklch(27% 0.08 150)", "oklch(39% 0.1 150)", "oklch(51% 0.12 150)", "oklch(63% 0.105 150)", "oklch(75% 0.085 150)", "oklch(87% 0.055 150)", "oklch(95% 0.025 150)"] },
+      "dark-warning": { "role": "tertiary", "displayName": "Dark Review Amber", "canonical": "#ffb14a", "tonalRamp": ["oklch(15% 0.07 65)", "oklch(27% 0.09 65)", "oklch(39% 0.11 65)", "oklch(51% 0.13 65)", "oklch(63% 0.115 65)", "oklch(75% 0.09 65)", "oklch(87% 0.06 65)", "oklch(95% 0.03 65)"] },
+      "dark-error": { "role": "tertiary", "displayName": "Dark Blocking Red", "canonical": "#ff7f8c", "tonalRamp": ["oklch(15% 0.08 25)", "oklch(27% 0.12 25)", "oklch(39% 0.16 25)", "oklch(51% 0.2 25)", "oklch(63% 0.17 25)", "oklch(75% 0.13 25)", "oklch(87% 0.08 25)", "oklch(95% 0.04 25)"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Empty-state and document-scale headings." },
+      "title": { "displayName": "Title", "purpose": "Dialog and public-document titles." },
+      "headline": { "displayName": "Headline", "purpose": "Brand, panel, and Live Preview headings." },
+      "body": { "displayName": "Body", "purpose": "Operational explanations and reading copy." },
+      "control": { "displayName": "Control", "purpose": "Buttons, fields, tabs, and platform labels." },
+      "caption": { "displayName": "Caption", "purpose": "Secondary context and compact metadata." },
+      "mono": { "displayName": "Ledger Mono", "purpose": "IDs, paths, hashes, dimensions, phases, and counts." }
+    },
+    "shadows": [
+      { "name": "product-exhibit", "value": "rgb(0 0 0 / 42%) 0 18px 40px -12px", "purpose": "The icon specimen inside the preview world." },
+      { "name": "popover-ambient", "value": "0 12px 32px rgb(0 0 0 / 12%)", "purpose": "Menus temporarily floating over workbench content." },
+      { "name": "review-lift", "value": "0 18px 60px rgb(0 0 0 / 24%)", "purpose": "Download Review above the workbench." }
+    ],
+    "motion": [
+      { "name": "press", "value": "120ms cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Subtle pressed feedback." },
+      { "name": "color", "value": "150ms ease", "purpose": "Background, border, and text state changes." },
+      { "name": "popover", "value": "180ms cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Popover entrances." },
+      { "name": "panel", "value": "200ms cubic-bezier(0.77, 0, 0.175, 1)", "purpose": "Panels and dialogs; reduced motion resolves to zero." }
+    ],
+    "breakpoints": [
+      { "name": "mobile-compact", "value": "479px" },
+      { "name": "mobile-wide", "value": "599px" },
+      { "name": "single-column", "value": "1179px" },
+      { "name": "desktop-ledger", "value": "1180px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Download Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The unique filled action for Download or Compile confirmation.",
+      "html": "<button class=\"ds-btn-primary\">Download ZIP</button>",
+      "css": ".ds-btn-primary { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius-utility, 8px); background: var(--color-action-fill, #121316); color: var(--color-on-action-fill, #eeeff1); font: 700 14px/1.43 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif; cursor: pointer; transition: background 150ms ease, transform 120ms cubic-bezier(.23,1,.32,1); } .ds-btn-primary:hover { background: var(--color-action-hover, #095f6b); } .ds-btn-primary:active { transform: scale(.99); } .ds-btn-primary:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Quiet operational actions such as Save, Cancel, and Show details.",
+      "html": "<button class=\"ds-btn-secondary\">Show details</button>",
+      "css": ".ds-btn-secondary { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-hairline-strong, #b9bdc5); border-radius: var(--radius-control, 11px); background: var(--color-surface, #f7f8f9); color: var(--color-ink, #121316); font: 650 14px/1.43 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif; cursor: pointer; } .ds-btn-secondary:hover { border-color: var(--color-action, #0b7a8a); color: var(--color-action, #0b7a8a); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A compact mineral field for catalog search and recipe values.",
+      "html": "<label class=\"ds-field\"><span>Search icons</span><input placeholder=\"Try home, star, or smile\"></label>",
+      "css": ".ds-field { display: grid; gap: 8px; color: var(--color-ink, #121316); font: 650 14px/1.43 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif; } .ds-field input { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-hairline-strong, #b9bdc5); border-radius: var(--radius-control, 11px); background: var(--color-surface, #f7f8f9); color: var(--color-ink, #121316); font-size: 16px; } .ds-field input:focus-visible { border-color: var(--color-action, #0b7a8a); outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Source Tabs",
+      "kind": "nav",
+      "description": "Four mutually exclusive Source modes in one compact control.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">Icons</button><button role=\"tab\">Image</button><button role=\"tab\">Text</button><button role=\"tab\">Examples</button></div>",
+      "css": ".ds-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 2px; padding: 2px; border: 1px solid var(--color-hairline, #d5d7dc); border-radius: var(--radius-control, 11px); background: var(--color-surface, #f7f8f9); } .ds-tabs button { min-height: 44px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--color-text-secondary, #5d616a); font: 650 14px/1.25 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif; } .ds-tabs button[aria-selected='true'] { border-color: color-mix(in srgb, var(--color-action, #0b7a8a) 30%, var(--color-hairline, #d5d7dc)); background: var(--color-action-soft, rgb(11 122 138 / 14%)); color: var(--color-action, #0b7a8a); } .ds-tabs button:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+    },
+    {
+      "name": "Scenario Tile",
+      "kind": "card",
+      "refersTo": "scenario-tile",
+      "description": "A square index row for one governed Preview Context.",
+      "html": "<button class=\"ds-scenario\" aria-checked=\"true\" role=\"radio\"><span aria-hidden=\"true\"></span><strong>Adaptive</strong><small>Selected</small></button>",
+      "css": ".ds-scenario { display: grid; width: 100%; min-height: 76px; grid-template-columns: 28px minmax(0,1fr); align-items: center; gap: 0 8px; padding: 8px; border: 1px solid transparent; border-radius: 0; background: var(--color-canvas, #eeeff1); color: var(--color-ink, #121316); text-align: left; } .ds-scenario > span { width: 28px; height: 28px; grid-row: 1 / span 2; border: 1px solid currentColor; border-radius: 7px; background: color-mix(in srgb, var(--color-action, #0b7a8a) 18%, var(--color-surface, #f7f8f9)); } .ds-scenario strong { font-size: 12px; } .ds-scenario small { color: var(--color-text-secondary, #5d616a); font-size: 11px; } .ds-scenario[aria-checked='true'] { border-color: var(--color-ink, #121316); background: color-mix(in srgb, var(--color-action, #0b7a8a) 8%, var(--color-canvas, #eeeff1)); } .ds-scenario:hover { border-color: var(--color-hairline-strong, #b9bdc5); } .ds-scenario:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "description": "A compact provenance or scope label, never the sole state signal.",
+      "html": "<span class=\"ds-chip\">Preview only</span>",
+      "css": ".ds-chip { display: inline-flex; min-height: 22px; align-items: center; padding: 0 8px; border: 1px solid var(--color-hairline-strong, #b9bdc5); border-radius: var(--radius-pill, 999px); color: var(--color-text-secondary, #5d616a); font: 650 11px/1 'SF Mono', 'Cascadia Code', ui-monospace, monospace; } .ds-chip:hover { border-color: var(--color-action, #0b7a8a); } .ds-chip:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+    },
+    {
+      "name": "Doctor Summary",
+      "kind": "custom",
+      "description": "Persistent readiness evidence using status color plus explicit text.",
+      "html": "<section class=\"ds-doctor\"><span class=\"ds-doctor-dot\" aria-hidden=\"true\"></span><div><strong>Icon Doctor</strong><small>Ready to validate</small></div><button>Show details</button></section>",
+      "css": ".ds-doctor { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 16px; border-top: 1px solid var(--color-hairline, #d5d7dc); background: var(--color-surface, #f7f8f9); color: var(--color-text, rgb(18 19 22 / 88%)); } .ds-doctor-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--color-text-tertiary, #8b909a); } .ds-doctor div { display: grid; min-width: 0; flex: 1; gap: 2px; } .ds-doctor strong { color: var(--color-ink, #121316); font-size: 14px; } .ds-doctor small { color: var(--color-text-secondary, #5d616a); font-size: 12px; } .ds-doctor button { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-hairline-strong, #b9bdc5); border-radius: var(--radius-utility, 8px); background: var(--color-surface, #f7f8f9); color: var(--color-action, #0b7a8a); font-weight: 650; } .ds-doctor button:hover { border-color: var(--color-action, #0b7a8a); } .ds-doctor button:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Platform Ledger",
+    "overview": "Icon is an operational compiler workbench: a quiet mineral instrument surrounds one calibrated Source and a legible ledger of platform contexts. The built world is dense but not decorative—hairlines organize evidence, a recessed near-black well isolates the specimen, and cyan is reserved for measurement, selection metadata, links, and focus.\n\nThe interface must keep preview, partial preflight, compiled artifacts, and Download authority visually distinct. Light and Dark are equal expressions of one system; public information pages use the same materials in a calmer reading layout.",
+    "keyCharacteristics": [
+      "Mineral paper surfaces with an ink-black preview well.",
+      "A 280px / fluid / 320px desktop ledger: recipe, specimen, platform index.",
+      "Cyan calibration voltage; ink owns the primary Download action.",
+      "Compact system typography with monospaced technical evidence.",
+      "Hairline structure, restrained depth, and immediate state changes."
+    ],
+    "rules": [
+      { "name": "The Cyan Measures Rule", "body": "Cyan identifies calibration, focus, links, and inspection; it does not compete with the ink Download action.", "section": "colors" },
+      { "name": "The Source Outranks Chrome Rule", "body": "User artwork may carry any color. Interface chroma remains scarce so the Source stays visually dominant.", "section": "colors" },
+      { "name": "The Bilingual Rhythm Rule", "body": "Simplified Chinese uses zero letter-spacing, no italics, no synthetic emphasis, and generous line-height; negative tracking is English-only.", "section": "typography" },
+      { "name": "The One Delivery Axis Rule", "body": "Source → Preview → Doctor → Download must remain legible at desktop, mobile, 200% zoom, and in both locales without horizontal page scrolling.", "section": "layout" },
+      { "name": "The Flat Ledger Rule", "body": "Resting hierarchy comes from tone and hairlines; shadow indicates an exhibit or a temporary layer, not a card collection.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do preserve the three-part ledger: recipe instrument, calibrated specimen, platform index.",
+      "Do keep cyan scarce and functional while ink owns Download.",
+      "Do use exact platform language to distinguish Preview Contexts, compiled Artifacts, Doctor readiness, and Enabled Targets.",
+      "Do retain 44px targets, visible focus, reduced-motion behavior, and bilingual resilience.",
+      "Do organize dense information with surface tone, hairlines, spacing, and mono evidence."
+    ],
+    "donts": [
+      "Don't restore Compiler Blue, Linear lavender, Cursor orange, or a second filled primary action.",
+      "Don't turn sections into numbered steps, rounded card soup, device frames, or marketing composition.",
+      "Don't imply that Scenario Gallery tiles are compiled artifacts, certification, or Download file pickers.",
+      "Don't animate preview changes with crossfades, morphs, tile slides, or fake progress.",
+      "Don't enable Reserved targets or imply Public MVP qualification through visual polish."
+    ]
+  }
+}

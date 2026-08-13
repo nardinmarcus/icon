@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Download, type Page } from '@playwright/test'
+import { openDownloadReview } from './helpers/download-flow'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 
@@ -396,7 +397,7 @@ test('inspects actual active-target bytes from one eager attempt with accessible
 
   await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
   await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await openDownloadReview(page)
   const cancellationReview = page.getByRole('dialog', { name: 'Download Review' })
   await cancellationReview.getByRole('button', { name: 'Confirm & Download' }).click()
   await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
@@ -435,7 +436,7 @@ test('inspects actual active-target bytes from one eager attempt with accessible
   expect(observed.bounds.x).toBeGreaterThanOrEqual(0)
   expect(observed.bounds.x + observed.bounds.width).toBeLessThanOrEqual(390)
 
-  await page.getByRole('button', { name: '下载 ZIP' }).click()
+  await openDownloadReview(page, 'zh-CN')
   const review = page.getByRole('dialog', { name: '下载复核' })
   await expect(review).toBeVisible()
   expect(await review.getAttribute('data-attempt-id')).toBe(repreparedAttemptId)

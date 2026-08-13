@@ -105,13 +105,13 @@ test('keeps exactly one OS-matching theme color when all built modules abort', a
     expect(metas).toEqual([
       {
         id: 'workbench-theme-color-light',
-        content: '#F4F4F2',
+        content: '#EEEFF1',
         media: '(prefers-color-scheme: light)',
         matches: colorScheme === 'light',
       },
       {
         id: 'workbench-theme-color-dark',
-        content: '#171816',
+        content: '#121316',
         media: '(prefers-color-scheme: dark)',
         matches: colorScheme === 'dark',
       },

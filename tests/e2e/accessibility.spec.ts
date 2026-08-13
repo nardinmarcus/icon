@@ -1,6 +1,7 @@
 import path from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { compileEnabledTargets } from './helpers/download-flow'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 const VIEWPORTS = [
@@ -15,7 +16,11 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function importPathOnlySource(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Image', exact: true }).click()
+  const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
+  if (!(await imageTab.isVisible())) {
+    await page.getByText('Source and settings', { exact: true }).click()
+  }
+  await imageTab.click()
   await page.getByLabel('Choose source image').setInputFiles(
     path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
   )
@@ -81,6 +86,9 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
+    if (viewport.width < 1180) {
+      await page.getByText('Source and settings', { exact: true }).click()
+    }
     await expect(page.getByRole('tab', { name: 'Icons', exact: true })).toHaveAttribute('aria-selected', 'true')
     const catalogSearch = page.getByRole('searchbox', { name: 'Search icons' })
     const searchBounds = await catalogSearch.boundingBox()
@@ -186,14 +194,14 @@ for (const viewport of VIEWPORTS) {
       }))
     expect(targetHitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
 
-    if (viewport.width < 900) {
+    if (viewport.width < 1180) {
       const sectionOrder = await page.locator('[data-workbench-section]').evaluateAll((sections) => (
         sections.map((section) => section.getAttribute('data-workbench-section'))
       ))
-      expect(sectionOrder).toEqual(['targets', 'preview', 'source', 'foreground', 'background', 'doctor'])
+      expect(sectionOrder).toEqual(['preview', 'doctor', 'scenarios', 'source', 'foreground', 'background', 'targets'])
 
       const positions = await Promise.all(
-        ['targets', 'preview', 'source', 'foreground', 'background', 'doctor'].map(async (name) => {
+        ['preview', 'doctor', 'scenarios', 'source', 'foreground', 'background', 'targets'].map(async (name) => {
           const box = await page.locator(`[data-workbench-section="${name}"]`).boundingBox()
           return box?.y ?? Number.POSITIVE_INFINITY
         }),
@@ -701,7 +709,7 @@ test('moves export completion focus to Doctor and returns Cancel to Download', a
   await importPathOnlySource(page)
   await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
 
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const warning = page.getByRole('button', { name: /^Review warning:/ })
   await expect(warning).toHaveCount(1)
   await warning.click()
@@ -714,7 +722,7 @@ test('moves export completion focus to Doctor and returns Cancel to Download', a
   await expect(doctorHeading).toBeInViewport()
   await download.delete()
 
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
   const cancel = page.getByRole('button', { name: 'Cancel Export' })
   await cancel.click()
@@ -743,7 +751,7 @@ test('keeps Doctor Fix reachable and focus-visible across responsive and zoom-eq
     await page.goto('/')
     await importPathOnlySource(page)
     await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
-    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    await compileEnabledTargets(page)
 
     const issue = page.getByRole('listitem').filter({ hasText: 'android.play.icon.no-outer-shadow' })
     const fix = issue.getByRole('button', { name: 'Fix: Google Play outer-shadow review' })

@@ -481,6 +481,8 @@ async function openPreparedDownloadReview(
   const gallery = await screen.findByRole('region', { name: /^(?:Artifact Gallery|产物画廊)$/ })
   await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
   fireEvent.click(screen.getByRole('button', { name: downloadName }))
+  const scope = await screen.findByRole('dialog', { name: /^(?:Download targets|下载目标)$/ })
+  fireEvent.click(within(scope).getByRole('button', { name: /^(?:Compile|编译)/ }))
   return screen.findByRole('dialog', { name: dialogName })
 }
 
@@ -577,7 +579,7 @@ function stubDesktopCompareLayout(): void {
 
 function stubNarrowLayout(): void {
   vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
-    matches: query === '(max-width: 899px)',
+    matches: query === '(max-width: 1179px)',
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
@@ -1732,6 +1734,21 @@ describe('App', () => {
     expect(screen.queryByRole('region', { name: 'Offline setup status' })).not.toBeInTheDocument()
   })
 
+  it('renders the approved desktop Platform ledger as separate settings, preview, and scenario regions', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'platform-ledger')
+
+    const settings = screen.getByRole('complementary', { name: 'Source and settings' })
+    const preview = screen.getByRole('region', { name: 'Live Preview' })
+    const scenarios = screen.getByRole('complementary', { name: 'Platform scenario gallery' })
+
+    expect(settings).toContainElement(screen.getByRole('heading', { name: 'Source' }))
+    expect(preview).toContainElement(screen.getByRole('heading', { name: 'Live Preview' }))
+    expect(scenarios).toContainElement(screen.getByRole('region', { name: 'Scenario Gallery' }))
+    expect(preview).not.toContainElement(screen.getByRole('region', { name: 'Scenario Gallery' }))
+    expect(container.querySelectorAll('[data-workbench-step]')).toHaveLength(0)
+  })
+
   it('keeps target preview, inclusion, diagnostic, and override state independent', async () => {
     const { container } = render(<App />)
     await uploadSvg(container, 'targets')
@@ -2379,9 +2396,9 @@ describe('App', () => {
     expect(screen.getByText('Not delivered · iOS / Dark is disabled')).toBeVisible()
   })
 
-  it('preserves target overrides as a read-only summary below 900px', async () => {
+  it('preserves target overrides in the read-only settings drawer below 1180px', async () => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
-      matches: query === '(max-width: 899px)',
+      matches: query === '(max-width: 1179px)',
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
@@ -2406,6 +2423,9 @@ describe('App', () => {
 
     render(<App recovery={recovery} />)
 
+    const settings = await screen.findByText('Source and settings', { selector: 'summary' })
+    expect(settings.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(settings)
     expect(await screen.findByLabelText('Android overrides')).toHaveTextContent('Custom · 1')
     expect(screen.queryByRole('button', { name: 'Customize Android' })).not.toBeInTheDocument()
     expect(screen.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
@@ -3303,6 +3323,38 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel Export' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export cancelled'))
     expect(exporter.exportProject).toHaveBeenCalledOnce()
+  })
+
+  it('confirms and edits the canonical Enabled Targets before freezing Download', async () => {
+    const exporter = attemptExporterForTest(vi.fn(async () => ({
+      filename: 'scoped.zip',
+      bytes: new Uint8Array([1]),
+      report: { status: 'passed', artifacts: [], issues: [] },
+    })))
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'download-scope')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    const scope = await screen.findByRole('dialog', { name: 'Download targets' })
+    const scopeHeading = within(scope).getByRole('heading', { name: 'Download targets' })
+    expect(scopeHeading).toHaveFocus()
+    fireEvent.keyDown(scopeHeading, { key: 'Tab', shiftKey: true })
+    expect(within(scope).getByRole('button', { name: /^Compile/ })).toHaveFocus()
+    const webScope = within(scope).getByRole('checkbox', { name: 'Include Web in Preview and Download' })
+    const webProject = screen.getAllByRole('checkbox', { name: 'Include Web in Preview and Download' })
+      .find((control) => !scope.contains(control))
+    if (!webProject) throw new Error('Project Web target control is missing.')
+
+    expect(webScope).toBeChecked()
+    fireEvent.click(webScope)
+    expect(webScope).not.toBeChecked()
+    expect(webProject).not.toBeChecked()
+    expect(within(scope).getByRole('button', { name: 'Compile Android · iOS' })).toBeEnabled()
+    expect(exporter.exportProject).not.toHaveBeenCalled()
+
+    fireEvent.click(within(scope).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'Download targets' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download ZIP' })).toHaveFocus())
   })
 
   it('prepares and finalizes one explicit Delivery Compilation Attempt without calling the legacy export route', async () => {
@@ -5414,6 +5466,8 @@ describe('App', () => {
 
     await waitFor(() => expect(screen.getByRole('region', { name: 'Artifact Gallery' })).toHaveAttribute('data-gallery-phase', 'preparing'))
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
+    const scope = await screen.findByRole('dialog', { name: 'Download targets' })
+    fireEvent.click(within(scope).getByRole('button', { name: /^Compile/ }))
     const review = await screen.findByRole('dialog', { name: 'Download Review' })
     expect(review.querySelector('[data-review-phase]')).toHaveAttribute('data-review-phase', 'preparing')
     expect(within(review).queryByRole('button', { name: 'Confirm & Download' })).not.toBeInTheDocument()

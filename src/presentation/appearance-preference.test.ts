@@ -189,8 +189,8 @@ describe('Workbench Appearance preference', () => {
     const targetDocument = document.implementation.createHTMLDocument()
     targetDocument.documentElement.setAttribute('data-workbench-appearance', 'previous')
     targetDocument.head.innerHTML = `
-      <meta id="workbench-theme-color-light" name="theme-color" content="#F4F4F2" media="(prefers-color-scheme: light)" />
-      <meta id="workbench-theme-color-dark" name="theme-color" content="#171816" media="(prefers-color-scheme: dark)" />
+      <meta id="workbench-theme-color-light" name="theme-color" content="#EEEFF1" media="(prefers-color-scheme: light)" />
+      <meta id="workbench-theme-color-dark" name="theme-color" content="#121316" media="(prefers-color-scheme: dark)" />
     `
     const lightThemeColor = targetDocument.querySelector<HTMLMetaElement>('#workbench-theme-color-light')
     const darkThemeColor = targetDocument.querySelector<HTMLMetaElement>('#workbench-theme-color-dark')
@@ -198,8 +198,8 @@ describe('Workbench Appearance preference', () => {
     const cleanup = applyWorkbenchAppearance(appearance, targetDocument)
 
     expect(targetDocument.documentElement.getAttribute('data-workbench-appearance')).toBe(appearance)
-    expect(lightThemeColor?.getAttribute('content')).toBe('#F4F4F2')
-    expect(darkThemeColor?.getAttribute('content')).toBe('#171816')
+    expect(lightThemeColor?.getAttribute('content')).toBe('#EEEFF1')
+    expect(darkThemeColor?.getAttribute('content')).toBe('#121316')
     expect(lightThemeColor?.getAttribute('media')).toBe(expectedLightMedia)
     expect(darkThemeColor?.getAttribute('media')).toBe(expectedDarkMedia)
 
