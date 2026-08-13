@@ -73,8 +73,8 @@ import {
 import { browserProjectShareAdapter } from './project-file/browser-project-share'
 import { shareIconProject, type ProjectShareAdapter } from './project-file/project-share'
 import { recoveryService } from './recovery/recovery'
-import { createRenderProject } from './render/plan'
-import { renderProjectPixels } from './render/raster'
+import { createRenderPlan, createRenderProject } from './render/plan'
+import { renderPlanPixels, renderProjectPixels } from './render/raster'
 import {
   beginProjectGesture,
   cancelProjectGesture,
@@ -974,8 +974,8 @@ function renderPreviewCanvas(
   project: ProjectDocument,
   target: Target,
   scope: TargetScope,
+  size = 512,
 ): void {
-  const size = 512
   const recipe = resolveTargetRecipe(project, targetRecipeContext(target, scope))
   const legacyShape = project.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
   const clip = target === 'android' && scope === 'legacy'
@@ -989,7 +989,14 @@ function renderPreviewCanvas(
         iosFixtures,
         size,
       )
-    : renderProjectPixels(renderProject, { size, safeZoneRatio: 1, clip })
+    : target === 'android' && scope === 'monochrome'
+      ? renderPlanPixels(createRenderPlan(renderProject, {
+          size,
+          safeZoneRatio: 1,
+          composition: 'foreground',
+          monochrome: true,
+        }))
+      : renderProjectPixels(renderProject, { size, safeZoneRatio: 1, clip })
   const context = canvas.getContext('2d', { colorSpace: 'srgb' })
   if (!context) throw new Error('Canvas is unavailable.')
   canvas.width = size
@@ -998,6 +1005,48 @@ function renderPreviewCanvas(
     new ImageData(Uint8ClampedArray.from(pixels), size, size, { colorSpace: 'srgb' }),
     0,
     0,
+  )
+}
+
+function ScenarioPreviewCanvas({
+  project,
+  scenario,
+}: Readonly<{
+  project: ProjectDocument | undefined
+  scenario: ScenarioGalleryItem
+}>) {
+  const reference = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const canvas = reference.current
+    if (!canvas) return
+    if (!project) {
+      canvas.width = 0
+      canvas.height = 0
+      return
+    }
+    let frame = window.requestAnimationFrame(() => {
+      try {
+        renderPreviewCanvas(canvas, project, scenario.target, scenario.scope, 64)
+      } catch {
+        canvas.width = 0
+        canvas.height = 0
+      }
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+      frame = 0
+    }
+  }, [project, scenario])
+
+  return (
+    <span className={styles.scenarioPreview} aria-hidden="true" data-scenario={scenario.id}>
+      <canvas
+        ref={reference}
+        aria-hidden="true"
+        data-scenario-preview={scenario.id}
+      />
+    </span>
   )
 }
 
@@ -1482,7 +1531,7 @@ export function App({
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
-  const [previewScene, setPreviewScene] = useState<PreviewScene>('home-screen')
+  const [previewScene, setPreviewScene] = useState<PreviewScene>('canvas')
   const [selectedScenarioId, setSelectedScenarioId] = useState<ScenarioGalleryId>('android-adaptive')
   const [layersOpen, setLayersOpen] = useState(false)
   const [compareBaseline, setCompareBaseline] = useState<ProjectDocument>()
@@ -2581,18 +2630,21 @@ export function App({
   useEffect(() => {
     if (!project || !canvasRef.current) return
     let active = true
-    let firstFrame: number | undefined
-    let secondFrame: number | undefined
-    try {
-      renderPreviewCanvas(canvasRef.current, project, activeTarget, activeScope)
-      if (compareBaseline && baselineCanvasRef.current) {
-        renderPreviewCanvas(baselineCanvasRef.current, compareBaseline, activeTarget, activeScope)
-      }
-      const importStartedAt = pendingImportPerformance.current
-      const previewStartedAt = pendingPreviewPerformance.current
-      if (importStartedAt !== undefined || previewStartedAt !== undefined) {
-        firstFrame = window.requestAnimationFrame(() => {
-          secondFrame = window.requestAnimationFrame(() => {
+    let settleFrame: number | undefined
+    let measureFrame: number | undefined
+    const renderFrame = window.requestAnimationFrame(() => {
+      try {
+        if (!active || !canvasRef.current) return
+        renderPreviewCanvas(canvasRef.current, project, activeTarget, activeScope)
+        if (compareBaseline && baselineCanvasRef.current) {
+          renderPreviewCanvas(baselineCanvasRef.current, compareBaseline, activeTarget, activeScope)
+        }
+        const importStartedAt = pendingImportPerformance.current
+        const previewStartedAt = pendingPreviewPerformance.current
+        if (importStartedAt === undefined && previewStartedAt === undefined) return
+        settleFrame = window.requestAnimationFrame(() => {
+          measureFrame = window.requestAnimationFrame(() => {
+            if (!active) return
             if (importStartedAt !== undefined && pendingImportPerformance.current === importStartedAt) {
               pendingImportPerformance.current = undefined
               recordPerformanceMeasure(performanceMetricNames.pathOnlyImport, importStartedAt)
@@ -2603,19 +2655,19 @@ export function App({
             }
           })
         })
+      } catch {
+        queueMicrotask(() => {
+          if (!active) return
+          setError((current) => current
+            ?? { surface: 'preview', message: workbenchMessage('error.previewRender') })
+        })
       }
-    } catch {
-      queueMicrotask(() => {
-        if (!active) return
-        setError((current) => current?.surface === 'source'
-          ? current
-          : { surface: 'preview', message: workbenchMessage('error.previewRender') })
-      })
-    }
+    })
     return () => {
       active = false
-      if (firstFrame !== undefined) window.cancelAnimationFrame(firstFrame)
-      if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame)
+      if (renderFrame !== undefined) window.cancelAnimationFrame(renderFrame)
+      if (settleFrame !== undefined) window.cancelAnimationFrame(settleFrame)
+      if (measureFrame !== undefined) window.cancelAnimationFrame(measureFrame)
     }
   }, [activeScope, activeTarget, compareBaseline, project, singleColumnLayout])
 
@@ -5929,11 +5981,14 @@ export function App({
         <>
           <details className={styles.artifactGalleryDisclosure}>
             <summary className={styles.artifactGallerySummary}>
-              <span aria-live="polite">
-                {wt('gallery.summary', {
-                  revision: artifactGalleryProjection.manifest.revision,
-                  count: artifactGalleryProjection.entries.length,
-                })}
+              <span className={styles.artifactGallerySummaryCopy}>
+                <strong>{wt('gallery.heading')}</strong>
+                <span aria-live="polite">
+                  {wt('gallery.summary', {
+                    revision: artifactGalleryProjection.manifest.revision,
+                    count: artifactGalleryProjection.entries.length,
+                  })}
+                </span>
               </span>
             <span data-target-status={artifactGalleryProjection.targetState?.status ?? 'pending'}>
               {artifactGalleryProjection.targetState?.status === 'ready'
@@ -6122,7 +6177,7 @@ export function App({
                       )}
                       onKeyDown={(event) => handleGalleryScenarioKeyDown(event, index)}
                     >
-                      <span aria-hidden="true" data-scenario={scenario.id} />
+                      <ScenarioPreviewCanvas project={project} scenario={scenario} />
                       <strong>{label}</strong>
                       <small>{checked ? wt('scenario.selected') : wt('scenario.previewOnly')}</small>
                     </button>
@@ -6252,7 +6307,6 @@ export function App({
           ) : null}
         </div>
       </div>
-      {artifactGalleryPanel}
       {layersAvailable && layersOpen && layersRecipe ? (
         <section
           id="layers-summary"
@@ -6873,7 +6927,7 @@ export function App({
     : undefined
   const livePreflightPanel = project ? (
     <section
-      className={styles.doctorPanel}
+      className={`${styles.doctorPanel} ${styles.livePreflightPanel}`}
       role="region"
       aria-labelledby="live-preflight-title"
     >
@@ -7236,6 +7290,7 @@ export function App({
               {previewPanel}
               {livePreflightPanel}
               {doctorPanel}
+              {artifactGalleryPanel}
             </section>
             <aside className={styles.scenarioRail} aria-label={wt('workbench.scenarioRegion')}>
               {scenarioGalleryPanel}
@@ -7270,6 +7325,7 @@ export function App({
               {previewPanel}
               {livePreflightPanel}
               {doctorPanel}
+              {artifactGalleryPanel}
             </section>
             <aside className={styles.scenarioRail} aria-label={wt('workbench.scenarioRegion')}>
               {scenarioGalleryPanel}

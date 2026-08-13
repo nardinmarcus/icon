@@ -148,9 +148,9 @@ for (const viewport of VIEWPORTS) {
     const sceneSelector = page.getByRole('radiogroup', { name: 'Preview scene' })
     const sceneChoices = sceneSelector.getByRole('radio')
     await expect(sceneChoices).toHaveCount(2)
-    await expect(sceneSelector.getByRole('radio', { name: 'Home Screen' })).toHaveAttribute('aria-checked', 'true')
-    await expect(sceneSelector.getByRole('radio', { name: 'Canvas' })).toHaveAttribute('aria-checked', 'false')
-    await expect(page.getByRole('note', { name: 'Neutral contextual guidance · not device certification.' })).toBeVisible()
+    await expect(sceneSelector.getByRole('radio', { name: 'Home Screen' })).toHaveAttribute('aria-checked', 'false')
+    await expect(sceneSelector.getByRole('radio', { name: 'Canvas' })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('note', { name: 'Precision view · canonical 512 × 512 sRGB RGBA.' })).toBeVisible()
     const numericControls = page.getByRole('spinbutton')
     await expect(numericControls).toHaveCount(4)
     const numericMetrics = await numericControls.evaluateAll((controls) => controls.map((control) => {
@@ -182,6 +182,28 @@ for (const viewport of VIEWPORTS) {
     await expectNoWcagViolations(page, `${viewport.label} imported`)
 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
+
+    const scenarioGeometry = await page.locator('[data-workbench-section="scenarios"] [role="radio"]')
+      .evaluateAll((buttons) => buttons.map((button) => {
+        const tile = button.getBoundingClientRect()
+        const canvas = button.querySelector('canvas[data-scenario-preview]')?.getBoundingClientRect()
+        return {
+          contained: Boolean(canvas)
+            && (canvas?.left ?? 0) >= tile.left
+            && (canvas?.right ?? 0) <= tile.right
+            && (canvas?.top ?? 0) >= tile.top
+            && (canvas?.bottom ?? 0) <= tile.bottom,
+          centeredX: Boolean(canvas) && Math.abs(
+            ((canvas?.left ?? 0) + (canvas?.width ?? 0) / 2) - (tile.left + tile.width / 2),
+          ) <= 1,
+          width: canvas?.width ?? 0,
+          height: canvas?.height ?? 0,
+        }
+      }))
+    expect(scenarioGeometry).toHaveLength(12)
+    expect(scenarioGeometry.every(({ contained, centeredX, width, height }) => (
+      contained && centeredX && width >= 34 && height >= 34
+    ))).toBe(true)
 
     const targetHitAreas = await page
       .locator('[data-workbench-section="targets"] button, [data-workbench-section="targets"] label')
@@ -226,7 +248,7 @@ for (const viewport of VIEWPORTS) {
         expect(await targetRail.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
       }
     } else {
-      const editor = page.getByRole('region', { name: 'Icon workbench' })
+      const editor = page.getByRole('complementary', { name: 'Source and settings' })
       const previewPanel = page.locator('[data-workbench-section="preview"]')
       const previewBefore = await previewPanel.boundingBox()
 
@@ -246,7 +268,7 @@ for (const viewport of VIEWPORTS) {
       const workspace = await page.locator('main').boundingBox()
       expect(workspace?.width ?? 0).toBeGreaterThanOrEqual(1400)
 
-      const fileSummary = page.locator('summary').filter({ hasText: 'File' })
+      const fileSummary = page.getByText('File', { exact: true })
       await fileSummary.focus()
       await page.keyboard.press('Enter')
       await expect(page.getByRole('button', { name: 'Save Project' })).toBeVisible()
