@@ -1,15 +1,15 @@
 :root {
   color-scheme: light dark;
-  --canvas: #f4f4f2;
-  --surface: #ffffff;
-  --raised: #fafaf8;
-  --ink: #20221f;
-  --text: rgb(32 34 31 / 88%);
-  --secondary: rgb(32 34 31 / 64%);
-  --hairline: rgb(32 34 31 / 12%);
-  --action: #0b6bd3;
-  --action-hover: #075ebb;
-  --action-soft: rgb(11 107 211 / 8%);
+  --canvas: #eeeff1;
+  --surface: #f7f8f9;
+  --raised: #ffffff;
+  --ink: #121316;
+  --text: rgb(18 19 22 / 88%);
+  --secondary: rgb(18 19 22 / 64%);
+  --hairline: #d5d7dc;
+  --action: #0b7a8a;
+  --action-hover: #086672;
+  --action-soft: rgb(11 122 138 / 9%);
   --ui: -apple-system, blinkmacsystemfont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", sans-serif;
   --display: -apple-system, blinkmacsystemfont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
   --mono: "SF Mono", "Cascadia Code", "Cascadia Mono", ui-monospace, monospace;
@@ -17,16 +17,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #171816;
-    --surface: #20211f;
-    --raised: #2b2d29;
-    --ink: rgb(255 255 255 / 92%);
-    --text: rgb(255 255 255 / 85%);
-    --secondary: rgb(255 255 255 / 62%);
-    --hairline: rgb(255 255 255 / 14%);
-    --action: #58a9ff;
-    --action-hover: #8bc3ff;
-    --action-soft: rgb(88 169 255 / 16%);
+    --canvas: #121316;
+    --surface: #1a1b1e;
+    --raised: #23252a;
+    --ink: rgb(238 239 241 / 94%);
+    --text: rgb(238 239 241 / 86%);
+    --secondary: rgb(238 239 241 / 62%);
+    --hairline: rgb(238 239 241 / 14%);
+    --action: #35a5b5;
+    --action-hover: #68bdc9;
+    --action-soft: rgb(53 165 181 / 16%);
   }
 }
 
@@ -302,7 +302,7 @@ code {
 
 .callout {
   padding: 18px;
-  border-left: 3px solid var(--action);
+  border: 1px solid var(--action);
   background: var(--action-soft);
 }
 

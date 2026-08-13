@@ -1,0 +1,196 @@
+{
+  "schema_version": 4,
+  "status": "approved",
+  "target": "route:/",
+  "related_targets": [
+    "public/privacy.html",
+    "public/notices.html",
+    "public/sources.html",
+    "public/integration.html"
+  ],
+  "mode": "replace",
+  "incumbent_exists": true,
+  "foundation_state": "fragmented",
+  "reference_mode": "discovery",
+  "references": [
+    {
+      "id": "linear.app",
+      "kind": "bundled",
+      "role": "primary",
+      "selection_source": "user",
+      "source": "library:linear.app",
+      "artifact": "references/linear.app/DESIGN.reference.md",
+      "sha256": "30bd30e72c48a16e4bdbd010f2d1c85fab657c6fae3cc85389399aab10f9cb5f"
+    },
+    {
+      "id": "cursor",
+      "kind": "bundled",
+      "role": "contrast",
+      "selection_source": "user",
+      "source": "library:cursor",
+      "artifact": "references/cursor/DESIGN.reference.md",
+      "sha256": "a3db9b3019dc2f514fdee7cd0ca0a5232c0bd0119e23178e8eebaf6916258d9d"
+    }
+  ],
+  "visitor_mode": "operate",
+  "dials": {
+    "variance": 7,
+    "motion": 3,
+    "density": 7
+  },
+  "directions": [
+    {
+      "id": "A",
+      "name": "Incumbent, clarified",
+      "thesis": "Keep the two-column card workbench, but make the written Calibrated Gallery actually true: quieter chrome, one Compiler Blue Download, no extra invention.",
+      "hard_constraint": "Preserve current topology and execute the written parchment system at full craft",
+      "baseline": true,
+      "structure": {
+        "archetype": "incumbent-shell",
+        "source": "incumbent",
+        "fingerprint": {
+          "opening": "Sticky app bar with brand, online phase, and utility selects",
+          "body": "Numbered Inspector cards left, Preview then Doctor cards right",
+          "navigation": "Section cards plus stacked target list",
+          "ending": "Download lives inside the Doctor card; public-info footer stays in the Inspector",
+          "responsive": "Single column Target then Preview then Source then Doctor then sticky Download"
+        }
+      },
+      "axes": {
+        "typography": "System SF/Segoe/PingFang with 17px 630 headings and 11px mono step numbers",
+        "color": "Written parchment #F4F4F2 with Compiler Blue #0B6BD3",
+        "layout": "Two-column numbered card Inspector plus Preview/Doctor stack"
+      },
+      "foundation": {
+        "typography": "System SF/Segoe/PingFang; 17px 630 headings; 11px mono step numbers",
+        "color": "Written parchment #F4F4F2 + Compiler Blue #0B6BD3",
+        "spacing": "20px card padding, 16-24px section gaps, numbered headings consume a 58px bar",
+        "shape": "18px container cards, 11px controls, Download rectangle 8px",
+        "depth": "White cards on parchment, frost app bar, hairline cards",
+        "layout": "Two columns: card Inspector left, Preview+Doctor right",
+        "components": "Numbered section cards; stacked target list; Download inside Doctor",
+        "imagery": "Home Screen scene inside a card; calibration optional",
+        "motion": "Token color/press only; cards already static",
+        "accessibility": "Existing 44px / focus ring on Compiler Blue"
+      }
+    },
+    {
+      "id": "B",
+      "name": "Specimen stage",
+      "thesis": "The page is the icon. Chrome annotates the specimen instead of boxing it. Download is ink, calibration is the only accent.",
+      "hard_constraint": "Exhibit first: no inspector column and no equal-weight cards",
+      "baseline": false,
+      "structure": {
+        "archetype": "specimen",
+        "source": "curated",
+        "fingerprint": {
+          "opening": "Product name and preview status share a thin overlay",
+          "body": "The icon occupies the field; a floating sheet annotates Source and recipe",
+          "navigation": "Target chips sit on the stage; no inspector column",
+          "ending": "Doctor is a caption under the specimen; Download is the only persistent control",
+          "responsive": "Sheet docks under the icon; chips become a horizontal scroller"
+        }
+      },
+      "axes": {
+        "typography": "Quiet serif display on title only with 13px system UI",
+        "color": "Museum field #FAFAF7 with ink Download and calibration-only accent",
+        "layout": "Full-bleed specimen with floating annotate sheet and stage chips"
+      },
+      "foundation": {
+        "typography": "Large quiet display only on empty Upload; 13px UI; mono reserved for measure labels",
+        "color": "Museum field #FAFAF7 / ink #1A1A18; accent only on calibration, not on buttons",
+        "spacing": "Stage padding 32-48px; floating inspector 12px; lots of air around the icon",
+        "shape": "4px stage, 8px floating sheet, circular empty well",
+        "depth": "Flat field; icon is the only lifted object",
+        "layout": "Full-bleed specimen; chrome annotates",
+        "components": "Floating source/recipe; target chips on the stage; Doctor as a caption",
+        "imagery": "Icon + mask + safe zone dominate; scene is a faint floor",
+        "motion": "Stage does not move; sheet may rise 180ms",
+        "accessibility": "Floating chrome keeps 44px; focus not color-only"
+      }
+    },
+    {
+      "id": "C",
+      "name": "Continuous instrument",
+      "thesis": "One command bar, one flush inspector, one sunken preview well, one Doctor meter. Linear ladder plus Cursor paper, without lavender or orange.",
+      "hard_constraint": "No cards: seams and hairlines only",
+      "baseline": false,
+      "structure": {
+        "archetype": "workbench",
+        "source": "curated",
+        "fingerprint": {
+          "opening": "Command bar holds project state and the unique Download",
+          "body": "Flush Inspector groups share a hairline spine with a sunken preview well",
+          "navigation": "Target rail inside the inspector, not a fourth card",
+          "ending": "A persistent Doctor meter; no marketing footer in the workspace",
+          "responsive": "Inspector becomes a top accordion; meter becomes a sticky bottom rail with Download"
+        }
+      },
+      "axes": {
+        "typography": "Compact 12-13px Inter-like UI with mono readouts and no display chrome",
+        "color": "Warm paper Light and charcoal Dark with ink Download and cool focus ring",
+        "layout": "Command bar plus flush inspector plus sunken well plus Doctor meter"
+      },
+      "foundation": {
+        "typography": "Compact 12-13px Inter-like UI + mono readouts; no display sizes in chrome",
+        "color": "Cursor-taught warm paper Light #F7F7F4 + Linear-taught charcoal Dark; ink-black unique Download; one cool focus ring",
+        "spacing": "Flush 12-16px instrument rhythm; 52px command bar; no card padding",
+        "shape": "6-8px utilities, 0px panel seams, rectangular Download",
+        "depth": "Surface ladder + hairline; no card lift; Dark well is sunken",
+        "layout": "Command bar + continuous Inspector + preview well + Doctor meter",
+        "components": "Hairline groups; target rail; Download in the command bar",
+        "imagery": "Scene is a quiet well; calibration is default-on hairlines",
+        "motion": "Chrome does not animate; preview swaps instantly",
+        "accessibility": "High-contrast hairlines; ink Download; focus uses the cool ring"
+      }
+    },
+    {
+      "id": "D",
+      "name": "Platform ledger",
+      "thesis": "Start from the delivery index. Source and settings stay on the left, Live Preview holds the center, and enabled platforms occupy a right-hand scenario gallery.",
+      "hard_constraint": "Targets first: the right gallery is the opening index, not another settings card",
+      "baseline": false,
+      "structure": {
+        "archetype": "index-first",
+        "source": "custom",
+        "fingerprint": {
+          "opening": "Source and recipe settings occupy the left instrument column",
+          "body": "Live Preview holds the center well as the active specimen",
+          "navigation": "Right platform gallery indexes enabled targets and their scenarios",
+          "ending": "Doctor counts and Download sit under the center well, scoped to all enabled targets",
+          "responsive": "Left settings become a drawer; platform gallery becomes a strip under the well"
+        }
+      },
+      "axes": {
+        "typography": "Condensed platform names as display with 14px recipe UI and mono IDs",
+        "color": "Cool mineral canvas with cyan measure accent and ink Download",
+        "layout": "Three zones: source/recipe left, live preview center, platform scenario gallery right"
+      },
+      "foundation": {
+        "typography": "Condensed platform names as the display role; 14px recipe UI; mono IDs in the gallery",
+        "color": "Cool mineral #EEEFF1 / #121316; single cyan measure accent; Download is ink, not cyan",
+        "spacing": "Gallery tiles 40-44px high metadata; recipe 16px; preview well has the only generous inset",
+        "shape": "0px gallery, 8px recipe fields, 999px enable switches only",
+        "depth": "Recessed preview well; gallery is flat ink on mineral",
+        "layout": "Three zones: source/recipe left / live preview center / platform scenario gallery right",
+        "components": "Left recipe groups; center well plus Doctor footer; right scenario tiles own enable/active/diagnostic",
+        "imagery": "Center is the active specimen; right tiles are smaller scenario previews, not a marketing gallery",
+        "motion": "Gallery selection is instant; no tile slide or preview crossfade",
+        "accessibility": "Three-column keyboard path; cyan never the only selected signal"
+      }
+    }
+  ],
+  "design_contract": {
+    "action": "replace",
+    "artifact": "DESIGN.proposed.md"
+  },
+  "artifacts": {
+    "design_read": "design-read.md",
+    "design_foundation": "design-foundation.md",
+    "reference_brief": "reference-brief.md",
+    "preview": "index.html",
+    "selection": "selection.json",
+    "surface_brief": "surface-brief.md",
+    "design_contract": "DESIGN.proposed.md"
+  }
+}

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
+import { openDownloadReview } from './helpers/download-flow'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 
@@ -85,6 +86,36 @@ function expectDoctorManifestMatchesReview(
   }))).toEqual(reviewed)
 }
 
+test('edits canonical Enabled Targets before compiling one atomic scoped ZIP', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await selectOrbitSample(page)
+
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const scope = page.getByRole('dialog', { name: 'Download targets' })
+  await scope.getByRole('checkbox', { name: 'Include iOS in Preview and Download' }).uncheck()
+  await scope.getByRole('checkbox', { name: 'Include Web in Preview and Download' }).uncheck()
+  await scope.getByRole('button', { name: 'Compile Android' }).click()
+
+  const review = page.getByRole('dialog', { name: 'Download Review' })
+  await expect(review).toBeVisible()
+  const downloadPromise = page.waitForEvent('download')
+  await review.getByRole('button', { name: 'Confirm & Download' }).click()
+  const archive = unzipSync(await downloadBytes(await downloadPromise))
+  const paths = Object.keys(archive)
+
+  expect(paths).toContain('icon-doctor.json')
+  expect(paths.some((path) => path.startsWith('android/'))).toBe(true)
+  expect(paths.some((path) => path.startsWith('ios/'))).toBe(false)
+  expect(paths.some((path) => path.startsWith('web/'))).toBe(false)
+  expect(paths.some((path) => path.startsWith('macos/'))).toBe(false)
+
+  const report = JSON.parse(new TextDecoder().decode(archive['icon-doctor.json'])) as DeliveredDoctor
+  expect(report.deliveryManifest.targets.map(({ target }) => target)).toEqual(['android'])
+  expect(report.deliveryManifest.entries.every(({ target }) => target === 'android')).toBe(true)
+})
+
 test('reviews one immutable Manifest attempt and delivers those exact bytes with canonical Doctor', async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -95,7 +126,7 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
 
   let observedDownloads = 0
   page.on('download', () => { observedDownloads += 1 })
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await openDownloadReview(page)
 
   const review = page.getByRole('dialog', { name: 'Download Review' })
   await expect(review).toBeVisible()
@@ -198,7 +229,7 @@ test('pauses an ordinary no-warning attempt for explicit bilingual Review confir
 
   let observedDownloads = 0
   page.on('download', () => { observedDownloads += 1 })
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await openDownloadReview(page)
 
   const englishReview = page.getByRole('dialog', { name: 'Download Review' })
   await expect(englishReview).toBeVisible()

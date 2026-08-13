@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "direction_id": "D",
+  "direction_name": "Platform ledger",
+  "dials": {
+    "variance": 7,
+    "motion": 3,
+    "density": 7
+  },
+  "adjustments": "I prefer the platform ledger, But source and other settings should be placed on the left. the mid is Live preview, and the right side should be the previews of different platform, and each platform should give me the preview of different scenarios",
+  "source": "user",
+  "approved_at": "2026-08-13T05:19:11.092Z"
+}

@@ -352,7 +352,7 @@ const doctorFixDestinations: Readonly<Record<string, DoctorFixDestination>> = Ob
   }),
 })
 
-const singleColumnQuery = '(max-width: 899px)'
+const singleColumnQuery = '(max-width: 1179px)'
 const compareLayoutQuery = '(min-width: 1180px)'
 const defaultBackgroundColor: Color = { red: 11, green: 107, blue: 211, alpha: 255 }
 
@@ -1469,6 +1469,7 @@ export function App({
   const [extrasBundleState, setExtrasBundleState] = useState<ExtrasBundleState>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [warningReview, setWarningReview] = useState<WarningReviewState>()
+  const [downloadScopeOpen, setDownloadScopeOpen] = useState(false)
   const [downloadReview, setDownloadReview] = useState<DownloadReviewState>()
   const [artifactGallery, setArtifactGallery] = useState<ArtifactGalleryState>()
   const [deliveryPreparationRevision, setDeliveryPreparationRevision] = useState(0)
@@ -1517,6 +1518,7 @@ export function App({
   const previewContextRef = useRef<HTMLSpanElement>(null)
   const doctorHeadingRef = useRef<HTMLHeadingElement>(null)
   const downloadButtonRef = useRef<HTMLButtonElement>(null)
+  const downloadScopeHeadingRef = useRef<HTMLHeadingElement>(null)
   const downloadReviewHeadingRef = useRef<HTMLHeadingElement>(null)
   const downloadReviewTreeRef = useRef<HTMLDivElement>(null)
   const previousDownloadReviewTreeFocusId = useRef<string | undefined>(undefined)
@@ -2184,6 +2186,10 @@ export function App({
         activeDownloadReview.phase === 'complete',
       )
     : undefined
+
+  useLayoutEffect(() => {
+    if (downloadScopeOpen) downloadScopeHeadingRef.current?.focus({ preventScroll: true })
+  }, [downloadScopeOpen])
 
   useLayoutEffect(() => {
     if (!pendingDownloadReviewFocus.current || !activeDownloadReview) return
@@ -3125,8 +3131,20 @@ export function App({
     })
   }
 
-  async function handleDownload() {
+  function handleDownload() {
     if (!project || busy || !pwa.canExport()) return
+    setError(undefined)
+    setDownloadScopeOpen(true)
+  }
+
+  function handleCloseDownloadScope() {
+    setDownloadScopeOpen(false)
+    window.setTimeout(() => downloadButtonRef.current?.focus({ preventScroll: true }), 0)
+  }
+
+  async function handleCompileDownload() {
+    if (!project || busy || !pwa.canExport()) return
+    setDownloadScopeOpen(false)
     const run = activeDeliveryRun.current
     if (
       !run
@@ -4161,7 +4179,7 @@ export function App({
       case 'download-review.open':
         return !activeDownloadReview
       case 'help.open':
-        return helpOpen
+        return helpOpen || downloadScopeOpen
       case 'doctor.open':
         return false
     }
@@ -4192,7 +4210,7 @@ export function App({
     invocation: 'visible' | 'shortcut',
     eventTarget: EventTarget | null,
   ): boolean {
-    const dialogOpen = helpOpen || Boolean(activeDownloadReview)
+    const dialogOpen = helpOpen || downloadScopeOpen || Boolean(activeDownloadReview)
     const blockedReason = blockedReasonForWorkbenchCommand(command, {
       invocation,
       textEntry: isEditableControl(eventTarget),
@@ -4461,7 +4479,6 @@ export function App({
     <div className={styles.panel} data-workbench-section="source">
       <div className={styles.panelHeading}>
         <div>
-          <span className={styles.step}>{singleColumnLayout ? '03' : '01'}</span>
           <h2>{t('source.heading')}</h2>
         </div>
         <span className={styles.fileState}>
@@ -4949,7 +4966,6 @@ export function App({
     <div className={styles.panel} data-workbench-section="foreground">
       <div className={styles.panelHeading}>
         <div>
-          <span className={styles.step}>{singleColumnLayout ? '04' : '02'}</span>
           <h2>{wt('foreground.heading')}</h2>
         </div>
         <span className={styles.fileState}>
@@ -5344,7 +5360,6 @@ export function App({
     <div className={styles.panel} data-workbench-section="background">
       <div className={styles.panelHeading}>
         <div>
-          <span className={styles.step}>{singleColumnLayout ? '05' : '03'}</span>
           <h2>{wt('background.heading')}</h2>
         </div>
         <span className={styles.fileState}>
@@ -5603,7 +5618,6 @@ export function App({
     <div className={styles.panel} data-workbench-section="targets">
       <div className={styles.panelHeading}>
         <div>
-          <span className={styles.step}>{singleColumnLayout ? '01' : '04'}</span>
           <h2>{wt('targets.heading')}</h2>
         </div>
         <span className={styles.fileState}>{project ? wt('targets.enabled', { count: enabledSupportedTargets.length }) : wt('targets.default')}</span>
@@ -5649,16 +5663,6 @@ export function App({
                   ? wt('targets.customizing', { target: target.name, scope: displayTargetScopeLabel(selectedScope) })
                   : wt('targets.previewOnly')}
               </span>
-              <label className={styles.targetToggle}>
-                <input
-                  type="checkbox"
-                  aria-label={wt('targets.includeLabel', { target: target.name })}
-                  checked={enabled}
-                  disabled={!project || busy || (enabled && enabledSupportedTargets.length === 1)}
-                  onChange={(event) => handleTargetEnabled(target.id, event.target.checked)}
-                />
-                <span>{wt('targets.include')}</span>
-              </label>
               <span
                 className={styles.targetDiagnostic}
                 aria-label={wt('targets.diagnosticLabel', { target: target.name })}
@@ -6057,17 +6061,97 @@ export function App({
       <p className={styles.artifactGalleryNote}>{wt('gallery.inspectionOnly')}</p>
     </section>
   ) : null
+  const scenarioGalleryPanel = (
+    <section
+      className={styles.scenarioGallery}
+      role="region"
+      aria-labelledby="scenario-gallery-title"
+      aria-describedby="scenario-gallery-description"
+      data-workbench-section="scenarios"
+    >
+      <div className={styles.scenarioGalleryHeading}>
+        <div>
+          <h3 id="scenario-gallery-title">{wt('scenario.heading')}</h3>
+          <p id="scenario-gallery-description">{wt('scenario.description')}</p>
+        </div>
+        <span>{wt('scenario.previewOnly')}</span>
+      </div>
+      <div
+        className={styles.scenarioGroups}
+        role="radiogroup"
+        aria-label={wt('scenario.group')}
+        tabIndex={project ? undefined : 0}
+      >
+        {scenarioGalleryGroups.map((group) => {
+          const targetName = targets.find(({ id }) => id === group.target)?.name ?? group.target
+          const enabled = project?.enabledTargets.includes(group.target) ?? false
+          return (
+            <div className={styles.scenarioGroup} key={group.target} data-enabled={enabled}>
+              <div className={styles.scenarioGroupHeading}>
+                <h4>{targetName}</h4>
+                <label className={styles.scenarioTargetToggle}>
+                  <input
+                    type="checkbox"
+                    aria-label={wt('targets.includeLabel', { target: targetName })}
+                    checked={enabled}
+                    disabled={!project || busy || (enabled && enabledSupportedTargets.length === 1)}
+                    onChange={(event) => handleTargetEnabled(group.target, event.target.checked)}
+                  />
+                  <span>{enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}</span>
+                </label>
+              </div>
+              <div className={styles.scenarioOptions}>
+                {group.scenarios.map((scenario) => {
+                  const index = scenarioGalleryScenarios.findIndex(({ id }) => id === scenario.id)
+                  const label = wt(scenario.labelMessageId)
+                  const checked = activeScenarioId === scenario.id
+                  return (
+                    <button
+                      ref={(node) => { scenarioGalleryRefs.current[scenario.id] = node }}
+                      key={scenario.id}
+                      type="button"
+                      role="radio"
+                      aria-label={`${targetName} · ${label} · ${wt('scenario.previewOnly')}`}
+                      aria-checked={checked}
+                      tabIndex={checked ? 0 : -1}
+                      disabled={busy || !project || !enabled}
+                      onClick={(event) => dispatchWorkbenchCommand(
+                        { id: 'preview.scenario.select', payload: { scenarioId: scenario.id } },
+                        'visible',
+                        event.currentTarget,
+                      )}
+                      onKeyDown={(event) => handleGalleryScenarioKeyDown(event, index)}
+                    >
+                      <span aria-hidden="true" data-scenario={scenario.id} />
+                      <strong>{label}</strong>
+                      <small>{checked ? wt('scenario.selected') : wt('scenario.previewOnly')}</small>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className={styles.scenarioAuthority} role="note">
+        <span>{wt('scenario.selectionNote')}</span>
+        {project && activeScenario ? (
+          <code>
+            {wt('scenario.fixtureBacked', { fixture: activeScenario.fixtureRef })} · {translateStoredWorkbenchMessage(displayLocale, activeScenario.authorityMessage)}
+          </code>
+        ) : null}
+      </div>
+    </section>
+  )
   const previewPanel = (
     <div
       className={styles.previewPanel}
       data-workbench-section="preview"
       data-layers={layersAvailable && layersOpen ? 'open' : undefined}
-      data-scenario-gallery={project ? 'visible' : undefined}
       data-artifact-gallery={project ? 'visible' : undefined}
     >
       <div className={styles.previewHeading}>
         <div>
-          <span className={styles.step}>{singleColumnLayout ? '02' : '05'}</span>
           <h2>{t('preview.heading')}</h2>
         </div>
         <div className={styles.previewMeta}>
@@ -6168,69 +6252,6 @@ export function App({
           ) : null}
         </div>
       </div>
-      {project ? (
-        <section
-          className={styles.scenarioGallery}
-          role="region"
-          aria-labelledby="scenario-gallery-title"
-          aria-describedby="scenario-gallery-description"
-        >
-          <div className={styles.scenarioGalleryHeading}>
-            <div>
-              <h3 id="scenario-gallery-title">{wt('scenario.heading')}</h3>
-              <p id="scenario-gallery-description">{wt('scenario.description')}</p>
-            </div>
-            <span>{wt('scenario.previewOnly')}</span>
-          </div>
-          <div className={styles.scenarioGroups} role="radiogroup" aria-label={wt('scenario.group')}>
-            {scenarioGalleryGroups.map((group) => {
-              const targetName = targets.find(({ id }) => id === group.target)?.name ?? group.target
-              return (
-                <div className={styles.scenarioGroup} key={group.target}>
-                  <h4>{targetName}</h4>
-                  <div className={styles.scenarioOptions}>
-                    {group.scenarios.map((scenario) => {
-                      const index = scenarioGalleryScenarios.findIndex(({ id }) => id === scenario.id)
-                      const label = wt(scenario.labelMessageId)
-                      const checked = activeScenarioId === scenario.id
-                      return (
-                        <button
-                          ref={(node) => { scenarioGalleryRefs.current[scenario.id] = node }}
-                          key={scenario.id}
-                          type="button"
-                          role="radio"
-                          aria-label={`${targetName} · ${label} · ${wt('scenario.previewOnly')}`}
-                          aria-checked={checked}
-                          tabIndex={checked ? 0 : -1}
-                          disabled={busy || !project.enabledTargets.includes(group.target)}
-                          onClick={(event) => dispatchWorkbenchCommand(
-                            { id: 'preview.scenario.select', payload: { scenarioId: scenario.id } },
-                            'visible',
-                            event.currentTarget,
-                          )}
-                          onKeyDown={(event) => handleGalleryScenarioKeyDown(event, index)}
-                        >
-                          <span aria-hidden="true" data-scenario={scenario.id} />
-                          <strong>{label}</strong>
-                          <small>{checked ? wt('scenario.selected') : wt('scenario.previewOnly')}</small>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-          <div className={styles.scenarioAuthority} role="note">
-            <span>{wt('scenario.selectionNote')}</span>
-            {activeScenario ? (
-              <code>
-                {wt('scenario.fixtureBacked', { fixture: activeScenario.fixtureRef })} · {translateStoredWorkbenchMessage(displayLocale, activeScenario.authorityMessage)}
-              </code>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
       {artifactGalleryPanel}
       {layersAvailable && layersOpen && layersRecipe ? (
         <section
@@ -6421,6 +6442,88 @@ export function App({
       ) : null}
     </section>
   )
+
+  const downloadScopeTargetNames = targets
+    .filter(({ id }) => project?.enabledTargets.includes(id))
+    .map(({ name }) => name)
+    .join(' · ')
+  const downloadScopePanel = downloadScopeOpen && project ? (
+    <div
+      className={styles.downloadScopeBackdrop}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) handleCloseDownloadScope()
+      }}
+    >
+      <section
+        className={styles.downloadScope}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="download-scope-title"
+        aria-describedby="download-scope-description"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            handleCloseDownloadScope()
+            return
+          }
+          if (event.key !== 'Tab') return
+          const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled)')]
+          if (controls.length === 0) return
+          const first = controls[0]
+          const last = controls[controls.length - 1]
+          const activeControl = controls.includes(document.activeElement as HTMLElement)
+          if (event.shiftKey && (!activeControl || document.activeElement === first)) {
+            event.preventDefault()
+            last.focus()
+          } else if (!event.shiftKey && (!activeControl || document.activeElement === last)) {
+            event.preventDefault()
+            first.focus()
+          }
+        }}
+      >
+        <header className={styles.downloadScopeHeader}>
+          <h2 id="download-scope-title" ref={downloadScopeHeadingRef} tabIndex={-1}>
+            {wt('downloadScope.title')}
+          </h2>
+          <p id="download-scope-description">{wt('downloadScope.description')}</p>
+        </header>
+        <ul className={styles.downloadScopeTargets} aria-label={wt('targets.heading')}>
+          {targets.map((target) => {
+            const enabled = project.enabledTargets.includes(target.id)
+            return (
+              <li key={target.id} data-enabled={enabled}>
+                <label>
+                  <input
+                    type="checkbox"
+                    aria-label={wt('targets.includeLabel', { target: target.name })}
+                    checked={enabled}
+                    disabled={busy || (enabled && enabledSupportedTargets.length === 1)}
+                    onChange={(event) => handleTargetEnabled(target.id, event.target.checked)}
+                  />
+                  <span>
+                    <strong>{target.name}</strong>
+                    <small>{target.detail}</small>
+                  </span>
+                  <em>{enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}</em>
+                </label>
+              </li>
+            )
+          })}
+        </ul>
+        <div className={styles.downloadScopeActions}>
+          <button type="button" onClick={handleCloseDownloadScope}>{wt('downloadScope.cancel')}</button>
+          <button
+            type="button"
+            className={styles.downloadScopeCompile}
+            disabled={!downloadScopeTargetNames || busy}
+            onClick={() => { void handleCompileDownload() }}
+          >
+            {wt('downloadScope.compile', { targets: downloadScopeTargetNames })}
+          </button>
+        </div>
+      </section>
+    </div>
+  ) : null
 
   const downloadReviewPanel = activeDownloadReview && downloadReviewProjection ? (
     <aside
@@ -7008,7 +7111,6 @@ export function App({
             ? translateStoredWorkbenchMessage(displayLocale, status)
             : translateLocalizedMessage(displayLocale, status)}
       </p>
-      {singleColumnLayout ? null : downloadButton}
       <p className={styles.atomicNote}>{t('doctor.atomicNote')}</p>
     </section>
   )
@@ -7110,12 +7212,13 @@ export function App({
           >
             {t('history.redo')}
           </button>
+          {singleColumnLayout ? null : downloadButton}
           <button
             ref={helpButtonRef}
             className={styles.toolbarButton}
             type="button"
             aria-label={wt('commands.help.title')}
-            disabled={helpOpen || Boolean(activeDownloadReview)}
+            disabled={helpOpen || downloadScopeOpen || Boolean(activeDownloadReview)}
             onClick={(event) => dispatchWorkbenchCommand({ id: 'help.open' }, 'visible', event.currentTarget)}
           >
             ?
@@ -7129,22 +7232,32 @@ export function App({
         {singleColumnLayout ? (
           <section className={styles.mobileWorkbench} aria-labelledby="workbench-title">
             {readOnlyNotice}
-            {targetPanel}
-            {previewPanel}
-            {sourcePanel}
-            {foregroundPanel}
-            {backgroundPanel}
-            {extrasPanel}
-            {livePreflightPanel}
-            {doctorPanel}
-            {publicInformation}
+            <section className={styles.previewRail} aria-label={t('preview.heading')}>
+              {previewPanel}
+              {livePreflightPanel}
+              {doctorPanel}
+            </section>
+            <aside className={styles.scenarioRail} aria-label={wt('workbench.scenarioRegion')}>
+              {scenarioGalleryPanel}
+            </aside>
+            <details className={styles.mobileSettingsDrawer}>
+              <summary>{wt('workbench.settingsRegion')}</summary>
+              <aside className={styles.settingsRail} aria-label={wt('workbench.settingsRegion')}>
+                {sourcePanel}
+                {foregroundPanel}
+                {backgroundPanel}
+                {targetPanel}
+                {extrasPanel}
+                {publicInformation}
+              </aside>
+            </details>
             <div className={styles.mobileDownloadRail} aria-label={t('workbench.exportActions')}>
               {downloadButton}
             </div>
           </section>
         ) : (
           <>
-            <section className={styles.editor} aria-labelledby="workbench-title">
+            <aside className={styles.settingsRail} aria-label={wt('workbench.settingsRegion')}>
               {readOnlyNotice}
               {sourcePanel}
               {foregroundPanel}
@@ -7152,15 +7265,19 @@ export function App({
               {targetPanel}
               {extrasPanel}
               {publicInformation}
-            </section>
-            <section className={styles.output} aria-label={t('workbench.output')}>
+            </aside>
+            <section className={styles.previewRail} aria-label={t('preview.heading')}>
               {previewPanel}
               {livePreflightPanel}
               {doctorPanel}
             </section>
+            <aside className={styles.scenarioRail} aria-label={wt('workbench.scenarioRegion')}>
+              {scenarioGalleryPanel}
+            </aside>
           </>
         )}
       </main>
+      {downloadScopePanel}
       {downloadReviewPanel}
       {helpPanel}
     </div>

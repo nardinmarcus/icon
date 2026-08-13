@@ -7,6 +7,7 @@ import path from 'node:path'
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { decodeCanonicalRgbaPng } from '../../src/export/png'
+import { compileEnabledTargets, openDownloadReview } from './helpers/download-flow'
 import { reloadFromStoppedServerOffline, waitForControlledOfflineShell } from './helpers/service-worker-readiness'
 
 const packageVersion = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version
@@ -223,7 +224,11 @@ async function cachedRequestPaths(page: Page): Promise<Readonly<Record<string, r
 }
 
 async function importPathOnlySource(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Image', exact: true }).click()
+  const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
+  if (!(await imageTab.isVisible())) {
+    await page.getByText('Source and settings', { exact: true }).click()
+  }
+  await imageTab.click()
   await page.getByLabel('Choose source image').setInputFiles(
     path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
   )
@@ -324,7 +329,7 @@ async function sourceTransportEvidence(browser: Browser, transport: ImageSourceT
     }
 
     const exportPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    await compileEnabledTargets(page)
     const zipBytes = await downloadBytes(await exportPromise)
     const entries = unzipSync(zipBytes)
     await expect(page.getByText('Last export passed')).toBeVisible()
@@ -383,7 +388,7 @@ async function exactScaleEvidence(browser: Browser, authoring: RecipeAuthoringSu
     ) as { recipe: { foreground: { scale: number } } }
 
     const exportPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    await compileEnabledTargets(page)
     const zipBytes = await downloadBytes(await exportPromise)
     const entries = unzipSync(zipBytes)
     await expect(page.getByText('Last export passed')).toBeVisible()
@@ -510,7 +515,7 @@ for (const preset of representativeRecipePresets) {
         const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
         await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
         const downloadPromise = page.waitForEvent('download')
-        await page.getByRole('button', { name: 'Download ZIP' }).click()
+        await openDownloadReview(page)
         const review = page.getByRole('dialog', { name: 'Download Review' })
         await expect(review.locator('[data-review-phase]')).toHaveAttribute('data-review-phase', 'reviewing')
         await review.getByRole('button', { name: 'Confirm & Download' }).click()
@@ -705,7 +710,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   })
   expect(emojiProjectDocument.source.sha256).toBe(emojiProjectDocument.source.provenance.normalizedAssetSha256)
   const emojiExportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const emojiZip = await downloadBytes(await emojiExportPromise)
   const emojiEntries = unzipSync(emojiZip)
   expect(emojiEntries['SOURCE-LICENSES.txt']).toBeDefined()
@@ -741,7 +746,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   }).toBe(projectDocument.source.sha256)
 
   const onlineExportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const onlineZip = await downloadBytes(await onlineExportPromise)
   const onlineEntries = unzipSync(onlineZip)
   expect(onlineEntries['SOURCE-LICENSES.txt']).toBeDefined()
@@ -764,7 +769,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
     await expect(selfContainedPage.getByRole('combobox', { name: 'Icon style' })).toHaveValue('round')
     await openDoctorDetails(selfContainedPage)
     const containedMaterialDownload = selfContainedPage.waitForEvent('download')
-    await selfContainedPage.getByRole('button', { name: 'Download ZIP' }).click()
+    await compileEnabledTargets(selfContainedPage)
     expect(await downloadBytes(await containedMaterialDownload)).toEqual(onlineZip)
 
     await selfContainedPage.getByLabel('Open Project').setInputFiles({
@@ -775,7 +780,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
     await expectCurrentSource(selfContainedPage, 'Icon', 'Twemoji · color · CC-BY-4.0')
     await expect(selfContainedPage.getByText('Original multicolor palette preserved.')).toBeVisible()
     const containedEmojiDownload = selfContainedPage.waitForEvent('download')
-    await selfContainedPage.getByRole('button', { name: 'Download ZIP' }).click()
+    await compileEnabledTargets(selfContainedPage)
     expect(await downloadBytes(await containedEmojiDownload)).toEqual(emojiZip)
   } finally {
     await selfContainedContext.close()
@@ -804,7 +809,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('round')
 
   const offlineExportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const offlineZip = await downloadBytes(await offlineExportPromise)
   expect(offlineZip).toEqual(onlineZip)
 })
@@ -934,7 +939,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   expect(projectDocument.source.canonicalAsset.asset.sha256).toBe(projectDocument.source.sha256)
 
   const onlineDownload = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const onlineZip = await downloadBytes(await onlineDownload)
   const onlineEntries = unzipSync(onlineZip)
   expect(onlineEntries['SOURCE-LICENSES.txt']).toBeDefined()
@@ -963,7 +968,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     await expect(selfContainedPage.getByLabel('Rendered icon preview')).toBeVisible()
     await openDoctorDetails(selfContainedPage)
     const selfContainedDownload = selfContainedPage.waitForEvent('download')
-    await selfContainedPage.getByRole('button', { name: 'Download ZIP' }).click()
+    await compileEnabledTargets(selfContainedPage)
     expect(await downloadBytes(await selfContainedDownload)).toEqual(onlineZip)
   } finally {
     await selfContainedContext.close()
@@ -1027,7 +1032,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
   await openDoctorDetails(page)
   const offlineDownload = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   expect(await downloadBytes(await offlineDownload)).toEqual(onlineZip)
 })
 
@@ -1059,7 +1064,7 @@ test('isolates one exact sparse scale edit through project, recovery, Preview, D
   }
   const downloadClosure = async () => {
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    await compileEnabledTargets(page)
     const zipBytes = await downloadBytes(await download)
     const entries = unzipSync(zipBytes)
     await expect(page.getByText('Last export passed')).toBeVisible()
@@ -1659,7 +1664,7 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   })).toBe(false)
 
   const firstExport = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const firstZipBytes = await downloadBytes(await firstExport)
   const firstEntries = unzipSync(firstZipBytes)
   const firstDoctor = new TextDecoder().decode(firstEntries['icon-doctor.json'])
@@ -1702,7 +1707,7 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   expect(secondProjectBytes).toEqual(firstProjectBytes)
 
   const secondExport = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const secondZipBytes = await downloadBytes(await secondExport)
   const secondEntries = unzipSync(secondZipBytes)
   expect(new TextDecoder().decode(secondEntries['icon-doctor.json'])).toBe(firstDoctor)
@@ -1740,7 +1745,7 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   }
   const readExportClosure = async () => {
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    await compileEnabledTargets(page)
     const zipBytes = await downloadBytes(await download)
     const entries = unzipSync(zipBytes)
     await expect(page.getByText('Last export passed')).toBeVisible()
@@ -1905,7 +1910,7 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
   await expect(downloadButton).toBeEnabled()
 
   const downloadPromise = page.waitForEvent('download')
-  await downloadButton.click()
+  await openDownloadReview(page)
   const downloadReview = page.getByRole('dialog', { name: 'Download Review' })
   await expect(downloadReview).toBeVisible()
   await downloadReview.getByRole('button', { name: 'Confirm & Download' }).click()
@@ -2083,7 +2088,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
 
   const sampleExportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const sampleEntries = unzipSync(await downloadBytes(await sampleExportPromise))
   const sampleReport = JSON.parse(new TextDecoder().decode(sampleEntries['icon-doctor.json'])) as {
     schemaVersion: number
@@ -2109,7 +2114,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Upload')
 
   const uploadExportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const uploadEntries = unzipSync(await downloadBytes(await uploadExportPromise))
   const uploadReport = JSON.parse(new TextDecoder().decode(uploadEntries['icon-doctor.json'])) as {
     project: { sourceOrigin: Record<string, unknown> }
@@ -2214,7 +2219,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   expect(fontRequests).toHaveLength(1)
 
   const textExportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const textEntries = unzipSync(await downloadBytes(await textExportPromise))
   const textReport = JSON.parse(new TextDecoder().decode(textEntries['icon-doctor.json'])) as {
     schemaVersion: number
@@ -2292,7 +2297,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   })
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Upload')
   const uploadExportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const uploadEntries = unzipSync(await downloadBytes(await uploadExportPromise))
   const comparableHashes = (entries: Readonly<Record<string, Uint8Array>>) => Object.fromEntries(
     Object.entries(entries)
@@ -2374,7 +2379,7 @@ test('imports, exports, saves, and reopens a full safe SVG through the internal 
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const exportEntries = unzipSync(await downloadBytes(await exportPromise))
   expect(Object.keys(exportEntries).filter((entry) => entry.startsWith('android/'))).toHaveLength(25)
   expect(exportEntries['android/res/mipmap-mdpi/ic_launcher_foreground.png']).toBeDefined()
@@ -2539,7 +2544,7 @@ test('normalizes PNG, JPEG, and static WebP before exporting raster-safe platfor
   await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
 
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   await reviewWarnings(page, 2)
   const entries = unzipSync(await downloadBytes(await downloadPromise))
   const androidPaths = Object.keys(entries).filter((entry) => entry.startsWith('android/'))
@@ -2649,7 +2654,7 @@ test('edits one solid background through preview, history, recovery, project, an
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const entries = unzipSync(await downloadBytes(await exportPromise))
   expect(new TextDecoder().decode(entries['android/res/drawable/ic_launcher_background.xml'])).toContain('#FFFF0000')
   const webIcon = decodeCanonicalRgbaPng(entries['web/icon-192.png'])
@@ -2698,7 +2703,7 @@ test('persists normalized position and padding through RenderPlan platform outpu
   await expect(padding).toHaveValue('0.1')
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const entries = unzipSync(await downloadBytes(await exportPromise))
   const vector = new TextDecoder().decode(entries['android/res/drawable/ic_launcher_foreground.xml'])
   expect(vector).toContain('<clip-path android:pathData="M0,0H100V100H0Z" />')
@@ -2756,7 +2761,7 @@ test('trims transparent raster edges from the canonical alpha work copy', async 
   await expect(trim).toBeChecked()
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const entries = unzipSync(await downloadBytes(await exportPromise))
   expect(entries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
   const web = decodeCanonicalRgbaPng(entries['web/icon-192.png'])
@@ -2819,7 +2824,7 @@ test('trims path-only SVG from canonical filled bounds through recovery, project
   await expect(trim).toBeChecked()
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const entries = unzipSync(await downloadBytes(await exportPromise))
   const vector = new TextDecoder().decode(entries['android/res/drawable/ic_launcher_foreground.xml'])
   const numberAttribute = (name: string) => Number(new RegExp(`android:${name}="([^"]+)"`).exec(vector)?.[1])
@@ -2849,7 +2854,7 @@ test('intersects and clips path-only Trim to the root SVG viewport', async ({ pa
   await trim.check()
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const entries = unzipSync(await downloadBytes(await exportPromise))
   const vector = new TextDecoder().decode(entries['android/res/drawable/ic_launcher_foreground.xml'])
   expect(vector).toContain('<clip-path android:pathData="M0,0H100V100H0Z" />')
@@ -2918,7 +2923,7 @@ test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }
   await expect(page.getByLabel('Gradient end color')).toHaveValue('#0000ff')
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const entries = unzipSync(await downloadBytes(await exportPromise))
   const android = new TextDecoder().decode(entries['android/res/drawable/ic_launcher_background.xml'])
   expect(android).toContain('xmlns:aapt="http://schemas.android.com/aapt"')
@@ -3026,7 +3031,7 @@ test('embeds, positions, restores, and delivers one normalized background image'
   await expect(page.getByRole('slider', { name: 'Position Y' }).last()).toHaveValue('1')
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   await reviewWarnings(page, 2)
   const entries = unzipSync(await downloadBytes(await exportPromise))
   expect(entries['android/res/drawable/ic_launcher_background.xml']).toBeUndefined()
@@ -3095,7 +3100,7 @@ test('renders, persists, and delivers deterministic foreground effects without c
     await effectGroup.getByText(effect, { exact: true }).click()
     await expect(effectGroup.getByRole('radio', { name: effect, exact: true })).toBeChecked()
     const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download ZIP' }).click()
+    await compileEnabledTargets(page)
     if (expectedWarningRuleIds.length > 0) await reviewWarnings(page, expectedWarningRuleIds.length)
     const entries = unzipSync(await downloadBytes(await downloadPromise))
     const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
@@ -3195,7 +3200,7 @@ test('cancels an ExportAttempt while a warning is awaiting review', async ({ pag
   await importPathOnlySource(page)
   await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
 
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
   await page.getByRole('button', { name: 'Cancel Export' }).click()
 
@@ -3242,7 +3247,7 @@ test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP',
     )),
   }
 
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const shadowIssue = page.getByRole('listitem').filter({ hasText: 'android.play.icon.no-outer-shadow' })
   await expect(shadowIssue).toBeVisible()
   const doctorIdentityBeforeFix = await shadowIssue.getAttribute('data-doctor-issue')
@@ -3321,7 +3326,7 @@ test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP',
   await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
 
   const correctedDownload = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const entries = unzipSync(await downloadBytes(await correctedDownload))
   const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
     issues: Array<{ ruleId: string }>
@@ -3365,7 +3370,7 @@ test('keeps target lifecycle session state separate from sparse project override
   await expect(page.getByLabel('Android overrides')).toHaveText('Custom · 1')
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const entries = unzipSync(await downloadBytes(await exportPromise))
   const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
     artifacts: unknown[]
@@ -3437,7 +3442,7 @@ test('enables and delivers explicit iOS Dark and Tinted appearance variants', as
   })
 
   const exportPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(page)
   const entries = unzipSync(await downloadBytes(await exportPromise))
   const dark = decodeCanonicalRgbaPng(entries['ios/Assets.xcassets/AppIcon.appiconset/AppIcon-Dark-1024.png'])
   const tinted = decodeCanonicalRgbaPng(entries['ios/Assets.xcassets/AppIcon.appiconset/AppIcon-Tinted-1024.png'])
@@ -3490,9 +3495,9 @@ test('keeps the mobile workflow DOM order aligned with its fixed export rail', a
   const sectionOrder = await page.locator('[data-workbench-section]').evaluateAll((sections) => (
     sections.map((section) => section.getAttribute('data-workbench-section'))
   ))
-  expect(sectionOrder).toEqual(['targets', 'preview', 'source', 'foreground', 'background', 'doctor'])
+  expect(sectionOrder).toEqual(['preview', 'doctor', 'scenarios', 'source', 'foreground', 'background', 'targets'])
 
-  const positions = await Promise.all(['targets', 'preview', 'source', 'foreground', 'background', 'doctor'].map(async (name) => {
+  const positions = await Promise.all(['preview', 'doctor', 'scenarios', 'source', 'foreground', 'background', 'targets'].map(async (name) => {
     const box = await page.locator(`[data-workbench-section="${name}"]`).boundingBox()
     return box?.y ?? Number.POSITIVE_INFINITY
   }))
@@ -3565,7 +3570,7 @@ test('reloads the recovered workbench offline and exports the default three targ
   await offlineTrim.check()
 
   const downloadPromise = offlinePage.waitForEvent('download')
-  await offlinePage.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(offlinePage)
   const entries = unzipSync(await downloadBytes(await downloadPromise))
   expect(Object.keys(entries)).toEqual(expect.arrayContaining([
     'android/README.md',
@@ -3672,7 +3677,7 @@ test('edits with one verified cached font and exports while offline', async ({ p
   await expect(offlinePage.getByLabel('Current source')).toContainText('ICON 43')
 
   const downloadPromise = offlinePage.waitForEvent('download')
-  await offlinePage.getByRole('button', { name: 'Download ZIP' }).click()
+  await compileEnabledTargets(offlinePage)
   const entries = unzipSync(await downloadBytes(await downloadPromise))
   const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
     status: string

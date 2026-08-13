@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
+import { compileEnabledTargets } from './helpers/download-flow'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 
@@ -36,7 +37,7 @@ async function saveProject(page: Page, locale: 'en' | 'zh-CN'): Promise<Buffer> 
 
 async function exportProject(page: Page, locale: 'en' | 'zh-CN'): Promise<Buffer> {
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: locale === 'en' ? 'Download ZIP' : '下载 ZIP' }).click()
+  await compileEnabledTargets(page, locale)
   const bytes = await downloadBytes(await downloadPromise)
   await expect(page.getByText(locale === 'en' ? 'Last export passed' : '上次导出已通过')).toBeVisible()
   return bytes

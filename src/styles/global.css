@@ -51,7 +51,7 @@ a {
   color: var(--color-ink);
 }
 
-@media (max-width: 899px) {
+@media (max-width: 1179px) {
   html,
   body,
   #root {
