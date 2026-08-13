@@ -6525,7 +6525,7 @@ export function App({
     </div>
   ) : null
 
-  const downloadReviewPanel = activeDownloadReview && downloadReviewProjection ? (
+  const downloadReviewPanel = activeDownloadReview && !activeWarningReview && downloadReviewProjection ? (
     <aside
       className={styles.downloadReview}
       role="dialog"
