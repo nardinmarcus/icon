@@ -2492,7 +2492,7 @@ describe('App', () => {
     fireEvent.click(home)
 
     await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home.*Material Symbols.*filled.*Apache-2.0/))
-    expect(screen.getByText('Provider · material-symbols')).toBeVisible()
+    expect(screen.getByText('Provider · material-symbols')).toBeInTheDocument()
     openDoctorDetails()
     expect(screen.getByText(/Source · Catalog material-symbols · Material Symbols · home · Apache-2.0/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()

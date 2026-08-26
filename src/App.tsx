@@ -4648,7 +4648,7 @@ export function App({
           )) : null}
           {catalogSearch.state === 'loading' ? (
             <div className={styles.iconCatalogResults} aria-hidden="true">
-              {Array.from({ length: 18 }, (_, index) => (
+              {Array.from({ length: 24 }, (_, index) => (
                 <span key={index} className={styles.iconCatalogSkeleton} aria-hidden="true" />
               ))}
             </div>
@@ -4704,15 +4704,6 @@ export function App({
           ) : null}
           {project?.source.kind === 'catalog' ? (
             <div className={styles.iconCatalogSelection} role="group" aria-label={wt('source.selected.controls')}>
-              <div>
-                <strong>{project.source.provenance.collectionName}</strong>
-                <small>{wt('source.selected.provider', { provider: project.source.intent.provider })}</small>
-                <small>{project.source.provenance.author} · {displayCatalogLicenseLabel(project.source.provenance.license)}{project.source.provenance.brand ? ` · ${wt('source.selected.brand')}` : ''}</small>
-                {project.source.provenance.attribution ? <small>{project.source.provenance.attribution}</small> : null}
-                {project.source.provenance.brand ? (
-                  <small>{wt('source.selected.trademark')}</small>
-                ) : null}
-              </div>
               {currentCatalogResult && currentCatalogResult.variants.length > 1 ? (
                 <label>
                   <span>{wt('source.selected.style')}</span>
@@ -4739,9 +4730,22 @@ export function App({
                     onChange={(event) => handleCatalogColor(event.target.value)}
                   />
                 </label>
-              ) : (
-                <small>{wt('source.selected.palette')}</small>
-              )}
+              ) : null}
+              <span className={styles.iconCatalogInfo} tabIndex={0}>
+                <span aria-hidden="true">ⓘ</span>
+                <span className={styles.iconCatalogInfoTip} role="tooltip">
+                  <strong>{project.source.provenance.collectionName}</strong>
+                  <small>{wt('source.selected.provider', { provider: project.source.intent.provider })}</small>
+                  <small>{project.source.provenance.author} · {displayCatalogLicenseLabel(project.source.provenance.license)}{project.source.provenance.brand ? ` · ${wt('source.selected.brand')}` : ''}</small>
+                  {project.source.provenance.attribution ? <small>{project.source.provenance.attribution}</small> : null}
+                  {project.source.intent.colorMode !== 'monochrome' ? (
+                    <small>{wt('source.selected.palette')}</small>
+                  ) : null}
+                  {project.source.provenance.brand ? (
+                    <small>{wt('source.selected.trademark')}</small>
+                  ) : null}
+                </span>
+              </span>
             </div>
           ) : null}
           <p className={styles.iconCatalogStatus} aria-live="polite" aria-atomic="true">

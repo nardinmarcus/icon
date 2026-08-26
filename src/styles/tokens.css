@@ -64,6 +64,9 @@
   --space-12: 48px;
   --space-16: 64px;
 
+  /* Compact desktop control height; restores the 44px touch floor on tablet/mobile. */
+  --control-h: 32px;
+
   --layer-base: 0;
   --layer-panel: 1;
   --layer-sticky: 20;
@@ -147,6 +150,12 @@
     --platform-ios: #4da3ff;
     --platform-web: #fb923c;
     --platform-macos: #a9aeb9;
+  }
+}
+
+@media (max-width: 1024px) {
+  :root {
+    --control-h: 44px;
   }
 }
 
