@@ -1390,14 +1390,6 @@ test('discards the session baseline for every source-changing action and desktop
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Compare' }).click()
-  await page.getByRole('tab', { name: 'Examples', exact: true }).click()
-  const orbit = page.getByRole('radio', { name: /Orbit/ })
-  await page.locator('label').filter({ has: orbit }).click()
-  await expect(orbit).toBeChecked()
-  await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
-
-  await importPathOnlySourceVia(page, 'choose')
-  await page.getByRole('button', { name: 'Compare' }).click()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
 
@@ -2071,15 +2063,11 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   await page.goto('/')
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
-  const examplesTab = page.getByRole('tab', { name: 'Examples', exact: true })
   await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
-  await examplesTab.click()
-  await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByText('Sample', { exact: true })).toHaveCount(3)
+  await imageTab.click()
+  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
 
-  const orbit = page.getByRole('radio', { name: /Orbit/ })
-  await page.locator('label').filter({ has: orbit }).click()
-  await expect(orbit).toBeChecked()
+  await page.getByRole('button', { name: 'Try a sample' }).click()
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Sample')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('CC0-1.0')
@@ -2123,12 +2111,12 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   expect(artifactEntryHashes(uploadEntries)).toEqual(artifactEntryHashes(sampleEntries))
 
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
-  await expect(orbit).toBeChecked()
+  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
   await page.reload()
-  await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
-  await expect(orbit).toBeChecked()
+  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
 
   const savePromise = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
@@ -2147,15 +2135,12 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
     license: 'CC0-1.0',
   })
 
-  const spark = page.getByRole('radio', { name: /Spark/ })
-  await page.locator('label').filter({ has: spark }).click()
-  await expect(spark).toBeChecked()
   await page.getByLabel('Open Project').setInputFiles({
     name: 'Orbit.icon-project',
     mimeType: 'application/vnd.icon-project+zip',
     buffer: savedBytes,
   })
-  await expect(orbit).toBeChecked()
+  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
 })
 
@@ -2169,17 +2154,16 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
   const textTab = page.getByRole('tab', { name: 'Text', exact: true })
-  const examplesTab = page.getByRole('tab', { name: 'Examples', exact: true })
   await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
   await iconsTab.focus()
   await iconsTab.press('End')
-  await expect(examplesTab).toBeFocused()
-  await expect(examplesTab).toHaveAttribute('aria-selected', 'true')
-  await examplesTab.press('ArrowRight')
+  await expect(textTab).toBeFocused()
+  await expect(textTab).toHaveAttribute('aria-selected', 'true')
+  await textTab.press('ArrowRight')
   await expect(iconsTab).toBeFocused()
   await iconsTab.press('ArrowLeft')
-  await expect(examplesTab).toBeFocused()
-  await examplesTab.press('Home')
+  await expect(textTab).toBeFocused()
+  await textTab.press('Home')
   await expect(iconsTab).toBeFocused()
   await iconsTab.press('ArrowRight')
   await expect(imageTab).toBeFocused()
@@ -2318,10 +2302,6 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   expect(fontRequests).toHaveLength(compiledFontRequestCount)
 
-  await page.getByRole('tab', { name: 'Examples', exact: true }).click()
-  const spark = page.getByRole('radio', { name: /Spark/ })
-  await page.locator('label').filter({ has: spark }).click()
-  await expect(spark).toBeChecked()
   await page.getByLabel('Open Project').setInputFiles({
     name: 'ICON-42.icon-project',
     mimeType: 'application/vnd.icon-project+zip',

@@ -1125,8 +1125,8 @@ describe('App', () => {
     const { service: recovery, save: recoverySave } = memoryRecovery()
     render(<App recovery={recovery} />)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
-    fireEvent.click(screen.getByRole('radio', { name: new RegExp(sourceExamples[0].name) }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try a sample' }))
     await waitFor(() => expect(recoverySave).toHaveBeenCalledOnce(), { timeout: 1_500 })
     recoverySave.mockClear()
 
@@ -1212,8 +1212,8 @@ describe('App', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } })
     render(<App exporter={exporter} recovery={recovery} />)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
-    fireEvent.click(screen.getByRole('radio', { name: new RegExp(sourceExamples[0].name) }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try a sample' }))
     expect(await screen.findByText(
       `Sample selected · ${sourceExamples[0].name} · ready to export`,
     )).toBeVisible()
@@ -1237,7 +1237,7 @@ describe('App', () => {
     })
 
     expect(screen.getByRole('heading', { name: '来源' })).toBeVisible()
-    expect(screen.getByRole('tab', { name: '示例' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: '图像' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('heading', { name: '实时预览' })).toBeVisible()
     expect(screen.getByRole('button', { name: '保存项目' })).toBeEnabled()
     expect(screen.getByRole('heading', { name: 'Icon 医生' })).toBeVisible()
@@ -2449,13 +2449,12 @@ describe('App', () => {
     const icons = screen.getByRole('tab', { name: 'Icons' })
     const image = screen.getByRole('tab', { name: 'Image' })
     const text = screen.getByRole('tab', { name: 'Text' })
-    const examples = screen.getByRole('tab', { name: 'Examples' })
     expect(icons).toHaveAttribute('aria-selected', 'true')
     expect(icons).toHaveAttribute('aria-controls', 'source-panel-icons')
     expect(image).toHaveAttribute('tabindex', '-1')
     expect(image).toHaveAttribute('aria-controls', 'source-panel-image')
     expect(text).toHaveAttribute('tabindex', '-1')
-    expect(examples).toHaveAttribute('tabindex', '-1')
+    expect(text).toHaveAttribute('aria-controls', 'source-panel-text')
 
     icons.focus()
     fireEvent.keyDown(icons, { key: 'ArrowRight' })
@@ -2464,23 +2463,20 @@ describe('App', () => {
 
     fireEvent.keyDown(image, { key: 'ArrowRight' })
     expect(text).toHaveFocus()
+    expect(text).toHaveAttribute('aria-selected', 'true')
     fireEvent.keyDown(text, { key: 'ArrowRight' })
-    expect(examples).toHaveFocus()
-    expect(examples).toHaveAttribute('aria-selected', 'true')
-
-    fireEvent.keyDown(examples, { key: 'Home' })
     expect(icons).toHaveFocus()
+    expect(icons).toHaveAttribute('aria-selected', 'true')
+
     fireEvent.keyDown(icons, { key: 'End' })
-    expect(examples).toHaveFocus()
-    fireEvent.keyDown(examples, { key: 'ArrowLeft' })
+    expect(text).toHaveFocus()
+    fireEvent.keyDown(text, { key: 'Home' })
+    expect(icons).toHaveFocus()
+    fireEvent.keyDown(icons, { key: 'ArrowLeft' })
     expect(text).toHaveFocus()
     fireEvent.keyDown(text, { key: 'ArrowLeft' })
     expect(image).toHaveFocus()
     fireEvent.keyDown(image, { key: 'ArrowLeft' })
-    expect(icons).toHaveFocus()
-    fireEvent.keyDown(icons, { key: 'ArrowLeft' })
-    expect(examples).toHaveFocus()
-    fireEvent.keyDown(examples, { key: 'ArrowRight' })
     expect(icons).toHaveFocus()
   })
 
@@ -2731,8 +2727,8 @@ describe('App', () => {
     render(<App recovery={recovery} />)
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'DRAFT' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
-    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+    expect(screen.getByRole('tab', { name: 'Image' })).toHaveAttribute('aria-selected', 'true')
 
     await act(async () => {
       resolveLoad?.({
@@ -2743,7 +2739,7 @@ describe('App', () => {
 
     await screen.findByText(/Restored recovery snapshot/)
     expect(screen.getByLabelText('Current source')).toHaveTextContent('Orbit')
-    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Image' })).toHaveAttribute('aria-selected', 'true')
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
     expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('DRAFT')
     expect(beforeUnloadPrevented()).toBe(true)
@@ -2935,7 +2931,9 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   })
 
-  it('uses Try a sample only as tab navigation and does not create a project', () => {
+  it('applies the first bundled Sample directly from the empty Image panel', async () => {
+    const sample = sourceExamples[0]
+    if (!sample) throw new Error('A source example is required for this test.')
     render(<App />)
 
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
@@ -2944,12 +2942,11 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try a sample' }))
 
-    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveFocus()
-    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('button', { name: 'Save Project' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
-    const radios = within(screen.getByRole('group', { name: 'Built-in source samples' })).getAllByRole('radio')
-    radios.forEach((radio) => expect(radio).not.toBeChecked())
+    await waitFor(() => expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`)))
+    expect(screen.getByRole('tab', { name: 'Image' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('button', { name: 'Try a sample' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Project' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   })
 
   it('creates a Sample-identified project without adding a no-op history entry', async () => {
@@ -2957,20 +2954,13 @@ describe('App', () => {
     if (!sample) throw new Error('A source example is required for this test.')
     render(<App />)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
-    const option = screen.getByRole('radio', { name: new RegExp(sample.name) })
-    fireEvent.click(option)
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try a sample' }))
 
-    await waitFor(() => expect(option).toBeChecked())
-    expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`))
+    await waitFor(() => expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`)))
     expect(screen.getByLabelText('Current source')).toHaveTextContent('CC0-1.0')
     openDoctorDetails()
     expect(screen.getByText(`Source · Sample ${sample.name} · CC0-1.0`)).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
-    fireEvent.click(option)
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
   })
 
@@ -2986,32 +2976,29 @@ describe('App', () => {
     const sourceInput = container.querySelector<HTMLInputElement>('input[accept^=".svg"]')
     if (!sourceInput) throw new Error('Source input is missing.')
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try a sample' }))
+    await waitFor(() => expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`)))
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'uploaded.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
     await expectCurrentUpload('uploaded')
-    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
-    const option = screen.getByRole('radio', { name: new RegExp(sample.name) })
-    fireEvent.click(option)
-    await waitFor(() => expect(option).toBeChecked())
-    expect(screen.getByText('90%', { exact: true })).toBeVisible()
-
-    fireEvent.click(option)
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.getByRole('tab', { name: 'Image' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`))
+    expect(screen.getByText('90%', { exact: true })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
     expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*uploaded/)
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
     openDoctorDetails()
     expect(screen.getByText('Source · Uploaded asset')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
-    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`))
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
     fireEvent.change(sourceInput, {
       target: { files: [{ name: 'replacement.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
@@ -3022,8 +3009,7 @@ describe('App', () => {
     expect(screen.getByText('Source · Uploaded asset')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(screen.getByRole('tab', { name: 'Examples' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`))
+    expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*uploaded/)
     expect(screen.getByText('90%', { exact: true })).toBeVisible()
   })
 
@@ -3119,7 +3105,7 @@ describe('App', () => {
     expect(container.querySelector('input[accept^=".svg"]')).toBe(input)
   })
 
-  it.each(['Text', 'Sample', 'Open', 'Clear', 'Undo'] as const)(
+  it.each(['Text', 'Open', 'Clear', 'Undo'] as const)(
     'keeps %s authoritative after a superseded image import finishes',
     async (action) => {
       const selected = await sourceExampleCatalog.select('orbit')
@@ -3150,10 +3136,6 @@ describe('App', () => {
         expect(await screen.findByText(/Coverage complete/)).toBeVisible()
         fireEvent.click(screen.getByRole('button', { name: 'Use Text' }))
         await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Text.*NEW/))
-      } else if (action === 'Sample') {
-        fireEvent.click(screen.getByRole('tab', { name: 'Examples' }))
-        fireEvent.click(screen.getByRole('radio', { name: /Orbit/ }))
-        await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Sample.*Orbit/))
       } else if (action === 'Open') {
         fireEvent.change(projectOpenInput(), {
           target: {

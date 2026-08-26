@@ -66,10 +66,9 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function selectOrbitSample(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Examples' }).click()
-  const orbit = page.getByRole('radio', { name: /^Orbit / })
-  await page.locator('label').filter({ has: orbit }).click()
-  await expect(orbit).toBeChecked()
+  await page.getByRole('tab', { name: 'Image' }).click()
+  await page.getByRole('button', { name: 'Try a sample' }).click()
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
 }
 
 type DigestGateMode = 'hold' | 'reject'

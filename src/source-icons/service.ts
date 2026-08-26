@@ -323,7 +323,7 @@ export function createSourceIconsService(dependencies: Readonly<{
   windowSize?: number
 }>) {
   const resultLimit = positiveInteger(dependencies.resultLimit ?? 200, 'Source Icons result limit')
-  const windowSize = positiveInteger(dependencies.windowSize ?? 48, 'Source Icons window size')
+  const windowSize = positiveInteger(dependencies.windowSize ?? 100, 'Source Icons window size')
   let generation = 0
   let activeActionController: AbortController | undefined
   let retainedSearch: RetainedSearch | undefined

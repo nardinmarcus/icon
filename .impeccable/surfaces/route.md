@@ -35,11 +35,12 @@ Locked foundation is direction D after the user’s column swap. Linear donates 
 ## System lock and allowed variation
 
 - Typography: condensed platform names as display; 14px recipe UI; mono IDs, sizes, Doctor counts. System-safe stacks; no remote fonts; CJK tracking 0.
-- Color: mineral canvas `#EEEFF1` / ink `#121316` / well `#121316`; cyan `#0B7A8A` for measure only; Download is ink, not cyan, not Compiler Blue.
-- Spacing / shape / depth: 16px recipe rhythm; 40–44px gallery metadata; 0px gallery seams; 8px fields; recessed center well; no card soup.
+- Color: mineral canvas `#EEEFF1` / ink `#121316` / well `#121316`; cyan `#0B7A8A` for measure only; Download is ink, not cyan, not Compiler Blue. **Amendment A1 (user-approved):** platform identity colors — Android `#3DDC84`, iOS `#0A84FF`, Web `#F97316`, macOS neutral gray — may appear as ≤8px identity dots on Targets rows and scenario group headers for wayfinding only; they carry no interactive or status semantics, and measure cyan remains the sole interactive accent.
+- Spacing / shape / depth: 16px recipe rhythm; 40–44px gallery metadata; hairline gallery seams; recessed center well; no card soup. **Amendment A2 (user-approved):** radius ladder replaces all-square geometry — controls 8px, tiles/cards 10px, center well 12px; switches and chips stay pill; slider thumbs become circular; gallery seams remain hairline with squared-but-10px tiles.
 - Components: left Source/Foreground/Background groups; center well + Doctor footer; right scenario tiles with independent enable / active / diagnostic / override.
 - Imagery: user Source only; calibration hairlines on the center specimen; right tiles are smaller governed previews.
 - Motion: instant gallery and preview swap; no crossfade or tile slide.
+- State vocabulary: selection is uniformly ink border + light fill (segmented control, chips, gallery tiles, icon tiles); measure cyan is reserved for calibration graphics, focus rings, and selected-gallery metadata text. (Amendment A2)
 - Voice: short verbs — Upload, Download ZIP, Fix, Review warning. Web Technical Preview only.
 - Allowed variation: public-info pages keep a `read` document layout with the same tokens. Do not rotate back to numbered cards, specimen overlay, or command-bar-only C.
 

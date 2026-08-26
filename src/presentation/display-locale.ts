@@ -33,19 +33,12 @@ type MessageValues = Readonly<{
   'source.tab.icons': undefined
   'source.tab.image': undefined
   'source.tab.text': undefined
-  'source.tab.examples': undefined
   'source.state.sample': undefined
   'source.state.required': undefined
   'source.badge.sample': undefined
   'source.badge.none': undefined
   'source.none.title': undefined
   'source.none.help': undefined
-  'source.examples.legend': undefined
-  'source.examples.intro': undefined
-  'source.examples.selecting': undefined
-  'source.examples.orbit': undefined
-  'source.examples.spark': undefined
-  'source.examples.brackets': undefined
   'preview.heading': undefined
   'preview.context': Readonly<{ target: string; scope: string; scene?: string }>
   'preview.scene.group': undefined
@@ -219,19 +212,12 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'source.tab.icons': () => 'Icons',
     'source.tab.image': () => 'Image',
     'source.tab.text': () => 'Text',
-    'source.tab.examples': () => 'Examples',
     'source.state.sample': () => 'Sample',
     'source.state.required': () => 'Required',
     'source.badge.sample': () => 'Sample',
     'source.badge.none': () => 'None',
     'source.none.title': () => 'No source selected',
     'source.none.help': () => 'Choose an icon, upload an image, enter text, or try a built-in sample.',
-    'source.examples.legend': () => 'Built-in source samples',
-    'source.examples.intro': () => 'Original vectors included for evaluation · CC0-1.0',
-    'source.examples.selecting': () => 'Selecting…',
-    'source.examples.orbit': () => 'A concentric orbital mark with a warm satellite.',
-    'source.examples.spark': () => 'A crisp geometric spark with a smaller companion.',
-    'source.examples.brackets': () => 'Balanced brackets joined by a compact center bar.',
     'preview.heading': () => 'Live Preview',
     'preview.context': ({ target, scope, scene }) => `Preview · ${target} / ${scope}${scene ? ` · ${scene}` : ''}`,
     'preview.scene.group': () => 'Preview scene',
@@ -335,19 +321,12 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'source.tab.icons': () => '图标',
     'source.tab.image': () => '图像',
     'source.tab.text': () => '文字',
-    'source.tab.examples': () => '示例',
     'source.state.sample': () => '示例',
     'source.state.required': () => '必填',
     'source.badge.sample': () => '示例',
     'source.badge.none': () => '无',
     'source.none.title': () => '尚未选择来源',
     'source.none.help': () => '请选择图标、上传图像、输入文字或尝试内置示例。',
-    'source.examples.legend': () => '内置来源示例',
-    'source.examples.intro': () => '附带用于评估的原创矢量图 · CC0-1.0',
-    'source.examples.selecting': () => '正在选择…',
-    'source.examples.orbit': () => '由同心轨道与暖色卫星组成的标记。',
-    'source.examples.spark': () => '清晰的几何闪光，配有一个较小的伴随图形。',
-    'source.examples.brackets': () => '平衡的括号由紧凑的中央横条连接。',
     'preview.heading': () => '实时预览',
     'preview.context': ({ target, scope, scene }) => `预览 · ${target} / ${scope}${scene ? ` · ${scene}` : ''}`,
     'preview.scene.group': () => '预览场景',
@@ -428,12 +407,6 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'status.diagnosticsCopyFailed': () => '无法复制 Icon 医生诊断信息 · 项目未改变',
   }),
 })
-
-const sourceExampleDescriptionIds = Object.freeze({
-  orbit: 'source.examples.orbit',
-  spark: 'source.examples.spark',
-  brackets: 'source.examples.brackets',
-} as const satisfies Readonly<Record<string, MessageId>>)
 
 const doctorIssueMessageIds = Object.freeze({
   'android.launcher.adaptive.safe-zone': Object.freeze({
@@ -528,14 +501,6 @@ export function localizedMessage<Key extends MessageId>(
 export function translateLocalizedMessage(locale: DisplayLocale, value: LocalizedMessage): string {
   const catalogEntry = catalogs[locale][value.id] as (values: unknown) => string
   return catalogEntry('values' in value ? value.values : undefined)
-}
-
-export function translateSourceExampleDescription(
-  locale: DisplayLocale,
-  example: Readonly<{ id: string; description: string }>,
-): string {
-  const id = sourceExampleDescriptionIds[example.id as keyof typeof sourceExampleDescriptionIds]
-  return id ? translate(locale, id) : example.description
 }
 
 export function translateDoctorIssue(
