@@ -620,7 +620,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
 
     const panel = screen.getByRole('region', { name: 'Extras Bundle' })
-    expect(within(panel).getByText(/Not platform-validated/)).toBeVisible()
+    expect(within(panel).queryByText(/Not platform-validated/)).not.toBeInTheDocument()
     expect(within(panel).getByRole('button', { name: 'Generate Extras Bundle' })).toBeDisabled()
 
     await uploadSvg(container, 'extras-surface')
@@ -644,7 +644,7 @@ describe('App', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
       target: { value: 'zh-CN' },
     })
-    expect(within(panel).getByText(/未经平台验证/)).toBeVisible()
+    expect(within(panel).queryByText(/未经平台验证/)).not.toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: '下载 Extras Bundle' }))
 
     await waitFor(() => expect(download).toHaveBeenCalledOnce())
@@ -671,9 +671,9 @@ describe('App', () => {
     const platformAttemptCount = vi.mocked(exporter.createAttempt).mock.calls.length
     const panel = screen.getByRole('region', { name: 'Extras Bundle' })
 
-    expect(within(panel).getByText(
+    expect(within(panel).getByRole('textbox', { name: 'PNG square sizes' })).toHaveAccessibleDescription(
       'Enter up to 20 unique square PNG sizes from 16 through 4096, separated by commas or spaces.',
-    )).toBeVisible()
+    )
     fireEvent.change(within(panel).getByRole('textbox', { name: 'PNG square sizes' }), {
       target: { value: '64, 64' },
     })
@@ -691,9 +691,9 @@ describe('App', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
       target: { value: 'zh-CN' },
     })
-    expect(within(panel).getByText(
+    expect(within(panel).getByRole('textbox', { name: 'PNG 正方形尺寸' })).toHaveAccessibleDescription(
       '最多输入 20 个唯一的正方形 PNG 尺寸，范围为 16 至 4096，以逗号或空格分隔。',
-    )).toBeVisible()
+    )
     expect(within(panel).getByRole('alert')).toHaveTextContent('每个 Extras PNG 尺寸只能请求一次。')
     expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
     expect(within(panel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
@@ -1281,9 +1281,9 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     expect(screen.getByText('File')).toBeVisible()
     const publicInformation = screen.getByRole('contentinfo', { name: 'Public information' })
-    expect(publicInformation).toHaveTextContent('Web technical preview.')
-    expect(publicInformation).toHaveTextContent(/Public MVP certification remains incomplete while Xcode, physical iOS Safari, human accessibility and user-task sessions, and target-hardware gates remain open/)
-    expect(within(publicInformation).getByText(/Source files, rendering, validation, and ZIP packaging stay in this browser/)).toBeVisible()
+    expect(publicInformation).not.toHaveTextContent('Web technical preview.')
+    expect(publicInformation).not.toHaveTextContent(/Public MVP certification remains incomplete/)
+    expect(within(publicInformation).queryByText(/Source files, rendering, validation, and ZIP packaging stay in this browser/)).not.toBeInTheDocument()
     expect(within(publicInformation).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy.html')
     expect(within(publicInformation).getByRole('link', { name: 'Third-party notices' })).toHaveAttribute('href', '/notices.html')
     expect(within(publicInformation).getByRole('link', { name: 'Specification sources' })).toHaveAttribute('href', '/sources.html')

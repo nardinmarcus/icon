@@ -5666,7 +5666,20 @@ export function App({
                 onKeyDown={(event) => handleTargetPreviewKeyDown(event, target.id)}
               >
                 <strong>{target.name}</strong>
-                <small>{target.detail}</small>
+                <small>
+                  <span
+                    className={styles.targetDiagnostic}
+                    aria-label={wt('targets.diagnosticLabel', { target: target.name })}
+                    data-state={targetDiagnosticState(target.id)}
+                  >
+                    {targetDiagnosticLabel(target.id)}
+                  </span>
+                  {' · '}
+                  <span className={styles.targetOverrides} aria-label={wt('targets.overridesLabel', { target: target.name })}>
+                    {overrideCount > 0 ? wt('targets.custom', { count: overrideCount }) : wt('targets.shared')}
+                  </span>
+                  {' · '}{target.detail}
+                </small>
               </button>
               <span id={`target-summary-${target.id}`} className={styles.assistiveText}>
                 {activeTarget === target.id ? wt('targets.active') : wt('targets.inactive')}
@@ -5678,16 +5691,6 @@ export function App({
                 {expanded
                   ? wt('targets.customizing', { target: target.name, scope: displayTargetScopeLabel(selectedScope) })
                   : wt('targets.previewOnly')}
-              </span>
-              <span
-                className={styles.targetDiagnostic}
-                aria-label={wt('targets.diagnosticLabel', { target: target.name })}
-                data-state={targetDiagnosticState(target.id)}
-              >
-                {targetDiagnosticLabel(target.id)}
-              </span>
-              <span className={styles.targetOverrides} aria-label={wt('targets.overridesLabel', { target: target.name })}>
-                {overrideCount > 0 ? wt('targets.custom', { count: overrideCount }) : wt('targets.shared')}
               </span>
               {!singleColumnLayout ? (
                 <button
@@ -5703,6 +5706,16 @@ export function App({
                   {wt('targets.customize')}
                 </button>
               ) : null}
+              <label className={styles.targetSwitch}>
+                <input
+                  type="checkbox"
+                  aria-label={wt('targets.includeLabel', { target: target.name })}
+                  checked={enabled}
+                  disabled={!project || busy || (enabled && enabledSupportedTargets.length === 1)}
+                  onChange={(event) => handleTargetEnabled(target.id, event.target.checked)}
+                />
+                <span>{enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}</span>
+              </label>
               {expanded ? (
                 <div id={`target-customize-${target.id}`} className={styles.targetDisclosure}>
                   <div className={styles.targetScopes} role="group" aria-label={wt('targets.scopeLabel', { target: target.name })}>
@@ -6108,16 +6121,9 @@ export function App({
             <div className={styles.scenarioGroup} key={group.target} data-platform={group.target} data-enabled={enabled}>
               <div className={styles.scenarioGroupHeading}>
                 <h4>{targetName}</h4>
-                <label className={styles.scenarioTargetToggle}>
-                  <input
-                    type="checkbox"
-                    aria-label={wt('targets.includeLabel', { target: targetName })}
-                    checked={enabled}
-                    disabled={!project || busy || (enabled && enabledSupportedTargets.length === 1)}
-                    onChange={(event) => handleTargetEnabled(group.target, event.target.checked)}
-                  />
-                  <span>{enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}</span>
-                </label>
+                <span className={styles.scenarioGroupState} data-enabled={enabled}>
+                  {enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}
+                </span>
               </div>
               <div className={styles.scenarioOptions}>
                 {group.scenarios.map((scenario) => {
@@ -6411,18 +6417,20 @@ export function App({
         </div>
         <span className={styles.fileState}>{wt('extras.separate')}</span>
       </div>
-      <p>{wt('extras.boundary')}</p>
+      <div className={styles.extrasBody}>
       <label htmlFor="extras-size-draft">{wt('extras.sizeLabel')}</label>
       <input
         id="extras-size-draft"
+        className={styles.extrasInput}
         type="text"
         value={extrasSizeDraft}
         aria-describedby="extras-size-help"
         disabled={activeExtrasBundleState?.state === 'pending'}
         onChange={(event) => setExtrasSizeDraft(event.currentTarget.value)}
       />
-      <p id="extras-size-help">{wt('extras.sizeHelp')}</p>
+      <p id="extras-size-help" className={styles.visuallyHidden}>{wt('extras.sizeHelp')}</p>
       <button
+        className={styles.extrasGenerate}
         type="button"
         disabled={!project || activeExtrasBundleState?.state === 'pending'}
         onClick={() => { void handleGenerateExtras() }}
@@ -6455,9 +6463,10 @@ export function App({
               </li>
             ))}
           </ul>
-          <button type="button" onClick={handleDownloadExtras}>{wt('extras.download')}</button>
+          <button className={styles.extrasGenerate} type="button" onClick={handleDownloadExtras}>{wt('extras.download')}</button>
         </div>
       ) : null}
+      </div>
     </section>
   )
 
@@ -7135,16 +7144,6 @@ export function App({
 
   const publicInformation = (
     <footer className={styles.publicFooter} aria-label={wt('footer.label')} role="contentinfo">
-      <div className={styles.publicFooterCopy}>
-        <p>
-          <strong>{wt('footer.previewTitle')}</strong>
-          {' '}{wt('footer.previewBody')}
-        </p>
-        <p>
-          <strong>{wt('footer.localTitle')}</strong>
-          {' '}{wt('footer.localBody')}
-        </p>
-      </div>
       <nav aria-label={wt('footer.links')}>
         <a href="/privacy.html">{wt('footer.privacy')}</a>
         <a href="/notices.html">{wt('footer.notices')}</a>
