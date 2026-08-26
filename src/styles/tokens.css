@@ -25,6 +25,11 @@
   --color-error: #c0172a;
   --color-info: #0b7a8a;
 
+  --platform-android: #3ddc84;
+  --platform-ios: #0a84ff;
+  --platform-web: #f97316;
+  --platform-macos: #8b909a;
+
   --font-ui: -apple-system, blinkmacsystemfont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", sans-serif;
   --font-display: -apple-system, blinkmacsystemfont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
   --font-mono: "SF Mono", "Cascadia Code", "Cascadia Mono", ui-monospace, monospace;
@@ -41,7 +46,9 @@
 
   --radius-none: 0;
   --radius-utility: 8px;
+  --radius-tile: 10px;
   --radius-control: 11px;
+  --radius-well: 12px;
   --radius-container: 18px;
   --radius-pill: 999px;
   --radius-round: 50%;
@@ -103,6 +110,11 @@
   --color-warning: #ffb14a;
   --color-error: #ff7f8c;
   --color-info: #45bdca;
+
+  --platform-android: #5ce1a0;
+  --platform-ios: #4da3ff;
+  --platform-web: #fb923c;
+  --platform-macos: #a9aeb9;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -130,6 +142,11 @@
     --color-warning: #ffb14a;
     --color-error: #ff7f8c;
     --color-info: #45bdca;
+
+    --platform-android: #5ce1a0;
+    --platform-ios: #4da3ff;
+    --platform-web: #fb923c;
+    --platform-macos: #a9aeb9;
   }
 }
 
