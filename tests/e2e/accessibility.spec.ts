@@ -630,8 +630,8 @@ test('keeps public information reachable and accessible on mobile', async ({ pag
 
   const footer = page.getByRole('contentinfo', { name: 'Public information' })
   await footer.scrollIntoViewIfNeeded()
-  await expect(footer).toContainText('Web technical preview.')
-  await expect(footer).toContainText(/Public MVP certification remains incomplete/)
+  await expect(footer).not.toContainText('Web technical preview.')
+  await expect(footer).not.toContainText(/Public MVP certification remains incomplete/)
   const links = footer.getByRole('link')
   await expect(links).toHaveCount(4)
   const hitAreas = await links.evaluateAll((entries) => entries.map((entry) => {

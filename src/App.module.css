@@ -316,34 +316,74 @@
   border-bottom: 1px solid var(--color-hairline);
 }
 
+.extrasBody {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.extrasBody > label {
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.extrasInput {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+}
+
+.extrasInput:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.extrasGenerate {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.extrasGenerate:hover:not(:disabled) {
+  background: var(--color-ink);
+  color: var(--color-canvas);
+}
+
+.extrasGenerate:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.extrasBody [role='alert'],
+.extrasBody [data-extras-bundle-identity] {
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
 .publicFooter {
   display: flex;
   width: 100%;
   align-items: flex-start;
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-5);
   margin-top: var(--space-4);
-  padding: var(--space-5) var(--space-2) var(--space-8);
+  padding: var(--space-2) var(--space-2) var(--space-6);
   border-top: 1px solid var(--color-hairline);
   color: var(--color-text-secondary);
   font-size: var(--type-caption);
   line-height: 1.5;
-}
-
-.publicFooterCopy {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.publicFooter p {
-  max-width: 62ch;
-  margin: 0;
-}
-
-.publicFooter strong {
-  color: var(--color-ink);
-  font-weight: 650;
 }
 
 .publicFooter nav {
@@ -365,21 +405,6 @@
 
 .publicFooter a:hover {
   color: var(--color-action-hover);
-}
-
-.publicFooterCopy > p,
-[aria-labelledby='extras-bundle-title'] > p:not([role='alert']) {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.publicFooterCopy > p:hover,
-.publicFooterCopy:focus-within > p,
-[aria-labelledby='extras-bundle-title'] > p:not([role='alert']):hover,
-[aria-labelledby='extras-bundle-title']:focus-within > p:not([role='alert']) {
-  -webkit-line-clamp: unset;
 }
 
 .settingsRail,
@@ -2277,13 +2302,13 @@
 
 .targetList li {
   position: relative;
-  display: grid;
-  min-height: 112px;
+  display: flex;
+  min-height: 52px;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) max-content max-content;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-hairline);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 6px var(--space-4);
+  border-bottom: 1px solid var(--color-hairline-subtle, var(--color-hairline));
 }
 
 .targetList li:last-child {
@@ -2294,9 +2319,9 @@
   display: grid;
   min-width: 0;
   min-height: 44px;
-  grid-column: 1 / 3;
+  flex: 1 1 auto;
   align-content: center;
-  padding: var(--space-2) var(--space-3);
+  padding: 4px 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
@@ -2365,6 +2390,22 @@
   display: block;
 }
 
+.targetList strong {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.targetList small {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .targetToggle {
   display: inline-flex;
   min-height: 44px;
@@ -2390,13 +2431,6 @@
 
 .targetDiagnostic,
 .targetOverrides {
-  display: inline-flex;
-  min-height: 26px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-pill);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--type-micro);
@@ -2434,8 +2468,75 @@
 }
 
 .targetCustomize {
-  grid-column: 3;
-  grid-row: 1;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--color-ink);
+  font-size: var(--type-caption);
+}
+
+.targetSwitch {
+  position: relative;
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.targetSwitch input[type='checkbox'] {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin: 0;
+  appearance: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-hairline);
+  cursor: pointer;
+}
+
+.targetSwitch input[type='checkbox']::before {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-round);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 24%);
+  content: '';
+}
+
+.targetSwitch input[type='checkbox']:checked {
+  background: var(--color-ink);
+}
+
+.targetSwitch input[type='checkbox']:checked::before {
+  transform: translateX(14px);
+}
+
+.targetSwitch input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.targetSwitch > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.targetSwitch:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: .55;
 }
 
 .targetCustomize:disabled,
@@ -2447,7 +2548,7 @@
 
 .targetDisclosure {
   display: grid;
-  grid-column: 1 / -1;
+  flex: 1 1 100%;
   gap: var(--space-3);
   margin: var(--space-1) 0;
   padding: var(--space-3);
@@ -2607,6 +2708,16 @@
   justify-content: space-between;
   gap: var(--space-2);
   min-height: 32px;
+}
+
+.scenarioGroupState {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+}
+
+.scenarioGroupState[data-enabled='true'] {
+  color: var(--color-success);
 }
 
 .scenarioGroup h4 {
@@ -4461,43 +4572,8 @@
     justify-content: flex-start;
   }
 
-  .targetList {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .targetList li {
-    grid-template-columns: minmax(0, 1fr) max-content;
-    border-right: 1px solid var(--color-hairline);
-    border-bottom: 0;
-  }
-
-  .targetPreview {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  .targetToggle {
-    min-width: 44px;
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-self: start;
-  }
-
-  .targetDiagnostic {
-    grid-column: 1;
-    grid-row: 3;
-    justify-self: start;
-  }
-
-  .targetOverrides {
-    grid-column: 2;
-    grid-row: 3;
-    justify-self: end;
-  }
-
-  .targetList li:last-child {
-    border-right: 0;
+    border-bottom: 1px solid var(--color-hairline);
   }
 
   .stage {
