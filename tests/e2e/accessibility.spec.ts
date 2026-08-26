@@ -301,18 +301,18 @@ test('keeps the bounded Catalog result window and Show more focus keyboard-stabl
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const results = page.getByLabel('Icon results')
-  await expect(results.getByRole('button')).toHaveCount(48)
+  await expect(results.getByRole('button')).toHaveCount(100)
   const showMore = page.getByRole('button', { name: 'Show more icons' })
   await showMore.focus()
-  await expect(showMore).toBeFocused()
-  await page.keyboard.press('Enter')
-
-  await expect(results.getByRole('button')).toHaveCount(96)
   await expect(showMore).toBeFocused()
   expect(await showMore.evaluate((element) => {
     const style = getComputedStyle(element)
     return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
   })).toBe(true)
+  await page.keyboard.press('Enter')
+
+  await expect(results.getByRole('button')).toHaveCount(200)
+  await expect(showMore).toHaveCount(0)
 
   const search = page.getByRole('searchbox', { name: 'Search icons' })
   await search.fill('face grinning')
@@ -472,7 +472,6 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
   const textTab = page.getByRole('tab', { name: 'Text', exact: true })
-  const examplesTab = page.getByRole('tab', { name: 'Examples', exact: true })
   await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
   await iconsTab.focus()
   await page.keyboard.press('ArrowRight')
@@ -482,7 +481,7 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await expect(textTab).toHaveAttribute('aria-selected', 'true')
   expect(await visibleFocusOutline(page, '#source-tab-text')).toBe(true)
   await page.keyboard.press('End')
-  await expect(examplesTab).toBeFocused()
+  await expect(textTab).toBeFocused()
   await page.keyboard.press('Home')
   await expect(iconsTab).toBeFocused()
 

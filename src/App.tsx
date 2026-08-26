@@ -122,7 +122,6 @@ import {
   readDisplayLocale,
   translateDoctorIssue,
   translateLocalizedMessage,
-  translateSourceExampleDescription,
   type DisplayLocale,
   type LocalizedMessage,
 } from './presentation/display-locale'
@@ -239,7 +238,6 @@ const sourceTabs = [
   { id: 'icons', messageId: 'source.tab.icons' },
   { id: 'image', messageId: 'source.tab.image' },
   { id: 'text', messageId: 'source.tab.text' },
-  { id: 'examples', messageId: 'source.tab.examples' },
 ] as const
 
 const catalogCategories = [
@@ -373,7 +371,7 @@ type WorkbenchCopy = string | LocalizedMessage | WorkbenchMessage
 type WorkbenchError = Readonly<{
   surface: 'project' | 'source' | 'preview' | 'doctor'
   message: WorkbenchCopy
-  sourceControl?: 'icons' | 'image' | 'examples' | 'text'
+  sourceControl?: 'icons' | 'image' | 'text'
   projectControl?: 'save' | 'share' | 'open' | 'extract' | 'clear'
 }>
 
@@ -820,8 +818,6 @@ function percentage(value: number, signed = false): string {
 function sourceViewForProject(project: ProjectDocument): SourceView {
   return project.sourceOrigin.kind === 'catalog'
     ? 'icons'
-    : project.sourceOrigin.kind === 'sample'
-    ? 'examples'
     : project.sourceOrigin.kind === 'text'
       ? 'text'
       : 'image'
@@ -1547,7 +1543,7 @@ export function App({
   const helpCloseButtonRef = useRef<HTMLButtonElement>(null)
   const helpReturnFocusRef = useRef<HTMLElement | null>(null)
   const backgroundImageInputRef = useRef<HTMLInputElement>(null)
-  const sourceTabRefs = useRef<Record<SourceView, HTMLButtonElement | null>>({ icons: null, image: null, text: null, examples: null })
+  const sourceTabRefs = useRef<Record<SourceView, HTMLButtonElement | null>>({ icons: null, image: null, text: null })
   const previewSceneRefs = useRef<Record<PreviewScene, HTMLButtonElement | null>>({
     'home-screen': null,
     canvas: null,
@@ -3067,7 +3063,7 @@ export function App({
       if (userActionGeneration.current !== generation) return
       setHistory((current) => replaceSourceHistory(current, selected.source, selected.origin))
       setReadOnlyProject(undefined)
-      setSourceView('examples')
+      setSourceView('image')
       syncTextDraftFromProject(undefined)
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
@@ -3077,7 +3073,7 @@ export function App({
       if (userActionGeneration.current !== generation) return
       setError({
         surface: 'source',
-        sourceControl: 'examples',
+        sourceControl: 'image',
         message: caught instanceof Error ? caught.message : workbenchMessage('error.importSample'),
       })
       updateStatus(workbenchMessage('status.sampleFailed'))
@@ -4650,6 +4646,13 @@ export function App({
           {catalogSearch.state === 'ready' ? catalogSearch.window.notices.map((notice) => (
             <p key={notice} className={styles.iconCatalogError} aria-live="polite">{notice}</p>
           )) : null}
+          {catalogSearch.state === 'loading' ? (
+            <div className={styles.iconCatalogResults} aria-hidden="true">
+              {Array.from({ length: 18 }, (_, index) => (
+                <span key={index} className={styles.iconCatalogSkeleton} aria-hidden="true" />
+              ))}
+            </div>
+          ) : null}
           {catalogSearch.state === 'ready' && catalogSearch.window.results.length > 0 ? (
             <div className={styles.iconCatalogResults} aria-label={wt('source.results')}>
               {catalogSearch.window.results.map((result) => {
@@ -4834,7 +4837,12 @@ export function App({
           {rawSvgError ? <p id="raw-svg-error" className={styles.rawSvgError} role="alert">{rawSvgError}</p> : null}
         </form>
         {!project ? (
-          <button className={styles.trySample} type="button" onClick={() => activateSourceView('examples', true)}>
+          <button
+            className={styles.trySample}
+            type="button"
+            disabled={busy || selectingExampleId !== undefined}
+            onClick={() => { void handleExampleChange(sourceExamples[0].id) }}
+          >
             {wt('source.image.trySample')}
           </button>
         ) : null}
@@ -4955,50 +4963,6 @@ export function App({
             {project?.source.kind === 'text' ? wt('source.text.update') : wt('source.text.use')}
           </button>
         </form>
-      </div>
-      <div
-        id="source-panel-examples"
-        className={styles.sourceTabPanel}
-        role="tabpanel"
-        aria-labelledby="source-tab-examples"
-        hidden={sourceView !== 'examples'}
-      >
-        <fieldset
-          className={styles.examplePicker}
-          disabled={busy || selectingExampleId !== undefined}
-          aria-busy={selectingExampleId !== undefined}
-          aria-describedby={error?.surface === 'source' && error.sourceControl === 'examples' ? 'source-error' : undefined}
-        >
-          <legend>{t('source.examples.legend')}</legend>
-          <p className={styles.exampleIntro}>{t('source.examples.intro')}</p>
-          <div className={styles.exampleGrid}>
-            {sourceExamples.map((example) => (
-              <label className={styles.exampleOption} key={example.id}>
-                <input
-                  type="radio"
-                  name="source-example"
-                  value={example.id}
-                  checked={activeSampleId === example.id}
-                  onChange={() => { void handleExampleChange(example.id) }}
-                />
-                <span className={styles.exampleThumbnail} aria-hidden="true">
-                  <img src={examplePreviewUrl(example.svg)} alt="" />
-                </span>
-                <span className={styles.exampleCopy}>
-                  <span className={styles.exampleTitle}>
-                    <strong>{example.name}</strong>
-                    <span className={styles.sampleBadge}>{t('source.badge.sample')}</span>
-                  </span>
-                  <small>
-                    {selectingExampleId === example.id
-                      ? t('source.examples.selecting')
-                      : translateSourceExampleDescription(displayLocale, example)}
-                  </small>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
       </div>
       {error?.surface === 'source' ? <p id="source-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
     </div>
@@ -5684,7 +5648,7 @@ export function App({
           const legacyShape = project?.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
           const expanded = !singleColumnLayout && customizeOpen && activeTarget === target.id
           return (
-            <li key={target.id} data-active={activeTarget === target.id} data-enabled={enabled}>
+            <li key={target.id} data-platform={target.id} data-active={activeTarget === target.id} data-enabled={enabled}>
               <button
                 ref={(node) => { targetButtonRefs.current[target.id] = node }}
                 className={styles.targetPreview}
@@ -6141,7 +6105,7 @@ export function App({
           const targetName = targets.find(({ id }) => id === group.target)?.name ?? group.target
           const enabled = project?.enabledTargets.includes(group.target) ?? false
           return (
-            <div className={styles.scenarioGroup} key={group.target} data-enabled={enabled}>
+            <div className={styles.scenarioGroup} key={group.target} data-platform={group.target} data-enabled={enabled}>
               <div className={styles.scenarioGroupHeading}>
                 <h4>{targetName}</h4>
                 <label className={styles.scenarioTargetToggle}>
@@ -7205,6 +7169,15 @@ export function App({
         <div className={styles.appActions} aria-label={t('workbench.actions')}>
           <label className={styles.localeControl}>
             <span className={styles.visuallyHidden}>{wt('appearance.control.label')}</span>
+            <span className={styles.localeIcon} aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+              </svg>
+            </span>
+            <span className={styles.localeTip} aria-hidden="true">
+              {wt(appearancePreference === 'system' ? 'appearance.system' : appearancePreference === 'light' ? 'appearance.light' : 'appearance.dark')}
+            </span>
             <select
               aria-label={wt('appearance.control.label')}
               value={appearancePreference}
@@ -7224,6 +7197,16 @@ export function App({
           </label>
           <label className={styles.localeControl}>
             <span className={styles.visuallyHidden}>{t('locale.control.label')}</span>
+            <span className={styles.localeIcon} aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h20" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+            </span>
+            <span className={styles.localeTip} aria-hidden="true">
+              {displayLocaleOptions.find((option) => option.id === displayLocale)?.label ?? displayLocale}
+            </span>
             <select
               aria-label={t('locale.control.label')}
               value={displayLocale}
@@ -7250,6 +7233,15 @@ export function App({
               {wt('commands.downloadReview.open')}
             </button>
           ) : null}
+          <button
+            className={styles.commandPaletteButton}
+            type="button"
+            disabled={helpOpen || downloadScopeOpen || Boolean(activeDownloadReview)}
+            onClick={(event) => dispatchWorkbenchCommand({ id: 'help.open' }, 'visible', event.currentTarget)}
+          >
+            <kbd aria-hidden="true">⌘K</kbd>
+            <span className={styles.visuallyHidden}>{wt('commands.help.open')}</span>
+          </button>
           <button
             className={styles.toolbarButton}
             type="button"

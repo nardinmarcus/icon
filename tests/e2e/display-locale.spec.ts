@@ -85,10 +85,10 @@ function deliveryEntries(bytes: Buffer): Readonly<Record<string, readonly number
     .map(([entry, value]) => [entry, Array.from(value)]))
 }
 
-async function selectOrbitSample(page: Page): Promise<void> {
-  const orbit = page.getByRole('radio', { name: /^Orbit / })
-  await page.locator('label').filter({ has: orbit }).click()
-  await expect(orbit).toBeChecked()
+async function selectOrbitSample(page: Page, locale: 'en' | 'zh-CN' = 'en'): Promise<void> {
+  await page.getByRole('tab', { name: locale === 'zh-CN' ? '图像' : 'Image' }).click()
+  await page.getByRole('button', { name: locale === 'zh-CN' ? '试用示例' : 'Try a sample' }).click()
+  await expect(page.getByRole('group', { name: locale === 'zh-CN' ? '当前来源' : 'Current source' })).toContainText('Orbit')
 }
 
 test('Display Locale preserves one complete Source to Doctor delivery journey', async ({ page }) => {
@@ -98,7 +98,6 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
   await page.goto('/')
 
   await expect(page.getByRole('combobox', { name: 'Display Locale' })).toHaveValue('en')
-  await page.getByRole('tab', { name: 'Examples' }).click()
   await selectOrbitSample(page)
   await expect(page.getByRole('status')).toContainText('Sample selected · Orbit · ready to export')
   await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
@@ -125,7 +124,7 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
   await expect(page.getByRole('heading', { name: '前景' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '背景' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '目标' })).toBeVisible()
-  await expect(page.getByRole('tab', { name: '示例' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: '图像' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('heading', { name: '实时预览' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Icon 医生' })).toBeVisible()
   await expect(page.getByText('Clear 外观由系统派生')).toBeVisible()
@@ -218,8 +217,7 @@ test('Display Locale stays keyboard and focus usable without compact overflow', 
   expect(bannerMetrics.scrollWidth).toBeLessThanOrEqual(bannerMetrics.clientWidth)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 
-  await page.getByRole('tab', { name: '示例' }).click()
-  await selectOrbitSample(page)
+  await selectOrbitSample(page, 'zh-CN')
   await expect(page.getByRole('img', { name: '已渲染的图标预览' })).toBeVisible()
   const axe = await new AxeBuilder({ page }).withTags([...WCAG_TAGS]).analyze()
   expect(axe.violations, JSON.stringify(axe.violations, null, 2)).toEqual([])
@@ -228,7 +226,6 @@ test('Display Locale stays keyboard and focus usable without compact overflow', 
 test('Scenario Gallery stays bilingual, keyboard-operable, responsive, and preview-only', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 })
   await page.goto('/')
-  await page.getByRole('tab', { name: 'Examples' }).click()
   await selectOrbitSample(page)
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
 
