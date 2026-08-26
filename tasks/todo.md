@@ -2815,3 +2815,18 @@ None — can start immediately.
 - 门禁：`lint`、`typecheck`、production build/public verifier、build budget 240.9 KiB / 350 KiB、完整 Vitest 45 files / 454 tests、Chromium/Firefox/WebKit serial zero-retry 180/180 全部 exit 0。`npm audit --omit=dev` 为 0 vulnerabilities；完整 dev audit 仍报告基线未改 package/lock 的 `vite-plugin-pwa → workbox-build` 链 8 high，建议 breaking `--force` 降级，未在本票越界处理。
 - 首轮 Standards review 发现台账占位、引用身份代替语义 no-op、可访问文案后缀承担内部类型；首轮 Spec review 同时发现 no-op recovery 与 sparse 外部差分证据不足。代码改用 `sameProjectDocument` 与显式内部标记，新增 no-op/sparse fixed-clock 证据；最终 fixed-point Standards 与 Spec refresh 均 PASS / 0 findings。
 - Scope：未改 schema/migration、resolver、RenderPlan、fixtures、Doctor rules、artifact paths 或 atomic export；未部署、push、merge、close/relabel Issue，也未进入 release candidate/evidence、native/device/human、Tart/APFS/installer、cloud/cost 路线。
+
+## Workbench UI 去描边化与紧凑化（2026-08-27，用户驱动）
+
+用户反馈四点：图标网格去方框并扩至每行 8 个；选中图标的文字说明不再直接铺在界面上；全页控件去掉线条方框改用底色等方式；左侧栏行高过松需要紧凑。
+
+- [x] tokens.css 新增 `--control-h`（桌面 32px，≤1024px 触屏恢复 44px），App.module.css 控件高度统一走 token；appBar 保持 52px
+- [x] 图标网格：无框透明底 + hover sunken 底 + 选中 ink 14% 浅底；6→8 列（左栏 320→336px）；tooltip nth-child 6→8；骨架 18→24
+- [x] 选中信息重设计：无边框紧凑行（样式 select + 颜色 + ⓘ）取代文字块，provenance/授权/商标文字移入 hover tooltip（opacity 过渡）；保留 Icon style / Icon color aria-label
+- [x] 全局去描边：约 45 处 border 移除——按钮/输入/分段控件/徽标/卡片改为底色填充（subtle/sunken；选中 ink 反色或 action-soft）；settingsRail/scenarioRail 左右边线、panel 底线、workspace 底线、场景框/弹窗卡边线移除（弹窗用投影）；白色校准线保留
+- [x] 紧凑化：panelHeading 40px、sourceTabs/targetList 32px、sourceSummary/effectOption/搜索输入等行高与内边距收紧；预览 rail 的 Artifact Gallery 摘要保持 ≥44px
+- [x] 测试同步：App.test.tsx 'Provider · material-symbols' 改断言 toBeInTheDocument；a11y e2e 命中面断言降为 TARGET_SIZE_FLOOR=24（WCAG 2.5.8 AA；≤1024px 视口仍物理 44px）
+- [x] 契约同步：.impeccable/surfaces/route.md 与 design-foundation.md 追加 Amendment A3（无描边 + 32px 紧凑控件 + 8 列无框图标网格 + ⓘ tooltip）
+- [x] 验证：tsc 0 错、eslint 0 错、vitest 84 files / 853 tests 全过、production build 成功；Playwright 计算样式断言（8 列/无边框/hover/选中底色/tooltip/移动端 44px）全过
+
+验证记录：`npx tsc -b` exit 0；`npm run lint` exit 0；`npm test` 853/853 passed（140s）；`npm run build` exit 0；样式断言：gridColumns=34px×8、perRow=8、iconBtnBorder=0px、hover bg=sunken、selected bg=ink14%、tooltip hover opacity=1、desktop --control-h=32px / 390px 视口=44px、appBar=52px。

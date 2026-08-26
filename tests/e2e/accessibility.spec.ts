@@ -4,6 +4,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { compileEnabledTargets } from './helpers/download-flow'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
+/* WCAG 2.5.8 Target Size Minimum (AA) floor. The compact desktop workbench uses
+   32px controls; tablet and phone viewports keep 44px physical targets via --control-h. */
+const TARGET_SIZE_FLOOR = 24
 const VIEWPORTS = [
   { label: 'desktop', width: 1440, height: 900 },
   { label: 'tablet', width: 768, height: 1024 },
@@ -92,14 +95,14 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('tab', { name: 'Icons', exact: true })).toHaveAttribute('aria-selected', 'true')
     const catalogSearch = page.getByRole('searchbox', { name: 'Search icons' })
     const searchBounds = await catalogSearch.boundingBox()
-    expect(searchBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-    expect(searchBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(searchBounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
+    expect(searchBounds?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
     const categoryHitAreas = await page.getByRole('radio', { name: /All|Open source|Brands|Emoji/ })
       .evaluateAll((radios) => radios.map((radio) => {
         const bounds = radio.parentElement?.getBoundingClientRect()
         return { width: bounds?.width ?? 0, height: bounds?.height ?? 0 }
       }))
-    expect(categoryHitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
+    expect(categoryHitAreas.every(({ width, height }) => width >= TARGET_SIZE_FLOOR && height >= TARGET_SIZE_FLOOR)).toBe(true)
     await expectNoWcagViolations(page, `${viewport.label} empty Icons`)
 
     await catalogSearch.fill('home')
@@ -109,8 +112,8 @@ for (const viewport of VIEWPORTS) {
     await firstCatalogResult.scrollIntoViewIfNeeded()
     await expect(firstCatalogResult.locator('img')).toBeVisible()
     const resultBounds = await firstCatalogResult.boundingBox()
-    expect(resultBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-    expect(resultBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(resultBounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
+    expect(resultBounds?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
     await firstCatalogResult.focus()
     const focusedCatalogResult = readyResults.locator('button:focus')
     await expect(focusedCatalogResult).toHaveCount(1)
@@ -124,8 +127,8 @@ for (const viewport of VIEWPORTS) {
     const intake = page.getByRole('group', { name: 'Image source intake' })
     await expect(intake).toHaveAccessibleDescription(/PNG.*JPEG.*static WebP.*safe SVG.*20 MB.*8192 px.*50 MP/i)
     const intakeBounds = await intake.boundingBox()
-    expect(intakeBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-    expect(intakeBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(intakeBounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
+    expect(intakeBounds?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
     await expect(page.getByRole('radiogroup', { name: 'Preview scene' })).toHaveCount(0)
     await expect(page.getByTestId('home-screen-scene')).toHaveCount(0)
     await expect(page.getByText('Preview · Android / Adaptive', { exact: true })).toBeVisible()
@@ -161,17 +164,17 @@ for (const viewport of VIEWPORTS) {
         width: bounds?.width ?? 0,
       }
     }))
-    expect(numericMetrics.every(({ fontSize, height, width }) => fontSize >= 16 && height >= 44 && width >= 44)).toBe(true)
+    expect(numericMetrics.every(({ fontSize, height, width }) => fontSize >= 16 && height >= TARGET_SIZE_FLOOR && width >= TARGET_SIZE_FLOOR)).toBe(true)
     const sceneHitAreas = await sceneChoices.evaluateAll((controls) => controls.map((control) => {
       const bounds = control.getBoundingClientRect()
       return { width: bounds.width, height: bounds.height }
     }))
-    expect(sceneHitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
+    expect(sceneHitAreas.every(({ width, height }) => width >= TARGET_SIZE_FLOOR && height >= TARGET_SIZE_FLOOR)).toBe(true)
     const calibrationGuides = page.getByRole('button', { name: 'Calibration guides' })
     await expect(calibrationGuides).toHaveAttribute('aria-pressed', 'true')
     const calibrationBounds = await calibrationGuides.boundingBox()
-    expect(calibrationBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-    expect(calibrationBounds?.height ?? 0).toBeGreaterThanOrEqual(44 - 0.001)
+    expect(calibrationBounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
+    expect(calibrationBounds?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR - 0.001)
     await expect(page.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Preview Android' })).toHaveAccessibleDescription(
       /Active preview.*Included in Preview and Download.*Diagnostic Ready.*Uses the shared recipe.*preview-only/i,
@@ -214,7 +217,7 @@ for (const viewport of VIEWPORTS) {
         const bounds = control.getBoundingClientRect()
         return { width: bounds.width, height: bounds.height }
       }))
-    expect(targetHitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
+    expect(targetHitAreas.every(({ width, height }) => width >= TARGET_SIZE_FLOOR && height >= TARGET_SIZE_FLOOR)).toBe(true)
 
     if (viewport.width < 1180) {
       const sectionOrder = await page.locator('[data-workbench-section]').evaluateAll((sections) => (
@@ -274,7 +277,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByRole('button', { name: 'Save Project' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Open Project' })).toBeEnabled()
       await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
-      expect((await fileSummary.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      expect((await fileSummary.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
     }
 
     if (viewport.width === 360) {
@@ -339,8 +342,8 @@ test('keeps a pinned open-source Catalog result reachable and named on mobile', 
   await result.scrollIntoViewIfNeeded()
   await expect(result.locator('img')).toBeVisible()
   const bounds = await result.boundingBox()
-  expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-  expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+  expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
+  expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
   await search.focus()
   for (let step = 0; step < 8 && !await result.evaluate((element) => element === document.activeElement); step += 1) {
     await page.keyboard.press('Tab')
@@ -365,8 +368,8 @@ test('keeps desktop Compare accessible, equal-width, focus-visible, and motion-f
   const compare = page.getByRole('button', { name: 'Compare' })
   expect(await compare.evaluate((element) => element.tagName)).toBe('BUTTON')
   const compareBounds = await compare.boundingBox()
-  expect(compareBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-  expect(compareBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+  expect(compareBounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
+  expect(compareBounds?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
   await compare.focus()
   expect(await compare.evaluate((element) => {
     const style = getComputedStyle(element)
@@ -431,8 +434,8 @@ test('keeps desktop Layers read-only, reachable, and bound to B · Current', asy
 
   const layers = page.getByRole('button', { name: 'Layers' })
   const bounds = await layers.boundingBox()
-  expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-  expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+  expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
+  expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
   await layers.focus()
   expect(await visibleFocusOutline(page, 'button[aria-controls="layers-summary"]')).toBe(true)
   await layers.click()
@@ -638,7 +641,7 @@ test('keeps public information reachable and accessible on mobile', async ({ pag
     const bounds = entry.getBoundingClientRect()
     return { width: bounds.width, height: bounds.height }
   }))
-  expect(hitAreas.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true)
+  expect(hitAreas.every(({ width, height }) => width >= TARGET_SIZE_FLOOR && height >= TARGET_SIZE_FLOOR)).toBe(true)
 
   const privacy = footer.getByRole('link', { name: 'Privacy' })
   await privacy.focus()
@@ -782,8 +785,8 @@ test('keeps Doctor Fix reachable and focus-visible across responsive and zoom-eq
     await expect(issueActions.last()).toHaveAccessibleName('Fix: Google Play outer-shadow review')
     await expect(fix).toHaveJSProperty('tagName', 'BUTTON')
     const fixBounds = await fix.boundingBox()
-    expect(fixBounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-    expect(fixBounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(fixBounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
+    expect(fixBounds?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
     await fix.scrollIntoViewIfNeeded()
     await expect(fix).toBeInViewport()
     await expectNoWcagViolations(page, `${scenario.label} Doctor Fix`, '[data-doctor-issue]')

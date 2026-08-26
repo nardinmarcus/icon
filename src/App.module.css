@@ -85,11 +85,11 @@
 }
 
 .systemNoticeActions button {
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-action);
   cursor: pointer;
   font: inherit;
@@ -98,9 +98,8 @@
 }
 
 .systemNoticeActions button:first-child {
-  border-color: var(--color-action-fill);
   background: var(--color-action-fill);
-  color: #fff;
+  color: var(--color-on-action-fill);
 }
 
 .systemNoticeActions button:disabled {
@@ -152,8 +151,8 @@
 .localeControl {
   position: relative;
   display: grid;
-  width: 44px;
-  height: 44px;
+  width: var(--control-h);
+  height: var(--control-h);
   flex: 0 0 auto;
   place-items: center;
   border-radius: var(--radius-utility);
@@ -216,9 +215,9 @@
   align-items: center;
   gap: var(--space-1);
   padding: 0 var(--space-2);
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-utility);
-  background: transparent;
+  background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   cursor: pointer;
   font: inherit;
@@ -227,7 +226,7 @@
 }
 
 .commandPaletteButton:hover:not(:disabled) {
-  border-color: var(--color-ink);
+  background: var(--color-surface-sunken);
   color: var(--color-ink);
 }
 
@@ -249,7 +248,7 @@
 .toolbarButton,
 .fileMenu summary {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   justify-content: center;
   padding: 0 var(--space-3);
@@ -300,10 +299,10 @@
   width: 240px;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--color-surface);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 12%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 14%);
 }
 
 .workspace {
@@ -311,9 +310,8 @@
   width: 100%;
   min-height: 0;
   flex: 1 1 auto;
-  grid-template-columns: 320px minmax(0, 1fr) 360px;
+  grid-template-columns: 336px minmax(0, 1fr) 360px;
   overflow: hidden;
-  border-bottom: 1px solid var(--color-hairline);
 }
 
 .extrasBody {
@@ -329,11 +327,68 @@
 
 .extrasInput {
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 10px;
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface-raised);
+  background: var(--color-surface-subtle);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+}
+
+.extrasInput:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.extrasGenerate {
+  width: 100%;
+  min-height: var(--control-h);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-action-fill);
+  color: var(--color-on-action-fill);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.extrasGenerate:hover:not(:disabled) {
+  background: var(--color-ink);
+  color: var(--color-canvas);
+}
+
+.extrasGenerate:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.extrasBody [role='alert'],
+.extrasBody [data-extras-bundle-identity] {
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.extrasBody {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.extrasBody > label {
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.extrasInput {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   font-family: var(--font-mono);
   font-size: var(--type-caption);
@@ -395,7 +450,7 @@
 
 .publicFooter a {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   color: var(--color-action);
   font-weight: 650;
@@ -423,9 +478,7 @@
   scrollbar-gutter: stable;
 }
 
-.settingsRail {
-  border-right: 1px solid var(--color-hairline);
-}
+
 
 .previewRail {
   display: grid;
@@ -434,9 +487,7 @@
   background: var(--color-canvas);
 }
 
-.scenarioRail {
-  border-left: 1px solid var(--color-hairline);
-}
+
 
 .settingsRail > *,
 .scenarioRail > * {
@@ -454,18 +505,25 @@
 .projectOpen button,
 .readOnly button {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   justify-content: center;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-hairline-strong);
+  padding: 0 var(--space-3);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   cursor: pointer;
   font: inherit;
   font-size: var(--type-control);
   font-weight: 620;
+  transition: background var(--motion-color);
+}
+
+.fileMenuPanel button:hover:not(:disabled),
+.projectOpen button:hover:not(:disabled),
+.readOnly button:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
 }
 
 .fileMenuPanel button:disabled,
@@ -496,9 +554,9 @@
 
 .recipeEditor {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
-  padding: var(--space-4);
+  padding: var(--space-3);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -506,9 +564,9 @@
 
 .recipePreset {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border: 0;
   border-bottom: 1px solid var(--color-hairline);
   border-radius: 0;
@@ -563,11 +621,11 @@
 }
 
 .recipePresetSelect select {
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   font: inherit;
 }
@@ -608,12 +666,12 @@
 }
 
 .recipePresetReview button {
-  min-height: 44px;
+  min-height: var(--control-h);
   justify-self: start;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-hairline-strong);
+  padding: 0 var(--space-3);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   cursor: pointer;
   font: inherit;
@@ -655,8 +713,9 @@
   min-height: 22px;
   align-items: center;
   padding: 0 var(--space-2);
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--type-micro);
@@ -678,17 +737,17 @@
 .framingGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  padding-top: var(--space-3);
+  gap: var(--space-3);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--color-hairline);
 }
 
 .trimControl {
   display: flex;
-  min-height: 52px;
+  min-height: var(--control-h);
   align-items: flex-start;
   gap: var(--space-3);
-  padding-top: var(--space-3);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--color-hairline);
   color: var(--color-ink);
   cursor: pointer;
@@ -728,7 +787,7 @@
   min-width: 0;
   gap: var(--space-2);
   margin: 0;
-  padding: var(--space-3) 0 0;
+  padding: var(--space-2) 0 0;
   border: 0;
   border-top: 1px solid var(--color-hairline);
 }
@@ -759,19 +818,24 @@
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   justify-content: center;
-  padding: var(--space-2);
-  border: 1px solid var(--color-hairline-strong);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
   border-radius: var(--radius-utility);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   cursor: pointer;
   font-size: var(--type-control);
   font-weight: 650;
   line-height: 1.25;
   text-align: center;
+  transition: background var(--motion-color), color var(--motion-color);
+}
+
+.effectModes label:hover .effectOption {
+  background: var(--color-surface-sunken);
 }
 
 .effectOption input {
@@ -784,9 +848,8 @@
 }
 
 .effectOption:has(input:checked) {
-  border-color: var(--color-ink);
-  background: var(--color-surface-subtle);
-  color: var(--color-ink);
+  background: var(--color-action-fill);
+  color: var(--color-on-action-fill);
 }
 
 .effectOption:has(input:focus-visible) {
@@ -813,7 +876,7 @@
 
 .recipeEditor input[type='range'] {
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-h);
   appearance: none;
   background: transparent;
   cursor: pointer;
@@ -870,18 +933,18 @@
   min-width: 0;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) 92px;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .recipeNumericField {
   display: grid;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   grid-template-columns: minmax(0, 1fr) max-content;
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
 }
 
@@ -897,13 +960,13 @@
 }
 
 .recipeNumericField:has(input[aria-invalid='true']) {
-  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface-subtle));
 }
 
 .recipeNumericField input {
   width: 100%;
   min-width: 0;
-  min-height: 42px;
+  min-height: calc(var(--control-h) - 6px);
   padding: 0 0 0 var(--space-3);
   border: 0;
   outline: 0;
@@ -925,13 +988,13 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
 }
 
 .backgroundModes button {
-  min-height: 44px;
+  min-height: var(--control-h);
   border: 0;
   border-radius: calc(var(--radius-control) - 2px);
   background: transparent;
@@ -957,11 +1020,11 @@
 
 .backgroundImageControls {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .backgroundImageControls > * + * {
-  padding-top: var(--space-3);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--color-hairline);
 }
 
@@ -969,18 +1032,18 @@
   display: grid;
   min-width: 0;
   align-items: center;
-  grid-template-columns: 44px minmax(0, 1fr) max-content;
+  grid-template-columns: var(--control-h) minmax(0, 1fr) max-content;
   gap: var(--space-3);
 }
 
 .backgroundAssetMark {
   display: grid;
-  width: 44px;
-  height: 44px;
+  width: var(--control-h);
+  height: var(--control-h);
   place-items: center;
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-action);
   font-family: var(--font-mono);
   font-size: var(--type-micro);
@@ -1011,11 +1074,11 @@
 }
 
 .backgroundAsset button {
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-action);
   cursor: pointer;
   font: inherit;
@@ -1030,7 +1093,7 @@
 
 .backgroundModes button[aria-pressed='true'] {
   background: var(--color-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--color-ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
   color: var(--color-ink);
 }
 
@@ -1059,11 +1122,11 @@
 
 .colorSwatch {
   width: 48px;
-  height: 44px;
+  height: var(--control-h);
   padding: 3px;
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   cursor: pointer;
 }
 
@@ -1076,11 +1139,11 @@
 }
 
 .hexField input {
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   font-family: var(--font-mono);
   font-size: var(--type-control);
@@ -1092,7 +1155,7 @@
 
 .alphaState {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
@@ -1122,8 +1185,9 @@
   gap: var(--space-3);
   margin-top: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--color-warning);
+  border: 0;
   border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
   color: var(--color-text-secondary);
   font-size: var(--type-caption);
 }
@@ -1141,24 +1205,18 @@
   background: var(--color-surface);
 }
 
-.settingsRail > .panel,
-.settingsRail > div > .panel,
-.settingsRail > .readOnly {
-  border-bottom: 1px solid var(--color-hairline);
-}
 
-.previewRail > .doctorPanel {
-  border-top: 1px solid var(--color-hairline);
-}
+
+
 
 .panelHeading,
 .previewHeading {
   display: flex;
-  min-height: 48px;
+  min-height: calc(var(--control-h) + 8px);
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-hairline);
 }
 
@@ -1222,17 +1280,17 @@
 
 .sceneSelector {
   display: inline-grid;
-  min-height: 44px;
+  min-height: var(--control-h);
   grid-auto-flow: column;
   padding: 2px;
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface-raised);
+  background: var(--color-surface-subtle);
 }
 
 .sceneSelector button {
   min-width: 72px;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-utility);
@@ -1244,8 +1302,8 @@
 }
 
 .sceneSelector button[aria-checked='true'] {
-  border-color: var(--color-ink);
-  background: var(--color-surface-subtle);
+  background: var(--color-surface-raised);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
   color: var(--color-ink);
 }
 
@@ -1256,13 +1314,13 @@
 
 .calibrationToggle {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   gap: var(--space-2);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface-raised);
+  background: var(--color-surface-subtle);
   color: var(--color-text);
   cursor: pointer;
   font-size: var(--type-caption);
@@ -1277,15 +1335,22 @@
 .layersButton,
 .compareButton,
 .compareActions button {
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface-raised);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   cursor: pointer;
   font-size: var(--type-caption);
   font-weight: 650;
+  transition: background var(--motion-color);
+}
+
+.layersButton:hover:not(:disabled),
+.compareButton:hover:not(:disabled),
+.compareActions button:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
 }
 
 .layersButton:hover:not(:disabled),
@@ -1356,9 +1421,9 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
 }
 
 .layersList li > div {
@@ -1386,13 +1451,13 @@
 }
 
 .layersList button {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--control-h);
+  min-height: var(--control-h);
   align-self: center;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-utility);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-action);
   cursor: pointer;
   font-size: var(--type-caption);
@@ -1417,11 +1482,11 @@
 .sourceSummary {
   display: grid;
   min-width: 0;
-  min-height: 64px;
+  min-height: calc(var(--control-h) + 8px);
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
 }
 
 .sourceSummaryCopy {
@@ -1474,19 +1539,16 @@
 }
 
 .catalogBadge {
-  border: 1px solid color-mix(in srgb, var(--color-action) 30%, var(--color-hairline));
   background: var(--color-action-soft);
   color: var(--color-action);
 }
 
 .textBadge {
-  border: 1px solid color-mix(in srgb, var(--color-action) 24%, var(--color-hairline));
   background: var(--color-action-soft);
   color: var(--color-action);
 }
 
 .uploadBadge {
-  border: 1px solid var(--color-hairline);
   background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
 }
@@ -1494,8 +1556,8 @@
 .sourceTabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin: 0 var(--space-4);
+  gap: var(--space-2);
+  margin: 0 var(--space-3);
   padding: 0;
   border: 0;
   border-bottom: 1px solid var(--color-hairline);
@@ -1504,7 +1566,7 @@
 }
 
 .sourceTab {
-  min-height: 40px;
+  min-height: var(--control-h);
   padding: 0;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -1535,8 +1597,8 @@
 .iconCatalog {
   display: grid;
   min-width: 0;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-3);
 }
 
 .iconCatalogSearch {
@@ -1555,18 +1617,21 @@
 .iconCatalogSearch input {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   font: inherit;
   font-size: 16px;
 }
 
+.iconCatalogSearch input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
 .iconCatalogSearch input:focus-visible {
-  border-color: var(--color-action);
   outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
@@ -1605,24 +1670,28 @@
 
 .iconCatalogFilters span {
   display: flex;
-  min-height: 44px;
+  min-height: calc(var(--control-h) - 4px);
   align-items: center;
   justify-content: center;
-  padding: var(--space-2);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
   color: var(--color-text-secondary);
   cursor: pointer;
   font-size: var(--type-caption);
   font-weight: 620;
   text-align: center;
+  transition: background var(--motion-color), color var(--motion-color);
+}
+
+.iconCatalogFilters label:hover span {
+  background: var(--color-surface-sunken);
 }
 
 .iconCatalogFilters input:checked + span {
-  border-color: var(--color-ink);
-  background: var(--color-surface-subtle);
-  color: var(--color-ink);
+  background: var(--color-action-fill);
+  color: var(--color-on-action-fill);
 }
 
 .iconCatalogFilters input:focus-visible + span {
@@ -1647,9 +1716,9 @@
 
 .iconCatalogResults {
   display: grid;
-  max-height: 248px;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: 44px;
+  max-height: calc(var(--control-h) * 7 + 24px);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-auto-rows: var(--control-h);
   align-content: start;
   gap: 3px;
   overflow-x: hidden;
@@ -1667,17 +1736,21 @@
   aspect-ratio: auto;
   place-items: center;
   padding: var(--space-1);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-tile);
-  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-utility);
+  background: transparent;
   color: var(--color-ink);
   cursor: pointer;
   font: inherit;
+  transition: background var(--motion-color);
+}
+
+.iconCatalogResults > button:hover:not(:disabled):not([aria-pressed='true']) {
+  background: var(--color-surface-sunken);
 }
 
 .iconCatalogResults > button[aria-pressed='true'] {
-  background: var(--color-surface-subtle);
-  box-shadow: inset 0 0 0 1px var(--color-ink);
+  background: color-mix(in srgb, var(--color-ink) 14%, transparent);
 }
 
 .iconCatalogSkeleton {
@@ -1731,8 +1804,8 @@
 
 .iconCatalogGlyph img {
   display: block;
-  width: 70%;
-  height: 70%;
+  width: 76%;
+  height: 76%;
   object-fit: contain;
 }
 
@@ -1755,17 +1828,17 @@
   transition: opacity var(--motion-color);
 }
 
-.iconCatalogResults > button:nth-child(-n + 6) .iconCatalogResultCopy {
+.iconCatalogResults > button:nth-child(-n + 8) .iconCatalogResultCopy {
   top: calc(100% + 6px);
   bottom: auto;
 }
 
-.iconCatalogResults > button:nth-child(6n + 1) .iconCatalogResultCopy {
+.iconCatalogResults > button:nth-child(8n + 1) .iconCatalogResultCopy {
   left: 0;
   transform: none;
 }
 
-.iconCatalogResults > button:nth-child(6n) .iconCatalogResultCopy {
+.iconCatalogResults > button:nth-child(8n) .iconCatalogResultCopy {
   right: 0;
   left: auto;
   transform: none;
@@ -1801,27 +1874,28 @@
 }
 
 .iconCatalogMore {
-  min-height: 44px;
-  border: 1px solid var(--color-hairline-strong);
+  min-height: var(--control-h);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   cursor: pointer;
   font: inherit;
   font-size: var(--type-control);
   font-weight: 620;
+  transition: background var(--motion-color);
+}
+
+.iconCatalogMore:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
 }
 
 .iconCatalogSelection {
-  display: grid;
+  display: flex;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) max-content max-content;
-  align-items: end;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .iconCatalogSelection > div,
@@ -1831,45 +1905,113 @@
   min-width: 0;
 }
 
-.iconCatalogSelection > div small,
-.iconCatalogSelection > small {
-  margin-top: 2px;
+.iconCatalogSelection label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-text-secondary);
   font-size: var(--type-caption);
 }
 
-.iconCatalogSelection label {
-  display: grid;
-  gap: var(--space-1);
-  color: var(--color-text-secondary);
-  font-size: var(--type-caption);
+.iconCatalogSelection label > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
 }
 
 .iconCatalogSelection select {
   min-width: 112px;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-2);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   font: inherit;
 }
 
 .iconCatalogSelection input[type='color'] {
   width: 52px;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 3px;
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
+}
+
+.iconCatalogInfo {
+  position: relative;
+  display: inline-grid;
+  width: var(--control-h);
+  height: var(--control-h);
+  flex: 0 0 auto;
+  place-items: center;
+  margin-left: auto;
+  border-radius: var(--radius-round);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  cursor: help;
+  font-size: var(--type-control);
+  font-weight: 650;
+  line-height: 1;
+}
+
+.iconCatalogInfo:hover,
+.iconCatalogInfo:focus-visible {
+  background: var(--color-surface-sunken);
+  color: var(--color-ink);
+}
+
+.iconCatalogInfoTip {
+  position: absolute;
+  z-index: var(--layer-popover);
+  bottom: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 180px;
+  max-width: 260px;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-utility);
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  opacity: 0;
+  pointer-events: none;
+  text-align: left;
+  transition: opacity var(--motion-color);
+}
+
+.iconCatalogInfoTip strong,
+.iconCatalogInfoTip small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconCatalogInfoTip strong {
+  font-size: var(--type-caption);
+}
+
+.iconCatalogInfoTip small {
+  color: color-mix(in srgb, var(--color-canvas) 76%, transparent);
+  font-size: var(--type-micro);
+}
+
+.iconCatalogInfo:hover .iconCatalogInfoTip,
+.iconCatalogInfo:focus-visible .iconCatalogInfoTip {
+  opacity: 1;
 }
 
 .textSourceForm {
   display: grid;
   min-width: 0;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-3);
 }
 
 .textSourceField {
@@ -1903,30 +2045,29 @@
 .textSourceField select {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   font: inherit;
   font-size: 16px;
 }
 
 .textSourceField select {
-  height: 44px;
+  height: var(--control-h);
 }
 
 .textSourceField input:focus-visible,
 .textSourceField select:focus-visible {
-  border-color: var(--color-action);
   outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
 
 .textSourceField input[aria-invalid='true'],
 .textSourceField select[aria-invalid='true'] {
-  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface-subtle));
 }
 
 .textSourceField input:disabled,
@@ -1971,11 +2112,11 @@
 
 .textSourceApply {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   justify-content: center;
-  padding: 0 var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--color-action) 30%, var(--color-hairline));
+  padding: 0 var(--space-3);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--color-action-soft);
   color: var(--color-action);
@@ -1997,9 +2138,9 @@
 
 .imageSourceIntake {
   min-width: 0;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-control);
-  transition: background var(--motion-color), border-color var(--motion-color);
+  transition: background var(--motion-color);
 }
 
 .imageSourceIntake:focus-visible {
@@ -2008,7 +2149,6 @@
 }
 
 .imageSourceIntake[data-drag-active='true'] {
-  border-color: var(--color-action);
   background: var(--color-action-soft);
 }
 
@@ -2032,9 +2172,9 @@
   min-height: 112px;
   resize: vertical;
   padding: var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   font-family: var(--font-mono);
   font-size: 16px;
@@ -2042,13 +2182,12 @@
 }
 
 .rawSvgSource textarea:focus-visible {
-  border-color: var(--color-action);
   outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
 
 .rawSvgSource textarea[aria-invalid='true'] {
-  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface-subtle));
 }
 
 .rawSvgSource textarea:disabled,
@@ -2064,9 +2203,9 @@
 }
 
 .rawSvgApply {
-  min-height: 44px;
-  padding: 0 var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--color-action) 30%, var(--color-hairline));
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--color-action-soft);
   color: var(--color-action);
@@ -2090,12 +2229,12 @@
 
 .filePicker {
   display: grid;
-  min-height: 92px;
+  min-height: 72px;
   cursor: pointer;
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-3);
 }
 
 .filePicker input {
@@ -2115,7 +2254,7 @@
 
 .fileAction {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   padding: 0 var(--space-4);
   border-radius: var(--radius-control);
@@ -2146,14 +2285,14 @@
 
 .trySample {
   display: flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   justify-content: center;
-  margin: 0 var(--space-4) var(--space-4);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-hairline-strong);
+  margin: 0 var(--space-3) var(--space-3);
+  padding: 0 var(--space-3);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   cursor: pointer;
   font: inherit;
@@ -2206,9 +2345,9 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   cursor: pointer;
 }
 
@@ -2222,8 +2361,7 @@
 }
 
 .exampleOption:has(input:checked) {
-  border-color: var(--color-ink);
-  background: var(--color-surface-subtle);
+  background: var(--color-action-soft);
 }
 
 .exampleOption:has(input:focus-visible) {
@@ -2242,7 +2380,7 @@
   height: 48px;
   place-items: center;
   overflow: hidden;
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-utility);
   background: var(--color-surface-raised);
 }
@@ -2303,11 +2441,11 @@
 .targetList li {
   position: relative;
   display: flex;
-  min-height: 52px;
+  min-height: var(--control-h);
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding: 6px var(--space-4);
+  padding: 4px var(--space-3);
   border-bottom: 1px solid var(--color-hairline-subtle, var(--color-hairline));
 }
 
@@ -2318,11 +2456,11 @@
 .targetPreview {
   display: grid;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--control-h);
   flex: 1 1 auto;
   align-content: center;
   padding: 4px 8px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   cursor: pointer;
@@ -2331,8 +2469,7 @@
 }
 
 .targetPreview[aria-pressed='true'] {
-  border-color: var(--color-ink);
-  background: var(--color-surface-raised);
+  background: var(--color-action-soft);
 }
 
 .targetPreview:disabled {
@@ -2408,7 +2545,7 @@
 
 .targetToggle {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   gap: var(--space-2);
   color: var(--color-text-secondary);
@@ -2455,11 +2592,11 @@
 .targetResetActions button,
 .targetScopes button,
 .scopeAction {
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-action);
   cursor: pointer;
   font: inherit;
@@ -2469,7 +2606,7 @@
 
 .targetCustomize {
   flex: 0 0 auto;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 10px;
   color: var(--color-ink);
   font-size: var(--type-caption);
@@ -2478,8 +2615,8 @@
 .targetSwitch {
   position: relative;
   display: inline-flex;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--control-h);
+  min-height: var(--control-h);
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
@@ -2552,7 +2689,7 @@
   gap: var(--space-3);
   margin: var(--space-1) 0;
   padding: var(--space-3);
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--color-surface-subtle);
 }
@@ -2583,8 +2720,8 @@
 }
 
 .targetScopes button[aria-pressed='true'] {
-  border-color: var(--color-ink);
-  background: var(--color-surface-raised);
+  background: var(--color-action-soft);
+  color: var(--color-action-hover);
 }
 
 .targetMobileNote,
@@ -2641,8 +2778,8 @@
 
 .scenarioGallery {
   display: grid;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-3);
+  gap: var(--space-3);
+  padding: var(--space-3);
   background: var(--color-surface);
 }
 
@@ -2683,8 +2820,9 @@
 .scenarioGalleryHeading > span {
   flex: 0 0 auto;
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
   color: var(--color-text-secondary);
   font-size: var(--type-micro);
   font-weight: 650;
@@ -2692,7 +2830,7 @@
 
 .scenarioGroups {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 .scenarioGroup {
@@ -2761,8 +2899,8 @@
 .scenarioTargetToggle {
   position: relative;
   display: inline-flex;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--control-h);
+  min-height: var(--control-h);
   align-items: center;
   justify-content: center;
   padding: 0 var(--space-2);
@@ -2847,7 +2985,7 @@
 }
 
 .scenarioOptions button:hover:not(:disabled) {
-  border-color: var(--color-hairline-strong);
+  background: var(--color-surface-subtle);
 }
 
 .scenarioOptions button:focus-visible {
@@ -2856,8 +2994,7 @@
 }
 
 .scenarioOptions button[aria-checked='true'] {
-  border-color: var(--color-ink);
-  background: var(--color-surface-raised);
+  background: var(--color-action-soft);
 }
 
 .scenarioOptions button:not([aria-checked='true']) > small {
@@ -2885,8 +3022,8 @@
 
 .scenarioPreview canvas {
   display: block;
-  width: 44px;
-  height: 44px;
+  width: var(--control-h);
+  height: var(--control-h);
   border-radius: var(--radius-utility);
   box-shadow: 0 8px 20px -10px rgb(0 0 0 / 70%);
 }
@@ -3014,14 +3151,14 @@
   display: grid;
   gap: var(--space-1);
   padding: var(--space-3);
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-utility);
   background: var(--color-surface-subtle);
 }
 
 .artifactGalleryState button {
   display: inline-flex;
-  min-height: 44px;
+  min-height: var(--control-h);
   align-items: center;
   justify-self: start;
   touch-action: manipulation;
@@ -3034,7 +3171,7 @@
 }
 
 .artifactGallerySummary {
-  min-height: 44px;
+  min-height: calc(var(--control-h) + 12px);
   padding-block: var(--space-2);
   align-items: center;
   cursor: pointer;
@@ -3086,7 +3223,7 @@
 
 .artifactGalleryList button {
   display: grid;
-  min-height: 44px;
+  min-height: var(--control-h);
   min-width: 0;
   gap: 2px;
   padding: var(--space-2) var(--space-3);
@@ -3100,13 +3237,11 @@
 }
 
 .artifactGalleryList button:hover {
-  border-color: var(--color-action);
   background: var(--color-action-soft);
 }
 
 .artifactGalleryList button[aria-selected='true'] {
-  border-color: var(--color-ink);
-  background: var(--color-surface-subtle);
+  background: var(--color-action-soft);
 }
 
 .artifactGalleryList button:focus-visible {
@@ -3138,7 +3273,7 @@
   min-height: 112px;
   place-items: center;
   overflow: hidden;
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-utility);
   background: var(--color-surface-sunken);
   color: var(--color-text-secondary);
@@ -3237,9 +3372,10 @@
   align-content: start;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-container);
   background: var(--color-surface-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 6%);
 }
 
 .comparePaneHeading {
@@ -3336,9 +3472,9 @@
   justify-items: start;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-raised);
   box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
 }
 
@@ -3367,7 +3503,7 @@
 .sceneFrame[data-scenario='web-apple-touch'] {
   width: 100%;
   padding: clamp(var(--space-6), 7vw, var(--space-10));
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-container);
   background:
     radial-gradient(circle at 22% 24%, color-mix(in srgb, var(--color-action) 22%, transparent) 0 10%, transparent 11%),
@@ -3384,9 +3520,9 @@
 .sceneFrame[data-scenario='web-regular-pwa'] {
   width: 100%;
   padding: clamp(var(--space-5), 5vw, var(--space-8));
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-container);
-  background: var(--color-surface);
+  background: var(--color-surface-raised);
   box-shadow: 0 12px 30px rgb(0 0 0 / 10%);
 }
 
@@ -3437,9 +3573,9 @@
   position: absolute;
   width: clamp(28px, 9%, 38px);
   aspect-ratio: 1;
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-utility);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
 }
 
 .homeScreenContext span:nth-child(1) { left: 0; top: 4%; }
@@ -3466,9 +3602,9 @@
 
 .homeScreenGuidance {
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background: var(--color-surface-frosted);
 }
 
 .previewSurface {
@@ -3489,7 +3625,7 @@
 .emptyPreview {
   display: grid;
   place-items: center;
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: 25%;
   background: var(--color-surface-raised);
   box-shadow: none;
@@ -3599,12 +3735,12 @@
 }
 
 .doctorDisclosure {
-  min-height: 44px;
+  min-height: var(--control-h);
   flex: 0 0 auto;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-utility);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-action);
   cursor: pointer;
   font: inherit;
@@ -3707,8 +3843,9 @@
   justify-content: space-between;
   gap: var(--space-1);
   padding: var(--space-2);
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--type-micro);
@@ -3754,7 +3891,7 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--color-hairline);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--color-surface-subtle);
 }
@@ -3817,11 +3954,11 @@
 .doctorFix,
 .warningReviewActions button,
 .copyDiagnostics {
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-action);
   cursor: pointer;
   font: inherit;
@@ -3835,7 +3972,7 @@
 }
 
 .doctorFix {
-  min-width: 44px;
+  min-width: var(--control-h);
 }
 
 [data-doctor-fix-destination]:focus,
@@ -3857,8 +3994,9 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--color-warning);
+  border: 0;
   border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
 }
 
 .warningReviewActions span {
@@ -3887,7 +4025,7 @@
 
 .download {
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-h);
   border: 0;
   border-radius: var(--radius-utility);
   background: var(--color-action-fill);
@@ -3900,7 +4038,7 @@
 
 .appBar .download {
   width: auto;
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-4);
   white-space: nowrap;
 }
@@ -3957,9 +4095,10 @@
   width: min(460px, 100%);
   max-height: calc(100dvh - var(--space-8));
   overflow: auto;
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-utility);
+  border: 0;
+  border-radius: var(--radius-container);
   background: var(--color-surface);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 24%);
 }
 
 .downloadScopeHeader {
@@ -4040,11 +4179,11 @@
 }
 
 .downloadScopeActions button {
-  min-height: 44px;
+  min-height: var(--control-h);
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-utility);
-  background: transparent;
+  background: color-mix(in srgb, var(--color-canvas) 70%, transparent);
   cursor: pointer;
   font-weight: 650;
 }
@@ -4072,7 +4211,7 @@
   min-height: 0;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   overflow: hidden;
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-container);
   background: var(--color-surface);
   box-shadow: 0 18px 60px rgb(0 0 0 / 24%);
@@ -4116,13 +4255,13 @@
 
 .downloadReviewHeader button {
   display: grid;
-  width: 44px;
-  height: 44px;
+  width: var(--control-h);
+  height: var(--control-h);
   flex: none;
   place-items: center;
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-round);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   cursor: pointer;
   font-size: 24px;
@@ -4314,13 +4453,13 @@
 }
 
 .downloadReviewActions button {
-  min-height: 44px;
+  min-height: var(--control-h);
   flex: none;
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-action-fill);
+  border: 0;
   border-radius: var(--radius-utility);
   background: var(--color-action-fill);
-  color: #fff;
+  color: var(--color-on-action-fill);
   cursor: pointer;
   font: inherit;
   font-weight: 700;
@@ -4347,7 +4486,7 @@
   max-height: min(760px, calc(100dvh - var(--space-8)));
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-container);
   background: var(--color-surface);
   color: var(--color-text);
@@ -4405,13 +4544,13 @@
 
 .commandHelpHeader button {
   display: grid;
-  width: 44px;
-  height: 44px;
+  width: var(--control-h);
+  height: var(--control-h);
   flex: none;
   place-items: center;
-  border: 1px solid var(--color-hairline-strong);
+  border: 0;
   border-radius: var(--radius-round);
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   color: var(--color-ink);
   cursor: pointer;
   font-size: 24px;
@@ -4431,7 +4570,7 @@
 
 .commandHelpList li {
   display: grid;
-  min-height: 44px;
+  min-height: var(--control-h);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);
@@ -4535,12 +4674,11 @@
 
   .mobileSettingsDrawer {
     margin-inline: var(--space-3);
-    border: 1px solid var(--color-hairline-strong);
     background: var(--color-surface);
   }
 
   .mobileSettingsDrawer > summary {
-    min-height: 44px;
+    min-height: var(--control-h);
     padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid transparent;
     color: var(--color-ink);
@@ -4632,8 +4770,8 @@
   }
 
   .localeControl {
-    min-width: 44px;
-    flex: 0 0 44px;
+    min-width: var(--control-h);
+    flex: 0 0 var(--control-h);
   }
 
   .commandPaletteButton {
@@ -4693,21 +4831,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .iconCatalogSelection {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .iconCatalogSelection > div,
-  .iconCatalogSelection > small {
-    grid-column: 1 / -1;
-  }
-
   .backgroundControls {
     grid-template-columns: 48px 1fr;
   }
 
   .backgroundAsset {
-    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-columns: var(--control-h) minmax(0, 1fr);
   }
 
   .backgroundAsset button {

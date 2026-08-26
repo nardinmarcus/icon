@@ -40,7 +40,7 @@ Locked foundation is direction D after the user’s column swap. Linear donates 
 - Components: left Source/Foreground/Background groups; center well + Doctor footer; right scenario tiles with independent enable / active / diagnostic / override.
 - Imagery: user Source only; calibration hairlines on the center specimen; right tiles are smaller governed previews.
 - Motion: instant gallery and preview swap; no crossfade or tile slide.
-- State vocabulary: selection is uniformly ink border + light fill (segmented control, chips, gallery tiles, icon tiles); measure cyan is reserved for calibration graphics, focus rings, and selected-gallery metadata text. (Amendment A2)
+- State vocabulary: selection is uniformly ink border + light fill (segmented control, chips, gallery tiles, icon tiles); measure cyan is reserved for calibration graphics, focus rings, and selected-gallery metadata text. (Amendment A2) **Amendment A3 (user-approved, 2026-08-27):** the workbench drops decorative outlines — controls are borderless with soft fills (subtle/sunken); selection reads as fill only (ink-tinted fill for icon tiles and chips, ink inverted-fill for effect modes, action-soft for gallery/scenario tiles); hairline seams shrink to panel-title underlines and calibration graphics; compact desktop control height is 32px (`--control-h`), restoring 44px at ≤1024px touch viewports.
 - Voice: short verbs — Upload, Download ZIP, Fix, Review warning. Web Technical Preview only.
 - Allowed variation: public-info pages keep a `read` document layout with the same tokens. Do not rotate back to numbered cards, specimen overlay, or command-bar-only C.
 
