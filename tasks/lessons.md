@@ -416,3 +416,15 @@
 - When adding a pinned deployment CLI, generate the lockfile in an isolated worktree with an exact package version and a nested install strategy; reject a default lockfile refresh that rewrites unrelated transitive packages before copying the reviewed lockfile into the implementation worktree.
 - Deployment contract tests that spawn real CLIs must set a finite child timeout and assert spawn errors separately; clean their exclusive evidence roots by unlinking entries and removing only empty directories, never with recursive force deletion.
 - Exercise a deployment provenance verifier against the real post-`npm ci` dependency tree before release preflight. npm may install executable aliases as hardlinks; accept them only when every filesystem link to the inode is inside the sealed tree, and reject any unobserved external alias.
+
+# Icon catalog planning lessons
+
+- A final response must restate the complete current grilling question and every option; never point the user to a commentary update because progress messages may be collapsed and are not part of the self-contained decision surface.
+- A passing test suite and a self-generated screenshot do not prove design acceptance. Compare the rendered Workbench directly against the user-approved `approved.html`: the center specimen must dominate, Scenario Gallery tiles must show genuine Source previews, and Artifact Gallery evidence must remain secondary.
+
+# Icon delivery #220 lessons (2026-08-27)
+
+- `artifact_manifest.py create` 的暂存目录必须直接放 dist 内容；把内容 cp 到 `static/` 子目录会让工具再包一层 `static/`（快照变 `static/static/`），按 `<sealed>/static` 上传即整站落到 `/static/` 前缀、根路径 404。mutation boundary 必须断言 upload root 直接含 index.html/_headers/sw.js/update.json（#220 第一次上传报废、同字节纠正性第二次上传修复的直接根因）。
+- 只读 wrangler 调用（whoami 等）会刷新 default.enc 的 statIdentity；preflight 后须重建 wrangler-config v2 清单再在 mutation 边界核验。
+- provenance_manifest verify 的 `--expected-role` 必须用完整角色名（如 `wrangler-command-dotenv-v1`），循环拼接易截断致假失败。
+- curl 管道接 `head` 会触发 "Failure writing output" 并让 shasum 比对假失败；线上字节比对必须落盘文件再算哈希。
