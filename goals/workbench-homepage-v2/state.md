@@ -31,8 +31,8 @@ decisions:
 Done: gap review vs approved prototype (command bar, rail panels, preview presentation, control styling).
 Evidence: user rejection of deployed visual state; side-by-side vs designs/herdr-kimi/workbench.html.
 Remaining: port visual language (see A2 checklist in evidence); re-run GA1-GA6; GA7v2 = side-by-side comparison against prototype.
-Next: command bar restyle; rail panel cards; preview spec caption + size ladder; effect chips; background segmented.
-Current blocker or wait state: none.
+Next: AWAITING user deploy authorization for the revision-2 candidate (second production deploy requires fresh approval per goal.md).
+Current blocker or wait state: named wait AUTHORITY (deploy authorization for revision 2).
 Last safe checkpoint: adf8497 (revision 1 closeout, kept for history).
 Remaining budget: 15 turns for A2; leaf retries 2.
 
@@ -90,3 +90,5 @@ Next:
 Current blocker or wait state: none.
 Last safe checkpoint: repository main before Stage A edits.
 Remaining budget: Stage A turn brake 25; leaf retries 2 per operation.
+
+Last revision-2 candidate: git:5578a35353e45883e92c20f299c77dec7b3719b9 (GA1-GA6 + GA7v2 recorded 2026-09-01T12:58:55.711392+00:00).

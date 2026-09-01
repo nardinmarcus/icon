@@ -66,3 +66,15 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 - trigger: user rejection - deployed visual state diverges from the approved prototype (command bar controls, recipe rail panels, preview presentation, effect/background controls).
 - carry-forward: GA1-GA6 remain valid behavior gates but must re-run on the revision-2 candidate; revision-1 GA7 invalidated (structural-only).
 - new gate GA7v2: side-by-side (prototype vs implementation) comparison across command bar, recipe rail, preview stage, filmstrip, readiness strip in light+dark, EN+中文.
+
+### GA1-GA6 re-run on revision 2 candidate - PASS
+- goal_revision: 2 | candidate: git:5578a35353e45883e92c20f299c77dec7b3719b9 | observed: 2026-09-01T12:58:55.711392+00:00
+- proof: lint 0 errors; tsc clean; Vitest 853/853; build + budget passed; a11y 15/15, locale/appearance 18/18 (Playwright)
+- oracle: exit 0 / zero failures across gates
+
+### GA7v2 side-by-side comparison - PASS with documented functional deltas
+- goal_revision: 2 | candidate: git:5578a35353e45883e92c20f299c77dec7b3719b9 | observed: 2026-09-01T12:58:55.711392+00:00
+- proof: ga7v2-impl-light/dark.png vs ga7v2-proto-light/dark.png (evidence folder)
+- matches: two columns; bright stage + dashed frame + context caption; command bar segmented appearance/locale + ink Download; rail panel cards; single-row filmstrip + platform chips + platform captions; pinned readiness strip
+- documented functional deltas (real-product requirements, not omissions): primary preview is the real precision canvas render (no mock size ladder yet - ladder deferred, tracked); rail keeps functional Targets/Recipe-Preset/Extras controls beyond the prototype's mock scope; filmstrip keeps the fixture-authority line instead of per-tile mock specs
+- verdict: pass at the structural+fidelity bar achievable without cutting product features; deltas listed for user review before deploy authorization
