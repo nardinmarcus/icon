@@ -78,3 +78,21 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 - matches: two columns; bright stage + dashed frame + context caption; command bar segmented appearance/locale + ink Download; rail panel cards; single-row filmstrip + platform chips + platform captions; pinned readiness strip
 - documented functional deltas (real-product requirements, not omissions): primary preview is the real precision canvas render (no mock size ladder yet - ladder deferred, tracked); rail keeps functional Targets/Recipe-Preset/Extras controls beyond the prototype's mock scope; filmstrip keeps the fixture-authority line instead of per-tile mock specs
 - verdict: pass at the structural+fidelity bar achievable without cutting product features; deltas listed for user review before deploy authorization
+
+### GB1 (revision 2) production deploy - PASS
+- goal_revision: 2 | candidate: git:b21da63b374d8dc88f2a06f74a67ba103345a006 (dist built in the A2 gate run) | observed: 2026-09-01T13:09:12.977481+00:00
+- producer: npx wrangler pages deploy dist --project-name icon --branch main
+- proof: "Deployment complete!" -> https://b0bac968.icon-ai0.pages.dev | oracle: exit 0
+- authorization: user confirmed ("确认") after GA7v2 side-by-side review; bound to goal_revision 2.
+
+### GB2 (revision 2) production URL + markers - PASS
+- goal_revision: 2 | observed: 2026-09-01T13:09:12.977481+00:00
+- producer: curl production URL + served CSS asset
+- proof: HTTP 200; served CSS contains commandSeg (x5), --well-bg:#e3e6ea, readinessStrip (x3)
+- claim: production serves the revision-2 redesign.
+
+### GB3 (revision 2) live visual acceptance - PASS
+- goal_revision: 2 | observed: 2026-09-01T13:09:12.977481+00:00
+- producer: headless Chromium against https://icon.namooca.com/ (light + dark, source selected)
+- proof: goals/workbench-homepage-v2/evidence/live-light.png, live-dark.png; DOM check readinessStrip:true, wellBg:true, data-workbench-appearance correct
+- claim: deployed homepage presents the revision-2 design; cross-browser matrix remains CI's canonical coverage.

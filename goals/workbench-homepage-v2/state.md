@@ -3,8 +3,8 @@
 ```yaml
 goal_id: workbench-homepage-v2
 goal_revision: 2
-runtime_status: ACTIVE
-stage: A2 (visual fidelity pass) - candidate superseded
+runtime_status: COMPLETE
+stage: COMPLETE (revision 2 deployed + accepted)
 candidate_id: "git:e2a145d1f5d69deddbecab2ef1961f99c8be2735"
 decisions:
   - id: D-1
@@ -31,8 +31,8 @@ decisions:
 Done: gap review vs approved prototype (command bar, rail panels, preview presentation, control styling).
 Evidence: user rejection of deployed visual state; side-by-side vs designs/herdr-kimi/workbench.html.
 Remaining: port visual language (see A2 checklist in evidence); re-run GA1-GA6; GA7v2 = side-by-side comparison against prototype.
-Next: AWAITING user deploy authorization for the revision-2 candidate (second production deploy requires fresh approval per goal.md).
-Current blocker or wait state: named wait AUTHORITY (deploy authorization for revision 2).
+Next: none - revision 2 deployed and accepted. Follow-up outside this Goal: merge workbench-homepage-v2 into main; DESIGN.md text amendment.
+Current blocker or wait state: none.
 Last safe checkpoint: adf8497 (revision 1 closeout, kept for history).
 Remaining budget: 15 turns for A2; leaf retries 2.
 
@@ -92,3 +92,5 @@ Last safe checkpoint: repository main before Stage A edits.
 Remaining budget: Stage A turn brake 25; leaf retries 2 per operation.
 
 Last revision-2 candidate: git:5578a35353e45883e92c20f299c77dec7b3719b9 (GA1-GA6 + GA7v2 recorded 2026-09-01T12:58:55.711392+00:00).
+
+Revision 2 deployment: https://b0bac968.icon-ai0.pages.dev -> production icon.namooca.com; closeout commit b21da63b374d (deployed artifact built from A2 gate run).
