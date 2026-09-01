@@ -104,3 +104,10 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 - deploy: wrangler pages deploy -> https://6cdb8135.icon-ai0.pages.dev; production icon.namooca.com HTTP 200
 - live acceptance: stripHidden=true, strip height 105px (goals/workbench-homepage-v2/evidence/live-strip-compressed.png)
 - user authorization: received this session before deploy
+
+### GA1-GA6 re-run on revision 3 candidate - PASS
+- goal_revision: 3 | candidate: git:5336736f1e95e8021dcf5a1991c4b3065e8e9d08 | observed: 2026-09-01T14:38:45.236898+00:00
+- proof: lint 0 errors; tsc clean; Vitest 853/853 (structural test updated to drawer contract); build + budget passed; Playwright a11y 15/15, locale+appearance 18/18
+### GA7v3 visual check - PASS
+- proof: evidence/r3-light.png, r3-dark.png, r3-light-collapsed.png, r3-dark-collapsed.png
+- matches: inspector drawer (Live Preflight / Icon Doctor / Artifact Gallery accordion pins), collapse-to-48px rail, stage full height, filmstrip flush at bottom
