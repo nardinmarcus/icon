@@ -2,9 +2,9 @@
 
 ```yaml
 goal_id: workbench-homepage-v2
-goal_revision: 2
-runtime_status: COMPLETE
-stage: COMPLETE (revision 2 deployed + accepted)
+goal_revision: 3
+runtime_status: ACTIVE
+stage: A3 (inspector drawer implementation)
 candidate_id: "git:e2a145d1f5d69deddbecab2ef1961f99c8be2735"
 decisions:
   - id: D-1
@@ -96,3 +96,13 @@ Last revision-2 candidate: git:5578a35353e45883e92c20f299c77dec7b3719b9 (GA1-GA6
 Revision 2 deployment: https://b0bac968.icon-ai0.pages.dev -> production icon.namooca.com; closeout commit b21da63b374d (deployed artifact built from A2 gate run).
 
 Post-completion patch (2026-09-01T13:41:07.020498+00:00): readiness strip compressed 250px -> 105px; deployed to production and live-verified (see evidence ledger). Goal remains COMPLETE.
+
+## Checkpoint 6 - revision 3 opened: right inspector drawer
+Done: three-way design review (lead + kimi + grok) adopted right-side collapsible inspector drawer; both prototype implementations verified (ga7v2-era v3 files).
+Evidence: designs/herdr-kimi/workbench-v3.html, designs/herdr-grok/workbench-v3.html; kimi/grok agent transcripts.
+Remaining: implement drawer in src (move Live Preflight + Icon Doctor + Artifact Gallery out of bottom strip); update structural tests; GA1-GA6 re-run; visual check.
+Next: JSX restructure + CSS drawer.
+Current blocker or wait state: none.
+Last safe checkpoint: 40a379d.
+Remaining budget: 15 turns; leaf retries 2.
+(recorded 2026-09-01T14:16:38.407917+00:00)
