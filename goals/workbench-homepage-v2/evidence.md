@@ -119,3 +119,9 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 - GB2: https://icon.namooca.com HTTP 200; live DOM checks inspector:true, stage:true, filmstrip:true, specCaption:true
 - GB3: goals/workbench-homepage-v2/evidence/live-r3.png (light) matches the approved layout - inspector drawer right, stage full height, filmstrip flush bottom
 - authorization: user requested "Commit and push and deploy" for the revision-3 candidate
+
+### A3 fidelity pass (kimi v4 port) - PASS
+- goal_revision: 3 | candidate: git:3cd420af8d465d128554108dabb1045245946198 | observed: 2026-09-01T16:34:08.074656+00:00
+- ported from designs/herdr-kimi/workbench-v4.html: fine-dot stage (#f7f8f9/#17181c, 24px/52px grids), 48/32/16 size ladder (real canvas renders), rail typography scale-down (panel h2 15px nowrap), helper paragraphs removed, legend/search-label visually hidden, background modes overflow fix, inspector collapsed = 64px full-height tab rail (status dots + vertical labels)
+- gates: lint 0 errors; tsc clean; Vitest 853/853; build + budget passed; Playwright a11y 15/15 + locale/appearance 18/18
+- proof: goals/workbench-homepage-v2/evidence/r3-light.png, r3-dark.png, r3-light-collapsed.png, r3-dark-collapsed.png
