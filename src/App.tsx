@@ -1524,6 +1524,7 @@ export function App({
   const [activeTarget, setActiveTarget] = useState<Target>('android')
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
   const [customizeOpen, setCustomizeOpen] = useState(false)
+  const [inspectorOpen, setInspectorOpen] = useState(true)
   const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
   const [previewScene, setPreviewScene] = useState<PreviewScene>('canvas')
   const [selectedScenarioId, setSelectedScenarioId] = useState<ScenarioGalleryId>('android-adaptive')
@@ -6926,6 +6927,11 @@ export function App({
   const currentLivePreflight = livePreflightState?.project === project
     ? livePreflightState
     : undefined
+  const livePreflightDotClass = currentLivePreflight?.state === 'rejected'
+    ? styles.doctorError
+    : currentLivePreflight?.state === 'ready' && currentLivePreflight.snapshot.issues.length > 0
+      ? styles.doctorWarning
+      : styles.doctorIdle
   const livePreflightPanel = project ? (
     <section
       className={`${styles.doctorPanel} ${styles.livePreflightPanel}`}
@@ -7333,12 +7339,45 @@ export function App({
             <section className={styles.previewRail} aria-label={t('preview.heading')}>
               {previewPanel}
               {scenarioGalleryPanel}
-              <div className={styles.readinessStrip}>
-                {livePreflightPanel}
-                {doctorPanel}
-              </div>
-              {artifactGalleryPanel}
             </section>
+            <aside
+              className={`${styles.inspectorDrawer} ${inspectorOpen ? '' : styles.inspectorCollapsed}`}
+              aria-label={wt('workbench.inspectorRegion')}
+            >
+              {inspectorOpen ? (
+                <>
+                  <div className={styles.inspectorHead}>
+                    <h2>{wt('workbench.inspector')}</h2>
+                    <button
+                      type="button"
+                      className={styles.inspectorToggle}
+                      aria-label={wt('workbench.collapse')}
+                      onClick={() => setInspectorOpen(false)}
+                    >
+                      »
+                    </button>
+                  </div>
+                  {livePreflightPanel}
+                  {doctorPanel}
+                  {artifactGalleryPanel}
+                </>
+              ) : (
+                <div className={styles.inspectorMini}>
+                  <button
+                    type="button"
+                    className={styles.inspectorMiniButton}
+                    aria-label={wt('workbench.inspectorRegion')}
+                    onClick={() => setInspectorOpen(true)}
+                  >
+                    <span className={livePreflightDotClass} aria-hidden="true" />
+                    <span className={doctorPresentation.indicator} aria-hidden="true" />
+                    <span className={styles.inspectorMiniBadge} aria-hidden="true">
+                      {project ? project.enabledTargets.length : 0}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </aside>
           </>
         )}
       </main>

@@ -1722,6 +1722,7 @@ describe('App', () => {
     const settings = screen.getByRole('complementary', { name: 'Source and settings' })
     const preview = screen.getByRole('region', { name: 'Live Preview' })
     const scenarios = within(preview).getByRole('region', { name: 'Scenario Gallery' })
+    const inspector = screen.getByRole('complementary', { name: 'Inspector' })
 
     expect(settings).toContainElement(screen.getByRole('heading', { name: 'Source' }))
     expect(preview).toContainElement(screen.getByRole('heading', { name: 'Live Preview' }))
@@ -1731,14 +1732,15 @@ describe('App', () => {
     const platformChips = within(scenarios).getAllByRole('button', { pressed: true })
       .filter((chip) => /Android|iOS|Web|macOS/.test(chip.textContent ?? ''))
     expect(platformChips.length).toBeGreaterThanOrEqual(3)
-    // The readiness strip merges Live Preflight and Icon Doctor at the bottom of the column.
-    expect(preview).toContainElement(screen.getByRole('heading', { name: 'Icon Doctor' }))
-    const artifactGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    // Readiness and compiled artifacts live in the right inspector drawer.
+    expect(within(inspector).getByRole('region', { name: 'Live Preflight' })).toBeInTheDocument()
+    expect(within(inspector).getByRole('heading', { name: 'Icon Doctor' })).toBeInTheDocument()
+    const artifactGallery = await within(inspector).findByRole('region', { name: 'Artifact Gallery' })
+    expect(inspector).toContainElement(artifactGallery)
+    expect(preview).not.toContainElement(screen.getByRole('heading', { name: 'Icon Doctor' }))
     const previewStage = preview.querySelector('[data-scene]')
-    expect(preview).toContainElement(artifactGallery)
     expect(previewStage).not.toBeNull()
     expect(previewStage?.compareDocumentPosition(scenarios)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(scenarios.compareDocumentPosition(artifactGallery)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(container.querySelectorAll('[data-workbench-step]')).toHaveLength(0)
   })
 

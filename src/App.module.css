@@ -348,7 +348,8 @@
   width: 100%;
   min-height: 0;
   flex: 1 1 auto;
-  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-columns: 320px minmax(0, 1fr) auto;
+  position: relative;
   overflow: hidden;
 }
 
@@ -528,40 +529,12 @@
 
 .previewRail {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
   background: var(--color-canvas);
 }
 
-.readinessStrip {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  border-top: 1px solid var(--color-hairline);
-  background: var(--color-surface);
-}
 
-.readinessStrip > * {
-  min-width: 0;
-  border: 0;
-  background: var(--color-surface);
-}
-
-.livePreflightPanel .doctorSummaryCopy span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-@media (max-width: 1360px) {
-  .readinessStrip {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 
 
@@ -2875,7 +2848,106 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--color-hairline);
+  border-bottom: 0;
   background: var(--color-surface);
+}
+
+.inspectorDrawer {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  width: 320px;
+  overflow: hidden;
+  border-left: 1px solid var(--color-hairline);
+  background: var(--color-surface);
+  transition: width var(--motion-panel);
+}
+
+.inspectorCollapsed {
+  width: 48px;
+  align-items: center;
+}
+
+.inspectorHead {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.inspectorHead h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--type-heading);
+  font-weight: 630;
+}
+
+.inspectorToggle {
+  width: var(--control-h);
+  height: var(--control-h);
+  border: 0;
+  border-radius: var(--radius-utility);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.inspectorToggle:hover {
+  background: var(--color-action-soft);
+  color: var(--color-action);
+}
+
+.inspectorToggle:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.inspectorMini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding-top: var(--space-3);
+}
+
+.inspectorMiniButton {
+  display: grid;
+  width: 40px;
+  min-height: 44px;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-utility);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.inspectorMiniButton:hover {
+  border-color: var(--color-action);
+}
+
+.inspectorMiniButton:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.inspectorMiniBadge {
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  color: var(--color-text-secondary);
+}
+
+.inspectorDrawer .doctorPanel,
+.inspectorDrawer .livePreflightPanel {
+  border-bottom: 1px solid var(--color-hairline);
 }
 
 .scenarioGalleryMeta {
@@ -5134,5 +5206,20 @@
   .homeScreenContext span:nth-child(3),
   .homeScreenContext span:nth-child(4) {
     display: none;
+  }
+}
+
+@media (max-width: 1360px) {
+  .workspace {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+
+  .inspectorDrawer:not(.inspectorCollapsed) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--layer-popover);
+    box-shadow: var(--shadow-popover);
   }
 }
