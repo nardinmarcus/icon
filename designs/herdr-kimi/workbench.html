@@ -1,0 +1,2069 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Icon — Workbench</title>
+<style>
+/* Tokens — copied verbatim from src/styles/tokens.css, keyed to [data-appearance]. */
+:root {
+  color-scheme: light;
+
+  --color-canvas: #eeeff1;
+  --color-surface: #f7f8f9;
+  --color-surface-raised: #ffffff;
+  --color-surface-subtle: #f2f3f4;
+  --color-surface-sunken: #e3e5e8;
+  --color-preview-well: #121316;
+  --color-surface-frosted: rgb(247 248 249 / 96%);
+  --color-surface-frosted-supported: rgb(247 248 249 / 90%);
+  --color-ink: #121316;
+  --color-text: rgb(18 19 22 / 88%);
+  --color-text-secondary: #5d616a;
+  --color-text-tertiary: #8b909a;
+  --color-hairline: #d5d7dc;
+  --color-hairline-strong: #b9bdc5;
+  --color-action: #0b7a8a;
+  --color-action-fill: #121316;
+  --color-on-action-fill: #eeeff1;
+  --color-action-hover: #095f6b;
+  --color-action-soft: rgb(11 122 138 / 14%);
+  --color-success: #1f7a45;
+  --color-warning: #8a4b00;
+  --color-error: #c0172a;
+  --color-info: #0b7a8a;
+
+  --platform-android: #3ddc84;
+  --platform-ios: #0a84ff;
+  --platform-web: #f97316;
+  --platform-macos: #8b909a;
+
+  --font-ui: -apple-system, blinkmacsystemfont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --font-display: -apple-system, blinkmacsystemfont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --font-mono: "SF Mono", "Cascadia Code", "Cascadia Mono", ui-monospace, monospace;
+  --font-cjk: -apple-system, blinkmacsystemfont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+
+  --type-display: 32px;
+  --type-title: 22px;
+  --type-heading: 17px;
+  --type-body: 15px;
+  --type-control: 14px;
+  --type-caption: 12px;
+  --type-micro: 11px;
+
+  --radius-none: 0;
+  --radius-utility: 8px;
+  --radius-tile: 10px;
+  --radius-control: 11px;
+  --radius-well: 12px;
+  --radius-container: 18px;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --control-h: 32px;
+
+  --layer-panel: 1;
+  --layer-sticky: 20;
+  --layer-popover: 30;
+  --layer-toast: 40;
+  --layer-modal: 50;
+
+  --motion-press: 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-color: 150ms ease;
+  --motion-popover: 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-toast-in: 200ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  --shadow-product: rgb(0 0 0 / 42%) 0 18px 40px -12px;
+  --shadow-popover: rgb(18 19 22 / 14%) 0 10px 28px -8px, rgb(18 19 22 / 8%) 0 2px 6px;
+  --shadow-review: rgb(18 19 22 / 24%) 0 28px 64px -16px;
+}
+:root[data-appearance='dark'] {
+  color-scheme: dark;
+  --color-canvas: #121316;
+  --color-surface: #1a1b1e;
+  --color-surface-raised: #24262b;
+  --color-surface-subtle: #202227;
+  --color-surface-sunken: #0c0d0f;
+  --color-preview-well: #0c0d0f;
+  --color-surface-frosted: rgb(26 27 30 / 96%);
+  --color-surface-frosted-supported: rgb(26 27 30 / 90%);
+  --color-ink: #eeeff1;
+  --color-text: rgb(238 239 241 / 88%);
+  --color-text-secondary: #aeb2ba;
+  --color-text-tertiary: #7d828c;
+  --color-hairline: #303239;
+  --color-hairline-strong: #4a4d56;
+  --color-action: #45bdca;
+  --color-action-fill: #eeeff1;
+  --color-on-action-fill: #121316;
+  --color-action-hover: #76d3dc;
+  --color-action-soft: rgb(69 189 202 / 16%);
+  --color-success: #53b979;
+  --color-warning: #ffb14a;
+  --color-error: #ff7f8c;
+  --color-info: #45bdca;
+
+  --platform-android: #5ce1a0;
+  --platform-ios: #4da3ff;
+  --platform-web: #fb923c;
+  --platform-macos: #a9aeb9;
+
+  --shadow-popover: rgb(0 0 0 / 50%) 0 10px 28px -8px, rgb(0 0 0 / 40%) 0 2px 6px;
+  --shadow-review: rgb(0 0 0 / 60%) 0 28px 64px -16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press: 0ms;
+    --motion-color: 100ms linear;
+    --motion-popover: 0ms;
+    --motion-toast-in: 0ms;
+  }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font-ui);
+  font-size: var(--type-body);
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-canvas);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+[lang], .cjk { letter-spacing: 0; }
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+:focus { outline: none; }
+:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+  border-radius: var(--radius-utility);
+}
+::selection { background: var(--color-action-soft); }
+
+/* ── Command bar ─────────────────────────────────────────── */
+.commandbar {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  background: var(--color-surface-frosted);
+  border-bottom: 1px solid var(--color-hairline);
+  position: relative;
+  z-index: var(--layer-sticky);
+}
+@supports (backdrop-filter: blur(8px)) {
+  .commandbar { background: var(--color-surface-frosted-supported); backdrop-filter: blur(12px); }
+}
+.brand {
+  font-family: var(--font-display);
+  font-size: var(--type-heading);
+  font-weight: 630;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+.phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+}
+.phase-dot {
+  width: 7px; height: 7px;
+  border-radius: var(--radius-round);
+  background: var(--color-action);
+  box-shadow: 0 0 0 3px var(--color-action-soft);
+}
+.cb-divider { width: 1px; height: 20px; background: var(--color-hairline); margin: 0 var(--space-1); flex: none; }
+.cb-spacer { flex: 1; }
+.cb-btn {
+  height: var(--control-h);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: var(--radius-utility);
+  font-size: var(--type-control);
+  font-weight: 650;
+  color: var(--color-text-secondary);
+  transition: color var(--motion-color), background var(--motion-color), transform var(--motion-press);
+}
+.cb-btn:hover { color: var(--color-ink); background: var(--color-surface-subtle); }
+.cb-btn:active { transform: scale(0.97); }
+.cb-btn[disabled] { opacity: 0.38; pointer-events: none; }
+.cb-btn svg { width: 15px; height: 15px; }
+.kbd {
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  color: var(--color-text-tertiary);
+  border: 1px solid var(--color-hairline);
+  border-radius: 5px;
+  padding: 1px 5px;
+  background: var(--color-surface);
+}
+.btn-primary {
+  height: var(--control-h);
+  padding: 0 14px;
+  border-radius: var(--radius-utility);
+  background: var(--color-action-fill);
+  color: var(--color-on-action-fill);
+  font-size: var(--type-control);
+  font-weight: 650;
+  transition: transform var(--motion-press), background var(--motion-color);
+}
+.btn-primary:hover { background: var(--color-ink); }
+:root[data-appearance='dark'] .btn-primary:hover { background: #ffffff; }
+.btn-primary:active { transform: scale(0.97); }
+
+/* Segmented control — soft container, cyan active state. */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-control);
+}
+.seg button {
+  height: 26px;
+  min-width: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: var(--type-caption);
+  font-weight: 650;
+  color: var(--color-text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: color var(--motion-color), background var(--motion-color), box-shadow var(--motion-color);
+}
+.seg button:hover { color: var(--color-text-secondary); }
+.seg button[aria-pressed='true'] {
+  color: var(--color-action);
+  background: var(--color-action-soft);
+  box-shadow: inset 0 0 0 1px var(--color-action);
+}
+.seg button svg { width: 13px; height: 13px; }
+
+/* ── Layout ──────────────────────────────────────────────── */
+.workbench {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  height: calc(100vh - 52px);
+}
+.rail {
+  border-right: 1px solid var(--color-hairline);
+  background: var(--color-surface);
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* Stacked bordered panels — 12px radius, 16px gaps (reference rail language). */
+.panel {
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  background: var(--color-surface);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.panel-head .mono { white-space: nowrap; font-size: 10px; }
+.panel-head h2 {
+  font-family: var(--font-display);
+  font-size: var(--type-heading);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+.rail-label {
+  font-size: var(--type-caption);
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.readout { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.readout-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 1px;
+}
+.readout-input {
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  font-weight: 500;
+  text-align: right;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 3px;
+  width: 34px;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.readout-input::-webkit-outer-spin-button,
+.readout-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.readout-input:hover { border-color: var(--color-hairline); background: var(--color-surface-raised); }
+.readout-input:focus { border-color: var(--color-action); outline: 2px solid var(--color-action); outline-offset: 1px; background: var(--color-surface-raised); }
+.readout-unit { color: var(--color-text-tertiary); }
+
+/* Source summary card */
+.src-summary {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+}
+.src-badge {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-action-soft);
+  color: var(--color-action);
+}
+.src-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.src-copy strong { font-size: 13px; font-weight: 650; color: var(--color-ink); }
+.src-copy .mono { color: var(--color-text-tertiary); }
+
+/* Segmented — soft container, cyan active state (reference language). */
+.tabs {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  padding: 2px;
+  gap: 2px;
+}
+.tabs button {
+  flex: 1;
+  min-height: 24px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  font-size: var(--type-caption);
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--color-text-secondary);
+  transition: color var(--motion-color), background var(--motion-color);
+}
+.tabs button:hover { color: var(--color-ink); }
+.tabs button[aria-selected='true'] {
+  color: var(--color-action);
+  background: var(--color-action-soft);
+}
+
+/* Fields */
+.field {
+  width: 100%;
+  height: var(--control-h);
+  padding: 0 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  color: var(--color-ink);
+  transition: border-color var(--motion-color);
+}
+.field::placeholder { color: var(--color-text-tertiary); }
+.field:focus { border-color: var(--color-action); outline: 2px solid var(--color-action); outline-offset: 1px; }
+
+/* Chips */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-hairline);
+  background: var(--color-surface-raised);
+  font-size: var(--type-caption);
+  font-weight: 650;
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all var(--motion-color);
+}
+.chip:hover { border-color: var(--color-hairline-strong); color: var(--color-ink); }
+.chip[aria-pressed='true'] {
+  color: var(--color-action);
+  background: var(--color-action-soft);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-action);
+}
+
+/* Icon catalog grid — 8 per row, compact square cells, cyan selected state.
+   Visible height capped at exactly 8 rows (8 rows == container width, since
+   cells are square with 4px gaps); the grid scrolls internally. */
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-hairline-strong) transparent;
+}
+.catalog::-webkit-scrollbar { width: 4px; }
+.catalog::-webkit-scrollbar-thumb { background: var(--color-hairline-strong); border-radius: 2px; }
+.catalog::-webkit-scrollbar-track { background: transparent; }
+/* 1px sentinel keeps the grid minimally scrollable while the first 8 rows
+   exactly fill the viewport, so the first downward scroll can append. */
+.catalog-sentinel { grid-column: 1 / -1; height: 1px; }
+.catalog-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 2px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  transition: border-color var(--motion-color), background var(--motion-color);
+}
+.catalog-cell:hover { border-color: var(--color-hairline-strong); background: var(--color-surface-subtle); }
+.catalog-cell[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-action-soft);
+  box-shadow: inset 0 0 0 1px var(--color-action);
+}
+.catalog-cell svg { width: 18px; height: 18px; }
+.catalog-cell[aria-pressed='true'] svg { color: var(--color-action); }
+
+/* Slider rows — label + cyan-fill range + right-aligned mono value */
+.slider-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.slider-row .rail-label { font-size: var(--type-caption); color: var(--color-text-secondary); }
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-h);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--color-action) var(--fill, 50%), var(--color-surface-sunken) var(--fill, 50%));
+  border: 1px solid var(--color-hairline);
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: var(--radius-round);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-hairline-strong);
+  margin-top: -6px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+  transition: transform var(--motion-press);
+}
+input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.12); }
+input[type='range']::-moz-range-track {
+  height: 4px; border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--color-action) var(--fill, 50%), var(--color-surface-sunken) var(--fill, 50%));
+  border: 1px solid var(--color-hairline);
+}
+input[type='range']::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-hairline-strong);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+}
+
+/* Pill switch — ink when on */
+.switch {
+  position: relative;
+  width: 38px; height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-hairline-strong);
+  transition: background var(--motion-color), border-color var(--motion-color);
+  flex: none;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 2px;
+  transform: translateY(-50%);
+  width: 16px; height: 16px;
+  border-radius: var(--radius-round);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-hairline-strong);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  transition: transform var(--motion-press), background var(--motion-color);
+}
+.switch[aria-checked='true'] { background: var(--color-ink); border-color: var(--color-ink); }
+.switch[aria-checked='true']::after {
+  transform: translate(16px, -50%);
+  background: var(--color-on-action-fill);
+  border-color: transparent;
+}
+
+/* Effect cards — 2 columns, soft cyan selected */
+.effect-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.effect-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 9px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  background: var(--color-surface);
+  transition: border-color var(--motion-color), background var(--motion-color), box-shadow var(--motion-color);
+}
+.effect-card:hover { border-color: var(--color-hairline-strong); background: var(--color-surface-subtle); }
+.effect-card strong { font-size: var(--type-caption); font-weight: 650; color: var(--color-ink); }
+.effect-card[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-action-soft);
+  box-shadow: inset 0 0 0 1.5px var(--color-action);
+}
+.effect-card[aria-pressed='true'] strong { color: var(--color-action); }
+
+/* Color control — swatch + hex field + alpha slider + percent readout */
+.color-ctl {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 60px 46px;
+  align-items: center;
+  gap: 6px;
+}
+.color-ctl input[type='color'] {
+  width: 28px; height: 28px;
+  padding: 0;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-utility);
+  background: none;
+  cursor: pointer;
+}
+.color-ctl .hex-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+}
+.color-ctl .hex-field span {
+  position: absolute; width: 1px; height: 1px; margin: -1px;
+  clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+}
+.color-ctl .hex-field input {
+  height: 28px;
+  padding: 0 8px;
+  min-width: 0;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-utility);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+  color: var(--color-ink);
+  text-transform: uppercase;
+}
+.color-ctl input[type='range'] { height: 24px; }
+.color-ctl input[type='range']::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -5px; }
+.color-ctl .mono { text-align: right; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.hex-plain { font-family: var(--font-mono); font-size: var(--type-micro); color: var(--color-text-secondary); text-transform: uppercase; }
+
+/* Preset rows */
+.preset-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+.preset-name { font-size: 13px; font-weight: 650; color: var(--color-ink); flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.preset-name .mono { color: var(--color-text-tertiary); font-weight: 500; font-size: 10px; }
+.chip-btn {
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-utility);
+  background: var(--color-surface);
+  font-size: var(--type-caption);
+  font-weight: 650;
+  color: var(--color-text);
+  white-space: nowrap;
+  transition: border-color var(--motion-color), background var(--motion-color), color var(--motion-color);
+}
+.chip-btn:hover { border-color: var(--color-hairline-strong); background: var(--color-surface-subtle); color: var(--color-ink); }
+.btn-secondary {
+  height: var(--control-h);
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline-strong);
+  color: var(--color-ink);
+  font-size: var(--type-control);
+  font-weight: 650;
+  transition: border-color var(--motion-color), transform var(--motion-press);
+}
+.btn-secondary:hover { border-color: var(--color-action); color: var(--color-action); }
+.btn-secondary:active { transform: scale(0.97); }
+
+/* ── Preview column ──────────────────────────────────────── */
+.preview-col { display: flex; flex-direction: column; min-width: 0; }
+.preview-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+
+/* Stage — bright light-gray, never dark; flex-grows so the filmstrip
+   below it sits flush against the Live Preflight / Icon Doctor row. */
+.stage {
+  flex: 1 0 auto;
+  background: #f7f8f9;
+  background-image: radial-gradient(#d5d7dc 1px, transparent 1px);
+  background-size: 24px 24px;
+  border-bottom: 1px solid var(--color-hairline);
+  padding: var(--space-5) var(--space-8) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  color: #5d616a;
+}
+.stage-center {
+  flex: 1 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+}
+.stage-head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.stage-title {
+  font-family: var(--font-display);
+  font-size: var(--type-heading);
+  font-weight: 630;
+  letter-spacing: -0.01em;
+  color: #121316;
+}
+.stage .mono { color: #8b909a; }
+.specimen-frame {
+  border: 1px dashed #b9bdc5;
+  border-radius: var(--radius-utility);
+  padding: var(--space-6);
+  position: relative;
+}
+.specimen-frame::before {
+  content: attr(data-caption);
+  position: absolute;
+  top: -8px; left: 12px;
+  background: #f7f8f9;
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #8b909a;
+}
+.specimen { position: relative; box-shadow: var(--shadow-product); }
+.ladder { display: flex; align-items: flex-end; gap: var(--space-5); }
+.ladder-item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+/* Icon composition (shared by stage + tiles) */
+.iconbox { position: relative; overflow: hidden; flex: none; }
+.iconbox .bg { position: absolute; inset: 0; }
+.iconbox .fg {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.iconbox .glyph { display: flex; }
+.iconbox .glyph svg { width: 100%; height: 100%; display: block; }
+.iconbox .glyph-text {
+  font-family: var(--font-display);
+  font-weight: 650;
+  color: #ffffff;
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%;
+}
+.iconbox .score-crease {
+  position: absolute; left: 12%; right: 12%; top: 50%;
+  height: 2px; transform: translateY(-1px);
+  background: linear-gradient(to bottom, rgb(0 0 0 / 28%), rgb(255 255 255 / 22%));
+  border-radius: 2px;
+}
+.iconbox .tint-veil { position: absolute; inset: 0; mix-blend-mode: color; }
+.guide {
+  position: absolute; border: 1px dashed rgb(11 122 138 / 65%);
+  border-radius: 50%; pointer-events: none;
+}
+
+/* ── Filmstrip ───────────────────────────────────────────── */
+.filmstrip { flex: none; padding: var(--space-4) var(--space-8) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.filmstrip-head { display: flex; align-items: center; gap: var(--space-3); }
+.platform-chips { display: flex; gap: 6px; }
+.platform-chip .pdot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.platform-chip[aria-pressed='false'] { opacity: 0.45; }
+.filmstrip-caption { margin-left: auto; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.filmstrip-row {
+  display: flex;
+  gap: 1px;
+  background: var(--color-hairline);
+  border: 1px solid var(--color-hairline);
+  overflow-x: auto;
+  flex: none;
+}
+.tile {
+  background: var(--color-canvas);
+  flex: 1 0 0;
+  min-width: 88px;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  transition: opacity var(--motion-color), background var(--motion-color);
+}
+.tile:hover { background: var(--color-surface-subtle); }
+.tile.is-excluded { opacity: 0.32; }
+.tile.is-selected { background: var(--color-action-soft); box-shadow: inset 0 0 0 1.5px var(--color-action); }
+.tile-name { font-size: var(--type-caption); font-weight: 650; color: var(--color-ink); }
+.tile-caption { font-size: 9px; color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tile-thumb { position: relative; height: 56px; display: flex; align-items: center; justify-content: center; width: 100%; }
+.tile-dark-pad { position: absolute; inset: 2px 18px; background: #121316; border-radius: 6px; }
+
+/* ── Pins: Live Preflight + Icon Doctor ──────────────────── */
+.pins {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-top: 1px solid var(--color-hairline);
+  background: var(--color-surface);
+}
+.pin { padding: var(--space-3) var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.pin + .pin { border-left: 1px solid var(--color-hairline); }
+.pin-head { display: flex; align-items: center; gap: var(--space-2); }
+.pin-title { font-size: var(--type-caption); font-weight: 650; color: var(--color-ink); }
+.pin-note { margin-left: auto; color: var(--color-text-tertiary); }
+.checks { display: flex; gap: 6px; flex-wrap: wrap; }
+.check {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-hairline);
+  font-family: var(--font-mono); font-size: var(--type-micro);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-raised);
+}
+.check .cdot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.check.pass .cdot { background: var(--color-success); }
+.check.fail { border-color: var(--color-error); color: var(--color-error); }
+.check.fail .cdot { background: var(--color-error); }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.doctor-counts { display: flex; gap: var(--space-3); align-items: center; }
+.dcount { display: inline-flex; align-items: center; gap: 5px; color: var(--color-text-secondary); }
+.dcount .cdot { width: 6px; height: 6px; border-radius: 50%; }
+.doctor-toggle {
+  margin-left: auto;
+  font-size: var(--type-caption); font-weight: 650;
+  color: var(--color-action);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.doctor-toggle svg { width: 12px; height: 12px; transition: transform var(--motion-press); }
+.doctor-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+.doctor-list { display: none; flex-direction: column; gap: 1px; background: var(--color-hairline); border: 1px solid var(--color-hairline); }
+.doctor-list.open { display: flex; }
+.issue { background: var(--color-surface-raised); padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: 3px; }
+.issue-top { display: flex; align-items: center; gap: 7px; }
+.issue-title { font-size: var(--type-caption); font-weight: 650; color: var(--color-ink); }
+.issue-body { font-size: var(--type-caption); color: var(--color-text-secondary); line-height: 1.4; }
+.issue-next { font-size: var(--type-micro); color: var(--color-text-tertiary); }
+
+/* ── Overlays ────────────────────────────────────────────── */
+.scrim {
+  position: fixed; inset: 0;
+  background: rgb(18 19 22 / 40%);
+  z-index: var(--layer-modal);
+  display: none;
+  align-items: center; justify-content: center;
+  padding: var(--space-6);
+}
+.scrim.open { display: flex; }
+:root[data-appearance='dark'] .scrim { background: rgb(0 0 0 / 60%); }
+.dialog {
+  width: min(680px, 100%);
+  max-height: min(640px, calc(100vh - 96px));
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-review);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  animation: pop var(--motion-popover);
+}
+@keyframes pop { from { transform: translateY(6px) scale(0.99); opacity: 0; } }
+.dialog-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-hairline);
+}
+.dialog-title { font-family: var(--font-display); font-size: var(--type-title); font-weight: 650; letter-spacing: -0.015em; color: var(--color-ink); }
+.dialog-close {
+  width: 28px; height: 28px; border-radius: var(--radius-utility);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--color-text-tertiary);
+}
+.dialog-close:hover { background: var(--color-surface-subtle); color: var(--color-ink); }
+.dialog-body { overflow-y: auto; padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+.manifest-group { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--color-hairline); }
+.manifest-head {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-hairline);
+  font-size: var(--type-caption); font-weight: 650; color: var(--color-ink);
+}
+.manifest-head .mono { margin-left: auto; color: var(--color-text-tertiary); }
+.manifest-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 76px minmax(0, auto);
+  gap: var(--space-3);
+  padding: 6px var(--space-3);
+  align-items: baseline;
+  border-bottom: 1px solid var(--color-hairline);
+}
+.manifest-row:last-child { border-bottom: 0; }
+.manifest-row.cols { background: var(--color-surface); color: var(--color-text-tertiary); }
+.manifest-row .mono { color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manifest-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.dialog-foot {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-hairline);
+}
+.dialog-foot .help { font-size: var(--type-caption); color: var(--color-text-tertiary); flex: 1; }
+.dialog-foot .btn-primary { height: 40px; padding: 0 var(--space-5); }
+
+/* Menus + palette */
+.menu {
+  position: absolute;
+  top: 46px;
+  min-width: 200px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-popover);
+  padding: 4px;
+  display: none;
+  flex-direction: column;
+  z-index: var(--layer-popover);
+  animation: pop var(--motion-popover);
+}
+.menu.open { display: flex; }
+.menu button {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  padding: 7px 10px;
+  border-radius: var(--radius-utility);
+  font-size: var(--type-control); font-weight: 650;
+  color: var(--color-text);
+  text-align: left;
+}
+.menu button:hover { background: var(--color-action-soft); color: var(--color-action); }
+.menu .kbd { border: 0; background: none; padding: 0; }
+.palette { width: min(460px, 100%); align-self: flex-start; margin-top: 12vh; }
+.palette .field { height: 44px; border-radius: var(--radius-control) var(--radius-control) 0 0; border-bottom: 0; font-size: var(--type-body); }
+.palette-list {
+  border: 1px solid var(--color-hairline);
+  border-top: 1px solid var(--color-hairline);
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  overflow: hidden;
+}
+.palette-list button { width: 100%; }
+.palette-list button .mono { color: var(--color-text-tertiary); }
+
+/* Toast */
+.toast-zone {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: var(--layer-toast);
+  display: flex; flex-direction: column; gap: var(--space-2);
+}
+.toast {
+  display: flex; align-items: center; gap: var(--space-2);
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  border-radius: var(--radius-control);
+  padding: 10px 14px;
+  box-shadow: var(--shadow-popover);
+  animation: toast-in var(--motion-toast-in);
+  max-width: 420px;
+}
+:root[data-appearance='dark'] .toast { background: var(--color-surface-raised); color: var(--color-ink); border: 1px solid var(--color-hairline); }
+.toast .cdot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-success); flex: none; }
+.toast .mono { color: inherit; opacity: 0.85; }
+@keyframes toast-in { from { transform: translateY(8px); opacity: 0; } }
+
+.hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<header class="commandbar">
+  <span class="brand">Icon</span>
+  <span class="phase" id="phase"><span class="phase-dot"></span><span class="mono" data-i18n="phase"></span></span>
+  <span class="cb-divider"></span>
+  <button class="cb-btn" id="projectMenuBtn" aria-haspopup="menu" aria-expanded="false">
+    <span data-i18n="projectMenu"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+  <button class="cb-btn" id="paletteBtn">
+    <span data-i18n="commands"></span>
+    <span class="kbd">⌘K</span>
+  </button>
+  <span class="cb-divider"></span>
+  <button class="cb-btn" id="undoBtn" data-i18n-title="undo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg>
+    <span data-i18n="undo"></span>
+  </button>
+  <button class="cb-btn" id="redoBtn" data-i18n-title="redo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l4 -4l-4 -4"/><path d="M19 10h-11a4 4 0 1 0 0 8h1"/></svg>
+    <span data-i18n="redo"></span>
+  </button>
+  <span class="cb-spacer"></span>
+  <div class="seg" role="group" id="appearanceSeg" aria-label="Workbench Appearance">
+    <button data-value="light" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <span data-i18n="light"></span>
+    </button>
+    <button data-value="dark" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+      <span data-i18n="dark"></span>
+    </button>
+  </div>
+  <div class="seg" role="group" id="localeSeg" aria-label="Display Locale">
+    <button data-value="en" aria-pressed="true">EN</button>
+    <button data-value="zh-CN" aria-pressed="false">中文</button>
+  </div>
+  <span class="cb-divider"></span>
+  <button class="btn-primary" id="downloadBtn" data-i18n="download"></button>
+</header>
+
+<div class="workbench">
+  <aside class="rail" id="rail"></aside>
+  <div class="preview-col">
+    <div class="preview-scroll">
+      <section class="stage">
+        <div class="stage-head">
+          <span class="stage-title" data-i18n="livePreview"></span>
+          <span class="mono" id="previewContext"></span>
+        </div>
+        <div class="stage-center">
+          <div class="specimen-frame" id="specimenFrame" data-caption="512 × 512 · sRGB RGBA">
+            <div id="specimen"></div>
+          </div>
+          <div class="ladder" id="ladder"></div>
+        </div>
+      </section>
+      <section class="filmstrip">
+        <div class="filmstrip-head">
+          <span class="pin-title" data-i18n="scenarioGallery"></span>
+          <div class="platform-chips" id="platformChips"></div>
+          <span class="mono filmstrip-caption" id="filmstripCaption"></span>
+        </div>
+        <div class="filmstrip-row" id="filmstripRow"></div>
+      </section>
+    </div>
+    <footer class="pins">
+      <section class="pin">
+        <div class="pin-head">
+          <span class="pin-title" data-i18n="livePreflight"></span>
+          <span class="mono pin-note" data-i18n="preflightNote"></span>
+        </div>
+        <div class="checks" id="preflightChecks"></div>
+      </section>
+      <section class="pin">
+        <div class="pin-head">
+          <span class="status-dot" id="doctorDot"></span>
+          <span class="pin-title" data-i18n="doctor"></span>
+          <span class="doctor-counts" id="doctorCounts"></span>
+          <button class="doctor-toggle" id="doctorToggle" aria-expanded="false">
+            <span data-i18n="showDetails"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+        </div>
+        <div class="doctor-list" id="doctorList"></div>
+      </section>
+    </footer>
+  </div>
+</div>
+
+<div class="menu" id="projectMenu" role="menu"></div>
+
+<div class="scrim" id="reviewScrim" role="dialog" aria-modal="true">
+  <div class="dialog">
+    <div class="dialog-head">
+      <span class="dialog-title" data-i18n="review"></span>
+      <button class="dialog-close" id="reviewClose" data-i18n-title="close">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6l-12 12M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body" id="manifestBody"></div>
+    <div class="dialog-foot">
+      <span class="help" data-i18n="confirmHelp"></span>
+      <button class="btn-primary" id="confirmDownload" data-i18n="confirm"></button>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="paletteScrim" role="dialog" aria-modal="true">
+  <div class="dialog palette">
+    <input class="field" id="paletteInput" type="text" autocomplete="off" spellcheck="false">
+    <div class="menu palette-list open" id="paletteList" style="position:static;box-shadow:none;display:flex;"></div>
+  </div>
+</div>
+
+<div class="toast-zone" id="toastZone"></div>
+<input type="file" id="openProjectInput" class="hidden-input" accept=".icon-project,.json,application/json">
+<input type="file" id="sourceImageInput" class="hidden-input" accept="image/*">
+<input type="file" id="bgImageInput" class="hidden-input" accept="image/*">
+
+<script>
+'use strict';
+/* ── Copy (from src/presentation/workbench-messages.ts + display-locale.ts) ── */
+const COPY = {
+  en: {
+    phase: 'recipe · shared',
+    projectMenu: 'Project',
+    open: 'Open Project',
+    save: 'Save Project',
+    saveShare: 'Save & Share',
+    commands: 'Commands',
+    palettePlaceholder: 'Type a command',
+    undo: 'Undo',
+    redo: 'Redo',
+    light: 'Light',
+    dark: 'Dark',
+    download: 'Download ZIP',
+    source: 'Source',
+    currentSource: 'Current source',
+    tabIcons: 'Icons',
+    tabImage: 'Image',
+    tabText: 'Text',
+    searchPlaceholder: 'Try home, star, or smile',
+    catAll: 'All',
+    catOpenSource: 'Open source',
+    catBrands: 'Brands',
+    catEmoji: 'Emoji',
+    chooseImage: 'Choose image',
+    textPlaceholder: 'Type 1–2 characters',
+    foreground: 'Foreground',
+    scale: 'Scale',
+    positionX: 'Position X',
+    positionY: 'Position Y',
+    padding: 'Padding',
+    trim: 'Trim',
+    effect: 'Effect',
+    effNone: 'None',
+    effDrop: 'Drop Shadow',
+    effCast: 'Cast Shadow',
+    effScore: 'Score',
+    background: 'Background',
+    solid: 'Solid',
+    gradient: 'Linear',
+    image: 'Image',
+    color: 'Color',
+    alpha: 'Alpha',
+    start: 'Start',
+    end: 'End',
+    angle: 'Angle',
+    choose: 'Choose',
+    cover: 'Cover',
+    contain: 'Contain',
+    livePreview: 'Live Preview',
+    scenarioGallery: 'Scenario Gallery',
+    targetsFiles: (n, m) => `${n} targets · ${m} files`,
+    livePreflight: 'Live Preflight',
+    preflightNote: 'partial · snapshot-bound',
+    chkSafe: 'Safe zone',
+    chkAlpha: 'Alpha channel',
+    chkGlyph: 'Glyph coverage',
+    doctor: 'Icon Doctor',
+    error: 'Error',
+    warning: 'Warning',
+    info: 'Info',
+    showDetails: 'Show details',
+    hideDetails: 'Hide details',
+    ready: 'Ready to validate',
+    reviewing: 'Warnings require review',
+    safeIssueTitle: 'Foreground exceeds the 66dp conservative safe zone',
+    safeIssueSummary: 'Important logo detail outside the conservative 66dp zone requires review; the 72dp masked viewport remains a separate value.',
+    safeIssueNext: 'Reduce Scale or recenter Position, then review the mask preview.',
+    infoIssueTitle: 'Clear appearance is system-derived',
+    infoIssueSummary: 'Clear presentations are system-derived and do not create extra source files or Contents.json entries.',
+    infoIssueNext: 'Follow ios/README.md; do not add an extra Clear source file or Contents.json selector.',
+    review: 'Download Review',
+    confirm: 'Confirm & Download',
+    confirmHelp: 'Confirm this immutable Manifest to finalize the same attempt and download one ZIP.',
+    close: 'Close',
+    colPath: 'Path',
+    colFormat: 'Format',
+    colBytes: 'Bytes',
+    toastDownloaded: (n) => `Downloaded icon-workbench.zip · ${n} verified artifacts`,
+    toastSaved: 'Saved project.icon-project · verified project round trip',
+    toastShared: 'Project shared · exact project file handed to the system',
+    toastOpened: (name) => `Opened ${name} · project round trip verified`,
+    scAdaptive: 'Adaptive', scThemed: 'Themed', scLegacy: 'Legacy', scPlayStore: 'Play Store',
+    scIosAny: 'Any', scIosDark: 'Dark', scIosTinted: 'Tinted',
+    scFavicon: 'favicon', scAppleTouch: 'Apple Touch', scRegularPwa: 'regular PWA', scMaskablePwa: 'maskable PWA',
+    scMacos: 'AppIcon',
+    srcBadge: 'Sample',
+    hexLabel: 'Hex',
+    presetsHeading: 'Recipe Presets',
+    presetsOffline: 'offline · apply by value',
+    apply: 'Apply',
+    extrasHeading: 'Extras Bundle',
+    extrasSize: 'PNG square sizes',
+    extrasGenerate: 'Generate Extras Bundle',
+    extrasReady: '6 entries · separate from delivery',
+  },
+  'zh-CN': {
+    phase: '配方 · 共享',
+    projectMenu: '项目',
+    open: '打开项目',
+    save: '保存项目',
+    saveShare: '保存并共享',
+    commands: '命令',
+    palettePlaceholder: '输入命令',
+    undo: '撤销',
+    redo: '重做',
+    light: '浅色',
+    dark: '深色',
+    download: '下载 ZIP',
+    source: '来源',
+    currentSource: '当前来源',
+    tabIcons: '图标',
+    tabImage: '图像',
+    tabText: '文字',
+    searchPlaceholder: '试试 home、star 或 smile',
+    catAll: '全部',
+    catOpenSource: '开源',
+    catBrands: '品牌',
+    catEmoji: '表情',
+    chooseImage: '选择图像',
+    textPlaceholder: '输入 1–2 个字符',
+    foreground: '前景',
+    scale: '缩放',
+    positionX: '水平位置',
+    positionY: '垂直位置',
+    padding: '内边距',
+    trim: '裁剪',
+    effect: '效果',
+    effNone: '无',
+    effDrop: '贴合阴影',
+    effCast: '投射阴影',
+    effScore: '刻痕',
+    background: '背景',
+    solid: '纯色',
+    gradient: '线性渐变',
+    image: '图像',
+    color: '颜色',
+    alpha: 'Alpha',
+    start: '起始',
+    end: '结束',
+    angle: '角度',
+    choose: '选择',
+    cover: '覆盖',
+    contain: '包含',
+    livePreview: '实时预览',
+    scenarioGallery: '场景画廊',
+    targetsFiles: (n, m) => `${n} 个目标 · ${m} 个文件`,
+    livePreflight: '实时预检',
+    preflightNote: '部分规则 · 绑定快照',
+    chkSafe: '安全区',
+    chkAlpha: 'Alpha 通道',
+    chkGlyph: '字形覆盖',
+    doctor: 'Icon 医生',
+    error: '错误',
+    warning: '警告',
+    info: '信息',
+    showDetails: '显示详情',
+    hideDetails: '隐藏详情',
+    ready: '已准备验证',
+    reviewing: '警告需要复核',
+    safeIssueTitle: '前景超出 66dp 保守安全区',
+    safeIssueSummary: '保守 66dp 区域外的重要标志细节需要复核；72dp 遮罩视口是独立数值。',
+    safeIssueNext: '减小缩放或重新居中位置，然后复核遮罩预览。',
+    infoIssueTitle: 'Clear 外观由系统派生',
+    infoIssueSummary: 'Clear 展示由系统派生，不会创建额外来源文件或 Contents.json 条目。',
+    infoIssueNext: '按照 ios/README.md 操作；不要添加额外的 Clear 来源文件或 Contents.json 选择器。',
+    review: '下载复核',
+    confirm: '确认并下载',
+    confirmHelp: '确认这份不可变清单，以完成同一个 attempt 并下载一个 ZIP。',
+    close: '关闭',
+    colPath: '路径',
+    colFormat: '格式',
+    colBytes: '字节',
+    toastDownloaded: (n) => `已下载 icon-workbench.zip · ${n} 个已验证产物`,
+    toastSaved: '已保存 project.icon-project · 项目往返验证通过',
+    toastShared: '项目已共享 · 已将精确项目文件交给系统',
+    toastOpened: (name) => `已打开 ${name} · 项目往返验证通过`,
+    scAdaptive: 'Adaptive', scThemed: '主题图标', scLegacy: 'Legacy', scPlayStore: 'Play Store',
+    scIosAny: 'Any', scIosDark: '深色', scIosTinted: '着色',
+    scFavicon: 'favicon', scAppleTouch: 'Apple Touch', scRegularPwa: '常规 PWA', scMaskablePwa: '可遮罩 PWA',
+    scMacos: 'AppIcon',
+    srcBadge: '示例',
+    hexLabel: 'Hex',
+    presetsHeading: '配方预设',
+    presetsOffline: '离线 · 按值应用',
+    apply: '应用',
+    extrasHeading: '额外资源包',
+    extrasSize: 'PNG 正方形尺寸',
+    extrasGenerate: '生成额外资源包',
+    extrasReady: '6 个条目 · 与交付分离',
+  },
+};
+
+/* ── Icon catalog (simple drawn glyphs, Tabler-style stroke) ── */
+const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const ICONS = [
+  { id: 'compass', set: 'Tabler', license: 'MIT', cats: ['open-source'],
+    svg: `<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>` },
+  { id: 'star', set: 'Lucide', license: 'ISC', cats: ['open-source'],
+    svg: `<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.8-5.3-2.8-5.3 2.8 1.1-5.8L3.5 9.7l5.9-.8z"/>` },
+  { id: 'home', set: 'Tabler', license: 'MIT', cats: ['open-source'],
+    svg: `<path d="M5 11l7-7 7 7"/><path d="M5 10.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-8.5"/><path d="M9.5 20.5v-6h5v6"/>` },
+  { id: 'bolt', set: 'Heroicons', license: 'MIT', cats: ['brands'],
+    svg: `<path d="M13 3l-8 11h6l-1 7 8-11h-6z"/>` },
+  { id: 'heart', set: 'Lucide', license: 'ISC', cats: ['emoji'],
+    svg: `<path d="M19.5 12.6L12 20l-7.5-7.4a5 5 0 1 1 7.5-6.6 5 5 0 1 1 7.5 6.6z"/>` },
+  { id: 'smile', set: 'Phosphor', license: 'MIT', cats: ['emoji'],
+    svg: `<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01"/><path d="M15 9.5h.01"/>` },
+];
+
+/* Programmatic catalog filler: simple 24×24 stroke glyphs so the grid reads
+   like a real icon set. Deterministic per index. */
+const GEN_NAMES = ['search','settings','user','bell','camera','clock','cloud','download','upload','trash','edit','lock','unlock','calendar','mail','pin','phone','play','pause','folder','file','image','music','video','globe','link','bookmark','flag','tag','gift','cart','wallet','card','chart','activity','award','battery','wifi','sun','moon','rain','umbrella','droplet','flame','leaf','tree','flower','mountain','anchor','plane','car','bike','train','ship','rocket','key','shield','eye','mic','speaker','watch','printer','monitor','laptop','handset','tablet','server','database','cpu','terminal','code','bug','wrench','hammer','scissors','brush','palette','pencil','pen','ruler','book','news','clipboard','note','inbox','archive','package','box','truck','briefcase','coffee','cup','apple','cherry'];
+const GEN_SHAPES = [
+  () => `<circle cx="12" cy="12" r="8"/>`,
+  () => `<rect x="5" y="5" width="14" height="14" rx="3"/>`,
+  () => `<rect x="5" y="5" width="14" height="14" rx="7"/>`,
+  () => `<path d="M12 4l8 8-8 8-8-8z"/>`,
+  () => `<path d="M12 5l7.5 13h-15z"/>`,
+  () => `<path d="M12 19V5M6 11l6-6 6 6"/>`,
+  () => `<path d="M12 5v14M5 12h14"/>`,
+  () => `<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>`,
+  () => `<rect x="4" y="7" width="16" height="12" rx="2.5"/><circle cx="12" cy="13" r="3.5"/>`,
+  () => `<path d="M7 17a4.5 4.5 0 1 1 .8-8.9 5.5 5.5 0 0 1 10.7 1.9 3.5 3.5 0 0 1-1 7z"/>`,
+  () => `<path d="M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 0 0 9.5 9.5z"/>`,
+  () => `<path d="M12 4l2.2 4.9 5.3.5-4 3.6 1.2 5.2-4.7-2.7-4.7 2.7 1.2-5.2-4-3.6 5.3-.5z"/>`,
+  () => `<path d="M4 12h16M14 6l6 6-6 6"/>`,
+  () => `<circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>`,
+  () => `<path d="M5 19c0-7 3-11 7-14 4 3 7 7 7 14"/><path d="M5 19h14"/>`,
+  () => `<path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z"/>`,
+];
+const GEN_META = [['Tabler', 'MIT'], ['Lucide', 'ISC'], ['Heroicons', 'MIT'], ['Phosphor', 'MIT'], ['Remix', 'Apache-2.0']];
+function genIcon(n) {
+  const cycle = Math.floor(n / GEN_NAMES.length);
+  const base = GEN_NAMES[n % GEN_NAMES.length];
+  const [set, license] = GEN_META[n % GEN_META.length];
+  const rot = n % 3 === 1 ? (n % 8) * 45 : 0;
+  const shape = GEN_SHAPES[n % GEN_SHAPES.length](n);
+  const dot = n % 5 === 4 ? `<circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>` : '';
+  const svg = rot ? `<g transform="rotate(${rot} 12 12)">${shape}</g>${dot}` : shape + dot;
+  return {
+    id: cycle === 0 ? base : `${base}-${cycle + 1}`,
+    set, license,
+    cats: n % 11 === 0 ? ['brands'] : n % 7 === 0 ? ['emoji'] : ['open-source'],
+    svg,
+  };
+}
+function ensureIcons(count) {
+  while (ICONS.length < count) ICONS.push(genIcon(ICONS.length));
+}
+ensureIcons(100);
+
+/* ── Scenarios: 12 governed preview contexts ── */
+const SCENARIOS = [
+  { id: 'android-adaptive', platform: 'android', nameKey: 'scAdaptive', caption: '108dp · 66dp safe', mask: 'circle' },
+  { id: 'android-themed', platform: 'android', nameKey: 'scThemed', caption: 'API 33+ · mono', mask: 'circle', themed: true },
+  { id: 'android-legacy', platform: 'android', nameKey: 'scLegacy', caption: '48dp · 5 densities', mask: 'squircle' },
+  { id: 'android-play-store', platform: 'android', nameKey: 'scPlayStore', caption: '512×512 · ≤1MB', mask: 'square' },
+  { id: 'ios-any', platform: 'ios', nameKey: 'scIosAny', caption: '1024×1024 · sRGB', mask: 'superellipse' },
+  { id: 'ios-dark', platform: 'ios', nameKey: 'scIosDark', caption: '1024×1024 · dark', mask: 'superellipse', darkPad: true },
+  { id: 'ios-tinted', platform: 'ios', nameKey: 'scIosTinted', caption: '1024×1024 · tint', mask: 'superellipse', tinted: true },
+  { id: 'web-favicon', platform: 'web', nameKey: 'scFavicon', caption: '16/32/48px', mask: 'square', small: true },
+  { id: 'web-apple-touch', platform: 'web', nameKey: 'scAppleTouch', caption: '180×180', mask: 'superellipse' },
+  { id: 'web-regular-pwa', platform: 'web', nameKey: 'scRegularPwa', caption: '192/512 · any', mask: 'square' },
+  { id: 'web-maskable-pwa', platform: 'web', nameKey: 'scMaskablePwa', caption: '512 · 80% safe', mask: 'circle', guides: true },
+  { id: 'macos-appicon', platform: 'macos', nameKey: 'scMacos', caption: '18 slots · 1x/2x', mask: 'macos' },
+];
+const PLATFORM_COLOR = { android: 'var(--platform-android)', ios: 'var(--platform-ios)', web: 'var(--platform-web)', macos: 'var(--platform-macos)' };
+
+/* ── Delivery Manifest fixture (path / format / bytes per target) ── */
+const MANIFEST = {
+  android: [
+    ['android/res/mipmap-anydpi-v26/ic_launcher.xml', 'XML', 428],
+    ['android/res/mipmap-mdpi/ic_launcher.webp', 'WEBP', 1482],
+    ['android/res/mipmap-xhdpi/ic_launcher.webp', 'WEBP', 3964],
+    ['android/res/mipmap-xxxhdpi/ic_launcher_round.webp', 'WEBP', 11028],
+    ['android/res/values/ic_launcher_background.xml', 'XML', 187],
+    ['android/play/play-store-512.png', 'PNG', 38214],
+  ],
+  ios: [
+    ['ios/Assets.xcassets/AppIcon.appiconset/Contents.json', 'JSON', 1241],
+    ['ios/Assets.xcassets/AppIcon.appiconset/icon-60@3x.png', 'PNG', 5920],
+    ['ios/Assets.xcassets/AppIcon.appiconset/icon-83.5@2x.png', 'PNG', 6411],
+    ['ios/Assets.xcassets/AppIcon.appiconset/icon-1024.png', 'PNG', 68312],
+    ['ios/README.md', 'MD', 2318],
+  ],
+  web: [
+    ['web/favicon.ico', 'ICO', 4286],
+    ['web/apple-touch-icon.png', 'PNG', 5104],
+    ['web/icon-192.png', 'PNG', 7218],
+    ['web/icon-512.png', 'PNG', 24166],
+    ['web/icon-512-maskable.png', 'PNG', 22031],
+    ['web/manifest.icons.json', 'JSON', 612],
+  ],
+  macos: [
+    ['macos/AppIcon.appiconset/Contents.json', 'JSON', 1509],
+    ['macos/AppIcon.appiconset/icon-512@2x.png', 'PNG', 70115],
+    ['macos/README.md', 'MD', 1864],
+  ],
+};
+
+/* Recipe Presets — offline catalog, applied by value. */
+const PRESETS = [
+  { id: 'mineral-slide', name: { en: 'Mineral Slide', 'zh-CN': '矿物滑移' }, version: 'v3', fp: 'b41f…c92a',
+    recipe: { scale: 66, posX: 50, posY: 50, padding: 8, trim: false, effect: 'none',
+      bg: { kind: 'gradient', color: '#0B6BD3', alpha: 100, start: '#0B6BD3', startAlpha: 100, end: '#0B3A80', endAlpha: 100, angle: 165, image: null, fit: 'cover' } } },
+  { id: 'ink-field', name: { en: 'Ink Field', 'zh-CN': '墨色场' }, version: 'v5', fp: '7d02…e184',
+    recipe: { scale: 60, posX: 50, posY: 50, padding: 0, trim: false, effect: 'drop',
+      bg: { kind: 'solid', color: '#121316', alpha: 100, start: '#121316', startAlpha: 100, end: '#3A3D44', endAlpha: 100, angle: 165, image: null, fit: 'cover' } } },
+];
+
+/* Deterministic stand-in hash for manifest display. */
+function fakeSha(input) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  let out = '';
+  for (let i = 0; i < 64; i += 8) {
+    for (let j = 0; j < input.length; j++) {
+      h1 ^= input.charCodeAt(j) + i; h1 = Math.imul(h1, 16777619);
+      h2 ^= input.charCodeAt(j) ^ i; h2 = Math.imul(h2, 31);
+    }
+    out += (h1 >>> 0).toString(16).padStart(8, '0');
+  }
+  return out;
+}
+
+/* ── State ── */
+const defaultState = () => ({
+  sourceType: 'icons',          // icons | image | text
+  sourceId: 'compass',
+  sourceImage: null,            // data URL
+  sourceText: 'Ic',
+  search: '',
+  category: 'all',
+  scale: 73,
+  posX: 50,
+  posY: 50,
+  padding: 0,
+  trim: false,
+  effect: 'none',               // none | drop | cast | score
+  bg: {
+    kind: 'solid',              // solid | gradient | image
+    color: '#0B6BD3', alpha: 100,
+    start: '#0B6BD3', startAlpha: 100, end: '#083B66', endAlpha: 100, angle: 135,
+    image: null, fit: 'cover',
+  },
+  appearance: 'light',
+  locale: 'en',
+  platforms: { android: true, ios: true, web: true, macos: false },
+  selectedScenario: 'android-adaptive',
+  doctorOpen: false,
+  extrasSizes: '512',
+  extrasReady: false,
+});
+let state = defaultState();
+let past = [], future = [];
+/* Catalog infinite scroll: 8 rows (64 icons) first, +2 rows (16) per batch. */
+let catalogLimit = 64;
+let catalogTotal = 0;
+let catalogFilterKey = '';
+let catalogScrollTop = 0;
+
+const $ = (id) => document.getElementById(id);
+const t = (key, ...args) => {
+  const entry = COPY[state.locale][key];
+  return typeof entry === 'function' ? entry(...args) : entry;
+};
+const clone = (s) => JSON.parse(JSON.stringify(s));
+function commit(mut) {
+  past.push(clone(state));
+  if (past.length > 60) past.shift();
+  future = [];
+  mut(state);
+  render();
+}
+/* Sliders mutate live on input; history snapshot taken once per drag. */
+let dragSnapshot = null;
+function live(mut) { mut(state); render(); }
+
+/* ── Icon composition ── */
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function rgba(hex, alphaPct) {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alphaPct / 100})`;
+}
+function bgCss(bg) {
+  if (bg.kind === 'solid') {
+    return `background: ${rgba(bg.color, bg.alpha)};`;
+  }
+  if (bg.kind === 'gradient') {
+    return `background: linear-gradient(${bg.angle}deg, ${rgba(bg.start, bg.startAlpha)}, ${rgba(bg.end, bg.endAlpha)});`;
+  }
+  if (bg.kind === 'image' && bg.image) {
+    return `background-color: #e3e5e8; background-image: url(${bg.image}); background-size: ${bg.fit}; background-position: center; background-repeat: no-repeat;`;
+  }
+  return 'background: #e3e5e8;';
+}
+function glyphInner(themed) {
+  const color = themed ? '#121316' : '#ffffff';
+  if (state.sourceType === 'text') {
+    return `<div class="glyph-text" style="color:${color};font-size:52%;">${escapeHtml(state.sourceText || 'Ic')}</div>`;
+  }
+  if (state.sourceType === 'image' && state.sourceImage) {
+    return `<div style="width:100%;height:100%;background-image:url(${state.sourceImage});background-size:cover;background-position:center;${themed ? 'filter:grayscale(1) contrast(1.1);' : ''}"></div>`;
+  }
+  const icon = ICONS.find((i) => i.id === state.sourceId) || ICONS[0];
+  return `<svg viewBox="0 0 24 24" ${STROKE} style="color:${color}">${icon.svg}</svg>`;
+}
+function iconBox(px, opts = {}) {
+  const effScale = Math.min(100, state.scale * (state.trim ? 1.14 : 1) * (1 - state.padding / 100));
+  const dx = state.posX - 50, dy = state.posY - 50;
+  let filter = '';
+  if (!opts.themed) {
+    if (state.effect === 'drop') filter = 'filter: drop-shadow(0 4% 6% rgba(0,0,0,0.35));';
+    if (state.effect === 'cast') filter = `filter: drop-shadow(${px * 0.05}px ${px * 0.08}px ${px * 0.02}px rgba(0,0,0,0.3));`;
+  }
+  const crease = state.effect === 'score' && !opts.themed ? '<div class="score-crease"></div>' : '';
+  const veil = opts.tinted ? '<div class="tint-veil" style="background:#5d616a;"></div>' : '';
+  const gray = opts.tinted ? 'filter:grayscale(1);' : '';
+  const bg = opts.themed ? 'background:#e3e5e8;' : bgCss(state.bg);
+  let guides = '';
+  if (opts.guides) {
+    guides = `<div class="guide" style="inset:10%;"></div><div class="guide" style="inset:19.45%;"></div>`;
+  }
+  return `<div class="iconbox" style="width:${px}px;height:${px}px;${opts.radius ? `border-radius:${opts.radius};` : ''}${gray}">
+    <div class="bg" style="${bg}"></div>
+    <div class="fg" style="transform:translate(${dx}%,${dy}%);">
+      <div class="glyph" style="width:${effScale}%;height:${effScale}%;${filter}">${glyphInner(opts.themed)}</div>
+    </div>
+    ${crease}${veil}${guides}
+  </div>`;
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function scenarioThumb(sc) {
+  const px = sc.small ? 30 : 52;
+  let radius = '0';
+  if (sc.mask === 'circle') radius = '50%';
+  if (sc.mask === 'squircle') radius = '24%';
+  if (sc.mask === 'superellipse') radius = '22.37%';
+  if (sc.mask === 'macos') {
+    return `<div style="width:52px;height:52px;display:flex;align-items:center;justify-content:center;">
+      <div style="width:82%;height:82%;border-radius:22.37%;overflow:hidden;box-shadow:0 3px 8px rgba(0,0,0,0.28), inset 0 0 0 1px rgba(0,0,0,0.06);position:relative;">${iconBox(43)}</div>
+    </div>`;
+  }
+  const pad = sc.darkPad ? '<div class="tile-dark-pad"></div>' : '';
+  return `${pad}${iconBox(px, { radius, themed: sc.themed, tinted: sc.tinted, guides: sc.guides })}`;
+}
+
+/* ── Rail ── */
+function sliderRow(id, label, min, max, value, unit) {
+  const pct = ((value - min) / (max - min)) * 100;
+  return `<div class="slider-row">
+    <span class="rail-label" id="${id}-label">${label}</span>
+    <input type="range" id="${id}" min="${min}" max="${max}" value="${value}" style="--fill:${pct}%" aria-labelledby="${id}-label">
+    <span class="readout-wrap">
+      <input class="mono readout-input" id="${id}-out" type="number" min="${min}" max="${max}" step="1" value="${value}" aria-label="${label} exact value">
+      <span class="mono readout-unit">${unit}</span>
+    </span>
+  </div>`;
+}
+function colorCtl(id, label, color, alpha) {
+  return `<div class="color-ctl">
+    <input type="color" id="${id}Color" value="${color}" aria-label="${label}">
+    <label class="hex-field"><span>${label}</span><input type="text" id="${id}Hex" value="${color.toUpperCase()}" maxlength="7" spellcheck="false"></label>
+    <input type="range" id="${id}Alpha" min="0" max="100" value="${alpha}" style="--fill:${alpha}%" aria-label="${label} alpha">
+    <span class="readout-wrap">
+      <input class="mono readout-input" id="${id}AlphaOut" type="number" min="0" max="100" step="1" value="${alpha}" aria-label="${label} alpha exact value">
+      <span class="mono readout-unit">%</span>
+    </span>
+  </div>`;
+}
+function renderRail() {
+  const s = state;
+  const icon = ICONS.find((i) => i.id === s.sourceId) || ICONS[0];
+  const sourceName = s.sourceType === 'icons' ? icon.id
+    : s.sourceType === 'image' ? (s.sourceImageName || 'image')
+    : (s.sourceText || 'Ic');
+  const sourceMeta = s.sourceType === 'icons' ? `${icon.set} · ${icon.license}`
+    : s.sourceType === 'image' ? 'Image'
+    : 'Text';
+
+  const filterKey = `${s.category}|${s.search}`;
+  if (filterKey !== catalogFilterKey) {
+    catalogFilterKey = filterKey;
+    catalogLimit = 64;
+    catalogScrollTop = 0;
+  }
+  /* The catalog is effectively infinite until a search narrows it. */
+  const canLoadMore = s.search === '';
+  if (canLoadMore) ensureIcons(Math.max(100, catalogLimit + 200));
+  const filteredIcons = ICONS.filter((i) =>
+    (s.category === 'all' || i.cats.includes(s.category)) &&
+    (s.search === '' || i.id.includes(s.search.toLowerCase())));
+  catalogTotal = canLoadMore ? Number.MAX_SAFE_INTEGER : filteredIcons.length;
+  const visibleIcons = filteredIcons.slice(0, catalogLimit);
+
+  const bg = s.bg;
+  let bgControls = '';
+  if (bg.kind === 'solid') {
+    bgControls = colorCtl('bg', t('hexLabel'), bg.color, bg.alpha);
+  } else if (bg.kind === 'gradient') {
+    bgControls = colorCtl('bgStart', t('start'), bg.start, bg.startAlpha)
+      + colorCtl('bgEnd', t('end'), bg.end, bg.endAlpha)
+      + sliderRow('bgAngle', t('angle'), 0, 360, bg.angle, '°');
+  } else {
+    bgControls = `
+      <div style="display:flex;align-items:center;gap:var(--space-2);">
+        <button class="btn-secondary" id="bgChoose">${t('choose')}</button>
+        <span class="hex-plain" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${bg.imageName || '—'}</span>
+      </div>
+      <div class="tabs" role="tablist" id="bgFitTabs">
+        <button role="tab" data-fit="cover" aria-selected="${bg.fit === 'cover'}">${t('cover')}</button>
+        <button role="tab" data-fit="contain" aria-selected="${bg.fit === 'contain'}">${t('contain')}</button>
+      </div>`;
+  }
+
+  let sourcePane = '';
+  if (s.sourceType === 'icons') {
+    sourcePane = `
+      <input class="field" id="searchField" type="search" placeholder="${t('searchPlaceholder')}" value="${escapeHtml(s.search)}" aria-label="${t('searchPlaceholder')}">
+      <div class="chips" id="catChips">
+        ${['all', 'open-source', 'brands', 'emoji'].map((c) =>
+          `<button class="chip" data-cat="${c}" aria-pressed="${s.category === c}">${t('cat' + (c === 'all' ? 'All' : c === 'open-source' ? 'OpenSource' : c === 'brands' ? 'Brands' : 'Emoji'))}</button>`).join('')}
+      </div>
+      <div class="catalog" id="catalogGrid">
+        ${visibleIcons.map((i) => `
+          <button class="catalog-cell" data-icon="${i.id}" aria-pressed="${s.sourceId === i.id}" title="${i.id} · ${i.set} · ${i.license}" aria-label="${i.id} · ${i.set} · ${i.license}">
+            <svg viewBox="0 0 24 24" ${STROKE}>${i.svg}</svg>
+          </button>`).join('')}
+        ${catalogLimit < catalogTotal ? '<div class="catalog-sentinel" aria-hidden="true"></div>' : ''}
+      </div>`;
+  } else if (s.sourceType === 'image') {
+    sourcePane = `<button class="btn-secondary" id="sourceChoose">${t('chooseImage')}</button>`;
+  } else {
+    sourcePane = `<input class="field" id="textField" type="text" maxlength="2" placeholder="${t('textPlaceholder')}" value="${escapeHtml(s.sourceText)}">`;
+  }
+
+  $('rail').innerHTML = `
+    <section class="panel">
+      <div class="panel-head"><h2>${t('source')}</h2></div>
+      <div class="src-summary">
+        <span class="src-badge">${t('srcBadge')}</span>
+        <span class="src-copy"><strong>${escapeHtml(sourceName)}</strong><span class="mono">${escapeHtml(sourceMeta)}</span></span>
+      </div>
+      <div class="tabs" role="tablist" id="sourceTabs">
+        ${['icons', 'image', 'text'].map((k) =>
+          `<button role="tab" data-tab="${k}" aria-selected="${s.sourceType === k}">${t('tab' + k[0].toUpperCase() + k.slice(1))}</button>`).join('')}
+      </div>
+      ${sourcePane}
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>${t('foreground')}</h2></div>
+      ${sliderRow('scale', t('scale'), 10, 100, s.scale, '%')}
+      ${sliderRow('posX', t('positionX'), 0, 100, s.posX, '%')}
+      ${sliderRow('posY', t('positionY'), 0, 100, s.posY, '%')}
+      ${sliderRow('padding', t('padding'), 0, 40, s.padding, '%')}
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="switch" id="trimSwitch" role="switch" aria-checked="${s.trim}" aria-label="${t('trim')}"></button>
+        <span class="rail-label">${t('trim')}</span>
+      </div>
+      <span class="rail-label">${t('effect')}</span>
+      <div class="effect-grid" id="effectChips">
+        ${[['none', 'effNone'], ['drop', 'effDrop'], ['cast', 'effCast'], ['score', 'effScore']].map(([v, k]) =>
+          `<button class="effect-card" data-effect="${v}" aria-pressed="${s.effect === v}"><strong>${t(k)}</strong></button>`).join('')}
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>${t('background')}</h2></div>
+      <div class="tabs" role="tablist" id="bgKindTabs">
+        ${[['solid', 'solid'], ['gradient', 'gradient'], ['image', 'image']].map(([v, k]) =>
+          `<button role="tab" data-kind="${v}" aria-selected="${bg.kind === v}">${t(k)}</button>`).join('')}
+      </div>
+      ${bgControls}
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>${t('presetsHeading')}</h2></div>
+      <div class="preset-list">
+        ${PRESETS.map((p) => `
+          <div class="preset-row">
+            <span class="preset-name">${p.name[state.locale] || p.name.en}<span class="mono">${p.version} · ${p.fp}</span></span>
+            <button class="chip-btn" data-preset="${p.id}">${t('apply')}</button>
+          </div>`).join('')}
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>${t('extrasHeading')}</h2></div>
+      <div class="slider-row" style="grid-template-columns:minmax(0,1fr) 76px;">
+        <span class="rail-label" id="extrasSizes-label">${t('extrasSize')}</span>
+        <input class="field mono" id="extrasSizes" type="text" inputmode="numeric" value="${escapeHtml(s.extrasSizes)}" style="height:28px;text-align:right;" aria-labelledby="${'extrasSizes-label'}">
+      </div>
+      <button class="btn-secondary" id="extrasGenerate">${t('extrasGenerate')}</button>
+      ${s.extrasReady ? `<span class="mono" style="color:var(--color-text-tertiary)">${t('extrasReady')}</span>` : ''}
+    </section>`;
+  wireRail();
+}
+function wireRail() {
+  const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+  $('sourceTabs').querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => commit((s) => { s.sourceType = b.dataset.tab; })));
+  on('searchField', 'input', (e) => live((s) => { s.search = e.target.value; renderCatalogOnly(e.target); }));
+  $('catChips')?.querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => commit((s) => { s.category = b.dataset.cat; })));
+  document.querySelectorAll('.catalog-cell').forEach((b) =>
+    b.addEventListener('click', () => commit((s) => { s.sourceId = b.dataset.icon; })));
+  const grid = $('catalogGrid');
+  if (grid) {
+    /* Exactly 8 rows visible: square cells + 4px gaps make 8 rows == width. */
+    grid.style.maxHeight = `${grid.clientWidth}px`;
+    grid.scrollTop = catalogScrollTop;
+    const loadMore = () => {
+      if (catalogLimit < catalogTotal) {
+        catalogLimit += 200;
+        if (state.search === '') ensureIcons(catalogLimit + 200);
+        renderRail();
+        return true;
+      }
+      return false;
+    };
+    /* First batch: content exactly fills 8 rows (no overflow yet), so the
+       initial expansion is triggered by an attempted downward scroll. */
+    grid.addEventListener('wheel', (e) => {
+      if (e.deltaY > 0 && grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 4) {
+        if (loadMore()) e.preventDefault();
+      }
+    }, { passive: false });
+    grid.addEventListener('scroll', () => {
+      catalogScrollTop = grid.scrollTop;
+      if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 40) loadMore();
+    });
+  }
+  on('sourceChoose', 'click', () => $('sourceImageInput').click());
+  on('textField', 'input', (e) => live((s) => { s.sourceText = e.target.value.slice(0, 2); }));
+
+  const bindSlider = (id, set, unit) => {
+    const el = $(id);
+    if (!el) return;
+    const out = $(id + '-out');
+    el.addEventListener('pointerdown', () => { dragSnapshot = clone(state); });
+    el.addEventListener('keydown', () => { if (!dragSnapshot) dragSnapshot = clone(state); });
+    el.addEventListener('input', () => {
+      live((s) => set(s, Number(el.value)));
+      el.style.setProperty('--fill', `${((el.value - el.min) / (el.max - el.min)) * 100}%`);
+      out.value = el.value;
+    });
+    el.addEventListener('change', () => {
+      if (dragSnapshot) { past.push(dragSnapshot); future = []; dragSnapshot = null; }
+      render();
+    });
+    /* Exact-value entry: Enter or blur commits, clamped to the slider range. */
+    let committing = false;
+    const commitExact = () => {
+      if (committing) return;
+      const raw = out.value.trim();
+      if (raw === '') { out.value = el.value; return; }
+      let v = Number(raw);
+      if (Number.isNaN(v)) { out.value = el.value; return; }
+      v = Math.min(Number(el.max), Math.max(Number(el.min), Math.round(v)));
+      if (v === Number(el.value)) { out.value = v; return; }
+      committing = true;
+      commit((s) => set(s, v));
+      committing = false;
+    };
+    out.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitExact(); out.blur(); } });
+    out.addEventListener('blur', commitExact);
+  };
+  bindSlider('scale', (s, v) => { s.scale = v; }, '%');
+  bindSlider('posX', (s, v) => { s.posX = v; }, '%');
+  bindSlider('posY', (s, v) => { s.posY = v; }, '%');
+  bindSlider('padding', (s, v) => { s.padding = v; }, '%');
+  bindSlider('bgAngle', (s, v) => { s.bg.angle = v; }, '°');
+
+  /* Color controls: swatch + hex field + alpha slider share one binder. */
+  const bindColorCtl = (id, setColor, setAlpha) => {
+    const colorEl = $(id + 'Color'), hexEl = $(id + 'Hex'), alphaEl = $(id + 'Alpha');
+    if (!colorEl) return;
+    colorEl.addEventListener('input', () => live((s) => { setColor(s, colorEl.value); hexEl.value = colorEl.value.toUpperCase(); }));
+    colorEl.addEventListener('change', () => { past.push(clone(state)); future = []; render(); });
+    hexEl.addEventListener('change', () => {
+      const v = hexEl.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) commit((s) => setColor(s, v));
+      else render();
+    });
+    if (alphaEl) {
+      const outEl = $(id + 'AlphaOut');
+      alphaEl.addEventListener('input', () => {
+        live((s) => setAlpha(s, Number(alphaEl.value)));
+        alphaEl.style.setProperty('--fill', `${alphaEl.value}%`);
+        outEl.value = alphaEl.value;
+      });
+      alphaEl.addEventListener('change', () => { past.push(clone(state)); future = []; render(); });
+      let committing = false;
+      const commitExact = () => {
+        if (committing) return;
+        const raw = outEl.value.trim();
+        if (raw === '') { outEl.value = alphaEl.value; return; }
+        let v = Number(raw);
+        if (Number.isNaN(v)) { outEl.value = alphaEl.value; return; }
+        v = Math.min(100, Math.max(0, Math.round(v)));
+        if (v === Number(alphaEl.value)) { outEl.value = v; return; }
+        committing = true;
+        commit((s) => setAlpha(s, v));
+        committing = false;
+      };
+      outEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitExact(); outEl.blur(); } });
+      outEl.addEventListener('blur', commitExact);
+    }
+  };
+  bindColorCtl('bg', (s, v) => { s.bg.color = v; }, (s, v) => { s.bg.alpha = v; });
+  bindColorCtl('bgStart', (s, v) => { s.bg.start = v; }, (s, v) => { s.bg.startAlpha = v; });
+  bindColorCtl('bgEnd', (s, v) => { s.bg.end = v; }, (s, v) => { s.bg.endAlpha = v; });
+
+  on('trimSwitch', 'click', () => commit((s) => { s.trim = !s.trim; }));
+  $('effectChips').querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => commit((s) => { s.effect = b.dataset.effect; })));
+  $('bgKindTabs').querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => commit((s) => { s.bg.kind = b.dataset.kind; })));
+  on('bgChoose', 'click', () => $('bgImageInput').click());
+  $('bgFitTabs')?.querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => commit((s) => { s.bg.fit = b.dataset.fit; })));
+
+  document.querySelectorAll('[data-preset]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const preset = PRESETS.find((p) => p.id === b.dataset.preset);
+      if (!preset) return;
+      commit((s) => {
+        const { bg, ...rest } = preset.recipe;
+        Object.assign(s, rest);
+        s.bg = { ...s.bg, ...bg };
+      });
+    }));
+  on('extrasSizes', 'input', (e) => { state.extrasSizes = e.target.value; });
+  on('extrasGenerate', 'click', () => commit((s) => { s.extrasReady = true; }) || toast(t('extrasReady')));
+}
+/* Keep search focus stable while filtering. */
+function renderCatalogOnly(inputEl) {
+  const pos = inputEl.selectionStart;
+  renderRail();
+  const el = $('searchField');
+  el.focus();
+  el.setSelectionRange(pos, pos);
+}
+
+/* ── Stage + ladder ── */
+function renderStage() {
+  $('specimen').innerHTML = iconBox(240);
+  $('specimen').className = 'specimen';
+  $('ladder').innerHTML = [48, 32, 16].map((px) => `
+    <div class="ladder-item">
+      ${iconBox(px)}
+      <span class="mono" style="font-size:9px;">${px}px</span>
+    </div>`).join('');
+  const sc = SCENARIOS.find((x) => x.id === state.selectedScenario);
+  $('previewContext').textContent = `${sc ? t(sc.nameKey) : '—'} · ${sc ? sc.platform : ''}`;
+}
+
+/* ── Filmstrip ── */
+function enabledPlatforms() {
+  return Object.keys(state.platforms).filter((p) => state.platforms[p]);
+}
+function renderFilmstrip() {
+  $('platformChips').innerHTML = Object.keys(state.platforms).map((p) => `
+    <button class="chip platform-chip" data-platform="${p}" aria-pressed="${state.platforms[p]}">
+      <span class="pdot" style="background:${PLATFORM_COLOR[p]};"></span>${p === 'macos' ? 'macOS' : p[0].toUpperCase() + p.slice(1)}
+    </button>`).join('');
+  $('platformChips').querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => commit((s) => { s.platforms[b.dataset.platform] = !s.platforms[b.dataset.platform]; })));
+
+  $('filmstripRow').innerHTML = SCENARIOS.map((sc) => `
+    <button class="tile${state.platforms[sc.platform] ? '' : ' is-excluded'}${state.selectedScenario === sc.id ? ' is-selected' : ''}" data-scenario="${sc.id}">
+      <span class="tile-thumb">${scenarioThumb(sc)}</span>
+      <span class="tile-name">${t(sc.nameKey)}</span>
+      <span class="mono tile-caption">${sc.caption}</span>
+    </button>`).join('');
+  $('filmstripRow').querySelectorAll('.tile').forEach((tile) =>
+    tile.addEventListener('click', () => live((s) => { s.selectedScenario = tile.dataset.scenario; })));
+
+  const enabled = enabledPlatforms();
+  const fileCount = enabled.reduce((n, p) => n + MANIFEST[p].length, 0);
+  $('filmstripCaption').textContent = t('targetsFiles', enabled.length, fileCount);
+}
+
+/* ── Live Preflight + Icon Doctor ── */
+function issues() {
+  const list = [];
+  if (state.scale > 82) {
+    list.push({ severity: 'warning', title: t('safeIssueTitle'), summary: t('safeIssueSummary'), next: t('safeIssueNext') });
+  }
+  list.push({ severity: 'info', title: t('infoIssueTitle'), summary: t('infoIssueSummary'), next: t('infoIssueNext') });
+  return list;
+}
+function renderPins() {
+  const alphaOk = state.bg.kind !== 'solid' || state.bg.alpha === 100;
+  const safeOk = state.scale <= 82;
+  const checks = [
+    { label: t('chkSafe'), pass: safeOk },
+    { label: t('chkAlpha'), pass: alphaOk },
+    { label: t('chkGlyph'), pass: true },
+  ];
+  $('preflightChecks').innerHTML = checks.map((c) => `
+    <span class="check ${c.pass ? 'pass' : 'fail'}"><span class="cdot"></span>${c.label}</span>`).join('');
+
+  const list = issues();
+  const counts = { error: 0, warning: 0, info: 0 };
+  list.forEach((i) => counts[i.severity]++);
+  const dotColor = counts.error ? 'var(--color-error)' : counts.warning ? 'var(--color-warning)' : 'var(--color-success)';
+  $('doctorDot').style.background = dotColor;
+  $('doctorDot').style.boxShadow = `0 0 0 3px color-mix(in srgb, ${dotColor} 18%, transparent)`;
+  $('doctorCounts').innerHTML = ['error', 'warning', 'info'].map((k) => `
+    <span class="dcount"><span class="cdot" style="background:var(--color-${k});"></span><span class="mono">${counts[k]}</span><span style="font-size:var(--type-caption);">${t(k)}</span></span>`).join('');
+  const toggle = $('doctorToggle');
+  toggle.setAttribute('aria-expanded', String(state.doctorOpen));
+  toggle.querySelector('span').textContent = state.doctorOpen ? t('hideDetails') : t('showDetails');
+  const dl = $('doctorList');
+  dl.classList.toggle('open', state.doctorOpen);
+  const sevColor = { error: 'var(--color-error)', warning: 'var(--color-warning)', info: 'var(--color-info)' };
+  dl.innerHTML = list.map((i) => `
+    <div class="issue">
+      <div class="issue-top"><span class="cdot" style="width:6px;height:6px;border-radius:50%;background:${sevColor[i.severity]};flex:none;"></span><span class="issue-title">${i.title}</span></div>
+      <div class="issue-body">${i.summary}</div>
+      <div class="issue-next mono">${i.next}</div>
+    </div>`).join('');
+}
+
+/* ── Download Review ── */
+function renderManifest() {
+  const enabled = enabledPlatforms();
+  $('manifestBody').innerHTML = enabled.map((p) => `
+    <div class="manifest-group">
+      <div class="manifest-head">
+        <span class="pdot" style="width:7px;height:7px;border-radius:50%;background:${PLATFORM_COLOR[p]};"></span>
+        ${p === 'macos' ? 'macOS' : p[0].toUpperCase() + p.slice(1)}
+        <span class="mono">${MANIFEST[p].length} files</span>
+      </div>
+      <div class="manifest-row cols mono">
+        <span>${t('colPath')}</span><span>${t('colFormat')}</span><span class="num">${t('colBytes')}</span><span>SHA-256</span>
+      </div>
+      ${MANIFEST[p].map(([path, format, bytes]) => `
+        <div class="manifest-row">
+          <span class="mono">${path}</span>
+          <span class="mono">${format}</span>
+          <span class="mono num">${bytes.toLocaleString('en-US')}</span>
+          <span class="mono">${fakeSha(path).slice(0, 16)}…</span>
+        </div>`).join('')}
+    </div>`).join('');
+}
+
+/* ── Toasts ── */
+function toast(message) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span class="cdot"></span><span class="mono">${escapeHtml(message)}</span>`;
+  $('toastZone').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 140ms'; }, 2600);
+  setTimeout(() => el.remove(), 2800);
+}
+
+/* ── Global render ── */
+function render() {
+  document.documentElement.dataset.appearance = state.appearance;
+  document.documentElement.lang = state.locale === 'zh-CN' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+  $('undoBtn').disabled = past.length === 0;
+  $('redoBtn').disabled = future.length === 0;
+  $('appearanceSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(state.appearance === b.dataset.value)));
+  $('localeSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(state.locale === b.dataset.value)));
+  renderRail();
+  renderStage();
+  renderFilmstrip();
+  renderPins();
+}
+
+/* ── Wiring ── */
+$('appearanceSeg').querySelectorAll('button').forEach((b) =>
+  b.addEventListener('click', () => commit((s) => { s.appearance = b.dataset.value; })));
+$('localeSeg').querySelectorAll('button').forEach((b) =>
+  b.addEventListener('click', () => commit((s) => { s.locale = b.dataset.value; })));
+$('undoBtn').addEventListener('click', () => {
+  if (!past.length) return;
+  future.push(clone(state));
+  state = past.pop();
+  render();
+});
+$('redoBtn').addEventListener('click', () => {
+  if (!future.length) return;
+  past.push(clone(state));
+  state = future.pop();
+  render();
+});
+$('doctorToggle').addEventListener('click', () => { state.doctorOpen = !state.doctorOpen; renderPins(); });
+
+/* Project menu */
+const menu = $('projectMenu');
+function renderMenu() {
+  menu.innerHTML = [
+    ['open', '⌘O'], ['save', '⌘S'], ['saveShare', '⇧⌘S'],
+  ].map(([k, kbd]) => `<button role="menuitem" data-cmd="${k}"><span>${t(k)}</span><span class="kbd">${kbd}</span></button>`).join('');
+  menu.querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => { closeMenu(); runCommand(b.dataset.cmd); }));
+}
+function closeMenu() { menu.classList.remove('open'); $('projectMenuBtn').setAttribute('aria-expanded', 'false'); }
+$('projectMenuBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  renderMenu();
+  const open = menu.classList.toggle('open');
+  $('projectMenuBtn').setAttribute('aria-expanded', String(open));
+  if (open) {
+    const r = $('projectMenuBtn').getBoundingClientRect();
+    menu.style.left = `${r.left}px`;
+  }
+});
+document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(); });
+
+function runCommand(cmd) {
+  if (cmd === 'open') $('openProjectInput').click();
+  if (cmd === 'save') toast(t('toastSaved'));
+  if (cmd === 'saveShare') toast(t('toastShared'));
+  if (cmd === 'download') openReview();
+  if (cmd === 'appearance') commit((s) => { s.appearance = s.appearance === 'light' ? 'dark' : 'light'; });
+  if (cmd === 'locale') commit((s) => { s.locale = s.locale === 'en' ? 'zh-CN' : 'en'; });
+}
+$('openProjectInput').addEventListener('change', (e) => {
+  if (e.target.files[0]) toast(t('toastOpened', e.target.files[0].name));
+  e.target.value = '';
+});
+$('sourceImageInput').addEventListener('change', (e) => readImage(e.target, (url, name) => {
+  commit((s) => { s.sourceImage = url; s.sourceImageName = name; });
+}));
+$('bgImageInput').addEventListener('change', (e) => readImage(e.target, (url, name) => {
+  commit((s) => { s.bg.image = url; s.bg.imageName = name; });
+}));
+function readImage(input, done) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => done(reader.result, file.name);
+  reader.readAsDataURL(file);
+}
+
+/* Download Review overlay */
+function openReview() { renderManifest(); $('reviewScrim').classList.add('open'); }
+function closeReview() { $('reviewScrim').classList.remove('open'); }
+$('downloadBtn').addEventListener('click', openReview);
+$('reviewClose').addEventListener('click', closeReview);
+$('reviewScrim').addEventListener('click', (e) => { if (e.target === $('reviewScrim')) closeReview(); });
+$('confirmDownload').addEventListener('click', () => {
+  const n = enabledPlatforms().reduce((sum, p) => sum + MANIFEST[p].length, 0);
+  closeReview();
+  toast(t('toastDownloaded', n));
+});
+
+/* Command palette */
+const PALETTE_COMMANDS = ['open', 'save', 'saveShare', 'appearance', 'locale', 'download'];
+function openPalette() {
+  $('paletteScrim').classList.add('open');
+  const input = $('paletteInput');
+  input.value = '';
+  input.placeholder = t('palettePlaceholder');
+  renderPaletteList('');
+  input.focus();
+}
+function closePalette() { $('paletteScrim').classList.remove('open'); }
+function renderPaletteList(q) {
+  const items = PALETTE_COMMANDS.filter((c) => t(c).toLowerCase().includes(q.toLowerCase()));
+  $('paletteList').innerHTML = items.map((c) =>
+    `<button data-cmd="${c}"><span>${t(c)}</span><span class="mono">${c}</span></button>`).join('');
+  $('paletteList').querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => { closePalette(); runCommand(b.dataset.cmd); }));
+}
+$('paletteBtn').addEventListener('click', openPalette);
+$('paletteInput').addEventListener('input', (e) => renderPaletteList(e.target.value));
+$('paletteInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const first = $('paletteList').querySelector('button');
+    if (first) { closePalette(); runCommand(first.dataset.cmd); }
+  }
+});
+$('paletteScrim').addEventListener('click', (e) => { if (e.target === $('paletteScrim')) closePalette(); });
+
+document.addEventListener('keydown', (e) => {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
+  if (mod && !e.shiftKey && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('undoBtn').click(); }
+  if (mod && e.shiftKey && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('redoBtn').click(); }
+  if (e.key === 'Escape') { closeReview(); closePalette(); closeMenu(); }
+});
+
+render();
+</script>
+</body>
+</html>

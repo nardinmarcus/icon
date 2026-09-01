@@ -1,0 +1,46 @@
+# State: workbench-homepage-v2
+
+```yaml
+goal_id: workbench-homepage-v2
+goal_revision: 1
+runtime_status: ACTIVE
+candidate_id: UNASSIGNED
+decisions:
+  - id: D-1
+    type: decision
+    statement: "Deploy target is the production Web Technical Preview site; the single Stage B deploy is pre-authorized by the user, bound to the exact final candidate."
+    source: "user answer, this session"
+    recorded_at: "2026-08-31"
+    status: active
+  - id: D-2
+    type: decision
+    statement: "Verification tier is repository-level: lint, tsc -b, full Vitest, production build, build budget, affected Playwright specs, visual parity against the approved prototype."
+    source: "user answer, this session"
+    recorded_at: "2026-08-31"
+    status: active
+  - id: D-3
+    type: design
+    statement: "Visual target is the approved kimi prototype designs/herdr-kimi/workbench.html; interaction logic reference is designs/workbench-redesign/Workbench Redesign.html; the binding written spec is designs/workbench-redesign/DESIGN-REVISION.md."
+    source: "user acceptance across redesign sessions"
+    recorded_at: "2026-08-31"
+    status: active
+```
+
+## Checkpoint 0 - program compiled, Stage A not started
+
+Done:
+- Compiled goal program; DESIGN-REVISION.md approved as binding spec; prototypes approved.
+
+Evidence:
+- designs/workbench-redesign/DESIGN-REVISION.md; designs/herdr-kimi/workbench.html (approved asset).
+
+Remaining:
+- Stage A: implement DESIGN-REVISION.md sections 1-8; run GA1-GA7; record candidate sha.
+- Stage B: discover deploy path; pre-authorized deploy; GB1-GB3 acceptance.
+
+Next:
+- Activate Stage A: add tokens, refactor layout, port filmstrip/readiness/rail per spec.
+
+Current blocker or wait state: none.
+Last safe checkpoint: repository main before Stage A edits.
+Remaining budget: Stage A turn brake 25; leaf retries 2 per operation.

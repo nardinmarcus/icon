@@ -1,0 +1,18 @@
+{
+  "type": "design",
+  "designSystems": [],
+  "primaryDesignSystem": null,
+  "assets": {
+    "Workbench Homepage Redesign (Final)": {
+      "versions": [
+        {
+          "path": "workbench.html",
+          "createdAt": "2026-09-01T05:13:00.058Z",
+          "status": "approved"
+        }
+      ]
+    }
+  },
+  "createdAt": "2026-09-01T05:13:00.060Z",
+  "updatedAt": "2026-09-01T05:13:00.060Z"
+}
