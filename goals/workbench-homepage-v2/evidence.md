@@ -129,3 +129,9 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 - observed: 2026-09-01T16:44:10.332856+00:00
 - event: evidence ledger truncation + deletion of evidence PNGs were swept into commit b6d3120 by an unconditional `git add -A` while a design-agent session had removed working-tree files.
 - restore: goals/ + designs/herdr-* restored from f17d5ce; agent panes closed; future commits will use scoped `git add` paths.
+
+### HOTFIX: duplicate Recipe Preset headings + background color-row overflow - deployed - PASS
+- goal_revision: 3 (post-deploy hotfix) | observed: 2026-09-01T17:04:56.135056+00:00
+- fixes: removed visible duplicate field label ("Recipe Preset" above the select); .backgroundControls grid 48/150-min/max-content -> 40px/minmax(0,1fr)/minmax(0,76px) (alpha pill fits row 1)
+- production: https://e7eb05e2.icon-ai0.pages.dev -> icon.namooca.com 200
+- live DOM audit: foreground overflowEls=0, background overflowEls=0
