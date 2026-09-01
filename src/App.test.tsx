@@ -1734,27 +1734,30 @@ describe('App', () => {
     expect(screen.queryByRole('region', { name: 'Offline setup status' })).not.toBeInTheDocument()
   })
 
-  it('renders the approved desktop Platform ledger as separate settings, preview, and scenario regions', async () => {
+  it('renders the approved desktop Platform ledger as a settings rail plus a unified preview column', async () => {
     const { container } = render(<App />)
     await uploadSvg(container, 'platform-ledger')
 
     const settings = screen.getByRole('complementary', { name: 'Source and settings' })
     const preview = screen.getByRole('region', { name: 'Live Preview' })
-    const scenarios = screen.getByRole('complementary', { name: 'Platform scenario gallery' })
+    const scenarios = within(preview).getByRole('region', { name: 'Scenario Gallery' })
 
     expect(settings).toContainElement(screen.getByRole('heading', { name: 'Source' }))
     expect(preview).toContainElement(screen.getByRole('heading', { name: 'Live Preview' }))
-    expect(scenarios).toContainElement(screen.getByRole('region', { name: 'Scenario Gallery' }))
-    expect(preview).not.toContainElement(screen.getByRole('region', { name: 'Scenario Gallery' }))
+    expect(preview).toContainElement(scenarios)
     expect(preview).toContainElement(screen.getByTestId('canvas-scene'))
+    // Platform toggle chips live in the filmstrip header.
+    const platformChips = within(scenarios).getAllByRole('button', { pressed: true })
+      .filter((chip) => /Android|iOS|Web|macOS/.test(chip.textContent ?? ''))
+    expect(platformChips.length).toBeGreaterThanOrEqual(3)
+    // The readiness strip merges Live Preflight and Icon Doctor at the bottom of the column.
+    expect(preview).toContainElement(screen.getByRole('heading', { name: 'Icon Doctor' }))
     const artifactGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
     const previewStage = preview.querySelector('[data-scene]')
-    const doctor = screen.getByRole('heading', { name: 'Icon Doctor' }).closest('section')
     expect(preview).toContainElement(artifactGallery)
     expect(previewStage).not.toBeNull()
-    expect(doctor).not.toBeNull()
-    expect(previewStage?.compareDocumentPosition(artifactGallery)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(doctor?.compareDocumentPosition(artifactGallery)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(previewStage?.compareDocumentPosition(scenarios)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(scenarios.compareDocumentPosition(artifactGallery)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(container.querySelectorAll('[data-workbench-step]')).toHaveLength(0)
   })
 

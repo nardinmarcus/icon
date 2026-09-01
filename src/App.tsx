@@ -6110,7 +6110,29 @@ export function App({
           <h3 id="scenario-gallery-title">{wt('scenario.heading')}</h3>
           <p id="scenario-gallery-description">{wt('scenario.description')}</p>
         </div>
-        <span>{wt('scenario.previewOnly')}</span>
+        <div className={styles.scenarioGalleryMeta}>
+          <div className={styles.scenarioPlatformChips} role="group" aria-label={wt('targets.heading')}>
+            {targets.map((target) => {
+              const enabled = project?.enabledTargets.includes(target.id) ?? false
+              return (
+                <button
+                  key={target.id}
+                  type="button"
+                  className={styles.scenarioPlatformChip}
+                  data-enabled={enabled}
+                  aria-pressed={enabled}
+                  disabled={busy || !project}
+                  onClick={() => handleTargetEnabled(target.id, !enabled)}
+                >
+                  {target.name}
+                </button>
+              )
+            })}
+          </div>
+          <span className={styles.scenarioScopeCaption}>
+            {wt('scenario.scopeCaption', { count: project?.enabledTargets.length ?? 0 })}
+          </span>
+        </div>
       </div>
       <div
         className={styles.scenarioGroups}
@@ -6153,7 +6175,7 @@ export function App({
                     >
                       <ScenarioPreviewCanvas project={project} scenario={scenario} />
                       <strong>{label}</strong>
-                      <small>{checked ? wt('scenario.selected') : wt('scenario.previewOnly')}</small>
+                      <small>{targetName}</small>
                     </button>
                   )
                 })}
@@ -7318,13 +7340,13 @@ export function App({
             </aside>
             <section className={styles.previewRail} aria-label={t('preview.heading')}>
               {previewPanel}
-              {livePreflightPanel}
-              {doctorPanel}
+              {scenarioGalleryPanel}
+              <div className={styles.readinessStrip}>
+                {livePreflightPanel}
+                {doctorPanel}
+              </div>
               {artifactGalleryPanel}
             </section>
-            <aside className={styles.scenarioRail} aria-label={wt('workbench.scenarioRegion')}>
-              {scenarioGalleryPanel}
-            </aside>
           </>
         )}
       </main>

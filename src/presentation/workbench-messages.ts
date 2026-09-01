@@ -362,6 +362,7 @@ const english = {
   'preview.webLegendContext': () => 'Web / Maskable Preview Context · mask-application guidance',
   'preview.webLegendSafe': () => 'Safe zone · centered 80% diameter · dashed',
   'preview.webLegendCaveat': () => 'Only the fixture-defined safe zone is presented as geometric authority. User-agent mask shapes vary.',
+  'scenario.scopeCaption': ({ count }) => `${count} targets`,
   'scenario.heading': () => 'Scenario Gallery',
   'workbench.settingsRegion': () => 'Source and settings',
   'workbench.scenarioRegion': () => 'Platform scenario gallery',
@@ -696,6 +697,7 @@ export type WorkbenchMessageId = keyof typeof english
 
 type ParameterizedWorkbenchMessageValues = {
   'scenario.fixtureBacked': Readonly<{ fixture: string }>
+  'scenario.scopeCaption': Readonly<{ count: number }>
   'scenario.authority.androidAdaptive': Readonly<{ layerCanvasDp: number; maskedViewportDp: number; safeZoneDp: number }>
   'scenario.authority.androidThemed': Readonly<{ minimumApi: number; explicitMonochrome: boolean }>
   'scenario.authority.androidLegacy': Readonly<{ baseSizeDp: number; densityCount: number }>
@@ -1040,6 +1042,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'preview.webLegendContext': () => 'Web / Maskable 预览上下文 · 遮罩应用参考',
   'preview.webLegendSafe': () => '安全区 · 居中 80% 直径 · 虚线',
   'preview.webLegendCaveat': () => '只有 fixture 定义的安全区具备几何权威；用户代理遮罩形状可能不同。',
+  'scenario.scopeCaption': ({ count }) => `${count} 个目标`,
   'scenario.heading': () => '场景画廊',
   'workbench.settingsRegion': () => '来源与设置',
   'workbench.scenarioRegion': () => '平台场景画廊',
