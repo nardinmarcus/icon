@@ -362,9 +362,13 @@ const english = {
   'preview.webLegendContext': () => 'Web / Maskable Preview Context · mask-application guidance',
   'preview.webLegendSafe': () => 'Safe zone · centered 80% diameter · dashed',
   'preview.webLegendCaveat': () => 'Only the fixture-defined safe zone is presented as geometric authority. User-agent mask shapes vary.',
+  'scenario.scopeCaption': ({ count }) => `${count} targets`,
   'scenario.heading': () => 'Scenario Gallery',
   'workbench.settingsRegion': () => 'Source and settings',
   'workbench.scenarioRegion': () => 'Platform scenario gallery',
+  'workbench.inspectorRegion': () => 'Inspector',
+  'workbench.inspector': () => 'Inspector',
+  'workbench.collapse': () => 'Collapse inspector',
   'scenario.description': () => 'Fixture-backed Preview Contexts for contextual simulation. Separate from Artifact Gallery: not compiled Artifacts, platform proof, device certification, or Download evidence.',
   'scenario.group': () => 'Governed preview scenarios',
   'scenario.fixtureBacked': ({ fixture }) => `Fixture authority · ${fixture}`,
@@ -696,6 +700,7 @@ export type WorkbenchMessageId = keyof typeof english
 
 type ParameterizedWorkbenchMessageValues = {
   'scenario.fixtureBacked': Readonly<{ fixture: string }>
+  'scenario.scopeCaption': Readonly<{ count: number }>
   'scenario.authority.androidAdaptive': Readonly<{ layerCanvasDp: number; maskedViewportDp: number; safeZoneDp: number }>
   'scenario.authority.androidThemed': Readonly<{ minimumApi: number; explicitMonochrome: boolean }>
   'scenario.authority.androidLegacy': Readonly<{ baseSizeDp: number; densityCount: number }>
@@ -1040,9 +1045,13 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'preview.webLegendContext': () => 'Web / Maskable 预览上下文 · 遮罩应用参考',
   'preview.webLegendSafe': () => '安全区 · 居中 80% 直径 · 虚线',
   'preview.webLegendCaveat': () => '只有 fixture 定义的安全区具备几何权威；用户代理遮罩形状可能不同。',
+  'scenario.scopeCaption': ({ count }) => `${count} 个目标`,
   'scenario.heading': () => '场景画廊',
   'workbench.settingsRegion': () => '来源与设置',
   'workbench.scenarioRegion': () => '平台场景画廊',
+  'workbench.inspectorRegion': () => '检查器',
+  'workbench.inspector': () => '检查器',
+  'workbench.collapse': () => '收起检查器',
   'scenario.description': () => '由 fixture 支撑的预览上下文，仅用于情境模拟。它与产物画廊分离：不是已编译产物、平台证明、设备认证或下载证据。',
   'scenario.group': () => '受治理的预览场景',
   'scenario.fixtureBacked': ({ fixture }) => `Fixture 权威 · ${fixture}`,

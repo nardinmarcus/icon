@@ -82,6 +82,12 @@
   --motion-toast-out: 140ms cubic-bezier(0.23, 1, 0.32, 1);
 
   --shadow-product: rgb(0 0 0 / 42%) 0 18px 40px -12px;
+
+  /* Bright preview stage (DESIGN-REVISION.md section 2) */
+  --well-bg: #f7f8f9;
+  --well-line: #b9bdc5;
+  --well-dot-image: radial-gradient(#d5d7dc 1px, transparent 1px);
+  --well-dot-size: 24px 24px;
 }
 
 :root[data-workbench-appearance='light'] {
@@ -118,6 +124,12 @@
   --platform-ios: #4da3ff;
   --platform-web: #fb923c;
   --platform-macos: #a9aeb9;
+
+  --well-bg: #17181c;
+  --well-line: #3a3d45;
+  --well-dot-image: radial-gradient(rgb(238 239 241 / 7%) 1.5px, transparent 1.5px);
+  --well-dot-size: 52px 52px;
+  --guide-viewport: rgb(238 239 241 / 45%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -150,6 +162,12 @@
     --platform-ios: #4da3ff;
     --platform-web: #fb923c;
     --platform-macos: #a9aeb9;
+
+    --well-bg: #17181c;
+    --well-line: #3a3d45;
+    --well-dot-image: radial-gradient(rgb(238 239 241 / 7%) 1.5px, transparent 1.5px);
+    --well-dot-size: 52px 52px;
+    --guide-viewport: rgb(238 239 241 / 45%);
   }
 }
 

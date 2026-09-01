@@ -116,7 +116,6 @@ import { compileCatalogSource } from './source-icons/compiler'
 import {
   createTranslator,
   displayLocaleOptions,
-  isDisplayLocale,
   localizedMessage,
   persistDisplayLocale,
   readDisplayLocale,
@@ -127,7 +126,6 @@ import {
 } from './presentation/display-locale'
 import {
   applyWorkbenchAppearance,
-  isAppearancePreference,
   persistAppearancePreference,
   readAppearancePreference,
   readSystemAppearance,
@@ -1526,6 +1524,7 @@ export function App({
   const [activeTarget, setActiveTarget] = useState<Target>('android')
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
   const [customizeOpen, setCustomizeOpen] = useState(false)
+  const [inspectorOpen, setInspectorOpen] = useState(true)
   const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
   const [previewScene, setPreviewScene] = useState<PreviewScene>('canvas')
   const [selectedScenarioId, setSelectedScenarioId] = useState<ScenarioGalleryId>('android-adaptive')
@@ -1533,6 +1532,7 @@ export function App({
   const [compareBaseline, setCompareBaseline] = useState<ProjectDocument>()
   const [helpOpen, setHelpOpen] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const ladderRefs = useRef<Array<HTMLCanvasElement | null>>([null, null, null])
   const baselineCanvasRef = useRef<HTMLCanvasElement>(null)
   const compareButtonRef = useRef<HTMLButtonElement>(null)
   const compareExitButtonRef = useRef<HTMLButtonElement>(null)
@@ -2635,6 +2635,10 @@ export function App({
         if (compareBaseline && baselineCanvasRef.current) {
           renderPreviewCanvas(baselineCanvasRef.current, compareBaseline, activeTarget, activeScope)
         }
+        ladderRefs.current.forEach((ladderCanvas, index) => {
+          if (!ladderCanvas || compareBaseline) return
+          renderPreviewCanvas(ladderCanvas, project, activeTarget, activeScope, [48, 32, 16][index])
+        })
         const importStartedAt = pendingImportPerformance.current
         const previewStartedAt = pendingPreviewPerformance.current
         if (importStartedAt === undefined && previewStartedAt === undefined) return
@@ -4611,7 +4615,7 @@ export function App({
       >
         <div className={styles.iconCatalog}>
           <div className={styles.iconCatalogSearch}>
-            <label htmlFor="source-icon-search">{wt('source.search.label')}</label>
+            <label htmlFor="source-icon-search" className={styles.visuallyHidden}>{wt('source.search.label')}</label>
             <input
               id="source-icon-search"
               type="search"
@@ -4748,7 +4752,7 @@ export function App({
               </span>
             </div>
           ) : null}
-          <p className={styles.iconCatalogStatus} aria-live="polite" aria-atomic="true">
+          <p className={`${styles.iconCatalogStatus} ${styles.visuallyHidden}`} aria-live="polite" aria-atomic="true">
             {catalogAction
               ? wt(catalogAction === 'select' ? 'source.results.selecting' : catalogAction === 'style' ? 'source.results.changingStyle' : 'source.results.changingColor')
               : catalogSearch.state === 'loading'
@@ -5002,7 +5006,6 @@ export function App({
           <div className={styles.recipePresetHeading}>
             <div>
               <h3 id="recipe-preset-title">{wt('recipePreset.heading')}</h3>
-              <p>{wt('recipePreset.description')}</p>
             </div>
             {selectedRecipePreset ? (
               <span>{wt('recipePreset.selected', {
@@ -5012,7 +5015,6 @@ export function App({
             ) : null}
           </div>
           <label className={styles.recipePresetSelect}>
-            <span>{wt('recipePreset.select')}</span>
             <select
               aria-label={wt('recipePreset.select')}
               value={selectedRecipePreset?.id ?? ''}
@@ -5257,13 +5259,6 @@ export function App({
             />
             <span>
               <strong>{wt('foreground.trim')}</strong>
-              <small>
-                {project.source.kind === 'path-only-svg'
-                  ? project.source.filledBounds
-                    ? wt('foreground.trim.path')
-                    : wt('foreground.trim.unavailable')
-                  : wt('foreground.trim.raster')}
-              </small>
             </span>
             {overrideFieldMarker('foreground', 'trim')}
           </label>
@@ -5298,16 +5293,6 @@ export function App({
                 </label>
               ))}
             </div>
-            <small id="foreground-effect-help" className={styles.effectHint}>
-              {wt(foregroundEffect === 'none'
-                ? 'foreground.effect.noneHelp'
-                : foregroundEffect === 'drop-shadow'
-                  ? 'foreground.effect.dropShadowHelp'
-                  : foregroundEffect === 'cast-shadow'
-                    ? 'foreground.effect.castShadowHelp'
-                    : 'foreground.effect.scoreHelp')}
-              {' '}{wt('foreground.effect.colorHelp')}
-            </small>
           </fieldset>
         ) : (
           <small className={styles.controlHint}>
@@ -5505,7 +5490,6 @@ export function App({
                   onValidChange={(value) => handleBackgroundAngleChange(value)}
                 />
               </div>
-              <small className={styles.controlHint}>{wt('background.gradientHelp')}</small>
             </div>
           </div>
         ) : (
@@ -6110,7 +6094,29 @@ export function App({
           <h3 id="scenario-gallery-title">{wt('scenario.heading')}</h3>
           <p id="scenario-gallery-description">{wt('scenario.description')}</p>
         </div>
-        <span>{wt('scenario.previewOnly')}</span>
+        <div className={styles.scenarioGalleryMeta}>
+          <div className={styles.scenarioPlatformChips} role="group" aria-label={wt('targets.heading')}>
+            {targets.map((target) => {
+              const enabled = project?.enabledTargets.includes(target.id) ?? false
+              return (
+                <button
+                  key={target.id}
+                  type="button"
+                  className={styles.scenarioPlatformChip}
+                  data-enabled={enabled}
+                  aria-pressed={enabled}
+                  disabled={busy || !project}
+                  onClick={() => handleTargetEnabled(target.id, !enabled)}
+                >
+                  {target.name}
+                </button>
+              )
+            })}
+          </div>
+          <span className={styles.scenarioScopeCaption}>
+            {wt('scenario.scopeCaption', { count: project?.enabledTargets.length ?? 0 })}
+          </span>
+        </div>
       </div>
       <div
         className={styles.scenarioGroups}
@@ -6153,7 +6159,7 @@ export function App({
                     >
                       <ScenarioPreviewCanvas project={project} scenario={scenario} />
                       <strong>{label}</strong>
-                      <small>{checked ? wt('scenario.selected') : wt('scenario.previewOnly')}</small>
+                      <small>{targetName}</small>
                     </button>
                   )
                 })}
@@ -6332,6 +6338,9 @@ export function App({
         data-scene={project ? previewScene : undefined}
         data-compare={compareBaseline ? 'active' : undefined}
       >
+        <p className={styles.stageSpecCaption} aria-hidden="true">
+          {activeTargetName} · {activeScopeName} · {activeSceneName}
+        </p>
         {project ? compareBaseline ? (
           <div className={styles.compareStage}>
             <div className={styles.compareGrid}>
@@ -6365,9 +6374,22 @@ export function App({
             {calibrationLegend}
           </div>
         ) : (
-          <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
-            {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true)}
-            {calibrationLegend}
+          <div className={styles.stageColumn}>
+            <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
+              {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true)}
+              {calibrationLegend}
+            </div>
+            <div className={styles.sizeLadder} aria-hidden="true">
+              {[48, 32, 16].map((px, index) => (
+                <figure key={px} className={styles.ladderItem}>
+                  <canvas
+                    ref={(node) => { ladderRefs.current[index] = node }}
+                    style={{ width: px, height: px }}
+                  />
+                  <figcaption>{px}px</figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         ) : (
           <div className={styles.emptyPreview} aria-hidden="true"><span /></div>
@@ -6898,10 +6920,16 @@ export function App({
     || doctorState === 'passed-with-warnings'
     || doctorState === 'failed'
   const doctorDetailsVisible = singleColumnLayout || doctorExpanded || doctorRequiresDetails
+  const [preflightDetailsVisible, setPreflightDetailsVisible] = useState(false)
 
   const currentLivePreflight = livePreflightState?.project === project
     ? livePreflightState
     : undefined
+  const livePreflightDotClass = currentLivePreflight?.state === 'rejected'
+    ? styles.doctorError
+    : currentLivePreflight?.state === 'ready' && currentLivePreflight.snapshot.issues.length > 0
+      ? styles.doctorWarning
+      : styles.doctorIdle
   const livePreflightPanel = project ? (
     <section
       className={`${styles.doctorPanel} ${styles.livePreflightPanel}`}
@@ -6921,35 +6949,41 @@ export function App({
           <h2 id="live-preflight-title">{wt('livePreflight.heading')}</h2>
           <span>{wt('livePreflight.boundary')}</span>
         </div>
+        <button
+          className={styles.doctorDisclosure}
+          type="button"
+          aria-expanded={preflightDetailsVisible}
+          aria-controls="live-preflight-details"
+          onClick={() => setPreflightDetailsVisible((visible) => !visible)}
+        >
+          {preflightDetailsVisible ? t('doctor.details.open') : t('doctor.details.show')}
+        </button>
       </div>
       {currentLivePreflight?.state === 'ready' ? (
-        <div className={styles.doctorDetails}>
-          <p className={styles.doctorIntent} aria-live="polite">
-            {wt('livePreflight.ready', { identity: currentLivePreflight.snapshot.projectIdentity })}
-          </p>
-          {currentLivePreflight.snapshot.issues.length > 0 ? (
-            <ul className={styles.doctorIssues}>
-              {currentLivePreflight.snapshot.issues.map((issue) => {
-                const issuePresentation = translateDoctorIssue(displayLocale, issue)
-                return (
-                  <li
-                    className={styles.doctorIssue}
-                    data-severity={issue.severity}
-                    key={issue.issueId}
-                  >
-                    <div className={styles.doctorIssueHeader}>
-                      <span>{issue.severity}</span>
-                      <code>{issue.target} · {issue.ruleId}</code>
-                    </div>
-                    <strong className={styles.doctorIssueTitle}>{issuePresentation.title}</strong>
-                    <p>{issuePresentation.summary}</p>
-                    <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : <p className={styles.doctorIntent}>{wt('livePreflight.noIssues')}</p>}
-        </div>
+        currentLivePreflight.snapshot.issues.length > 0 ? (
+          <ul className={styles.doctorIssues} aria-live="polite">
+            {currentLivePreflight.snapshot.issues.map((issue) => {
+              const issuePresentation = translateDoctorIssue(displayLocale, issue)
+              return (
+                <li
+                  className={styles.doctorIssue}
+                  data-severity={issue.severity}
+                  key={issue.issueId}
+                >
+                  <div className={styles.doctorIssueHeader}>
+                    <span>{issue.severity}</span>
+                    <code>{issue.target} · {issue.ruleId}</code>
+                  </div>
+                  <strong className={styles.doctorIssueTitle}>{issuePresentation.title}</strong>
+                  <p>{issuePresentation.summary}</p>
+                  <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className={styles.doctorIntent} aria-live="polite">{wt('livePreflight.noIssues')}</p>
+        )
       ) : currentLivePreflight?.state === 'rejected' ? (
         <p className={styles.error} role="alert">{wt('livePreflight.rejected')}</p>
       ) : (
@@ -6957,6 +6991,13 @@ export function App({
           {wt('livePreflight.pending')}
         </p>
       )}
+      <div id="live-preflight-details" className={styles.doctorDetails} hidden={!preflightDetailsVisible}>
+        {currentLivePreflight?.state === 'ready' ? (
+          <p className={styles.doctorIntent} aria-live="polite">
+            {wt('livePreflight.ready', { identity: currentLivePreflight.snapshot.projectIdentity })}
+          </p>
+        ) : null}
+      </div>
     </section>
   ) : null
 
@@ -6990,6 +7031,7 @@ export function App({
       {doctorDetailsVisible ? (
         <div id="doctor-details" className={styles.doctorDetails}>
           {error?.surface === 'doctor' ? <p id="doctor-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
+          <p className={styles.atomicNote}>{t('doctor.atomicNote')}</p>
           {project ? (
             <div className={styles.doctorIntents}>
               <p className={styles.doctorIntent}>
@@ -7142,7 +7184,6 @@ export function App({
             ? translateStoredWorkbenchMessage(displayLocale, status)
             : translateLocalizedMessage(displayLocale, status)}
       </p>
-      <p className={styles.atomicNote}>{t('doctor.atomicNote')}</p>
     </section>
   )
 
@@ -7169,59 +7210,7 @@ export function App({
               ? wt('workbench.offlineReady')
               : t('workbench.online')}
         </span>
-        <div className={styles.appActions} aria-label={t('workbench.actions')}>
-          <label className={styles.localeControl}>
-            <span className={styles.visuallyHidden}>{wt('appearance.control.label')}</span>
-            <span className={styles.localeIcon} aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-              </svg>
-            </span>
-            <span className={styles.localeTip} aria-hidden="true">
-              {wt(appearancePreference === 'system' ? 'appearance.system' : appearancePreference === 'light' ? 'appearance.light' : 'appearance.dark')}
-            </span>
-            <select
-              aria-label={wt('appearance.control.label')}
-              value={appearancePreference}
-              onChange={(event) => {
-                const nextPreference = event.currentTarget.value
-                if (!isAppearancePreference(nextPreference)) return
-                if (nextPreference === 'system') {
-                  setSystemAppearance(readSystemAppearance())
-                }
-                setAppearancePreference(nextPreference)
-              }}
-            >
-              <option value="system">{wt('appearance.system')}</option>
-              <option value="light">{wt('appearance.light')}</option>
-              <option value="dark">{wt('appearance.dark')}</option>
-            </select>
-          </label>
-          <label className={styles.localeControl}>
-            <span className={styles.visuallyHidden}>{t('locale.control.label')}</span>
-            <span className={styles.localeIcon} aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M2 12h20" />
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-              </svg>
-            </span>
-            <span className={styles.localeTip} aria-hidden="true">
-              {displayLocaleOptions.find((option) => option.id === displayLocale)?.label ?? displayLocale}
-            </span>
-            <select
-              aria-label={t('locale.control.label')}
-              value={displayLocale}
-              onChange={(event) => {
-                if (isDisplayLocale(event.target.value)) setDisplayLocale(event.target.value)
-              }}
-            >
-              {displayLocaleOptions.map((option) => (
-                <option key={option.id} value={option.id}>{option.label}</option>
-              ))}
-            </select>
-          </label>
+          <div className={styles.appActions} aria-label={t('workbench.actions')}>
           {projectActions}
           {activeDownloadReview ? (
             <button
@@ -7261,6 +7250,35 @@ export function App({
           >
             {t('history.redo')}
           </button>
+          <div className={styles.commandSeg} role="group" aria-label={wt('appearance.control.label')}>
+            {(['system', 'light', 'dark'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={appearancePreference === option}
+                onClick={() => {
+                  if (option === 'system') {
+                    setSystemAppearance(readSystemAppearance())
+                  }
+                  setAppearancePreference(option)
+                }}
+              >
+                {wt(option === 'system' ? 'appearance.system' : option === 'light' ? 'appearance.light' : 'appearance.dark')}
+              </button>
+            ))}
+          </div>
+          <div className={styles.commandSeg} role="group" aria-label={t('locale.control.label')}>
+            {displayLocaleOptions.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={displayLocale === option.id}
+                onClick={() => setDisplayLocale(option.id)}
+              >
+                {option.id === 'en' ? 'EN' : '中文'}
+              </button>
+            ))}
+          </div>
           {singleColumnLayout ? null : downloadButton}
           <button
             ref={helpButtonRef}
@@ -7318,12 +7336,50 @@ export function App({
             </aside>
             <section className={styles.previewRail} aria-label={t('preview.heading')}>
               {previewPanel}
-              {livePreflightPanel}
-              {doctorPanel}
-              {artifactGalleryPanel}
-            </section>
-            <aside className={styles.scenarioRail} aria-label={wt('workbench.scenarioRegion')}>
               {scenarioGalleryPanel}
+            </section>
+            <aside
+              className={`${styles.inspectorDrawer} ${inspectorOpen ? '' : styles.inspectorCollapsed}`}
+              aria-label={wt('workbench.inspectorRegion')}
+            >
+              {inspectorOpen ? (
+                <>
+                  <div className={styles.inspectorHead}>
+                    <h2>{wt('workbench.inspector')}</h2>
+                    <button
+                      type="button"
+                      className={styles.inspectorToggle}
+                      aria-label={wt('workbench.collapse')}
+                      onClick={() => setInspectorOpen(false)}
+                    >
+                      »
+                    </button>
+                  </div>
+                  {livePreflightPanel}
+                  {doctorPanel}
+                  {artifactGalleryPanel}
+                </>
+              ) : (
+                <div className={styles.inspectorMini}>
+                  {[
+                    { key: 'preflight', label: wt('livePreflight.heading'), dot: livePreflightDotClass },
+                    { key: 'doctor', label: t('doctor.heading'), dot: doctorPresentation.indicator },
+                    { key: 'artifacts', label: wt('gallery.heading'), dot: styles.doctorIdle },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      className={styles.inspectorMiniTab}
+                      aria-label={tab.label}
+                      title={tab.label}
+                      onClick={() => setInspectorOpen(true)}
+                    >
+                      <span className={`${styles.inspectorMiniDot} ${tab.dot}`} aria-hidden="true" />
+                      <span className={styles.inspectorMiniLabel}>{tab.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </aside>
           </>
         )}

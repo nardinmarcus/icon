@@ -470,7 +470,8 @@ function beforeUnloadPrevented(): boolean {
 }
 
 function openDoctorDetails(): void {
-  const disclosure = screen.queryByRole('button', { name: 'Show details' })
+  const doctor = screen.getByRole('region', { name: 'Icon Doctor' })
+  const disclosure = within(doctor).queryByRole('button', { name: 'Show details' })
   if (disclosure) fireEvent.click(disclosure)
 }
 
@@ -641,9 +642,7 @@ describe('App', () => {
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
     expect(exporter.exportProject).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
-      target: { value: 'zh-CN' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(within(panel).queryByText(/未经平台验证/)).not.toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: '下载 Extras Bundle' }))
 
@@ -688,9 +687,7 @@ describe('App', () => {
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
     expect(exporter.exportProject).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
-      target: { value: 'zh-CN' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(within(panel).getByRole('textbox', { name: 'PNG 正方形尺寸' })).toHaveAccessibleDescription(
       '最多输入 20 个唯一的正方形 PNG 尺寸，范围为 16 至 4096，以逗号或空格分隔。',
     )
@@ -715,7 +712,9 @@ describe('App', () => {
     expect(within(region).getByText(
       'Checking the partial Live Preflight for the current immutable project snapshot.',
     )).toHaveAttribute('aria-live', 'polite')
-    expect(within(region).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(region).queryAllByRole('button').every((button) => (
+      button.getAttribute('aria-controls') === 'live-preflight-details'
+    ))).toBe(true)
     expect(within(region).queryByRole('link')).not.toBeInTheDocument()
 
     await uploadSvg(container, 'current-preflight')
@@ -759,9 +758,7 @@ describe('App', () => {
     )).toHaveAttribute('aria-live', 'polite')
     expect(region).toHaveTextContent('Adaptive icon safe-zone review')
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
-      target: { value: 'zh-CN' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     region = screen.getByRole('region', { name: '实时预检' })
     expect(within(region).getByText(
       '当前不可变项目快照的部分建议 · current-snapshot-identity',
@@ -793,13 +790,12 @@ describe('App', () => {
   it('defaults to English and persists a device-local Chinese Display Locale', () => {
     const view = render(<App />)
 
-    const locale = screen.getByRole('combobox', { name: 'Display Locale' })
-    expect(locale).toHaveValue('en')
+    expect(screen.getByRole('button', { name: 'EN' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('lang', 'en')
 
-    fireEvent.change(locale, { target: { value: 'zh-CN' } })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
 
-    expect(screen.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
+    expect(screen.getByRole('button', { name: '中文' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('lang', 'zh-CN')
     expect(window.localStorage.getItem('icon.display-locale.v1')).toBe('zh-CN')
     expect(screen.getByRole('heading', { name: '来源' })).toBeVisible()
@@ -813,7 +809,7 @@ describe('App', () => {
 
     view.unmount()
     render(<App />)
-    expect(screen.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
+    expect(screen.getByRole('button', { name: '中文' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('previews and applies one Recipe Preset as one recoverable project edit', async () => {
@@ -862,9 +858,7 @@ describe('App', () => {
     expect(recoverySave).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
-      target: { value: 'zh-CN' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     const localizedReview = screen.getByRole('region', { name: '复核配方更改' })
     expect(within(localizedReview).getByRole('columnheader', { name: '更改前' })).toBeVisible()
     expect(within(localizedReview).getByRole('columnheader', { name: '更改后' })).toBeVisible()
@@ -919,15 +913,9 @@ describe('App', () => {
     const view = render(<App exporter={exporter} recovery={recovery} />)
     await waitFor(() => expect(recovery.load).toHaveBeenCalledOnce())
 
-    const appearance = screen.getByRole('combobox', { name: 'Workbench Appearance' })
-    expect(within(appearance).getAllByRole('option').map((option) => ({
-      label: option.textContent,
-      value: (option as HTMLOptionElement).value,
-    }))).toEqual([
-      { label: 'System', value: 'system' },
-      { label: 'Light', value: 'light' },
-      { label: 'Dark', value: 'dark' },
-    ])
+    expect(within(screen.getByRole('group', { name: 'Workbench Appearance' }))
+      .getAllByRole('button')
+      .map((button) => button.textContent)).toEqual(['System', 'Light', 'Dark'])
     const storageBeforeAppearanceChange = Object.fromEntries(
       Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index))
         .filter((key): key is string => key !== null)
@@ -946,10 +934,10 @@ describe('App', () => {
       lastExportVisible: screen.queryByText('Last export passed') !== null,
     })
     const authorityBeforeAppearanceChange = appearanceAuthoritySnapshot()
-    expect(appearance).toHaveValue('system')
+    expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
 
-    fireEvent.change(appearance, { target: { value: 'dark' } })
+    fireEvent.click(within(screen.getByRole('group', { name: 'Workbench Appearance' })).getByRole('button', { name: 'Dark' }))
 
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
     expect(window.localStorage.getItem('icon.appearance-preference.v1')).toBe('dark')
@@ -978,14 +966,12 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
-      target: { value: 'zh-CN' },
-    })
-    expect(screen.getByRole('combobox', { name: '工作台外观' })).toHaveValue('dark')
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(within(screen.getByRole('group', { name: '工作台外观' })).getByRole('button', { name: '深色' })).toHaveAttribute('aria-pressed', 'true')
 
     view.unmount()
     render(<App />)
-    expect(screen.getByRole('combobox', { name: '工作台外观' })).toHaveValue('dark')
+    expect(within(screen.getByRole('group', { name: '工作台外观' })).getByRole('button', { name: '深色' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
   })
 
@@ -1020,8 +1006,7 @@ describe('App', () => {
 
     const view = render(<App />)
 
-    const appearance = screen.getByRole('combobox', { name: 'Workbench Appearance' })
-    expect(appearance).toHaveValue('system')
+    expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
     expect(addSystemAppearanceListener).toHaveBeenCalledOnce()
     expect(systemAppearanceListeners.size).toBe(1)
@@ -1035,7 +1020,7 @@ describe('App', () => {
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'light')
     expect(window.localStorage.getItem('icon.appearance-preference.v1')).toBe('system')
 
-    fireEvent.change(appearance, { target: { value: 'dark' } })
+    fireEvent.click(within(screen.getByRole('group', { name: 'Workbench Appearance' })).getByRole('button', { name: 'Dark' }))
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
     expect(systemAppearanceListeners.size).toBe(0)
     expect(removeSystemAppearanceListener).toHaveBeenCalledOnce()
@@ -1046,7 +1031,7 @@ describe('App', () => {
     })
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
 
-    fireEvent.change(appearance, { target: { value: 'light' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }))
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'light')
     expect(systemAppearanceListeners.size).toBe(0)
     expect(addSystemAppearanceListener).toHaveBeenCalledOnce()
@@ -1056,7 +1041,7 @@ describe('App', () => {
     })
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'light')
 
-    fireEvent.change(appearance, { target: { value: 'system' } })
+    fireEvent.click(screen.getByRole('button', { name: 'System' }))
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
     expect(addSystemAppearanceListener).toHaveBeenCalledTimes(2)
     expect(systemAppearanceListeners.size).toBe(1)
@@ -1116,7 +1101,7 @@ describe('App', () => {
     expect(subscribedSystemMediaQuery.mediaQuery.matches).toBe(true)
     expect(initialSystemMediaQuery.addEventListener).not.toHaveBeenCalled()
     expect(subscribedSystemMediaQuery.addEventListener).toHaveBeenCalledOnce()
-    expect(screen.getByRole('combobox', { name: 'Workbench Appearance' })).toHaveValue('system')
+    expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement).toHaveAttribute('data-workbench-appearance', 'dark')
   })
 
@@ -1136,9 +1121,7 @@ describe('App', () => {
 
     const scale = screen.getByRole('slider', { name: 'Foreground scale' })
     scale.focus()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
-      target: { value: 'zh-CN' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
 
     expect(screen.getByRole('slider', { name: '前景缩放' })).toHaveFocus()
     expect(screen.getByRole('status')).toHaveTextContent('Web · 已排除')
@@ -1153,9 +1136,9 @@ describe('App', () => {
     const exactScale = screen.getByRole('spinbutton', { name: '前景缩放精确值' })
     fireEvent.change(exactScale, { target: { value: 'not-a-number' } })
     expect(screen.getByText('前景缩放必须是数值。')).toHaveAttribute('role', 'alert')
-    fireEvent.change(screen.getByRole('combobox', { name: '显示语言' }), { target: { value: 'en' } })
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }))
     expect(screen.getByText('Foreground scale requires a numeric value.')).toHaveAttribute('role', 'alert')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     const retransmittedExactScale = screen.getByRole('spinbutton', { name: '前景缩放精确值' })
     expect(screen.getByText('前景缩放必须是数值。')).toHaveAttribute('role', 'alert')
     fireEvent.keyDown(retransmittedExactScale, { key: 'Escape' })
@@ -1226,15 +1209,13 @@ describe('App', () => {
     await confirmDownloadReview()
     expect(await screen.findByText('Last export passed')).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 verified artifact')
-    fireEvent.click(screen.getByRole('button', { name: 'Show details' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Icon Doctor' })).getByRole('button', { name: 'Show details' }))
     fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
     const englishDiagnostics = writeText.mock.calls[0][0]
     writeText.mockClear()
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), {
-      target: { value: 'zh-CN' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
 
     expect(screen.getByRole('heading', { name: '来源' })).toBeVisible()
     expect(screen.getByRole('tab', { name: '图像' })).toHaveAttribute('aria-selected', 'true')
@@ -1734,27 +1715,32 @@ describe('App', () => {
     expect(screen.queryByRole('region', { name: 'Offline setup status' })).not.toBeInTheDocument()
   })
 
-  it('renders the approved desktop Platform ledger as separate settings, preview, and scenario regions', async () => {
+  it('renders the approved desktop Platform ledger as a settings rail plus a unified preview column', async () => {
     const { container } = render(<App />)
     await uploadSvg(container, 'platform-ledger')
 
     const settings = screen.getByRole('complementary', { name: 'Source and settings' })
     const preview = screen.getByRole('region', { name: 'Live Preview' })
-    const scenarios = screen.getByRole('complementary', { name: 'Platform scenario gallery' })
+    const scenarios = within(preview).getByRole('region', { name: 'Scenario Gallery' })
+    const inspector = screen.getByRole('complementary', { name: 'Inspector' })
 
     expect(settings).toContainElement(screen.getByRole('heading', { name: 'Source' }))
     expect(preview).toContainElement(screen.getByRole('heading', { name: 'Live Preview' }))
-    expect(scenarios).toContainElement(screen.getByRole('region', { name: 'Scenario Gallery' }))
-    expect(preview).not.toContainElement(screen.getByRole('region', { name: 'Scenario Gallery' }))
+    expect(preview).toContainElement(scenarios)
     expect(preview).toContainElement(screen.getByTestId('canvas-scene'))
-    const artifactGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    // Platform toggle chips live in the filmstrip header.
+    const platformChips = within(scenarios).getAllByRole('button', { pressed: true })
+      .filter((chip) => /Android|iOS|Web|macOS/.test(chip.textContent ?? ''))
+    expect(platformChips.length).toBeGreaterThanOrEqual(3)
+    // Readiness and compiled artifacts live in the right inspector drawer.
+    expect(within(inspector).getByRole('region', { name: 'Live Preflight' })).toBeInTheDocument()
+    expect(within(inspector).getByRole('heading', { name: 'Icon Doctor' })).toBeInTheDocument()
+    const artifactGallery = await within(inspector).findByRole('region', { name: 'Artifact Gallery' })
+    expect(inspector).toContainElement(artifactGallery)
+    expect(preview).not.toContainElement(screen.getByRole('heading', { name: 'Icon Doctor' }))
     const previewStage = preview.querySelector('[data-scene]')
-    const doctor = screen.getByRole('heading', { name: 'Icon Doctor' }).closest('section')
-    expect(preview).toContainElement(artifactGallery)
     expect(previewStage).not.toBeNull()
-    expect(doctor).not.toBeNull()
-    expect(previewStage?.compareDocumentPosition(artifactGallery)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(doctor?.compareDocumentPosition(artifactGallery)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(previewStage?.compareDocumentPosition(scenarios)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(container.querySelectorAll('[data-workbench-step]')).toHaveLength(0)
   })
 
@@ -2073,7 +2059,7 @@ describe('App', () => {
       doctor: screen.getByLabelText('Android diagnostic').textContent,
     }).toEqual(authorityBeforeSelection)
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     const chineseGallery = screen.getByRole('region', { name: '场景画廊' })
     expect(chineseGallery).toHaveTextContent('它与产物画廊分离')
     expect(within(chineseGallery).getByRole('radiogroup', { name: '受治理的预览场景' })).toBeVisible()
@@ -2123,7 +2109,7 @@ describe('App', () => {
     expect(within(gallery).getByText('16/32/128/256/512pt · 1x/2x · 10 AppIcon slots', { exact: false })).toBeVisible()
     expect(gallery).toHaveTextContent('not compiled Artifacts, platform proof, device certification, or Download evidence')
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     const chineseGallery = screen.getByRole('region', { name: '场景画廊' })
     expect(within(chineseGallery).getByRole('radio', { name: 'macOS · AppIcon · 仅预览' }))
       .toHaveAttribute('aria-checked', 'true')
@@ -2382,7 +2368,8 @@ describe('App', () => {
     const { container } = render(<App recovery={service} />)
     await uploadSvg(container, 'ios-dark-alpha')
     fireEvent.click(screen.getByRole('button', { name: 'Customize iOS' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
+    const scopes = screen.getByRole('group', { name: 'iOS override scope' })
+    fireEvent.click(within(scopes).getByRole('button', { name: 'Dark' }))
 
     expect(screen.getByText('Dark appearance requires a transparent background for iOS delivery.')).toBeVisible()
     expect(screen.getByText('Solid · Alpha 100%')).toBeVisible()
@@ -3054,7 +3041,7 @@ describe('App', () => {
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
     expect(save).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByLabelText('Display Locale'), { target: { value: 'zh-CN' } })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     const chineseRawSvg = screen.getByRole('group', { name: '原始 SVG 文本来源' })
     expect(within(chineseRawSvg).getByRole('textbox', { name: '原始 SVG 文本' })).toBeVisible()
     expect(within(chineseRawSvg).getByRole('button', { name: '使用粘贴的 SVG' })).toBeVisible()
@@ -3460,12 +3447,12 @@ describe('App', () => {
     await expect(previewBlob.arrayBuffer()).resolves.toEqual(artifactBytes.buffer)
     expect(finalize).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(within(gallery).getByText('来自本次交付编译尝试中当前目标的真实已完成文件。', { exact: true })).toBeVisible()
     expect(within(gallery).getByText('清单修订 1 · 2 个当前目标文件')).toBeVisible()
     expect(within(gallery).getByText('已编译', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
-    fireEvent.change(screen.getByRole('combobox', { name: '显示语言' }), { target: { value: 'en' } })
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }))
 
     const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     const review = await openPreparedDownloadReview()
@@ -3787,7 +3774,7 @@ describe('App', () => {
     await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
     await waitFor(() => expect(resolvePrepare).toEqual(expect.any(Function)))
     expect(gallery).toHaveAttribute('data-doctor-state', 'pending')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     const summary = gallery.querySelector('summary')
     if (!summary) throw new Error('Artifact Gallery summary is missing.')
     fireEvent.click(summary)
@@ -3812,7 +3799,7 @@ describe('App', () => {
 
     const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'failed'))
-    fireEvent.change(screen.getByRole('combobox', { name: 'Display Locale' }), { target: { value: 'zh-CN' } })
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(within(gallery).getByText('本次编译尝试已失败，无法下载。', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
   })
@@ -5054,7 +5041,6 @@ describe('App', () => {
     expect(group).toContainElement(none)
     expect(within(group).getAllByRole('radio')).toHaveLength(4)
     expect(none).toBeChecked()
-    expect(screen.getByText(/Effects apply to color outputs only/)).toBeVisible()
     openDoctorDetails()
     expect(screen.getByText('Effect intent · None · Monochrome none')).toBeVisible()
 
@@ -5322,7 +5308,6 @@ describe('App', () => {
     await expectCurrentUpload('framing')
     const trim = screen.getByLabelText('Trim transparent edges')
     expect(trim).toBeEnabled()
-    expect(screen.getByText('Fit from canonical Skia filled-region bounds.')).toBeVisible()
     fireEvent.click(trim)
     expect(trim).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -5364,7 +5349,6 @@ describe('App', () => {
     })
     await expectCurrentUpload('empty')
     expect(screen.getByLabelText('Trim transparent edges')).toBeDisabled()
-    expect(screen.getByText('Unavailable because this vector has no visible filled region.')).toBeVisible()
   })
 
   it('does not downgrade a canonical geometry failure to safe SVG', async () => {
@@ -5578,10 +5562,8 @@ describe('App', () => {
     expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument()
     await waitFor(() => expect(help).toHaveFocus())
 
-    const locale = screen.getByRole('combobox', { name: 'Display Locale' })
-    fireEvent.change(locale, {
-      target: { value: 'zh-CN' },
-    })
+    const locale = screen.getByRole('button', { name: '中文' })
+    fireEvent.click(locale)
     locale.focus()
     fireEvent.keyDown(window, { key: '?', shiftKey: true })
     const localizedDialog = screen.getByRole('dialog', { name: '键盘快捷键' })
@@ -5747,7 +5729,7 @@ describe('App', () => {
     } as unknown as typeof ExportService
     const { container } = render(<App exporter={exporter} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show details' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Icon Doctor' })).getByRole('button', { name: 'Show details' }))
     expect(screen.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toHaveFocus()
     expect(exporter.createAttempt).not.toHaveBeenCalled()
 
