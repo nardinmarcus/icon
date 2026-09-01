@@ -116,7 +116,6 @@ import { compileCatalogSource } from './source-icons/compiler'
 import {
   createTranslator,
   displayLocaleOptions,
-  isDisplayLocale,
   localizedMessage,
   persistDisplayLocale,
   readDisplayLocale,
@@ -127,7 +126,6 @@ import {
 } from './presentation/display-locale'
 import {
   applyWorkbenchAppearance,
-  isAppearancePreference,
   persistAppearancePreference,
   readAppearancePreference,
   readSystemAppearance,
@@ -6354,6 +6352,9 @@ export function App({
         data-scene={project ? previewScene : undefined}
         data-compare={compareBaseline ? 'active' : undefined}
       >
+        <p className={styles.stageSpecCaption} aria-hidden="true">
+          {activeTargetName} · {activeScopeName} · {activeSceneName}
+        </p>
         {project ? compareBaseline ? (
           <div className={styles.compareStage}>
             <div className={styles.compareGrid}>
@@ -7191,59 +7192,7 @@ export function App({
               ? wt('workbench.offlineReady')
               : t('workbench.online')}
         </span>
-        <div className={styles.appActions} aria-label={t('workbench.actions')}>
-          <label className={styles.localeControl}>
-            <span className={styles.visuallyHidden}>{wt('appearance.control.label')}</span>
-            <span className={styles.localeIcon} aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-              </svg>
-            </span>
-            <span className={styles.localeTip} aria-hidden="true">
-              {wt(appearancePreference === 'system' ? 'appearance.system' : appearancePreference === 'light' ? 'appearance.light' : 'appearance.dark')}
-            </span>
-            <select
-              aria-label={wt('appearance.control.label')}
-              value={appearancePreference}
-              onChange={(event) => {
-                const nextPreference = event.currentTarget.value
-                if (!isAppearancePreference(nextPreference)) return
-                if (nextPreference === 'system') {
-                  setSystemAppearance(readSystemAppearance())
-                }
-                setAppearancePreference(nextPreference)
-              }}
-            >
-              <option value="system">{wt('appearance.system')}</option>
-              <option value="light">{wt('appearance.light')}</option>
-              <option value="dark">{wt('appearance.dark')}</option>
-            </select>
-          </label>
-          <label className={styles.localeControl}>
-            <span className={styles.visuallyHidden}>{t('locale.control.label')}</span>
-            <span className={styles.localeIcon} aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M2 12h20" />
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-              </svg>
-            </span>
-            <span className={styles.localeTip} aria-hidden="true">
-              {displayLocaleOptions.find((option) => option.id === displayLocale)?.label ?? displayLocale}
-            </span>
-            <select
-              aria-label={t('locale.control.label')}
-              value={displayLocale}
-              onChange={(event) => {
-                if (isDisplayLocale(event.target.value)) setDisplayLocale(event.target.value)
-              }}
-            >
-              {displayLocaleOptions.map((option) => (
-                <option key={option.id} value={option.id}>{option.label}</option>
-              ))}
-            </select>
-          </label>
+          <div className={styles.appActions} aria-label={t('workbench.actions')}>
           {projectActions}
           {activeDownloadReview ? (
             <button
@@ -7283,6 +7232,35 @@ export function App({
           >
             {t('history.redo')}
           </button>
+          <div className={styles.commandSeg} role="group" aria-label={wt('appearance.control.label')}>
+            {(['system', 'light', 'dark'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={appearancePreference === option}
+                onClick={() => {
+                  if (option === 'system') {
+                    setSystemAppearance(readSystemAppearance())
+                  }
+                  setAppearancePreference(option)
+                }}
+              >
+                {wt(option === 'system' ? 'appearance.system' : option === 'light' ? 'appearance.light' : 'appearance.dark')}
+              </button>
+            ))}
+          </div>
+          <div className={styles.commandSeg} role="group" aria-label={t('locale.control.label')}>
+            {displayLocaleOptions.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={displayLocale === option.id}
+                onClick={() => setDisplayLocale(option.id)}
+              >
+                {option.id === 'en' ? 'EN' : '中文'}
+              </button>
+            ))}
+          </div>
           {singleColumnLayout ? null : downloadButton}
           <button
             ref={helpButtonRef}
