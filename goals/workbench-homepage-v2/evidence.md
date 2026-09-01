@@ -60,3 +60,9 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 - producer: headless Chromium against https://icon.namooca.com/ (light + dark)
 - proof: goals/workbench-homepage-v2/evidence/live-light.png, live-dark.png; live DOM check readinessStrip:true, wellBg:true
 - oracle: structure matches DESIGN-REVISION.md sections 1-5 and the approved prototype | claim: the deployed homepage presents the redesign; not a full cross-browser matrix (CI remains canonical for browser coverage).
+
+### REVISION 2 OPENED - visual fidelity gap (GA7v1 claim too narrow)
+- goal_revision: 2 (supersedes 1) | observed: 2026-09-01T12:05:20.733076+00:00
+- trigger: user rejection - deployed visual state diverges from the approved prototype (command bar controls, recipe rail panels, preview presentation, effect/background controls).
+- carry-forward: GA1-GA6 remain valid behavior gates but must re-run on the revision-2 candidate; revision-1 GA7 invalidated (structural-only).
+- new gate GA7v2: side-by-side (prototype vs implementation) comparison across command bar, recipe rail, preview stage, filmstrip, readiness strip in light+dark, EN+中文.

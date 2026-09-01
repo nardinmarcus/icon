@@ -2,9 +2,9 @@
 
 ```yaml
 goal_id: workbench-homepage-v2
-goal_revision: 1
-runtime_status: COMPLETE
-stage: COMPLETE (Stage A + Stage B)
+goal_revision: 2
+runtime_status: ACTIVE
+stage: A2 (visual fidelity pass) - candidate superseded
 candidate_id: "git:e2a145d1f5d69deddbecab2ef1961f99c8be2735"
 decisions:
   - id: D-1
@@ -27,7 +27,16 @@ decisions:
     status: active
 ```
 
-## Checkpoint 4 - COMPLETE
+## Checkpoint 5 - revision 2 opened: visual fidelity pass
+Done: gap review vs approved prototype (command bar, rail panels, preview presentation, control styling).
+Evidence: user rejection of deployed visual state; side-by-side vs designs/herdr-kimi/workbench.html.
+Remaining: port visual language (see A2 checklist in evidence); re-run GA1-GA6; GA7v2 = side-by-side comparison against prototype.
+Next: command bar restyle; rail panel cards; preview spec caption + size ladder; effect chips; background segmented.
+Current blocker or wait state: none.
+Last safe checkpoint: adf8497 (revision 1 closeout, kept for history).
+Remaining budget: 15 turns for A2; leaf retries 2.
+
+## Checkpoint 4 - COMPLETE (superseded by revision 2)
 Done: GB1 deploy exit 0 (7 files uploaded, deployment https://8a9011e8.icon-ai0.pages.dev); GB2 production URL 200 + structural marker (--well-bg:#e3e6ea, readinessStrip present in served CSS assets/index-Cbu_OHTH.css); GB3 live screenshots light+dark match the approved prototype structure (readinessStrip + wellBg verified in live DOM).
 Evidence: evidence.md GB1-GB3 entries; goals/workbench-homepage-v2/evidence/live-light.png, live-dark.png.
 Remaining: none. Follow-up outside this Goal: local branch workbench-homepage-v2 holds the candidate; merging into main is a separate integration decision.

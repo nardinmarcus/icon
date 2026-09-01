@@ -1,8 +1,9 @@
 # Goal Program: Workbench Homepage Redesign v2 — implement, verify, deploy
 
 goal_id: workbench-homepage-v2
-goal_revision: 1
+goal_revision: 2
 contract_status: armed
+supersedes: 1
 candidate_id: exact final commit sha (a full 40-hex git sha recorded at the Stage A verification gate) on the integration branch
 
 Stages:
@@ -45,6 +46,6 @@ Stop NON_PASS when: any declared gate fails after the retry brake; an evidence i
 
 Pause when: authentication for Cloudflare or wrangler has not been established at Stage B (named wait CF_AUTH); the production URL has not become reachable for acceptance (named wait DEPLOY_PROPAGATION); a declared approval has not been recorded (named wait AUTHORITY).
 
-Amendment: this armed revision is read-only; material changes require a successor revision (goal_revision: 2, supersedes: 1) with an amendment reason and explicit carry-forward or invalidation of evidence and approvals; never weaken criteria to fit the implementation.
+Amendment record: revision 2 supersedes 1 (amendment reason: GA7 structural-only parity missed the approved prototype's visual language - command bar, recipe rail panels, preview presentation, control styling). Evidence carry-forward: GA1-GA6 behavior gates must re-run on the new candidate; revision 1 GA7 is invalidated. Material changes require a successor revision; this armed revision is read-only; material changes require a successor revision (goal_revision: 2, supersedes: 1) with an amendment reason and explicit carry-forward or invalidation of evidence and approvals; never weaken criteria to fit the implementation.
 
 Freshness: every evidence item is produced on the exact final candidate after its last change; any result produced earlier than the candidate's final change is stale and is re-run before it may support a gate.
