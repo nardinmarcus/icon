@@ -5015,7 +5015,6 @@ export function App({
             ) : null}
           </div>
           <label className={styles.recipePresetSelect}>
-            <span>{wt('recipePreset.select')}</span>
             <select
               aria-label={wt('recipePreset.select')}
               value={selectedRecipePreset?.id ?? ''}
