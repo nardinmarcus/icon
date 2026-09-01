@@ -4,6 +4,7 @@
 goal_id: workbench-homepage-v2
 goal_revision: 1
 runtime_status: ACTIVE
+stage: A (build candidate)
 candidate_id: UNASSIGNED
 decisions:
   - id: D-1
@@ -25,6 +26,15 @@ decisions:
     recorded_at: "2026-08-31"
     status: active
 ```
+
+## Checkpoint 1 - Stage A activated
+Done: goal package committed; branch workbench-homepage-v2 created.
+Evidence: git log revision-1 commit.
+Remaining: implement DESIGN-REVISION.md 1-8 (tokens, layout, filmstrip, readiness, rail), then GA1-GA7.
+Next: tokens.css well-stage vars + App layout shell.
+Current blocker or wait state: none.
+Last safe checkpoint: goal package commit.
+Remaining budget: 25 Stage A turns.
 
 ## Checkpoint 0 - program compiled, Stage A not started
 
