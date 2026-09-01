@@ -6921,6 +6921,7 @@ export function App({
     || doctorState === 'passed-with-warnings'
     || doctorState === 'failed'
   const doctorDetailsVisible = singleColumnLayout || doctorExpanded || doctorRequiresDetails
+  const [preflightDetailsVisible, setPreflightDetailsVisible] = useState(false)
 
   const currentLivePreflight = livePreflightState?.project === project
     ? livePreflightState
@@ -6944,35 +6945,41 @@ export function App({
           <h2 id="live-preflight-title">{wt('livePreflight.heading')}</h2>
           <span>{wt('livePreflight.boundary')}</span>
         </div>
+        <button
+          className={styles.doctorDisclosure}
+          type="button"
+          aria-expanded={preflightDetailsVisible}
+          aria-controls="live-preflight-details"
+          onClick={() => setPreflightDetailsVisible((visible) => !visible)}
+        >
+          {preflightDetailsVisible ? t('doctor.details.open') : t('doctor.details.show')}
+        </button>
       </div>
       {currentLivePreflight?.state === 'ready' ? (
-        <div className={styles.doctorDetails}>
-          <p className={styles.doctorIntent} aria-live="polite">
-            {wt('livePreflight.ready', { identity: currentLivePreflight.snapshot.projectIdentity })}
-          </p>
-          {currentLivePreflight.snapshot.issues.length > 0 ? (
-            <ul className={styles.doctorIssues}>
-              {currentLivePreflight.snapshot.issues.map((issue) => {
-                const issuePresentation = translateDoctorIssue(displayLocale, issue)
-                return (
-                  <li
-                    className={styles.doctorIssue}
-                    data-severity={issue.severity}
-                    key={issue.issueId}
-                  >
-                    <div className={styles.doctorIssueHeader}>
-                      <span>{issue.severity}</span>
-                      <code>{issue.target} · {issue.ruleId}</code>
-                    </div>
-                    <strong className={styles.doctorIssueTitle}>{issuePresentation.title}</strong>
-                    <p>{issuePresentation.summary}</p>
-                    <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : <p className={styles.doctorIntent}>{wt('livePreflight.noIssues')}</p>}
-        </div>
+        currentLivePreflight.snapshot.issues.length > 0 ? (
+          <ul className={styles.doctorIssues} aria-live="polite">
+            {currentLivePreflight.snapshot.issues.map((issue) => {
+              const issuePresentation = translateDoctorIssue(displayLocale, issue)
+              return (
+                <li
+                  className={styles.doctorIssue}
+                  data-severity={issue.severity}
+                  key={issue.issueId}
+                >
+                  <div className={styles.doctorIssueHeader}>
+                    <span>{issue.severity}</span>
+                    <code>{issue.target} · {issue.ruleId}</code>
+                  </div>
+                  <strong className={styles.doctorIssueTitle}>{issuePresentation.title}</strong>
+                  <p>{issuePresentation.summary}</p>
+                  <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className={styles.doctorIntent} aria-live="polite">{wt('livePreflight.noIssues')}</p>
+        )
       ) : currentLivePreflight?.state === 'rejected' ? (
         <p className={styles.error} role="alert">{wt('livePreflight.rejected')}</p>
       ) : (
@@ -6980,6 +6987,13 @@ export function App({
           {wt('livePreflight.pending')}
         </p>
       )}
+      <div id="live-preflight-details" className={styles.doctorDetails} hidden={!preflightDetailsVisible}>
+        {currentLivePreflight?.state === 'ready' ? (
+          <p className={styles.doctorIntent} aria-live="polite">
+            {wt('livePreflight.ready', { identity: currentLivePreflight.snapshot.projectIdentity })}
+          </p>
+        ) : null}
+      </div>
     </section>
   ) : null
 
@@ -7013,6 +7027,7 @@ export function App({
       {doctorDetailsVisible ? (
         <div id="doctor-details" className={styles.doctorDetails}>
           {error?.surface === 'doctor' ? <p id="doctor-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
+          <p className={styles.atomicNote}>{t('doctor.atomicNote')}</p>
           {project ? (
             <div className={styles.doctorIntents}>
               <p className={styles.doctorIntent}>
@@ -7165,7 +7180,6 @@ export function App({
             ? translateStoredWorkbenchMessage(displayLocale, status)
             : translateLocalizedMessage(displayLocale, status)}
       </p>
-      <p className={styles.atomicNote}>{t('doctor.atomicNote')}</p>
     </section>
   )
 

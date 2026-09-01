@@ -96,3 +96,11 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 - producer: headless Chromium against https://icon.namooca.com/ (light + dark, source selected)
 - proof: goals/workbench-homepage-v2/evidence/live-light.png, live-dark.png; DOM check readinessStrip:true, wellBg:true, data-workbench-appearance correct
 - claim: deployed homepage presents the revision-2 design; cross-browser matrix remains CI's canonical coverage.
+
+### Post-completion patch: readiness strip compression - deployed - PASS
+- goal_revision: 2 (post-COMPLETE refinement) | candidate: git:e866bc0ac9a73f478ecbb3cfd56406039e963f06 | observed: 2026-09-01T13:41:07.020498+00:00
+- change: scenario-authority note + preflight boundary visually hidden; preflight identity folded into a details disclosure; doctor atomicNote folded into Doctor details; strip compressed ~250px -> 105px
+- verification: lint 0 errors; tsc clean; Vitest 853/853; build + budget passed
+- deploy: wrangler pages deploy -> https://6cdb8135.icon-ai0.pages.dev; production icon.namooca.com HTTP 200
+- live acceptance: stripHidden=true, strip height 105px (goals/workbench-homepage-v2/evidence/live-strip-compressed.png)
+- user authorization: received this session before deploy

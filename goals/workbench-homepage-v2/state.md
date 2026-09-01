@@ -94,3 +94,5 @@ Remaining budget: Stage A turn brake 25; leaf retries 2 per operation.
 Last revision-2 candidate: git:5578a35353e45883e92c20f299c77dec7b3719b9 (GA1-GA6 + GA7v2 recorded 2026-09-01T12:58:55.711392+00:00).
 
 Revision 2 deployment: https://b0bac968.icon-ai0.pages.dev -> production icon.namooca.com; closeout commit b21da63b374d (deployed artifact built from A2 gate run).
+
+Post-completion patch (2026-09-01T13:41:07.020498+00:00): readiness strip compressed 250px -> 105px; deployed to production and live-verified (see evidence ledger). Goal remains COMPLETE.

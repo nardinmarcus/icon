@@ -470,7 +470,8 @@ function beforeUnloadPrevented(): boolean {
 }
 
 function openDoctorDetails(): void {
-  const disclosure = screen.queryByRole('button', { name: 'Show details' })
+  const doctor = screen.getByRole('region', { name: 'Icon Doctor' })
+  const disclosure = within(doctor).queryByRole('button', { name: 'Show details' })
   if (disclosure) fireEvent.click(disclosure)
 }
 
@@ -711,7 +712,9 @@ describe('App', () => {
     expect(within(region).getByText(
       'Checking the partial Live Preflight for the current immutable project snapshot.',
     )).toHaveAttribute('aria-live', 'polite')
-    expect(within(region).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(region).queryAllByRole('button').every((button) => (
+      button.getAttribute('aria-controls') === 'live-preflight-details'
+    ))).toBe(true)
     expect(within(region).queryByRole('link')).not.toBeInTheDocument()
 
     await uploadSvg(container, 'current-preflight')
@@ -1206,7 +1209,7 @@ describe('App', () => {
     await confirmDownloadReview()
     expect(await screen.findByText('Last export passed')).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 verified artifact')
-    fireEvent.click(screen.getByRole('button', { name: 'Show details' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Icon Doctor' })).getByRole('button', { name: 'Show details' }))
     fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
     const englishDiagnostics = writeText.mock.calls[0][0]
@@ -5727,7 +5730,7 @@ describe('App', () => {
     } as unknown as typeof ExportService
     const { container } = render(<App exporter={exporter} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show details' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Icon Doctor' })).getByRole('button', { name: 'Show details' }))
     expect(screen.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toHaveFocus()
     expect(exporter.createAttempt).not.toHaveBeenCalled()
 
