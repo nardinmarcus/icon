@@ -4,8 +4,8 @@
 goal_id: workbench-homepage-v2
 goal_revision: 1
 runtime_status: ACTIVE
-stage: A (build candidate)
-candidate_id: UNASSIGNED
+stage: B (deploy + accept)
+candidate_id: "git:e2a145d1f5d69deddbecab2ef1961f99c8be2735"
 decisions:
   - id: D-1
     type: decision
@@ -26,6 +26,15 @@ decisions:
     recorded_at: "2026-08-31"
     status: active
 ```
+
+## Checkpoint 2 - Stage A complete, candidate created
+Done: DESIGN-REVISION.md 1-8 implemented; GA1-GA7 all green.
+Evidence: evidence.md entries GA1-GA7; parity screenshots under goals/workbench-homepage-v2/evidence/.
+Remaining: Stage B - discover deploy path, deploy candidate e2a145d1f5d6, GB1-GB3.
+Next: discover canonical deploy path; verify CF auth.
+Current blocker or wait state: none.
+Last safe checkpoint: commit e2a145d1f5d69deddbecab2ef1961f99c8be2735.
+Remaining budget: leaf retries 2 per operation.
 
 ## Checkpoint 1 - Stage A activated
 Done: goal package committed; branch workbench-homepage-v2 created.
