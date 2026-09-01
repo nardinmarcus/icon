@@ -3,8 +3,8 @@
 ```yaml
 goal_id: workbench-homepage-v2
 goal_revision: 1
-runtime_status: PAUSED
-stage: B (deploy + accept) - PAUSED, named wait CF_AUTH
+runtime_status: COMPLETE
+stage: COMPLETE (Stage A + Stage B)
 candidate_id: "git:e2a145d1f5d69deddbecab2ef1961f99c8be2735"
 decisions:
   - id: D-1
@@ -26,6 +26,15 @@ decisions:
     recorded_at: "2026-08-31"
     status: active
 ```
+
+## Checkpoint 4 - COMPLETE
+Done: GB1 deploy exit 0 (7 files uploaded, deployment https://8a9011e8.icon-ai0.pages.dev); GB2 production URL 200 + structural marker (--well-bg:#e3e6ea, readinessStrip present in served CSS assets/index-Cbu_OHTH.css); GB3 live screenshots light+dark match the approved prototype structure (readinessStrip + wellBg verified in live DOM).
+Evidence: evidence.md GB1-GB3 entries; goals/workbench-homepage-v2/evidence/live-light.png, live-dark.png.
+Remaining: none. Follow-up outside this Goal: local branch workbench-homepage-v2 holds the candidate; merging into main is a separate integration decision.
+Next: none - Goal complete.
+Current blocker or wait state: none (CF_AUTH resolved by user authorization).
+Last safe checkpoint: production deployment of candidate e2a145d1f5d6.
+Remaining budget: n/a.
 
 ## Checkpoint 3 - Stage B paused: CF_AUTH
 Done: deploy path discovery complete (manual wrangler deploy; no CI deploy workflow; no wrangler config at repo root - target configured in Cloudflare dashboard).

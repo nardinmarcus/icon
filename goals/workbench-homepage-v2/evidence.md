@@ -42,3 +42,21 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 - goal_revision: 1 | candidate: git:e2a145d1f5d69deddbecab2ef1961f99c8be2735 | observed: 2026-09-01T06:08:19.970643+00:00
 - producer: npx wrangler whoami | proof: "Not logged in ... non-interactive" | verdict: named wait CF_AUTH
 - claim: deploy mutation not attempted; no production change occurred.
+
+### GB1 production deploy - PASS
+- goal_revision: 1 | candidate: git:e2a145d1f5d69deddbecab2ef1961f99c8be2735 | observed: 2026-09-01T06:38:18.112528+00:00
+- producer: npx wrangler pages deploy dist --project-name icon --branch main
+- proof: "Deployment complete!" -> https://8a9011e8.icon-ai0.pages.dev (7 files uploaded, 257 deduped) | oracle: exit 0
+- claim: the exact candidate artifact (dist built at the Stage A gate) was deployed once; pre-authorization D-1 applied.
+
+### GB2 production URL + structural marker - PASS
+- goal_revision: 1 | candidate: git:e2a145d1f5d69deddbecab2ef1961f99c8be2735 | observed: 2026-09-01T06:38:18.112528+00:00
+- producer: curl https://icon.namooca.com/ and the served CSS asset
+- proof: HTTP 200 (icon.namooca.com, icon-ai0.pages.dev); served assets/index-Cbu_OHTH.css contains --well-bg:#e3e6ea and the readinessStrip marker
+- oracle: 200 status + redesign markers present in served asset | claim: production serves the redesigned candidate.
+
+### GB3 live visual acceptance - PASS
+- goal_revision: 1 | candidate: git:e2a145d1f5d69deddbecab2ef1961f99c8be2735 | observed: 2026-09-01T06:38:18.112528+00:00
+- producer: headless Chromium against https://icon.namooca.com/ (light + dark)
+- proof: goals/workbench-homepage-v2/evidence/live-light.png, live-dark.png; live DOM check readinessStrip:true, wellBg:true
+- oracle: structure matches DESIGN-REVISION.md sections 1-5 and the approved prototype | claim: the deployed homepage presents the redesign; not a full cross-browser matrix (CI remains canonical for browser coverage).
