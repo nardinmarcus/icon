@@ -136,11 +136,16 @@ components:
 
 # Design System: Icon
 
+> **Revision v2 (workbench homepage) adopted.** This revision relocates readiness into a
+> right-side collapsible Inspector drawer, converts the preview environment to a bright
+> fine-dot mineral stage, and compacts the recipe rail typography. Authoritative delta:
+> `designs/workbench-redesign/DESIGN-REVISION.md`. Unchanged rules below still bind.
+
 ## Overview
 
 **Creative North Star: "The Platform Ledger"**
 
-Icon is an operational compiler workbench: a quiet mineral instrument surrounds one calibrated Source and a legible ledger of platform contexts. The built world is dense but not decorative—hairlines organize evidence, a recessed near-black well isolates the specimen, and cyan is reserved for measurement, selection metadata, links, and focus.
+Icon is an operational compiler workbench: a quiet mineral instrument surrounds one calibrated Source and a legible ledger of platform contexts. The built world is dense but not decorative—hairlines organize evidence, a bright fine-dot mineral stage outlines the specimen's canvas, and cyan is reserved for measurement, selection metadata, links, and focus.
 
 The interface must keep preview, partial preflight, compiled artifacts, and Download authority visually distinct. Light and Dark are equal expressions of one system; public information pages use the same materials in a calmer reading layout.
 
@@ -190,7 +195,7 @@ The palette is a cool mineral ladder anchored by ink and a single measure cyan. 
 
 ## Layout
 
-Desktop at 1180px and above uses a 52px command bar over `280px / minmax(0, 1fr) / 320px`. The left recipe and right Scenario Gallery scroll independently while the center Live Preview and Doctor remain the operational axis. The 4px spacing base produces a compact 16px recipe rhythm.
+Desktop at 1180px and above uses a 52px command bar over `320px / minmax(0, 1fr)` plus a right-side collapsible **Inspector drawer** (320px expanded, 64px collapsed rail). The recipe rail and inspector scroll independently; the center column stacks the Live Preview stage, the Scenario Gallery filmstrip, and nothing else. Below 1180px the workspace collapses to one column (preview and evidence first, then a labeled settings drawer). The 4px spacing base produces a compact recipe rhythm; rail panel titles are 15px/650 and helper sentences are prohibited in rails.
 
 Below 1180px the workbench becomes one column: preview and evidence first, then a horizontal scenario strip, followed by settings in a labeled drawer. The Download rail remains visible. At 479px and below outer padding tightens while controls retain a 44px minimum target; mobile text controls rise to 16px. Public information pages use a centered reading column rather than reproducing the workbench grid.
 
@@ -237,10 +242,10 @@ Square seams are the default structural language. Gallery tiles and column joins
 - The 52px command bar uses a frosted mineral surface and bottom hairline. File, locale, appearance, history, and help remain quiet; Download is the only filled action.
 
 ### Scenario Gallery
-- Platform groups form a right-hand index. Each square tile keeps enabled, active Preview Context, diagnostic state, and override state independent. Selecting a tile changes inspection immediately and never changes Download scope.
+- Scenarios render as a single horizontal filmstrip beneath the stage. Platform toggle chips (Enabled Targets) head the strip; each tile keeps a mini rendered thumb, name, platform caption, and inspection-only selection. Excluded targets dim their tiles and leave Download scope.
 
 ### Live Preview & Doctor
-- The center well presents one large specimen with optional 1px calibration overlays. Live Preflight remains explicitly partial; Icon Doctor is the persistent readiness surface beneath it, using colored status dots plus text.
+- The stage presents one large specimen inside a dashed canvas frame with a mono spec caption and a 48/32/16 size ladder. Readiness lives in the right Inspector drawer as collapsible sections: Live Preflight (partial, snapshot-bound) and Icon Doctor (counts, issues, Confirm), plus the Artifact Gallery manifest row. Drawer collapse keeps colored status dots glanceable; Live Preflight stays explicitly partial and Icon Doctor remains the sole Download-readiness authority.
 
 ## Do's and Don'ts
 
