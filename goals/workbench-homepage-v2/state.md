@@ -3,8 +3,8 @@
 ```yaml
 goal_id: workbench-homepage-v2
 goal_revision: 1
-runtime_status: ACTIVE
-stage: B (deploy + accept)
+runtime_status: PAUSED
+stage: B (deploy + accept) - PAUSED, named wait CF_AUTH
 candidate_id: "git:e2a145d1f5d69deddbecab2ef1961f99c8be2735"
 decisions:
   - id: D-1
@@ -26,6 +26,15 @@ decisions:
     recorded_at: "2026-08-31"
     status: active
 ```
+
+## Checkpoint 3 - Stage B paused: CF_AUTH
+Done: deploy path discovery complete (manual wrangler deploy; no CI deploy workflow; no wrangler config at repo root - target configured in Cloudflare dashboard).
+Evidence: npx wrangler whoami -> "Not logged in. Your auth token has expired and could not be refreshed, and the environment is non-interactive."
+Remaining: user establishes CF auth (wrangler login or CLOUDFLARE_API_TOKEN); then deploy candidate e2a145d1f5d69deddbecab2ef1961f99c8be2735 and run GB1-GB3.
+Next: resume Stage B deploy + post-deploy acceptance.
+Current blocker or wait state: CF_AUTH (named wait per goal.md).
+Last safe checkpoint: commit e1c81aa (Stage A gates recorded); candidate dist built and committed at e2a145d.
+Remaining budget: leaf retries 2 per operation.
 
 ## Checkpoint 2 - Stage A complete, candidate created
 Done: DESIGN-REVISION.md 1-8 implemented; GA1-GA7 all green.

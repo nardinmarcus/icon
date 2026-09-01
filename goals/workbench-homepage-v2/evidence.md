@@ -37,3 +37,8 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 - proof: goals/workbench-homepage-v2/evidence/parity-light-en.png, parity-light-zh.png, parity-dark-en.png, parity-dark-zh.png
 - oracle: structure matches DESIGN-REVISION.md sections 2-5 (two columns, bright stage, filmstrip + platform chips, pinned readiness strip); markers confirmed light/dark + en/zh-CN
 - claim: structural parity with the approved prototype; not a pixel-diff proof.
+
+### Stage B discovery - PAUSED (CF_AUTH)
+- goal_revision: 1 | candidate: git:e2a145d1f5d69deddbecab2ef1961f99c8be2735 | observed: 2026-09-01T06:08:19.970643+00:00
+- producer: npx wrangler whoami | proof: "Not logged in ... non-interactive" | verdict: named wait CF_AUTH
+- claim: deploy mutation not attempted; no production change occurred.
