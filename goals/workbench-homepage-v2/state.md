@@ -100,9 +100,9 @@ Post-completion patch (2026-09-01T13:41:07.020498+00:00): readiness strip compre
 ## Checkpoint 6 - revision 3 opened: right inspector drawer
 Done: three-way design review (lead + kimi + grok) adopted right-side collapsible inspector drawer; both prototype implementations verified (ga7v2-era v3 files).
 Evidence: designs/herdr-kimi/workbench-v3.html, designs/herdr-grok/workbench-v3.html; kimi/grok agent transcripts.
-Remaining: AWAITING user deploy authorization for revision-3 candidate (deploy requires confirmation per goal.md).
-Next: on approval - deploy + GB1-GB3 live acceptance.
-Current blocker or wait state: named wait AUTHORITY (deploy authorization).
+Remaining: none. Follow-ups outside the Goal: merge workbench-homepage-v2 into main (branch pushed); DESIGN.md text amendment; preview size ladder.
+Next: none - revision 3 deployed and accepted.
+Current blocker or wait state: none.
 (recorded 2026-09-01T14:38:45.236898+00:00 after gates: lint/tsc clean, Vitest 853/853, build+budget passed, a11y 15/15 + locale/appearance 18/18, visual screenshots r3-light/dark + collapsed captured)
 Last safe checkpoint: 40a379d.
 Remaining budget: 15 turns; leaf retries 2.

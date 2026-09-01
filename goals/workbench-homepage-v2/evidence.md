@@ -111,3 +111,11 @@ Append-only. Each entry binds: criterion, goal_revision, candidate_id, producer,
 ### GA7v3 visual check - PASS
 - proof: evidence/r3-light.png, r3-dark.png, r3-light-collapsed.png, r3-dark-collapsed.png
 - matches: inspector drawer (Live Preflight / Icon Doctor / Artifact Gallery accordion pins), collapse-to-48px rail, stage full height, filmstrip flush at bottom
+
+### GB1-GB3 (revision 3) - PASS - deployed to production
+- goal_revision: 3 | candidate: git:5336736f1e95e8021dcf5a1991c4b3065e8e9d08 | observed: 2026-09-01T14:59:51.224479+00:00
+- push: branch workbench-homepage-v2 pushed to origin (GitHub)
+- GB1: npx wrangler pages deploy dist --project-name icon --branch main -> https://63c908ab.icon-ai0.pages.dev, exit 0
+- GB2: https://icon.namooca.com HTTP 200; live DOM checks inspector:true, stage:true, filmstrip:true, specCaption:true
+- GB3: goals/workbench-homepage-v2/evidence/live-r3.png (light) matches the approved layout - inspector drawer right, stage full height, filmstrip flush bottom
+- authorization: user requested "Commit and push and deploy" for the revision-3 candidate
