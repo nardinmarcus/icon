@@ -1532,6 +1532,7 @@ export function App({
   const [compareBaseline, setCompareBaseline] = useState<ProjectDocument>()
   const [helpOpen, setHelpOpen] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const ladderRefs = useRef<Array<HTMLCanvasElement | null>>([null, null, null])
   const baselineCanvasRef = useRef<HTMLCanvasElement>(null)
   const compareButtonRef = useRef<HTMLButtonElement>(null)
   const compareExitButtonRef = useRef<HTMLButtonElement>(null)
@@ -2634,6 +2635,10 @@ export function App({
         if (compareBaseline && baselineCanvasRef.current) {
           renderPreviewCanvas(baselineCanvasRef.current, compareBaseline, activeTarget, activeScope)
         }
+        ladderRefs.current.forEach((ladderCanvas, index) => {
+          if (!ladderCanvas || compareBaseline) return
+          renderPreviewCanvas(ladderCanvas, project, activeTarget, activeScope, [48, 32, 16][index])
+        })
         const importStartedAt = pendingImportPerformance.current
         const previewStartedAt = pendingPreviewPerformance.current
         if (importStartedAt === undefined && previewStartedAt === undefined) return
@@ -4610,7 +4615,7 @@ export function App({
       >
         <div className={styles.iconCatalog}>
           <div className={styles.iconCatalogSearch}>
-            <label htmlFor="source-icon-search">{wt('source.search.label')}</label>
+            <label htmlFor="source-icon-search" className={styles.visuallyHidden}>{wt('source.search.label')}</label>
             <input
               id="source-icon-search"
               type="search"
@@ -4747,7 +4752,7 @@ export function App({
               </span>
             </div>
           ) : null}
-          <p className={styles.iconCatalogStatus} aria-live="polite" aria-atomic="true">
+          <p className={`${styles.iconCatalogStatus} ${styles.visuallyHidden}`} aria-live="polite" aria-atomic="true">
             {catalogAction
               ? wt(catalogAction === 'select' ? 'source.results.selecting' : catalogAction === 'style' ? 'source.results.changingStyle' : 'source.results.changingColor')
               : catalogSearch.state === 'loading'
@@ -5001,7 +5006,6 @@ export function App({
           <div className={styles.recipePresetHeading}>
             <div>
               <h3 id="recipe-preset-title">{wt('recipePreset.heading')}</h3>
-              <p>{wt('recipePreset.description')}</p>
             </div>
             {selectedRecipePreset ? (
               <span>{wt('recipePreset.selected', {
@@ -5256,13 +5260,6 @@ export function App({
             />
             <span>
               <strong>{wt('foreground.trim')}</strong>
-              <small>
-                {project.source.kind === 'path-only-svg'
-                  ? project.source.filledBounds
-                    ? wt('foreground.trim.path')
-                    : wt('foreground.trim.unavailable')
-                  : wt('foreground.trim.raster')}
-              </small>
             </span>
             {overrideFieldMarker('foreground', 'trim')}
           </label>
@@ -5297,16 +5294,6 @@ export function App({
                 </label>
               ))}
             </div>
-            <small id="foreground-effect-help" className={styles.effectHint}>
-              {wt(foregroundEffect === 'none'
-                ? 'foreground.effect.noneHelp'
-                : foregroundEffect === 'drop-shadow'
-                  ? 'foreground.effect.dropShadowHelp'
-                  : foregroundEffect === 'cast-shadow'
-                    ? 'foreground.effect.castShadowHelp'
-                    : 'foreground.effect.scoreHelp')}
-              {' '}{wt('foreground.effect.colorHelp')}
-            </small>
           </fieldset>
         ) : (
           <small className={styles.controlHint}>
@@ -5504,7 +5491,6 @@ export function App({
                   onValidChange={(value) => handleBackgroundAngleChange(value)}
                 />
               </div>
-              <small className={styles.controlHint}>{wt('background.gradientHelp')}</small>
             </div>
           </div>
         ) : (
@@ -6389,9 +6375,22 @@ export function App({
             {calibrationLegend}
           </div>
         ) : (
-          <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
-            {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true)}
-            {calibrationLegend}
+          <div className={styles.stageColumn}>
+            <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
+              {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true)}
+              {calibrationLegend}
+            </div>
+            <div className={styles.sizeLadder} aria-hidden="true">
+              {[48, 32, 16].map((px, index) => (
+                <figure key={px} className={styles.ladderItem}>
+                  <canvas
+                    ref={(node) => { ladderRefs.current[index] = node }}
+                    style={{ width: px, height: px }}
+                  />
+                  <figcaption>{px}px</figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         ) : (
           <div className={styles.emptyPreview} aria-hidden="true"><span /></div>
@@ -7363,18 +7362,23 @@ export function App({
                 </>
               ) : (
                 <div className={styles.inspectorMini}>
-                  <button
-                    type="button"
-                    className={styles.inspectorMiniButton}
-                    aria-label={wt('workbench.inspectorRegion')}
-                    onClick={() => setInspectorOpen(true)}
-                  >
-                    <span className={livePreflightDotClass} aria-hidden="true" />
-                    <span className={doctorPresentation.indicator} aria-hidden="true" />
-                    <span className={styles.inspectorMiniBadge} aria-hidden="true">
-                      {project ? project.enabledTargets.length : 0}
-                    </span>
-                  </button>
+                  {[
+                    { key: 'preflight', label: wt('livePreflight.heading'), dot: livePreflightDotClass },
+                    { key: 'doctor', label: t('doctor.heading'), dot: doctorPresentation.indicator },
+                    { key: 'artifacts', label: wt('gallery.heading'), dot: styles.doctorIdle },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      className={styles.inspectorMiniTab}
+                      aria-label={tab.label}
+                      title={tab.label}
+                      onClick={() => setInspectorOpen(true)}
+                    >
+                      <span className={`${styles.inspectorMiniDot} ${tab.dot}`} aria-hidden="true" />
+                      <span className={styles.inspectorMiniLabel}>{tab.label}</span>
+                    </button>
+                  ))}
                 </div>
               )}
             </aside>

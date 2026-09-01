@@ -84,10 +84,10 @@
   --shadow-product: rgb(0 0 0 / 42%) 0 18px 40px -12px;
 
   /* Bright preview stage (DESIGN-REVISION.md section 2) */
-  --well-bg: #e3e6ea;
-  --well-line: #b4b8c0;
-  --well-dot: rgb(18 19 22 / 8%);
-  --guide-viewport: rgb(18 19 22 / 40%);
+  --well-bg: #f7f8f9;
+  --well-line: #b9bdc5;
+  --well-dot-image: radial-gradient(#d5d7dc 1px, transparent 1px);
+  --well-dot-size: 24px 24px;
 }
 
 :root[data-workbench-appearance='light'] {
@@ -127,7 +127,8 @@
 
   --well-bg: #17181c;
   --well-line: #3a3d45;
-  --well-dot: rgb(238 239 241 / 7%);
+  --well-dot-image: radial-gradient(rgb(238 239 241 / 7%) 1.5px, transparent 1.5px);
+  --well-dot-size: 52px 52px;
   --guide-viewport: rgb(238 239 241 / 45%);
 }
 
@@ -164,7 +165,8 @@
 
     --well-bg: #17181c;
     --well-line: #3a3d45;
-    --well-dot: rgb(238 239 241 / 7%);
+    --well-dot-image: radial-gradient(rgb(238 239 241 / 7%) 1.5px, transparent 1.5px);
+    --well-dot-size: 52px 52px;
     --guide-viewport: rgb(238 239 241 / 45%);
   }
 }

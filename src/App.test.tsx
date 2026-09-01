@@ -5041,7 +5041,6 @@ describe('App', () => {
     expect(group).toContainElement(none)
     expect(within(group).getAllByRole('radio')).toHaveLength(4)
     expect(none).toBeChecked()
-    expect(screen.getByText(/Effects apply to color outputs only/)).toBeVisible()
     openDoctorDetails()
     expect(screen.getByText('Effect intent · None · Monochrome none')).toBeVisible()
 
@@ -5309,7 +5308,6 @@ describe('App', () => {
     await expectCurrentUpload('framing')
     const trim = screen.getByLabelText('Trim transparent edges')
     expect(trim).toBeEnabled()
-    expect(screen.getByText('Fit from canonical Skia filled-region bounds.')).toBeVisible()
     fireEvent.click(trim)
     expect(trim).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -5351,7 +5349,6 @@ describe('App', () => {
     })
     await expectCurrentUpload('empty')
     expect(screen.getByLabelText('Trim transparent edges')).toBeDisabled()
-    expect(screen.getByText('Unavailable because this vector has no visible filled region.')).toBeVisible()
   })
 
   it('does not downgrade a canonical geometry failure to safe SVG', async () => {

@@ -1045,15 +1045,20 @@
 }
 
 .backgroundModes button {
+  min-width: 0;
   min-height: var(--control-h);
+  padding: 0 var(--space-1);
   border: 0;
   border-radius: calc(var(--radius-control) - 2px);
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
-  font-size: var(--type-control);
+  font-size: var(--type-caption);
   font-weight: 650;
   cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .backgroundImageInput {
@@ -1299,6 +1304,11 @@
   font-family: var(--font-display);
   font-size: var(--type-heading);
   font-weight: 630;
+}
+
+.panelHeading h2 {
+  font-size: 15px;
+  white-space: nowrap;
 }
 
 .step {
@@ -1674,9 +1684,14 @@
 
 .iconCatalogSearch label,
 .iconCatalogFilters legend {
-  color: var(--color-ink);
-  font-size: var(--type-control);
-  font-weight: 650;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .iconCatalogSearch input {
@@ -2866,8 +2881,7 @@
 }
 
 .inspectorCollapsed {
-  width: 48px;
-  align-items: center;
+  width: 64px;
 }
 
 .inspectorHead {
@@ -2912,37 +2926,59 @@
 .inspectorMini {
   display: flex;
   flex-direction: column;
-  align-items: center;
   width: 100%;
-  padding-top: var(--space-3);
+  min-height: 0;
 }
 
-.inspectorMiniButton {
-  display: grid;
-  width: 40px;
+.inspectorMiniTab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
   min-height: 44px;
-  justify-items: center;
-  align-content: center;
-  gap: 4px;
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-utility);
-  background: var(--color-surface);
-  cursor: pointer;
-}
-
-.inspectorMiniButton:hover {
-  border-color: var(--color-action);
-}
-
-.inspectorMiniButton:focus-visible {
-  outline: 2px solid var(--color-action);
-  outline-offset: 2px;
-}
-
-.inspectorMiniBadge {
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
+  padding: 18px 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-hairline);
+  background: var(--color-canvas);
   color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background var(--motion-color);
+}
+
+.inspectorMiniTab:hover {
+  background: var(--color-surface-subtle);
+}
+
+.inspectorMiniTab:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: -2px;
+}
+
+.inspectorMiniDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.inspectorMiniDot.doctorIdle {
+  background: var(--color-hairline-strong);
+}
+
+.inspectorMiniDot.doctorWarning {
+  background: var(--color-warning);
+}
+
+.inspectorMiniDot.doctorError {
+  background: var(--color-error);
+}
+
+.inspectorMiniLabel {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-size: 11px;
+  letter-spacing: 0.02em;
 }
 
 .inspectorDrawer .doctorPanel,
@@ -3587,7 +3623,9 @@
   min-height: 0;
   place-items: center;
   padding: clamp(var(--space-4), 2.5vw, var(--space-8));
-  background: var(--well-bg);
+  background-color: var(--well-bg);
+  background-image: var(--well-dot-image);
+  background-size: var(--well-dot-size);
 }
 
 .stageSpecCaption {
@@ -5222,4 +5260,35 @@
     z-index: var(--layer-popover);
     box-shadow: var(--shadow-popover);
   }
+}
+
+.stageColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.sizeLadder {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+.ladderItem {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.ladderItem canvas {
+  display: block;
+  border-radius: var(--radius-utility);
+}
+
+.ladderItem figcaption {
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  color: var(--color-text-tertiary);
 }
