@@ -697,6 +697,58 @@ describe('App', () => {
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
   })
 
+  it('cancels an in-flight Extras request bilingually and restores focus to the generate control', async () => {
+    type PendingExtrasRequest = ReturnType<typeof deferred<ExtrasBundle>>
+    const pending: PendingExtrasRequest[] = []
+    const extrasService = {
+      start: vi.fn(() => {
+        const request = deferred<ExtrasBundle>()
+        pending.push(request)
+        return request.promise
+      }),
+      cancel: vi.fn(() => {
+        const request = pending[pending.length - 1]
+        if (!request) return
+        request.promise.catch(() => undefined)
+        request.reject(new DOMException('extras-user-cancelled', 'AbortError'))
+      }),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
+
+    await uploadSvg(container, 'extras-cancel')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    expect(within(panel).queryByRole('button', { name: 'Cancel Extras Bundle' })).not.toBeInTheDocument()
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    const cancelButton = within(panel).getByRole('button', { name: 'Cancel Extras Bundle' })
+    expect(cancelButton).toBeEnabled()
+    expect(within(panel).getByRole('button', { name: 'Generating Extras Bundle…' })).toBeDisabled()
+
+    fireEvent.click(cancelButton)
+    expect(extrasService.cancel).toHaveBeenLastCalledWith('extras-user-cancelled')
+    const generateButton = await within(panel).findByRole('button', { name: 'Generate Extras Bundle' })
+    expect(generateButton).toBeEnabled()
+    await waitFor(() => expect(generateButton).toHaveFocus())
+    expect(within(panel).queryByRole('button', { name: 'Cancel Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    const zhPanel = screen.getByRole('region', { name: '额外资源包' })
+    expect(within(zhPanel).queryByRole('button', { name: '取消 Extras Bundle' })).not.toBeInTheDocument()
+    fireEvent.click(within(zhPanel).getByRole('button', { name: '生成 Extras Bundle' }))
+    fireEvent.click(within(zhPanel).getByRole('button', { name: '取消 Extras Bundle' }))
+    expect(extrasService.cancel).toHaveBeenLastCalledWith('extras-user-cancelled')
+    const zhGenerateButton = await within(zhPanel).findByRole('button', { name: '生成 Extras Bundle' })
+    expect(zhGenerateButton).toBeEnabled()
+    await waitFor(() => expect(zhGenerateButton).toHaveFocus())
+    expect(within(zhPanel).queryByRole('button', { name: '取消 Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(zhPanel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(zhPanel).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('presents only current bilingual Live Preflight states accessibly', async () => {
     const oldRequest = deferred<LivePreflightSnapshot>()
     const currentRequest = deferred<LivePreflightSnapshot>()
