@@ -7,3 +7,4 @@ test-results/
 *.tsbuildinfo
 .DS_Store
 public/third-party-notices.txt
+.scratch/
