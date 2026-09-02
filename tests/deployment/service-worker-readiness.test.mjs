@@ -320,7 +320,7 @@ test('Iconify offline recovery uses stable product state instead of transient li
     assert.match(recoveryFlow, /clickProjectAction\(page, 'Save Project'\)/)
     assert.match(recoveryFlow, /getByLabel\('Open Project'\)\.setInputFiles/)
     assert.match(recoveryFlow, /icon-doctor\.json/)
-    assert.match(recoveryFlow, /getByRole\('button', \{ name: 'Download ZIP' \}\)/)
+    assert.match(recoveryFlow, /compileEnabledTargets\(page\)/)
   }
 })
 
