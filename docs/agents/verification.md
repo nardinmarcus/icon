@@ -23,6 +23,8 @@ Run the full repository verification once at the end of local implementation whe
 
 This tier is reserved for an issue that explicitly declares qualification or candidate scope. It includes candidate and evidence commands, native toolchains, real-browser or device checks, deployment qualification, and human task gates.
 
+The `test:release` wrapper runs serially by policy (`--test-concurrency=1`). Load-sensitive real-child fixtures are proven in this mode; concurrent stability of the release wrapper is a documented non-goal unless a fresh decision approves the parent-parser initial-byte acknowledgement seam.
+
 Ordinary Product MVP issues must not run or mutate:
 
 - `release:candidate*`, `release:evidence*`, `release:browser*`, or `release:native*`
