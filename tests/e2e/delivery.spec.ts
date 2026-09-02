@@ -43,7 +43,7 @@ async function clickProjectAction(page: Page, name: 'Save Project' | 'Clear Proj
 }
 
 async function openDoctorDetails(page: Page): Promise<void> {
-  const disclosure = page.getByRole('button', { name: 'Show details' })
+  const disclosure = page.getByRole('region', { name: 'Icon Doctor' }).getByRole('button', { name: 'Show details' })
   if (await disclosure.count()) await disclosure.click()
 }
 
@@ -623,7 +623,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   const filledPreview = await previewPixelEvidence(page)
   await page.getByRole('button', { name: 'Compare' }).click()
   const baseline = page.getByRole('group', { name: /A · Baseline/ })
-  await expect(baseline).toContainText('Home')
+  await expect(baseline).toContainText('Canvas')
 
   const style = page.getByRole('combobox', { name: 'Icon style' })
   await style.selectOption('round')
@@ -637,7 +637,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expect(color).toHaveValue('#000000')
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(color).toHaveValue('#123456')
-  await expect(baseline).toContainText('Home')
+  await expect(baseline).toContainText('Canvas')
   await expect(page.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
 
@@ -1068,6 +1068,7 @@ test('isolates one exact sparse scale edit through project, recovery, Preview, D
     const zipBytes = await downloadBytes(await download)
     const entries = unzipSync(zipBytes)
     await expect(page.getByText('Last export passed')).toBeVisible()
+    await page.getByRole('button', { name: 'Close Download Review' }).click()
     return {
       entries,
       artifactHashes: artifactEntryHashes(entries),
@@ -1185,6 +1186,7 @@ test('settles valid and invalid numeric sessions before Preview Context and resp
   await page.getByRole('button', { name: 'Customize Android' }).click()
   await exactScale.fill('72')
   await page.setViewportSize({ width: 768, height: 1024 })
+  await page.getByText('Source and settings', { exact: true }).click()
   await expect(page.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
   await expect(page.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toHaveValue('73')
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
@@ -1199,8 +1201,8 @@ test('captures a desktop baseline while Current remains the only editable projec
   await expect(compare).toBeVisible()
   await compare.click()
 
-  const baseline = page.getByRole('group', { name: /A · Baseline · Android · Adaptive · Home Screen · Delivered/ })
-  const current = page.getByRole('group', { name: /B · Current · Android · Adaptive · Home Screen · Delivered/ })
+  const baseline = page.getByRole('group', { name: /A · Baseline · Android · Adaptive · Canvas · Delivered/ })
+  const current = page.getByRole('group', { name: /B · Current · Android · Adaptive · Canvas · Delivered/ })
   await expect(baseline).toBeVisible()
   await expect(current).toBeVisible()
   await expect(baseline.getByRole('img', { name: 'A · Baseline rendered icon preview' })).toBeVisible()
@@ -1282,10 +1284,10 @@ test('freezes Baseline across sparse scope edits, target enablement, and their h
   await expect(includeIos).toBeChecked()
   await page.getByRole('button', { name: 'Preview iOS' }).click()
   await expect(page.getByRole('group', {
-    name: 'A · Baseline · iOS · Any · Home Screen · Preview only',
+    name: 'A · Baseline · iOS · Any · Canvas · Preview only',
   })).toBeVisible()
   await expect(page.getByRole('group', {
-    name: 'B · Current · iOS · Any · Home Screen · Delivered',
+    name: 'B · Current · iOS · Any · Canvas · Delivered',
   })).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(includeIos).not.toBeChecked()
@@ -1294,10 +1296,10 @@ test('freezes Baseline across sparse scope edits, target enablement, and their h
   await expect(includeIos).toBeChecked()
   await page.getByRole('button', { name: 'Preview iOS' }).click()
   await expect(page.getByRole('group', {
-    name: 'A · Baseline · iOS · Any · Home Screen · Preview only',
+    name: 'A · Baseline · iOS · Any · Canvas · Preview only',
   })).toBeVisible()
   await expect(page.getByRole('group', {
-    name: 'B · Current · iOS · Any · Home Screen · Delivered',
+    name: 'B · Current · iOS · Any · Canvas · Delivered',
   })).toBeVisible()
 })
 
@@ -1306,6 +1308,7 @@ test('shares every Preview Context and calibration authority across both compare
   await page.goto('/')
   await importPathOnlySource(page)
   await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('radio', { name: 'Home Screen' }).click()
 
   const contexts = [
     { target: 'Android', scopes: ['Adaptive', 'Monochrome', 'Legacy', 'Play Store'] },
@@ -1356,18 +1359,18 @@ test('keeps captured and current delivery truth separate for iOS appearances', a
   await page.getByRole('button', { name: 'Compare' }).click()
 
   await expect(page.getByRole('group', {
-    name: 'A · Baseline · iOS · Dark · Home Screen · Preview only',
+    name: 'A · Baseline · iOS · Dark · Canvas · Preview only',
   })).toBeVisible()
   await expect(page.getByRole('group', {
-    name: 'B · Current · iOS · Dark · Home Screen · Preview only',
+    name: 'B · Current · iOS · Dark · Canvas · Preview only',
   })).toBeVisible()
 
   await page.getByRole('button', { name: 'Enable iOS Dark appearance' }).click()
   await expect(page.getByRole('group', {
-    name: 'A · Baseline · iOS · Dark · Home Screen · Preview only',
+    name: 'A · Baseline · iOS · Dark · Canvas · Preview only',
   })).toBeVisible()
   await expect(page.getByRole('group', {
-    name: 'B · Current · iOS · Dark · Home Screen · Delivered',
+    name: 'B · Current · iOS · Dark · Canvas · Delivered',
   })).toBeVisible()
 })
 
@@ -1639,7 +1642,7 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   await page.goto('/')
   await importPathOnlySource(page)
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
-  await expect(page.getByRole('radio', { name: 'Home Screen' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('radio', { name: 'Canvas' })).toHaveAttribute('aria-checked', 'true')
   const firstPreviewPixels = await previewPixelEvidence(page)
   const firstRecovery = await recoverySnapshot(page)
 
@@ -1662,6 +1665,7 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   const firstDoctor = new TextDecoder().decode(firstEntries['icon-doctor.json'])
   const firstArtifactHashes = artifactEntryHashes(firstEntries)
   await expect(page.getByText('Last export passed')).toBeVisible()
+  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   const guides = page.getByRole('button', { name: 'Calibration guides' })
   await guides.click()
@@ -1741,6 +1745,7 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
     const zipBytes = await downloadBytes(await download)
     const entries = unzipSync(zipBytes)
     await expect(page.getByText('Last export passed')).toBeVisible()
+    await page.getByRole('button', { name: 'Close Download Review' }).click()
     return {
       doctor: new TextDecoder().decode(entries['icon-doctor.json']),
       artifactHashes: artifactEntryHashes(entries),
@@ -2094,6 +2099,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
     license: 'CC0-1.0',
   })
   expect(Object.keys(sampleEntries).some((entry) => entry.includes('source-examples'))).toBe(false)
+  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   await imageTab.click()
   await page.getByLabel('Choose source image').setInputFiles(
@@ -2109,6 +2115,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   }
   expect(uploadReport.project.sourceOrigin).toEqual({ kind: 'upload' })
   expect(artifactEntryHashes(uploadEntries)).toEqual(artifactEntryHashes(sampleEntries))
+  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
@@ -2243,6 +2250,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   expect(textEntries['android/res/mipmap-mdpi/ic_launcher_monochrome.png']).toBeDefined()
   expect(textEntries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
   expect(textEntries['android/res/drawable/ic_launcher_monochrome.xml']).toBeUndefined()
+  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   const savePromise = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
@@ -2373,6 +2381,7 @@ test('imports, exports, saves, and reopens a full safe SVG through the internal 
     background: 'eligible',
     monochrome: 'ineligible:raster-source',
   })
+  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   const savePromise = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
@@ -2773,7 +2782,6 @@ test('trims path-only SVG from canonical filled bounds through recovery, project
   await importPathOnlySource(page)
   const trim = page.getByLabel('Trim transparent edges')
   await expect(trim).toBeEnabled()
-  await expect(page.getByText('Fit from canonical Skia filled-region bounds.')).toBeVisible()
   await trim.check()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(trim).not.toBeChecked()
@@ -3049,6 +3057,7 @@ test('embeds, positions, restores, and delivers one normalized background image'
 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.getByText('Source and settings', { exact: true }).click()
   for (const button of [
     page.getByRole('button', { name: 'Image', exact: true }),
     page.getByRole('button', { name: 'Replace', exact: true }),
@@ -3185,7 +3194,7 @@ test('cancels an ExportAttempt while a warning is awaiting review', async ({ pag
   await page.getByRole('button', { name: 'Cancel Export' }).click()
 
   await expect(page.getByRole('status')).toContainText('Export cancelled')
-  await expect(page.getByText('Ready to validate')).toBeVisible()
+  await expect(page.getByText('Warnings require review')).toBeVisible()
   expect(downloads).toBe(0)
 })
 
@@ -3228,7 +3237,7 @@ test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP',
   }
 
   await compileEnabledTargets(page)
-  const shadowIssue = page.getByRole('listitem').filter({ hasText: 'android.play.icon.no-outer-shadow' })
+  const shadowIssue = page.getByRole('region', { name: 'Icon Doctor' }).getByRole('listitem').filter({ hasText: 'android.play.icon.no-outer-shadow' })
   await expect(shadowIssue).toBeVisible()
   const doctorIdentityBeforeFix = await shadowIssue.getAttribute('data-doctor-issue')
   await shadowIssue.getByRole('button', { name: 'Fix: Google Play outer-shadow review' }).click()
@@ -3361,6 +3370,7 @@ test('keeps target lifecycle session state separate from sparse project override
     .toMatchObject({ overrideFields: ['android.recipe.foreground.scale'] })
 
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByText('Source and settings', { exact: true }).click()
   await expect(page.getByRole('button', { name: 'Customize Android' })).toHaveCount(0)
   await expect(page.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)

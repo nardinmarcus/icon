@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test('opens bilingual command Help with trapped focus and Escape restoration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  const help = page.getByRole('button', { name: 'Keyboard shortcuts' })
+  const help = page.getByRole('button', { name: 'Keyboard shortcuts', exact: true })
   await help.focus()
   await page.evaluate(() => {
     const observer = new MutationObserver(() => {
@@ -66,7 +66,7 @@ test('opens bilingual command Help with trapped focus and Escape restoration', a
   await expect(dialog).toHaveCount(0)
   await expect(help).toBeFocused()
 
-  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   await page.keyboard.press('?')
   await expect(page.getByRole('dialog', { name: '键盘快捷键' })).toBeVisible()
 })
