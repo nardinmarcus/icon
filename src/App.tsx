@@ -349,6 +349,7 @@ const doctorFixDestinations: Readonly<Record<string, DoctorFixDestination>> = Ob
 })
 
 const singleColumnQuery = '(max-width: 1179px)'
+const compactEditingQuery = '(max-width: 899px)'
 const compareLayoutQuery = '(min-width: 1180px)'
 const defaultBackgroundColor: Color = { red: 11, green: 107, blue: 211, alpha: 255 }
 
@@ -372,6 +373,14 @@ type WorkbenchError = Readonly<{
   sourceControl?: 'icons' | 'image' | 'text'
   projectControl?: 'save' | 'share' | 'open' | 'extract' | 'clear'
 }>
+
+function revealInClosedDetails(element: HTMLElement): void {
+  let details = element.closest<HTMLDetailsElement>('details:not([open])')
+  while (details) {
+    details.open = true
+    details = details.parentElement?.closest<HTMLDetailsElement>('details:not([open])') ?? null
+  }
+}
 
 function captureResponsiveFocusTarget(): ResponsiveFocusTarget | undefined {
   const active = document.activeElement
@@ -420,6 +429,7 @@ function restoreResponsiveFocusTarget(target: ResponsiveFocusTarget): boolean {
     : undefined
   const candidate = byId ?? byAriaLabel ?? byFormIdentity ?? byText
   if (!candidate || candidate.matches(':disabled')) return false
+  revealInClosedDetails(candidate)
   candidate.focus({ preventScroll: true })
   return document.activeElement === candidate
 }
@@ -431,12 +441,17 @@ function hasProjectGestureChange(history: ProjectHistory | undefined): boolean {
   )
 }
 
-function useSingleColumnLayout(onBeforeChange: () => void): boolean {
-  const [singleColumn, setSingleColumn] = useState(() => (
-    typeof window !== 'undefined'
-      && typeof window.matchMedia === 'function'
-      && window.matchMedia(singleColumnQuery).matches
-  ))
+function useSingleColumnLayout(onBeforeChange: () => void): { singleColumn: boolean; compactEditing: boolean } {
+  const readLayout = () => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return { singleColumn: false, compactEditing: false }
+    }
+    return {
+      singleColumn: window.matchMedia(singleColumnQuery).matches,
+      compactEditing: window.matchMedia(compactEditingQuery).matches,
+    }
+  }
+  const [layout, setLayout] = useState(readLayout)
   const onBeforeChangeRef = useRef(onBeforeChange)
 
   useEffect(() => {
@@ -445,16 +460,21 @@ function useSingleColumnLayout(onBeforeChange: () => void): boolean {
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const media = window.matchMedia(singleColumnQuery)
-    const handleChange = (event: MediaQueryListEvent) => {
+    const singleColumnMedia = window.matchMedia(singleColumnQuery)
+    const compactEditingMedia = window.matchMedia(compactEditingQuery)
+    const handleChange = () => {
       onBeforeChangeRef.current()
-      setSingleColumn(event.matches)
+      setLayout(readLayout())
     }
-    media.addEventListener('change', handleChange)
-    return () => media.removeEventListener('change', handleChange)
+    singleColumnMedia.addEventListener('change', handleChange)
+    compactEditingMedia.addEventListener('change', handleChange)
+    return () => {
+      singleColumnMedia.removeEventListener('change', handleChange)
+      compactEditingMedia.removeEventListener('change', handleChange)
+    }
   }, [])
 
-  return singleColumn
+  return layout
 }
 
 function useCompareLayout(onChange: (matches: boolean) => void): boolean {
@@ -2058,7 +2078,7 @@ export function App({
     projectGestureChanged,
   ])
   const enabledSupportedTargets = project ? enabledSupportedTargetsFor(project) : []
-  const singleColumnLayout = useSingleColumnLayout(() => {
+  const { singleColumn: singleColumnLayout, compactEditing } = useSingleColumnLayout(() => {
     const focusTarget = captureResponsiveFocusTarget()
     const activeHistory = historyRef.current
     const changed = hasProjectGestureChange(activeHistory)
@@ -2087,7 +2107,9 @@ export function App({
     if (!target) return
     const restored = restoreResponsiveFocusTarget(target)
     if (!restored && singleColumnLayout && target.section === 'targets') {
-      targetButtonRefs.current[activeTarget]?.focus({ preventScroll: true })
+      const fallbackButton = targetButtonRefs.current[activeTarget]
+      if (fallbackButton) revealInClosedDetails(fallbackButton)
+      fallbackButton?.focus({ preventScroll: true })
     }
   }, [activeTarget, singleColumnLayout])
 
@@ -2114,7 +2136,7 @@ export function App({
   const activeIosAppearanceNode = activeIosAppearance
     ? project?.overrides.ios?.appearances?.[activeIosAppearance]
     : undefined
-  const editingContext = customizeOpen && !singleColumnLayout ? activeContext : undefined
+  const editingContext = customizeOpen && !compactEditing ? activeContext : undefined
   const editingRecipe = project
     ? editingContext ? resolveTargetRecipe(project, editingContext) : project.recipe
     : undefined
@@ -2410,7 +2432,7 @@ export function App({
         ...current,
         [pending.destination.target]: pending.destination.scope,
       }))
-      setCustomizeOpen(!singleColumnLayout)
+      setCustomizeOpen(!compactEditing)
       setDoctorFixRevision((current) => current + 1)
       return
     }
@@ -2431,18 +2453,19 @@ export function App({
 
     const destinationContextReady = activeTarget === pending.destination.target
       && activeScope === pending.destination.scope
-      && customizeOpen === !singleColumnLayout
+      && customizeOpen === !compactEditing
     if (!destinationContextReady) {
       advance('restore')
       return
     }
-    const control = singleColumnLayout
+    const control = compactEditing
       ? previewContextRef.current
       : authoritativeControlRefs.current[pending.destination.control]
     if (!control?.isConnected) {
       advance('restore')
       return
     }
+    revealInClosedDetails(control)
     control.focus()
     if (document.activeElement !== control) {
       advance('restore')
@@ -2451,13 +2474,13 @@ export function App({
     control.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     pendingDoctorFix.current = undefined
     setDoctorResult(pending.doctorResult)
-    updateStatus(workbenchMessage(singleColumnLayout ? 'status.fixWideRequired' : 'status.fix', {
+    updateStatus(workbenchMessage(compactEditing ? 'status.fixWideRequired' : 'status.fix', {
       target: targets.find((target) => target.id === pending.destination.target)?.name ?? pending.destination.target,
       scope: pending.destination.scope,
       property: pending.destination.property,
       alternative: pending.destination.alternative,
     }))
-  }, [activity, activeScope, activeTarget, customizeOpen, doctorFixRevision, project, singleColumnLayout, targetScopes, updateStatus])
+  }, [activity, activeScope, activeTarget, compactEditing, customizeOpen, doctorFixRevision, project, targetScopes, updateStatus])
   useLayoutEffect(() => {
     if (!compareBaseline || !pendingCompareEntryFocus.current) return
     pendingCompareEntryFocus.current = false
@@ -4086,7 +4109,7 @@ export function App({
   }
 
   function handleCustomizeTarget(target: Target) {
-    if (!project?.enabledTargets.includes(target) || singleColumnLayout) return
+    if (!project?.enabledTargets.includes(target) || compactEditing) return
     const opening = target !== activeTarget || !customizeOpen
     setActiveTarget(target)
     setCustomizeOpen(opening)
@@ -5643,7 +5666,7 @@ export function App({
           const iosAppearance = target.id === 'ios' ? iosAppearanceForScope(selectedScope) : undefined
           const iosAppearanceNode = iosAppearance ? project?.overrides.ios?.appearances?.[iosAppearance] : undefined
           const legacyShape = project?.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
-          const expanded = !singleColumnLayout && customizeOpen && activeTarget === target.id
+          const expanded = !compactEditing && customizeOpen && activeTarget === target.id
           return (
             <li key={target.id} data-platform={target.id} data-active={activeTarget === target.id} data-enabled={enabled}>
               <button
@@ -5689,7 +5712,7 @@ export function App({
                   ? wt('targets.customizing', { target: target.name, scope: displayTargetScopeLabel(selectedScope) })
                   : wt('targets.previewOnly')}
               </span>
-              {!singleColumnLayout ? (
+              {!compactEditing ? (
                 <button
                   ref={(node) => { targetCustomizeButtonRefs.current[target.id] = node }}
                   className={styles.targetCustomize}
@@ -5802,7 +5825,7 @@ export function App({
           )
         })}
       </ul>
-      {singleColumnLayout ? (
+      {compactEditing ? (
         <p className={styles.targetMobileNote}>
           {totalOverrideFields > 0
             ? wt('targets.mobileOverrides', { fields: totalOverrideFields, scopes: totalOverrideScopes })

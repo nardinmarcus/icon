@@ -5030,6 +5030,7 @@
   }
 
   .targetList {
+    display: grid;
     overflow-x: auto;
     grid-auto-columns: minmax(220px, 1fr);
     grid-auto-flow: column;

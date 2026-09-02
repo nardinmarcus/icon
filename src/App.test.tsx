@@ -580,7 +580,7 @@ function stubDesktopCompareLayout(): void {
 
 function stubNarrowLayout(): void {
   vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
-    matches: query === '(max-width: 1179px)',
+    matches: query === '(max-width: 1179px)' || query === '(max-width: 899px)',
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
@@ -2449,7 +2449,7 @@ describe('App', () => {
 
   it('preserves target overrides in the read-only settings drawer below 1180px', async () => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
-      matches: query === '(max-width: 1179px)',
+      matches: query === '(max-width: 1179px)' || query === '(max-width: 899px)',
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
