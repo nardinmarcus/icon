@@ -2830,3 +2830,25 @@ None — can start immediately.
 - [x] 验证：tsc 0 错、eslint 0 错、vitest 84 files / 853 tests 全过、production build 成功；Playwright 计算样式断言（8 列/无边框/hover/选中底色/tooltip/移动端 44px）全过
 
 验证记录：`npx tsc -b` exit 0；`npm run lint` exit 0；`npm test` 853/853 passed（140s）；`npm run build` exit 0；样式断言：gridColumns=34px×8、perRow=8、iconBtnBorder=0px、hover bg=sunken、selected bg=ink14%、tooltip hover opacity=1、desktop --control-h=32px / 390px 视口=44px、appBar=52px。
+# 侧边栏字体优化（sidebar typography compact）
+
+## 改动（src/App.module.css）
+- [x] 1. `.settingsRail` 加 compact 作用域：`--type-heading: 13px; --type-control: 13px`，包在 `@media (min-width: 768px)` 内（避免压掉移动端 16px 防缩放规则）
+- [x] 2. 删除 `.panelHeading h2` 硬编码 15px（走作用域 token）
+- [x] 3. 搜索框/数字输入 16px 硬编码 → `var(--type-control)`（仅侧边栏内的）
+- [x] 4. 字重四档制：650→600（标题锚点/主按钮/选中态）、650→500（标签/未选项/次要按钮）、选中态补 600
+- [x] 5. 修复重复定义：`.extrasBody/.extrasInput/.extrasGenerate` 删第一块、`min-height: 44px`→`var(--control-h)`；`.targetList strong/small` 合并（strong 12px/600，small mono 11px/400）
+- [x] 6. `.targetList strong` 14px→12px/600
+
+## 验证
+- [x] V1. vitest 全量（853 基线）
+- [x] V2. npm run build（含 tsc + budget）
+- [x] V3. 受影响 Playwright：a11y spec（对比度回归）
+- [x] V4. dist 计算样式断言：rail 内 h2=13px、input=13px、desktop（viewport 1440）+ mobile（viewport 390，输入回 16px）
+- [x] V5. 截图目检（明/暗）
+
+## 部署
+- [x] D0. 关闭 sidebar-grok / sidebar-kimi herdr pane（证据完整性纪律）
+- [ ] D1. wrangler pages deploy dist
+- [ ] D2. 线上验收：200 + CSS 资产含 13px 标记
+- [ ] D3. scoped git add src/App.module.css + tasks/，commit + push main

@@ -384,63 +384,6 @@
 .extrasGenerate {
   width: 100%;
   min-height: var(--control-h);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--color-action-fill);
-  color: var(--color-on-action-fill);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--type-control);
-  font-weight: 650;
-}
-
-.extrasGenerate:hover:not(:disabled) {
-  background: var(--color-ink);
-  color: var(--color-canvas);
-}
-
-.extrasGenerate:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.extrasBody [role='alert'],
-.extrasBody [data-extras-bundle-identity] {
-  color: var(--color-text-secondary);
-  font-size: var(--type-caption);
-}
-
-.extrasBody {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-}
-
-.extrasBody > label {
-  color: var(--color-text-secondary);
-  font-size: var(--type-caption);
-}
-
-.extrasInput {
-  width: 100%;
-  min-height: var(--control-h);
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-  color: var(--color-ink);
-  font-family: var(--font-mono);
-  font-size: var(--type-caption);
-}
-
-.extrasInput:focus-visible {
-  outline: 2px solid var(--color-action);
-  outline-offset: 2px;
-}
-
-.extrasGenerate {
-  width: 100%;
-  min-height: 44px;
   border: 1px solid var(--color-ink);
   border-radius: var(--radius-control);
   background: transparent;
@@ -448,7 +391,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--type-control);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .extrasGenerate:hover:not(:disabled) {
@@ -523,6 +466,16 @@
   gap: var(--space-4);
   padding: var(--space-3);
   background: var(--color-canvas);
+}
+
+/* Compact inspector type scale for the settings rail. Desktop only: below
+   768px the global token scale-up (tokens.css) keeps inputs >= 16px so iOS
+   Safari does not zoom the drawer controls. */
+@media (min-width: 768px) {
+  .settingsRail {
+    --type-heading: 13px;
+    --type-control: 13px;
+  }
 }
 
 
@@ -645,6 +598,7 @@
 .recipePresetReview h4 {
   color: var(--color-ink);
   font-size: var(--type-control);
+  font-weight: 600;
 }
 
 .recipePresetHeading p,
@@ -666,7 +620,7 @@
   gap: var(--space-2);
   color: var(--color-ink);
   font-size: var(--type-control);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .recipePresetSelect select {
@@ -740,7 +694,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   font-size: var(--type-control);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .recipeState,
@@ -850,7 +804,7 @@
   padding: 0;
   color: var(--color-ink);
   font-size: var(--type-control);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .effectModes {
@@ -877,7 +831,7 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   font-size: var(--type-control);
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.25;
   text-align: center;
   transition: background var(--motion-color), color var(--motion-color);
@@ -901,6 +855,7 @@
   background: var(--color-action-soft);
   box-shadow: inset 0 0 0 1.5px var(--color-action);
   color: var(--color-action);
+  font-weight: 600;
 }
 
 .effectOption:has(input:focus-visible) {
@@ -1024,7 +979,7 @@
   background: transparent;
   color: var(--color-ink);
   font-family: var(--font-mono);
-  font-size: 16px;
+  font-size: var(--type-control);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1054,11 +1009,17 @@
   color: var(--color-text-secondary);
   font: inherit;
   font-size: var(--type-caption);
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.backgroundModes button[aria-pressed='true'] {
+  background: var(--color-action-soft);
+  color: var(--color-action-hover);
+  font-weight: 600;
 }
 
 .backgroundImageInput {
@@ -1308,8 +1269,15 @@
 }
 
 .panelHeading h2 {
-  font-size: 15px;
   white-space: nowrap;
+}
+
+/* Below 768px the rail loses its compact token scope; keep the heading above
+   the bumped control text instead of following the 17px root heading. */
+@media (max-width: 767px) {
+  .panelHeading h2 {
+    font-size: 15px;
+  }
 }
 
 .previewHeading h2 {
@@ -1593,6 +1561,7 @@
   overflow: hidden;
   color: var(--color-ink);
   font-size: var(--type-control);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1666,13 +1635,14 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--type-caption);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .sourceTab[aria-selected='true'] {
   border-bottom-color: var(--color-ink);
   background: transparent;
   color: var(--color-ink);
+  font-weight: 600;
 }
 
 .sourceTab:focus-visible {
@@ -1719,7 +1689,7 @@
   background: var(--color-surface-subtle);
   color: var(--color-ink);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--type-control);
 }
 
 .iconCatalogSearch input::placeholder {
@@ -1775,7 +1745,7 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   font-size: var(--type-caption);
-  font-weight: 620;
+  font-weight: 500;
   text-align: center;
   transition: background var(--motion-color), color var(--motion-color);
 }
@@ -1787,6 +1757,7 @@
 .iconCatalogFilters input:checked + span {
   background: var(--color-action-fill);
   color: var(--color-on-action-fill);
+  font-weight: 600;
 }
 
 .iconCatalogFilters input:focus-visible + span {
@@ -1977,7 +1948,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--type-control);
-  font-weight: 620;
+  font-weight: 500;
   transition: background var(--motion-color);
 }
 
@@ -2147,7 +2118,7 @@
   background: var(--color-surface-subtle);
   color: var(--color-ink);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--type-control);
 }
 
 .textSourceField select {
@@ -2272,7 +2243,7 @@
   background: var(--color-surface-subtle);
   color: var(--color-ink);
   font-family: var(--font-mono);
-  font-size: 16px;
+  font-size: var(--type-control);
   line-height: 1.4;
 }
 
@@ -2623,14 +2594,19 @@
 }
 
 .targetList strong {
-  font-size: 14px;
-  font-weight: 650;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: var(--type-caption);
+  font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .targetList small {
   overflow: hidden;
+  margin-top: 2px;
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--type-micro);
@@ -2696,7 +2672,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--type-control);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .targetCustomize {
@@ -2817,6 +2793,7 @@
 .targetScopes button[aria-pressed='true'] {
   background: var(--color-action-soft);
   color: var(--color-action-hover);
+  font-weight: 600;
 }
 
 .targetMobileNote,
@@ -2824,17 +2801,6 @@
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--color-hairline);
   background: var(--color-surface-subtle);
-}
-
-.targetList strong {
-  color: var(--color-ink);
-  font-size: var(--type-control);
-}
-
-.targetList small {
-  margin-top: 2px;
-  color: var(--color-text-secondary);
-  font-size: var(--type-caption);
 }
 
 .previewPanel {
