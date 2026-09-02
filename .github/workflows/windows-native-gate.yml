@@ -1,0 +1,47 @@
+# One-shot Windows Win32 native toolchain gate (issue #125).
+# Authorized by WINDOWS_NATIVE_GATE_RELEASE/v1: exactly ONE workflow_dispatch
+# run on this branch; attempt 1_OF_1; retry NONE; never merged to main.
+name: Windows Win32 native gate (one-shot)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-native-gate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native-gate:
+    name: Win32 official toolchain validation
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout pinned candidate SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: be04e80dca8ea7fa25dca564780360d255b68f16
+      - name: Checkout one-shot gate tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: one-shot/windows-native-gate-1
+          path: _gate
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci
+      - name: Run Win32 native verifier
+        run: node _gate/tests/toolchains/windows-win32/native-verifier.mjs
+      - name: Upload native evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-win32-native-evidence-attempt-1
+          path: _gate-work/evidence/
+          if-no-files-found: warn
+          retention-days: 30
