@@ -2849,6 +2849,6 @@ None — can start immediately.
 
 ## 部署
 - [x] D0. 关闭 sidebar-grok / sidebar-kimi herdr pane（证据完整性纪律）
-- [ ] D1. wrangler pages deploy dist
-- [ ] D2. 线上验收：200 + CSS 资产含 13px 标记
-- [ ] D3. scoped git add src/App.module.css + tasks/，commit + push main
+- [x] D1. wrangler pages deploy dist → https://d7a8eee8.icon-ai0.pages.dev（production/main，2026-09-02 15:00）
+- [x] D2. 线上验收（部分）：deployment 预览域全绿（homepage=新构建、CSS 106561B 含 13px scope、与本地 dist 逐字节一致）；用户 dashboard purge 后复验全绿：8/8 采样 text/css、首页引用新哈希、线上 CSS 与本地 dist 逐字节一致、13px scope 标记在线可验、HTTP 200（2026-09-02）
+- [x] D3. commit 2ca5482（仅 App.module.css + tasks/todo.md，git show --stat 核对干净）+ push origin main；CI「PR verification」随 push 触发
