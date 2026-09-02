@@ -1568,6 +1568,7 @@ export function App({
   const downloadReviewTreeRef = useRef<HTMLDivElement>(null)
   const previousDownloadReviewTreeFocusId = useRef<string | undefined>(undefined)
   const criticalUpdateNoticeRef = useRef<HTMLElement>(null)
+  const extrasGenerateButtonRef = useRef<HTMLButtonElement>(null)
   const pendingTargetFocus = useRef<Target | undefined>(undefined)
   const userActionGeneration = useRef(0)
   const sourceImportingRef = useRef(false)
@@ -3145,6 +3146,14 @@ export function App({
           : workbenchMessage('extras.error'),
       })
     }
+  }
+
+  function handleCancelExtras() {
+    extrasService.cancel('extras-user-cancelled')
+    setExtrasBundleState(undefined)
+    window.setTimeout(() => {
+      extrasGenerateButtonRef.current?.focus({ preventScroll: true })
+    }, 0)
   }
 
   function handleDownloadExtras() {
@@ -6456,6 +6465,7 @@ export function App({
       />
       <p id="extras-size-help" className={styles.visuallyHidden}>{wt('extras.sizeHelp')}</p>
       <button
+        ref={extrasGenerateButtonRef}
         className={styles.extrasGenerate}
         type="button"
         disabled={!project || activeExtrasBundleState?.state === 'pending'}
@@ -6463,6 +6473,15 @@ export function App({
       >
         {activeExtrasBundleState?.state === 'pending' ? wt('extras.generating') : wt('extras.generate')}
       </button>
+      {activeExtrasBundleState?.state === 'pending' ? (
+        <button
+          className={styles.extrasGenerate}
+          type="button"
+          onClick={handleCancelExtras}
+        >
+          {wt('extras.cancel')}
+        </button>
+      ) : null}
       {activeExtrasBundleState?.state === 'error' ? (
         <p role="alert">{displayWorkbenchCopy(activeExtrasBundleState.message)}</p>
       ) : null}
