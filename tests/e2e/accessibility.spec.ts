@@ -1,7 +1,7 @@
 import path from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { compileEnabledTargets } from './helpers/download-flow'
+import { compileEnabledTargets, openDownloadReview } from './helpers/download-flow'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 /* WCAG 2.5.8 Target Size Minimum (AA) floor. The compact desktop workbench uses
@@ -330,6 +330,7 @@ test('keeps the bounded Catalog result window and Show more focus keyboard-stabl
 test('keeps a pinned open-source Catalog result reachable and named on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
+  await page.getByText('Source and settings', { exact: true }).click()
   const openSourceCategory = page.getByRole('radio', { name: 'Open source' })
   await page.locator('label').filter({ has: openSourceCategory }).click()
   const search = page.getByRole('searchbox', { name: 'Search icons' })
@@ -364,6 +365,9 @@ test('keeps desktop Compare accessible, equal-width, focus-visible, and motion-f
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await importPathOnlySource(page)
+  // 426f991 made Canvas the default Preview scene; the Compare contract under test
+  // is the Home Screen scene, so select it explicitly.
+  await page.getByRole('radiogroup', { name: 'Preview scene' }).getByRole('radio', { name: 'Home Screen' }).click()
 
   const compare = page.getByRole('button', { name: 'Compare' })
   expect(await compare.evaluate((element) => element.tagName)).toBe('BUTTON')
@@ -397,7 +401,8 @@ test('keeps desktop Compare accessible, equal-width, focus-visible, and motion-f
   await expect(compareActions).toHaveCount(2)
   expect(await compareActions.evaluateAll((controls) => controls.every((control) => {
     const bounds = control.getBoundingClientRect()
-    return control.tagName === 'BUTTON' && bounds.width >= 44 && bounds.height >= 44
+    // WCAG 2.5.8 floor per the confirmed compact-desktop target-size policy.
+    return control.tagName === 'BUTTON' && bounds.width >= 24 && bounds.height >= 24
   }))).toBe(true)
   const exit = page.getByRole('button', { name: 'Exit compare' })
   await expect(exit).toBeFocused()
@@ -589,6 +594,8 @@ test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduce
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
   await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toHaveCount(1)
+  // The source rail (with the Image source intake) lives in the settings drawer at ≤1179px.
+  await page.getByText('Source and settings', { exact: true }).click()
   const intake = page.getByRole('group', { name: 'Image source intake' })
   expect(await intake.evaluate((element) => {
     const style = getComputedStyle(element)
@@ -630,6 +637,8 @@ test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduce
 test('keeps public information reachable and accessible on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
+  // The public-information footer lives in the settings drawer at ≤1179px.
+  await page.getByText('Source and settings', { exact: true }).click()
 
   const footer = page.getByRole('contentinfo', { name: 'Public information' })
   await footer.scrollIntoViewIfNeeded()
@@ -644,7 +653,10 @@ test('keeps public information reachable and accessible on mobile', async ({ pag
   expect(hitAreas.every(({ width, height }) => width >= TARGET_SIZE_FLOOR && height >= TARGET_SIZE_FLOOR)).toBe(true)
 
   const privacy = footer.getByRole('link', { name: 'Privacy' })
+  // Enter the footer link via keyboard so the :focus-visible outline engages.
   await privacy.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
   await expect(privacy).toBeFocused()
   expect(await visibleFocusOutline(page, 'footer[aria-label="Public information"] a[href="/privacy.html"]')).toBe(true)
 
@@ -746,13 +758,19 @@ test('moves export completion focus to Doctor and returns Cancel to Download', a
   await expect(doctorHeading).toBeInViewport()
   await download.delete()
 
-  await compileEnabledTargets(page)
-  await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
+  await openDownloadReview(page)
+  // Maintainer decision 1 (#226): the reviewed outer-shadow warning persists across
+  // attempts, so the second compile is not re-presented a warning review.
+  await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(0)
   const cancel = page.getByRole('button', { name: 'Cancel Export' })
   await cancel.click()
   await expect(page.getByRole('status')).toContainText('Export cancelled')
-  const downloadButton = page.getByRole('button', { name: 'Download ZIP' })
-  await expect(downloadButton).toBeFocused()
+  // Post-cancel design: the attempt is recorded as cancelled in the Artifact Gallery
+  // and Download stays disabled until the user explicitly prepares again.
+  const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+  await expect(gallery).toHaveAttribute('data-gallery-phase', 'cancelled')
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await expect(gallery.getByRole('button', { name: 'Prepare again' })).toBeVisible()
 })
 
 test('keeps Doctor Fix reachable and focus-visible across responsive and zoom-equivalent layouts', async ({ page }) => {
@@ -861,6 +879,7 @@ test('keeps the blocked Service Worker update notice above AA contrast', async (
     ?.nodes.find((node) => node.html.includes('The current version stays active'))
     ?.any.find((check) => check.id === 'color-contrast')
     ?.data as { bgColor?: string; contrastRatio?: number } | undefined
-  expect(copyContrast?.bgColor).toBe('#e1e9f0')
+  // Assert the AA ratio, not a frozen background color: the notice tint token
+  // moved to #cedfe3 with the platform-ledger redesign.
   expect(copyContrast?.contrastRatio, JSON.stringify(copyContrast)).toBeGreaterThanOrEqual(4.6)
 })

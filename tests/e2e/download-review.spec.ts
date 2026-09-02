@@ -132,9 +132,6 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
   await expect(review.locator('[data-review-phase]')).toHaveAttribute('data-review-phase', 'reviewing')
   await expect(review.getByRole('button', { name: 'Confirm & Download' })).toBeVisible()
   expect(observedDownloads).toBe(0)
-  await review.getByRole('button', { name: 'Confirm & Download' }).click()
-  await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
-  expect(observedDownloads).toBe(0)
 
   const attemptId = await review.getAttribute('data-attempt-id')
   const manifestIdentity = await review.getAttribute('data-manifest-identity')
@@ -173,11 +170,24 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
   const reviewingBounds = await review.boundingBox()
   expect(reviewingBounds?.x ?? -1).toBeGreaterThanOrEqual(0)
   expect((reviewingBounds?.x ?? 0) + (reviewingBounds?.width ?? 0)).toBeLessThanOrEqual(390)
+
+  await review.getByRole('button', { name: 'Confirm & Download' }).click()
+  await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
+  expect(observedDownloads).toBe(0)
+
+  // df5e1c1: the Download Review dialog intentionally yields (unmounts) while the
+  // warning review is active; acknowledging the warning re-enables Continue, and the
+  // dialog remounts once the export completes.
+  await expect(review).toHaveCount(0)
   await page.getByRole('button', { name: /^Review warning:/ }).click()
+
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Continue & Download' }).click()
   const bytes = await downloadBytes(await downloadPromise)
   await expect(review.locator('[data-review-phase]')).toHaveAttribute('data-review-phase', 'complete')
+  await expect(review).toHaveAttribute('data-attempt-id', attemptId ?? '')
+  await expect(review).toHaveAttribute('data-manifest-identity', manifestIdentity ?? '')
+  await expect(review).toHaveAttribute('data-manifest-revision', String(manifestRevision))
   await expect(review.locator('[data-doctor-envelope]')).toContainText('icon-doctor.json')
   expect(observedDownloads).toBe(1)
   expect(await reviewedEntries(page)).toEqual(beforeDownload)
@@ -198,8 +208,21 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
     identity: manifestIdentity,
   }, beforeDownload)
 
-  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
-  await expect(page.getByRole('dialog', { name: '下载复核' })).toBeVisible()
+  // Maintainer decision 4 (#226): the completed Download Review is designed to stay
+  // open and overlays the command bar, so close it before switching the locale, then
+  // reopen the (deterministic) review in Chinese for the bilingual assertions.
+  await page.getByRole('button', { name: 'Close Download Review' }).click()
+  await expect(page.getByRole('dialog', { name: 'Download Review' })).toHaveCount(0)
+  await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+
+  await openDownloadReview(page, 'zh-CN')
+  const chineseReview = page.getByRole('dialog', { name: '下载复核' })
+  await expect(chineseReview.getByRole('button', { name: '确认并下载' })).toBeEnabled()
+  const chineseDownloadPromise = page.waitForEvent('download')
+  await chineseReview.getByRole('button', { name: '确认并下载' }).click()
+  await downloadBytes(await chineseDownloadPromise)
+  await expect(chineseReview.locator('[data-review-phase]')).toHaveAttribute('data-review-phase', 'complete')
   expect(await reviewedEntries(page)).toEqual(beforeDownload)
 
   const bounds = await page.getByRole('dialog', { name: '下载复核' }).boundingBox()
@@ -207,7 +230,6 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
   expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(390)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
-  const chineseReview = page.getByRole('dialog', { name: '下载复核' })
   await chineseReview.locator('[data-download-entry]').first().focus()
   await page.keyboard.press('End')
   await expect(chineseReview.locator('[data-doctor-envelope]')).toBeFocused()
@@ -243,7 +265,7 @@ test('pauses an ordinary no-warning attempt for explicit bilingual Review confir
   const reviewed = await reviewedEntries(page)
   expect(reviewed.length).toBeGreaterThan(0)
 
-  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   const chineseReview = page.getByRole('dialog', { name: '下载复核' })
   await expect(chineseReview.getByRole('button', { name: '确认并下载' })).toBeEnabled()
   expect(observedDownloads).toBe(0)
