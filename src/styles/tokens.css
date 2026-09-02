@@ -12,15 +12,15 @@
   --color-ink: #121316;
   --color-text: rgb(18 19 22 / 88%);
   --color-text-secondary: #5d616a;
-  --color-text-tertiary: #8b909a;
+  --color-text-tertiary: #676c77;
   --color-hairline: #d5d7dc;
   --color-hairline-strong: #b9bdc5;
-  --color-action: #0b7a8a;
+  --color-action: #0a6a78;
   --color-action-fill: #121316;
   --color-on-action-fill: #eeeff1;
   --color-action-hover: #095f6b;
   --color-action-soft: rgb(11 122 138 / 14%);
-  --color-success: #1f7a45;
+  --color-success: #1c6e3e;
   --color-warning: #8a4b00;
   --color-error: #c0172a;
   --color-info: #0b7a8a;
@@ -107,7 +107,7 @@
   --color-ink: #eeeff1;
   --color-text: rgb(238 239 241 / 88%);
   --color-text-secondary: #aeb2ba;
-  --color-text-tertiary: #7d828c;
+  --color-text-tertiary: #898d96;
   --color-hairline: #303239;
   --color-hairline-strong: #4a4d56;
   --color-action: #45bdca;
@@ -145,7 +145,7 @@
     --color-ink: #eeeff1;
     --color-text: rgb(238 239 241 / 88%);
     --color-text-secondary: #aeb2ba;
-    --color-text-tertiary: #7d828c;
+    --color-text-tertiary: #898d96;
     --color-hairline: #303239;
     --color-hairline-strong: #4a4d56;
     --color-action: #45bdca;
