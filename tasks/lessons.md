@@ -407,6 +407,11 @@
 - Firefox offline emulation can reject navigation before a controlled Service Worker handles it; stopped-origin acceptance should keep the context online, install one exact-document fast-fail route whose callback count must stay zero, then use an explicit no-Service-Worker control to prove the sentinel fires.
 - Playwright stopped-origin semantics are engine-specific: validate each strategy with a controlled-Service-Worker positive and no-Service-Worker negative, require `browserName` at the helper type boundary, and reject unknown engines instead of silently sharing a route or offline protocol assumption.
 
+# Issue #84 serial release wrapper lessons
+
+- The release test wrapper is serial by policy (`--test-concurrency=1`); do not chase fixture proxies for concurrency-only envelopes — four bounded #84 successors failed because a child-side stderr flush cannot prove parent-parser consumption inside the unchanged 80 ms readiness window.
+- Concurrent stability of the release wrapper requires the parent-parser initial-byte acknowledgement seam as a fresh maintainer decision; until then it is a documented non-goal, not an implementation target.
+
 # Issue #96 WebKit production verifier lessons
 
 - A CONNECT rejected by a test-only localhost cutoff proxy is not an origin fallback. Keep local `rejectedAttempts` as diagnostics, but judge the offline authority boundary by zero post-cutoff successful upstream connections and zero bytes forwarded to the frozen origin; do not turn connection-pool retry noise into a stricter product contract.
