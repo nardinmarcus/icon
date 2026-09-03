@@ -10,6 +10,10 @@ export default defineConfig({
   testIgnore: 'tests/e2e/iconify-offline.spec.ts',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
+  // #240: the candidate-grade full-serial three-engine gate (~20 min) produces
+  // a rolling ~1 load-timing flake per run at Playwright's default 5s expect
+  // window; assertions are unchanged, only the state-wait window grows.
+  expect: { timeout: 15_000 },
   workers: process.env.CI ? 1 : undefined,
   retries: process.env.CI ? 2 : 0,
   reporter: 'html',
