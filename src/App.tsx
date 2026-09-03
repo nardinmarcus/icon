@@ -1535,6 +1535,12 @@ export function App({
   const [rawSvgError, setRawSvgError] = useState<string>()
   const [textDraft, setTextDraft] = useState('')
   const [textFontId, setTextFontId] = useState(defaultSourceFontId)
+  const textDraftRef = useRef(textDraft)
+  const textFontIdRef = useRef(textFontId)
+  useEffect(() => {
+    textDraftRef.current = textDraft
+    textFontIdRef.current = textFontId
+  })
   const textComposing = useRef(false)
   const [textCompositionActive, setTextCompositionActive] = useState(false)
   const textCompositionCommit = useRef<string | undefined>(undefined)
@@ -2541,7 +2547,20 @@ export function App({
     setCachedFontIds((previous) => new Set([...previous, ...states.flatMap(([id, cached]) => cached ? [id] : [])]))
     setFontCacheChecked(true)
   }, [])
-  const syncTextDraftFromProject = useCallback((nextProject: ProjectDocument | undefined) => {
+  const syncTextDraftFromProject = useCallback((nextProject: ProjectDocument | undefined, options?: Readonly<{ preserveDirtyDraft?: boolean }>) => {
+    if (options?.preserveDirtyDraft) {
+      // User input wins: a recovery restore landing after in-flight edits must
+      // not silently discard the draft. The dirty-draft badge already surfaces
+      // the divergence between the draft and the restored committed source.
+      // Dirtiness is measured against the pre-restore committed source, so an
+      // untouched draft still receives the restored text normally.
+      const present = historyRef.current?.present
+      const committed = present?.source.kind === 'text' ? present.source : undefined
+      const draftDirty = committed
+        ? textDraftRef.current !== committed.intent.text || textFontIdRef.current !== committed.intent.font.id
+        : textDraftRef.current.length > 0
+      if (draftDirty) return
+    }
     textCompilationGeneration.current += 1
     textComposing.current = false
     setTextCompositionActive(false)
@@ -2629,7 +2648,7 @@ export function App({
         setActiveTarget(firstEnabledSupportedTarget(outcome.project.project))
         setCustomizeOpen(false)
         if (sourceViewGeneration.current === viewGeneration) setSourceView(sourceViewForProject(outcome.project.project))
-        if (textDraftGeneration.current === draftGeneration) syncTextDraftFromProject(outcome.project.project)
+        if (textDraftGeneration.current === draftGeneration) syncTextDraftFromProject(outcome.project.project, { preserveDirtyDraft: true })
         updateStatus(workbenchMessage('status.recoveryRestored'))
       } else {
         setSavedProject(undefined)
