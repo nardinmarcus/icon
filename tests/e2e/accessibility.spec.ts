@@ -777,6 +777,10 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
 }
 
 test('moves export completion focus to Doctor and returns Cancel to Download', async ({ page }) => {
+  // Two full compiles with the Drop Shadow effect on a fresh page; under
+  // full-serial webkit load the first review materialization has exceeded
+  // the 30s default (same budget family as the a11y 801 Doctor Fix loop).
+  test.setTimeout(180_000)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await importPathOnlySource(page)

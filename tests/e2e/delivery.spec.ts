@@ -280,10 +280,10 @@ async function previewPixelEvidence(page: Page): Promise<Readonly<{
   return canvasPixelEvidence(page.getByLabel('Rendered icon preview', { exact: true }))
 }
 
-async function expectCurrentSource(page: Page, name: string, detail: string): Promise<void> {
+async function expectCurrentSource(page: Page, name: string, detail: string, timeout = 5_000): Promise<void> {
   const currentSource = page.getByRole('group', { name: 'Current source' })
-  await expect(currentSource).toContainText(name)
-  await expect(currentSource).toContainText(detail)
+  await expect(currentSource).toContainText(name, { timeout })
+  await expect(currentSource).toContainText(detail, { timeout })
 }
 
 type ImageSourceTransport = 'choose' | 'drop' | 'paste'
@@ -1020,7 +1020,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   })
   await expect(cachedLucide).toBeVisible()
   await cachedLucide.click()
-  await expectCurrentSource(page, 'Icon', 'Lucide · outline · ISC')
+  await expectCurrentSource(page, 'Icon', 'Lucide · outline · ISC', 20_000)
   await page.getByLabel('Icon color').fill('#654321')
   await expect(page.getByLabel('Icon color')).toHaveValue('#654321')
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
@@ -1043,7 +1043,10 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     name: 'Home material-symbols · Material Symbols · filled Apache-2.0',
     exact: true,
   }).click()
-  await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
+  // Offline resolve over Cache Storage under full-serial webkit load has
+  // exceeded the 5s default window; give this most load-sensitive selection
+  // an explicit state-based budget (same family as the a11y 801/618 budgets).
+  await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0', 20_000)
   await page.getByLabel('Open Project').setInputFiles({
     name: 'Air-Vent.icon-project',
     mimeType: 'application/vnd.icon-project+zip',
