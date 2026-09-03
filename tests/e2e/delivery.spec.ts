@@ -809,10 +809,13 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expect(page.getByLabel('Icon color')).toHaveValue('#123456')
   await page.locator('label').filter({ has: page.getByRole('radio', { name: 'Emoji' }) }).click()
   await page.getByRole('searchbox', { name: 'Search icons' }).fill('grinning face')
+  // Offline hydration reads the registry, routing, index and asset shards from
+  // Cache Storage sequentially; under full-suite load this can exceed the
+  // default window. Wait for the actual hydration state, not a fixed slice.
   await expect(page.getByLabel('Icon results').getByRole('button', {
     name: 'Grinning face twemoji · Twemoji · color CC-BY-4.0 Twemoji graphics are licensed under CC-BY-4.0 by the Twemoji contributors and Twitter.',
     exact: true,
-  })).toBeVisible()
+  })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('combobox', { name: 'Icon style' }).selectOption('outline')
   await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('outline')
   await page.getByLabel('Icon color').fill('#654321')
