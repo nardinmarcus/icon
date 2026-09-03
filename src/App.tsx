@@ -11,6 +11,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from 'react'
 import styles from './App.module.css'
 import { IconError } from './core/IconError'
@@ -5886,6 +5887,7 @@ export function App({
     canvasLabel: string,
     testId: string,
     includeGuidance: boolean,
+    calibrationLegendNode?: ReactNode,
   ) => (
     <div
       className={`${styles.sceneFrame} ${previewScene === 'home-screen' ? styles.homeScreenScene : styles.canvasScene}`}
@@ -5907,6 +5909,7 @@ export function App({
         />
         {renderCalibrationOverlay()}
       </div>
+      {calibrationLegendNode}
       {includeGuidance ? previewScene === 'home-screen' ? (
         <p
           className={styles.homeScreenGuidance}
@@ -6390,7 +6393,7 @@ export function App({
                       <p>{activeTargetName} / {activeScopeName} · {activeSceneName}</p>
                       <strong data-delivery={delivery === 'Delivered' ? 'delivered' : 'preview-only'}>{deliveryLabel}</strong>
                     </div>
-                    <div className={`${styles.previewComposition} ${styles.compareComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
+                    <div className={`${styles.previewComposition} ${styles.compareComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}>
                       {renderSceneFrame(
                         pane.reference,
                         wt('preview.renderedIconPreview', { pane: pane.label }),
@@ -6407,9 +6410,8 @@ export function App({
           </div>
         ) : (
           <div className={styles.stageColumn}>
-            <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''} ${calibrationGuideContext ? styles.previewCompositionWithCalibration : ''}`}>
-              {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true)}
-              {calibrationLegend}
+            <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}>
+              {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true, calibrationLegend)}
             </div>
             <div className={styles.sizeLadder} aria-hidden="true">
               {[48, 32, 16].map((px, index) => (
