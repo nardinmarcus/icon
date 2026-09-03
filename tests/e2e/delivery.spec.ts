@@ -809,10 +809,13 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expect(page.getByLabel('Icon color')).toHaveValue('#123456')
   await page.locator('label').filter({ has: page.getByRole('radio', { name: 'Emoji' }) }).click()
   await page.getByRole('searchbox', { name: 'Search icons' }).fill('grinning face')
+  // Offline hydration reads the registry, routing, index and asset shards from
+  // Cache Storage sequentially; under full-suite load this can exceed the
+  // default window. Wait for the actual hydration state, not a fixed slice.
   await expect(page.getByLabel('Icon results').getByRole('button', {
     name: 'Grinning face twemoji · Twemoji · color CC-BY-4.0 Twemoji graphics are licensed under CC-BY-4.0 by the Twemoji contributors and Twitter.',
     exact: true,
-  })).toBeVisible()
+  })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('combobox', { name: 'Icon style' }).selectOption('outline')
   await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('outline')
   await page.getByLabel('Icon color').fill('#654321')
@@ -2335,7 +2338,11 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   expect(fontRequests).toHaveLength(compiledFontRequestCount)
 
   await textInput.fill('中')
-  await expect(page.getByRole('alert')).toContainText('1–12 ASCII characters')
+  // The bundled-font compile is debounced and heavy; under full-suite serial
+  // load it can exceed the default 5s actionability window on slower engines.
+  await expect
+    .poll(async () => page.getByRole('alert').textContent(), { timeout: 20_000 })
+    .toContain('1–12 ASCII characters')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   await textInput.fill('ICON 42')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
@@ -3517,7 +3524,8 @@ test('keeps the mobile workflow DOM order aligned with its fixed export rail', a
   const effectLabels = page.getByRole('group', { name: 'Effect' }).locator('label')
   await expect(effectLabels).toHaveCount(4)
   for (let index = 0; index < 4; index += 1) {
-    await expect.poll(async () => (await effectLabels.nth(index).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    // Gecko/blink report bounding boxes in fractional layout units; compare at whole-pixel precision.
+    await expect.poll(async () => Math.round((await effectLabels.nth(index).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   }
   const firstEffect = await effectLabels.nth(0).boundingBox()
   const thirdEffect = await effectLabels.nth(2).boundingBox()
@@ -3528,7 +3536,8 @@ test('keeps the mobile workflow DOM order aligned with its fixed export rail', a
   const fontSelect = page.getByRole('combobox', { name: 'Font' })
   const useText = page.getByRole('button', { name: 'Use Text' })
   for (const control of [textInput, fontSelect, useText]) {
-    await expect.poll(async () => (await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    // Same whole-pixel precision: firefox can report 43.99996px for a min-height:44px control.
+    await expect.poll(async () => Math.round((await control.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   }
   expect(await textInput.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')
   expect(await fontSelect.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')

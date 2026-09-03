@@ -591,11 +591,36 @@ function RecipeNumericInput({
   const displayedValue = String(Math.round(value))
   const activeDraft = draft?.field === field ? draft : undefined
   const errorId = `${field}-numeric-error`
+  // Uncontrolled while editing: the DOM holds the truth, so an interleaved
+  // render (async status, automation fill) can never swallow in-flight input.
+  // External value changes (project load, preset, undo) sync the DOM only when
+  // the field is not focused.
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const shownValueRef = useRef(displayedValue)
+  useEffect(() => {
+    const element = inputRef.current
+    if (!element) return
+    if (activeDraft) {
+      // Editing: the DOM holds the user's draft and stays untouched.
+      shownValueRef.current = element.value
+      return
+    }
+    if (document.activeElement === element) return
+    if (shownValueRef.current === displayedValue) return
+    element.value = displayedValue
+    shownValueRef.current = displayedValue
+  })
+  const writeShown = (next: string) => {
+    const element = inputRef.current
+    if (element) element.value = next
+    shownValueRef.current = next
+  }
   return (
     <div className={styles.recipeNumericControl}>
       <label className={styles.recipeNumericField}>
         <span className={styles.visuallyHidden}>{label}</span>
         <input
+          ref={inputRef}
           type="text"
           role="spinbutton"
           inputMode="text"
@@ -607,10 +632,11 @@ function RecipeNumericInput({
           aria-valuetext={`${displayedValue}${unit}`}
           aria-invalid={Boolean(activeDraft?.error)}
           aria-describedby={activeDraft?.error ? errorId : undefined}
-          value={activeDraft?.value ?? displayedValue}
+          defaultValue={displayedValue}
           disabled={disabled}
           onFocus={(event) => onBegin(field, event.currentTarget.value)}
           onChange={(event) => {
+            shownValueRef.current = event.target.value
             const nextDraft = event.target.value
             const trimmed = nextDraft.trim()
             const incomplete = trimmed === ''
@@ -659,6 +685,7 @@ function RecipeNumericInput({
                 : Math.round(value)
               const next = base + (event.key === 'ArrowUp' ? 1 : -1)
               if (next < min || next > max) return
+              writeShown(String(next))
               onDraft({ field, value: String(next) })
               onValidChange(next, event.timeStamp)
             }
@@ -1545,6 +1572,7 @@ export function App({
   const [activeTarget, setActiveTarget] = useState<Target>('android')
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
   const [customizeOpen, setCustomizeOpen] = useState(false)
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false)
   const [inspectorOpen, setInspectorOpen] = useState(true)
   const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
   const [previewScene, setPreviewScene] = useState<PreviewScene>('canvas')
@@ -7356,8 +7384,20 @@ export function App({
             <aside className={styles.scenarioRail} aria-label={wt('workbench.scenarioRegion')}>
               {scenarioGalleryPanel}
             </aside>
-            <details className={styles.mobileSettingsDrawer}>
-              <summary>{wt('workbench.settingsRegion')}</summary>
+            <details
+              className={styles.mobileSettingsDrawer}
+              open={mobileSettingsOpen}
+              onToggle={(event) => setMobileSettingsOpen(event.currentTarget.open)}
+            >
+              <summary
+                onClick={(event) => {
+                  // Controlled drawer: commit the toggle synchronously in the click task.
+                  // The native summary toggle dispatches its toggle event asynchronously,
+                  // which a recovery remount can outrun on slower engines, losing the open.
+                  event.preventDefault()
+                  setMobileSettingsOpen((open) => !open)
+                }}
+              >{wt('workbench.settingsRegion')}</summary>
               <aside className={styles.settingsRail} aria-label={wt('workbench.settingsRegion')}>
                 {sourcePanel}
                 {foregroundPanel}

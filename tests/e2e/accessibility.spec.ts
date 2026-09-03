@@ -20,10 +20,15 @@ test.beforeEach(async ({ page }) => {
 
 async function importPathOnlySource(page: Page): Promise<void> {
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
-  // Bounded, state-based open: a recovery-driven remount can reset the
-  // uncontrolled drawer right after the summary click on slower engines.
-  for (let attempt = 0; attempt < 3 && !(await imageTab.isVisible()); attempt += 1) {
-    await page.getByText('Source and settings', { exact: true }).click()
+  const drawer = page.locator('details').filter({ has: page.getByText('Source and settings', { exact: true }) })
+  // State-based open: the drawer open attribute is the controlled product state.
+  // Under full-suite load a summary click can land on a node a recovery remount
+  // just replaced, so the click is retried until the drawer actually opens.
+  for (let attempt = 0; attempt < 5 && !(await imageTab.isVisible()); attempt += 1) {
+    // dispatchEvent resolves the live node at dispatch time; a coordinate click
+    // can land on a node a recovery remount just replaced under full-suite load.
+    await page.getByText('Source and settings', { exact: true }).dispatchEvent('click')
+    await expect.poll(async () => (await drawer.getAttribute('open')) !== null, { timeout: 10_000 }).toBe(true)
     await expect(imageTab).toBeVisible()
   }
   await imageTab.click()
@@ -44,6 +49,10 @@ async function expectNoWcagViolations(page: Page, state: string, include?: strin
   // card presentation, then settle one frame. (Bounded: a hung image must not
   // wedge the gate.)
   await page.evaluate(async () => {
+    // Deterministic presentation: measure from a top-of-page scroll rest so a
+    // mid-scroll chip resting under the sticky app bar is not flagged as an
+    // occluded touch target (same convention as the a11y 88 tablet fix).
+    window.scrollTo(0, 0)
     const imagesDecoded = Promise.all([...document.images].map((img) => (
       img.complete
         ? Promise.resolve()
