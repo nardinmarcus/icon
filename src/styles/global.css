@@ -46,6 +46,17 @@ a {
   outline-offset: 3px;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 ::selection {
   background: var(--color-action-soft);
   color: var(--color-ink);
@@ -59,5 +70,10 @@ a {
     inset: auto;
     height: auto;
     overflow: visible;
+  }
+
+  /* Keep auto-scrolled content clear of the sticky app bar. */
+  html {
+    scroll-padding-top: calc(52px + env(safe-area-inset-top));
   }
 }

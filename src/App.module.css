@@ -3295,8 +3295,8 @@
 
 .scenarioPreview canvas {
   display: block;
-  width: var(--control-h);
-  height: var(--control-h);
+  width: max(34px, var(--control-h));
+  height: max(34px, var(--control-h));
   border-radius: var(--radius-utility);
   box-shadow: 0 8px 20px -10px rgb(0 0 0 / 70%);
 }
@@ -3316,8 +3316,6 @@
 }
 
 .scenarioPreview[data-scenario='web-favicon'] canvas {
-  width: 34px;
-  height: 34px;
   border-radius: var(--radius-utility);
 }
 

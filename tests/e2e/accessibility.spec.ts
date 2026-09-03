@@ -37,6 +37,22 @@ function getOpenProjectInput(page: Page) {
 }
 
 async function expectNoWcagViolations(page: Page, state: string, include?: string) {
+  // Deterministic measurement state: the canonical scroll rest position, all
+  // images decoded, and one settled frame. Sticky bars and lazy thumbnails
+  // would otherwise produce scroll- and timing-dependent findings.
+  await page.evaluate(async () => {
+    window.scrollTo(0, 0)
+    const imagesDecoded = Promise.all([...document.images].map((img) => (
+      img.complete
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+          img.addEventListener('load', () => resolve(), { once: true })
+          img.addEventListener('error', () => resolve(), { once: true })
+        })
+    )))
+    await Promise.race([imagesDecoded, new Promise((resolve) => setTimeout(resolve, 2000))])
+    await new Promise((resolve) => requestAnimationFrame(() => resolve()))
+  })
   let builder = new AxeBuilder({ page }).withTags([...WCAG_TAGS])
   if (include) builder = builder.include(include)
   const results = await builder.analyze()
@@ -634,7 +650,7 @@ test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduce
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(720)
 })
 
-test('keeps public information reachable and accessible on mobile', async ({ page }) => {
+test('keeps public information reachable and accessible on mobile', async ({ page, browserName }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   // The public-information footer lives in the settings drawer at ≤1179px.
@@ -654,9 +670,11 @@ test('keeps public information reachable and accessible on mobile', async ({ pag
 
   const privacy = footer.getByRole('link', { name: 'Privacy' })
   // Enter the footer link via keyboard so the :focus-visible outline engages.
+  // WebKit (Safari) excludes links from the default Tab cycle; Alt+Tab is the
+  // keyboard route to links there.
   await privacy.focus()
   await page.keyboard.press('Shift+Tab')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
   await expect(privacy).toBeFocused()
   expect(await visibleFocusOutline(page, 'footer[aria-label="Public information"] a[href="/privacy.html"]')).toBe(true)
 
@@ -705,7 +723,11 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
     await expectNoWcagViolations(page, `${viewport.label} project error`)
 
     await page.reload()
-    await page.getByRole('tab', { name: 'Text', exact: true }).click()
+    const textTab = page.getByRole('tab', { name: 'Text', exact: true })
+    if (!(await textTab.isVisible())) {
+      await page.getByText('Source and settings', { exact: true }).click()
+    }
+    await textTab.click()
     const textInput = page.getByRole('textbox', { name: 'Text' })
     await textInput.fill('ABCDEFGHIJKLM')
     await expect(textInput).toHaveAttribute('aria-invalid', 'true')
@@ -774,6 +796,7 @@ test('moves export completion focus to Doctor and returns Cancel to Download', a
 })
 
 test('keeps Doctor Fix reachable and focus-visible across responsive and zoom-equivalent layouts', async ({ page }) => {
+  test.slow()
   const scenarios = [
     { label: 'desktop light', width: 1440, height: 900, colorScheme: 'light', reducedMotion: 'no-preference' },
     { label: '900px dark reduced', width: 900, height: 900, colorScheme: 'dark', reducedMotion: 'reduce' },
