@@ -401,6 +401,13 @@ export function createOpenSourceIconRegistry(dependencies: Readonly<{
     }
   }
 
+  function hasNewerLivePending(url: string, generation: number): boolean {
+    for (const [key, other] of pendingLoads) {
+      if (key.endsWith(url) && other.generation > generation && hasActiveConsumer(other)) return true
+    }
+    return false
+  }
+
   async function rollbackPersistedBytes(pending: PendingLoad, url: string): Promise<void> {
     while (true) {
       const rollback = cacheRollbacks.get(url)
@@ -416,6 +423,11 @@ export function createOpenSourceIconRegistry(dependencies: Readonly<{
         continue
       }
       if ((authorizedCacheGenerations.get(url) ?? 0) > pending.generation) return
+      // A live consumer may already have adopted these exact verified bytes through a
+      // cache hit (into the in-memory verified layer) or be resolving them in flight.
+      // The entry then backs that live authority and the offline-repeat contract, so it
+      // is no longer this superseded load's trace to remove.
+      if (verifiedValues.has(url) || hasNewerLivePending(url, pending.generation)) return
       const ownedRollback = cache.delete(url).catch(() => undefined)
       cacheRollbacks.set(url, ownedRollback)
       try {

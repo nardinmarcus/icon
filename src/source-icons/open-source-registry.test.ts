@@ -462,6 +462,51 @@ describe('pinned open-source icon registry', () => {
     expect([...stored.keys()].some((url) => /lucide-index-/.test(url))).toBe(false)
   })
 
+  it('keeps verified bytes adopted by a replacement consumer when the superseded writer rolls back', async () => {
+    const stored = new Map<string, Uint8Array>()
+    let releaseRegistryPut!: () => void
+    let markRegistryPutStarted!: () => void
+    const registryPutStarted = new Promise<void>((resolve) => { markRegistryPutStarted = resolve })
+    const registryPutGate = new Promise<void>((resolve) => { releaseRegistryPut = resolve })
+    const cache: OpenSourceIconByteCache = {
+      async get(url) { return stored.get(url)?.slice() },
+      async put(url, bytes) {
+        stored.set(url, bytes.slice())
+        if (url === OPEN_SOURCE_ICON_REGISTRY_URL) {
+          markRegistryPutStarted()
+          await registryPutGate
+        }
+      },
+      async delete(url) { stored.delete(url) },
+    }
+    const registry = createOpenSourceIconRegistry({ cache, fetchBytes: publicBytes })
+    const supersededController = new AbortController()
+    const superseded = registry.search({ query: 'air vent', limit: 24, signal: supersededController.signal })
+    await registryPutStarted
+
+    supersededController.abort(new DOMException('old superseded', 'AbortError'))
+    const replacement = registry.search({ query: 'air vent', limit: 24 })
+    releaseRegistryPut()
+
+    await expect(superseded).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(replacement).resolves.toMatchObject({
+      entries: expect.arrayContaining([expect.objectContaining({ provider: 'lucide', iconId: 'air-vent' })]),
+    })
+    await registry.resolve({ provider: 'lucide', collectionId: 'lucide', iconId: 'air-vent', variant: 'outline' })
+
+    expect(stored.has(OPEN_SOURCE_ICON_REGISTRY_URL)).toBe(true)
+    const offline = createOpenSourceIconRegistry({
+      cache,
+      async fetchBytes() { throw new Error('network unavailable') },
+    })
+    await expect(offline.searchCached({ query: 'air vent', limit: 24 })).resolves.toMatchObject({
+      entries: expect.arrayContaining([expect.objectContaining({ provider: 'lucide', iconId: 'air-vent' })]),
+    })
+    await expect(offline.resolve({
+      provider: 'lucide', collectionId: 'lucide', iconId: 'air-vent', variant: 'outline',
+    })).resolves.toMatchObject({ rawSvg: expect.stringContaining('lucide-air-vent') })
+  })
+
   it('keeps verified search results usable while announcing that cache persistence failed', async () => {
     const registry = createOpenSourceIconRegistry({
       cache: {
