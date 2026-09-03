@@ -479,9 +479,7 @@
     --type-control: 13px;
   }
 
-  .settingsRail input:not([type='range']),
-  .settingsRail select,
-  .settingsRail textarea {
+  .settingsRail :is(input, select, textarea):not([type='range']) {
     font-size: max(16px, var(--type-control));
   }
 }

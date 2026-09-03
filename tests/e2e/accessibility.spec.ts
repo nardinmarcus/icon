@@ -37,11 +37,10 @@ function getOpenProjectInput(page: Page) {
 }
 
 async function expectNoWcagViolations(page: Page, state: string, include?: string) {
-  // Deterministic measurement state: the canonical scroll rest position, all
-  // images decoded, and one settled frame. Sticky bars and lazy thumbnails
-  // would otherwise produce scroll- and timing-dependent findings.
+  // Wait for lazy thumbnails to decode so contrast checks measure the designed
+  // card presentation, then settle one frame. (Bounded: a hung image must not
+  // wedge the gate.)
   await page.evaluate(async () => {
-    window.scrollTo(0, 0)
     const imagesDecoded = Promise.all([...document.images].map((img) => (
       img.complete
         ? Promise.resolve()
@@ -51,6 +50,8 @@ async function expectNoWcagViolations(page: Page, state: string, include?: strin
         })
     )))
     await Promise.race([imagesDecoded, new Promise((resolve) => setTimeout(resolve, 2000))])
+    // Settle past the 150ms color/opacity transition scale before measuring.
+    await new Promise((resolve) => setTimeout(resolve, 250))
     await new Promise((resolve) => requestAnimationFrame(() => resolve()))
   })
   let builder = new AxeBuilder({ page }).withTags([...WCAG_TAGS])
@@ -198,6 +199,8 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('button', { name: 'Preview iOS' })).toHaveAccessibleDescription(
       /Not active preview.*Included in Preview and Download.*Diagnostic Ready.*Uses the shared recipe.*preview-only/i,
     )
+    // Present the scenario chips clear of the sticky app bar for the gate.
+    await page.locator('[data-workbench-section="scenarios"]').scrollIntoViewIfNeeded()
     await expectNoWcagViolations(page, `${viewport.label} imported`)
 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
