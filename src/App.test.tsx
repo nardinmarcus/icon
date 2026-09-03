@@ -2919,6 +2919,46 @@ describe('App', () => {
     expect(compiler.compile).not.toHaveBeenCalled()
   })
 
+  it('keeps an in-flight Text draft when a recovery restore lands after the edit', async () => {
+    const project = createDefaultProject(compiledText('ICON 42', 'press-start-2p'), { kind: 'text' })
+    const compiler = {
+      compile: vi.fn(async (request: Readonly<{ text: string; fontId: string }>) => compiledText(request.text, request.fontId)),
+    }
+    const initialRecovery = {
+      load: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    let resolveLateLoad: (outcome: unknown) => void = () => undefined
+    const lateRecovery = {
+      load: vi.fn(() => new Promise((resolve) => { resolveLateLoad = resolve })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    const view = render(<App recovery={initialRecovery} textCompiler={compiler as never} />)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    const input = screen.getByRole('textbox', { name: 'Text' })
+    fireEvent.change(input, { target: { value: 'USER TEXT' } })
+    expect(await screen.findByText(/Coverage complete · 9 characters/)).toBeVisible()
+
+    // A recovery run starts after the in-flight draft exists (identity change
+    // re-runs the load effect, as under full-suite load) and its resolution
+    // lands late, after the edit.
+    view.rerender(<App recovery={lateRecovery} textCompiler={compiler as never} />)
+    await act(async () => {
+      resolveLateLoad({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })
+    })
+
+    // User input wins: the late restore must not clobber the dirty draft.
+    expect(input).toHaveValue('USER TEXT')
+    expect(screen.getByText('Draft not applied · Apply before Save or Download.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Update Text' })).toBeEnabled()
+  })
+
   it('keeps only the newest asynchronous Text compilation result', async () => {
     let releaseSlow: ((source: ImportedText) => void) | undefined
     const slow = new Promise<ImportedText>((resolve) => { releaseSlow = resolve })
