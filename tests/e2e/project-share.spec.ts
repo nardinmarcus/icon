@@ -85,16 +85,20 @@ test('shares only the exact canonical Save file without a second download', asyn
   await page.goto('/')
   await page.getByLabel('Choose source image').setInputFiles(fixture)
   await openFileMenu(page)
+  const saveButton = page.getByRole('button', { name: 'Save Project' })
+  await expect(saveButton).toBeEnabled()
 
   const savePromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save Project' }).click()
+  await saveButton.click()
   const saved = await savePromise
   const savedBytes = await downloadBytes(saved)
   expect(saved.suggestedFilename()).toBe('path-only.icon-project')
 
   let laterDownloads = 0
   page.on('download', () => { laterDownloads += 1 })
-  await page.getByRole('button', { name: 'Share Project' }).click()
+  const shareButton = page.getByRole('button', { name: 'Share Project' })
+  await expect(shareButton).toBeEnabled()
+  await shareButton.click()
   await expect(page.getByRole('status')).toContainText('Project shared · exact project file handed to the system')
 
   const record = await shareRecord(page)
@@ -111,14 +115,23 @@ test('shares only the exact canonical Save file without a second download', asyn
 })
 
 test('falls back offline to one canonical local download when file sharing is unavailable', async ({ context, page }) => {
+  // The offline-share journey is load-sensitive end to end (gate pre-verification
+  // exceeded the default 30s timeout while 'Share Project' awaited import
+  // completion); give the whole journey headroom.
+  test.slow()
   await installShareStub(page, 'unavailable')
   await page.goto('/')
   await page.getByLabel('Choose source image').setInputFiles(fixture)
   await openFileMenu(page)
   await context.setOffline(true)
 
+  // The import flips !project/busy transiently and the offline flip can land
+  // mid-import under full-suite load; anchor on the control's enabled state
+  // instead of relying on click actionability alone.
+  const shareButton = page.getByRole('button', { name: 'Share Project' })
+  await expect(shareButton).toBeEnabled({ timeout: 30_000 })
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Share Project' }).click()
+  await shareButton.click()
   const fallback = await downloadPromise
 
   expect(fallback.suggestedFilename()).toBe('path-only.icon-project')
