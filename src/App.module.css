@@ -3699,9 +3699,7 @@
 }
 
 .compareComposition,
-.compareComposition.previewCompositionHome,
-.compareComposition.previewCompositionWithCalibration,
-.stage[data-scene='canvas'] .compareComposition.previewCompositionWithCalibration {
+.compareComposition.previewCompositionHome {
   width: min(100%, 330px, 27dvh);
   justify-self: center;
 }
@@ -3727,12 +3725,8 @@
   width: min(480px, 92%, 52dvh);
 }
 
-.previewCompositionWithCalibration {
+.stage > .stageColumn > .previewComposition {
   width: min(420px, 72%, 44dvh);
-}
-
-.stage[data-scene='canvas'] .previewCompositionWithCalibration {
-  width: min(360px, 66%, 38dvh);
 }
 
 .previewSurface,
@@ -3823,6 +3817,7 @@
 
 .canvasScene {
   gap: var(--space-2);
+  padding: clamp(var(--space-3), 2.5vw, var(--space-5));
 }
 
 .canvasScene .previewSurface {
@@ -3841,7 +3836,7 @@
 
 .homeScreenScene .previewSurface {
   z-index: 1;
-  width: min(68%, 292px);
+  width: 100%;
 }
 
 .homeScreenContext {
@@ -4999,7 +4994,7 @@
     min-height: 380px;
   }
 
-  .stage[data-scene='canvas'] .previewCompositionWithCalibration {
+  .stage > .stageColumn > .previewComposition {
     width: min(320px, 100%);
   }
 
@@ -5202,8 +5197,7 @@
     max-width: 100%;
   }
 
-  .previewCompositionHome,
-  .previewCompositionHome.previewCompositionWithCalibration {
+  .previewCompositionHome {
     width: min(420px, 100%);
   }
 }
@@ -5219,10 +5213,6 @@
 
   .homeScreenScene {
     padding-inline: var(--space-3);
-  }
-
-  .homeScreenScene .previewSurface {
-    width: min(74%, 230px);
   }
 
   .homeScreenContext span:nth-child(3),
@@ -5250,6 +5240,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
   gap: var(--space-5);
 }
 
