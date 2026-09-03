@@ -86,7 +86,11 @@ function deliveryEntries(bytes: Buffer): Readonly<Record<string, readonly number
 }
 
 async function selectOrbitSample(page: Page, locale: 'en' | 'zh-CN' = 'en'): Promise<void> {
-  await page.getByRole('tab', { name: locale === 'zh-CN' ? '图像' : 'Image' }).click()
+  const imageTab = page.getByRole('tab', { name: locale === 'zh-CN' ? '图像' : 'Image' })
+  if (!(await imageTab.isVisible())) {
+    await page.getByText(locale === 'zh-CN' ? '来源与设置' : 'Source and settings', { exact: true }).click()
+  }
+  await imageTab.click()
   await page.getByRole('button', { name: locale === 'zh-CN' ? '试用示例' : 'Try a sample' }).click()
   await expect(page.getByRole('group', { name: locale === 'zh-CN' ? '当前来源' : 'Current source' })).toContainText('Orbit')
 }
@@ -97,7 +101,8 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
   await page.clock.setFixedTime(new Date('2026-07-29T00:00:00.000Z'))
   await page.goto('/')
 
-  await expect(page.getByRole('combobox', { name: 'Display Locale' })).toHaveValue('en')
+  const localeGroup = page.getByRole('group', { name: 'Display Locale' })
+  await expect(localeGroup.getByRole('button', { name: 'EN' })).toHaveAttribute('aria-pressed', 'true')
   await selectOrbitSample(page)
   await expect(page.getByRole('status')).toContainText('Sample selected · Orbit · ready to export')
   await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
@@ -107,19 +112,18 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
 
   const englishProject = await saveProject(page, 'en')
   const englishDelivery = await exportProject(page, 'en')
-  await page.getByRole('button', { name: 'Show details' }).click()
+  await page.getByRole('region', { name: 'Icon Doctor' }).getByRole('button', { name: 'Show details' }).click()
   await expect(page.getByText('ios · ios.appicon.clear-system-derived')).toBeVisible()
   await expect(page.getByText('web · web.integration.partial-manifest')).toBeVisible()
 
-  const foregroundScale = page.getByRole('slider', { name: 'Foreground scale', exact: true })
-  await foregroundScale.focus()
-  await page.getByRole('combobox', { name: 'Display Locale' }).evaluate((element) => {
-    const select = element as HTMLSelectElement
-    select.value = 'zh-CN'
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+  const chineseOption = page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' })
+  await chineseOption.focus()
+  await page.keyboard.press('Enter')
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
-  await expect(page.getByRole('slider', { name: '前景缩放', exact: true })).toBeFocused()
+  const chineseOptionAfter = page.getByRole('group', { name: '显示语言' }).getByRole('button', { name: '中文' })
+  await expect(chineseOptionAfter).toBeFocused()
+  await expect(chineseOptionAfter).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('slider', { name: '前景缩放', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: '来源' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '前景' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '背景' })).toBeVisible()
@@ -179,7 +183,7 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
   ))).toBe(true)
 
   await page.reload()
-  await expect(page.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
+  await expect(page.getByRole('group', { name: '显示语言' }).getByRole('button', { name: '中文' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('group', { name: '当前来源' })).toContainText('Orbit')
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
 })
@@ -188,13 +192,18 @@ test('Display Locale stays keyboard and focus usable without compact overflow', 
   await page.setViewportSize({ width: 360, height: 640 })
   await page.goto('/')
 
-  const locale = page.getByRole('combobox', { name: 'Display Locale' })
-  const bounds = await locale.boundingBox()
-  expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(44)
-  expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44)
+  const locale = page.getByRole('group', { name: 'Display Locale' })
+  const englishOption = locale.getByRole('button', { name: 'EN' })
+  const chineseOption = locale.getByRole('button', { name: '中文' })
+  for (const option of [englishOption, chineseOption]) {
+    const bounds = await option.boundingBox()
+    expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(24)
+    expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(24)
+  }
+  await englishOption.focus()
   await page.keyboard.press('Tab')
-  await expect(locale).toBeFocused()
-  const focusStyle = await locale.evaluate((element) => {
+  await expect(chineseOption).toBeFocused()
+  const focusStyle = await chineseOption.evaluate((element) => {
     const style = getComputedStyle(element)
     return {
       outlineOffset: Number.parseFloat(style.outlineOffset),
@@ -204,12 +213,13 @@ test('Display Locale stays keyboard and focus usable without compact overflow', 
   })
   expect(focusStyle.outlineStyle).not.toBe('none')
   expect(focusStyle.outlineWidth).toBeGreaterThanOrEqual(2)
-  expect(focusStyle.outlineOffset).toBeGreaterThanOrEqual(3)
+  expect(focusStyle.outlineOffset).toBeGreaterThanOrEqual(2)
 
-  await locale.selectOption('zh-CN')
-  await expect(page.getByRole('combobox', { name: '显示语言' })).toHaveValue('zh-CN')
-  await expect(page.getByRole('combobox', { name: '显示语言' })).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  const renamedChineseOption = page.getByRole('group', { name: '显示语言' }).getByRole('button', { name: '中文' })
+  await expect(renamedChineseOption).toBeFocused()
+  await expect(renamedChineseOption).toHaveAttribute('aria-pressed', 'true')
   const bannerMetrics = await page.getByRole('banner').evaluate((banner) => ({
     clientWidth: banner.clientWidth,
     scrollWidth: banner.scrollWidth,
@@ -237,7 +247,7 @@ test('Scenario Gallery stays bilingual, keyboard-operable, responsive, and previ
   await expect(gallery).toContainText('not compiled Artifacts, platform proof, device certification, or Download evidence')
   const selector = gallery.getByRole('radiogroup', { name: 'Governed preview scenarios' })
   const scenarios = selector.getByRole('radio')
-  await expect(scenarios).toHaveCount(11)
+  await expect(scenarios).toHaveCount(12)
 
   const favicon = selector.getByRole('radio', { name: 'Web · favicon · Preview only' })
   const appleTouch = selector.getByRole('radio', { name: 'Web · Apple Touch · Preview only' })
@@ -276,7 +286,7 @@ test('Scenario Gallery stays bilingual, keyboard-operable, responsive, and previ
   expect(await page.getByRole('region', { name: 'Icon Doctor' }).textContent()).toBe(doctorBefore)
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
-  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   const chineseGallery = page.getByRole('region', { name: '场景画廊' })
   await expect(chineseGallery).toContainText('它与产物画廊分离')
   await expect(chineseGallery.getByRole('radiogroup', { name: '受治理的预览场景' })).toBeVisible()

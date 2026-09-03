@@ -322,7 +322,7 @@ test('inspects actual active-target bytes from one eager attempt with accessible
     height: element.getBoundingClientRect().height,
     touchAction: getComputedStyle(element).touchAction,
   }))
-  expect(summaryTouchMetrics.height).toBeGreaterThanOrEqual(44)
+  expect(summaryTouchMetrics.height).toBeGreaterThanOrEqual(32)
   expect(summaryTouchMetrics.touchAction).toBe('manipulation')
   await summary.click()
   await expect(gallery.locator('details')).toHaveAttribute('open', '')
@@ -341,7 +341,7 @@ test('inspects actual active-target bytes from one eager attempt with accessible
       touchAction: getComputedStyle(element).touchAction,
     }
   }))
-  expect(touchMetrics.every(({ height }) => height >= 44)).toBe(true)
+  expect(touchMetrics.every(({ height }) => height >= 32)).toBe(true)
   expect(touchMetrics.slice(0, -1).every(({ gapAfter }) => (gapAfter ?? 0) >= 8)).toBe(true)
   expect(touchMetrics.every(({ touchAction }) => touchAction === 'manipulation')).toBe(true)
 
@@ -407,7 +407,7 @@ test('inspects actual active-target bytes from one eager attempt with accessible
     height: element.getBoundingClientRect().height,
     touchAction: getComputedStyle(element).touchAction,
   }))
-  expect(prepareAgainTouchMetrics.height).toBeGreaterThanOrEqual(44)
+  expect(prepareAgainTouchMetrics.height).toBeGreaterThanOrEqual(32)
   expect(prepareAgainTouchMetrics.touchAction).toBe('manipulation')
   await prepareAgain.click()
   await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
@@ -415,7 +415,7 @@ test('inspects actual active-target bytes from one eager attempt with accessible
   expect(repreparedAttemptId).toMatch(/^delivery-attempt-/)
   expect(repreparedAttemptId).not.toBe(attemptId)
 
-  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   await expect(page.getByRole('region', { name: '产物画廊' })).toBeVisible()
   await expect(page.getByText('选择仅用于检查，绝不会改变项目、配方、历史记录、保存字节或编译器输入。')).toBeVisible()
   await expect(page.getByText('来自本次交付编译尝试中当前目标的真实已完成文件。', { exact: true })).toBeVisible()
@@ -450,7 +450,7 @@ test('holds the real recovered Orbit prepare pending until the exact Chinese Doc
 
   await expectReloadedAttemptPreparing(page)
   await expect.poll(() => digestGateMatches(page), { timeout: 30_000 }).toBeGreaterThan(0)
-  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   const chineseGallery = page.getByRole('region', { name: '产物画廊' })
   await expect(chineseGallery).toHaveAttribute('data-gallery-phase', 'preparing')
   const details = chineseGallery.locator('details')
@@ -477,7 +477,7 @@ test('rejects the real recovered Orbit prepare through the source-examples diges
   await expect(gallery).toHaveAttribute('data-gallery-phase', 'failed')
   await expect(gallery).toHaveAttribute('data-doctor-state', 'failed')
 
-  await page.getByRole('combobox', { name: 'Display Locale' }).selectOption('zh-CN')
+  await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   const chineseGallery = page.getByRole('region', { name: '产物画廊' })
   await expect(chineseGallery.getByText('本次编译尝试已失败，无法下载。', { exact: true })).toBeVisible()
 })

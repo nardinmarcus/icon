@@ -125,14 +125,15 @@ test('keeps forced Dark coherent on a light OS', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')
 
-  const appearance = page.getByRole('combobox', { name: 'Workbench Appearance' })
-  await expect(appearance).toHaveValue('system')
+  const appearance = page.getByRole('group', { name: 'Workbench Appearance' })
+  await expect(appearance.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-workbench-appearance', 'dark')
   const systemDark = await appearanceSnapshot(page)
 
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(page.locator('html')).toHaveAttribute('data-workbench-appearance', 'light')
-  await appearance.selectOption('dark')
+  await appearance.getByRole('button', { name: 'Dark' }).click()
+  await expect(appearance.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-workbench-appearance', 'dark')
   const forcedDark = await appearanceSnapshot(page)
 
@@ -144,11 +145,12 @@ test('keeps forced Light and theme color coherent on a dark OS', async ({ page }
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/')
 
-  const appearance = page.getByRole('combobox', { name: 'Workbench Appearance' })
+  const appearance = page.getByRole('group', { name: 'Workbench Appearance' })
   const systemLight = await appearanceSnapshot(page)
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(page.locator('html')).toHaveAttribute('data-workbench-appearance', 'dark')
-  await appearance.selectOption('light')
+  await appearance.getByRole('button', { name: 'Light' }).click()
+  await expect(appearance.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-workbench-appearance', 'light')
 
   expect(await appearanceSnapshot(page)).toEqual(systemLight)
@@ -158,15 +160,15 @@ test('reloads only the device-local preference and fails malformed storage to Sy
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/')
 
-  const appearance = page.getByRole('combobox', { name: 'Workbench Appearance' })
-  await appearance.selectOption('dark')
+  const appearance = page.getByRole('group', { name: 'Workbench Appearance' })
+  await appearance.getByRole('button', { name: 'Dark' }).click()
   await page.reload()
-  await expect(appearance).toHaveValue('dark')
+  await expect(appearance.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-workbench-appearance', 'dark')
 
   await page.evaluate(() => localStorage.setItem('icon.appearance-preference.v1', 'sepia'))
   await page.reload()
-  await expect(appearance).toHaveValue('system')
+  await expect(appearance.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-workbench-appearance', 'light')
   await expect.poll(() => page.evaluate(
     () => localStorage.getItem('icon.appearance-preference.v1'),
@@ -178,12 +180,14 @@ test('retains focus, contrast, reduced motion, and the 360px responsive boundary
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/')
 
-  const appearance = page.getByRole('combobox', { name: 'Workbench Appearance' })
-  for (const preference of ['light', 'dark'] as const) {
-    await appearance.selectOption(preference)
-    await appearance.focus()
-    await expect(appearance).toBeFocused()
-    expect(await appearance.evaluate((element) => {
+  const appearance = page.getByRole('group', { name: 'Workbench Appearance' })
+  for (const name of ['Light', 'Dark'] as const) {
+    const option = appearance.getByRole('button', { name })
+    await option.focus()
+    await page.keyboard.press('Enter')
+    await expect(option).toBeFocused()
+    await expect(option).toHaveAttribute('aria-pressed', 'true')
+    expect(await option.evaluate((element) => {
       const style = getComputedStyle(element)
       return style.outlineStyle !== 'none' && style.outlineWidth !== '0px'
     })).toBe(true)
