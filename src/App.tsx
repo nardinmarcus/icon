@@ -2535,7 +2535,10 @@ export function App({
         return [font.id, false] as const
       }
     }))
-    setCachedFontIds(new Set(states.flatMap(([id, cached]) => cached ? [id] : [])))
+    // Merge monotonically: nothing in-session evicts icon-font-assets-v1, so a
+    // transient Cache Storage error must not revoke a font already proven cached
+    // (a revoked set would permanently disable offline text updates).
+    setCachedFontIds((previous) => new Set([...previous, ...states.flatMap(([id, cached]) => cached ? [id] : [])]))
     setFontCacheChecked(true)
   }, [])
   const syncTextDraftFromProject = useCallback((nextProject: ProjectDocument | undefined) => {
@@ -2565,7 +2568,9 @@ export function App({
       }
     })).then((states) => {
       if (!active) return
-      setCachedFontIds(new Set(states.flatMap(([id, cached]) => cached ? [id] : [])))
+      // Monotonic merge — see refreshFontCacheState: cached cannot honestly
+      // become uncached while the session holds the cache.
+      setCachedFontIds((previous) => new Set([...previous, ...states.flatMap(([id, cached]) => cached ? [id] : [])]))
       setFontCacheChecked(true)
     })
     return () => { active = false }
