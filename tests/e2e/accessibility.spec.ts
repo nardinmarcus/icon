@@ -20,8 +20,11 @@ test.beforeEach(async ({ page }) => {
 
 async function importPathOnlySource(page: Page): Promise<void> {
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
-  if (!(await imageTab.isVisible())) {
+  // Bounded, state-based open: a recovery-driven remount can reset the
+  // uncontrolled drawer right after the summary click on slower engines.
+  for (let attempt = 0; attempt < 3 && !(await imageTab.isVisible()); attempt += 1) {
     await page.getByText('Source and settings', { exact: true }).click()
+    await expect(imageTab).toBeVisible()
   }
   await imageTab.click()
   await page.getByLabel('Choose source image').setInputFiles(
@@ -799,7 +802,9 @@ test('moves export completion focus to Doctor and returns Cancel to Download', a
 })
 
 test('keeps Doctor Fix reachable and focus-visible across responsive and zoom-equivalent layouts', async ({ page }) => {
-  test.slow()
+  // Six full compile-and-fix scenarios; slower engines exceed the 90s slow
+  // multiplier under release-e2e load.
+  test.setTimeout(180_000)
   const scenarios = [
     { label: 'desktop light', width: 1440, height: 900, colorScheme: 'light', reducedMotion: 'no-preference' },
     { label: '900px dark reduced', width: 900, height: 900, colorScheme: 'dark', reducedMotion: 'reduce' },

@@ -3801,9 +3801,13 @@ export function App({
     updateStatus(workbenchMessage('status.recipeRestored', { label: recipeNumericFieldLabels[field] }))
   }
 
-  function beginRecipeNumericEdit(field: RecipeNumericField, value: string) {
+  const beginRecipeNumericEdit = (field: RecipeNumericField) => {
+    // Focus must not commit state: a render here re-asserts the controlled
+    // value and would clobber a programmatic value fill racing the focus
+    // event (input-mechanism independence for the numeric draft). The field
+    // identity stays part of the shared handler contract.
+    void field
     recipeNumericEditing.current = true
-    setRecipeNumericDraft({ field, value })
     handleForegroundPointerDown()
   }
 
