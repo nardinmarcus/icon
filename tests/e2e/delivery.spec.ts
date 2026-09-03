@@ -952,6 +952,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     status: 'passed',
     project: { catalog: { intent: { provider: 'lucide', iconId: 'air-vent', variant: 'outline' } } },
   })
+  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   const selfContainedContext = await browser.newContext()
   try {
