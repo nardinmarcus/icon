@@ -59,6 +59,38 @@ async function downloadBytes(download) {
   return Buffer.concat(chunks)
 }
 
+// Downloads one product ZIP through the current Download Review confirmation
+// flow (mirrors tests/e2e/helpers/download-flow.ts): 'Download ZIP' opens the
+// Download targets scope dialog, the Compile action opens the immutable
+// Download Review, and 'Confirm & Download' delivers the attempt — pausing on
+// the expected warning review when the scenario produces Doctor warnings.
+async function downloadProductZip(page, scenario, expectedWarningCount) {
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const scope = page.getByRole('dialog', { name: 'Download targets' })
+  await scope.getByRole('button', { name: /^Compile/ }).click()
+  const review = page.getByRole('dialog', { name: 'Download Review' })
+  await review.getByRole('button', { name: 'Confirm & Download' }).click()
+  const reviewButtons = page.getByRole('button', { name: /^Review warning:/ })
+  if (expectedWarningCount > 0) {
+    await reviewButtons.first().waitFor()
+    if (await reviewButtons.count() !== expectedWarningCount) {
+      throw new Error(`${scenario} did not produce the expected ${expectedWarningCount} Doctor warnings.`)
+    }
+    while (await reviewButtons.count() > 0) await reviewButtons.first().click()
+    await page.getByRole('button', { name: 'Continue & Download' }).click()
+  } else {
+    const outcome = await Promise.race([
+      downloadPromise.then(() => 'download'),
+      reviewButtons.first().waitFor().then(() => 'review'),
+    ])
+    if (outcome === 'review') {
+      throw new Error(`${scenario} produced an unexpected Doctor warning.`)
+    }
+  }
+  return downloadPromise
+}
+
 await assertSafeToolchainOutput(root, evidenceRoot)
 await rm(outputPath, { force: true })
 if (scenario === 'default') await rm(androidCanonicalSidecarPath, { recursive: true, force: true })
@@ -149,9 +181,7 @@ try {
     }
   }
   if (scenario === 'target-overrides') {
-    const baselinePromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download ZIP' }).click()
-    targetOverrideBaseline = unzipSync(await downloadBytes(await baselinePromise))
+    targetOverrideBaseline = unzipSync(await downloadBytes(await downloadProductZip(page, scenario, 0)))
 
     await page.getByRole('button', { name: 'Customize Android' }).click()
     await page.locator('#foreground-scale').fill('0.91')
@@ -174,31 +204,7 @@ try {
     await page.getByRole('group', { name: 'Web override scope' }).getByRole('button', { name: 'Maskable' }).click()
     await page.locator('#foreground-scale').fill('0.84')
   }
-  const downloadPromise = page.waitForEvent('download')
-  const reviewButtons = page.getByRole('button', { name: /^Review warning:/ })
-  const firstOutcome = Promise.race([
-    downloadPromise.then((download) => ({ kind: 'download', download })),
-    reviewButtons.first().waitFor().then(() => ({ kind: 'review' })),
-  ])
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
-  const outcome = await firstOutcome
-  let download
-  if (outcome.kind === 'review') {
-    if (expectedWarningCount === 0) {
-      throw new Error(`${scenario} produced an unexpected Doctor warning.`)
-    }
-    if (await reviewButtons.count() !== expectedWarningCount) {
-      throw new Error(`${scenario} did not produce the expected ${expectedWarningCount} Doctor warnings.`)
-    }
-    while (await reviewButtons.count() > 0) await reviewButtons.first().click()
-    await page.getByRole('button', { name: 'Continue & Download' }).click()
-    download = await downloadPromise
-  } else {
-    if (expectedWarningCount > 0) {
-      throw new Error(`${scenario} downloaded without the expected Doctor warning review.`)
-    }
-    download = outcome.download
-  }
+  const download = await downloadProductZip(page, scenario, expectedWarningCount)
   await download.saveAs(outputPath)
 
   const zipBytes = await readFile(outputPath)
