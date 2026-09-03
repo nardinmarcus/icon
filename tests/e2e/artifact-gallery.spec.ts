@@ -337,7 +337,8 @@ test('inspects actual active-target bytes from one eager attempt with accessible
     const nextRect = elements[index + 1]?.getBoundingClientRect()
     return {
       height: rect.height,
-      gapAfter: nextRect ? nextRect.top - rect.bottom : undefined,
+      // Firefox keeps 1/64-px layout units; normalize to the design grid precision.
+      gapAfter: nextRect ? Math.round((nextRect.top - rect.bottom) * 100) / 100 : undefined,
       touchAction: getComputedStyle(element).touchAction,
     }
   }))

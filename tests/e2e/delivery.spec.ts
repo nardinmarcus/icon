@@ -246,13 +246,27 @@ async function canvasPixelEvidence(canvas: Locator): Promise<Readonly<{
     const preview = element as HTMLCanvasElement
     const context = preview.getContext('2d')
     if (!context) throw new Error('Preview canvas is unavailable.')
-    const pixels = context.getImageData(0, 0, preview.width, preview.height).data
-    const digest = await crypto.subtle.digest('SHA-256', pixels)
-    return {
-      width: preview.width,
-      height: preview.height,
-      sha256: [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join(''),
+    const raf = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    const read = async () => {
+      const pixels = context.getImageData(0, 0, preview.width, preview.height).data
+      const digest = await crypto.subtle.digest('SHA-256', pixels)
+      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
     }
+    // The app renders through requestAnimationFrame settle frames; wait for two
+    // consecutive identical reads so the evidence captures the settled render
+    // instead of racing it.
+    await raf()
+    let settled = await read()
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await raf()
+      await raf()
+      const current = await read()
+      if (current === settled) {
+        return { width: preview.width, height: preview.height, sha256: current }
+      }
+      settled = current
+    }
+    return { width: preview.width, height: preview.height, sha256: settled }
   })
 }
 
