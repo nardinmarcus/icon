@@ -1,3 +1,5 @@
+// #226 webkit round-2 verification harness: private strictPort preview with
+// reuseExistingServer disabled (campaign orphan-preview hazard).
 import { defineConfig } from '@playwright/test'
 import baseConfig from './playwright.config'
 
