@@ -2,6 +2,12 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests/e2e',
+  // iconify-offline.spec.ts is the #109 R5 direct-seam harness: it requires
+  // window.__icon109DirectSeam, which only playwright.direct-seam.config.ts
+  // serves (vite dev server, port 4319). Under this default built-app config
+  // it could never pass, so it is excluded here and run via its dedicated
+  // config: `npm run test:e2e:direct-seam`.
+  testIgnore: 'tests/e2e/iconify-offline.spec.ts',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   workers: process.env.CI ? 1 : undefined,
