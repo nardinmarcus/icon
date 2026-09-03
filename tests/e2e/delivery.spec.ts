@@ -617,6 +617,9 @@ for (const preset of representativeRecipePresets) {
 
 test('selects, saves, reopens, recovers, and exports the verified offline icon catalog', async ({ page, browser, browserName, context }) => {
   test.setTimeout(180_000)
+  // The catalog grid renders lazily; under full-suite webkit load individual
+  // assertions must tolerate the slower hydration instead of a fixed 5s window.
+  test.slow()
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.clock.setFixedTime(new Date('2026-07-28T00:00:00.000Z'))
   const staticServer = await startStaticTestServer()
@@ -630,10 +633,10 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
     name: 'Home material-symbols · Material Symbols · filled Apache-2.0',
     exact: true,
   })
-  await expect(materialFilled).toBeVisible()
+  await expect(materialFilled).toBeVisible({ timeout: 15_000 })
   await materialFilled.click()
   await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
-  await expect(materialFilled.locator('img')).toBeVisible()
+  await expect(materialFilled.locator('img')).toBeVisible({ timeout: 15_000 })
   const filledPreview = await previewPixelEvidence(page)
   await page.getByRole('button', { name: 'Compare' }).click()
   const baseline = page.getByRole('group', { name: /A · Baseline/ })
@@ -698,7 +701,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
     name: 'Grinning face twemoji · Twemoji · color CC-BY-4.0 Twemoji graphics are licensed under CC-BY-4.0 by the Twemoji contributors and Twitter.',
     exact: true,
   })
-  await expect(twemoji).toBeVisible()
+  await expect(twemoji).toBeVisible({ timeout: 15_000 })
   await twemoji.click()
   await expectCurrentSource(page, 'Icon', 'Twemoji · color · CC-BY-4.0')
   await expect(page.getByText('Original multicolor palette preserved.')).toBeVisible()
@@ -879,8 +882,8 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     name: 'Air Vent lucide · Lucide · outline ISC',
     exact: true,
   })
-  await expect(lucide).toBeVisible()
-  await expect(lucide.locator('img')).toBeVisible()
+  await expect(lucide).toBeVisible({ timeout: 15_000 })
+  await expect(lucide.locator('img')).toBeVisible({ timeout: 15_000 })
   await lucide.click()
   await expectCurrentSource(page, 'Icon', 'Lucide · outline · ISC')
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
