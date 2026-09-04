@@ -2566,10 +2566,14 @@ export function App({
     setTextCompositionActive(false)
     textCompositionCommit.current = undefined
     if (nextProject?.source.kind === 'text') {
+      textDraftRef.current = nextProject.source.intent.text
+      textFontIdRef.current = nextProject.source.intent.font.id
       setTextDraft(nextProject.source.intent.text)
       setTextFontId(nextProject.source.intent.font.id)
       setTextCompilation({ state: 'ready', source: nextProject.source })
     } else {
+      textDraftRef.current = ''
+      textFontIdRef.current = defaultSourceFontId
       setTextDraft('')
       setTextFontId(defaultSourceFontId)
       setTextCompilation({ state: 'idle' })
@@ -4976,6 +4980,7 @@ export function App({
               onChange={(event) => {
                 const value = event.target.value
                 textDraftGeneration.current += 1
+                textDraftRef.current = value
                 setTextDraft(value)
                 if (textCompositionCommit.current === value) {
                   textCompositionCommit.current = undefined
@@ -5011,6 +5016,7 @@ export function App({
               onChange={(event) => {
                 const fontId = event.target.value
                 textDraftGeneration.current += 1
+                textFontIdRef.current = fontId
                 setTextFontId(fontId)
                 compileTextDraft(textDraft, fontId)
               }}
