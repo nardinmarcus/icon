@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import path from 'node:path'
+import { waitForControlledServiceWorker } from './helpers/service-worker-readiness'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 const fixture = path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg')
@@ -121,6 +122,12 @@ test('falls back offline to one canonical local download when file sharing is un
   test.slow()
   await installShareStub(page, 'unavailable')
   await page.goto('/')
+  // The offline flip can land before the service worker controls the page; an
+  // uncontrolled import then cannot reach the precached geometry renderer and
+  // fails honestly offline ('Canonical SVG path geometry is unavailable.').
+  // Establish worker control first so the offline share exercises the real
+  // offline contract instead of that race.
+  await waitForControlledServiceWorker(page)
   await page.getByLabel('Choose source image').setInputFiles(fixture)
   await openFileMenu(page)
   await context.setOffline(true)

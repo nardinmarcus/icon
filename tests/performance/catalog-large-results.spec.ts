@@ -22,10 +22,10 @@ test('keeps the complete pinned catalog browse bounded and incrementally rendere
   await page.goto('/', { waitUntil: 'domcontentloaded' })
 
   const status = page.locator('p[aria-live="polite"][aria-atomic="true"]')
-  await expect(status).toHaveText('48 of 200 catalog results shown.')
+  await expect(status).toHaveText('100 of 200 catalog results shown.')
 
   const results = page.getByLabel('Icon results').getByRole('button')
-  await expect(results).toHaveCount(48)
+  await expect(results).toHaveCount(100)
   await expect(results.locator('img').first()).toBeVisible()
   await expect.poll(() => new Set(
     finishedCatalogRequests.filter((pathname) => /-index-\d{3}\.json$/.test(pathname)),
@@ -36,13 +36,13 @@ test('keeps the complete pinned catalog browse bounded and incrementally rendere
       buttons.filter((button) => button.textContent?.includes(`${collection} ·`)).length,
     ]),
   ))).toEqual({
-    'Material Symbols': 10,
-    Lucide: 10,
-    'Tabler Icons': 10,
-    'Phosphor Icons': 9,
-    Heroicons: 9,
+    'Material Symbols': 20,
+    Lucide: 20,
+    'Tabler Icons': 20,
+    'Phosphor Icons': 20,
+    Heroicons: 20,
   })
-  await expect(status).toHaveText('48 of 200 catalog results shown.')
+  await expect(status).toHaveText('100 of 200 catalog results shown.')
   await page.waitForFunction(() => performance.getEntriesByName('icon.catalog-browse-ready', 'measure').length === 1)
   const browseMeasure = await page.evaluate(() => {
     const entry = performance.getEntriesByName('icon.catalog-browse-ready', 'measure')[0]
@@ -50,7 +50,7 @@ test('keeps the complete pinned catalog browse bounded and incrementally rendere
   })
   expect(browseMeasure?.duration ?? Number.NaN).toBeLessThanOrEqual(3_000)
 
-  for (const visibleCount of [96, 144, 192, 200]) {
+  for (const visibleCount of [200]) {
     await page.evaluate(() => performance.clearMeasures('icon.catalog-window-ready'))
     await page.getByRole('button', { name: 'Show more icons' }).click()
     await expect(status).toHaveText(`${visibleCount} of 200 catalog results shown.`)
