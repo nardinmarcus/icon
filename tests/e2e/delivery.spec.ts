@@ -617,6 +617,15 @@ for (const preset of representativeRecipePresets) {
 
 test('selects, saves, reopens, recovers, and exports the verified offline icon catalog', async ({ page, browser, browserName, context }) => {
   test.setTimeout(180_000)
+
+  async function revealPinnedCatalogResult(target: ReturnType<Page['getByRole']>): Promise<void> {
+    const showMore = page.getByRole('button', { name: 'Show more icons' })
+    for (let reveal = 0; reveal < 4; reveal += 1) {
+      if (await target.isVisible().catch(() => false)) return
+      if (!(await showMore.isVisible().catch(() => false))) return
+      await showMore.click()
+    }
+  }
   // The catalog grid renders lazily; under full-suite webkit load individual
   // assertions must tolerate the slower hydration instead of a fixed 5s window.
   test.slow()
@@ -633,6 +642,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
     name: 'Home material-symbols · Material Symbols · filled Apache-2.0',
     exact: true,
   })
+  await revealPinnedCatalogResult(materialFilled)
   await expect(materialFilled).toBeVisible({ timeout: 15_000 })
   await materialFilled.click()
   await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
@@ -701,6 +711,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
     name: 'Grinning face twemoji · Twemoji · color CC-BY-4.0 Twemoji graphics are licensed under CC-BY-4.0 by the Twemoji contributors and Twitter.',
     exact: true,
   })
+  await revealPinnedCatalogResult(twemoji)
   await expect(twemoji).toBeVisible({ timeout: 15_000 })
   await twemoji.click()
   await expectCurrentSource(page, 'Icon', 'Twemoji · color · CC-BY-4.0')
@@ -882,6 +893,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     name: 'Air Vent lucide · Lucide · outline ISC',
     exact: true,
   })
+  await revealPinnedCatalogResult(lucide)
   await expect(lucide).toBeVisible({ timeout: 15_000 })
   await expect(lucide.locator('img')).toBeVisible({ timeout: 15_000 })
   await lucide.click()
