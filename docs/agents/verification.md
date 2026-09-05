@@ -32,3 +32,13 @@ Ordinary Product MVP issues must not run or mutate:
 - deployment, physical-device, human, or real-browser qualification
 
 Release worktree ownership rules in `AGENTS.md` apply only after work has explicitly entered this tier.
+
+### Bounded in-gate retry (maintainer decision 2026-09-05)
+
+Within Public MVP Release Qualification, the `e2e-three-engine` step may be retried **once** inside a single gate attempt, and only when all of the following hold:
+
+1. Exactly one test failed in the first run.
+2. The same test's Chromium and Firefox legs passed in the same run.
+3. The failure belongs to a documented load-sensitive family (recorded in `tasks/lessons.md` or a receipt), and a same-tree gate-identical run passed within the preceding hour.
+
+The retry is not hidden: the original failure and the retry result are both recorded in the run evidence (`run.json` and step logs). Every other step and every other situation remains fail-closed: first failure stops the attempt. This amendment exists because a 16 GB machine running three engines serially for ~20 minutes exhibits a residual single-test WebKit flake that migrates between timing/alert polls; each such test passes standalone and the failing tree passes the identical command within the hour.
