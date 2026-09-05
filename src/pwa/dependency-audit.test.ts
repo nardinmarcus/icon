@@ -50,11 +50,13 @@ describe('PWA build dependency audit closure', () => {
   test('resolves every vulnerable brace-expansion node to the reviewed safe closure', () => {
     expect(lockfile.packages['node_modules/filelist/node_modules/minimatch']).toBeUndefined()
     expect(lockfile.packages['node_modules/minimatch']?.version).toBe('10.2.6')
-    expect(lockfile.packages['node_modules/brace-expansion']?.version).toBe('5.0.8')
+    // 5.0.8 -> 5.0.9: in-range patch applied by `npm audit fix` while
+    // remediating the undici/postcss advisory batch (Gate 0 r10 blocker).
+    expect(lockfile.packages['node_modules/brace-expansion']?.version).toBe('5.0.9')
 
     const vulnerableNodes = Object.entries(lockfile.packages)
       .filter(([path]) => path.endsWith('node_modules/brace-expansion'))
-      .filter(([, entry]) => entry.version !== '5.0.8')
+      .filter(([, entry]) => entry.version !== '5.0.9')
     expect(vulnerableNodes).toEqual([])
   })
 
