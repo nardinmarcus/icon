@@ -259,6 +259,18 @@ if (
   await finish('failed', 'install', 'The installed Android harness package could not be verified.')
 }
 
+// Gate 0 r11/r12 evidence: the default 320x640 AVD display clips the launcher
+// harness's vertical layout below y=592, so uiautomator omits the
+// ICON_ANDROID_LAUNCHER_READY marker TextView while the three resource markers
+// still render (GPU mode is irrelevant: -gpu host reproduces -gpu
+// swiftshader_indirect's dump exactly). Restore the historically-proven
+// display geometry (dd8eaa14 AVD: 1080x2400 @ 420dpi) before the launcher
+// stage; the emulator clamps the override to 1080x1920 on this AVD.
+const launcherDisplaySize = await adbText(serial, 'launcher-display-size.txt', ['shell', 'wm', 'size', '1080x2400'])
+const launcherDisplayDensity = await adbText(serial, 'launcher-display-density.txt', ['shell', 'wm', 'density', '420'])
+if (launcherDisplaySize.result.status !== 0 || launcherDisplayDensity.result.status !== 0) {
+  await finish('failed', 'launcher', 'The emulator display geometry could not be prepared for the launcher stage.')
+}
 const resolved = await adbText(serial, 'launcher-resolve.txt', [
   'shell',
   'cmd',
