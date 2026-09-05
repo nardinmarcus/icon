@@ -42,3 +42,13 @@ Within Public MVP Release Qualification, the `e2e-three-engine` step may be retr
 3. The failure belongs to a documented load-sensitive family (recorded in `tasks/lessons.md` or a receipt), and a same-tree gate-identical run passed within the preceding hour.
 
 The retry is not hidden: the original failure and the retry result are both recorded in the run evidence (`run.json` and step logs). Every other step and every other situation remains fail-closed: first failure stops the attempt. This amendment exists because a 16 GB machine running three engines serially for ~20 minutes exhibits a residual single-test WebKit flake that migrates between timing/alert polls; each such test passes standalone and the failing tree passes the identical command within the hour.
+
+### Pre-verification tolerance (maintainer decision 2026-09-05, extension of the above)
+
+The mandatory gate-identical pre-verification before a candidate freeze exists to filter hopeless trees, not to prove the tree — the gate itself proves it. The pre-verification therefore may proceed to freeze with **at most one recorded failure** when all of the following hold:
+
+1. The failing test belongs to the documented load-sensitive family (`tasks/lessons.md` / receipts).
+2. Its other-engine legs passed in the same run.
+3. Immediately after the run, the failing test passes standalone 3/3.
+
+The tolerance is recorded in the pre-verification evidence (failure, standalone proof, and rationale). A pre-verification with zero failures needs no tolerance record. Anything beyond one failure, or a failure outside the family, blocks the freeze as before.
