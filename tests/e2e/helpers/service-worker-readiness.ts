@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createServer as createSentinelServer } from 'node:http'
-import type { BrowserContext, Page, Route } from '@playwright/test'
+import type { APIRequestContext, BrowserContext, Page, Route } from '@playwright/test'
 
 type WorkerState = Readonly<{ scriptURL: string; state: string }>
 
@@ -33,9 +33,57 @@ export type ServiceWorkerReadinessEvent = Readonly<{
 type ReadinessOptions = Readonly<{
   now?: () => number
   onEvent?: (event: ServiceWorkerReadinessEvent) => void
+  activationTimeoutMs?: number
 }>
 
 const SERVICE_WORKER_FIRST_INSTALL_TIMEOUT_MS = 60_000
+// Gate 0 r12: a fresh Pages deployment served ~117 cold edge-cache precache URLs (~28.5 MB),
+// stalling first activation past the 60s window; the warmed-edge re-run passed in 51s.
+export const FRESH_DEPLOYMENT_EDGE_WARMUP_TIMEOUT_MS = 30_000
+export const FRESH_DEPLOYMENT_FIRST_ACTIVATION_TIMEOUT_MS = 180_000
+const EDGE_WARMUP_RETRY_DELAY_MS = 1_000
+const EDGE_WARMUP_PROBE_PATHS = ['/index.html', '/sw.js'] as const
+
+export type EdgeWarmUpResult = Readonly<{ rounds: number; stable: boolean; elapsedMs: number }>
+
+// Bounded best-effort fresh-deployment edge warm-up; never throws (the readiness contract is unchanged).
+export async function warmDeploymentEdgeCache(
+  request: APIRequestContext,
+  origin: string,
+  options: Readonly<{ timeoutMs: number; now?: () => number; sleep?: (ms: number) => Promise<void> }>,
+): Promise<EdgeWarmUpResult> {
+  const now = options.now ?? Date.now
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
+  const startedAt = now()
+  const deadline = startedAt + options.timeoutMs
+  let rounds = 0
+  let stable = false
+  while (!stable) {
+    const remainingMs = deadline - now()
+    if (remainingMs <= 0) break
+    rounds += 1
+    try {
+      const probes = await Promise.all(EDGE_WARMUP_PROBE_PATHS.map(async (probePath) => {
+        // First round warms the edge with HEAD; later rounds confirm stability over GET.
+        const response = await request.fetch(`${origin}${probePath}`, {
+          method: rounds === 1 ? 'HEAD' : 'GET',
+          timeout: remainingMs,
+        })
+        const ok = response.ok()
+        await response.dispose()
+        return ok
+      }))
+      stable = probes.every((probeOk) => probeOk)
+    } catch {
+      stable = false
+    }
+    if (!stable) {
+      const retryBudgetMs = deadline - now()
+      if (retryBudgetMs > 0) await sleep(Math.min(EDGE_WARMUP_RETRY_DELAY_MS, retryBudgetMs))
+    }
+  }
+  return { rounds, stable, elapsedMs: now() - startedAt }
+}
 
 export type OfflineReloadEvent = Readonly<{
   phase:
@@ -198,6 +246,7 @@ export async function waitForControlledServiceWorker(
 ): Promise<readonly ServiceWorkerReadinessEvent[]> {
   const now = options.now ?? Date.now
   const startedAt = now()
+  const activationTimeoutMs = options.activationTimeoutMs ?? SERVICE_WORKER_FIRST_INSTALL_TIMEOUT_MS
   const events: ServiceWorkerReadinessEvent[] = []
   const record = async (phase: ServiceWorkerReadinessEvent['phase']) => {
     const event = { phase, elapsedMs: now() - startedAt, state: await serviceWorkerState(page) }
@@ -238,7 +287,7 @@ export async function waitForControlledServiceWorker(
       } finally {
         if (timeout !== undefined) window.clearTimeout(timeout)
       }
-    }, SERVICE_WORKER_FIRST_INSTALL_TIMEOUT_MS)
+    }, activationTimeoutMs)
   } catch (error) {
     await recordFailure('activation-failed')
     throw new Error(`Service Worker activation failed: ${JSON.stringify(events)}`, { cause: error })

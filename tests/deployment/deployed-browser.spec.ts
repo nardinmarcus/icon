@@ -7,7 +7,10 @@ import { devices, expect, test, type BrowserContext, type Download, type Page } 
 import { unzipSync } from 'fflate'
 import { startWebKitConnectProxy, type WebKitConnectProxy } from './helpers/connect-proxy'
 import {
+  FRESH_DEPLOYMENT_EDGE_WARMUP_TIMEOUT_MS,
+  FRESH_DEPLOYMENT_FIRST_ACTIVATION_TIMEOUT_MS,
   reloadDeployedFirefoxOffline,
+  warmDeploymentEdgeCache,
   waitForControlledServiceWorker,
   type OfflineReloadEvent,
   type ServiceWorkerReadinessEvent,
@@ -163,7 +166,13 @@ test('production origin survives a controlled offline reload and exports the def
     expect(response?.status()).toBe(200)
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     recordPhase('initial-navigation-completed')
+    recordPhase('edge-warm-up-started')
+    const edgeWarmUp = await warmDeploymentEdgeCache(page.request, origin.origin, {
+      timeoutMs: FRESH_DEPLOYMENT_EDGE_WARMUP_TIMEOUT_MS,
+    })
+    recordPhase('edge-warm-up-completed')
     await waitForControlledServiceWorker(page, {
+      activationTimeoutMs: FRESH_DEPLOYMENT_FIRST_ACTIVATION_TIMEOUT_MS,
       onEvent: (event) => serviceWorkerReadiness.push(event),
     })
     recordPhase('service-worker-controlled')
@@ -252,6 +261,7 @@ test('production origin survives a controlled offline reload and exports the def
       },
       serviceWorkerControlled: await page.evaluate(() => Boolean(navigator.serviceWorker.controller)),
       serviceWorkerReadiness,
+      edgeWarmUp,
       offlineReloadReadiness,
       webkitConnectProxy: webkitProxy?.snapshot() ?? null,
       phases,
