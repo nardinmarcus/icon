@@ -426,7 +426,7 @@ async function writeChromiumRun(repositoryRoot, candidateId, family = 'chrome', 
   return { runPath, reportPath }
 }
 
-async function writeWebDriverRun(repositoryRoot, candidateId, family = 'firefox', version = '152.0.6') {
+async function writeWebDriverRun(repositoryRoot, candidateId, family = 'firefox', version = '153.0') {
   const executable = path.join(repositoryRoot, '.tmp', 'browsers', `${family}-${version}`)
   const driverExecutable = path.join(repositoryRoot, '.tmp', 'browsers', `${family}-driver`)
   const executableBytes = Buffer.from(`${family}-${version}-executable`)
@@ -743,7 +743,7 @@ test('persists validated browser rows as partial candidate-bound evidence', asyn
   const firefox = await writeWebDriverRun(repositoryRoot, candidate.candidateId)
 
   const result = await recordEvidence(repositoryRoot, [chrome.runPath, firefox.runPath])
-  assert.deepEqual(result.rows, ['chrome-150.0.1.2', 'firefox-152.0.6'])
+  assert.deepEqual(result.rows, ['chrome-150.0.1.2', 'firefox-153.0'])
   const manifest = JSON.parse(await readFile(
     path.join(repositoryRoot, ...MVP_EVIDENCE_RELATIVE_PATH.split('/')),
     'utf8',
@@ -1382,7 +1382,7 @@ test('does not report a committed transaction as failed when lock release is obs
     },
   })
 
-  assert.deepEqual(result.rows, ['firefox-152.0.6'])
+  assert.deepEqual(result.rows, ['firefox-153.0'])
   await lstat(path.join(repositoryRoot, ...result.browserRun.split('/')))
   await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
 })
@@ -1397,7 +1397,7 @@ test('recovers a bounded stale empty manifest lock orphan', async (context) => {
   await utimes(orphan, staleTime, staleTime)
 
   const result = await recordEvidence(repositoryRoot, [firefox.runPath])
-  assert.deepEqual(result.rows, ['firefox-152.0.6'])
+  assert.deepEqual(result.rows, ['firefox-153.0'])
   await lstat(path.join(repositoryRoot, ...result.browserRun.split('/')))
   await verifyMvpEvidence(repositoryRoot, { requireComplete: false })
 })
@@ -1445,7 +1445,7 @@ test('rejects candidate-plan, exact-row, and post-run freshness drift before dur
 
   const cases = [
     ['wrong plan ID', (run) => { run.releasePlan.planId = `sha256-${'f'.repeat(64)}` }, /exact browser release plan row|plan ID/],
-    ['wrong rank', (run) => { run.releasePlan.row.rank = 'current' }, /exact browser release plan row/],
+    ['wrong rank', (run) => { run.releasePlan.row.rank = 'previous' }, /exact browser release plan row/],
     ['wrong version', (run) => { run.releasePlan.row.version = '151.0.4' }, /exact browser release plan row/],
     ['missing freshness', (run) => { run.releasePlan.freshnessCheckedAt = null }, /lacks post-run official release freshness/],
   ]
