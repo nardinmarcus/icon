@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs'
 import { createServer, get } from 'node:http'
 import { createServer as createTcpServer } from 'node:net'
 import test from 'node:test'
-import { waitForControlledServiceWorker } from '../e2e/helpers/service-worker-readiness.ts'
+import { warmDeploymentEdgeCache, waitForControlledServiceWorker } from '../e2e/helpers/service-worker-readiness.ts'
 
 function fakePage({
   initiallyControlled = false,
   activationFails = false,
   activationDelayMs = null,
+  activationNeverResolves = false,
   navigationFails = false,
   controlsAfterNavigation = true,
   serviceWorkerAvailable = true,
@@ -24,9 +25,11 @@ function fakePage({
     active: { scriptURL: 'http://127.0.0.1:4173/sw.js', state: 'activated' },
   }
   const scheduledTimers = new Map()
+  const timeoutDelays = []
   let nextTimerId = 1
   let timerFlushQueued = false
   const virtualSetTimeout = (callback, delay = 0) => {
+    timeoutDelays.push(delay)
     const timerId = nextTimerId++
     scheduledTimers.set(timerId, { callback, delay })
     if (!timerFlushQueued) {
@@ -54,6 +57,7 @@ function fakePage({
       },
       get ready() {
         if (activationFails) return Promise.reject(new Error('activation failed'))
+        if (activationNeverResolves) return new Promise(() => {})
         if (activationDelayMs === null) return Promise.resolve(registration)
         return new Promise((resolve) => virtualSetTimeout(() => resolve(registration), activationDelayMs))
       },
@@ -67,7 +71,7 @@ function fakePage({
       location: { configurable: true, value: { href: 'http://127.0.0.1:4173/' } },
       window: {
         configurable: true,
-        value: activationDelayMs === null
+        value: activationDelayMs === null && !activationNeverResolves
           ? { clearTimeout, setTimeout }
           : { clearTimeout: virtualClearTimeout, setTimeout: virtualSetTimeout },
       },
@@ -101,7 +105,7 @@ function fakePage({
       assert.equal(await withBrowserGlobals(callback), true)
     },
   }
-  return { page, navigations, reloads }
+  return { page, navigations, reloads, timeoutDelays }
 }
 
 test('acquires first Service Worker controller through one normal same-URL navigation', async () => {
@@ -132,6 +136,115 @@ test('allows measured production first-install activation beyond the legacy ten-
     'before-navigation',
     'controlled',
   ])
+})
+
+test('keeps the shared 60s first-activation default and honors an explicit fresh-deployment window', async () => {
+  const shared = fakePage({ activationNeverResolves: true })
+  await assert.rejects(
+    waitForControlledServiceWorker(shared.page, { now: () => 0 }),
+    /Service Worker activation failed/,
+  )
+  assert.ok(shared.timeoutDelays.includes(60_000))
+
+  const fresh = fakePage({ activationNeverResolves: true })
+  await assert.rejects(
+    waitForControlledServiceWorker(fresh.page, { now: () => 0, activationTimeoutMs: 180_000 }),
+    /Service Worker activation failed/,
+  )
+  assert.ok(fresh.timeoutDelays.includes(180_000))
+})
+
+test('warms a fresh deployment edge with one stable HEAD probe round', async () => {
+  const probes = []
+  const result = await warmDeploymentEdgeCache(
+    {
+      async fetch(url, options) {
+        assert.ok(options.timeout > 0 && options.timeout <= 30_000)
+        probes.push(`${options.method} ${url}`)
+        return { ok: () => true, dispose: async () => {} }
+      },
+    },
+    'https://deploy.example',
+    { timeoutMs: 30_000, now: () => 0, sleep: async () => {} },
+  )
+
+  assert.equal(result.stable, true)
+  assert.equal(result.rounds, 1)
+  assert.equal(result.elapsedMs, 0)
+  assert.deepEqual(probes, [
+    'HEAD https://deploy.example/index.html',
+    'HEAD https://deploy.example/sw.js',
+  ])
+})
+
+test('retries cold edge probes with GET until the origin stabilizes', async () => {
+  const probes = []
+  let clock = 0
+  const result = await warmDeploymentEdgeCache(
+    {
+      async fetch(url, options) {
+        assert.ok(options.timeout > 0 && options.timeout <= 30_000)
+        probes.push(`${options.method} ${url}`)
+        clock += 500
+        if (probes.length <= 2) return { ok: () => false, dispose: async () => {} }
+        return { ok: () => true, dispose: async () => {} }
+      },
+    },
+    'https://deploy.example',
+    { timeoutMs: 30_000, now: () => clock, sleep: async () => {} },
+  )
+
+  assert.equal(result.stable, true)
+  assert.equal(result.rounds, 2)
+  assert.ok(result.elapsedMs > 0)
+  assert.deepEqual(probes, [
+    'HEAD https://deploy.example/index.html',
+    'HEAD https://deploy.example/sw.js',
+    'GET https://deploy.example/index.html',
+    'GET https://deploy.example/sw.js',
+  ])
+})
+
+test('stops bounded warm-up probes when the cold edge never stabilizes', async () => {
+  const methods = []
+  let clock = 0
+  const result = await warmDeploymentEdgeCache(
+    {
+      async fetch(_url, options) {
+        assert.ok(options.timeout > 0 && options.timeout <= 30_000)
+        methods.push(options.method)
+        clock += 5_000
+        throw new Error('cold edge did not answer')
+      },
+    },
+    'https://deploy.example',
+    { timeoutMs: 30_000, now: () => clock, sleep: async () => {} },
+  )
+
+  assert.equal(result.stable, false)
+  assert.equal(result.rounds, 3)
+  assert.equal(result.elapsedMs, 30_000)
+  assert.deepEqual(methods, ['HEAD', 'HEAD', 'GET', 'GET', 'GET', 'GET'])
+})
+
+test('deployment readback wires the bounded warm-up and fresh-deployment activation window', () => {
+  const helper = readFileSync('tests/e2e/helpers/service-worker-readiness.ts', 'utf8')
+  assert.match(helper, /const SERVICE_WORKER_FIRST_INSTALL_TIMEOUT_MS = 60_000/)
+  assert.match(helper, /export const FRESH_DEPLOYMENT_EDGE_WARMUP_TIMEOUT_MS = 30_000/)
+  assert.match(helper, /export const FRESH_DEPLOYMENT_FIRST_ACTIVATION_TIMEOUT_MS = 180_000/)
+
+  const spec = readFileSync('tests/deployment/deployed-browser.spec.ts', 'utf8')
+  assert.match(spec, /warmDeploymentEdgeCache\(page\.request, origin\.origin/)
+  assert.match(spec, /activationTimeoutMs: FRESH_DEPLOYMENT_FIRST_ACTIVATION_TIMEOUT_MS/)
+  assert.match(readFileSync('playwright.deployment.config.ts', 'utf8'), /timeout: 270_000/)
+
+  for (const otherSuite of ['tests/e2e/delivery.spec.ts', 'tests/e2e/project-share.spec.ts']) {
+    assert.doesNotMatch(
+      readFileSync(otherSuite, 'utf8'),
+      /FRESH_DEPLOYMENT|warmDeploymentEdgeCache|activationTimeoutMs/,
+      `${otherSuite} must keep the shared 60s first-activation window`,
+    )
+  }
 })
 
 test('does not navigate when the current document already has a controller', async () => {

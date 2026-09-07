@@ -18,7 +18,8 @@ export default defineConfig({
   forbidOnly: true,
   workers: 1,
   retries: 0,
-  timeout: 180_000,
+  // Edge warm-up (≤30s) + fresh-deploy first activation (≤180s) + full online/offline readback.
+  timeout: 270_000,
   reporter: 'list',
   use: {
     ...browserUse,
