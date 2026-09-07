@@ -52,3 +52,12 @@ The mandatory gate-identical pre-verification before a candidate freeze exists t
 3. Immediately after the run, the failing test passes standalone 3/3.
 
 The tolerance is recorded in the pre-verification evidence (failure, standalone proof, and rationale). A pre-verification with zero failures needs no tolerance record. Anything beyond one failure, or a failure outside the family, blocks the freeze as before.
+
+### Host-bound browser matrix rows (maintainer decision 2026-09-07)
+
+The browser release planner is host-bound: each matrix row binds to the browser version actually installed at the family's canonical stable application path (read from the app bundle `Info.plist`), and the plan still records the official version authorities for audit. Rows whose planned version is not installed are emitted in the plan as explicit `status: "absent-not-installed"` entries instead of hard-planned rows. Consequences:
+
+1. `absent-not-installed` rows are an honest recorded gap (same class as `unsupported`), not a run failure. The browser evidence recorder lists them in the gate record (`environment.absentRows` and per-row assertions), and the `offline-browser-matrix` requirement stays an explicit gap while any row is absent.
+2. Run authorization still requires an exact executable row: a run may only bind to a row without `absent-not-installed` status whose version byte-matches the probed executable.
+3. Coverage claims must cite only rows actually executed; absent rows must be reported as absent, never extrapolated.
+4. The plan identity (`planId`) hashes the host detection state together with the authorities, so a browser install, update, or removal mid-gate invalidates freshness and fails closed.

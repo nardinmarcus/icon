@@ -8,7 +8,16 @@ import { isIP } from 'node:net'
 import { JSDOM, VirtualConsole } from 'jsdom'
 
 export const BROWSER_RELEASE_PLAN_RELATIVE_PATH = 'tasks/release-evidence/browser-release-plan.json'
-export const BROWSER_RELEASE_PLAN_IDENTITY_FORMAT = 'icon-browser-release-plan/v3'
+export const BROWSER_RELEASE_PLAN_IDENTITY_FORMAT = 'icon-browser-release-plan/v4'
+export const HOST_BROWSER_DETECTION_FORMAT = 'canonical-applications-info-plist/v1'
+export const BROWSER_ROW_ABSENT_STATUS = 'absent-not-installed'
+
+export const INSTALLED_BROWSER_APP_PATHS = Object.freeze({
+  chrome: '/Applications/Google Chrome.app',
+  edge: '/Applications/Microsoft Edge.app',
+  firefox: '/Applications/Firefox.app',
+  safari: '/Applications/Safari.app',
+})
 
 const CHROME_RELEASE_CATALOG_IDENTITY_FORMAT = 'icon-chrome-release-catalog/v1'
 const FIREFOX_PRODUCT_DETAILS_IDENTITY_FORMAT = 'icon-firefox-product-details-stable-selection/v1'
@@ -307,25 +316,106 @@ export function parseSafariReleaseAuthority(bytes) {
   return selectCurrentAndPrevious('safari', versions)
 }
 
-function assertMatrix(matrix) {
+function parseHostBrowserState(host) {
+  exactKeys(host, ['detection', 'families'], new Set(['detection', 'families']), 'Browser release host state')
+  if (host.detection !== HOST_BROWSER_DETECTION_FORMAT) {
+    throw new Error('Browser release host detection format is invalid.')
+  }
+  exactKeys(host.families, familyOrder, new Set(familyOrder), 'Browser release host families')
+  for (const family of familyOrder) {
+    const entry = host.families[family]
+    exactKeys(entry, ['path', 'version'], new Set(['path', 'version']), `${family} host browser state`)
+    if (entry.path !== INSTALLED_BROWSER_APP_PATHS[family]) {
+      throw new Error(`${family} host browser state must probe the canonical stable application path.`)
+    }
+    if (entry.version !== null) versionParts(entry.version)
+  }
+  return host
+}
+
+function hostRows(host, authorityMatrix) {
+  const authority = new Map(authorityMatrix.map((row) => [`${row.family}\0${row.rank}`, row.version]))
+  const rows = []
+  for (const family of familyOrder) {
+    const installedVersion = host.families[family].version
+    if (installedVersion === null) {
+      rows.push({ family, rank: 'current', version: authority.get(`${family}\0current`), status: BROWSER_ROW_ABSENT_STATUS })
+    } else {
+      rows.push({ family, rank: 'current', version: installedVersion })
+    }
+    const plannedPrevious = authority.get(`${family}\0previous`)
+    // Canonical stable-path detection yields at most one install per family; that
+    // install serves the current row, so the previous rank is always recorded as
+    // an explicit absent-not-installed ledger row until multi-install detection
+    // exists.
+    rows.push({ family, rank: 'previous', version: plannedPrevious, status: BROWSER_ROW_ABSENT_STATUS })
+  }
+  return rows
+}
+
+function assertMatrix(matrix, host, authorityMatrix) {
   if (!Array.isArray(matrix)) throw new Error('Browser release matrix must be an array.')
   const expected = familyOrder.flatMap((family) => expectedRanks[family].map((rank) => `${family}\0${rank}`))
+  const seen = new Set()
   const actual = matrix.map((row) => {
-    exactKeys(row, ['family', 'rank', 'version'], new Set(['family', 'rank', 'version']), 'Browser release row')
+    const absent = row.status !== undefined
+    if (absent && row.status !== BROWSER_ROW_ABSENT_STATUS) {
+      throw new Error('Browser release row status is invalid.')
+    }
+    exactKeys(
+      row,
+      ['family', 'rank', 'version'],
+      new Set(['family', 'rank', 'version', 'status']),
+      'Browser release row',
+    )
     if (!familyOrder.includes(row.family) || !expectedRanks[row.family]?.includes(row.rank)) {
       throw new Error('Browser release matrix contains an unknown family or rank.')
     }
     versionParts(row.version)
+    if (!row.status) {
+      const identity = `${row.family}\0${row.version}`
+      if (seen.has(identity)) throw new Error('Browser release matrix contains a duplicate executable family and version row.')
+      seen.add(identity)
+    }
     return `${row.family}\0${row.rank}`
   })
   if (actual.length !== expected.length || actual.some((value, index) => value !== expected[index])) {
     throw new Error('Browser release matrix must contain each canonical current/previous row exactly once.')
   }
+  if (host && authorityMatrix) {
+    const authority = new Map(authorityMatrix.map((row) => [`${row.family}\0${row.rank}`, row.version]))
+    for (const row of matrix) {
+      const installedVersion = host.families[row.family].version
+      if (row.rank === 'current') {
+        if (row.status === BROWSER_ROW_ABSENT_STATUS) {
+          if (installedVersion !== null || row.version !== authority.get(`${row.family}\0current`)) {
+            throw new Error(`Browser release matrix ${row.family} current row contradicts the detected host state.`)
+          }
+        } else if (row.version !== installedVersion) {
+          throw new Error(`Browser release matrix ${row.family} current row does not match the installed browser.`)
+        }
+      } else if (row.status === BROWSER_ROW_ABSENT_STATUS) {
+        if (row.version !== authority.get(`${row.family}\0previous`)) {
+          throw new Error(`Browser release matrix ${row.family} previous row contradicts the official planned release.`)
+        }
+      } else if (row.version !== installedVersion || installedVersion !== authority.get(`${row.family}\0previous`)) {
+        throw new Error(`Browser release matrix ${row.family} previous row is not the distinct installed previous release.`)
+      }
+    }
+  }
 }
 
-function planIdentityBytes(sources, matrix) {
+function planIdentityBytes(sources, host, matrix) {
   return Buffer.from(`${JSON.stringify({
     identityFormat: BROWSER_RELEASE_PLAN_IDENTITY_FORMAT,
+    host: {
+      detection: host.detection,
+      families: familyOrder.map((family) => [
+        family,
+        host.families[family].path,
+        host.families[family].version,
+      ]),
+    },
     sources: sources.map((source) => {
       const body = Buffer.from(source.bodyBase64, 'base64')
       if (source.id === OFFICIAL_BROWSER_RELEASE_SOURCES.chrome.id) {
@@ -346,7 +436,7 @@ function planIdentityBytes(sources, matrix) {
       }
       return [source.id, source.location, 'raw-sha256/v1', source.sha256]
     }),
-    matrix: matrix.map(({ family, rank, version }) => [family, rank, version]),
+    matrix: matrix.map(({ family, rank, version, status }) => [family, rank, version, status ?? null]),
   })}\n`)
 }
 
@@ -356,6 +446,7 @@ export function buildOfficialBrowserReleasePlan({
   firefoxVersions,
   firefoxHistory,
   safari,
+  host,
   retrievedAt = new Date().toISOString(),
 }) {
   if (typeof retrievedAt !== 'string' || Number.isNaN(Date.parse(retrievedAt))) {
@@ -368,20 +459,30 @@ export function buildOfficialBrowserReleasePlan({
     browserReleaseSourceSnapshot(OFFICIAL_BROWSER_RELEASE_SOURCES.firefoxHistory, firefoxHistory),
     browserReleaseSourceSnapshot(OFFICIAL_BROWSER_RELEASE_SOURCES.safari, safari),
   ]
-  const matrix = [
+  const authorityMatrix = [
     ...parseChromeReleaseAuthority(chrome),
     ...parseEdgeReleaseAuthority(edge),
     ...parseFirefoxReleaseAuthority(firefoxVersions, firefoxHistory),
     ...parseSafariReleaseAuthority(safari),
   ]
-  assertMatrix(matrix)
+  assertMatrix(authorityMatrix)
+  const hostState = parseHostBrowserState(host)
+  const matrix = hostRows(hostState, authorityMatrix)
+  assertMatrix(matrix, hostState, authorityMatrix)
+  const plannedByRank = new Map(authorityMatrix.map((row) => [`${row.family}\0${row.rank}`, row.version]))
+  const families = Object.fromEntries(familyOrder.map((family) => [family, {
+    ...hostState.families[family],
+    plannedCurrent: plannedByRank.get(`${family}\0current`),
+    plannedPrevious: plannedByRank.get(`${family}\0previous`),
+  }]))
   return {
     schemaVersion: 1,
     identityFormat: BROWSER_RELEASE_PLAN_IDENTITY_FORMAT,
     hashAlgorithm: 'sha256',
-    planId: sha256(planIdentityBytes(sources, matrix)),
+    planId: sha256(planIdentityBytes(sources, hostState, matrix)),
     retrievedAt,
     sources,
+    host: { detection: hostState.detection, families },
     matrix,
   }
 }
@@ -389,8 +490,8 @@ export function buildOfficialBrowserReleasePlan({
 function assertPlan(plan) {
   exactKeys(
     plan,
-    ['schemaVersion', 'identityFormat', 'hashAlgorithm', 'planId', 'retrievedAt', 'sources', 'matrix'],
-    new Set(['schemaVersion', 'identityFormat', 'hashAlgorithm', 'planId', 'retrievedAt', 'sources', 'matrix']),
+    ['schemaVersion', 'identityFormat', 'hashAlgorithm', 'planId', 'retrievedAt', 'sources', 'host', 'matrix'],
+    new Set(['schemaVersion', 'identityFormat', 'hashAlgorithm', 'planId', 'retrievedAt', 'sources', 'host', 'matrix']),
     'Browser release plan',
   )
   if (
@@ -425,8 +526,44 @@ function assertPlan(plan) {
       || sha256(body) !== source.sha256
     ) throw new Error('Browser release plan source identity is invalid.')
   })
-  assertMatrix(plan.matrix)
-  if (plan.planId !== sha256(planIdentityBytes(plan.sources, plan.matrix))) {
+  const hostFamilies = {}
+  exactKeys(plan.host, ['detection', 'families'], new Set(['detection', 'families']), 'Browser release host state')
+  if (plan.host.detection !== HOST_BROWSER_DETECTION_FORMAT) {
+    throw new Error('Browser release host detection format is invalid.')
+  }
+  exactKeys(plan.host.families, familyOrder, new Set(familyOrder), 'Browser release host families')
+  for (const family of familyOrder) {
+    const entry = plan.host.families[family]
+    exactKeys(
+      entry,
+      ['path', 'version', 'plannedCurrent', 'plannedPrevious'],
+      new Set(['path', 'version', 'plannedCurrent', 'plannedPrevious']),
+      `${family} browser release host state`,
+    )
+    if (entry.path !== INSTALLED_BROWSER_APP_PATHS[family]) {
+      throw new Error(`${family} browser release host state must record the canonical stable application path.`)
+    }
+    if (entry.version !== null) versionParts(entry.version)
+    versionParts(entry.plannedCurrent)
+    versionParts(entry.plannedPrevious)
+    hostFamilies[family] = { path: entry.path, version: entry.version }
+  }
+  assertMatrix(plan.matrix, { detection: plan.host.detection, families: hostFamilies })
+  for (const row of plan.matrix) {
+    const familyState = plan.host.families[row.family]
+    if (row.rank === 'current') {
+      if (row.status === BROWSER_ROW_ABSENT_STATUS) {
+        if (familyState.version !== null || row.version !== familyState.plannedCurrent) {
+          throw new Error(`Browser release plan ${row.family} current row contradicts its host state.`)
+        }
+      } else if (row.version !== familyState.version) {
+        throw new Error(`Browser release plan ${row.family} current row does not match its host state.`)
+      }
+    } else if (row.status !== BROWSER_ROW_ABSENT_STATUS || row.version !== familyState.plannedPrevious) {
+      throw new Error(`Browser release plan ${row.family} previous row must be the explicitly absent planned release.`)
+    }
+  }
+  if (plan.planId !== sha256(planIdentityBytes(plan.sources, { detection: plan.host.detection, families: hostFamilies }, plan.matrix))) {
     throw new Error('Browser release plan ID does not match its canonical sources and matrix.')
   }
 }
@@ -531,8 +668,10 @@ export function compareBrowserReleaseMatrices(planned, official) {
 
 export function assertBrowserReleaseRow(plan, family, version) {
   assertPlan(plan)
-  const rows = plan.matrix.filter((row) => row.family === family && row.version === version)
-  if (rows.length !== 1) throw new Error(`${family} ${version} is not one exact row in browser release plan ${plan.planId}.`)
+  const rows = plan.matrix.filter((row) => row.family === family && row.version === version && !row.status)
+  if (rows.length !== 1) {
+    throw new Error(`${family} ${version} is not one exact executable row in browser release plan ${plan.planId}.`)
+  }
   return rows[0]
 }
 
@@ -764,21 +903,45 @@ async function fetchOfficialBytes(fetchImpl, execute, source, proxy) {
   return bytes
 }
 
+export function detectInstalledBrowsers({ execute = spawnSync } = {}) {
+  const families = {}
+  for (const family of familyOrder) {
+    const appPath = INSTALLED_BROWSER_APP_PATHS[family]
+    const result = execute('/usr/bin/plutil', [
+      '-extract', 'CFBundleShortVersionString', 'raw', path.join(appPath, 'Contents', 'Info.plist'),
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    if (result?.error?.code === 'ENOENT') {
+      throw new Error('Installed browser detection requires macOS plutil.')
+    }
+    const version = result?.status === 0 && typeof result.stdout === 'string' ? result.stdout.trim() : null
+    if (version !== null) {
+      versionParts(version)
+    }
+    families[family] = { path: appPath, version }
+  }
+  return { detection: HOST_BROWSER_DETECTION_FORMAT, families }
+}
+
 export async function resolveOfficialBrowserReleasePlan({
   fetchImpl,
   execute = spawnSync,
+  detectInstalled = detectInstalledBrowsers,
   retrievedAt = new Date().toISOString(),
 } = {}) {
   if (fetchImpl !== undefined && typeof fetchImpl !== 'function') {
     throw new Error('Official browser authority fetch override is invalid.')
   }
+  if (typeof detectInstalled !== 'function') {
+    throw new Error('Installed browser detection override is invalid.')
+  }
   const proxy = fetchImpl === undefined ? macOsHttpsProxy(execute) : null
-  const [chrome, edge, firefoxVersions, firefoxHistory, safari] = await Promise.all([
+  const [chrome, edge, firefoxVersions, firefoxHistory, safari, host] = await Promise.all([
     fetchOfficialBytes(fetchImpl, execute, OFFICIAL_BROWSER_RELEASE_SOURCES.chrome, proxy),
     fetchOfficialBytes(fetchImpl, execute, OFFICIAL_BROWSER_RELEASE_SOURCES.edge, proxy),
     fetchOfficialBytes(fetchImpl, execute, OFFICIAL_BROWSER_RELEASE_SOURCES.firefoxVersions, proxy),
     fetchOfficialBytes(fetchImpl, execute, OFFICIAL_BROWSER_RELEASE_SOURCES.firefoxHistory, proxy),
     fetchOfficialBytes(fetchImpl, execute, OFFICIAL_BROWSER_RELEASE_SOURCES.safari, proxy),
+    Promise.resolve(detectInstalled({ execute })),
   ])
   return buildOfficialBrowserReleasePlan({
     chrome,
@@ -786,6 +949,7 @@ export async function resolveOfficialBrowserReleasePlan({
     firefoxVersions,
     firefoxHistory,
     safari,
+    host,
     retrievedAt,
   })
 }

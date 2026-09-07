@@ -7,12 +7,15 @@ import path from 'node:path'
 import test from 'node:test'
 import {
   BROWSER_RELEASE_PLAN_RELATIVE_PATH,
+  HOST_BROWSER_DETECTION_FORMAT,
+  INSTALLED_BROWSER_APP_PATHS,
   OFFICIAL_BROWSER_RELEASE_SOURCES,
   assertBrowserReleaseRunBinding,
   authorizeBrowserReleaseProbe,
   buildOfficialBrowserReleasePlan,
   compareBrowserReleaseMatrices,
   createBrowserReleaseRunBinding,
+  detectInstalledBrowsers,
   parseChromeReleaseAuthority,
   parseEdgeReleaseAuthority,
   parseFirefoxReleaseAuthority,
@@ -91,12 +94,31 @@ function officialInputs(overrides = {}) {
     firefoxHistory: Buffer.from(firefoxHistoryBody),
     safari: Buffer.from(safariBody),
     retrievedAt,
+    host: hostInputs(),
     ...overrides,
   }
 }
 
 function sha256(bytes) {
   return `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+}
+
+const installedVersions = Object.freeze({
+  chrome: '151.0.7922.34',
+  edge: '150.0.4078.83',
+  firefox: '153.0',
+  safari: '26.5.2',
+})
+
+function hostInputs(versionOverrides = {}) {
+  const versions = { ...installedVersions, ...versionOverrides }
+  return {
+    detection: HOST_BROWSER_DETECTION_FORMAT,
+    families: Object.fromEntries(Object.keys(installedVersions).map((family) => [family, {
+      path: INSTALLED_BROWSER_APP_PATHS[family],
+      version: versions[family] ?? null,
+    }])),
+  }
 }
 
 function historicalV2Plan(plan) {
@@ -163,16 +185,45 @@ test('builds a canonical auditable plan with exact source and matrix identity', 
 
   assert.deepEqual(first, second)
   assert.match(first.planId, /^sha256-[0-9a-f]{64}$/)
-  assert.deepEqual(first.matrix.map(({ family, rank, version }) => ({ family, rank, version })), [
+  assert.deepEqual(first.matrix, [
     { family: 'chrome', rank: 'current', version: '151.0.7922.34' },
-    { family: 'chrome', rank: 'previous', version: '150.0.7871.182' },
+    { family: 'chrome', rank: 'previous', version: '150.0.7871.182', status: 'absent-not-installed' },
     { family: 'edge', rank: 'current', version: '150.0.4078.83' },
-    { family: 'edge', rank: 'previous', version: '149.0.4022.98' },
+    { family: 'edge', rank: 'previous', version: '149.0.4022.98', status: 'absent-not-installed' },
     { family: 'firefox', rank: 'current', version: '153.0' },
-    { family: 'firefox', rank: 'previous', version: '152.0.6' },
+    { family: 'firefox', rank: 'previous', version: '152.0.6', status: 'absent-not-installed' },
     { family: 'safari', rank: 'current', version: '26.5.2' },
-    { family: 'safari', rank: 'previous', version: '18.6' },
+    { family: 'safari', rank: 'previous', version: '18.6', status: 'absent-not-installed' },
   ])
+  assert.deepEqual(first.host, {
+    detection: 'canonical-applications-info-plist/v1',
+    families: {
+      chrome: {
+        path: '/Applications/Google Chrome.app',
+        version: '151.0.7922.34',
+        plannedCurrent: '151.0.7922.34',
+        plannedPrevious: '150.0.7871.182',
+      },
+      edge: {
+        path: '/Applications/Microsoft Edge.app',
+        version: '150.0.4078.83',
+        plannedCurrent: '150.0.4078.83',
+        plannedPrevious: '149.0.4022.98',
+      },
+      firefox: {
+        path: '/Applications/Firefox.app',
+        version: '153.0',
+        plannedCurrent: '153.0',
+        plannedPrevious: '152.0.6',
+      },
+      safari: {
+        path: '/Applications/Safari.app',
+        version: '26.5.2',
+        plannedCurrent: '26.5.2',
+        plannedPrevious: '18.6',
+      },
+    },
+  })
   assert.equal(first.sources.length, 5)
   assert.ok(first.sources.every((source) => /^sha256-[0-9a-f]{64}$/.test(source.sha256)))
   assert.deepEqual(
@@ -199,8 +250,118 @@ test('builds a canonical auditable plan with exact source and matrix identity', 
       '153.0': '2026-07-21',
     })),
   }))
-  assert.deepEqual(changedHistory.matrix, first.matrix)
   assert.notEqual(changedHistory.planId, first.planId)
+  assert.deepEqual(changedHistory.matrix, first.matrix)
+  assert.equal(changedHistory.host.families.firefox.plannedPrevious, '152.0.6')
+})
+
+test('plans host-bound executable current rows and explicitly absent previous rows on a current-only host', () => {
+  const plan = buildOfficialBrowserReleasePlan(officialInputs())
+  const executableRows = plan.matrix.filter((row) => !row.status).map(({ family, rank, version }) => ({ family, rank, version }))
+  const absentRows = plan.matrix.filter((row) => row.status === 'absent-not-installed')
+
+  assert.deepEqual(executableRows, [
+    { family: 'chrome', rank: 'current', version: '151.0.7922.34' },
+    { family: 'edge', rank: 'current', version: '150.0.4078.83' },
+    { family: 'firefox', rank: 'current', version: '153.0' },
+    { family: 'safari', rank: 'current', version: '26.5.2' },
+  ])
+  assert.deepEqual(absentRows.map(({ family, rank, version, status }) => ({ family, rank, version, status })), [
+    { family: 'chrome', rank: 'previous', version: '150.0.7871.182', status: 'absent-not-installed' },
+    { family: 'edge', rank: 'previous', version: '149.0.4022.98', status: 'absent-not-installed' },
+    { family: 'firefox', rank: 'previous', version: '152.0.6', status: 'absent-not-installed' },
+    { family: 'safari', rank: 'previous', version: '18.6', status: 'absent-not-installed' },
+  ])
+  for (const row of absentRows) {
+    assert.throws(
+      () => createBrowserReleaseRunBinding(plan, row.family, row.version, { preflightCheckedAt: retrievedAt }),
+      /is not one exact executable row/,
+    )
+  }
+  for (const row of plan.matrix.filter((entry) => !entry.status)) {
+    assert.deepEqual(createBrowserReleaseRunBinding(plan, row.family, row.version, {
+      preflightCheckedAt: retrievedAt,
+    }).row, row)
+  }
+})
+
+test('records the host browser as an explicitly absent row when a family has no canonical install', () => {
+  const plan = buildOfficialBrowserReleasePlan(officialInputs({ host: hostInputs({ chrome: null }) }))
+
+  assert.deepEqual(plan.matrix[0], {
+    family: 'chrome', rank: 'current', version: '151.0.7922.34', status: 'absent-not-installed',
+  })
+  assert.equal(plan.host.families.chrome.version, null)
+  assert.throws(
+    () => createBrowserReleaseRunBinding(plan, 'chrome', '151.0.7922.34', { preflightCheckedAt: retrievedAt }),
+    /chrome 151\.0\.7922\.34 is not one exact executable row/,
+  )
+})
+
+test('records the authority-current divergence when the installed host browser trails the official release', () => {
+  const plan = buildOfficialBrowserReleasePlan(officialInputs({ host: hostInputs({ chrome: '150.0.7871.181' }) }))
+
+  assert.deepEqual(plan.matrix[0], { family: 'chrome', rank: 'current', version: '150.0.7871.181' })
+  assert.equal(plan.host.families.chrome.plannedCurrent, '151.0.7922.34')
+  assert.throws(
+    () => createBrowserReleaseRunBinding(plan, 'chrome', '151.0.7922.34', { preflightCheckedAt: retrievedAt }),
+    /chrome 151\.0\.7922\.34 is not one exact executable row/,
+  )
+  assert.doesNotThrow(
+    () => createBrowserReleaseRunBinding(plan, 'chrome', '150.0.7871.181', { preflightCheckedAt: retrievedAt }),
+  )
+})
+
+test('detects canonical installed browsers from Info.plist and fails closed', () => {
+  const plutil = (versionByFamily, { missingFamilies = [], missingPlutil = false, garbageFamilies = [] } = {}) =>
+    (command, args) => {
+      assert.equal(command, '/usr/bin/plutil')
+      if (missingPlutil) return { error: { code: 'ENOENT' } }
+      const family = Object.keys(installedVersions).find((candidate) => args.at(-1).includes(INSTALLED_BROWSER_APP_PATHS[candidate]))
+      if (missingFamilies.includes(family)) return { status: 1, stdout: '', stderr: 'Does not exist' }
+      if (garbageFamilies.includes(family)) return { status: 0, stdout: '  not-a-version\n', stderr: '' }
+      return { status: 0, stdout: `${versionByFamily[family]}\n`, stderr: '' }
+    }
+
+  const detected = detectInstalledBrowsers({ execute: plutil(installedVersions) })
+  assert.deepEqual(detected, {
+    detection: 'canonical-applications-info-plist/v1',
+    families: Object.fromEntries(Object.keys(installedVersions).map((family) => [
+      family,
+      { path: INSTALLED_BROWSER_APP_PATHS[family], version: installedVersions[family] },
+    ])),
+  })
+
+  const partial = detectInstalledBrowsers({
+    execute: plutil(installedVersions, { missingFamilies: ['firefox'] }),
+  })
+  assert.equal(partial.families.firefox.version, null)
+  assert.equal(partial.families.chrome.version, installedVersions.chrome)
+
+  assert.throws(
+    () => detectInstalledBrowsers({ execute: plutil(installedVersions, { missingPlutil: true }) }),
+    /requires macOS plutil/,
+  )
+  assert.throws(
+    () => detectInstalledBrowsers({ execute: plutil(installedVersions, { garbageFamilies: ['safari'] }) }),
+    /Invalid browser release version/,
+  )
+})
+
+test('fails freshness closed when the installed host browser changes between plan writes', async (context) => {
+  const repositoryRoot = await mkdtemp(path.join(tmpdir(), 'icon-browser-host-churn-'))
+  context.after(() => rm(repositoryRoot, { recursive: true, force: true }))
+  const stored = buildOfficialBrowserReleasePlan(officialInputs())
+  await writeBrowserReleasePlan(repositoryRoot, stored)
+  const updated = buildOfficialBrowserReleasePlan(officialInputs({
+    host: hostInputs({ chrome: '152.0.8000.1' }),
+    retrievedAt: '2026-07-22T00:05:00.000Z',
+  }))
+
+  await assert.rejects(
+    verifyBrowserReleasePlanFreshness(repositoryRoot, { resolveOfficialPlan: async () => updated }),
+    /official browser matrix advanced.*chrome current 152\.0\.8000\.1/i,
+  )
 })
 
 test('keeps semantic plan identity stable across exact Chrome opaque-token churn while retaining each raw snapshot', () => {
@@ -223,7 +384,7 @@ test('keeps semantic plan identity stable across exact Chrome opaque-token churn
   assert.deepEqual(Buffer.from(firstChrome.bodyBase64, 'base64'), chromeTokenChurnBodyA)
   assert.deepEqual(Buffer.from(secondChrome.bodyBase64, 'base64'), chromeTokenChurnBodyB)
   assert.equal(first.planId, second.planId)
-  assert.equal(first.identityFormat, 'icon-browser-release-plan/v3')
+  assert.equal(first.identityFormat, 'icon-browser-release-plan/v4')
 })
 
 test('keeps semantic plan identity stable across Firefox prerelease-only churn while retaining each raw snapshot', () => {
@@ -242,7 +403,7 @@ test('keeps semantic plan identity stable across Firefox prerelease-only churn w
   assert.deepEqual(Buffer.from(firstFirefox.bodyBase64, 'base64'), Buffer.from(firefoxPrereleaseBodyA))
   assert.deepEqual(Buffer.from(secondFirefox.bodyBase64, 'base64'), Buffer.from(firefoxPrereleaseBodyB))
   assert.equal(first.planId, second.planId)
-  assert.equal(first.identityFormat, 'icon-browser-release-plan/v3')
+  assert.equal(first.identityFormat, 'icon-browser-release-plan/v4')
 })
 
 test('treats Firefox prerelease-only churn as fresh against the stored semantic plan', async (context) => {
@@ -276,7 +437,8 @@ test('rotates Firefox product-details semantic identity when a stable-selection 
     firefoxVersions: Buffer.from(firefoxPrereleaseBodyA.replace('2026-07-21', '2026-07-22')),
   }))
 
-  assert.notDeepEqual(changedVersion.matrix, first.matrix)
+  assert.deepEqual(changedVersion.matrix, first.matrix)
+  assert.equal(changedVersion.host.families.firefox.plannedCurrent, '153.0.1')
   assert.notEqual(changedVersion.planId, first.planId)
   assert.deepEqual(changedDate.matrix, first.matrix)
   assert.notEqual(changedDate.planId, first.planId)
@@ -351,8 +513,11 @@ test('fails freshness closed when the derived Chrome current and previous matrix
   assert.notEqual(advanced.planId, stored.planId)
   await assert.rejects(
     verifyBrowserReleasePlanFreshness(repositoryRoot, { resolveOfficialPlan: async () => advanced }),
-    /official browser matrix advanced.*chrome current 152\.0\.8000\.1/i,
+    /Official browser release snapshot changed; expected/,
   )
+  assert.deepEqual(advanced.matrix, stored.matrix)
+  assert.equal(advanced.host.families.chrome.plannedCurrent, '152.0.8000.1')
+  assert.equal(stored.host.families.chrome.plannedCurrent, '151.0.7922.34')
 })
 
 test('rejects a validly rehashed Chrome catalog tamper that retains a stale semantic plan ID', () => {
@@ -548,6 +713,7 @@ test('resolves all credential-free official authorities and fails closed on tran
   const requested = []
   const plan = await resolveOfficialBrowserReleasePlan({
     retrievedAt,
+    detectInstalled: () => hostInputs(),
     fetchImpl: async (url, options) => {
       requested.push({ url, options })
       const bytes = bodies.get(url)
@@ -596,7 +762,7 @@ test('uses only a strict credential-free macOS HTTPS proxy for the default curl 
     }
     throw new Error(`Unexpected command ${command}`)
   }
-  const plan = await resolveOfficialBrowserReleasePlan({ execute, retrievedAt })
+  const plan = await resolveOfficialBrowserReleasePlan({ execute, detectInstalled: () => hostInputs(), retrievedAt })
   assert.deepEqual(plan, buildOfficialBrowserReleasePlan(officialInputs()))
   assert.equal(curlCalls.length, 5)
   assert.ok(curlCalls.every(({ args, options }) => {
@@ -639,15 +805,15 @@ test('revalidates the same stored plan and exact run row at preflight and postfl
     resolveOfficialPlan: async () => fresh,
   })).plan.planId, plan.planId)
 
-  const binding = createBrowserReleaseRunBinding(plan, 'firefox', '152.0.6', {
+  const binding = createBrowserReleaseRunBinding(plan, 'firefox', '153.0', {
     preflightCheckedAt: '2026-07-22T00:01:00.000Z',
     freshnessCheckedAt: '2026-07-22T00:02:00.000Z',
   })
-  assert.deepEqual(assertBrowserReleaseRunBinding(binding, plan, 'firefox', '152.0.6'), {
-    family: 'firefox', rank: 'previous', version: '152.0.6',
+  assert.deepEqual(assertBrowserReleaseRunBinding(binding, plan, 'firefox', '153.0'), {
+    family: 'firefox', rank: 'current', version: '153.0',
   })
   assert.throws(
-    () => assertBrowserReleaseRunBinding({ ...binding, freshnessCheckedAt: null }, plan, 'firefox', '152.0.6'),
+    () => assertBrowserReleaseRunBinding({ ...binding, freshnessCheckedAt: null }, plan, 'firefox', '153.0'),
     /lacks post-run official release freshness/,
   )
 
@@ -716,7 +882,7 @@ test('records running then failed and never reaches execution when the official 
   assert.equal(browserExecutionStarted, false)
   assert.deepEqual(events.map(({ status }) => status), ['running', 'failed'])
   assert.equal(events[0].binding, null)
-  assert.match(events[1].message, /firefox current 152\.0\.6.*firefox current 153\.0/i)
+  assert.match(events[1].message, /firefox previous 151\.0\.4.*firefox previous 152\.0\.6/i)
 })
 
 test('blocks both Chromium and W3C executable probes behind fresh candidate authorization', async (context) => {

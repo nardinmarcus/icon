@@ -1210,6 +1210,9 @@ export async function recordBrowserReleaseEvidence(
       architecture: os.arch(),
       node: process.version,
       browserReleasePlanId: preflight.plan.planId,
+      absentRows: preflight.plan.matrix
+        .filter((row) => row.status === 'absent-not-installed')
+        .map(({ family, rank, version }) => ({ family, rank, version, status: 'absent-not-installed' })),
       rows: runs.map(({ family, version, rank, run }) => ({
         family,
         version,
@@ -1234,7 +1237,10 @@ export async function recordBrowserReleaseEvidence(
     ],
     assertions: [
       ...runs.map(({ family, version }) => `${family} ${version} passed its complete candidate-bound real-browser row.`),
-      'These rows are partial matrix evidence only; every required desktop row, physical iOS Safari row, and release-freshness authority must remain explicit until independently complete.',
+      ...preflight.plan.matrix
+        .filter((row) => row.status === 'absent-not-installed')
+        .map(({ family, rank, version }) => `${family} ${rank} ${version} was recorded absent-not-installed on this host and was not executed.`),
+      'These rows are partial matrix evidence only; host-bound coverage claims cite only rows actually executed, and every absent-version row, the physical iOS Safari row, and the release-freshness authority remain explicit gaps until independently complete.',
     ],
     artifacts,
   }
@@ -1261,7 +1267,7 @@ export async function recordBrowserReleaseEvidence(
       recordReference,
     ],
     blockers: [
-      'The complete current release matrix still requires every desktop row, physical iOS Safari authority, and a current official release catalog.',
+      'Browser matrix rows are host-bound: previous-version desktop rows are recorded absent-not-installed on this host (see the recorded plan), the physical iOS Safari authority remains separate, and coverage claims cite only rows actually executed.',
     ],
     note: `Candidate-bound partial real-browser rows recorded: ${rowSummary}.`,
   } : entry)

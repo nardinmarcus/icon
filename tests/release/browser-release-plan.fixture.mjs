@@ -1,6 +1,24 @@
-import { buildOfficialBrowserReleasePlan, writeBrowserReleasePlan } from '../../scripts/browser-release-plan.mjs'
+import { buildOfficialBrowserReleasePlan, INSTALLED_BROWSER_APP_PATHS, writeBrowserReleasePlan } from '../../scripts/browser-release-plan.mjs'
 
 const retrievedAt = '2026-07-22T00:00:00.000Z'
+
+export const TEST_HOST_BROWSER_VERSIONS = Object.freeze({
+  chrome: '150.0.1.2',
+  edge: '150.0.4078.83',
+  firefox: '153.0',
+  safari: '26.5.2',
+})
+
+export function testHostBrowserState(overrides = {}) {
+  const versions = { ...TEST_HOST_BROWSER_VERSIONS, ...overrides }
+  return {
+    detection: 'canonical-applications-info-plist/v1',
+    families: Object.fromEntries(Object.entries(TEST_HOST_BROWSER_VERSIONS).map(([family]) => [family, {
+      path: INSTALLED_BROWSER_APP_PATHS[family],
+      version: versions[family] ?? null,
+    }])),
+  }
+}
 
 export const TEST_BROWSER_RELEASE_INPUTS = Object.freeze({
   chrome: Buffer.from(JSON.stringify({
@@ -29,7 +47,11 @@ export const TEST_BROWSER_RELEASE_INPUTS = Object.freeze({
 })
 
 export function testBrowserReleasePlan(overrides = {}) {
-  return buildOfficialBrowserReleasePlan({ ...TEST_BROWSER_RELEASE_INPUTS, ...overrides })
+  return buildOfficialBrowserReleasePlan({
+    ...TEST_BROWSER_RELEASE_INPUTS,
+    host: testHostBrowserState(),
+    ...overrides,
+  })
 }
 
 export async function writeTestBrowserReleasePlan(repositoryRoot, overrides = {}) {
