@@ -1816,7 +1816,14 @@ describe('App', () => {
 
     expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
     expect(androidEnabled).toBeChecked()
-    await waitFor(() => expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready'))
+    // The Android diagnostic compile is the heaviest async step in this file;
+    // the RTL 1s default margin has flaked twice inside the parallel full-suite
+    // run under host load (Gate 0 r13b evidence:auto attempts 3-4) while the
+    // same test passes standalone and full-file at calm load. Budget 3s.
+    await waitFor(
+      () => expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready'),
+      { timeout: 3000 },
+    )
     expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
 
     fireEvent.click(iosPreview)
