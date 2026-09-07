@@ -8,6 +8,10 @@ if (!executablePath) throw new Error('ICON_REAL_BROWSER_EXECUTABLE is required.'
 
 export default defineConfig({
   testDir: './tests/e2e',
+  // The Iconify direct-seam spec requires the dedicated seam server from
+  // playwright.direct-seam.config.ts and is excluded from the default suite
+  // for the same reason; a plain dist preview cannot initialize its global.
+  testIgnore: 'tests/e2e/iconify-offline.spec.ts',
   fullyParallel: false,
   forbidOnly: true,
   workers: 1,
