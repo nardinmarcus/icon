@@ -601,6 +601,12 @@ async function main() {
     const onlinePath = await waitForNewDownload(downloadRoot, onlineBefore, ['.zip'], downloadTimeout)
     const onlineZip = assertDefaultZip(await readFile(onlinePath))
     await restoreBrowserWindowAfterDownload(driver, family)
+    // The review dialog stays mounted in its complete phase and would obscure
+    // the File menu for the Save Project action below.
+    const reviewClose = By.css('button[aria-label="Close Download Review"]')
+    await driver.wait(async () => (await driver.findElements(reviewClose)).length === 1, 30_000, 'Download review close control did not appear.')
+    await driver.findElement(reviewClose).click()
+    await driver.wait(async () => (await driver.findElements(reviewClose)).length === 0, 30_000, 'Download review did not close.')
 
     const projectBefore = await downloadSnapshot(downloadRoot)
     await clickProjectAction(driver, 'Save Project')
