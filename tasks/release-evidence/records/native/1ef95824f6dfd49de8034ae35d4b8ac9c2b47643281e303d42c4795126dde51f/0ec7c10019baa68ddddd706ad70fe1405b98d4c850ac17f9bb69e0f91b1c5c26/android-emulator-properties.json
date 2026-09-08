@@ -1,0 +1,17 @@
+{
+  "serial": "emulator-5554",
+  "properties": {
+    "ro.kernel.qemu": "1",
+    "ro.boot.qemu.avd_name": "gate0_api37",
+    "ro.kernel.qemu.avd_name": "",
+    "ro.build.version.sdk": "37",
+    "ro.build.version.sdk_minor": "",
+    "ro.build.version.sdk_full": "37.0",
+    "ro.build.version.release": "17",
+    "ro.build.version.incremental": "15611780",
+    "ro.build.fingerprint": "google/sdk_gphone16k_arm64/emu64a16k:17/CE2A.260420.019/15611780:userdebug/dev-keys",
+    "ro.product.cpu.abi": "arm64-v8a",
+    "sys.boot_completed": "1",
+    "dev.bootcomplete": "1"
+  }
+}

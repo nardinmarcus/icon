@@ -1,0 +1,329 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+  "requirementId": "android-artifact-contract",
+  "status": "passed",
+  "observedAt": "2026-09-08T15:37:06.457Z",
+  "method": "Candidate-bound authoritative android native project verification",
+  "environment": {
+    "target": "android",
+    "nativeOutcome": "passed",
+    "phase": "launcher",
+    "input": {
+      "kind": "product-export",
+      "profile": "mvp",
+      "zip": ".tmp/toolchains/generated/path-only.zip",
+      "zipSha256": "35fa25519dcd208881a1c5e2436027f029a220ade1ff1e2a6dff9e1731414570"
+    },
+    "materialization": {
+      "doctorStatus": "passed",
+      "exportedAt": "2026-09-08T15:33:52.894Z",
+      "files": 17,
+      "warnings": 0
+    },
+    "structuralPreflight": {
+      "checkedAt": "2026-09-08T15:33:58.086Z",
+      "fixtureId": "android-launcher-spec",
+      "fixtureVersion": "1.1.2",
+      "fixtureHash": "sha256-3dbcce3d755c2740ede6269a23d28ed26fa8b8ef19dfaffacd17ef7d4e3ce809",
+      "contractId": "android-mvp-artifacts",
+      "contractVersion": "1.1.2",
+      "contractHash": "sha256-b3739dfc82cf1916f28be714cf023dcb36c89ea70e42fb6fdc0618626dd631d0",
+      "files": 17
+    },
+    "toolchain": {
+      "missing": [],
+      "build": {
+        "status": "passed",
+        "agp": "9.3.0",
+        "gradle": "9.5.0",
+        "jdk": "17",
+        "compileSdk": "37.0",
+        "buildTools": "36.0.0",
+        "apkSha256": "8c100424c2a281d84c31afaefa4ba878e923093ecf45d929b044f92b5ed98c94"
+      },
+      "runtime": "passed"
+    }
+  },
+  "commands": [
+    "npm run release:native:android -- --candidate-id sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+    "npm run release:evidence:native"
+  ],
+  "assertions": [
+    "The exact release candidate produced a Doctor-passed android MVP ZIP with 17 closed artifacts.",
+    "The committed android fixture and artifact contract matched every materialized file by path, byte length, and SHA-256.",
+    "The authoritative android native runner completed every required build, inspection, and runtime stage."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-run.json",
+      "bytes": 4120,
+      "sha256": "sha256-87efbd0e6446d2bdfc51045cffffca7d91951e6d43bfa9522866ef0cc733faf8"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-materialized.json",
+      "bytes": 3726,
+      "sha256": "sha256-77fc6a0420f4bc821a18bc714e0b54df5868f2f13a5c4cdd9e3f7d10407e22ce"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-structural.json",
+      "bytes": 5330,
+      "sha256": "sha256-b5ef3828909961abaaa8300fa624f47a3e5138fc9c3cde1233cb5fa01ad4da75"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-environment.json",
+      "bytes": 1409,
+      "sha256": "sha256-af4f70f36af57d43a8851a989c35e7001b33e9fd0b68cc8e8693cd4415730bd9"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-commands.json",
+      "bytes": 2827,
+      "sha256": "sha256-2583a1367ea6b7ae4b0a825e648381b4d653fb69fc91eab4829297b373b759d5"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-artifact-manifest.json",
+      "bytes": 3065,
+      "sha256": "sha256-2af07c7fe74efe4bd0225c064ad8c72f48395aa7f910818359c7d0cddceff331"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-project-input-manifest.json",
+      "bytes": 3277,
+      "sha256": "sha256-4e687298bab18fa4e645dfc772510663739141e500ef6fe166cf8a587793bea2"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-app-debug.apk",
+      "bytes": 944461,
+      "sha256": "sha256-8c100424c2a281d84c31afaefa4ba878e923093ecf45d929b044f92b5ed98c94"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-gradle-version.log",
+      "bytes": 846,
+      "sha256": "sha256-1f231895e0c40be272c530b42561ff47b5e729a04d566dc54cbed2318f104aa0"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-gradle.log",
+      "bytes": 3119,
+      "sha256": "sha256-9df88b5a09bc4d2d0a17f4255d3fa6c400b41d166c76c622061f7978fe3223ea"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-aapt2-badging.txt",
+      "bytes": 1198,
+      "sha256": "sha256-fb425e72afac6c9deb9ec3cd29ba55e75f6552db99e55c4af63b8673c88b911f"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-aapt2-resources.txt",
+      "bytes": 2408,
+      "sha256": "sha256-97bb32a9d2f223a7ed6ba343a7660309ae0e105b9dc9f7fb42ba65ca38de77a6"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-aapt2-manifest.txt",
+      "bytes": 2290,
+      "sha256": "sha256-c66ce128e476e34758727959ec8796442eaac5e8a073c878f04d0bba13380592"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-apk-files.txt",
+      "bytes": 1738,
+      "sha256": "sha256-e40738d5dd07cb5e27509fbac1b4dffe3abe2d04f5ccbd72c6ffda29eb294dae"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-runtime.json",
+      "bytes": 2930,
+      "sha256": "sha256-b88751001ee10423d2568461a228ca245207c361df613ab72989619154acd27e"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-runtime-artifact-manifest.json",
+      "bytes": 5733,
+      "sha256": "sha256-9fd1b8980808b2c4a65749937e8b29059d2f22054788d5222bfa2a1fc42bb5ec"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-adb-clear-data.txt",
+      "bytes": 8,
+      "sha256": "sha256-7fc0023a6402c7bd7abd98bb3e580968de4833eed07d88d1cc8d70819d69c7a0"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-adb-devices.txt",
+      "bytes": 142,
+      "sha256": "sha256-64cdfbbd64f1c9eaba1c37cee101b47080ea36c58ebd2b5d33500aa6a0a627dd"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-adb-install.txt",
+      "bytes": 36,
+      "sha256": "sha256-781a31c82430c97897af612ece5e0ca2205e301cb5ff121ce2660541ea5182c7"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-adb-package-dump.txt",
+      "bytes": 3681,
+      "sha256": "sha256-d23df376f0ff52ef39f8149f20c078f7e1c24405798e7d23ec7136aee0796877"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-adb-package-path.txt",
+      "bytes": 98,
+      "sha256": "sha256-7786b3be909dab4618d4e311475a40657c725f8307b6d9dc65a24e8e2464013a"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-adb-uninstall.txt",
+      "bytes": 8,
+      "sha256": "sha256-7fc0023a6402c7bd7abd98bb3e580968de4833eed07d88d1cc8d70819d69c7a0"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-adb-version.txt",
+      "bytes": 187,
+      "sha256": "sha256-973fbd0df040ddf15883e3bf51d5019bc51efbe0b17d9118f39f0f08be399045"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-canonical-reference-manifest.json",
+      "bytes": 1446,
+      "sha256": "sha256-0f0bcd5ab4b54d4e61d2c9b7621a46245eba9e8fab137dd1526db189ddd59570"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-emulator-avds.txt",
+      "bytes": 31,
+      "sha256": "sha256-547a77bb185ff202b1992e1a65ee63c037b053c55120f57e6924bf1a9e32c58a"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-emulator-properties.json",
+      "bytes": 573,
+      "sha256": "sha256-7ab6497c6d3faaf2e6085e347aaeabf89e7de7f785e5ebb8f223c6172a9e2a4f"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-emulator-version.txt",
+      "bytes": 655,
+      "sha256": "sha256-5ede8f2a4c3d8000197bd40dd27bba42f1210c915ec1884c90dc27b674ff8454"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-activity-top.txt",
+      "bytes": 107584,
+      "sha256": "sha256-3330d633bff2d700612001fdb41e01b18371ee47872ad0b2f37511863a64413c"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-display-density.txt",
+      "bytes": 0,
+      "sha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-display-size.txt",
+      "bytes": 0,
+      "sha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-force-stop.txt",
+      "bytes": 0,
+      "sha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-logcat.txt",
+      "bytes": 4075,
+      "sha256": "sha256-1fa9fb44dd43dd98dc60ce143e504279759dfceb1f33f310d4a63f62cfb672d3"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-pid.txt",
+      "bytes": 5,
+      "sha256": "sha256-536f84a7a938838b8124a60871d8efcbbaf881ffceaaa89dfde7729b5404fe18"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-resolve.txt",
+      "bytes": 33,
+      "sha256": "sha256-be814bd7c19c1c73012af0d18c1e597bf02e86e541c75ac5c15f521cdcb48538"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-resources.json",
+      "bytes": 406,
+      "sha256": "sha256-2fbdff6665361cb3ffbf788076f983fae0ea980e737bb0ca0e7f53fecbec7ec3"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-screenshot.png",
+      "bytes": 65802,
+      "sha256": "sha256-273f22397280853e00e54cabf33b317c91383780f8cdce6b20b2472934552e22"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-start.txt",
+      "bytes": 238,
+      "sha256": "sha256-150385409ea46b9e74cc25c2f70a6d92001e7c1da06b638a20aceb4bb39dd3d5"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-uiautomator-cleanup.txt",
+      "bytes": 0,
+      "sha256": "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-uiautomator.txt",
+      "bytes": 58,
+      "sha256": "sha256-0fcb6d50b8b3795bd034ebf44ac78d7f84845f0021e600cb9a4b27cebf2029ec"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-launcher-window.xml",
+      "bytes": 4268,
+      "sha256": "sha256-875a5909756b903c208c051c0188bb2b8c851d5b06fdc579b5558f1403b59f3e"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-raster-comparison.json",
+      "bytes": 1778,
+      "sha256": "sha256-07c770ec5db4496727e84b6555f19f11705b4470bd3aaf623e7189b8b73c71ee"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-background-start.txt",
+      "bytes": 281,
+      "sha256": "sha256-008fd5974cd2cfc0a58cb6ea30689d463456cc12b75fa95d0d7e4a54fef835be"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-background.json",
+      "bytes": 205,
+      "sha256": "sha256-663c5d613340838db9e726e4b39b369178e68eb70b7cc9d0e85365906a0a2886"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-background.png",
+      "bytes": 364,
+      "sha256": "sha256-88a5a02461d4b18bfce8a105083c04529fcaee3db5a682f09857186bb4babdf9"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-background.rgba",
+      "bytes": 46656,
+      "sha256": "sha256-b900929aa488e1df82c2a9afc37cedb02237fbab3fa25403544e9d9244ec5ad1"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-foreground-start.txt",
+      "bytes": 281,
+      "sha256": "sha256-1076a394c451643d408e8df30e1c740ade37cad365c6aff9ca75e44ef02ca907"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-foreground.json",
+      "bytes": 205,
+      "sha256": "sha256-6098ee3a2b0272d6de836913d25395a0df88eb725af15efdc54a9fb19d73620a"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-foreground.png",
+      "bytes": 1009,
+      "sha256": "sha256-dd32679cf8a82e32e1343edff86ce70f88e23f8062ea534ac44ec970547650a8"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-foreground.rgba",
+      "bytes": 46656,
+      "sha256": "sha256-d6904c163ffb46e79cea28b4c525c368cb650ab6a6300cae744796f7f5654549"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-monochrome-start.txt",
+      "bytes": 281,
+      "sha256": "sha256-008fd5974cd2cfc0a58cb6ea30689d463456cc12b75fa95d0d7e4a54fef835be"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-monochrome.json",
+      "bytes": 205,
+      "sha256": "sha256-b6e66585f46ce2137385f1a7d8197f15d3231380b8a30c26bd81aac47aee7230"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-monochrome.png",
+      "bytes": 900,
+      "sha256": "sha256-8b7296c8152279703e1271bb41c67844271e848ca7ddd9f19e694458e0a4c700"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-render-monochrome.rgba",
+      "bytes": 46656,
+      "sha256": "sha256-ae7461d7857c194e89d933d00e99bcf072cafcba6fa9b7e79803d6a118469326"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/android-runtime-commands.json",
+      "bytes": 11575,
+      "sha256": "sha256-5ff6951e81b00715c805cff3d0502dfa68e9bed3bb8f053abeae9c1e3042ac79"
+    }
+  ]
+}

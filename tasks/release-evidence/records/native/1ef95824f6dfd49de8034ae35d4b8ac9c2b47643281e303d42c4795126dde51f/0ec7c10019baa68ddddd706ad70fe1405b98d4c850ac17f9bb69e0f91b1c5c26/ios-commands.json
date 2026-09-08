@@ -1,0 +1,30 @@
+[
+  {
+    "command": "/Users/dapeng/.hermes/node/bin/node",
+    "args": [
+      "tests/toolchains/materialize-product-export.mjs",
+      "ios",
+      "/Users/dapeng/projects/icon-gate0-r13b/.tmp/toolchains/generated/ios-appearances.zip",
+      "/Users/dapeng/projects/icon-gate0-r13b/.tmp/toolchains/ios/generated-input",
+      "mvp"
+    ],
+    "exitCode": 0
+  },
+  {
+    "command": "/Users/dapeng/.hermes/node/bin/node",
+    "args": [
+      "tests/toolchains/ios/preflight.mjs",
+      "/Users/dapeng/projects/icon-gate0-r13b/.tmp/toolchains/ios/generated-input",
+      "mvp",
+      "dark,tinted"
+    ],
+    "exitCode": 0
+  },
+  {
+    "command": "xcode-select",
+    "args": [
+      "-p"
+    ],
+    "exitCode": 0
+  }
+]

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-09-08T16:16:54.571Z",
+  "candidateId": "sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+  "releasePlan": {
+    "planId": "sha256-153a424c96ddc4e8a9695c1e975653f597c9cfa82026ee411eb3f3c95aa33c90",
+    "row": {
+      "family": "safari",
+      "rank": "current",
+      "version": "26.5.2"
+    },
+    "preflightCheckedAt": "2026-09-08T16:16:23.574Z",
+    "freshnessCheckedAt": "2026-09-08T16:16:54.448Z"
+  },
+  "browser": {
+    "family": "safari",
+    "version": "26.5.2",
+    "versionOutput": "Included with Safari 26.5.2 (21624.2.5.11.8)",
+    "executable": "/Applications/Safari.app/Contents/MacOS/Safari",
+    "executableSha256": "sha256-1d781f86a8b2d348230894a827af2a2b7cd7b890f14a78fe7f21d0dec1788116",
+    "driverExecutable": "/System/Volumes/Preboot/Cryptexes/App/usr/bin/safaridriver",
+    "driverSha256": "sha256-e2e7835d38b24955760d0810730523cc72a57b03887c4da8fbd9556d8b4ddbc4",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5.2 Safari/605.1.15"
+  },
+  "origin": "http://127.0.0.1:62847",
+  "assertions": {
+    "sourceImported": true,
+    "projectSaveOpen": {
+      "sha256": "sha256-b45b434e9eff73b34efc334c07d47c9b8f4e90613a28a3ec364dddfc9d0f81c5",
+      "bytes": 1213,
+      "entries": 2,
+      "schemaVersion": 10,
+      "foregroundScale": 0.7272727272727273
+    },
+    "cancelledExportCreatedNoFile": true,
+    "serviceWorkerControlled": true,
+    "closedOriginNetworkProbeFailed": true,
+    "onlineZip": {
+      "sha256": "sha256-89e2fcede2319e172524388e63eb841c5e8ac75b9f2663018bd44549a0919445",
+      "bytes": 78124,
+      "entries": 29,
+      "artifacts": 28
+    },
+    "offlineZip": {
+      "sha256": "sha256-a6247000135e9a3ca8e927c5fc8da4c7230ed26b0aa8b18e59b010f96f8e21d4",
+      "bytes": 92061,
+      "entries": 29,
+      "artifacts": 28
+    }
+  },
+  "screenshot": {
+    "path": ".tmp/browser-matrix/safari-26.5.2/offline.png",
+    "sha256": "sha256-5f27f437db7235aab9f6c2edf363d494c8737270eedf8070f5d75950b8bf59f5"
+  },
+  "boundary": "One real installed browser version; other versions, families, iOS Safari, human accessibility, and target hardware remain separate rows."
+}

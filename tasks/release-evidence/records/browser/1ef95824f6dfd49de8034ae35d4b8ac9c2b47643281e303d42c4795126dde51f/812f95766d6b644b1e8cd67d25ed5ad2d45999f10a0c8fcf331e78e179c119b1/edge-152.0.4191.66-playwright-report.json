@@ -1,0 +1,3620 @@
+{
+  "config": {
+    "argv": [
+      "/Users/dapeng/.hermes/node/bin/node",
+      "/Users/dapeng/projects/icon-gate0-r13b/node_modules/@playwright/test/cli.js",
+      "test",
+      "--config=playwright.real-browser.config.ts"
+    ],
+    "configFile": "/Users/dapeng/projects/icon-gate0-r13b/playwright.real-browser.config.ts",
+    "rootDir": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/dapeng/projects/icon-gate0-r13b/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "edge-152.0.4191.66",
+        "name": "edge-152.0.4191.66",
+        "testDir": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e",
+        "testIgnore": [
+          "tests/e2e/iconify-offline.spec.ts"
+        ],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/Users/dapeng/projects/icon-gate0-r13b/.tmp/browser-matrix/edge-152.0.4191.66/playwright-report.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": {
+      "command": "npm run preview -- --host 127.0.0.1 --port 4193 --strictPort",
+      "reuseExistingServer": false,
+      "url": "http://127.0.0.1:4193"
+    }
+  },
+  "suites": [
+    {
+      "title": "accessibility.spec.ts",
+      "file": "accessibility.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "keeps Open Project as the single visible Tab stop",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1179,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:51:44.750Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-81695eb63308199024b1",
+          "file": "accessibility.spec.ts",
+          "line": 96,
+          "column": 1
+        },
+        {
+          "title": "passes empty and ready accessibility at desktop 1440x900",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5916,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:51:46.857Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-9f11274c1d2666fd22c8",
+          "file": "accessibility.spec.ts",
+          "line": 117,
+          "column": 3
+        },
+        {
+          "title": "passes empty and ready accessibility at tablet 768x1024",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6448,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:51:52.779Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-ece75b03320392cf8afe",
+          "file": "accessibility.spec.ts",
+          "line": 117,
+          "column": 3
+        },
+        {
+          "title": "passes empty and ready accessibility at mobile 390x844",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6155,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:51:59.234Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-18991c9d6b88dde797be",
+          "file": "accessibility.spec.ts",
+          "line": 117,
+          "column": 3
+        },
+        {
+          "title": "passes empty and ready accessibility at compact mobile 360x640",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5867,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:05.396Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-777d58bc29548df77765",
+          "file": "accessibility.spec.ts",
+          "line": 117,
+          "column": 3
+        },
+        {
+          "title": "passes dark-mode accessibility at desktop",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4149,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:11.270Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-3968073ddd9ca98c3a91",
+          "file": "accessibility.spec.ts",
+          "line": 322,
+          "column": 3
+        },
+        {
+          "title": "passes dark-mode accessibility at mobile",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3795,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:15.425Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-f280f8098220668aedd4",
+          "file": "accessibility.spec.ts",
+          "line": 322,
+          "column": 3
+        },
+        {
+          "title": "keeps the bounded Catalog result window and Show more focus keyboard-stable",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1908,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:19.231Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-a648f271c5e63b1c8b09",
+          "file": "accessibility.spec.ts",
+          "line": 334,
+          "column": 1
+        },
+        {
+          "title": "keeps a pinned open-source Catalog result reachable and named on mobile",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3223,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:21.149Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-3412ffd23c53ed9f1e31",
+          "file": "accessibility.spec.ts",
+          "line": 361,
+          "column": 1
+        },
+        {
+          "title": "keeps desktop Compare accessible, equal-width, focus-visible, and motion-free",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7353,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:24.378Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-0789abeaf789d419bbeb",
+          "file": "accessibility.spec.ts",
+          "line": 395,
+          "column": 1
+        },
+        {
+          "title": "keeps desktop Layers read-only, reachable, and bound to B · Current",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4013,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:31.737Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-3fd33127a9306b9f5173",
+          "file": "accessibility.spec.ts",
+          "line": 465,
+          "column": 1
+        },
+        {
+          "title": "keeps 1179px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1301,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:35.758Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-2bc4a1af7caa46fcb336",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps 900px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1233,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:37.066Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-fdd6b212bef2a36da977",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps 768px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1280,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:38.306Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-230c7f0e09b676c95222",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps 390px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1141,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:39.592Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-f8b345d9c385476f277e",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps 360px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1196,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:40.739Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-8ce5a253ce314ce6acd0",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps source tabs, target previews, and focus indication keyboard-operable",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2648,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:41.943Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-37f04bb81ae3652354da",
+          "file": "accessibility.spec.ts",
+          "line": 507,
+          "column": 1
+        },
+        {
+          "title": "keeps calibration guides stable for 200% zoom-equivalent reflow and reduced motion",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1594,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:44.597Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-328a9e86e311934bd270",
+          "file": "accessibility.spec.ts",
+          "line": 610,
+          "column": 1
+        },
+        {
+          "title": "keeps public information reachable and accessible on mobile",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3018,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:46.197Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-c6cb2d220c5e7f4b6a28",
+          "file": "accessibility.spec.ts",
+          "line": 668,
+          "column": 1
+        },
+        {
+          "title": "associates validation errors at desktop",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 12770,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:52:49.222Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-a0c59c73ab3a99f12d56",
+          "file": "accessibility.spec.ts",
+          "line": 711,
+          "column": 3
+        },
+        {
+          "title": "associates validation errors at mobile",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5717,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:01.997Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-d29df8789464f64715ae",
+          "file": "accessibility.spec.ts",
+          "line": 711,
+          "column": 3
+        },
+        {
+          "title": "moves export completion focus to Doctor and returns Cancel to Download",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2128,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:07.720Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-9b52ec272ce4203ced3b",
+          "file": "accessibility.spec.ts",
+          "line": 779,
+          "column": 1
+        },
+        {
+          "title": "keeps Doctor Fix reachable and focus-visible across responsive and zoom-equivalent layouts",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 14003,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:09.854Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-64cea82a79085d75ae16",
+          "file": "accessibility.spec.ts",
+          "line": 817,
+          "column": 1
+        },
+        {
+          "title": "exposes the offline notice as a named reachable status",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1001,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:23.864Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-0eb10bfdc2484947d0e0",
+          "file": "accessibility.spec.ts",
+          "line": 892,
+          "column": 1
+        },
+        {
+          "title": "keeps the blocked Service Worker update notice above AA contrast",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3177,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:24.871Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-a616aa8559cd9f48f34e",
+          "file": "accessibility.spec.ts",
+          "line": 904,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "appearance-preference.spec.ts",
+      "file": "appearance-preference.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "keeps exactly one OS-matching theme color when all built modules abort",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 155,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:28.064Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-7341cd743ffb1133339d",
+          "file": "appearance-preference.spec.ts",
+          "line": 78,
+          "column": 1
+        },
+        {
+          "title": "keeps forced Dark coherent on a light OS",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 870,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:28.224Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-04bb4e2100851fc3fdcc",
+          "file": "appearance-preference.spec.ts",
+          "line": 124,
+          "column": 1
+        },
+        {
+          "title": "keeps forced Light and theme color coherent on a dark OS",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 646,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:29.098Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-fe0c015508808bf5364d",
+          "file": "appearance-preference.spec.ts",
+          "line": 144,
+          "column": 1
+        },
+        {
+          "title": "reloads only the device-local preference and fails malformed storage to System",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 893,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:29.750Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-c3adb77f39f09b3e9011",
+          "file": "appearance-preference.spec.ts",
+          "line": 159,
+          "column": 1
+        },
+        {
+          "title": "retains focus, contrast, reduced motion, and the 360px responsive boundary",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 601,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:30.648Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-205a3e9ab74f51bbe44b",
+          "file": "appearance-preference.spec.ts",
+          "line": 178,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "artifact-gallery.spec.ts",
+      "file": "artifact-gallery.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "inspects actual active-target bytes from one eager attempt with accessible responsive lifecycle",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3184,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:31.264Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "46b05f9dc372bb410b2b-704a9525cead2997ad56",
+          "file": "artifact-gallery.spec.ts",
+          "line": 308,
+          "column": 1
+        },
+        {
+          "title": "holds the real recovered Orbit prepare pending until the exact Chinese Doctor state is inspected",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2540,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:34.455Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "46b05f9dc372bb410b2b-b0e1488d4030c1c8a875",
+          "file": "artifact-gallery.spec.ts",
+          "line": 446,
+          "column": 1
+        },
+        {
+          "title": "rejects the real recovered Orbit prepare through the source-examples digest and shows exact Chinese failure copy",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1647,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:37.001Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "46b05f9dc372bb410b2b-1ee6dfdeae3930db0ef8",
+          "file": "artifact-gallery.spec.ts",
+          "line": 467,
+          "column": 1
+        },
+        {
+          "title": "cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4123,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:38.654Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "46b05f9dc372bb410b2b-5738083eadb04c40ca94",
+          "file": "artifact-gallery.spec.ts",
+          "line": 486,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "delivery.spec.ts",
+      "file": "delivery.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "keeps choose, drop, and focused paste exactly equivalent through Preview, Doctor, recovery, and Download",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 469,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7494,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:42.838Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 469,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-e327c84af7349fc2f3fe",
+          "file": "delivery.spec.ts",
+          "line": 468,
+          "column": 1
+        },
+        {
+          "title": "keeps slider and exact numeric authoring equivalent through Preview, history, recovery, Doctor, and Download",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 492,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 8087,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:53:50.338Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 492,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-823687bba7b12d24f992",
+          "file": "delivery.spec.ts",
+          "line": 491,
+          "column": 1
+        },
+        {
+          "title": "selects, saves, reopens, recovers, and exports the verified offline icon catalog",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 540000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 632,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 11745,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:57586/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:57586/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:57586/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":37,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:57586/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:57586/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:57586/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":41,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:57586/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:57586/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:57586/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":202,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:57586/\",\"controller\":\"http://127.0.0.1:57586/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:57586/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:57586/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":11,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":11,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":16,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":16,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":136,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:07.943Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 632,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-3f6cd5885ddcea3b5da9",
+          "file": "delivery.spec.ts",
+          "line": 627,
+          "column": 1
+        },
+        {
+          "title": "fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 12121,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:57614/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:57614/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:57614/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":14,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:57614/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:57614/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:57614/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":20,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:57614/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:57614/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:57614/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":201,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:57614/\",\"controller\":\"http://127.0.0.1:57614/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:57614/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:57614/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":12,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":12,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":16,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":16,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":143,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:19.695Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-ddba814ce8ca11b9778e",
+          "file": "delivery.spec.ts",
+          "line": 849,
+          "column": 1
+        },
+        {
+          "title": "isolates one exact sparse scale edit through project, recovery, Preview, Doctor, and ZIP outputs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 1077,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4651,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:31.822Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 1077,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-797d38c3d90784dc056d",
+          "file": "delivery.spec.ts",
+          "line": 1076,
+          "column": 1
+        },
+        {
+          "title": "settles valid and invalid numeric sessions before Preview Context and responsive layout changes",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2401,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:36.480Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-ba2e0cdb454766863abb",
+          "file": "delivery.spec.ts",
+          "line": 1202,
+          "column": 1
+        },
+        {
+          "title": "captures a desktop baseline while Current remains the only editable project",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2689,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:38.887Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-60fee9523b1b4975b56e",
+          "file": "delivery.spec.ts",
+          "line": 1232,
+          "column": 1
+        },
+        {
+          "title": "freezes Baseline across sparse scope edits, target enablement, and their history",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3571,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:41.582Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-0416e656af22b313e5d1",
+          "file": "delivery.spec.ts",
+          "line": 1291,
+          "column": 1
+        },
+        {
+          "title": "shares every Preview Context and calibration authority across both compare panes",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2071,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:45.159Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-ea397cbc34a8fdb9c047",
+          "file": "delivery.spec.ts",
+          "line": 1343,
+          "column": 1
+        },
+        {
+          "title": "keeps captured and current delivery truth separate for iOS appearances",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1537,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:47.235Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-1784a6b02274478d31e4",
+          "file": "delivery.spec.ts",
+          "line": 1390,
+          "column": 1
+        },
+        {
+          "title": "discards the session baseline for every source-changing action and desktop breakpoint exit",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3512,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:48.778Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-a1c1686f78e371cda256",
+          "file": "delivery.spec.ts",
+          "line": 1414,
+          "column": 1
+        },
+        {
+          "title": "discards baseline on Open and confirmed Clear while Save keeps Compare active",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1972,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:52.296Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-0bde6ee26f33a3f8ee3a",
+          "file": "delivery.spec.ts",
+          "line": 1452,
+          "column": 1
+        },
+        {
+          "title": "keeps canonical preview pixels identical between Home Screen and Canvas for every target scope",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3717,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:54.274Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-28834856673913c4fc17",
+          "file": "delivery.spec.ts",
+          "line": 1483,
+          "column": 1
+        },
+        {
+          "title": "cancels non-file dragover before atomically rejecting the subsequent drop",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1079,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:57.997Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-60ce99f3b59df51ad926",
+          "file": "delivery.spec.ts",
+          "line": 1523,
+          "column": 1
+        },
+        {
+          "title": "shows fixture-backed calibration guides only in supported Live Preview contexts",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2690,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:54:59.082Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-9051089a6d5fea799b72",
+          "file": "delivery.spec.ts",
+          "line": 1559,
+          "column": 1
+        },
+        {
+          "title": "keeps scene and calibration UI state out of project, history, recovery, Doctor, and fixed ZIP bytes",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4176,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:01.778Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-03ff038f4fff7555a3a9",
+          "file": "delivery.spec.ts",
+          "line": 1676,
+          "column": 1
+        },
+        {
+          "title": "keeps Compare update and exit out of formal project, recovery, history, Doctor, and ZIP closure",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 1753,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7763,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:05.959Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 1753,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-1d471bdb56ba90ab6344",
+          "file": "delivery.spec.ts",
+          "line": 1752,
+          "column": 1
+        },
+        {
+          "title": "imports a safe SVG and downloads one verified atomic ZIP",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1790,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:13.732Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "webkit-resource-diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgIm5vblN1Y2Nlc3NmdWxSZXNwb25zZXMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAib2JqZWN0VXJsTGVkZ2VyIjogewogICAgImV2ZW50cyI6IFsKICAgICAgewogICAgICAgICJzZXF1ZW5jZSI6IDAsCiAgICAgICAgIm9wZXJhdGlvbiI6ICJjcmVhdGUiLAogICAgICAgICJ1cmwiOiAiYmxvYjpodHRwOi8vMTI3LjAuMC4xOjQxOTMvMzViYTExZjEtZjE0My00MGEyLTgyODItZGQ1NThjNTgyMGVkIiwKICAgICAgICAiZWxhcHNlZE1zIjogMTA4MS4yMDAwMDAwNDc2ODM3LAogICAgICAgICJvYmplY3RUeXBlIjogImltYWdlL3BuZyIsCiAgICAgICAgImJ5dGVMZW5ndGgiOiA5OTE5CiAgICAgIH0sCiAgICAgIHsKICAgICAgICAic2VxdWVuY2UiOiAxLAogICAgICAgICJvcGVyYXRpb24iOiAiY3JlYXRlIiwKICAgICAgICAidXJsIjogImJsb2I6aHR0cDovLzEyNy4wLjAuMTo0MTkzL2UyM2Q1ZmJiLWY2MGQtNGZkZC1iNmMyLTFiZmM2NWMwOGNiZSIsCiAgICAgICAgImVsYXBzZWRNcyI6IDEzMTkuNSwKICAgICAgICAib2JqZWN0VHlwZSI6ICJhcHBsaWNhdGlvbi96aXAiLAogICAgICAgICJieXRlTGVuZ3RoIjogODU4OTkKICAgICAgfSwKICAgICAgewogICAgICAgICJzZXF1ZW5jZSI6IDIsCiAgICAgICAgIm9wZXJhdGlvbiI6ICJyZXZva2UiLAogICAgICAgICJ1cmwiOiAiYmxvYjpodHRwOi8vMTI3LjAuMC4xOjQxOTMvZTIzZDVmYmItZjYwZC00ZmRkLWI2YzItMWJmYzY1YzA4Y2JlIiwKICAgICAgICAiZWxhcHNlZE1zIjogMTMyNi4zOTk5OTk5NzYxNTgxCiAgICAgIH0KICAgIF0sCiAgICAiZHJvcHBlZEV2ZW50Q291bnQiOiAwCiAgfQp9"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-43c1a13e681a7a051163",
+          "file": "delivery.spec.ts",
+          "line": 1853,
+          "column": 1
+        },
+        {
+          "title": "uses one bundled Sample as an ordinary, self-contained project source",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4712,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:15.530Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-8a01823f94210d4ddfaa",
+          "file": "delivery.spec.ts",
+          "line": 2104,
+          "column": 1
+        },
+        {
+          "title": "compiles one bundled font into a self-contained Text source and bitmap-only platform output",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 8514,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:20.252Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-afdb2e7fccdc65d53628",
+          "file": "delivery.spec.ts",
+          "line": 2191,
+          "column": 1
+        },
+        {
+          "title": "saves and reopens the authoritative .icon-project container",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2626,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:28.773Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-24499efcc5b9c11a0d97",
+          "file": "delivery.spec.ts",
+          "line": 2371,
+          "column": 1
+        },
+        {
+          "title": "imports, exports, saves, and reopens a full safe SVG through the internal scene renderer",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2976,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:31.406Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-3fc656734ff6e6cc229b",
+          "file": "delivery.spec.ts",
+          "line": 2402,
+          "column": 1
+        },
+        {
+          "title": "restores the current project from a non-authoritative IndexedDB snapshot",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2372,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:34.389Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-000f9771a4618bbe26cd",
+          "file": "delivery.spec.ts",
+          "line": 2459,
+          "column": 1
+        },
+        {
+          "title": "clears the current project and its automatic recovery snapshot together",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1800,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:36.768Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-35e7987044d708edb739",
+          "file": "delivery.spec.ts",
+          "line": 2470,
+          "column": 1
+        },
+        {
+          "title": "discards a damaged IndexedDB recovery snapshot without creating a project",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2295,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:38.574Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-cb2e679ae91239544a54",
+          "file": "delivery.spec.ts",
+          "line": 2487,
+          "column": 1
+        },
+        {
+          "title": "rejects an unsafe SVG without replacing the current valid project",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1103,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:40.874Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-7a5b4af902aedc8b448d",
+          "file": "delivery.spec.ts",
+          "line": 2520,
+          "column": 1
+        },
+        {
+          "title": "normalizes PNG, JPEG, and static WebP before exporting raster-safe platform artifacts",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4113,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:41.983Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-5cc49b78643e047e044e",
+          "file": "delivery.spec.ts",
+          "line": 2533,
+          "column": 1
+        },
+        {
+          "title": "coalesces a foreground scale gesture and preserves the edited intent in a project file",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2938,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:46.103Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-a23199a0f43a695098c3",
+          "file": "delivery.spec.ts",
+          "line": 2622,
+          "column": 1
+        },
+        {
+          "title": "edits one solid background through preview, history, recovery, project, and platform outputs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4728,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:49.047Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-5415fb3fc05d59648a76",
+          "file": "delivery.spec.ts",
+          "line": 2651,
+          "column": 1
+        },
+        {
+          "title": "persists normalized position and padding through RenderPlan platform outputs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3167,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:53.783Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-e708b24e3584863a844d",
+          "file": "delivery.spec.ts",
+          "line": 2700,
+          "column": 1
+        },
+        {
+          "title": "trims transparent raster edges from the canonical alpha work copy",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3501,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:55:56.956Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-5e00f0c431dd3733ed68",
+          "file": "delivery.spec.ts",
+          "line": 2752,
+          "column": 1
+        },
+        {
+          "title": "trims path-only SVG from canonical filled bounds through recovery, project, and platform outputs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4635,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:00.463Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-3766ee907197effcccb1",
+          "file": "delivery.spec.ts",
+          "line": 2821,
+          "column": 1
+        },
+        {
+          "title": "intersects and clips path-only Trim to the root SVG viewport",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1571,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:05.104Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-7899afcd938ee7e499b8",
+          "file": "delivery.spec.ts",
+          "line": 2872,
+          "column": 1
+        },
+        {
+          "title": "edits and delivers one RenderPlan-backed linear gradient",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5644,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:06.684Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-9babdac82a2a56d25230",
+          "file": "delivery.spec.ts",
+          "line": 2903,
+          "column": 1
+        },
+        {
+          "title": "embeds, positions, restores, and delivers one normalized background image",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 8139,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:12.337Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-60950946a504ae6a025c",
+          "file": "delivery.spec.ts",
+          "line": 2975,
+          "column": 1
+        },
+        {
+          "title": "renders, persists, and delivers deterministic foreground effects without changing monochrome",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7920,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:20.482Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-bb9c3c8443b589f838c5",
+          "file": "delivery.spec.ts",
+          "line": 3111,
+          "column": 1
+        },
+        {
+          "title": "cancels an ExportAttempt while a warning is awaiting review",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1977,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:28.412Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-9c77a1f0485b267e40f2",
+          "file": "delivery.spec.ts",
+          "line": 3226,
+          "column": 1
+        },
+        {
+          "title": "returns from Doctor Fix to Current and delivers one corrected atomic ZIP",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 3243,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7699,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:30.397Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 3243,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-2a85bbc17833508fc611",
+          "file": "delivery.spec.ts",
+          "line": 3242,
+          "column": 1
+        },
+        {
+          "title": "keeps target lifecycle session state separate from sparse project overrides",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3638,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:38.104Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-7930646c599e8ba47c25",
+          "file": "delivery.spec.ts",
+          "line": 3369,
+          "column": 1
+        },
+        {
+          "title": "enables and delivers explicit iOS Dark and Tinted appearance variants",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6148,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:41.750Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-d30df05528f5625f3e81",
+          "file": "delivery.spec.ts",
+          "line": 3426,
+          "column": 1
+        },
+        {
+          "title": "keeps the mobile workflow DOM order aligned with its fixed export rail",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1548,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:47.904Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-8f1652ca01fc0c6d9ae5",
+          "file": "delivery.spec.ts",
+          "line": 3521,
+          "column": 1
+        },
+        {
+          "title": "reloads the recovered workbench offline and exports the default three targets",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 3574,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3419,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58449/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:58449/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58449/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":14,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58449/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:58449/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58449/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":20,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58449/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:58449/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58449/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":619,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58449/\",\"controller\":\"http://127.0.0.1:58449/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:58449/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58449/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":6,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":7,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":9,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":9,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":146,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:49.461Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 3574,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-6afa940742f410393409",
+          "file": "delivery.spec.ts",
+          "line": 3573,
+          "column": 1
+        },
+        {
+          "title": "keeps a known critical update blocked after an offline reload and project clear",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 3639,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3247,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58485/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:58485/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58485/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":14,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58485/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:58485/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58485/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":21,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58485/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:58485/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58485/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":250,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58485/\",\"controller\":\"http://127.0.0.1:58485/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:58485/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58485/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":28,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":28,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":30,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":30,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":206,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:52.888Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 3639,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-6ce75a9d00d685a2a1fb",
+          "file": "delivery.spec.ts",
+          "line": 3638,
+          "column": 1
+        },
+        {
+          "title": "edits with one verified cached font and exports while offline",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 3677,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5464,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58507/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:58507/\",\"installing\":null,\"waiting\":null,\"active\":null}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":1414,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58507/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:58507/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58507/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":1426,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58507/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:58507/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58507/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":1654,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:58507/\",\"controller\":\"http://127.0.0.1:58507/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:58507/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:58507/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":11,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":11,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":13,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":13,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":168,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:56:56.148Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 3677,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-940bf965bd554ba27013",
+          "file": "delivery.spec.ts",
+          "line": 3676,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "Recipe Preset calm-blue",
+          "file": "delivery.spec.ts",
+          "line": 520,
+          "column": 8,
+          "specs": [
+            {
+              "title": "preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "edge-152.0.4191.66",
+                  "projectName": "edge-152.0.4191.66",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4189,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-08T15:53:58.433Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "6be646c84a0e17f5bcd7-539abd8070bfdf29e462",
+              "file": "delivery.spec.ts",
+              "line": 521,
+              "column": 5
+            }
+          ]
+        },
+        {
+          "title": "Recipe Preset soft-depth",
+          "file": "delivery.spec.ts",
+          "line": 520,
+          "column": 8,
+          "specs": [
+            {
+              "title": "preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "edge-152.0.4191.66",
+                  "projectName": "edge-152.0.4191.66",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5299,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-08T15:54:02.638Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "6be646c84a0e17f5bcd7-699dca1d61cdd585852e",
+              "file": "delivery.spec.ts",
+              "line": 521,
+              "column": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "display-locale.spec.ts",
+      "file": "display-locale.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "Display Locale preserves one complete Source to Doctor delivery journey",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4572,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:01.666Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "04f9057842035f45bc6a-b2479c33ec102536a89f",
+          "file": "display-locale.spec.ts",
+          "line": 98,
+          "column": 1
+        },
+        {
+          "title": "Display Locale stays keyboard and focus usable without compact overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2572,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:06.246Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "04f9057842035f45bc6a-4c86bc425323758c18a9",
+          "file": "display-locale.spec.ts",
+          "line": 191,
+          "column": 1
+        },
+        {
+          "title": "Scenario Gallery stays bilingual, keyboard-operable, responsive, and preview-only",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4703,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:08.827Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "04f9057842035f45bc6a-afe8dbf006a3e2d047c2",
+          "file": "display-locale.spec.ts",
+          "line": 236,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "download-review.spec.ts",
+      "file": "download-review.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "edits canonical Enabled Targets before compiling one atomic scoped ZIP",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1693,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:13.562Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4436588693efc4d296d2-db606bb0ab1a27916996",
+          "file": "download-review.spec.ts",
+          "line": 88,
+          "column": 1
+        },
+        {
+          "title": "reviews one immutable Manifest attempt and delivers those exact bytes with canonical Doctor",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3207,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:15.262Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4436588693efc4d296d2-448ed4dc781321fd5548",
+          "file": "download-review.spec.ts",
+          "line": 118,
+          "column": 1
+        },
+        {
+          "title": "pauses an ordinary no-warning attempt for explicit bilingual Review confirmation",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1554,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:18.480Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4436588693efc4d296d2-a2ccb9dbb2b75fe952b3",
+          "file": "download-review.spec.ts",
+          "line": 245,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "project-share.spec.ts",
+      "file": "project-share.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "shares only the exact canonical Save file without a second download",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1302,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:20.072Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b81688970ed861df21a1-3bd7c959f5135441ecc5",
+          "file": "project-share.spec.ts",
+          "line": 84,
+          "column": 1
+        },
+        {
+          "title": "falls back offline to one canonical local download when file sharing is unavailable",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/project-share.spec.ts",
+                    "line": 122,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2733,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:21.380Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/project-share.spec.ts",
+                        "line": 122,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b81688970ed861df21a1-2da590e327b250c35a93",
+          "file": "project-share.spec.ts",
+          "line": 118,
+          "column": 1
+        },
+        {
+          "title": "keeps a failed share keyboard-accessible and Save-focused at 360px in light reduced motion",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2527,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:24.118Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b81688970ed861df21a1-44cb17c6f5d0728beffb",
+          "file": "project-share.spec.ts",
+          "line": 164,
+          "column": 3
+        },
+        {
+          "title": "keeps a failed share keyboard-accessible and Save-focused at 360px in dark reduced motion",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2521,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:26.653Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b81688970ed861df21a1-e9e81bb7c2ab7f3e23c2",
+          "file": "project-share.spec.ts",
+          "line": 164,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "title": "workbench-commands.spec.ts",
+      "file": "workbench-commands.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "opens bilingual command Help with trapped focus and Escape restoration",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1121,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:29.186Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "be78e83052f0bbc15109-ce0b2bffd352ae8f5650",
+          "file": "workbench-commands.spec.ts",
+          "line": 11,
+          "column": 1
+        },
+        {
+          "title": "keeps Help accessible, compact, and motion-free at 360px",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "edge-152.0.4191.66",
+              "projectName": "edge-152.0.4191.66",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1011,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:57:30.313Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "be78e83052f0bbc15109-71443eec8a296cd81301",
+          "file": "workbench-commands.spec.ts",
+          "line": 74,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-09-08T15:51:43.900Z",
+    "duration": 350122.759,
+    "expected": 92,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

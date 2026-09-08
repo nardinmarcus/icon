@@ -1,0 +1,7 @@
+$ npm audit --audit-level=low
+startedAt=2026-09-08T15:29:03.258Z
+found 0 vulnerabilities
+
+finishedAt=2026-09-08T15:29:04.620Z
+exitCode=0
+signal=

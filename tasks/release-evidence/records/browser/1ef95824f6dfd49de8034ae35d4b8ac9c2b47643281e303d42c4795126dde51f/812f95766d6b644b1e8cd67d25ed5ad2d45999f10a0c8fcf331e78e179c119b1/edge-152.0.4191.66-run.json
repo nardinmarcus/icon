@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-09-08T15:57:39.022Z",
+  "candidateId": "sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+  "releasePlan": {
+    "planId": "sha256-153a424c96ddc4e8a9695c1e975653f597c9cfa82026ee411eb3f3c95aa33c90",
+    "row": {
+      "family": "edge",
+      "rank": "current",
+      "version": "152.0.4191.66"
+    },
+    "preflightCheckedAt": "2026-09-08T15:51:29.241Z",
+    "freshnessCheckedAt": "2026-09-08T15:57:39.018Z"
+  },
+  "browser": {
+    "family": "edge",
+    "executable": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "executableSha256": "sha256-29ca00d068a8009949a2b3ac27b38024c06759c8696da82b968ea6254a83634c",
+    "version": "Microsoft Edge 152.0.4191.66",
+    "versionNumber": "152.0.4191.66"
+  },
+  "suite": {
+    "workers": 1,
+    "retries": 0,
+    "report": ".tmp/browser-matrix/edge-152.0.4191.66/playwright-report.json",
+    "sha256": "sha256-a2e005f24f24f3b3a427dc8457d52d1f276f5da24eca2278ac284c09cc388ed0",
+    "expected": 92,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "durationMs": 350122.759
+  },
+  "boundary": "One installed Chromium-family release only; previous stable, Safari, Firefox, Edge when absent, and iOS Safari remain separate matrix rows."
+}

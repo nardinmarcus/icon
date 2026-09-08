@@ -1,0 +1,90 @@
+Activity Resolver Table:
+  Non-Data Actions:
+      android.intent.action.MAIN:
+        ade10c8 dev.icon.toolchain/.MainActivity filter c5a4561
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.LAUNCHER"
+
+Domain verification status:
+
+Key Set Manager:
+  [dev.icon.toolchain]
+      Signing KeySets: 75
+
+Packages:
+  Package [dev.icon.toolchain] (cc06ab5):
+    appId=10239
+    pccId=-1
+    pkg=Package{b6ec54a dev.icon.toolchain}
+    codePath=/data/app/~~3Z9nCPoRVxhcD_HKe_xnQw==/dev.icon.toolchain-k2xHUoCnkN60DUWw7D6HOg==
+    resourcePath=/data/app/~~3Z9nCPoRVxhcD_HKe_xnQw==/dev.icon.toolchain-k2xHUoCnkN60DUWw7D6HOg==
+    legacyNativeLibraryDir=/data/app/~~3Z9nCPoRVxhcD_HKe_xnQw==/dev.icon.toolchain-k2xHUoCnkN60DUWw7D6HOg==/lib
+    extractNativeLibs=true
+    primaryCpuAbi=null
+    secondaryCpuAbi=null
+    cpuAbiOverride=null
+    versionCode=1 minSdk=21 targetSdk=37
+    minExtensionVersions=[]
+    versionName=1.0
+    hiddenApiEnforcementPolicy=2
+    usesNonSdkApi=false
+    splits=[base]
+    apkSigningVersion=2
+    flags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    forceQueryable=false
+    pageSizeCompat=0
+    scannedAsStoppedSystemApp=false
+    supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
+    timeStamp=2026-09-08 23:37:01
+    lastUpdateTime=2026-09-08 23:37:01
+    installerPackageName=null
+    installerPackageUid=-1
+    initiatingPackageName=com.android.shell
+    originatingPackageName=null
+    packageSource=1
+    appMetadataFilePath=null
+    appMetadataSource=0
+    signatures=PackageSignatures{f82bcbb version:2, signatures:[c68fb3b2], past signatures:[]}
+    installPermissionsFixed=false
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    privatePkgFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    apexModuleName=null
+    User 0: ceDataInode=344635 deDataInode=50142 pccCeDataInode=0 pccDeDataInode=0 installed=true hidden=false suspended=false appLockEnabled=false distractionFlags=0 stopped=true notLaunched=true enabled=0 instant=false virtual=false quarantined=false
+      installReason=0
+      dataDir=/data/user/0/dev.icon.toolchain
+      firstInstallTime=2026-09-08 23:37:01
+      uninstallReason=0
+      overlay paths:
+        /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
+        /data/resource-cache/com.android.systemui-neutral-a91C.frro
+        /data/resource-cache/com.android.systemui-accent-ZV6j.frro
+        /data/resource-cache/com.android.systemui-dynamic-Utru.frro
+      legacy overlay paths:
+        /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
+      runtime permissions:
+
+Queries:
+  system apps queryable: false
+  queries via forceQueryable:
+  queries via package name:
+  queries via component:
+    com.google.android.as.oss:
+      dev.icon.toolchain
+    com.google.android.settings.intelligence:
+      dev.icon.toolchain
+    com.google.android.as:
+      dev.icon.toolchain
+    com.google.android.glasses.companion:
+      dev.icon.toolchain
+    com.google.android.apps.accessibility.voiceaccess:
+      dev.icon.toolchain
+  queryable via interaction:
+    User 0:
+  queryable via uses-library:
+
+Dexopt state:
+  [dev.icon.toolchain]
+    path: /data/app/~~3Z9nCPoRVxhcD_HKe_xnQw==/dev.icon.toolchain-k2xHUoCnkN60DUWw7D6HOg==/base.apk
+      arm64: [status=run-from-apk] [reason=unknown] [primary-abi]
+        [location is error]
