@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+  "requirementId": "ios-xcode",
+  "status": "passed",
+  "observedAt": "2026-09-08T15:37:24.968Z",
+  "method": "Candidate-bound ios materialization and structural preflight",
+  "environment": {
+    "target": "ios",
+    "nativeOutcome": "unavailable",
+    "phase": "probe",
+    "input": {
+      "kind": "product-export",
+      "profile": "mvp",
+      "zip": ".tmp/toolchains/generated/ios-appearances.zip",
+      "zipSha256": "b985f169ad0cb7a16c5388b10020f52aa9613960a0ddea8d8627ea9741004458"
+    },
+    "materialization": {
+      "doctorStatus": "passed",
+      "exportedAt": "2026-09-08T15:37:22.908Z",
+      "files": 5,
+      "warnings": 0
+    },
+    "structuralPreflight": {
+      "checkedAt": "2026-09-08T15:37:24.595Z",
+      "fixtureId": "ios-appicon-spec",
+      "fixtureVersion": "1.1.2",
+      "fixtureHash": "sha256-d594a103cb86753adfd2e031bc95f64418d1c2b637a2704451436ac78c97c7b8",
+      "contractId": "ios-mvp-artifacts",
+      "contractVersion": "1.0.1",
+      "contractHash": "sha256-4b76c42e7b2be8e2e4bc1ae4db6a440a7460cfb32c9b0e1a04d072c14d64bf63",
+      "files": 5
+    },
+    "toolchain": {
+      "selectedDeveloperDir": "/Library/Developer/CommandLineTools",
+      "xcodeVersion": null,
+      "iphoneosSdk": null,
+      "externalCapability": null
+    }
+  },
+  "commands": [
+    "npm run release:native:ios -- --candidate-id sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+    "npm run release:evidence:native"
+  ],
+  "assertions": [
+    "The exact release candidate produced a Doctor-passed ios MVP ZIP with 5 closed artifacts.",
+    "The committed ios fixture and artifact contract matched every materialized file by path, byte length, and SHA-256.",
+    "The overall ios native outcome remains unavailable; this partial record does not establish the missing authoritative toolchain stages."
+  ],
+  "artifacts": [
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/ios-run.json",
+      "bytes": 697,
+      "sha256": "sha256-5bdc090f6210bdf837f1c96f31d5d438f02da6552ba9450c67640d20ff52d407"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/ios-materialized.json",
+      "bytes": 1641,
+      "sha256": "sha256-b2e831b276fa090df0f6bb707302443699e8c1db64b5dd73f1e78e177eb31b4b"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/ios-structural.json",
+      "bytes": 3599,
+      "sha256": "sha256-3af6ea40f3d6929a47953ca7843564f1ef1d93232c820046fe06ef97f6fdf331"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/ios-environment.json",
+      "bytes": 469,
+      "sha256": "sha256-4f0dca645f72bc668046e6fff6001a27497e68183ee83b937b48baa4e2a65a0c"
+    },
+    {
+      "path": "tasks/release-evidence/records/native/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/0ec7c10019baa68ddddd706ad70fe1405b98d4c850ac17f9bb69e0f91b1c5c26/ios-commands.json",
+      "bytes": 718,
+      "sha256": "sha256-c0af9c0fce3333081854845c09f638660bb44459c3c88e747454b38a395b8567"
+    }
+  ]
+}

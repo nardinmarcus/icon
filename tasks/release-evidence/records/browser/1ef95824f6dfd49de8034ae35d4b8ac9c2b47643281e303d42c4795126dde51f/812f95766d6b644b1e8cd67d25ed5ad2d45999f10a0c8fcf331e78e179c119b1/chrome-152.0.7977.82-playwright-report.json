@@ -1,0 +1,3620 @@
+{
+  "config": {
+    "argv": [
+      "/Users/dapeng/.hermes/node/bin/node",
+      "/Users/dapeng/projects/icon-gate0-r13b/node_modules/@playwright/test/cli.js",
+      "test",
+      "--config=playwright.real-browser.config.ts"
+    ],
+    "configFile": "/Users/dapeng/projects/icon-gate0-r13b/playwright.real-browser.config.ts",
+    "rootDir": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/Users/dapeng/projects/icon-gate0-r13b/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chrome-152.0.7977.82",
+        "name": "chrome-152.0.7977.82",
+        "testDir": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e",
+        "testIgnore": [
+          "tests/e2e/iconify-offline.spec.ts"
+        ],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/Users/dapeng/projects/icon-gate0-r13b/.tmp/browser-matrix/chrome-152.0.7977.82/playwright-report.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 1,
+    "webServer": {
+      "command": "npm run preview -- --host 127.0.0.1 --port 4193 --strictPort",
+      "reuseExistingServer": false,
+      "url": "http://127.0.0.1:4193"
+    }
+  },
+  "suites": [
+    {
+      "title": "accessibility.spec.ts",
+      "file": "accessibility.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "keeps Open Project as the single visible Tab stop",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1096,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:39:47.617Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-6d1c7bcc540aa9805c9f",
+          "file": "accessibility.spec.ts",
+          "line": 96,
+          "column": 1
+        },
+        {
+          "title": "passes empty and ready accessibility at desktop 1440x900",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6070,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:39:49.200Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-4ff244406c4521ec4f18",
+          "file": "accessibility.spec.ts",
+          "line": 117,
+          "column": 3
+        },
+        {
+          "title": "passes empty and ready accessibility at tablet 768x1024",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6088,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:39:55.282Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-046c68aa222536d42b6f",
+          "file": "accessibility.spec.ts",
+          "line": 117,
+          "column": 3
+        },
+        {
+          "title": "passes empty and ready accessibility at mobile 390x844",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5824,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:01.375Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-c13c253871e2334bbb68",
+          "file": "accessibility.spec.ts",
+          "line": 117,
+          "column": 3
+        },
+        {
+          "title": "passes empty and ready accessibility at compact mobile 360x640",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5923,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:07.210Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-401797c7a07262abccea",
+          "file": "accessibility.spec.ts",
+          "line": 117,
+          "column": 3
+        },
+        {
+          "title": "passes dark-mode accessibility at desktop",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3991,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:13.140Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-8b62172dacbdfb073024",
+          "file": "accessibility.spec.ts",
+          "line": 322,
+          "column": 3
+        },
+        {
+          "title": "passes dark-mode accessibility at mobile",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3625,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:17.136Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-5f2ad1434af4926a23d7",
+          "file": "accessibility.spec.ts",
+          "line": 322,
+          "column": 3
+        },
+        {
+          "title": "keeps the bounded Catalog result window and Show more focus keyboard-stable",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1882,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:20.768Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-2754640207b2ca1621ca",
+          "file": "accessibility.spec.ts",
+          "line": 334,
+          "column": 1
+        },
+        {
+          "title": "keeps a pinned open-source Catalog result reachable and named on mobile",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2739,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:22.656Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-f75eae9dc9acbe3c9043",
+          "file": "accessibility.spec.ts",
+          "line": 361,
+          "column": 1
+        },
+        {
+          "title": "keeps desktop Compare accessible, equal-width, focus-visible, and motion-free",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3406,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:25.402Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-4d278c57c7835375d0b9",
+          "file": "accessibility.spec.ts",
+          "line": 395,
+          "column": 1
+        },
+        {
+          "title": "keeps desktop Layers read-only, reachable, and bound to B · Current",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2010,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:28.818Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-74167a70c0d5646fc26d",
+          "file": "accessibility.spec.ts",
+          "line": 465,
+          "column": 1
+        },
+        {
+          "title": "keeps 1179px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1152,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:30.836Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-305b65d4bb7f5253f78d",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps 900px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1149,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:32.001Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-394ceb7a43e1245aa3d4",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps 768px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1095,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:33.161Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-abb15ed36b011309f3ac",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps 390px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1165,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:34.264Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-b6c240ab9c4da6617ef0",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps 360px on the single Preview path without horizontal overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1061,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:35.436Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-756b6779eb17512a0cce",
+          "file": "accessibility.spec.ts",
+          "line": 496,
+          "column": 3
+        },
+        {
+          "title": "keeps source tabs, target previews, and focus indication keyboard-operable",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2684,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:36.509Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-34eb654af7caf4206e52",
+          "file": "accessibility.spec.ts",
+          "line": 507,
+          "column": 1
+        },
+        {
+          "title": "keeps calibration guides stable for 200% zoom-equivalent reflow and reduced motion",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1511,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:39.203Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-1f86c06ecfd675fff792",
+          "file": "accessibility.spec.ts",
+          "line": 610,
+          "column": 1
+        },
+        {
+          "title": "keeps public information reachable and accessible on mobile",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2933,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:40.721Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-45dfdee3e358af29cbcf",
+          "file": "accessibility.spec.ts",
+          "line": 668,
+          "column": 1
+        },
+        {
+          "title": "associates validation errors at desktop",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6270,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:43.659Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-849192bf26545f9bebfa",
+          "file": "accessibility.spec.ts",
+          "line": 711,
+          "column": 3
+        },
+        {
+          "title": "associates validation errors at mobile",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5561,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:49.936Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-db51c893e99cf766bf17",
+          "file": "accessibility.spec.ts",
+          "line": 711,
+          "column": 3
+        },
+        {
+          "title": "moves export completion focus to Doctor and returns Cancel to Download",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2052,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:55.503Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-b16a74c6a18bdc5985b7",
+          "file": "accessibility.spec.ts",
+          "line": 779,
+          "column": 1
+        },
+        {
+          "title": "keeps Doctor Fix reachable and focus-visible across responsive and zoom-equivalent layouts",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 13442,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:40:57.562Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-d8b7e8047a4fd684c073",
+          "file": "accessibility.spec.ts",
+          "line": 817,
+          "column": 1
+        },
+        {
+          "title": "exposes the offline notice as a named reachable status",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1020,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:11.009Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-164cf3f1f61e4895fc38",
+          "file": "accessibility.spec.ts",
+          "line": 892,
+          "column": 1
+        },
+        {
+          "title": "keeps the blocked Service Worker update notice above AA contrast",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1227,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:12.036Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ddd864604af8a6a0198f-124f233b0e74e7862339",
+          "file": "accessibility.spec.ts",
+          "line": 904,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "appearance-preference.spec.ts",
+      "file": "appearance-preference.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "keeps exactly one OS-matching theme color when all built modules abort",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 183,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:13.282Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-a9bef3194cb8c60b71d1",
+          "file": "appearance-preference.spec.ts",
+          "line": 78,
+          "column": 1
+        },
+        {
+          "title": "keeps forced Dark coherent on a light OS",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 862,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:13.469Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-aac5a75c80573f733f53",
+          "file": "appearance-preference.spec.ts",
+          "line": 124,
+          "column": 1
+        },
+        {
+          "title": "keeps forced Light and theme color coherent on a dark OS",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 624,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:14.337Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-af65b7699a79498d74be",
+          "file": "appearance-preference.spec.ts",
+          "line": 144,
+          "column": 1
+        },
+        {
+          "title": "reloads only the device-local preference and fails malformed storage to System",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 874,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:14.969Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-a38cb213072fa7c8d9fc",
+          "file": "appearance-preference.spec.ts",
+          "line": 159,
+          "column": 1
+        },
+        {
+          "title": "retains focus, contrast, reduced motion, and the 360px responsive boundary",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 600,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:15.849Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4a5be52c79515c03658f-426a5c3d4b180d54365b",
+          "file": "appearance-preference.spec.ts",
+          "line": 178,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "artifact-gallery.spec.ts",
+      "file": "artifact-gallery.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "inspects actual active-target bytes from one eager attempt with accessible responsive lifecycle",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3127,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:16.463Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "46b05f9dc372bb410b2b-30fba275bb4128379fe4",
+          "file": "artifact-gallery.spec.ts",
+          "line": 308,
+          "column": 1
+        },
+        {
+          "title": "holds the real recovered Orbit prepare pending until the exact Chinese Doctor state is inspected",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2468,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:19.595Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "46b05f9dc372bb410b2b-4d4f2ea57a7f799d151b",
+          "file": "artifact-gallery.spec.ts",
+          "line": 446,
+          "column": 1
+        },
+        {
+          "title": "rejects the real recovered Orbit prepare through the source-examples digest and shows exact Chinese failure copy",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2103,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:22.069Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "46b05f9dc372bb410b2b-2121b8ba280836de1a83",
+          "file": "artifact-gallery.spec.ts",
+          "line": 467,
+          "column": 1
+        },
+        {
+          "title": "cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3978,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:24.179Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "46b05f9dc372bb410b2b-0a6928df0b49d731d674",
+          "file": "artifact-gallery.spec.ts",
+          "line": 486,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "delivery.spec.ts",
+      "file": "delivery.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "keeps choose, drop, and focused paste exactly equivalent through Preview, Doctor, recovery, and Download",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 469,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6912,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:28.209Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 469,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-51c127966c23d487ae90",
+          "file": "delivery.spec.ts",
+          "line": 468,
+          "column": 1
+        },
+        {
+          "title": "keeps slider and exact numeric authoring equivalent through Preview, history, recovery, Doctor, and Download",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 492,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7667,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:35.129Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 492,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-b7e561f959eb3146ba51",
+          "file": "delivery.spec.ts",
+          "line": 491,
+          "column": 1
+        },
+        {
+          "title": "selects, saves, reopens, recovers, and exports the verified offline icon catalog",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 540000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 632,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 11280,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:53523/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:53523/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:53523/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":34,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:53523/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:53523/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:53523/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":38,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:53523/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:53523/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:53523/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":203,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:53523/\",\"controller\":\"http://127.0.0.1:53523/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:53523/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:53523/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":13,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":14,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":15,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":15,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":138,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:41:51.678Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 632,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-a0a036916d571f310a34",
+          "file": "delivery.spec.ts",
+          "line": 627,
+          "column": 1
+        },
+        {
+          "title": "fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 12256,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:53610/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:53610/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:53610/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":15,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:53610/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:53610/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:53610/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":22,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:53610/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:53610/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:53610/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":223,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:53610/\",\"controller\":\"http://127.0.0.1:53610/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:53610/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:53610/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":18,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":18,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":20,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":20,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":136,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:02.966Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-eb145379e0b6d9f758dd",
+          "file": "delivery.spec.ts",
+          "line": 849,
+          "column": 1
+        },
+        {
+          "title": "isolates one exact sparse scale edit through project, recovery, Preview, Doctor, and ZIP outputs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 1077,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4590,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:15.233Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 1077,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-b088a4eef52b0e7608a7",
+          "file": "delivery.spec.ts",
+          "line": 1076,
+          "column": 1
+        },
+        {
+          "title": "settles valid and invalid numeric sessions before Preview Context and responsive layout changes",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2384,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:19.828Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-10a32bae205e62c570bd",
+          "file": "delivery.spec.ts",
+          "line": 1202,
+          "column": 1
+        },
+        {
+          "title": "captures a desktop baseline while Current remains the only editable project",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2671,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:22.220Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-a46966a9c97c2d2cbac7",
+          "file": "delivery.spec.ts",
+          "line": 1232,
+          "column": 1
+        },
+        {
+          "title": "freezes Baseline across sparse scope edits, target enablement, and their history",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3485,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:24.899Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-03891738937165260750",
+          "file": "delivery.spec.ts",
+          "line": 1291,
+          "column": 1
+        },
+        {
+          "title": "shares every Preview Context and calibration authority across both compare panes",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2086,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:28.390Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-d46c3e1db2f1e65c6048",
+          "file": "delivery.spec.ts",
+          "line": 1343,
+          "column": 1
+        },
+        {
+          "title": "keeps captured and current delivery truth separate for iOS appearances",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1579,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:30.483Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-ac223c5774efb9b648fc",
+          "file": "delivery.spec.ts",
+          "line": 1390,
+          "column": 1
+        },
+        {
+          "title": "discards the session baseline for every source-changing action and desktop breakpoint exit",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3486,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:32.068Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-68b1a0a796f0006aab72",
+          "file": "delivery.spec.ts",
+          "line": 1414,
+          "column": 1
+        },
+        {
+          "title": "discards baseline on Open and confirmed Clear while Save keeps Compare active",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1962,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:35.561Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-ea3aced12c49795f4d17",
+          "file": "delivery.spec.ts",
+          "line": 1452,
+          "column": 1
+        },
+        {
+          "title": "keeps canonical preview pixels identical between Home Screen and Canvas for every target scope",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3926,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:37.531Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-0fc598d9b43029e9e4fc",
+          "file": "delivery.spec.ts",
+          "line": 1483,
+          "column": 1
+        },
+        {
+          "title": "cancels non-file dragover before atomically rejecting the subsequent drop",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1087,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:41.463Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-3a934a9e67af9ed5bd64",
+          "file": "delivery.spec.ts",
+          "line": 1523,
+          "column": 1
+        },
+        {
+          "title": "shows fixture-backed calibration guides only in supported Live Preview contexts",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2596,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:42.557Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-f979e87ddddc4ca2ed18",
+          "file": "delivery.spec.ts",
+          "line": 1559,
+          "column": 1
+        },
+        {
+          "title": "keeps scene and calibration UI state out of project, history, recovery, Doctor, and fixed ZIP bytes",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3836,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:45.160Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-693ab55659446bf9bf47",
+          "file": "delivery.spec.ts",
+          "line": 1676,
+          "column": 1
+        },
+        {
+          "title": "keeps Compare update and exit out of formal project, recovery, history, Doctor, and ZIP closure",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 1753,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6684,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:49.004Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 1753,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-feaf3b2ed357c654ea1b",
+          "file": "delivery.spec.ts",
+          "line": 1752,
+          "column": 1
+        },
+        {
+          "title": "imports a safe SVG and downloads one verified atomic ZIP",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1250,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:55.697Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "webkit-resource-diagnostics.json",
+                      "contentType": "application/json",
+                      "body": "ewogICJjb25zb2xlRXJyb3JzIjogW10sCiAgIm5vblN1Y2Nlc3NmdWxSZXNwb25zZXMiOiBbXSwKICAiZmFpbGVkUmVxdWVzdHMiOiBbXSwKICAib2JqZWN0VXJsTGVkZ2VyIjogewogICAgImV2ZW50cyI6IFsKICAgICAgewogICAgICAgICJzZXF1ZW5jZSI6IDAsCiAgICAgICAgIm9wZXJhdGlvbiI6ICJjcmVhdGUiLAogICAgICAgICJ1cmwiOiAiYmxvYjpodHRwOi8vMTI3LjAuMC4xOjQxOTMvZWFkNDM5YjItYjhjZi00NWVlLWFiYWItNzNhYWI3MDk5MTAwIiwKICAgICAgICAiZWxhcHNlZE1zIjogODkxLjM5OTk5OTk3NjE1ODEsCiAgICAgICAgIm9iamVjdFR5cGUiOiAiaW1hZ2UvcG5nIiwKICAgICAgICAiYnl0ZUxlbmd0aCI6IDk5MTkKICAgICAgfSwKICAgICAgewogICAgICAgICJzZXF1ZW5jZSI6IDEsCiAgICAgICAgIm9wZXJhdGlvbiI6ICJjcmVhdGUiLAogICAgICAgICJ1cmwiOiAiYmxvYjpodHRwOi8vMTI3LjAuMC4xOjQxOTMvNTI2ZDAxY2EtOWZlMC00MmMzLTljZjgtZjcyNTM5YmRiYmNhIiwKICAgICAgICAiZWxhcHNlZE1zIjogMTA2Ny4yOTk5OTk5NTIzMTYzLAogICAgICAgICJvYmplY3RUeXBlIjogImFwcGxpY2F0aW9uL3ppcCIsCiAgICAgICAgImJ5dGVMZW5ndGgiOiA4NTg5OQogICAgICB9LAogICAgICB7CiAgICAgICAgInNlcXVlbmNlIjogMiwKICAgICAgICAib3BlcmF0aW9uIjogInJldm9rZSIsCiAgICAgICAgInVybCI6ICJibG9iOmh0dHA6Ly8xMjcuMC4wLjE6NDE5My81MjZkMDFjYS05ZmUwLTQyYzMtOWNmOC1mNzI1MzliZGJiY2EiLAogICAgICAgICJlbGFwc2VkTXMiOiAxMDcyLjYwMDAwMDAyMzg0MTkKICAgICAgfQogICAgXSwKICAgICJkcm9wcGVkRXZlbnRDb3VudCI6IDAKICB9Cn0="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-abab9c7a07c0ee00c1a3",
+          "file": "delivery.spec.ts",
+          "line": 1853,
+          "column": 1
+        },
+        {
+          "title": "uses one bundled Sample as an ordinary, self-contained project source",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3839,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:42:56.953Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-af762e15a65960fccba5",
+          "file": "delivery.spec.ts",
+          "line": 2104,
+          "column": 1
+        },
+        {
+          "title": "compiles one bundled font into a self-contained Text source and bitmap-only platform output",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7791,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:00.798Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-215264d03f8b3710f35b",
+          "file": "delivery.spec.ts",
+          "line": 2191,
+          "column": 1
+        },
+        {
+          "title": "saves and reopens the authoritative .icon-project container",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2486,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:08.598Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-e61d99c0d94f5c75ecba",
+          "file": "delivery.spec.ts",
+          "line": 2371,
+          "column": 1
+        },
+        {
+          "title": "imports, exports, saves, and reopens a full safe SVG through the internal scene renderer",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2667,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:11.092Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-56b3dd0be5e233213542",
+          "file": "delivery.spec.ts",
+          "line": 2402,
+          "column": 1
+        },
+        {
+          "title": "restores the current project from a non-authoritative IndexedDB snapshot",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2353,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:13.769Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-d670b75d87d083633eb3",
+          "file": "delivery.spec.ts",
+          "line": 2459,
+          "column": 1
+        },
+        {
+          "title": "clears the current project and its automatic recovery snapshot together",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2090,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:16.127Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-645cb209b60ef5111a9c",
+          "file": "delivery.spec.ts",
+          "line": 2470,
+          "column": 1
+        },
+        {
+          "title": "discards a damaged IndexedDB recovery snapshot without creating a project",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2020,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:18.222Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-58bd1e7eb59c527a9be8",
+          "file": "delivery.spec.ts",
+          "line": 2487,
+          "column": 1
+        },
+        {
+          "title": "rejects an unsafe SVG without replacing the current valid project",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1059,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:20.250Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-75be04a77de56121df0d",
+          "file": "delivery.spec.ts",
+          "line": 2520,
+          "column": 1
+        },
+        {
+          "title": "normalizes PNG, JPEG, and static WebP before exporting raster-safe platform artifacts",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3591,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:21.315Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-f978969949690447552f",
+          "file": "delivery.spec.ts",
+          "line": 2533,
+          "column": 1
+        },
+        {
+          "title": "coalesces a foreground scale gesture and preserves the edited intent in a project file",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2964,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:24.914Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-2ba70be4cae69dd9078b",
+          "file": "delivery.spec.ts",
+          "line": 2622,
+          "column": 1
+        },
+        {
+          "title": "edits one solid background through preview, history, recovery, project, and platform outputs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4581,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:27.885Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-8562b7e90a271dc415f1",
+          "file": "delivery.spec.ts",
+          "line": 2651,
+          "column": 1
+        },
+        {
+          "title": "persists normalized position and padding through RenderPlan platform outputs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3085,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:32.476Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-2d699235d60f96fa468d",
+          "file": "delivery.spec.ts",
+          "line": 2700,
+          "column": 1
+        },
+        {
+          "title": "trims transparent raster edges from the canonical alpha work copy",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3301,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:35.569Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-66ddd1b15a81c7e1361c",
+          "file": "delivery.spec.ts",
+          "line": 2752,
+          "column": 1
+        },
+        {
+          "title": "trims path-only SVG from canonical filled bounds through recovery, project, and platform outputs",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4507,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:38.876Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-ee45241190d4d453321e",
+          "file": "delivery.spec.ts",
+          "line": 2821,
+          "column": 1
+        },
+        {
+          "title": "intersects and clips path-only Trim to the root SVG viewport",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1359,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:43.390Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-67d7bb5d6cb9c761d85d",
+          "file": "delivery.spec.ts",
+          "line": 2872,
+          "column": 1
+        },
+        {
+          "title": "edits and delivers one RenderPlan-backed linear gradient",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5503,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:44.756Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-477a9ddf3a0c1a0658d2",
+          "file": "delivery.spec.ts",
+          "line": 2903,
+          "column": 1
+        },
+        {
+          "title": "embeds, positions, restores, and delivers one normalized background image",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7113,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:50.265Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-5709a76e67b95dc307c5",
+          "file": "delivery.spec.ts",
+          "line": 2975,
+          "column": 1
+        },
+        {
+          "title": "renders, persists, and delivers deterministic foreground effects without changing monochrome",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7564,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:43:57.383Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-e79033ef7b02567d16aa",
+          "file": "delivery.spec.ts",
+          "line": 3111,
+          "column": 1
+        },
+        {
+          "title": "cancels an ExportAttempt while a warning is awaiting review",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1731,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:04.953Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-e82410be2babdb252f4a",
+          "file": "delivery.spec.ts",
+          "line": 3226,
+          "column": 1
+        },
+        {
+          "title": "returns from Doctor Fix to Current and delivers one corrected atomic ZIP",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 3243,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6682,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:06.690Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 3243,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-a2bbb6ffc6c908b7e60d",
+          "file": "delivery.spec.ts",
+          "line": 3242,
+          "column": 1
+        },
+        {
+          "title": "keeps target lifecycle session state separate from sparse project overrides",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3092,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:13.379Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-0386619f2cd3d3536540",
+          "file": "delivery.spec.ts",
+          "line": 3369,
+          "column": 1
+        },
+        {
+          "title": "enables and delivers explicit iOS Dark and Tinted appearance variants",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5448,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:16.477Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-a44c8577bb0dc351d420",
+          "file": "delivery.spec.ts",
+          "line": 3426,
+          "column": 1
+        },
+        {
+          "title": "keeps the mobile workflow DOM order aligned with its fixed export rail",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1437,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:21.930Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-a63f91dbca94eedd43e6",
+          "file": "delivery.spec.ts",
+          "line": 3521,
+          "column": 1
+        },
+        {
+          "title": "reloads the recovered workbench offline and exports the default three targets",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 3574,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3548,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54479/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:54479/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54479/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":12,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54479/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:54479/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54479/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":17,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54479/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:54479/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54479/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":197,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54479/\",\"controller\":\"http://127.0.0.1:54479/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:54479/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54479/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":7,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":7,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":8,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":8,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":138,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:23.379Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 3574,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-81feb4a517cd11d30e82",
+          "file": "delivery.spec.ts",
+          "line": 3573,
+          "column": 1
+        },
+        {
+          "title": "keeps a known critical update blocked after an offline reload and project clear",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 3639,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 10298,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54493/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:54493/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54493/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":11,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54493/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:54493/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54493/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":15,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54493/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:54493/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54493/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":187,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54493/\",\"controller\":\"http://127.0.0.1:54493/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:54493/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54493/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":8,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":7641,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":7642,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":7642,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":7774,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:26.942Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 3639,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-7c1c4c2c507aaeb4cdcd",
+          "file": "delivery.spec.ts",
+          "line": 3638,
+          "column": 1
+        },
+        {
+          "title": "edits with one verified cached font and exports while offline",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                    "line": 3677,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3820,
+                  "errors": [],
+                  "stdout": [
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-ready\",\"elapsedMs\":0,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54528/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:54528/\",\"installing\":null,\"waiting\":null,\"active\":null}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"ready\",\"elapsedMs\":594,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54528/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:54528/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54528/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"before-navigation\",\"elapsedMs\":604,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54528/\",\"controller\":null,\"registrations\":[{\"scope\":\"http://127.0.0.1:54528/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54528/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[service-worker-readiness] {\"phase\":\"controlled\",\"elapsedMs\":752,\"state\":{\"available\":true,\"href\":\"http://127.0.0.1:54528/\",\"controller\":\"http://127.0.0.1:54528/sw.js\",\"registrations\":[{\"scope\":\"http://127.0.0.1:54528/\",\"installing\":null,\"waiting\":null,\"active\":{\"scriptURL\":\"http://127.0.0.1:54528/sw.js\",\"state\":\"activated\"}}]}}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"strategy-selected\",\"elapsedMs\":6,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"server-stopped\",\"elapsedMs\":6,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"protocol-offline-enabled\",\"elapsedMs\":7,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-started\",\"elapsedMs\":7,\"strategy\":\"protocol-offline\"}\n"
+                    },
+                    {
+                      "text": "[offline-reload-readiness] {\"phase\":\"reload-completed\",\"elapsedMs\":135,\"strategy\":\"protocol-offline\"}\n"
+                    }
+                  ],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:37.248Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/delivery.spec.ts",
+                        "line": 3677,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "6be646c84a0e17f5bcd7-33072421b13d4fbafe88",
+          "file": "delivery.spec.ts",
+          "line": 3676,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "Recipe Preset calm-blue",
+          "file": "delivery.spec.ts",
+          "line": 520,
+          "column": 8,
+          "specs": [
+            {
+              "title": "preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chrome-152.0.7977.82",
+                  "projectName": "chrome-152.0.7977.82",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3874,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-08T15:41:42.805Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "6be646c84a0e17f5bcd7-b0fcbda805e83ad58dc3",
+              "file": "delivery.spec.ts",
+              "line": 521,
+              "column": 5
+            }
+          ]
+        },
+        {
+          "title": "Recipe Preset soft-depth",
+          "file": "delivery.spec.ts",
+          "line": 520,
+          "column": 8,
+          "specs": [
+            {
+              "title": "preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chrome-152.0.7977.82",
+                  "projectName": "chrome-152.0.7977.82",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4982,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-08T15:41:46.687Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "6be646c84a0e17f5bcd7-508df967483761f607f1",
+              "file": "delivery.spec.ts",
+              "line": 521,
+              "column": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "display-locale.spec.ts",
+      "file": "display-locale.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "Display Locale preserves one complete Source to Doctor delivery journey",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4142,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:41.086Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "04f9057842035f45bc6a-27fb20c24467f965d349",
+          "file": "display-locale.spec.ts",
+          "line": 98,
+          "column": 1
+        },
+        {
+          "title": "Display Locale stays keyboard and focus usable without compact overflow",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1969,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:45.233Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "04f9057842035f45bc6a-b846c7f3bd701e478efb",
+          "file": "display-locale.spec.ts",
+          "line": 191,
+          "column": 1
+        },
+        {
+          "title": "Scenario Gallery stays bilingual, keyboard-operable, responsive, and preview-only",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4108,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:47.210Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "04f9057842035f45bc6a-6dd1f6f2c0c5e920b09d",
+          "file": "display-locale.spec.ts",
+          "line": 236,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "download-review.spec.ts",
+      "file": "download-review.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "edits canonical Enabled Targets before compiling one atomic scoped ZIP",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1499,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:51.333Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4436588693efc4d296d2-7a0f40b8f9ccf4c84238",
+          "file": "download-review.spec.ts",
+          "line": 88,
+          "column": 1
+        },
+        {
+          "title": "reviews one immutable Manifest attempt and delivers those exact bytes with canonical Doctor",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2876,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:52.838Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4436588693efc4d296d2-324f60f801d5d7350e31",
+          "file": "download-review.spec.ts",
+          "line": 118,
+          "column": 1
+        },
+        {
+          "title": "pauses an ordinary no-warning attempt for explicit bilingual Review confirmation",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1339,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:55.720Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4436588693efc4d296d2-800179af1128f88ebd32",
+          "file": "download-review.spec.ts",
+          "line": 245,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "project-share.spec.ts",
+      "file": "project-share.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "shares only the exact canonical Save file without a second download",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1120,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:57.071Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b81688970ed861df21a1-73d4ce2d00d481ef75d9",
+          "file": "project-share.spec.ts",
+          "line": 84,
+          "column": 1
+        },
+        {
+          "title": "falls back offline to one canonical local download when file sharing is unavailable",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 360000,
+              "annotations": [
+                {
+                  "type": "slow",
+                  "location": {
+                    "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/project-share.spec.ts",
+                    "line": 122,
+                    "column": 8
+                  }
+                }
+              ],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2243,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:44:58.195Z",
+                  "annotations": [
+                    {
+                      "type": "slow",
+                      "location": {
+                        "file": "/Users/dapeng/projects/icon-gate0-r13b/tests/e2e/project-share.spec.ts",
+                        "line": 122,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b81688970ed861df21a1-693d4d59265433a8eeb8",
+          "file": "project-share.spec.ts",
+          "line": 118,
+          "column": 1
+        },
+        {
+          "title": "keeps a failed share keyboard-accessible and Save-focused at 360px in light reduced motion",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2346,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:45:00.444Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b81688970ed861df21a1-d4734012cd732eae49ef",
+          "file": "project-share.spec.ts",
+          "line": 164,
+          "column": 3
+        },
+        {
+          "title": "keeps a failed share keyboard-accessible and Save-focused at 360px in dark reduced motion",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 2373,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:45:02.796Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "b81688970ed861df21a1-23f1546c7b786cda2b61",
+          "file": "project-share.spec.ts",
+          "line": 164,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "title": "workbench-commands.spec.ts",
+      "file": "workbench-commands.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "opens bilingual command Help with trapped focus and Escape restoration",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 969,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:45:05.182Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "be78e83052f0bbc15109-54b9942c9c21ae759c60",
+          "file": "workbench-commands.spec.ts",
+          "line": 11,
+          "column": 1
+        },
+        {
+          "title": "keeps Help accessible, compact, and motion-free at 360px",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chrome-152.0.7977.82",
+              "projectName": "chrome-152.0.7977.82",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 946,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-08T15:45:06.160Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "be78e83052f0bbc15109-ea632e7e7d4574532b70",
+          "file": "workbench-commands.spec.ts",
+          "line": 74,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-09-08T15:39:46.779Z",
+    "duration": 321007.445,
+    "expected": 92,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

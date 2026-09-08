@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "candidateId": "sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+  "status": "passed",
+  "startedAt": "2026-09-08T15:06:06.419Z",
+  "finishedAt": "2026-09-08T15:29:04.803Z",
+  "exitCode": 0,
+  "failedStep": null,
+  "failure": null,
+  "steps": [
+    {
+      "id": "lint",
+      "command": "npm run lint",
+      "startedAt": "2026-09-08T15:06:06.420Z",
+      "finishedAt": "2026-09-08T15:06:18.424Z",
+      "durationMs": 12005.01,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/01-lint.log",
+        "bytes": 137,
+        "sha256": "sha256-d525e9f4307d7f05a559c5930fb0ea56978c77987eb93a3759d891859c0d6d54"
+      }
+    },
+    {
+      "id": "typecheck",
+      "command": "npm run typecheck",
+      "startedAt": "2026-09-08T15:06:18.425Z",
+      "finishedAt": "2026-09-08T15:06:27.507Z",
+      "durationMs": 9082.62,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/02-typecheck.log",
+        "bytes": 145,
+        "sha256": "sha256-daf2c14e78cf6e89c98da6f086f396544a2a9f5e56daed987df9f00779dc4892"
+      }
+    },
+    {
+      "id": "unit",
+      "command": "npm test -- --maxWorkers=1",
+      "startedAt": "2026-09-08T15:06:27.508Z",
+      "finishedAt": "2026-09-08T15:09:52.381Z",
+      "durationMs": 204871.37,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/03-unit.log",
+        "bytes": 161954,
+        "sha256": "sha256-a034756c20ed397aef89d994c748cfe546d20b51edd9fbd45e919b03cd688ba6"
+      }
+    },
+    {
+      "id": "build",
+      "command": "npm run build",
+      "startedAt": "2026-09-08T15:09:52.382Z",
+      "finishedAt": "2026-09-08T15:10:04.662Z",
+      "durationMs": 12280.48,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/04-build.log",
+        "bytes": 4313,
+        "sha256": "sha256-37b3b658e60104df2aa4d603afc58f966d436a10b6dcabaa0be326b24fe542cb"
+      }
+    },
+    {
+      "id": "public-release",
+      "command": "npm run verify:public-release",
+      "startedAt": "2026-09-08T15:10:04.664Z",
+      "finishedAt": "2026-09-08T15:10:05.278Z",
+      "durationMs": 615.25,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/05-public-release.log",
+        "bytes": 1233,
+        "sha256": "sha256-560067379c5416c2eef2433f8fcebd5e92dcc32395a3e5a132dcd5f579693123"
+      }
+    },
+    {
+      "id": "e2e-three-engine",
+      "command": "npm run test:e2e -- --workers=1 --retries=0",
+      "startedAt": "2026-09-08T15:10:05.279Z",
+      "finishedAt": "2026-09-08T15:28:38.348Z",
+      "durationMs": 1113066.22,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/06-e2e-three-engine.log",
+        "bytes": 32681,
+        "sha256": "sha256-b41ba65536a3c371823e1fd4a4435b6e3f95ced3cf8b7b820e688f4f43723b68"
+      }
+    },
+    {
+      "id": "web-generated",
+      "command": "npm run toolchain:web:generated",
+      "startedAt": "2026-09-08T15:28:38.350Z",
+      "finishedAt": "2026-09-08T15:28:48.655Z",
+      "durationMs": 10304.91,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/07-web-generated.log",
+        "bytes": 4078,
+        "sha256": "sha256-716b6605d8622d37e085f67abc33a9951f07f4a8639769a5b32afeef849ffbc2"
+      }
+    },
+    {
+      "id": "canonical-golden",
+      "command": "npm run test:golden -- --workers=1 --retries=0",
+      "startedAt": "2026-09-08T15:28:48.656Z",
+      "finishedAt": "2026-09-08T15:29:03.256Z",
+      "durationMs": 14600.43,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/08-canonical-golden.log",
+        "bytes": 4652,
+        "sha256": "sha256-479f041cf156db3cdff9f90b071b899b6a03c395cf9880e3dbe9025abdff5dd5"
+      }
+    },
+    {
+      "id": "dependency-audit",
+      "command": "npm audit --audit-level=low",
+      "startedAt": "2026-09-08T15:29:03.258Z",
+      "finishedAt": "2026-09-08T15:29:04.620Z",
+      "durationMs": 1361.74,
+      "exitCode": 0,
+      "signal": null,
+      "log": {
+        "path": "tasks/release-evidence/records/automated/1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f/09-dependency-audit.log",
+        "bytes": 145,
+        "sha256": "sha256-e72e007acfa9eff0f598e96ed33b711505287c1dc0241adc915bc4d22aefca40"
+      }
+    }
+  ]
+}

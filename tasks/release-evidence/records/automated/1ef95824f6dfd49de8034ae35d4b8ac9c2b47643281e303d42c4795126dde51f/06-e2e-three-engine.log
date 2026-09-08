@@ -1,0 +1,261 @@
+$ npm run test:e2e -- --workers=1 --retries=0
+startedAt=2026-09-08T15:10:05.279Z
+
+> icon@0.1.0 test:e2e
+> npm run build && playwright test --workers=1 --retries=0
+
+
+> icon@0.1.0 build
+> npm run prepare:public-release && tsc -b && vite build && npm run verify:public-release
+
+
+> icon@0.1.0 prepare:public-release
+> node scripts/generate-public-notices.mjs
+
+[36mvite v8.1.5 [32mbuilding client environment for production...[36m[39m
+[2Ktransforming...[33m[plugin rolldown:vite-resolve] Module "path" has been externalized for browser compatibility, imported by "/Users/dapeng/projects/icon-gate0-r13b/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+[33m[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "/Users/dapeng/projects/icon-gate0-r13b/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.[39m
+✓ 261 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                               0.61 kB
+dist/index.html                                         1.80 kB │ gzip:   0.92 kB
+dist/.vite/manifest.json                                4.40 kB │ gzip:   0.78 kB
+dist/assets/unifrakturcook-bold-DCcVtruz.ttf           42.68 kB
+dist/assets/righteous-regular-Bb80xR-s.ttf             43.10 kB
+dist/assets/abeezee-regular-DPa0IToU.ttf               46.01 kB
+dist/assets/dm-serif-display-regular-CVKzmwbz.ttf      76.58 kB
+dist/assets/space-mono-regular-DFDYVJRE.ttf            99.35 kB
+dist/assets/crimson-text-regular-BCzjjqmc.ttf         107.20 kB
+dist/assets/saira-stencil-one-regular-CU77QEwx.ttf    109.94 kB
+dist/assets/press-start-2p-regular-2BZhbCiP.ttf       118.20 kB
+dist/assets/bungee-regular-BbhcPAtb.ttf               118.99 kB
+dist/assets/rubik-mono-one-regular-B_hV5WxP.ttf       141.08 kB
+dist/assets/anton-regular-DDTWnLuj.ttf                170.81 kB
+dist/assets/pathkit-TvCMI01v.wasm                     324.29 kB │ gzip: 138.03 kB
+dist/assets/pacifico-regular-CxeUuf1v.ttf             329.38 kB
+dist/assets/index-DFz40OgW.css                        106.59 kB │ gzip:  15.96 kB
+dist/assets/pathkit-YgGYQQVe.js                         0.05 kB │ gzip:   0.07 kB
+dist/assets/workbox-window.prod.es5-Bd17z0YL.js         5.65 kB │ gzip:   2.20 kB
+dist/assets/pathkit-W4eqw1nI.js                        32.56 kB │ gzip:  11.33 kB
+dist/assets/license-corpus-c94o39PW.js                 37.80 kB │ gzip:  11.42 kB
+dist/assets/index-BDPygq24.js                       1,227.40 kB │ gzip: 331.08 kB
+
+[32m✓ built in 885ms[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+PWA v1.3.0
+mode      generateSW
+precache  117 entries (28526.88 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-271d3e69.js
+
+> icon@0.1.0 verify:public-release
+> node --experimental-strip-types scripts/verify-public-release.mjs
+
+{
+  "status": "passed",
+  "pages": [
+    "/privacy.html",
+    "/notices.html",
+    "/sources.html",
+    "/integration.html"
+  ],
+  "packages": 17,
+  "fonts": 12,
+  "sourceExamples": 3,
+  "sourceIcons": {
+    "fixtureHash": "sha256-b24a0bb2b33272f2669c56b1b161187b498f71da48caccb8e59edb439cd31d53",
+    "icons": 7904,
+    "assets": 15694,
+    "files": 97,
+    "precached": true,
+    "initialJavaScriptArtwork": false
+  },
+  "openSourceIcons": {
+    "fixtureHash": "sha256-04c87759da50894818e83f48903e67e5de386c47932df789a7c29e0081d62d73",
+    "icons": 8704,
+    "assets": 18282,
+    "files": 130,
+    "precachedByServiceWorker": false,
+    "verifiedAppCache": true,
+    "initialJavaScriptArtwork": false
+  },
+  "pathKitWasm": {
+    "url": "/assets/pathkit-TvCMI01v.wasm",
+    "bytes": 324290,
+    "sha256": "1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+    "precached": true
+  },
+  "cloudflareHeaders": "present in production artifact; online enforcement still requires deployment"
+}
+
+Running 276 tests using 1 worker
+······································[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:62046/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62046/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62046/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":15,"state":{"available":true,"href":"http://127.0.0.1:62046/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62046/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62046/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":19,"state":{"available":true,"href":"http://127.0.0.1:62046/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62046/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62046/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":191,"state":{"available":true,"href":"http://127.0.0.1:62046/","controller":"http://127.0.0.1:62046/sw.js","registrations":[{"scope":"http://127.0.0.1:62046/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62046/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":11,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":11,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":15,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":15,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":111,"strategy":"protocol-offline"}
+·[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:62065/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62065/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62065/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":11,"state":{"available":true,"href":"http://127.0.0.1:62065/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62065/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62065/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":17,"state":{"available":true,"href":"http://127.0.0.1:62065/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62065/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62065/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":180,"state":{"available":true,"href":"http://127.0.0.1:62065/","controller":"http://127.0.0.1:62065/sw.js","registrations":[{"scope":"http://127.0.0.1:62065/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62065/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":15,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":15,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":17,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":17,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":119,"strategy":"protocol-offline"}
+······································[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:62646/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62646/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62646/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":14,"state":{"available":true,"href":"http://127.0.0.1:62646/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62646/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62646/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":20,"state":{"available":true,"href":"http://127.0.0.1:62646/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62646/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62646/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":183,"state":{"available":true,"href":"http://127.0.0.1:62646/","controller":"http://127.0.0.1:62646/sw.js","registrations":[{"scope":"http://127.0.0.1:62646/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62646/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":8,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":9,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":10,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":10,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":112,"strategy":"protocol-offline"}
+·[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:62655/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62655/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62655/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":10,"state":{"available":true,"href":"http://127.0.0.1:62655/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62655/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62655/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":13,"state":{"available":true,"href":"http://127.0.0.1:62655/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62655/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62655/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":176,"state":{"available":true,"href":"http://127.0.0.1:62655/","controller":"http://127.0.0.1:62655/sw.js","registrations":[{"scope":"http://127.0.0.1:62655/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62655/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":16,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":17,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":19,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":19,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":127,"strategy":"protocol-offline"}
+·[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:62665/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62665/","installing":null,"waiting":null,"active":null}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":568,"state":{"available":true,"href":"http://127.0.0.1:62665/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62665/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62665/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":574,"state":{"available":true,"href":"http://127.0.0.1:62665/","controller":null,"registrations":[{"scope":"http://127.0.0.1:62665/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62665/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":727,"state":{"available":true,"href":"http://127.0.0.1:62665/","controller":"http://127.0.0.1:62665/sw.js","registrations":[{"scope":"http://127.0.0.1:62665/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:62665/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":6,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":6,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":7,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":7,"strategy":"protocol-offline"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":107,"strategy":"protocol-offline"}
+·
+··················································[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:63686/","controller":null,"registrations":[{"scope":"http://127.0.0.1:63686/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:63686/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":28,"state":{"available":true,"href":"http://127.0.0.1:63686/","controller":null,"registrations":[{"scope":"http://127.0.0.1:63686/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:63686/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":33,"state":{"available":true,"href":"http://127.0.0.1:63686/","controller":null,"registrations":[{"scope":"http://127.0.0.1:63686/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:63686/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":235,"state":{"available":true,"href":"http://127.0.0.1:63686/","controller":"http://127.0.0.1:63686/sw.js","registrations":[{"scope":"http://127.0.0.1:63686/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:63686/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":10,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"route-installed","elapsedMs":75,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":78,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":79,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":79,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-document-observed","elapsedMs":416,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"app-shell-interactive","elapsedMs":594,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":594,"strategy":"exact-route"}
+·[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:63757/","controller":"http://127.0.0.1:63757/sw.js","registrations":[{"scope":"http://127.0.0.1:63757/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:63757/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":13,"state":{"available":true,"href":"http://127.0.0.1:63757/","controller":"http://127.0.0.1:63757/sw.js","registrations":[{"scope":"http://127.0.0.1:63757/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:63757/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":22,"state":{"available":true,"href":"http://127.0.0.1:63757/","controller":"http://127.0.0.1:63757/sw.js","registrations":[{"scope":"http://127.0.0.1:63757/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:63757/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":5,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"route-installed","elapsedMs":10,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":12,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":12,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":12,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-document-observed","elapsedMs":207,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"app-shell-interactive","elapsedMs":376,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":376,"strategy":"exact-route"}
+·····························
+·········[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:64685/","controller":null,"registrations":[{"scope":"http://127.0.0.1:64685/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64685/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":255,"state":{"available":true,"href":"http://127.0.0.1:64685/","controller":null,"registrations":[{"scope":"http://127.0.0.1:64685/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64685/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":265,"state":{"available":true,"href":"http://127.0.0.1:64685/","controller":null,"registrations":[{"scope":"http://127.0.0.1:64685/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64685/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":633,"state":{"available":true,"href":"http://127.0.0.1:64685/","controller":"http://127.0.0.1:64685/sw.js","registrations":[{"scope":"http://127.0.0.1:64685/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64685/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":12,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"route-installed","elapsedMs":96,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":98,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":98,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":98,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-document-observed","elapsedMs":271,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"app-shell-interactive","elapsedMs":390,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":390,"strategy":"exact-route"}
+·[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:64704/","controller":null,"registrations":[{"scope":"http://127.0.0.1:64704/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64704/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":11,"state":{"available":true,"href":"http://127.0.0.1:64704/","controller":null,"registrations":[{"scope":"http://127.0.0.1:64704/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64704/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":15,"state":{"available":true,"href":"http://127.0.0.1:64704/","controller":null,"registrations":[{"scope":"http://127.0.0.1:64704/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64704/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":222,"state":{"available":true,"href":"http://127.0.0.1:64704/","controller":"http://127.0.0.1:64704/sw.js","registrations":[{"scope":"http://127.0.0.1:64704/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64704/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":108,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"route-installed","elapsedMs":194,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":197,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":198,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":198,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-document-observed","elapsedMs":353,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"app-shell-interactive","elapsedMs":529,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":529,"strategy":"exact-route"}
+·[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:64719/","controller":null,"registrations":[{"scope":"http://127.0.0.1:64719/","installing":null,"waiting":null,"active":null}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":623,"state":{"available":true,"href":"http://127.0.0.1:64719/","controller":null,"registrations":[{"scope":"http://127.0.0.1:64719/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64719/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":630,"state":{"available":true,"href":"http://127.0.0.1:64719/","controller":null,"registrations":[{"scope":"http://127.0.0.1:64719/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64719/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":798,"state":{"available":true,"href":"http://127.0.0.1:64719/","controller":"http://127.0.0.1:64719/sw.js","registrations":[{"scope":"http://127.0.0.1:64719/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:64719/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":5,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"route-installed","elapsedMs":11,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":12,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":12,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":12,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-document-observed","elapsedMs":184,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"app-shell-interactive","elapsedMs":820,"strategy":"exact-route"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":820,"strategy":"exact-route"}
+···················································[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:65298/","controller":null,"registrations":[{"scope":"http://127.0.0.1:65298/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:65298/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":13,"state":{"available":true,"href":"http://127.0.0.1:65298/","controller":null,"registrations":[{"scope":"http://127.0.0.1:65298/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:65298/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":17,"state":{"available":true,"href":"http://127.0.0.1:65298/","controller":null,"registrations":[{"scope":"http://127.0.0.1:65298/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:65298/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":1157,"state":{"available":true,"href":"http://127.0.0.1:65298/","controller":"http://127.0.0.1:65298/sw.js","registrations":[{"scope":"http://127.0.0.1:65298/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:65298/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":46,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":78,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":78,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"origin-sentinel-started","elapsedMs":80,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":80,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":290,"strategy":"zero-body-http"}
+·[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:65319/","controller":null,"registrations":[{"scope":"http://127.0.0.1:65319/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:65319/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":12,"state":{"available":true,"href":"http://127.0.0.1:65319/","controller":null,"registrations":[{"scope":"http://127.0.0.1:65319/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:65319/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":20,"state":{"available":true,"href":"http://127.0.0.1:65319/","controller":null,"registrations":[{"scope":"http://127.0.0.1:65319/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:65319/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":166,"state":{"available":true,"href":"http://127.0.0.1:65319/","controller":"http://127.0.0.1:65319/sw.js","registrations":[{"scope":"http://127.0.0.1:65319/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:65319/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":61,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":64,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":65,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"origin-sentinel-started","elapsedMs":65,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":65,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":230,"strategy":"zero-body-http"}
+·················
+·····················[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:49376/","controller":null,"registrations":[{"scope":"http://127.0.0.1:49376/","installing":{"scriptURL":"http://127.0.0.1:49376/sw.js","state":"installing"},"waiting":null,"active":null}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":102,"state":{"available":true,"href":"http://127.0.0.1:49376/","controller":null,"registrations":[{"scope":"http://127.0.0.1:49376/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:49376/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":108,"state":{"available":true,"href":"http://127.0.0.1:49376/","controller":null,"registrations":[{"scope":"http://127.0.0.1:49376/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:49376/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":237,"state":{"available":true,"href":"http://127.0.0.1:49376/","controller":"http://127.0.0.1:49376/sw.js","registrations":[{"scope":"http://127.0.0.1:49376/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:49376/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":29,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":33,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":33,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"origin-sentinel-started","elapsedMs":35,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":35,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":404,"strategy":"zero-body-http"}
+·[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:49384/","controller":null,"registrations":[{"scope":"http://127.0.0.1:49384/","installing":{"scriptURL":"http://127.0.0.1:49384/sw.js","state":"installing"},"waiting":null,"active":null}]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":125,"state":{"available":true,"href":"http://127.0.0.1:49384/","controller":null,"registrations":[{"scope":"http://127.0.0.1:49384/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:49384/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":144,"state":{"available":true,"href":"http://127.0.0.1:49384/","controller":null,"registrations":[{"scope":"http://127.0.0.1:49384/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:49384/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":295,"state":{"available":true,"href":"http://127.0.0.1:49384/","controller":"http://127.0.0.1:49384/sw.js","registrations":[{"scope":"http://127.0.0.1:49384/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:49384/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":30,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":33,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":33,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"origin-sentinel-started","elapsedMs":33,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":33,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":414,"strategy":"zero-body-http"}
+·[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:49392/","controller":null,"registrations":[]}}
+[service-worker-readiness] {"phase":"ready","elapsedMs":711,"state":{"available":true,"href":"http://127.0.0.1:49392/","controller":null,"registrations":[{"scope":"http://127.0.0.1:49392/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:49392/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":718,"state":{"available":true,"href":"http://127.0.0.1:49392/","controller":null,"registrations":[{"scope":"http://127.0.0.1:49392/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:49392/sw.js","state":"activated"}}]}}
+[service-worker-readiness] {"phase":"controlled","elapsedMs":852,"state":{"available":true,"href":"http://127.0.0.1:49392/","controller":"http://127.0.0.1:49392/sw.js","registrations":[{"scope":"http://127.0.0.1:49392/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:49392/sw.js","state":"activated"}}]}}
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":5,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"simulation-enabled","elapsedMs":6,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":6,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"origin-sentinel-started","elapsedMs":7,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":7,"strategy":"zero-body-http"}
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":74,"strategy":"zero-body-http"}
+·············
+  276 passed (18.3m)
+
+finishedAt=2026-09-08T15:28:38.348Z
+exitCode=0
+signal=

@@ -1,0 +1,27 @@
+{
+  "javaHome": "/Users/dapeng/projects/icon/.tmp/local-toolchains/jdk/jdk-17.0.19+10/Contents/Home",
+  "javaProbe": {
+    "exitCode": 0,
+    "output": "openjdk version \"17.0.19\" 2026-04-21\nOpenJDK Runtime Environment Temurin-17.0.19+10 (build 17.0.19+10)\nOpenJDK 64-Bit Server VM Temurin-17.0.19+10 (build 17.0.19+10, mixed mode, sharing)",
+    "major": "17"
+  },
+  "androidHome": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk",
+  "androidSdkRoot": null,
+  "candidateId": "sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+  "required": {
+    "compileSdk": "37.0",
+    "buildTools": "36.0.0",
+    "aapt2": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/build-tools/36.0.0/aapt2",
+    "androidJar": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platforms/android-37.0/android.jar",
+    "adb": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/platform-tools/adb",
+    "emulator": "/Users/dapeng/projects/icon/.tmp/local-toolchains/android-sdk/emulator/emulator",
+    "canonicalSidecar": "/Users/dapeng/projects/icon-gate0-r13b/.tmp/toolchains/generated/path-only.android-canonical-rgba"
+  },
+  "input": {
+    "kind": "product-export",
+    "profile": "mvp",
+    "zip": ".tmp/toolchains/generated/path-only.zip",
+    "zipSha256": "35fa25519dcd208881a1c5e2436027f029a220ade1ff1e2a6dff9e1731414570"
+  },
+  "missing": []
+}

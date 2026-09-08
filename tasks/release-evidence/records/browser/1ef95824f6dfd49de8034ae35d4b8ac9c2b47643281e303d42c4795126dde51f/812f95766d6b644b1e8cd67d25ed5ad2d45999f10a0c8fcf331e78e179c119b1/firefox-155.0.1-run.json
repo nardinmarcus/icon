@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-09-08T16:04:55.644Z",
+  "candidateId": "sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+  "releasePlan": {
+    "planId": "sha256-153a424c96ddc4e8a9695c1e975653f597c9cfa82026ee411eb3f3c95aa33c90",
+    "row": {
+      "family": "firefox",
+      "rank": "current",
+      "version": "155.0.1"
+    },
+    "preflightCheckedAt": "2026-09-08T16:04:28.206Z",
+    "freshnessCheckedAt": "2026-09-08T16:04:55.503Z"
+  },
+  "browser": {
+    "family": "firefox",
+    "version": "155.0.1",
+    "versionOutput": "Mozilla Firefox 155.0.1",
+    "executable": "/Applications/Firefox.app/Contents/MacOS/firefox",
+    "executableSha256": "sha256-ca4f2108d1000fce089d4c5ace30565f489dfce8d2d98c89b355e7c3ebc40462",
+    "driverExecutable": "/Users/dapeng/projects/icon/.tmp/browsers/geckodriver-0.37.0/geckodriver",
+    "driverSha256": "sha256-3b06fe82aee69e7bd30ddf4d7a5303295cfc451417540105d94571c825a2519b",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:155.0) Gecko/20100101 Firefox/155.0"
+  },
+  "origin": "http://127.0.0.1:60113",
+  "assertions": {
+    "sourceImported": true,
+    "projectSaveOpen": {
+      "sha256": "sha256-b45b434e9eff73b34efc334c07d47c9b8f4e90613a28a3ec364dddfc9d0f81c5",
+      "bytes": 1213,
+      "entries": 2,
+      "schemaVersion": 10,
+      "foregroundScale": 0.7272727272727273
+    },
+    "cancelledExportCreatedNoFile": true,
+    "serviceWorkerControlled": true,
+    "closedOriginNetworkProbeFailed": true,
+    "onlineZip": {
+      "sha256": "sha256-62392b33db063cf5c8028ee607db665738f6606b2bc048c8ae18af593360ce76",
+      "bytes": 87121,
+      "entries": 29,
+      "artifacts": 28
+    },
+    "offlineZip": {
+      "sha256": "sha256-3d580d7f89cac5404961210d4d1e53fdaf737c63e76d292c62e60a47bd408279",
+      "bytes": 101331,
+      "entries": 29,
+      "artifacts": 28
+    }
+  },
+  "screenshot": {
+    "path": ".tmp/browser-matrix/firefox-155.0.1/offline.png",
+    "sha256": "sha256-f3ba5bc99d612f824faa7de07a6c32e0e820d08987ed0effa303f586abe5f47d"
+  },
+  "boundary": "One real installed browser version; other versions, families, iOS Safari, human accessibility, and target hardware remain separate rows."
+}

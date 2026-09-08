@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "checkedAt": "2026-09-08T15:45:12.908Z",
+  "candidateId": "sha256-1ef95824f6dfd49de8034ae35d4b8ac9c2b47643281e303d42c4795126dde51f",
+  "releasePlan": {
+    "planId": "sha256-153a424c96ddc4e8a9695c1e975653f597c9cfa82026ee411eb3f3c95aa33c90",
+    "row": {
+      "family": "chrome",
+      "rank": "current",
+      "version": "152.0.7977.82"
+    },
+    "preflightCheckedAt": "2026-09-08T15:39:32.640Z",
+    "freshnessCheckedAt": "2026-09-08T15:45:12.906Z"
+  },
+  "browser": {
+    "family": "chrome",
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "executableSha256": "sha256-392011a70cdd30bc22ccc977591ed0fd099233a50da8b0cdf9d1a16dabdcab9b",
+    "version": "Google Chrome 152.0.7977.82",
+    "versionNumber": "152.0.7977.82"
+  },
+  "suite": {
+    "workers": 1,
+    "retries": 0,
+    "report": ".tmp/browser-matrix/chrome-152.0.7977.82/playwright-report.json",
+    "sha256": "sha256-18f15371b7c9ed13951d8d2770f55eb36caab11e0c829276c85c34bdba844f03",
+    "expected": 92,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "durationMs": 321007.445
+  },
+  "boundary": "One installed Chromium-family release only; previous stable, Safari, Firefox, Edge when absent, and iOS Safari remain separate matrix rows."
+}

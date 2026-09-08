@@ -1,0 +1,7 @@
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=dev.icon.toolchain/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: dev.icon.toolchain/.MainActivity
+TotalTime: 453
+WaitTime: 472
+Complete

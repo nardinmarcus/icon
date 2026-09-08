@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "deliveryManifestIdentity": "sha256-f66891cfbd44d54d86b2dbc46727fda1264a977e1893a356628fba7b0da5bcc6",
+  "doctorEnvelope": {
+    "path": "icon-doctor.json",
+    "byteLength": 67165,
+    "sha256": "cea7cd1c974f88d86368ef7b5842557455dac3674c4199f86054cf0f128cc773"
+  },
+  "doctorStatus": "passed",
+  "warnings": [],
+  "target": "ios",
+  "profile": "mvp",
+  "resolutionContext": {
+    "targetEnabled": true,
+    "enabledAppearances": [
+      "dark",
+      "tinted"
+    ]
+  },
+  "sourceZip": ".tmp/toolchains/generated/ios-appearances.zip",
+  "sourceZipSha256": "b985f169ad0cb7a16c5388b10020f52aa9613960a0ddea8d8627ea9741004458",
+  "exportedAt": "2026-09-08T15:37:22.908Z",
+  "files": [
+    {
+      "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-Any-1024.png",
+      "byteLength": 23219,
+      "sha256": "ed6b630ed744b7f8affad589eb52323647539ef19fdb1e50ad7e913a1606976d"
+    },
+    {
+      "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-Dark-1024.png",
+      "byteLength": 16957,
+      "sha256": "a230909608f3c4a239cce4709e2fb13a8a85f8d883b2979e8cb00481d7a5bf4c"
+    },
+    {
+      "path": "Assets.xcassets/AppIcon.appiconset/AppIcon-Tinted-1024.png",
+      "byteLength": 26643,
+      "sha256": "97b33e3aa535cc7ed5ea937802131731a29e344e48b81dae84489c0fe44c52d8"
+    },
+    {
+      "path": "Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "byteLength": 717,
+      "sha256": "151a0c44f4e51816e95d55372de8f94d98a069823b884f72162e57a910895aa4"
+    },
+    {
+      "path": "README.md",
+      "byteLength": 411,
+      "sha256": "a3839adb02be2675e72fc35b879b13d02181de73efba0b8063bd5407360069f6"
+    }
+  ]
+}

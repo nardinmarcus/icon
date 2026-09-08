@@ -1,0 +1,94 @@
+[
+  {
+    "path": "project-input-manifest.json",
+    "sha256": "4e687298bab18fa4e645dfc772510663739141e500ef6fe166cf8a587793bea2"
+  },
+  {
+    "path": "drawable/ic_launcher_background.xml",
+    "sha256": "fb72cddf2fa1dd6c3f73ef8f015a3b6e1260ffd6722f2947e0a4888064766ab7"
+  },
+  {
+    "path": "drawable/ic_launcher_foreground.xml",
+    "sha256": "b3d39bb6b72d1508cab75b12e3ab0ded1ffb5baab2a2516e8978348017e204d2"
+  },
+  {
+    "path": "drawable/ic_launcher_monochrome.xml",
+    "sha256": "60b94721b8c12425de00a473432962237cc9f66239b09130f8ad021e487ec4fa"
+  },
+  {
+    "path": "mipmap-anydpi-v26/ic_launcher.xml",
+    "sha256": "ada31da9e23f4520f3753e71ca23799a107431473daa3774b6cecac26847260c"
+  },
+  {
+    "path": "mipmap-anydpi-v26/ic_launcher_round.xml",
+    "sha256": "ada31da9e23f4520f3753e71ca23799a107431473daa3774b6cecac26847260c"
+  },
+  {
+    "path": "mipmap-hdpi/ic_launcher.png",
+    "sha256": "b8a23565642a01357efdad29f58df3a176ec5f4645b2466bb8991ba6a56d9b56"
+  },
+  {
+    "path": "mipmap-hdpi/ic_launcher_round.png",
+    "sha256": "99993bfb1d134edd954d0578733754c5f81471900949f990db7e7faa381dcd42"
+  },
+  {
+    "path": "mipmap-mdpi/ic_launcher.png",
+    "sha256": "2a95f5c251b9091336d6fef339e7d69b08ce7304230b446697db644ad1db89cf"
+  },
+  {
+    "path": "mipmap-mdpi/ic_launcher_round.png",
+    "sha256": "7d4f0698515fd7dafcc460b20569f1d6bfbadea6be56f2e1ac40841b8861390a"
+  },
+  {
+    "path": "mipmap-xhdpi/ic_launcher.png",
+    "sha256": "eb8a4bb766d80c7409e8dc4950100604d7b1d5313a1614507ac1cda728baf822"
+  },
+  {
+    "path": "mipmap-xhdpi/ic_launcher_round.png",
+    "sha256": "81503a391c8cda32aed6f01fec35e95ef7953b676b7d9e83bef6ffed9c2bb201"
+  },
+  {
+    "path": "mipmap-xxhdpi/ic_launcher.png",
+    "sha256": "8fb3d7c36236b4ee17045dd84114a9b37381c39bd195bca1d0c3ece83d2f8ffb"
+  },
+  {
+    "path": "mipmap-xxhdpi/ic_launcher_round.png",
+    "sha256": "c4bebe5579523177f707237f42df85365766dfac27bd4036eede5e796e7ad049"
+  },
+  {
+    "path": "mipmap-xxxhdpi/ic_launcher.png",
+    "sha256": "8e86dc8e980ec281c1ea895b3cecd3a9b922d7e860d7cd40d4bf4ac80b1486c1"
+  },
+  {
+    "path": "mipmap-xxxhdpi/ic_launcher_round.png",
+    "sha256": "aecb2218c4c9c0ae43935820f247cc26b7196be6536681647f9fc1f998987a23"
+  },
+  {
+    "path": "app-debug.apk",
+    "sha256": "8c100424c2a281d84c31afaefa4ba878e923093ecf45d929b044f92b5ed98c94"
+  },
+  {
+    "path": "gradle-version.log",
+    "sha256": "1f231895e0c40be272c530b42561ff47b5e729a04d566dc54cbed2318f104aa0"
+  },
+  {
+    "path": "gradle.log",
+    "sha256": "9df88b5a09bc4d2d0a17f4255d3fa6c400b41d166c76c622061f7978fe3223ea"
+  },
+  {
+    "path": "aapt2-badging.txt",
+    "sha256": "fb425e72afac6c9deb9ec3cd29ba55e75f6552db99e55c4af63b8673c88b911f"
+  },
+  {
+    "path": "aapt2-resources.txt",
+    "sha256": "97bb32a9d2f223a7ed6ba343a7660309ae0e105b9dc9f7fb42ba65ca38de77a6"
+  },
+  {
+    "path": "aapt2-manifest.txt",
+    "sha256": "c66ce128e476e34758727959ec8796442eaac5e8a073c878f04d0bba13380592"
+  },
+  {
+    "path": "apk-files.txt",
+    "sha256": "e40738d5dd07cb5e27509fbac1b4dffe3abe2d04f5ccbd72c6ffda29eb294dae"
+  }
+]
