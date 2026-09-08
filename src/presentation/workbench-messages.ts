@@ -465,24 +465,30 @@ const english = {
   'extras.heading': () => 'Extras Bundle',
   'extras.separate': () => 'Separate package',
   'extras.boundary': () => 'Not platform-validated · Separate from Enabled Targets, Icon Doctor, Delivery Manifest, Artifact Gallery, and platform Download.',
-  'extras.sizeLabel': () => 'PNG square sizes',
-  'extras.sizeHelp': () => 'Enter up to 20 unique square PNG sizes from 16 through 4096, separated by commas or spaces.',
+  'extras.sizeLabel': () => 'Square sizes',
+  'extras.sizeHelp': () => 'Enter up to 20 unique square sizes from 16 through 4096, separated by commas or spaces. Each selected format produces one file per size.',
+  'extras.formatsLabel': () => 'Formats',
+  'extras.formatsHelp': () => 'Choose PNG, lossless WebP, or both. The bundle stays a separate non-platform package.',
+  'extras.formatPng': () => 'PNG',
+  'extras.formatWebp': () => 'WebP (lossless)',
   'extras.generate': () => 'Generate Extras Bundle',
   'extras.generating': () => 'Generating Extras Bundle…',
   'extras.cancel': () => 'Cancel Extras Bundle',
-  'extras.ready': ({ count }) => `Extras Bundle ready · ${count} PNG files`,
+  'extras.ready': ({ pngCount, webpCount }) => `Extras Bundle ready · ${pngCount} PNG · ${webpCount} WebP`,
   'extras.inventoryIdentity': () => 'Extras Bundle identity',
   'extras.projectIdentity': () => 'Immutable project identity',
   'extras.inventory': () => 'Extras Bundle inventory',
   'extras.entryFacts': ({ width, height, count }) => `${width} × ${height} px · ${count} bytes`,
   'extras.download': () => 'Download Extras Bundle',
   'extras.error': () => 'Extras Bundle generation stopped.',
-  'extras.requestCount': () => 'Request between 1 and 20 unique square PNG sizes.',
-  'extras.requestFormat': () => 'Extras outputs must use PNG format.',
-  'extras.requestSize': () => 'Each Extras PNG size must be an integer.',
-  'extras.requestSquare': () => 'Extras PNG outputs must be square.',
-  'extras.requestRange': () => 'Each Extras PNG size must be from 16 through 4096.',
-  'extras.requestDuplicate': () => 'Each Extras PNG size can be requested only once.',
+  'extras.requestCount': () => 'Request between 1 and 40 extras outputs (up to 20 unique square sizes).',
+  'extras.requestFormat': () => 'Extras outputs must use PNG or WebP format.',
+  'extras.requestSize': () => 'Each Extras size must be an integer.',
+  'extras.requestSquare': () => 'Extras outputs must be square.',
+  'extras.requestRange': () => 'Each Extras size must be from 16 through 4096.',
+  'extras.requestDuplicate': () => 'Each format and size pair can be requested only once.',
+  'extras.requestSizeCount': () => 'Request at most 20 unique square sizes.',
+  'extras.webpFailed': () => 'WebP encoding failed and no package was produced. The project is unchanged; generate again without WebP or retry.',
   'livePreflight.heading': () => 'Live Preflight',
   'livePreflight.boundary': () => 'Partial and snapshot-bound only · Complete Icon Doctor remains the sole Download-readiness authority.',
   'livePreflight.pending': () => 'Checking the partial Live Preflight for the current immutable project snapshot.',
@@ -758,7 +764,7 @@ type ParameterizedWorkbenchMessageValues = {
   'doctor.reviewedLabel': Readonly<{ state: string; title: string }>
   'doctor.fixLabel': Readonly<{ title: string }>
   'doctor.reviewCount': Readonly<{ reviewed: number; total: number }>
-  'extras.ready': Readonly<{ count: number }>
+  'extras.ready': Readonly<{ pngCount: number; webpCount: number }>
   'extras.entryFacts': Readonly<{ width: number; height: number; count: number }>
   'livePreflight.ready': Readonly<{ identity: string }>
   'downloadScope.compile': Readonly<{ targets: string }>
@@ -1149,24 +1155,30 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'extras.heading': () => '额外资源包',
   'extras.separate': () => '独立包',
   'extras.boundary': () => '未经平台验证 · 独立于已启用目标、Icon Doctor、交付清单、产物画廊与平台下载。',
-  'extras.sizeLabel': () => 'PNG 正方形尺寸',
-  'extras.sizeHelp': () => '最多输入 20 个唯一的正方形 PNG 尺寸，范围为 16 至 4096，以逗号或空格分隔。',
+  'extras.sizeLabel': () => '正方形尺寸',
+  'extras.sizeHelp': () => '最多输入 20 个唯一的正方形尺寸，范围为 16 至 4096，以逗号或空格分隔。每种选中的格式会为每个尺寸生成一个文件。',
+  'extras.formatsLabel': () => '格式',
+  'extras.formatsHelp': () => '选择 PNG、无损 WebP 或两者。资源包始终保持为独立的非平台包。',
+  'extras.formatPng': () => 'PNG',
+  'extras.formatWebp': () => 'WebP（无损）',
   'extras.generate': () => '生成 Extras Bundle',
   'extras.generating': () => '正在生成 Extras Bundle…',
   'extras.cancel': () => '取消 Extras Bundle',
-  'extras.ready': ({ count }) => `Extras Bundle 已就绪 · ${count} 个 PNG 文件`,
+  'extras.ready': ({ pngCount, webpCount }) => `Extras Bundle 已就绪 · PNG ${pngCount} 个 · WebP ${webpCount} 个`,
   'extras.inventoryIdentity': () => 'Extras Bundle 身份',
   'extras.projectIdentity': () => '不可变项目身份',
   'extras.inventory': () => 'Extras Bundle 库存',
   'extras.entryFacts': ({ width, height, count }) => `${width} × ${height} 像素 · ${count} 字节`,
   'extras.download': () => '下载 Extras Bundle',
   'extras.error': () => 'Extras Bundle 生成已停止。',
-  'extras.requestCount': () => '请输入 1 至 20 个唯一的正方形 PNG 尺寸。',
-  'extras.requestFormat': () => 'Extras 输出必须使用 PNG 格式。',
-  'extras.requestSize': () => '每个 Extras PNG 尺寸必须是整数。',
-  'extras.requestSquare': () => 'Extras PNG 输出必须是正方形。',
-  'extras.requestRange': () => '每个 Extras PNG 尺寸必须在 16 至 4096 范围内。',
-  'extras.requestDuplicate': () => '每个 Extras PNG 尺寸只能请求一次。',
+  'extras.requestCount': () => '请请求 1 至 40 个 Extras 输出（最多 20 个唯一的正方形尺寸）。',
+  'extras.requestFormat': () => 'Extras 输出必须使用 PNG 或 WebP 格式。',
+  'extras.requestSize': () => '每个 Extras 尺寸必须是整数。',
+  'extras.requestSquare': () => 'Extras 输出必须是正方形。',
+  'extras.requestRange': () => '每个 Extras 尺寸必须在 16 至 4096 范围内。',
+  'extras.requestDuplicate': () => '每种格式与尺寸的组合只能请求一次。',
+  'extras.requestSizeCount': () => '最多请求 20 个唯一的正方形尺寸。',
+  'extras.webpFailed': () => 'WebP 编码失败，未生成任何包。项目未改变；请去掉 WebP 后重新生成或重试。',
   'livePreflight.heading': () => '实时预检',
   'livePreflight.boundary': () => '仅限部分规则并绑定当前快照 · 完整 Icon Doctor 仍是下载就绪性的唯一权威。',
   'livePreflight.pending': () => '正在检查当前不可变项目快照的部分实时预检。',
@@ -1420,6 +1432,7 @@ const extrasRequestErrorMessageIds: Readonly<Record<string, WorkbenchMessageId>>
   'extras.request-count': 'extras.requestCount',
   'extras.request-format': 'extras.requestFormat',
   'extras.request-size': 'extras.requestSize',
+  'extras.request-size-count': 'extras.requestSizeCount',
   'extras.request-square': 'extras.requestSquare',
   'extras.request-range': 'extras.requestRange',
   'extras.request-duplicate': 'extras.requestDuplicate',
@@ -1427,7 +1440,9 @@ const extrasRequestErrorMessageIds: Readonly<Record<string, WorkbenchMessageId>>
 
 export function presentExtrasRequestError(code: string): WorkbenchMessage | undefined {
   const id = extrasRequestErrorMessageIds[code]
-  return id ? workbenchMessage(id) : undefined
+  if (id) return workbenchMessage(id)
+  if (code.startsWith('webp.')) return workbenchMessage('extras.webpFailed')
+  return undefined
 }
 
 const recoveryWarningMessageIds: Readonly<Record<string, WorkbenchMessageId>> = Object.freeze({

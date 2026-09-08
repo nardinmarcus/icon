@@ -1563,6 +1563,8 @@ export function App({
   const [doctorResult, setDoctorResult] = useState<DoctorResult>()
   const [livePreflightState, setLivePreflightState] = useState<LivePreflightState>()
   const [extrasSizeDraft, setExtrasSizeDraft] = useState('64, 128, 256, 512')
+  const [extrasPngEnabled, setExtrasPngEnabled] = useState(true)
+  const [extrasWebpEnabled, setExtrasWebpEnabled] = useState(false)
   const [extrasBundleState, setExtrasBundleState] = useState<ExtrasBundleState>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [warningReview, setWarningReview] = useState<WarningReviewState>()
@@ -3208,9 +3210,13 @@ export function App({
   async function handleGenerateExtras() {
     if (!project) return
     const snapshotProject = project
+    const requestedFormats: Array<'png' | 'webp'> = []
+    if (extrasPngEnabled) requestedFormats.push('png')
+    if (extrasWebpEnabled) requestedFormats.push('webp')
+    if (requestedFormats.length === 0) return
     setExtrasBundleState({ state: 'pending', project: snapshotProject })
     try {
-      const bundle = await extrasService.start(snapshotProject, extrasSizeDraft)
+      const bundle = await extrasService.start(snapshotProject, extrasSizeDraft, requestedFormats)
       if (historyRef.current?.present !== snapshotProject) return
       setExtrasBundleState({ state: 'ready', project: snapshotProject, bundle })
     } catch (caught) {
@@ -6551,11 +6557,35 @@ export function App({
         onChange={(event) => setExtrasSizeDraft(event.currentTarget.value)}
       />
       <p id="extras-size-help" className={styles.visuallyHidden}>{wt('extras.sizeHelp')}</p>
+      <fieldset className={styles.extrasFormats} aria-describedby="extras-formats-help">
+        <legend>{wt('extras.formatsLabel')}</legend>
+        <label htmlFor="extras-format-png">
+          <input
+            id="extras-format-png"
+            type="checkbox"
+            checked={extrasPngEnabled}
+            disabled={activeExtrasBundleState?.state === 'pending'}
+            onChange={(event) => setExtrasPngEnabled(event.currentTarget.checked)}
+          />
+          {' '}{wt('extras.formatPng')}
+        </label>
+        <label htmlFor="extras-format-webp">
+          <input
+            id="extras-format-webp"
+            type="checkbox"
+            checked={extrasWebpEnabled}
+            disabled={activeExtrasBundleState?.state === 'pending'}
+            onChange={(event) => setExtrasWebpEnabled(event.currentTarget.checked)}
+          />
+          {' '}{wt('extras.formatWebp')}
+        </label>
+      </fieldset>
+      <p id="extras-formats-help" className={styles.visuallyHidden}>{wt('extras.formatsHelp')}</p>
       <button
         ref={extrasGenerateButtonRef}
         className={styles.extrasGenerate}
         type="button"
-        disabled={!project || activeExtrasBundleState?.state === 'pending'}
+        disabled={!project || (!extrasPngEnabled && !extrasWebpEnabled) || activeExtrasBundleState?.state === 'pending'}
         onClick={() => { void handleGenerateExtras() }}
       >
         {activeExtrasBundleState?.state === 'pending' ? wt('extras.generating') : wt('extras.generate')}
@@ -6575,7 +6605,10 @@ export function App({
       {activeExtrasBundleState?.state === 'ready' ? (
         <div data-extras-bundle-identity={activeExtrasBundleState.bundle.inventory.identity}>
           <p aria-live="polite">
-            {wt('extras.ready', { count: activeExtrasBundleState.bundle.inventory.entries.length })}
+            {wt('extras.ready', {
+              pngCount: activeExtrasBundleState.bundle.inventory.entries.filter((entry) => entry.format === 'png').length,
+              webpCount: activeExtrasBundleState.bundle.inventory.entries.filter((entry) => entry.format === 'webp').length,
+            })}
           </p>
           <p>
             {wt('extras.inventoryIdentity')} · <code>{activeExtrasBundleState.bundle.inventory.identity}</code>

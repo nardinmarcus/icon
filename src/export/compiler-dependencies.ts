@@ -1,4 +1,5 @@
 import type { CompilerDependencyDeclaration } from './artifact'
+import { webpCodecManifest } from './webp-codec-manifest'
 
 function declaration(
   id: string,
@@ -84,4 +85,10 @@ export const zipEncoderDeclaration = declaration(
   'icon-deterministic-zip-encoder',
   '1.0.0',
   'zip:deflate-level-6:mtime-2000-01-01:fflate-0.8.3',
+)
+
+export const webpEncoderDeclaration = declaration(
+  webpCodecManifest.declarationId,
+  webpCodecManifest.declarationVersion,
+  webpCodecManifest.declarationContract,
 )

@@ -26,12 +26,17 @@ function abortError(reason: unknown, fallback: string): DOMException {
   return new DOMException(typeof reason === 'string' ? reason : fallback, 'AbortError')
 }
 
-function requestFromSizeDraft(sizeDraft: string): ExtrasRequest {
+export type ExtrasServiceFormat = 'png' | 'webp'
+
+const SUPPORTED_FORMATS: readonly ExtrasServiceFormat[] = Object.freeze(['png', 'webp'])
+
+function requestFromDraft(sizeDraft: string, formats: readonly ExtrasServiceFormat[]): ExtrasRequest {
   const tokens = sizeDraft.trim() === '' ? [] : sizeDraft.trim().split(/[\s,]+/)
+  const requestedFormats = SUPPORTED_FORMATS.filter((format) => formats.includes(format))
   return {
-    outputs: tokens.map((token) => {
+    outputs: tokens.flatMap((token) => {
       const size = Number(token)
-      return { format: 'png', width: size, height: size }
+      return requestedFormats.map((format) => ({ format, width: size, height: size }))
     }),
   }
 }
@@ -39,7 +44,11 @@ function requestFromSizeDraft(sizeDraft: string): ExtrasRequest {
 export function createExtrasService(
   compiler: ExtrasServiceCompiler = createExtrasCompiler(),
 ): Readonly<{
-  start(project: ProjectDocument, sizeDraft: string): Promise<ExtrasBundle>
+  start(
+    project: ProjectDocument,
+    sizeDraft: string,
+    formats?: readonly ExtrasServiceFormat[],
+  ): Promise<ExtrasBundle>
   cancel(reason?: unknown): void
 }> {
   let current: ActiveRun | undefined
@@ -60,7 +69,7 @@ export function createExtrasService(
   }
 
   return Object.freeze({
-    async start(project, sizeDraft) {
+    async start(project, sizeDraft, formats = ['png']) {
       if (current) cancelRun(current, 'extras-service-superseded')
       const run: ActiveRun = {
         controller: new AbortController(),
@@ -72,7 +81,7 @@ export function createExtrasService(
       try {
         run.attempt = await compiler.createAttempt(
           project,
-          requestFromSizeDraft(sizeDraft),
+          requestFromDraft(sizeDraft, formats),
           { signal: run.controller.signal },
         )
         if (run.cancelled || current !== run) {

@@ -276,9 +276,10 @@ function testExtrasBundle(): ExtrasBundle {
   const encoderIdentities = [
     { id: 'icon-png-encoder', version: '1.0.0', hash: `sha256-${'f'.repeat(64)}` },
     { id: 'icon-zip-encoder', version: '1.0.0', hash: `sha256-${'1'.repeat(64)}` },
+    { id: 'icon-webp-encoder', version: '1.6.0', hash: `sha256-${'e'.repeat(64)}` },
   ]
   const provenance = {
-    schemaVersion: 1,
+    schemaVersion: 2 as const,
     identity: `sha256-${'2'.repeat(64)}`,
     platformValidated: false,
     semantics: 'non-platform-extras',
@@ -295,10 +296,10 @@ function testExtrasBundle(): ExtrasBundle {
     },
   } satisfies ExtrasBundle['provenance']
   const inventory = {
-    schemaVersion: 1,
+    schemaVersion: 2 as const,
     identity: `sha256-${'4'.repeat(64)}`,
-    platformValidated: false,
-    semantics: 'non-platform-extras',
+    platformValidated: false as const,
+    semantics: 'non-platform-extras' as const,
     projectIdentity,
     requestIdentity,
     compilerIdentity,
@@ -307,28 +308,39 @@ function testExtrasBundle(): ExtrasBundle {
     encoderIdentities,
     provenanceIdentity: provenance.identity,
     archivePolicy: {
-      maximumAssets: 20,
-      metadataEntries: 2,
-      maximumEntries: 22,
+      maximumAssets: 40 as const,
+      metadataEntries: 2 as const,
+      maximumEntries: 42 as const,
       inventoryPath: 'extras-inventory.json',
       provenancePath: 'extras-provenance.json',
     },
     entries: [
       {
         path: 'png/icon-64x64.png',
-        format: 'png',
+        format: 'png' as const,
         width: 64,
         height: 64,
         byteLength: 64,
         sha256: `sha256-${'5'.repeat(64)}`,
+        encoderIdentity: encoderIdentities[0],
+      },
+      {
+        path: 'webp/icon-64x64.webp',
+        format: 'webp' as const,
+        width: 64,
+        height: 64,
+        byteLength: 90,
+        sha256: `sha256-${'6'.repeat(64)}`,
+        encoderIdentity: encoderIdentities[2],
       },
       {
         path: 'png/icon-128x128.png',
-        format: 'png',
+        format: 'png' as const,
         width: 128,
         height: 128,
         byteLength: 128,
-        sha256: `sha256-${'6'.repeat(64)}`,
+        sha256: `sha256-${'7'.repeat(64)}`,
+        encoderIdentity: encoderIdentities[0],
       },
     ],
   } satisfies ExtrasBundle['inventory']
@@ -628,14 +640,14 @@ describe('App', () => {
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
     const platformAttemptCount = vi.mocked(exporter.createAttempt).mock.calls.length
 
-    fireEvent.change(within(panel).getByRole('textbox', { name: 'PNG square sizes' }), {
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), {
       target: { value: '64, 128' },
     })
     fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
 
     const extrasDownload = await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
     expect(extrasService.start).toHaveBeenCalledOnce()
-    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 128')
+    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 128', ['png'])
     expect(within(panel).getByText('png/icon-64x64.png')).toBeVisible()
     expect(within(panel).getByText(bundle.inventory.identity)).toBeVisible()
     expect(download).not.toHaveBeenCalled()
@@ -670,31 +682,83 @@ describe('App', () => {
     const platformAttemptCount = vi.mocked(exporter.createAttempt).mock.calls.length
     const panel = screen.getByRole('region', { name: 'Extras Bundle' })
 
-    expect(within(panel).getByRole('textbox', { name: 'PNG square sizes' })).toHaveAccessibleDescription(
-      'Enter up to 20 unique square PNG sizes from 16 through 4096, separated by commas or spaces.',
+    expect(within(panel).getByRole('textbox', { name: 'Square sizes' })).toHaveAccessibleDescription(
+      'Enter up to 20 unique square sizes from 16 through 4096, separated by commas or spaces. Each selected format produces one file per size.',
     )
-    fireEvent.change(within(panel).getByRole('textbox', { name: 'PNG square sizes' }), {
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), {
       target: { value: '64, 64' },
     })
     fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
 
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
-      'Each Extras PNG size can be requested only once.',
+      'Each format and size pair can be requested only once.',
     )
     expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
     expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
-    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 64')
+    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 64', ['png'])
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
     expect(exporter.exportProject).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    expect(within(panel).getByRole('textbox', { name: 'PNG 正方形尺寸' })).toHaveAccessibleDescription(
-      '最多输入 20 个唯一的正方形 PNG 尺寸，范围为 16 至 4096，以逗号或空格分隔。',
+    expect(within(panel).getByRole('textbox', { name: '正方形尺寸' })).toHaveAccessibleDescription(
+      '最多输入 20 个唯一的正方形尺寸，范围为 16 至 4096，以逗号或空格分隔。每种选中的格式会为每个尺寸生成一个文件。',
     )
-    expect(within(panel).getByRole('alert')).toHaveTextContent('每个 Extras PNG 尺寸只能请求一次。')
+    expect(within(panel).getByRole('alert')).toHaveTextContent('每种格式与尺寸的组合只能请求一次。')
     expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
     expect(within(panel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
+  })
+
+  it('requests WebP alone or alongside PNG through accessible bilingual format controls', async () => {
+    const bundle = testExtrasBundle()
+    const extrasService = {
+      start: vi.fn(async () => bundle),
+      cancel: vi.fn(),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
+
+    await uploadSvg(container, 'extras-webp-formats')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+
+    const webpBox = within(panel).getByRole('checkbox', { name: 'WebP (lossless)' })
+    const pngBox = within(panel).getByRole('checkbox', { name: 'PNG' })
+    expect(pngBox).toBeChecked()
+    expect(webpBox).not.toBeChecked()
+    expect(within(panel).getByRole('group', { name: 'Formats' })).toHaveAccessibleDescription(
+      'Choose PNG, lossless WebP, or both. The bundle stays a separate non-platform package.',
+    )
+
+    fireEvent.click(webpBox)
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), { target: { value: '64' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+
+    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64', ['png', 'webp'])
+    expect(within(panel).getByText('Extras Bundle ready · 2 PNG · 1 WebP')).toBeVisible()
+    expect(within(panel).getByText('webp/icon-64x64.webp')).toBeVisible()
+
+    fireEvent.click(pngBox)
+    fireEvent.click(webpBox)
+    expect(within(panel).getByRole('button', { name: 'Generate Extras Bundle' })).toBeDisabled()
+
+    fireEvent.click(pngBox)
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['png'])
+
+    fireEvent.click(pngBox)
+    fireEvent.click(webpBox)
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['webp'])
+
+    fireEvent.click(pngBox)
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    const zhPanel = screen.getByRole('region', { name: '额外资源包' })
+    expect(within(zhPanel).getByRole('checkbox', { name: 'WebP（无损）' })).toBeChecked()
+    expect(within(zhPanel).getByText('Extras Bundle 已就绪 · PNG 2 个 · WebP 1 个')).toBeVisible()
   })
 
   it('cancels an in-flight Extras request bilingually and restores focus to the generate control', async () => {

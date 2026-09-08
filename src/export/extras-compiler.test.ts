@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ProjectDocument } from '../model/types'
+import { IconError } from '../core/IconError'
 import { sha256Hex, type CompilerDependencyDeclaration } from './artifact'
 import type { PngInspection } from './png'
 import { packageZip, unpackZip } from './zip'
@@ -41,6 +42,10 @@ function request(...sizes: number[]): ExtrasRequest {
   return { outputs: sizes.map((size) => ({ format: 'png', width: size, height: size })) }
 }
 
+function webpRequest(...sizes: number[]): ExtrasRequest {
+  return { outputs: sizes.map((size) => ({ format: 'webp', width: size, height: size })) }
+}
+
 function encodedSize(size: number): Uint8Array {
   return new Uint8Array([size >>> 8, size & 0xff, 0x50, 0x4e, 0x47])
 }
@@ -59,6 +64,7 @@ function fakeDependencies(suffix = 'default') {
     renderer: dependencyDeclaration(`test-extras-renderer-${suffix}`),
     pngEncoder: dependencyDeclaration(`test-extras-png-${suffix}`),
     zipPackager: dependencyDeclaration(`test-extras-zip-${suffix}`),
+    webpEncoder: dependencyDeclaration(`test-extras-webp-${suffix}`),
   })
 }
 
@@ -69,6 +75,7 @@ type BoundedDependencyOverrides = Readonly<{
   inspectPng?: NonNullable<ExtrasCompilerDependencyBundle['png']>['inspect']
   package?: NonNullable<ExtrasCompilerDependencyBundle['zip']>['package']
   unpack?: NonNullable<ExtrasCompilerDependencyBundle['zip']>['unpack']
+  createWebpSession?: NonNullable<ExtrasCompilerDependencyBundle['webp']>['createSession']
 }>
 
 function boundedOverrides(overrides: BoundedDependencyOverrides = {}): ExtrasCompilerOverrides {
@@ -89,8 +96,19 @@ function boundedOverrides(overrides: BoundedDependencyOverrides = {}): ExtrasCom
         package: overrides.package ?? packageZip,
         unpack: overrides.unpack ?? unpackZip,
       },
+      webp: {
+        declaration: declarations.webpEncoder,
+        createSession: overrides.createWebpSession ?? (() => ({
+          encode: async (width: number) => webpEncodedSize(width),
+          close: () => undefined,
+        })),
+      },
     },
   }
+}
+
+function webpEncodedSize(size: number): Uint8Array {
+  return new Uint8Array([size >>> 8, size & 0xff, 0x57, 0x45, 0x42])
 }
 
 async function settleWithin<T>(promise: Promise<T>, milliseconds = 100): Promise<Readonly<{
@@ -128,13 +146,13 @@ function solidPixels(size: number): Uint8ClampedArray {
 describe('Extras Compiler request contract', () => {
   it.each([
     ['empty request', { outputs: [] }, 'extras.request-count'],
-    ['more than twenty outputs', request(...Array.from({ length: 21 }, (_, index) => 16 + index)), 'extras.request-count'],
+    ['more than forty outputs', { outputs: Array.from({ length: 41 }, (_, index) => ({ format: index % 2 === 0 ? 'png' : 'webp', width: 16 + (index % 20), height: 16 + (index % 20) })) }, 'extras.request-count'],
     ['duplicate square', request(32, 32), 'extras.request-duplicate'],
     ['rectangle', { outputs: [{ format: 'png', width: 32, height: 64 }] }, 'extras.request-square'],
     ['non-integer', { outputs: [{ format: 'png', width: 32.5, height: 32.5 }] }, 'extras.request-size'],
     ['below range', request(15), 'extras.request-range'],
     ['above range', request(4097), 'extras.request-range'],
-    ['unsupported format', { outputs: [{ format: 'webp', width: 32, height: 32 }] }, 'extras.request-format'],
+    ['unsupported format', { outputs: [{ format: 'gif', width: 32, height: 32 }] }, 'extras.request-format'],
   ])('rejects $0 before rendering', async (_label, invalid, code) => {
     const renderPixels = vi.fn(async () => new Uint8ClampedArray())
     const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
@@ -163,6 +181,7 @@ describe('Extras Compiler attempt', () => {
     expect(first.provenance.rendererIdentity.id).toBe('test-extras-renderer-first')
     expect(first.provenance.encoderIdentities.map(({ id }) => id)).toEqual([
       'test-extras-png-first',
+      'test-extras-webp-first',
       'test-extras-zip-first',
     ])
   })
@@ -219,15 +238,16 @@ describe('Extras Compiler attempt', () => {
       'png/icon-32x32.png',
     ])
     expect(first.inventory).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       platformValidated: false,
       semantics: 'non-platform-extras',
       projectIdentity: expect.stringMatching(/^sha256-[a-f0-9]{64}$/),
       requestIdentity: expect.stringMatching(/^sha256-[a-f0-9]{64}$/),
-      compilerIdentity: { id: 'icon-extras-compiler', version: '1.0.0', hash: expect.stringMatching(/^sha256-/) },
-      archivePolicy: { maximumAssets: 20, metadataEntries: 2, maximumEntries: 22 },
+      compilerIdentity: { id: 'icon-extras-compiler', version: '2.0.0', hash: expect.stringMatching(/^sha256-/) },
+      archivePolicy: { maximumAssets: 40, metadataEntries: 2, maximumEntries: 42 },
     })
     expect(first.provenance).toMatchObject({
+      schemaVersion: 2,
       platformValidated: false,
       semantics: 'non-platform-extras',
       source: { kind: 'raster', sha256: `sha256-${'a'.repeat(64)}`, origin: 'upload' },
@@ -235,6 +255,7 @@ describe('Extras Compiler attempt', () => {
     expect(first.inventory.encoderIdentities.map(({ id }) => id)).toEqual([
       'icon-canonical-rgba-png-encoder',
       'icon-deterministic-zip-encoder',
+      'icon-repo-libwebp-webp-encoder',
     ])
   })
 
@@ -477,5 +498,132 @@ describe('Extras Compiler attempt', () => {
     expect(input.enabledTargets).toEqual(enabledTargets)
     expect(JSON.stringify({ inventory: bundle.inventory, provenance: bundle.provenance }))
       .not.toMatch(/DeliveryManifest|Artifact Gallery|Icon Doctor|enabledTargets|recovery|history/i)
+  })
+})
+
+describe('Extras Compiler WebP format contract', () => {
+  function webpAwareOverrides(overrides: BoundedDependencyOverrides = {}): ExtrasCompilerOverrides {
+    const closedSessions: unknown[] = []
+    const base = boundedOverrides(overrides)
+    return {
+      ...base,
+      dependencies: {
+        ...base.dependencies!,
+        webp: {
+          declaration: (overrides.dependencies ?? fakeDependencies()).webpEncoder,
+          createSession: overrides.createWebpSession ?? (() => {
+            const session = {
+              encode: async (width: number) => webpEncodedSize(width),
+              close: () => { closedSessions.push('webp') },
+            }
+            return session
+          }),
+        },
+      },
+    }
+  }
+
+  it.each([
+    ['duplicate same-format same-size', { outputs: [{ format: 'webp', width: 32, height: 32 }, { format: 'webp', width: 32, height: 32 }] }],
+    ['duplicate cross-format png collision', { outputs: [{ format: 'png', width: 32, height: 32 }, { format: 'png', width: 32, height: 32 }] }],
+  ])('rejects $0 before rendering', async (_label, invalid) => {
+    const renderPixels = vi.fn(async () => new Uint8ClampedArray())
+    const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
+
+    await expect(compiler.createAttempt(project(), invalid as ExtrasRequest)).rejects.toMatchObject({ code: 'extras.request-duplicate' })
+    expect(renderPixels).not.toHaveBeenCalled()
+  })
+
+  it('accepts the same size once as PNG and once as WebP and sorts size ascending, png before webp', async () => {
+    const compiler = createExtrasCompiler(webpAwareOverrides())
+    const bundle = await (await compiler.createAttempt(
+      project(),
+      { outputs: [
+        { format: 'webp', width: 32, height: 32 },
+        { format: 'webp', width: 16, height: 16 },
+        { format: 'png', width: 32, height: 32 },
+        { format: 'png', width: 16, height: 16 },
+      ] },
+    )).compile()
+
+    expect(bundle.inventory.entries.map(({ path }) => path)).toEqual([
+      'png/icon-16x16.png',
+      'webp/icon-16x16.webp',
+      'png/icon-32x32.png',
+      'webp/icon-32x32.webp',
+    ])
+  })
+
+  it('renders canonical pixels exactly once per distinct size for mixed-format requests', async () => {
+    const renderPixels = vi.fn(async (_renderProject: unknown, size: number) => solidPixels(size))
+    const compiler = createExtrasCompiler(webpAwareOverrides({ renderPixels }))
+
+    await (await compiler.createAttempt(
+      project(),
+      { outputs: [
+        { format: 'png', width: 16, height: 16 },
+        { format: 'webp', width: 16, height: 16 },
+        { format: 'webp', width: 32, height: 32 },
+      ] },
+    )).compile()
+
+    expect(renderPixels.mock.calls.map(([, size]) => size)).toEqual([16, 32])
+  })
+
+  it('binds per-entry encoder identities and closes the reopened WebP bytes', async () => {
+    const compiler = createExtrasCompiler(webpAwareOverrides())
+    const bundle = await (await compiler.createAttempt(
+      project(),
+      { outputs: [{ format: 'png', width: 16, height: 16 }, { format: 'webp', width: 16, height: 16 }] },
+    )).compile()
+    const reopened = unpackZip(bundle.bytes)
+
+    const byFormat = new Map(bundle.inventory.entries.map((entry) => [entry.format, entry]))
+    expect(byFormat.get('png')?.encoderIdentity.id).toBe('test-extras-png-default')
+    expect(byFormat.get('webp')?.encoderIdentity.id).toBe('test-extras-webp-default')
+    for (const entry of bundle.inventory.entries) {
+      expect(reopened[entry.path]).toHaveLength(entry.byteLength)
+      expect(`sha256-${await sha256Hex(reopened[entry.path])}`).toBe(entry.sha256)
+    }
+  })
+
+  it('rejects more than twenty unique sizes and caps the archive at forty assets plus metadata', async () => {
+    const compiler = createExtrasCompiler(webpAwareOverrides())
+    await expect(compiler.createAttempt(project(), request(...Array.from({ length: 21 }, (_, index) => 16 + index))))
+      .rejects.toMatchObject({ code: 'extras.request-size-count' })
+
+    const sizes = [...Array.from({ length: 20 }, (_, index) => 16 + index)]
+    const bundle = await (await compiler.createAttempt(
+      project(),
+      { outputs: sizes.flatMap((size) => [{ format: 'png', width: size, height: size }, { format: 'webp', width: size, height: size }]) },
+    )).compile()
+
+    expect(bundle.inventory.entries).toHaveLength(40)
+    expect(Object.keys(unpackZip(bundle.bytes))).toHaveLength(42)
+  })
+
+  it('fails closed without an archive when the WebP session rejects', async () => {
+    const webpFailure = new IconError('webp.encode-failed', 'injected webp failure')
+    const compiler = createExtrasCompiler(webpAwareOverrides({
+      createWebpSession: () => ({
+        encode: () => Promise.reject(webpFailure),
+        close: () => undefined,
+      }),
+    }))
+    const attempt = await compiler.createAttempt(
+      project(),
+      { outputs: [{ format: 'webp', width: 16, height: 16 }] },
+    )
+
+    await expect(attempt.compile()).rejects.toBe(webpFailure)
+    expect(attempt.compile()).toBeInstanceOf(Promise)
+  })
+
+  it('propagates the encoder identity closure into provenance for webp-only requests', async () => {
+    const compiler = createExtrasCompiler(webpAwareOverrides())
+    const bundle = await (await compiler.createAttempt(project(), webpRequest(16))).compile()
+
+    expect(bundle.provenance.encoderIdentities.map(({ id }) => id)).toContain('test-extras-webp-default')
+    expect(bundle.inventory.provenanceIdentity).toBe(bundle.provenance.identity)
   })
 })
