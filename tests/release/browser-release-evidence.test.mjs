@@ -455,7 +455,7 @@ async function writeWebDriverRun(repositoryRoot, candidateId, family = 'firefox'
     },
     assertions: {
       sourceImported: true,
-      projectSaveOpen: { schemaVersion: 9 },
+      projectSaveOpen: { schemaVersion: 10 },
       cancelledExportCreatedNoFile: true,
       serviceWorkerControlled: true,
       closedOriginNetworkProbeFailed: true,
