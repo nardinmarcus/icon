@@ -26,18 +26,19 @@ function abortError(reason: unknown, fallback: string): DOMException {
   return new DOMException(typeof reason === 'string' ? reason : fallback, 'AbortError')
 }
 
-export type ExtrasServiceFormat = 'png' | 'webp'
+export type ExtrasServiceFormat = 'png' | 'webp' | 'svg'
 
-const SUPPORTED_FORMATS: readonly ExtrasServiceFormat[] = Object.freeze(['png', 'webp'])
+const RASTER_FORMATS: readonly Exclude<ExtrasServiceFormat, 'svg'>[] = Object.freeze(['png', 'webp'])
 
 function requestFromDraft(sizeDraft: string, formats: readonly ExtrasServiceFormat[]): ExtrasRequest {
   const tokens = sizeDraft.trim() === '' ? [] : sizeDraft.trim().split(/[\s,]+/)
-  const requestedFormats = SUPPORTED_FORMATS.filter((format) => formats.includes(format))
+  const rasterFormats = RASTER_FORMATS.filter((format) => formats.includes(format))
   return {
     outputs: tokens.flatMap((token) => {
       const size = Number(token)
-      return requestedFormats.map((format) => ({ format, width: size, height: size }))
+      return rasterFormats.map((format) => ({ format, width: size, height: size }))
     }),
+    svg: formats.includes('svg'),
   }
 }
 

@@ -1565,6 +1565,7 @@ export function App({
   const [extrasSizeDraft, setExtrasSizeDraft] = useState('64, 128, 256, 512')
   const [extrasPngEnabled, setExtrasPngEnabled] = useState(true)
   const [extrasWebpEnabled, setExtrasWebpEnabled] = useState(false)
+  const [extrasSvgEnabled, setExtrasSvgEnabled] = useState(false)
   const [extrasBundleState, setExtrasBundleState] = useState<ExtrasBundleState>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [warningReview, setWarningReview] = useState<WarningReviewState>()
@@ -3210,9 +3211,10 @@ export function App({
   async function handleGenerateExtras() {
     if (!project) return
     const snapshotProject = project
-    const requestedFormats: Array<'png' | 'webp'> = []
+    const requestedFormats: Array<'png' | 'webp' | 'svg'> = []
     if (extrasPngEnabled) requestedFormats.push('png')
     if (extrasWebpEnabled) requestedFormats.push('webp')
+    if (extrasSvgEnabled) requestedFormats.push('svg')
     if (requestedFormats.length === 0) return
     setExtrasBundleState({ state: 'pending', project: snapshotProject })
     try {
@@ -6579,13 +6581,25 @@ export function App({
           />
           {' '}{wt('extras.formatWebp')}
         </label>
+        <label htmlFor="extras-format-svg">
+          <input
+            id="extras-format-svg"
+            type="checkbox"
+            checked={extrasSvgEnabled}
+            aria-describedby="extras-svg-help"
+            disabled={activeExtrasBundleState?.state === 'pending'}
+            onChange={(event) => setExtrasSvgEnabled(event.currentTarget.checked)}
+          />
+          {' '}{wt('extras.formatSvg')}
+        </label>
       </fieldset>
+      <p id="extras-svg-help" className={styles.visuallyHidden}>{wt('extras.svgHelp')}</p>
       <p id="extras-formats-help" className={styles.visuallyHidden}>{wt('extras.formatsHelp')}</p>
       <button
         ref={extrasGenerateButtonRef}
         className={styles.extrasGenerate}
         type="button"
-        disabled={!project || (!extrasPngEnabled && !extrasWebpEnabled) || activeExtrasBundleState?.state === 'pending'}
+        disabled={!project || (!extrasPngEnabled && !extrasWebpEnabled && !extrasSvgEnabled) || activeExtrasBundleState?.state === 'pending'}
         onClick={() => { void handleGenerateExtras() }}
       >
         {activeExtrasBundleState?.state === 'pending' ? wt('extras.generating') : wt('extras.generate')}
@@ -6608,6 +6622,7 @@ export function App({
             {wt('extras.ready', {
               pngCount: activeExtrasBundleState.bundle.inventory.entries.filter((entry) => entry.format === 'png').length,
               webpCount: activeExtrasBundleState.bundle.inventory.entries.filter((entry) => entry.format === 'webp').length,
+              svgCount: activeExtrasBundleState.bundle.inventory.entries.filter((entry) => entry.format === 'svg').length,
             })}
           </p>
           <p>
@@ -6620,11 +6635,19 @@ export function App({
             {activeExtrasBundleState.bundle.inventory.entries.map((entry) => (
               <li key={entry.path}>
                 <code>{entry.path}</code>
-                {' · '}{wt('extras.entryFacts', {
-                  width: entry.width,
-                  height: entry.height,
-                  count: entry.byteLength,
-                })}
+                {' · '}
+                <span>{entry.format === 'svg'
+                  ? wt('extras.svgEntryFacts', {
+                    width: entry.width,
+                    height: entry.height,
+                    count: entry.byteLength,
+                  })
+                  : wt('extras.entryFacts', {
+                    width: entry.width,
+                    height: entry.height,
+                    count: entry.byteLength,
+                  })}
+                </span>
               </li>
             ))}
           </ul>

@@ -1,0 +1,51 @@
+{
+  "generator": "one-off vitest run of the committed verifier construction, node v22 (jsdom), 2026-09-09",
+  "project": {
+    "source": "createDefaultProject(source, upload) from src/model/project.ts (Workbench default for a fresh upload)",
+    "background": {
+      "kind": "solid",
+      "red": 11,
+      "green": 107,
+      "blue": 211,
+      "alpha": 255
+    },
+    "foreground": {
+      "scale": "48/66",
+      "positionX": 0,
+      "positionY": 0,
+      "padding": 0,
+      "trimPerVector": true,
+      "effect": "none"
+    }
+  },
+  "request": {
+    "outputs": [],
+    "svg": true
+  },
+  "vectors": [
+    {
+      "name": "eligible-path-only",
+      "source": "golden-source.svg",
+      "sourceSha256": "sha256-38b363cb1917eeec72f33f366921c1534b1cdc295e54c8deae39a5c29dcf550e",
+      "trim": false,
+      "output": "golden.svg",
+      "byteLength": 464,
+      "sha256": "sha256-f3c3a688046f499b8a69b9c3e5a5964fc23268c33f45dd7c19cee7300b7e4341"
+    },
+    {
+      "name": "edge-bounded-trim",
+      "source": "golden-trim-source.svg",
+      "sourceSha256": "sha256-829b25d4b462cd862cb340338fff55397f5e2c829f31f461e94fd8e4e6ef66b8",
+      "trim": true,
+      "output": "golden-trim.svg",
+      "byteLength": 468,
+      "sha256": "sha256-0accf442c799306102bd8234533755e7322151de661be0cf11d03b7779109858"
+    },
+    {
+      "name": "ineligible-raster",
+      "source": "golden-ineligible-source.png",
+      "sourceSha256": "sha256-d13b342ea5c06ef399f16167a1de97a58fc3b5bca2917f9c12c42d56e65e8e1c",
+      "expectedCode": "extras.svg.source-raster"
+    }
+  ]
+}

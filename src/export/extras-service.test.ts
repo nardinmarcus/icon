@@ -82,10 +82,11 @@ describe('Extras service', () => {
         { format: 'png', width: 4097, height: 4097 },
         { format: 'png', width: Number.NaN, height: Number.NaN },
       ],
+      svg: false,
     })
   })
 
-  it('maps the requested format selection onto every size, png before webp', async () => {
+  it('maps the requested format selection onto every size, png before webp, with svg as a sizeless flag', async () => {
     const expected = bundle('formats.zip')
     const receivedRequests: ExtrasRequest[] = []
     const createAttempt = vi.fn(async (_project: ProjectDocument, request: ExtrasRequest) => {
@@ -96,16 +97,21 @@ describe('Extras service', () => {
 
     await expect(service.start(project(), '64, 32', ['webp', 'png'])).resolves.toBe(expected)
     await expect(service.start(project(), '64', ['webp'])).resolves.toBe(expected)
-    await expect(service.start(project(), '64', ['png', 'svg'] as unknown as 'png'[])).resolves.toBe(expected)
+    await expect(service.start(project(), '64', ['png', 'svg'])).resolves.toBe(expected)
+    await expect(service.start(project(), '   ', ['svg'])).resolves.toBe(expected)
 
-    expect(receivedRequests[0]?.outputs).toEqual([
-      { format: 'png', width: 64, height: 64 },
-      { format: 'webp', width: 64, height: 64 },
-      { format: 'png', width: 32, height: 32 },
-      { format: 'webp', width: 32, height: 32 },
-    ])
-    expect(receivedRequests[1]?.outputs).toEqual([{ format: 'webp', width: 64, height: 64 }])
-    expect(receivedRequests[2]?.outputs).toEqual([{ format: 'png', width: 64, height: 64 }])
+    expect(receivedRequests[0]).toEqual({
+      outputs: [
+        { format: 'png', width: 64, height: 64 },
+        { format: 'webp', width: 64, height: 64 },
+        { format: 'png', width: 32, height: 32 },
+        { format: 'webp', width: 32, height: 32 },
+      ],
+      svg: false,
+    })
+    expect(receivedRequests[1]).toEqual({ outputs: [{ format: 'webp', width: 64, height: 64 }], svg: false })
+    expect(receivedRequests[2]).toEqual({ outputs: [{ format: 'png', width: 64, height: 64 }], svg: true })
+    expect(receivedRequests[3]).toEqual({ outputs: [], svg: true })
   })
 
   it('supersedes the previous run once and rejects its late bundle', async () => {

@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ProjectDocument } from '../model/types'
 import { IconError } from '../core/IconError'
+import { importPathOnlySvg } from '../import/svg'
+import type { ImportedRaster, ImportedSafeSvg, ImportedSvg, ImportedText, ProjectDocument } from '../model/types'
 import { sha256Hex, type CompilerDependencyDeclaration } from './artifact'
 import type { PngInspection } from './png'
+import { encodeRgbaPng } from './png'
 import { packageZip, unpackZip } from './zip'
 import { pngEncoderDeclaration } from './compiler-dependencies'
 import {
@@ -206,7 +208,6 @@ describe('Extras Compiler attempt', () => {
   })
 
   it.each([
-    'a'.repeat(64),
     'sha256-invalid',
     `sha256-${'A'.repeat(64)}`,
     `sha256-${'a'.repeat(63)}`,
@@ -243,7 +244,7 @@ describe('Extras Compiler attempt', () => {
       semantics: 'non-platform-extras',
       projectIdentity: expect.stringMatching(/^sha256-[a-f0-9]{64}$/),
       requestIdentity: expect.stringMatching(/^sha256-[a-f0-9]{64}$/),
-      compilerIdentity: { id: 'icon-extras-compiler', version: '2.0.0', hash: expect.stringMatching(/^sha256-/) },
+      compilerIdentity: { id: 'icon-extras-compiler', version: '3.0.0', hash: expect.stringMatching(/^sha256-/) },
       archivePolicy: { maximumAssets: 40, metadataEntries: 2, maximumEntries: 42 },
     })
     expect(first.provenance).toMatchObject({
@@ -625,5 +626,274 @@ describe('Extras Compiler WebP format contract', () => {
 
     expect(bundle.provenance.encoderIdentities.map(({ id }) => id)).toContain('test-extras-webp-default')
     expect(bundle.inventory.provenanceIdentity).toBe(bundle.provenance.identity)
+  })
+})
+
+describe('Extras Compiler SVG format contract', () => {
+  const svgDecoder = new TextDecoder()
+  const svgEncoder = new TextEncoder()
+  const svgSourceText = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M 2 3 H 22 V 21 H 2 Z" fill="#112233" fill-rule="nonzero" opacity="1"/></svg>'
+  const trimSvgSourceText = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M 4 5 H 20 V 19 H 4 Z" fill="#112233" fill-rule="nonzero" opacity="1"/></svg>'
+
+  async function svgSource(text = svgSourceText): Promise<ImportedSvg> {
+    return importPathOnlySvg({ name: 'vector source.svg', text, byteLength: svgEncoder.encode(text).byteLength })
+  }
+
+  async function svgRasterAsset(name = 'Background image'): Promise<ImportedRaster> {
+    const rgba = new Uint8ClampedArray([17, 34, 51, 255])
+    const normalizedPng = encodeRgbaPng(1, 1, rgba)
+    return {
+      kind: 'raster',
+      name,
+      byteLength: normalizedPng.byteLength,
+      originalMediaType: 'image/png',
+      width: 1,
+      height: 1,
+      rgba,
+      alphaBounds: { minX: 0, minY: 0, width: 1, height: 1 },
+      normalizedPng,
+      sha256: await sha256Hex(normalizedPng),
+    }
+  }
+
+  async function svgSafeSource(): Promise<ImportedSafeSvg> {
+    const normalizedSource = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><g><path d="M 0 0 H 1 V 1 Z"/></g></svg>'
+    const rgba = new Uint8ClampedArray([17, 34, 51, 255])
+    return {
+      kind: 'safe-svg',
+      name: 'Safe SVG source',
+      byteLength: svgEncoder.encode(normalizedSource).byteLength,
+      viewBox: { minX: 0, minY: 0, width: 1, height: 1 },
+      elementCount: 3,
+      width: 1,
+      height: 1,
+      normalizedSource,
+      rgba,
+      alphaBounds: { minX: 0, minY: 0, width: 1, height: 1 },
+      normalizedPng: encodeRgbaPng(1, 1, rgba),
+      sha256: await sha256Hex(svgEncoder.encode(normalizedSource)),
+    }
+  }
+
+  async function svgTextSource(): Promise<ImportedText> {
+    const canonicalAsset = await svgRasterAsset('Rendered text')
+    return {
+      kind: 'text',
+      name: 'A',
+      intent: {
+        text: 'A',
+        font: { id: 'abeezee-regular', version: '1.003', fingerprint: `sha256-${'a'.repeat(64)}` },
+      },
+      compilation: {
+        registryId: 'builtin-fonts',
+        registryVersion: '1.0.0',
+        registryHash: `sha256-${'b'.repeat(64)}`,
+        rendererId: 'text-renderer',
+        rendererVersion: '1.0.0',
+        rendererHash: `sha256-${'c'.repeat(64)}`,
+      },
+      canonicalAsset,
+      sha256: canonicalAsset.sha256,
+    }
+  }
+
+  async function svgProject(input: Readonly<{
+    source?: ImportedSvg | ImportedRaster | ImportedText | ImportedSafeSvg
+    sourceKind?: 'path-only-svg' | 'raster' | 'text' | 'safe-svg'
+    trim?: boolean
+    effect?: ProjectDocument['recipe']['foreground']['effect']
+    background?: ProjectDocument['recipe']['background']
+  }> = {}): Promise<ProjectDocument> {
+    const sourceKind = input.sourceKind ?? 'path-only-svg'
+    const source = input.source ?? (sourceKind === 'path-only-svg'
+      ? await svgSource()
+      : sourceKind === 'raster'
+        ? await svgRasterAsset('Raster source')
+        : sourceKind === 'text'
+          ? await svgTextSource()
+          : await svgSafeSource())
+    return {
+      schemaVersion: 10,
+      name: 'Extras svg fixture',
+      enabledTargets: ['android', 'ios', 'web'],
+      source,
+      sourceOrigin: sourceKind === 'text' ? { kind: 'text' } : { kind: 'upload' },
+      recipe: {
+        background: input.background ?? { kind: 'solid', color: { red: 1, green: 2, blue: 3, alpha: 255 } },
+        foreground: {
+          scale: 1,
+          positionX: 0,
+          positionY: 0,
+          padding: 0,
+          trim: input.trim ?? false,
+          effect: input.effect ?? 'none',
+        },
+      },
+      overrides: {},
+    }
+  }
+
+  function svgRequest(outputs: ExtrasRequest['outputs'] = []): ExtrasRequest {
+    return { outputs, svg: true }
+  }
+
+  type IneligibleSvgFlags = Readonly<{
+    sourceKind?: 'raster' | 'text' | 'safe-svg'
+    background?: ProjectDocument['recipe']['background'] | 'image-placeholder'
+    effect?: ProjectDocument['recipe']['foreground']['effect']
+  }>
+
+  const ineligibleSvgCases: ReadonlyArray<readonly [string, string, IneligibleSvgFlags]> = [
+    ['raster source', 'extras.svg.source-raster', { sourceKind: 'raster' }],
+    ['text source', 'extras.svg.source-text-raster', { sourceKind: 'text' }],
+    ['safe-svg source', 'extras.svg.source-safe-svg-unproven', { sourceKind: 'safe-svg' }],
+    ['image background', 'extras.svg.background-image', { background: 'image-placeholder' }],
+    ['gradient background', 'extras.svg.background-gradient-unproven', { background: { kind: 'linear-gradient', startColor: { red: 1, green: 2, blue: 3, alpha: 255 }, endColor: { red: 4, green: 5, blue: 6, alpha: 255 }, angleDegrees: 90 } }],
+    ['foreground effect', 'extras.svg.foreground-effect', { effect: 'drop-shadow' }],
+  ]
+
+  it.each(ineligibleSvgCases)('rejects an ineligible svg request ($0) with the typed core reason before rendering', async (_label, code, flags) => {
+    const renderPixels = vi.fn(async () => new Uint8ClampedArray())
+    const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
+    const background = flags.background === 'image-placeholder'
+      ? { kind: 'image' as const, image: await svgRasterAsset(), fit: 'cover' as const, positionX: 0, positionY: 0 }
+      : flags.background
+    const ineligibleProject = await svgProject({ ...flags, background })
+
+    await expect(compiler.createAttempt(ineligibleProject, svgRequest()))
+      .rejects.toMatchObject({ code })
+    expect(renderPixels).not.toHaveBeenCalled()
+  })
+
+  it('fails closed on an ineligible svg request and leaves the immediate png-only regeneration intact', async () => {
+    const compiler = createExtrasCompiler(boundedOverrides())
+    const rasterProject = await svgProject({ sourceKind: 'raster' })
+
+    await expect(compiler.createAttempt(rasterProject, { outputs: [{ format: 'png', width: 16, height: 16 }], svg: true }))
+      .rejects.toMatchObject({ code: 'extras.svg.source-raster' })
+
+    const recovery = await compiler.createAttempt(rasterProject, request(16))
+    const bundle = await recovery.compile()
+    expect(bundle.inventory.entries.map(({ format }) => format)).toEqual(['png'])
+  })
+
+  it('canonicalizes bare-hex path-only source identities into the provenance closure', async () => {
+    const compiler = createExtrasCompiler(boundedOverrides())
+    const bundle = await (await compiler.createAttempt(await svgProject(), svgRequest())).compile()
+
+    expect(bundle.provenance.source.sha256).toMatch(/^sha256-[a-f0-9]{64}$/)
+    expect(bundle.provenance.source.kind).toBe('path-only-svg')
+  })
+
+  it('accepts an svg-only request on an eligible project and closes the svg inventory entry', async () => {
+    const compiler = createExtrasCompiler(boundedOverrides())
+    const bundle = await (await compiler.createAttempt(await svgProject(), svgRequest())).compile()
+
+    expect(bundle.inventory.entries.map(({ path }) => path)).toEqual(['svg/icon.svg'])
+    const entry = bundle.inventory.entries[0]!
+    expect(entry.format).toBe('svg')
+    expect(entry.width).toBe(512)
+    expect(entry.height).toBe(512)
+    expect(entry.encoderIdentity.id).toBe('icon-extras-svg-serializer')
+    const reopened = unpackZip(bundle.bytes)
+    const svgBytes = reopened['svg/icon.svg']!
+    expect(svgBytes.byteLength).toBe(entry.byteLength)
+    expect(`sha256-${await sha256Hex(svgBytes)}`).toBe(entry.sha256)
+    expect(svgDecoder.decode(svgBytes)).toContain('viewBox="0 0 512 512"')
+    expect(bundle.provenance.encoderIdentities.map(({ id }) => id)).toEqual([
+      'icon-extras-svg-eligibility',
+      'icon-extras-svg-serializer',
+      'test-extras-png-default',
+      'test-extras-webp-default',
+      'test-extras-zip-default',
+    ])
+    expect(bundle.inventory.provenanceIdentity).toBe(bundle.provenance.identity)
+  })
+
+  it('compiles a mixed png and svg request into raster entries followed by exactly one svg entry', async () => {
+    const compiler = createExtrasCompiler(boundedOverrides())
+    const bundle = await (await compiler.createAttempt(
+      await svgProject(),
+      { outputs: [{ format: 'webp', width: 32, height: 32 }, { format: 'png', width: 16, height: 16 }], svg: true },
+    )).compile()
+
+    expect(bundle.inventory.entries.map(({ path }) => path)).toEqual([
+      'png/icon-16x16.png',
+      'webp/icon-32x32.webp',
+      'svg/icon.svg',
+    ])
+    expect(bundle.inventory.encoderIdentities.map(({ id }) => id)).toEqual([
+      'icon-extras-svg-eligibility',
+      'icon-extras-svg-serializer',
+      'test-extras-png-default',
+      'test-extras-webp-default',
+      'test-extras-zip-default',
+    ])
+  })
+
+  it('serializes a bounded-trim eligible project through the opaque-plan seam', async () => {
+    const compiler = createExtrasCompiler(boundedOverrides())
+    const bundle = await (await compiler.createAttempt(
+      await svgProject({ source: await svgSource(trimSvgSourceText), trim: true }),
+      svgRequest(),
+    )).compile()
+
+    const reopened = unpackZip(bundle.bytes)
+    expect(svgDecoder.decode(reopened['svg/icon.svg']!)).toContain('clip-path="url(#extras-svg-source-viewport-v1)"')
+  })
+
+  it('derives a distinct deterministic attempt identity for svg requests', async () => {
+    const compiler = createExtrasCompiler(boundedOverrides())
+    const eligible = await svgProject()
+    const sized = [{ format: 'png' as const, width: 16, height: 16 }]
+    const svgAttempt = await compiler.createAttempt(eligible, { outputs: sized, svg: true })
+    const pngAttempt = await compiler.createAttempt(eligible, { outputs: sized })
+    const svgAgain = await compiler.createAttempt(eligible, { outputs: sized, svg: true })
+
+    expect(svgAttempt.attemptId).not.toBe(pngAttempt.attemptId)
+    expect(svgAttempt.attemptId).toBe(svgAgain.attemptId)
+  })
+
+  it('keeps png-only requests free of svg identities on ineligible projects', async () => {
+    const compiler = createExtrasCompiler(boundedOverrides())
+    const bundle = await (await compiler.createAttempt(await svgProject({ sourceKind: 'raster' }), request(16))).compile()
+
+    expect(bundle.inventory.entries.map(({ format }) => format)).toEqual(['png'])
+    expect(bundle.inventory.encoderIdentities.map(({ id }) => id)).not.toContain('icon-extras-svg-serializer')
+  })
+
+  it.each([
+    ['non-boolean svg selection', { outputs: [{ format: 'png', width: 16, height: 16 }], svg: 'yes' }, 'extras.request-format'],
+    ['svg inside size outputs', { outputs: [{ format: 'svg', width: 16, height: 16 }] }, 'extras.request-format'],
+    ['nothing requested', { outputs: [], svg: false }, 'extras.request-count'],
+    ['forty raster outputs plus svg', {
+      outputs: Array.from({ length: 20 }, (_, index) => 16 + index)
+        .flatMap((size) => [{ format: 'png', width: size, height: size }, { format: 'webp', width: size, height: size }]),
+      svg: true,
+    }, 'extras.request-count'],
+  ] as const)('rejects $0 before rendering', async (_label, invalid, code) => {
+    const renderPixels = vi.fn(async () => new Uint8ClampedArray())
+    const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
+
+    await expect(compiler.createAttempt(await svgProject(), invalid as ExtrasRequest))
+      .rejects.toMatchObject({ code })
+    expect(renderPixels).not.toHaveBeenCalled()
+  })
+
+  it('fails closed without an archive when an injected seam rejects during a mixed request', async () => {
+    let packageCalls = 0
+    const compiler = createExtrasCompiler(boundedOverrides({
+      package: () => {
+        packageCalls += 1
+        throw new IconError('zip.test-failure', 'injected zip failure')
+      },
+    }))
+    const attempt = await compiler.createAttempt(
+      await svgProject(),
+      { outputs: [{ format: 'png', width: 16, height: 16 }], svg: true },
+    )
+
+    await expect(attempt.compile()).rejects.toMatchObject({ code: 'zip.test-failure' })
+    expect(packageCalls).toBe(1)
   })
 })
