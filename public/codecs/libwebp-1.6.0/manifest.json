@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "codec": "libwebp",
+  "version": "1.6.0",
+  "role": "encoder-only-lossless-webp",
+  "declaration": {
+    "id": "icon-repo-libwebp-webp-encoder",
+    "version": "1.6.0",
+    "contract": "rgba8-srgb:lossless-q100-method6-graph-exact-scalar-single-thread:upstream-4fa21912338357f89e4fd51cf2368325b59e9bd9:wasm-sha256-05449d8ecc04dd71fd38959f72b1fa136d546526cf48972e9620c450c2c167b0"
+  },
+  "frozenOptions": {
+    "lossless": 1,
+    "quality": 100,
+    "method": 6,
+    "imageHint": "WEBP_HINT_GRAPH",
+    "targetSize": 0,
+    "targetPsnr": 0,
+    "segments": 4,
+    "snsStrength": 50,
+    "filterStrength": 60,
+    "filterSharpness": 0,
+    "filterType": 1,
+    "autofilter": 0,
+    "alphaCompression": 1,
+    "alphaFiltering": 1,
+    "alphaQuality": 100,
+    "pass": 1,
+    "showCompressed": 0,
+    "preprocessing": 0,
+    "partitions": 0,
+    "partitionLimit": 0,
+    "emulateJpegSize": 0,
+    "threadLevel": 0,
+    "lowMemory": 0,
+    "nearLossless": 100,
+    "exact": 1,
+    "useDeltaPalette": 0,
+    "useSharpYuv": 0,
+    "qmin": 0,
+    "qmax": 100
+  },
+  "upstream": {
+    "tag": "v1.6.0",
+    "commit": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+    "tarballUrl": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
+    "tarballByteLength": 4296070,
+    "tarballSha256": "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564",
+    "copyingSha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+    "patentsSha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c"
+  },
+  "toolchain": {
+    "emscripten": "4.0.10",
+    "image": "emscripten/emsdk@sha256:46566098d0e12a11aed071a4aaa20e6a626ab3d011a246846ae2423a21b659d9",
+    "platform": "linux/arm64",
+    "node": "22.16.0",
+    "environment": {
+      "LC_ALL": "C",
+      "TZ": "UTC",
+      "PYTHONHASHSEED": "0",
+      "SOURCE_DATE_EPOCH": "1751934000"
+    }
+  },
+  "build": {
+    "flags": [
+      "-O3",
+      "-DNDEBUG",
+      "--no-entry",
+      "-sSTRICT=1",
+      "-sMODULARIZE=1",
+      "-sEXPORT_ES6=1",
+      "-sEXPORT_NAME=createIconLibwebpEncoder",
+      "-sENVIRONMENT=worker",
+      "-sFILESYSTEM=0",
+      "-sDYNAMIC_EXECUTION=0",
+      "-sALLOW_MEMORY_GROWTH=1",
+      "-sINITIAL_MEMORY=134217728",
+      "-sMAXIMUM_MEMORY=536870912",
+      "-sSTACK_SIZE=5242880",
+      "-sMALLOC=emmalloc",
+      "-sASSERTIONS=0",
+      "-sEXPORTED_RUNTIME_METHODS=HEAPU8",
+      "-sERROR_ON_UNDEFINED_SYMBOLS=1",
+      "-sEXPORTED_FUNCTIONS=_malloc,_free,_icon_webp_encode,_icon_webp_result_ptr,_icon_webp_result_size,_icon_webp_result_clear,_icon_webp_encoder_version"
+    ],
+    "translationUnits": "tools/libwebp/encoder-sources.json",
+    "wrapper": "tools/libwebp/encoder-wrapper.c",
+    "repro": "node scripts/build-libwebp-encoder.mjs (builds twice and requires byte equality)"
+  },
+  "assets": {
+    "webp-encoder.js": {
+      "byteLength": 5833,
+      "sha256": "d87a7fe9d071147702da269c720fd4dd95e84e13cfda6ae3f95ee01ca7483355"
+    },
+    "webp-encoder.wasm": {
+      "byteLength": 266680,
+      "sha256": "05449d8ecc04dd71fd38959f72b1fa136d546526cf48972e9620c450c2c167b0"
+    },
+    "webp-worker.js": {
+      "byteLength": 3886,
+      "sha256": "fd27a47699acaef95e948db11052758dbadf526f71de033f5381025bec1c64c3"
+    },
+    "COPYING": {
+      "byteLength": 1496,
+      "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+    },
+    "PATENTS": {
+      "byteLength": 1436,
+      "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c"
+    }
+  }
+}

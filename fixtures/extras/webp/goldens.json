@@ -1,0 +1,30 @@
+{
+  "generator": "scripts/build-libwebp-encoder.mjs",
+  "declarationId": "icon-repo-libwebp-webp-encoder",
+  "declarationVersion": "1.6.0",
+  "upstreamCommit": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
+  "wasmSha256": "05449d8ecc04dd71fd38959f72b1fa136d546526cf48972e9620c450c2c167b0",
+  "goldens": [
+    {
+      "size": 16,
+      "filename": "golden-16.webp",
+      "byteLength": 70,
+      "sha256": "c63d4826c5c623ddae1084e023756e4ddfa79adf162d3cbe9c370949650d9d43",
+      "inputSha256": "sha256-38eccfaa278285b99dd8741c96384f425876f2114d732365ab40a906ab561a6d"
+    },
+    {
+      "size": 64,
+      "filename": "golden-64.webp",
+      "byteLength": 72,
+      "sha256": "8d04e5f748e0a708b98439db2e61790eef1782b15743aa48a9c905ffddd1cc48",
+      "inputSha256": "sha256-ea70d1374b435abf3ae94b8e4c383d86ff823a8bfbe31e894402b10dc73a879a"
+    },
+    {
+      "size": 256,
+      "filename": "golden-256.webp",
+      "byteLength": 94,
+      "sha256": "30fab9f09eef7dcc6a516ecdb4460d49792add143436c6ad3bc6d4a898e1b9cb",
+      "inputSha256": "sha256-fe38d5849eaf360183f8a591d47aefbcfa759af9c8c22a4d2aa4babc37c97d38"
+    }
+  ]
+}

@@ -6,27 +6,29 @@ import type { ProjectDocument } from '../model/types'
 import { createRenderProject, type RenderProject } from '../render/plan'
 import { renderProjectPixels } from '../render/raster'
 import { sha256Hex, textBytes, type CompilerDependencyDeclaration } from './artifact'
-import { pngEncoderDeclaration, zipEncoderDeclaration } from './compiler-dependencies'
+import { pngEncoderDeclaration, webpEncoderDeclaration, zipEncoderDeclaration } from './compiler-dependencies'
 import { createDeliveryProjectIdentity } from './delivery-manifest'
 import { encodeRgbaPng, inspectPng, type PngInspection } from './png'
+import { createWebpEncoderSession } from './webp'
 import { packageZip, unpackZip } from './zip'
 
 const MINIMUM_SIZE = 16
 const MAXIMUM_SIZE = 4096
-const MAXIMUM_ASSETS = 20
+const MAXIMUM_ASSETS = 40
+const MAXIMUM_SIZES = 20
 const INVENTORY_PATH = 'extras-inventory.json'
 const PROVENANCE_PATH = 'extras-provenance.json'
 
 const extrasCompilerDeclaration: CompilerDependencyDeclaration = Object.freeze({
   id: 'icon-extras-compiler',
-  version: '1.0.0',
-  contract: 'immutable-project-snapshot:png-only:canonical-metadata:serial-assets:zip-reopen-v1',
+  version: '2.0.0',
+  contract: 'immutable-project-snapshot:png-webp:canonical-metadata:serial-assets:zip-reopen-v2',
 })
 
 const extrasProvenanceDeclaration: CompilerDependencyDeclaration = Object.freeze({
   id: 'icon-extras-provenance',
-  version: '1.0.0',
-  contract: 'non-platform-extras:project-request-compiler-encoder-source-identities-v1',
+  version: '2.0.0',
+  contract: 'non-platform-extras:project-request-compiler-encoder-source-identities-v2',
 })
 
 const extrasRendererDeclaration: CompilerDependencyDeclaration = Object.freeze({
@@ -35,14 +37,21 @@ const extrasRendererDeclaration: CompilerDependencyDeclaration = Object.freeze({
   contract: 'isolated-project:create-render-project:render-plan-v5:rgba8-srgb',
 })
 
-export type ExtrasPngRequest = Readonly<{
+export type ExtrasOutputRequest = Readonly<{
   format: string
   width: number
   height: number
 }>
 
 export type ExtrasRequest = Readonly<{
-  outputs: readonly ExtrasPngRequest[]
+  outputs: readonly ExtrasOutputRequest[]
+}>
+
+export type ExtrasFormat = 'png' | 'webp'
+
+export type ExtrasWebpEncoderSession = Readonly<{
+  encode(width: number, height: number, pixels: Uint8Array | Uint8ClampedArray): Promise<Uint8Array>
+  close(): void
 }>
 
 export type ExtrasDependencyIdentity = Readonly<{
@@ -53,15 +62,16 @@ export type ExtrasDependencyIdentity = Readonly<{
 
 export type ExtrasInventoryEntry = Readonly<{
   path: string
-  format: 'png'
+  format: ExtrasFormat
   width: number
   height: number
   byteLength: number
   sha256: string
+  encoderIdentity: ExtrasDependencyIdentity
 }>
 
 export type ExtrasInventory = Readonly<{
-  schemaVersion: 1
+  schemaVersion: 2
   identity: string
   platformValidated: false
   semantics: 'non-platform-extras'
@@ -73,9 +83,9 @@ export type ExtrasInventory = Readonly<{
   encoderIdentities: readonly ExtrasDependencyIdentity[]
   provenanceIdentity: string
   archivePolicy: Readonly<{
-    maximumAssets: 20
+    maximumAssets: 40
     metadataEntries: 2
-    maximumEntries: 22
+    maximumEntries: 42
     inventoryPath: 'extras-inventory.json'
     provenancePath: 'extras-provenance.json'
   }>
@@ -83,7 +93,7 @@ export type ExtrasInventory = Readonly<{
 }>
 
 export type ExtrasProvenance = Readonly<{
-  schemaVersion: 1
+  schemaVersion: 2
   identity: string
   platformValidated: false
   semantics: 'non-platform-extras'
@@ -139,11 +149,15 @@ export type ExtrasCompilerDependencyBundle = Readonly<{
     package(entries: Readonly<Record<string, Uint8Array>>): Uint8Array
     unpack(bytes: Uint8Array): Readonly<Record<string, Uint8Array>>
   }>
+  webp?: Readonly<{
+    declaration: CompilerDependencyDeclaration
+    createSession(attemptId: string, signal: AbortSignal): ExtrasWebpEncoderSession
+  }>
 }>
 
 export type ExtrasCompilerOverrides = Readonly<{ dependencies?: ExtrasCompilerDependencyBundle }>
 
-type NormalizedOutput = Readonly<{ format: 'png'; width: number; height: number }>
+type NormalizedOutput = Readonly<{ format: ExtrasFormat; width: number; height: number }>
 
 function abortError(reason: unknown, fallback: string): DOMException {
   return new DOMException(typeof reason === 'string' ? reason : fallback, 'AbortError')
@@ -177,31 +191,40 @@ async function awaitWithAbort<T>(operation: T | PromiseLike<T>, signal: AbortSig
 
 function normalizeRequest(request: ExtrasRequest): readonly NormalizedOutput[] {
   if (!Array.isArray(request?.outputs) || request.outputs.length < 1 || request.outputs.length > MAXIMUM_ASSETS) {
-    throw new IconError('extras.request-count', 'Extras requests must contain between one and twenty outputs.')
+    throw new IconError('extras.request-count', 'Extras requests must contain between one and forty outputs.')
   }
 
-  const sizes = new Set<number>()
+  const seenFormats = new Set<string>()
+  const seenSizes = new Set<number>()
   const outputs = request.outputs.map((output) => {
-    if (output?.format !== 'png') {
-      throw new IconError('extras.request-format', 'Extras outputs must use PNG format.')
+    if ((output?.format !== 'png' && output?.format !== 'webp')) {
+      throw new IconError('extras.request-format', 'Extras outputs must use PNG or WebP format.')
     }
     if (!Number.isInteger(output.width) || !Number.isInteger(output.height)) {
-      throw new IconError('extras.request-size', 'Extras PNG dimensions must be integers.')
+      throw new IconError('extras.request-size', 'Extras output dimensions must be integers.')
     }
     if (output.width !== output.height) {
-      throw new IconError('extras.request-square', 'Extras PNG outputs must be square.')
+      throw new IconError('extras.request-square', 'Extras outputs must be square.')
     }
     if (output.width < MINIMUM_SIZE || output.width > MAXIMUM_SIZE) {
-      throw new IconError('extras.request-range', 'Extras PNG sizes must be between 16 and 4096 pixels.')
+      throw new IconError('extras.request-range', 'Extras sizes must be between 16 and 4096 pixels.')
     }
-    if (sizes.has(output.width)) {
-      throw new IconError('extras.request-duplicate', `Extras PNG size ${output.width} was requested more than once.`)
+    const formatKey = `${output.format}:${output.width}`
+    if (seenFormats.has(formatKey)) {
+      throw new IconError('extras.request-duplicate', `Extras ${output.format} size ${output.width} was requested more than once.`)
     }
-    sizes.add(output.width)
-    return Object.freeze({ format: 'png' as const, width: output.width, height: output.height })
+    seenFormats.add(formatKey)
+    if (!seenSizes.has(output.width)) {
+      if (seenSizes.size >= MAXIMUM_SIZES) {
+        throw new IconError('extras.request-size-count', 'Extras requests may contain at most twenty unique square sizes.')
+      }
+      seenSizes.add(output.width)
+    }
+    return Object.freeze({ format: output.format as ExtrasFormat, width: output.width, height: output.height })
   })
 
-  return Object.freeze(outputs.sort((left, right) => left.width - right.width))
+  return Object.freeze(outputs.sort((left, right) =>
+    left.width - right.width || (left.format === right.format ? 0 : left.format === 'png' ? -1 : 1)))
 }
 
 async function canonicalHash(value: unknown): Promise<string> {
@@ -254,7 +277,7 @@ async function verifyArchive(input: Readonly<{
   input.ensureCurrent()
   const expectedPaths = [...input.assets.keys(), INVENTORY_PATH, PROVENANCE_PATH].sort()
   const actualPaths = Object.keys(reopened).sort()
-  if (actualPaths.length > 22 || !equalPaths(actualPaths, expectedPaths)) {
+  if (actualPaths.length > 42 || !equalPaths(actualPaths, expectedPaths)) {
     throw new IconError('extras.archive-paths', 'Extras archive paths do not match the bounded inventory closure.')
   }
 
@@ -307,6 +330,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
   const injectedRenderer = dependencyOverrides.renderer
   const injectedPng = dependencyOverrides.png
   const injectedZip = dependencyOverrides.zip
+  const injectedWebp = dependencyOverrides.webp
   if (
     (injectedRenderer && (
       !injectedRenderer.declaration
@@ -324,6 +348,11 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
       || typeof injectedZip.package !== 'function'
       || typeof injectedZip.unpack !== 'function'
       || sameDeclaration(injectedZip.declaration, zipEncoderDeclaration)
+    ))
+    || (injectedWebp && (
+      !injectedWebp.declaration
+      || typeof injectedWebp.createSession !== 'function'
+      || sameDeclaration(injectedWebp.declaration, webpEncoderDeclaration)
     ))
   ) {
     throw new IconError(
@@ -346,9 +375,12 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
   const inspect = injectedPng?.inspect ?? inspectPng
   const packageEntries = injectedZip?.package ?? packageZip
   const unpack = injectedZip?.unpack ?? unpackZip
+  const createWebpAttemptSession = injectedWebp?.createSession
+    ?? ((attemptId: string, signal: AbortSignal): ExtrasWebpEncoderSession => createWebpEncoderSession({ attemptId, signal }))
   const rendererDeclaration = injectedRenderer?.declaration ?? extrasRendererDeclaration
   const activePngEncoderDeclaration = injectedPng?.declaration ?? pngEncoderDeclaration
   const activeZipPackagerDeclaration = injectedZip?.declaration ?? zipEncoderDeclaration
+  const activeWebpEncoderDeclaration = injectedWebp?.declaration ?? webpEncoderDeclaration
   let generation = 0
   let currentAttempt: Readonly<{ generation: number; cancel(reason: unknown): void }> | undefined
 
@@ -394,6 +426,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
       let rendererIdentity: ExtrasDependencyIdentity
       let pngEncoderIdentity: ExtrasDependencyIdentity
       let zipEncoderIdentity: ExtrasDependencyIdentity
+      let webpEncoderIdentity: ExtrasDependencyIdentity
       let encoderIdentities: readonly ExtrasDependencyIdentity[]
       let attemptId: string
       try {
@@ -409,6 +442,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
           rendererIdentity,
           pngEncoderIdentity,
           zipEncoderIdentity,
+          webpEncoderIdentity,
         ] = await Promise.all([
           createDeliveryProjectIdentity(snapshotReference),
           canonicalHash(normalizedRequest),
@@ -417,9 +451,18 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
           declaredIdentity(rendererDeclaration, injectedRenderer ? 'injected' : 'production'),
           declaredIdentity(activePngEncoderDeclaration, injectedPng ? 'injected' : 'production'),
           declaredIdentity(activeZipPackagerDeclaration, injectedZip ? 'injected' : 'production'),
+          declaredIdentity(activeWebpEncoderDeclaration, injectedWebp ? 'injected' : 'production'),
         ]))
         ensureCurrent()
-        encoderIdentities = Object.freeze([pngEncoderIdentity, zipEncoderIdentity])
+        encoderIdentities = Object.freeze(
+          [pngEncoderIdentity, zipEncoderIdentity, webpEncoderIdentity]
+            .slice()
+            .sort((left, right) => left.id.localeCompare(right.id) || left.version.localeCompare(right.version) || left.hash.localeCompare(right.hash))
+            .filter((identity, index, all) => index === 0
+              || identity.id !== all[index - 1].id
+              || identity.version !== all[index - 1].version
+              || identity.hash !== all[index - 1].hash),
+        )
         attemptId = `extras-attempt-${(await canonicalHash({
           projectIdentity,
           requestIdentity,
@@ -437,6 +480,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
 
       const compile = async (): Promise<ExtrasBundle> => {
         const assets = new Map<string, Uint8Array>()
+        let webpSession: ExtrasWebpEncoderSession | undefined
         try {
           ensureCurrent()
           const snapshot = snapshotReference
@@ -445,44 +489,67 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
             throw abortError(controller.signal.reason, 'Extras compilation references were released.')
           }
           const entries: ExtrasInventoryEntry[] = []
-          for (const output of outputs) {
+          let index = 0
+          while (index < outputs.length) {
+            const size = outputs[index].width
             ensureCurrent()
             const pixels = await awaitWithAbort(
-              renderPixels(renderProject, output.width, controller.signal),
+              renderPixels(renderProject, size, controller.signal),
               controller.signal,
             )
-            ensureCurrent()
-            const encoded = await awaitWithAbort(
-              encodePng(output.width, output.height, pixels, controller.signal),
-              controller.signal,
-            )
-            ensureCurrent()
-            const bytes = encoded.slice()
-            const inspection = inspect(bytes)
-            if (
-              inspection.width !== output.width
-              || inspection.height !== output.height
-              || inspection.bitDepth !== 8
-              || inspection.colorType !== 6
-            ) {
-              throw new IconError('extras.png-contract', `Encoded PNG ${output.width} does not match the requested RGBA8 size.`)
+            while (index < outputs.length && outputs[index].width === size) {
+              const output = outputs[index]
+              index += 1
+              ensureCurrent()
+              let path: string
+              let bytes: Uint8Array
+              let encoderIdentity: ExtrasDependencyIdentity
+              if (output.format === 'png') {
+                const encoded = await awaitWithAbort(
+                  encodePng(output.width, output.height, pixels, controller.signal),
+                  controller.signal,
+                )
+                ensureCurrent()
+                bytes = encoded.slice()
+                const inspection = inspect(bytes)
+                if (
+                  inspection.width !== output.width
+                  || inspection.height !== output.height
+                  || inspection.bitDepth !== 8
+                  || inspection.colorType !== 6
+                ) {
+                  throw new IconError('extras.png-contract', `Encoded PNG ${output.width} does not match the requested RGBA8 size.`)
+                }
+                path = `png/icon-${output.width}x${output.height}.png`
+                encoderIdentity = pngEncoderIdentity
+              } else {
+                webpSession ??= createWebpAttemptSession(attemptId, controller.signal)
+                const encoded = await awaitWithAbort(
+                  webpSession.encode(output.width, output.height, pixels),
+                  controller.signal,
+                )
+                ensureCurrent()
+                bytes = encoded.slice()
+                path = `webp/icon-${output.width}x${output.height}.webp`
+                encoderIdentity = webpEncoderIdentity
+              }
+              const sha256 = `sha256-${await sha256Hex(bytes)}`
+              ensureCurrent()
+              assets.set(path, bytes)
+              entries.push(Object.freeze({
+                path,
+                format: output.format,
+                width: output.width,
+                height: output.height,
+                byteLength: bytes.byteLength,
+                sha256,
+                encoderIdentity,
+              }))
             }
-            const path = `png/icon-${output.width}x${output.height}.png`
-            const sha256 = `sha256-${await sha256Hex(bytes)}`
-            ensureCurrent()
-            assets.set(path, bytes)
-            entries.push(Object.freeze({
-              path,
-              format: 'png',
-              width: output.width,
-              height: output.height,
-              byteLength: bytes.byteLength,
-              sha256,
-            }))
           }
 
           const provenanceContent = {
-            schemaVersion: 1 as const,
+            schemaVersion: 2 as const,
             platformValidated: false as const,
             semantics: 'non-platform-extras' as const,
             projectIdentity,
@@ -504,7 +571,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
           ensureCurrent()
 
           const inventoryContent = {
-            schemaVersion: 1 as const,
+            schemaVersion: 2 as const,
             platformValidated: false as const,
             semantics: 'non-platform-extras' as const,
             projectIdentity,
@@ -515,9 +582,9 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
             encoderIdentities,
             provenanceIdentity: provenance.identity,
             archivePolicy: Object.freeze({
-              maximumAssets: 20 as const,
+              maximumAssets: 40 as const,
               metadataEntries: 2 as const,
-              maximumEntries: 22 as const,
+              maximumEntries: 42 as const,
               inventoryPath: INVENTORY_PATH,
               provenancePath: PROVENANCE_PATH,
             }),
@@ -533,8 +600,8 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
           for (const [path, bytes] of assets) archiveEntries[path] = bytes
           archiveEntries[INVENTORY_PATH] = textBytes(canonicalJson(inventory))
           archiveEntries[PROVENANCE_PATH] = textBytes(canonicalJson(provenance))
-          if (Object.keys(archiveEntries).length > 22) {
-            throw new IconError('extras.archive-limit', 'Extras archive exceeds its twenty-two entry boundary.')
+          if (Object.keys(archiveEntries).length > 42) {
+            throw new IconError('extras.archive-limit', 'Extras archive exceeds its forty-two entry boundary.')
           }
           ensureCurrent()
           const archiveBytes = packageEntries(archiveEntries).slice()
@@ -548,6 +615,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
             provenance,
           })
         } finally {
+          webpSession?.close()
           assets.clear()
           releaseTransientReferences()
         }

@@ -66,6 +66,22 @@ const sourceExampleNotice = await readFile(
   path.join(root, 'fixtures', 'source-examples', 'NOTICE.md'),
   'utf8',
 )
+const codecRoot = path.join(root, 'public', 'codecs', 'libwebp-1.6.0')
+const codecCopying = (await readFile(path.join(codecRoot, 'COPYING'), 'utf8')).trim()
+const codecPatents = (await readFile(path.join(codecRoot, 'PATENTS'), 'utf8')).trim()
+const codecNotice = [
+  'REPO-OWNED WEBP ENCODER CODEC: libwebp 1.6.0 (encoder-only WASM build)',
+  'ROLE: Extras Bundle lossless WebP encoding',
+  'LICENSE: BSD-3-Clause; Google additional IP Rights Grant (PATENTS) included below.',
+  'UPSTREAM: https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz',
+  'LICENSE FILE: libwebp COPYING',
+  '',
+  codecCopying,
+  '',
+  'LICENSE FILE: libwebp PATENTS',
+  '',
+  codecPatents,
+].join('\n')
 const fontNotice = await readFile(
   path.join(root, 'fixtures', 'source-text', 'NOTICE.md'),
   'utf8',
@@ -106,6 +122,8 @@ const notice = [
   'a general public source-code license through this notice.',
   '',
   packageNotices.join(separator),
+  separator,
+  codecNotice,
   separator,
   'SOURCE EXAMPLE ASSETS',
   '',

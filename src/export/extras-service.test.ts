@@ -85,6 +85,29 @@ describe('Extras service', () => {
     })
   })
 
+  it('maps the requested format selection onto every size, png before webp', async () => {
+    const expected = bundle('formats.zip')
+    const receivedRequests: ExtrasRequest[] = []
+    const createAttempt = vi.fn(async (_project: ProjectDocument, request: ExtrasRequest) => {
+      receivedRequests.push(request)
+      return attempt(async () => expected)
+    })
+    const service = createExtrasService({ createAttempt })
+
+    await expect(service.start(project(), '64, 32', ['webp', 'png'])).resolves.toBe(expected)
+    await expect(service.start(project(), '64', ['webp'])).resolves.toBe(expected)
+    await expect(service.start(project(), '64', ['png', 'svg'] as unknown as 'png'[])).resolves.toBe(expected)
+
+    expect(receivedRequests[0]?.outputs).toEqual([
+      { format: 'png', width: 64, height: 64 },
+      { format: 'webp', width: 64, height: 64 },
+      { format: 'png', width: 32, height: 32 },
+      { format: 'webp', width: 32, height: 32 },
+    ])
+    expect(receivedRequests[1]?.outputs).toEqual([{ format: 'webp', width: 64, height: 64 }])
+    expect(receivedRequests[2]?.outputs).toEqual([{ format: 'png', width: 64, height: 64 }])
+  })
+
   it('supersedes the previous run once and rejects its late bundle', async () => {
     const oldCompilation = deferred<ExtrasBundle>()
     const oldCancel = vi.fn<ExtrasCompilationAttempt['cancel']>()

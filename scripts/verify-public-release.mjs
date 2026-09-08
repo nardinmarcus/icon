@@ -197,6 +197,21 @@ for (const packageName of expectedPackages) {
 if (!notices.includes('PACKAGE: pathkit-wasm 1.0.0\nROLE: Skia PathOps filled-region bounds\nLICENSE: BSD-3-Clause')) {
   throw new Error('Public notice must identify PathKit 1.0.0 and its BSD-3-Clause license.')
 }
+const codecRoot = path.join(root, 'public', 'codecs', 'libwebp-1.6.0')
+const codecManifest = JSON.parse(await readFile(path.join(codecRoot, 'manifest.json'), 'utf8'))
+if (!notices.includes('REPO-OWNED WEBP ENCODER CODEC: libwebp 1.6.0 (encoder-only WASM build)')) {
+  throw new Error('Public notice must identify the repo-owned libwebp 1.6.0 encoder codec.')
+}
+for (const licenseFile of ['COPYING', 'PATENTS']) {
+  const licenseText = (await readFile(path.join(codecRoot, licenseFile), 'utf8')).trim()
+  if (!notices.includes(licenseText)) {
+    throw new Error(`Public notice must reproduce the libwebp ${licenseFile} material verbatim.`)
+  }
+  if (codecManifest.upstream[licenseFile === 'COPYING' ? 'copyingSha256' : 'patentsSha256']
+    !== createHash('sha256').update(await readFile(path.join(codecRoot, licenseFile))).digest('hex')) {
+    throw new Error(`libwebp ${licenseFile} bytes do not match the codec manifest identity.`)
+  }
+}
 
 const noticesHtml = await mustRead('notices.html')
 for (const [label, packageName] of [
@@ -218,6 +233,9 @@ for (const [label, packageName] of [
 }
 if (!noticesHtml.includes('<td>PathKit</td><td>1.0.0</td><td>Skia PathOps filled-region bounds</td><td>BSD-3-Clause</td>')) {
   throw new Error('Readable notice table must identify the shipped PathKit role and BSD-3-Clause license.')
+}
+if (!noticesHtml.includes('<td>libwebp</td><td>1.6.0</td>')) {
+  throw new Error('Readable notice table must identify the shipped libwebp 1.6.0 encoder codec.')
 }
 
 const fontRegistry = JSON.parse(await readFile(
@@ -646,8 +664,40 @@ if (leakedPayloadHashes.length > 0 || leakedAssetKeys.length > 0 || leakedShardF
 const distWasmPaths = (await readdir(distRoot, { recursive: true }))
   .filter((relativePath) => relativePath.endsWith('.wasm'))
   .sort()
-if (distWasmPaths.length !== 1 || !path.basename(distWasmPaths[0]).startsWith('pathkit-')) {
-  throw new Error(`Production build must contain exactly one fingerprinted PathKit WASM; found ${distWasmPaths.join(', ') || 'none'}.`)
+const codecDistPrefix = 'codecs/libwebp-1.6.0/'
+const pathKitWasmPaths = distWasmPaths.filter((relativePath) => !relativePath.replaceAll('\\', '/').startsWith(codecDistPrefix))
+const codecWasmPaths = distWasmPaths.filter((relativePath) => relativePath.replaceAll('\\', '/').startsWith(codecDistPrefix))
+if (pathKitWasmPaths.length !== 1 || !path.basename(pathKitWasmPaths[0]).startsWith('pathkit-')) {
+  throw new Error(`Production build must contain exactly one fingerprinted PathKit WASM; found ${pathKitWasmPaths.join(', ') || 'none'}.`)
+}
+if (codecWasmPaths.length !== 1 || codecWasmPaths[0].replaceAll('\\', '/') !== `${codecDistPrefix}webp-encoder.wasm`) {
+  throw new Error(`Production build must contain exactly the repo-owned codec WASM at ${codecDistPrefix}webp-encoder.wasm; found ${codecWasmPaths.join(', ') || 'none'}.`)
+}
+const distCodecWasm = await readFile(path.join(distRoot, codecWasmPaths[0]))
+if (
+  distCodecWasm.byteLength !== codecManifest.assets['webp-encoder.wasm'].byteLength
+  || createHash('sha256').update(distCodecWasm).digest('hex') !== codecManifest.assets['webp-encoder.wasm'].sha256
+) {
+  throw new Error('Production libwebp encoder WASM does not match the committed codec manifest identity.')
+}
+for (const assetName of ['webp-encoder.js', 'webp-worker.js']) {
+  const distAsset = await readFile(path.join(distRoot, codecDistPrefix, assetName))
+  if (
+    distAsset.byteLength !== codecManifest.assets[assetName].byteLength
+    || createHash('sha256').update(distAsset).digest('hex') !== codecManifest.assets[assetName].sha256
+  ) {
+    throw new Error(`Production ${assetName} does not match the committed codec manifest identity.`)
+  }
+  if (!serviceWorker.includes(`url:"${codecDistPrefix}${assetName}"`)) {
+    throw new Error(`Service Worker precache is missing ${codecDistPrefix}${assetName}.`)
+  }
+}
+if (!serviceWorker.includes(`url:"${codecDistPrefix}webp-encoder.wasm"`)) {
+  throw new Error(`Service Worker precache is missing ${codecDistPrefix}webp-encoder.wasm.`)
+}
+const distCodecWorker = (await readFile(path.join(distRoot, codecDistPrefix, 'webp-worker.js'), 'utf8'))
+if (/https?:\/\//.test(distCodecWorker) || distCodecWorker.includes("importScripts(")) {
+  throw new Error('The repo-owned WebP encoder worker must load only same-origin adjacent assets.')
 }
 const pathKitPackage = packageLock.packages?.['node_modules/pathkit-wasm']
 if (!pathKitPackage || pathKitPackage.version !== '1.0.0') {
@@ -663,7 +713,7 @@ if (
 ) {
   throw new Error('Production PathKit WASM does not match the locked installed package bytes.')
 }
-const pathKitWasmUrl = distWasmPaths[0].split(path.sep).join('/')
+const pathKitWasmUrl = pathKitWasmPaths[0].split(path.sep).join('/')
 if (!serviceWorker.includes(`url:"${pathKitWasmUrl}"`)) {
   throw new Error(`Service Worker precache is missing ${pathKitWasmUrl}.`)
 }
@@ -695,6 +745,12 @@ console.log(JSON.stringify({
     url: `/${pathKitWasmUrl}`,
     bytes: distPathKitWasm.byteLength,
     sha256: distPathKitSha256,
+    precached: true,
+  },
+  webpCodec: {
+    url: `/codecs/libwebp-1.6.0/webp-encoder.wasm`,
+    bytes: distCodecWasm.byteLength,
+    sha256: createHash('sha256').update(distCodecWasm).digest('hex'),
     precached: true,
   },
   cloudflareHeaders: 'present in production artifact; online enforcement still requires deployment',
