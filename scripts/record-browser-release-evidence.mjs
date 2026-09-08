@@ -718,7 +718,7 @@ async function loadWebDriverRun(repositoryRoot, source, run, identity) {
     || typeof browser.versionOutput !== 'string'
     || !browser.versionOutput.includes(identity.version)
     || assertions?.sourceImported !== true
-    || assertions?.projectSaveOpen?.schemaVersion !== 9
+    || assertions?.projectSaveOpen?.schemaVersion !== 10
     || assertions?.cancelledExportCreatedNoFile !== true
     || assertions?.serviceWorkerControlled !== true
     || assertions?.closedOriginNetworkProbeFailed !== true
