@@ -468,27 +468,37 @@ const english = {
   'extras.sizeLabel': () => 'Square sizes',
   'extras.sizeHelp': () => 'Enter up to 20 unique square sizes from 16 through 4096, separated by commas or spaces. Each selected format produces one file per size.',
   'extras.formatsLabel': () => 'Formats',
-  'extras.formatsHelp': () => 'Choose PNG, lossless WebP, or both. The bundle stays a separate non-platform package.',
+  'extras.formatsHelp': () => 'Choose PNG, lossless WebP, SVG, or any combination. The bundle stays a separate non-platform package.',
   'extras.formatPng': () => 'PNG',
   'extras.formatWebp': () => 'WebP (lossless)',
+  'extras.formatSvg': () => 'SVG (vector)',
+  'extras.svgHelp': () => 'SVG adds one canonical 512 × 512 vector file when the project is eligible: a path-only vector source, a solid color background, and no foreground effect. When SVG is ineligible, your PNG and WebP sizes stay available.',
   'extras.generate': () => 'Generate Extras Bundle',
   'extras.generating': () => 'Generating Extras Bundle…',
   'extras.cancel': () => 'Cancel Extras Bundle',
-  'extras.ready': ({ pngCount, webpCount }) => `Extras Bundle ready · ${pngCount} PNG · ${webpCount} WebP`,
+  'extras.ready': ({ pngCount, webpCount, svgCount }) => `Extras Bundle ready · ${pngCount} PNG · ${webpCount} WebP · ${svgCount} SVG`,
   'extras.inventoryIdentity': () => 'Extras Bundle identity',
   'extras.projectIdentity': () => 'Immutable project identity',
   'extras.inventory': () => 'Extras Bundle inventory',
   'extras.entryFacts': ({ width, height, count }) => `${width} × ${height} px · ${count} bytes`,
+  'extras.svgEntryFacts': ({ width, height, count }) => `Canonical ${width} × ${height} viewBox · ${count} bytes`,
   'extras.download': () => 'Download Extras Bundle',
   'extras.error': () => 'Extras Bundle generation stopped.',
   'extras.requestCount': () => 'Request between 1 and 40 extras outputs (up to 20 unique square sizes).',
-  'extras.requestFormat': () => 'Extras outputs must use PNG or WebP format.',
+  'extras.requestFormat': () => 'Extras size outputs must use PNG or WebP format.',
   'extras.requestSize': () => 'Each Extras size must be an integer.',
   'extras.requestSquare': () => 'Extras outputs must be square.',
   'extras.requestRange': () => 'Each Extras size must be from 16 through 4096.',
   'extras.requestDuplicate': () => 'Each format and size pair can be requested only once.',
   'extras.requestSizeCount': () => 'Request at most 20 unique square sizes.',
   'extras.webpFailed': () => 'WebP encoding failed and no package was produced. The project is unchanged; generate again without WebP or retry.',
+  'extras.svgSourceRaster': () => 'Raster sources cannot be serialized to SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
+  'extras.svgSourceTextRaster': () => 'Text sources currently render to pixels and cannot be serialized to SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
+  'extras.svgSourceSafeSvg': () => 'This SVG source uses vector features outside the proven path-only subset. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
+  'extras.svgBackgroundImage': () => 'Image backgrounds cannot be serialized to SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
+  'extras.svgBackgroundGradient': () => 'Gradient backgrounds are not yet available for SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
+  'extras.svgForegroundEffect': () => 'Foreground effects are not available for SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
+  'extras.svgFailed': () => 'SVG serialization failed and no package was produced. The project is unchanged; generate again without SVG or retry.',
   'livePreflight.heading': () => 'Live Preflight',
   'livePreflight.boundary': () => 'Partial and snapshot-bound only · Complete Icon Doctor remains the sole Download-readiness authority.',
   'livePreflight.pending': () => 'Checking the partial Live Preflight for the current immutable project snapshot.',
@@ -764,8 +774,9 @@ type ParameterizedWorkbenchMessageValues = {
   'doctor.reviewedLabel': Readonly<{ state: string; title: string }>
   'doctor.fixLabel': Readonly<{ title: string }>
   'doctor.reviewCount': Readonly<{ reviewed: number; total: number }>
-  'extras.ready': Readonly<{ pngCount: number; webpCount: number }>
+  'extras.ready': Readonly<{ pngCount: number; webpCount: number; svgCount: number }>
   'extras.entryFacts': Readonly<{ width: number; height: number; count: number }>
+  'extras.svgEntryFacts': Readonly<{ width: number; height: number; count: number }>
   'livePreflight.ready': Readonly<{ identity: string }>
   'downloadScope.compile': Readonly<{ targets: string }>
   'downloadReview.summary': Readonly<{ revision: number; count: number }>
@@ -1158,27 +1169,37 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'extras.sizeLabel': () => '正方形尺寸',
   'extras.sizeHelp': () => '最多输入 20 个唯一的正方形尺寸，范围为 16 至 4096，以逗号或空格分隔。每种选中的格式会为每个尺寸生成一个文件。',
   'extras.formatsLabel': () => '格式',
-  'extras.formatsHelp': () => '选择 PNG、无损 WebP 或两者。资源包始终保持为独立的非平台包。',
+  'extras.formatsHelp': () => '选择 PNG、无损 WebP、SVG 或任意组合。资源包始终保持为独立的非平台包。',
   'extras.formatPng': () => 'PNG',
   'extras.formatWebp': () => 'WebP（无损）',
+  'extras.formatSvg': () => 'SVG（矢量）',
+  'extras.svgHelp': () => '项目符合条件时，SVG 会追加一个标准的 512 × 512 矢量文件：纯路径矢量源、纯色背景且无前景效果。SVG 不符合条件时，您的 PNG 与 WebP 尺寸仍然可用。',
   'extras.generate': () => '生成 Extras Bundle',
   'extras.generating': () => '正在生成 Extras Bundle…',
   'extras.cancel': () => '取消 Extras Bundle',
-  'extras.ready': ({ pngCount, webpCount }) => `Extras Bundle 已就绪 · PNG ${pngCount} 个 · WebP ${webpCount} 个`,
+  'extras.ready': ({ pngCount, webpCount, svgCount }) => `Extras Bundle 已就绪 · PNG ${pngCount} 个 · WebP ${webpCount} 个 · SVG ${svgCount} 个`,
   'extras.inventoryIdentity': () => 'Extras Bundle 身份',
   'extras.projectIdentity': () => '不可变项目身份',
   'extras.inventory': () => 'Extras Bundle 库存',
   'extras.entryFacts': ({ width, height, count }) => `${width} × ${height} 像素 · ${count} 字节`,
+  'extras.svgEntryFacts': ({ width, height, count }) => `标准 ${width} × ${height} 视窗 · ${count} 字节`,
   'extras.download': () => '下载 Extras Bundle',
   'extras.error': () => 'Extras Bundle 生成已停止。',
   'extras.requestCount': () => '请请求 1 至 40 个 Extras 输出（最多 20 个唯一的正方形尺寸）。',
-  'extras.requestFormat': () => 'Extras 输出必须使用 PNG 或 WebP 格式。',
+  'extras.requestFormat': () => 'Extras 尺寸输出必须使用 PNG 或 WebP 格式。',
   'extras.requestSize': () => '每个 Extras 尺寸必须是整数。',
   'extras.requestSquare': () => 'Extras 输出必须是正方形。',
   'extras.requestRange': () => '每个 Extras 尺寸必须在 16 至 4096 范围内。',
   'extras.requestDuplicate': () => '每种格式与尺寸的组合只能请求一次。',
   'extras.requestSizeCount': () => '最多请求 20 个唯一的正方形尺寸。',
   'extras.webpFailed': () => 'WebP 编码失败，未生成任何包。项目未改变；请去掉 WebP 后重新生成或重试。',
+  'extras.svgSourceRaster': () => '栅格源无法序列化为 SVG。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
+  'extras.svgSourceTextRaster': () => '文本源目前渲染为像素，无法序列化为 SVG。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
+  'extras.svgSourceSafeSvg': () => '该 SVG 源使用了超出已验证纯路径子集的矢量特性。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
+  'extras.svgBackgroundImage': () => '图片背景无法序列化为 SVG。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
+  'extras.svgBackgroundGradient': () => '渐变背景尚不支持 SVG。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
+  'extras.svgForegroundEffect': () => '前景效果不支持 SVG。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
+  'extras.svgFailed': () => 'SVG 序列化失败，未生成任何包。项目未改变；请去掉 SVG 后重新生成或重试。',
   'livePreflight.heading': () => '实时预检',
   'livePreflight.boundary': () => '仅限部分规则并绑定当前快照 · 完整 Icon Doctor 仍是下载就绪性的唯一权威。',
   'livePreflight.pending': () => '正在检查当前不可变项目快照的部分实时预检。',
@@ -1438,10 +1459,20 @@ const extrasRequestErrorMessageIds: Readonly<Record<string, WorkbenchMessageId>>
   'extras.request-duplicate': 'extras.requestDuplicate',
 })
 
+const extrasSvgIneligibilityMessageIds: Readonly<Record<string, WorkbenchMessageId>> = Object.freeze({
+  'extras.svg.source-raster': 'extras.svgSourceRaster',
+  'extras.svg.source-text-raster': 'extras.svgSourceTextRaster',
+  'extras.svg.source-safe-svg-unproven': 'extras.svgSourceSafeSvg',
+  'extras.svg.background-image': 'extras.svgBackgroundImage',
+  'extras.svg.background-gradient-unproven': 'extras.svgBackgroundGradient',
+  'extras.svg.foreground-effect': 'extras.svgForegroundEffect',
+})
+
 export function presentExtrasRequestError(code: string): WorkbenchMessage | undefined {
-  const id = extrasRequestErrorMessageIds[code]
+  const id = extrasRequestErrorMessageIds[code] ?? extrasSvgIneligibilityMessageIds[code]
   if (id) return workbenchMessage(id)
   if (code.startsWith('webp.')) return workbenchMessage('extras.webpFailed')
+  if (code.startsWith('extras.svg.')) return workbenchMessage('extras.svgFailed')
   return undefined
 }
 

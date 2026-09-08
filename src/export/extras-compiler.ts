@@ -8,6 +8,14 @@ import { renderProjectPixels } from '../render/raster'
 import { sha256Hex, textBytes, type CompilerDependencyDeclaration } from './artifact'
 import { pngEncoderDeclaration, webpEncoderDeclaration, zipEncoderDeclaration } from './compiler-dependencies'
 import { createDeliveryProjectIdentity } from './delivery-manifest'
+import {
+  extrasSvgEligibilityDeclaration,
+  extrasSvgSerializerDeclaration,
+  resolveExtrasSvgEligibility,
+  serializeExtrasSvg,
+  type ExtrasSvgArtifact,
+  type ExtrasSvgSerializationPlan,
+} from './extras-svg'
 import { encodeRgbaPng, inspectPng, type PngInspection } from './png'
 import { createWebpEncoderSession } from './webp'
 import { packageZip, unpackZip } from './zip'
@@ -18,17 +26,21 @@ const MAXIMUM_ASSETS = 40
 const MAXIMUM_SIZES = 20
 const INVENTORY_PATH = 'extras-inventory.json'
 const PROVENANCE_PATH = 'extras-provenance.json'
+const SVG_ASSET_PATH = 'svg/icon.svg'
+const SVG_OUTPUT_SIZE = 512
+const SVG_SERIALIZED_PREFIX = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+const svgDecoder = new TextDecoder()
 
 const extrasCompilerDeclaration: CompilerDependencyDeclaration = Object.freeze({
   id: 'icon-extras-compiler',
-  version: '2.0.0',
-  contract: 'immutable-project-snapshot:png-webp:canonical-metadata:serial-assets:zip-reopen-v2',
+  version: '3.0.0',
+  contract: 'immutable-project-snapshot:png-webp-svg:canonical-metadata:serial-assets:zip-reopen-v3',
 })
 
 const extrasProvenanceDeclaration: CompilerDependencyDeclaration = Object.freeze({
   id: 'icon-extras-provenance',
-  version: '2.0.0',
-  contract: 'non-platform-extras:project-request-compiler-encoder-source-identities-v2',
+  version: '3.0.0',
+  contract: 'non-platform-extras:project-request-compiler-encoder-source-identities-v3',
 })
 
 const extrasRendererDeclaration: CompilerDependencyDeclaration = Object.freeze({
@@ -45,9 +57,10 @@ export type ExtrasOutputRequest = Readonly<{
 
 export type ExtrasRequest = Readonly<{
   outputs: readonly ExtrasOutputRequest[]
+  svg?: boolean
 }>
 
-export type ExtrasFormat = 'png' | 'webp'
+export type ExtrasFormat = 'png' | 'webp' | 'svg'
 
 export type ExtrasWebpEncoderSession = Readonly<{
   encode(width: number, height: number, pixels: Uint8Array | Uint8ClampedArray): Promise<Uint8Array>
@@ -159,15 +172,27 @@ export type ExtrasCompilerOverrides = Readonly<{ dependencies?: ExtrasCompilerDe
 
 type NormalizedOutput = Readonly<{ format: ExtrasFormat; width: number; height: number }>
 
+type NormalizedRequest = Readonly<{ outputs: readonly NormalizedOutput[]; svg: boolean }>
+
+type ExtrasSvgContext = Readonly<{
+  plan: ExtrasSvgSerializationPlan
+  eligibilityIdentity: ExtrasDependencyIdentity
+  serializerIdentity: ExtrasDependencyIdentity
+}>
+
 function abortError(reason: unknown, fallback: string): DOMException {
   return new DOMException(typeof reason === 'string' ? reason : fallback, 'AbortError')
 }
 
 function normalizeSourceIdentity(value: string): string {
-  if (!/^sha256-[a-f0-9]{64}$/.test(value)) {
+  // The path-only SVG importer publishes bare hex digests while every other
+  // importer emits the sha256-prefixed form; the Extras boundary accepts both
+  // spellings of the same identity and canonicalizes to the prefixed form.
+  const digest = /^sha256-([a-f0-9]{64})$/.exec(value) ?? /^([a-f0-9]{64})$/.exec(value)
+  if (!digest) {
     throw new IconError('extras.source-identity', 'Extras requires a canonical lowercase SHA-256 source identity.')
   }
-  return value
+  return `sha256-${digest[1]}`
 }
 
 async function awaitWithAbort<T>(operation: T | PromiseLike<T>, signal: AbortSignal): Promise<T> {
@@ -189,16 +214,23 @@ async function awaitWithAbort<T>(operation: T | PromiseLike<T>, signal: AbortSig
   })
 }
 
-function normalizeRequest(request: ExtrasRequest): readonly NormalizedOutput[] {
-  if (!Array.isArray(request?.outputs) || request.outputs.length < 1 || request.outputs.length > MAXIMUM_ASSETS) {
+function normalizeRequest(request: ExtrasRequest): NormalizedRequest {
+  const svgSelection = request?.svg
+  if (svgSelection !== undefined && typeof svgSelection !== 'boolean') {
+    throw new IconError('extras.request-format', 'The Extras SVG selection must be true or false.')
+  }
+  const svg = svgSelection === true
+  const rasterOutputs = request?.outputs
+  const rasterCount = Array.isArray(rasterOutputs) ? rasterOutputs.length : 0
+  if (!Array.isArray(rasterOutputs) || rasterCount + (svg ? 1 : 0) < 1 || rasterCount + (svg ? 1 : 0) > MAXIMUM_ASSETS) {
     throw new IconError('extras.request-count', 'Extras requests must contain between one and forty outputs.')
   }
 
   const seenFormats = new Set<string>()
   const seenSizes = new Set<number>()
-  const outputs = request.outputs.map((output) => {
+  const outputs = rasterOutputs.map((output) => {
     if ((output?.format !== 'png' && output?.format !== 'webp')) {
-      throw new IconError('extras.request-format', 'Extras outputs must use PNG or WebP format.')
+      throw new IconError('extras.request-format', 'Extras size outputs must use PNG or WebP format.')
     }
     if (!Number.isInteger(output.width) || !Number.isInteger(output.height)) {
       throw new IconError('extras.request-size', 'Extras output dimensions must be integers.')
@@ -223,8 +255,11 @@ function normalizeRequest(request: ExtrasRequest): readonly NormalizedOutput[] {
     return Object.freeze({ format: output.format as ExtrasFormat, width: output.width, height: output.height })
   })
 
-  return Object.freeze(outputs.sort((left, right) =>
-    left.width - right.width || (left.format === right.format ? 0 : left.format === 'png' ? -1 : 1)))
+  return Object.freeze({
+    outputs: Object.freeze(outputs.sort((left, right) =>
+      left.width - right.width || (left.format === right.format ? 0 : left.format === 'png' ? -1 : 1))),
+    svg,
+  })
 }
 
 async function canonicalHash(value: unknown): Promise<string> {
@@ -319,6 +354,30 @@ async function verifyArchive(input: Readonly<{
   input.ensureCurrent()
 }
 
+function inspectSvgArtifact(
+  artifact: ExtrasSvgArtifact,
+  bytes: Uint8Array,
+  sha256: string,
+  context: ExtrasSvgContext,
+): void {
+  const text = svgDecoder.decode(bytes)
+  if (!text.startsWith(SVG_SERIALIZED_PREFIX) || !text.endsWith('>\n')) {
+    throw new IconError('extras.svg-contract', 'Serialized SVG does not match the pinned canonical serializer contract.')
+  }
+  if (
+    artifact.byteLength !== bytes.byteLength
+    || artifact.sha256 !== sha256
+    || artifact.eligibilityIdentity.id !== context.eligibilityIdentity.id
+    || artifact.eligibilityIdentity.version !== context.eligibilityIdentity.version
+    || artifact.eligibilityIdentity.hash !== context.eligibilityIdentity.hash
+    || artifact.serializerIdentity.id !== context.serializerIdentity.id
+    || artifact.serializerIdentity.version !== context.serializerIdentity.version
+    || artifact.serializerIdentity.hash !== context.serializerIdentity.hash
+  ) {
+    throw new IconError('extras.svg-contract', 'Serialized SVG does not close against its declared Extras SVG identities.')
+  }
+}
+
 export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): Readonly<{
   createAttempt(
     project: ProjectDocument,
@@ -390,14 +449,18 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
       currentAttempt = undefined
       const attemptGeneration = ++generation
       previousAttempt?.cancel('project-superseded')
-      const outputs = normalizeRequest(request)
+      const normalized = normalizeRequest(request)
+      const outputs = normalized.outputs
+      const svgRequested = normalized.svg
       const sourceIdentity = normalizeSourceIdentity(project.source.sha256)
       const controller = new AbortController()
       let snapshotReference: ProjectDocument | undefined
       let renderProjectReference: RenderProject | undefined
+      let svgContext: ExtrasSvgContext | undefined
       const releaseTransientReferences = () => {
         snapshotReference = undefined
         renderProjectReference = undefined
+        svgContext = undefined
         options.signal?.removeEventListener('abort', cancelFromExternalSignal)
         if (currentAttempt?.generation === attemptGeneration) currentAttempt = undefined
       }
@@ -433,7 +496,25 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
         ensureCurrent()
         snapshotReference = isolateProject(project)
         renderProjectReference = createRenderProject(snapshotReference.source, snapshotReference.recipe)
-        const normalizedRequest = Object.freeze({ outputs })
+        if (svgRequested) {
+          ensureCurrent()
+          const eligibility = await resolveExtrasSvgEligibility(snapshotReference)
+          ensureCurrent()
+          if (eligibility.status !== 'eligible') {
+            throw new IconError(eligibility.reason.code, eligibility.reason.message)
+          }
+          const [svgEligibilityIdentity, svgSerializerIdentity] = await Promise.all([
+            declaredIdentity(extrasSvgEligibilityDeclaration),
+            declaredIdentity(extrasSvgSerializerDeclaration),
+          ])
+          ensureCurrent()
+          svgContext = Object.freeze({
+            plan: eligibility.plan,
+            eligibilityIdentity: svgEligibilityIdentity,
+            serializerIdentity: svgSerializerIdentity,
+          })
+        }
+        const normalizedRequest = Object.freeze({ outputs, svg: svgRequested })
         ;([
           projectIdentity,
           requestIdentity,
@@ -456,6 +537,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
         ensureCurrent()
         encoderIdentities = Object.freeze(
           [pngEncoderIdentity, zipEncoderIdentity, webpEncoderIdentity]
+            .concat(svgContext ? [svgContext.eligibilityIdentity, svgContext.serializerIdentity] : [])
             .slice()
             .sort((left, right) => left.id.localeCompare(right.id) || left.version.localeCompare(right.version) || left.hash.localeCompare(right.hash))
             .filter((identity, index, all) => index === 0
@@ -546,6 +628,26 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
                 encoderIdentity,
               }))
             }
+          }
+
+          if (svgContext) {
+            ensureCurrent()
+            const artifact = await awaitWithAbort(serializeExtrasSvg(svgContext.plan), controller.signal)
+            ensureCurrent()
+            const bytes = artifact.bytes.slice()
+            const sha256 = `sha256-${await sha256Hex(bytes)}`
+            inspectSvgArtifact(artifact, bytes, sha256, svgContext)
+            ensureCurrent()
+            assets.set(SVG_ASSET_PATH, bytes)
+            entries.push(Object.freeze({
+              path: SVG_ASSET_PATH,
+              format: 'svg',
+              width: SVG_OUTPUT_SIZE,
+              height: SVG_OUTPUT_SIZE,
+              byteLength: bytes.byteLength,
+              sha256,
+              encoderIdentity: svgContext.serializerIdentity,
+            }))
           }
 
           const provenanceContent = {

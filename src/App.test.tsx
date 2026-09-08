@@ -277,6 +277,8 @@ function testExtrasBundle(): ExtrasBundle {
     { id: 'icon-png-encoder', version: '1.0.0', hash: `sha256-${'f'.repeat(64)}` },
     { id: 'icon-zip-encoder', version: '1.0.0', hash: `sha256-${'1'.repeat(64)}` },
     { id: 'icon-webp-encoder', version: '1.6.0', hash: `sha256-${'e'.repeat(64)}` },
+    { id: 'icon-extras-svg-eligibility', version: '1.0.0', hash: `sha256-${'2'.repeat(64)}` },
+    { id: 'icon-extras-svg-serializer', version: '1.0.0', hash: `sha256-${'9'.repeat(64)}` },
   ]
   const provenance = {
     schemaVersion: 2 as const,
@@ -332,6 +334,15 @@ function testExtrasBundle(): ExtrasBundle {
         byteLength: 90,
         sha256: `sha256-${'6'.repeat(64)}`,
         encoderIdentity: encoderIdentities[2],
+      },
+      {
+        path: 'svg/icon.svg',
+        format: 'svg' as const,
+        width: 512,
+        height: 512,
+        byteLength: 431,
+        sha256: `sha256-${'8'.repeat(64)}`,
+        encoderIdentity: encoderIdentities[4],
       },
       {
         path: 'png/icon-128x128.png',
@@ -727,7 +738,7 @@ describe('App', () => {
     expect(pngBox).toBeChecked()
     expect(webpBox).not.toBeChecked()
     expect(within(panel).getByRole('group', { name: 'Formats' })).toHaveAccessibleDescription(
-      'Choose PNG, lossless WebP, or both. The bundle stays a separate non-platform package.',
+      'Choose PNG, lossless WebP, SVG, or any combination. The bundle stays a separate non-platform package.',
     )
 
     fireEvent.click(webpBox)
@@ -736,7 +747,7 @@ describe('App', () => {
 
     await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
     expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64', ['png', 'webp'])
-    expect(within(panel).getByText('Extras Bundle ready · 2 PNG · 1 WebP')).toBeVisible()
+    expect(within(panel).getByText('Extras Bundle ready · 2 PNG · 1 WebP · 1 SVG')).toBeVisible()
     expect(within(panel).getByText('webp/icon-64x64.webp')).toBeVisible()
 
     fireEvent.click(pngBox)
@@ -758,7 +769,90 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
     const zhPanel = screen.getByRole('region', { name: '额外资源包' })
     expect(within(zhPanel).getByRole('checkbox', { name: 'WebP（无损）' })).toBeChecked()
-    expect(within(zhPanel).getByText('Extras Bundle 已就绪 · PNG 2 个 · WebP 1 个')).toBeVisible()
+    expect(within(zhPanel).getByText('Extras Bundle 已就绪 · PNG 2 个 · WebP 1 个 · SVG 1 个')).toBeVisible()
+  })
+
+  it('requests SVG alone or alongside raster sizes through an accessible bilingual eligibility surface', async () => {
+    const bundle = testExtrasBundle()
+    const extrasService = {
+      start: vi.fn(async () => bundle),
+      cancel: vi.fn(),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
+
+    await uploadSvg(container, 'extras-svg-formats')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+
+    const svgBox = within(panel).getByRole('checkbox', { name: 'SVG (vector)' })
+    const pngBox = within(panel).getByRole('checkbox', { name: 'PNG' })
+    expect(svgBox).not.toBeChecked()
+    expect(svgBox).toHaveAccessibleDescription(
+      'SVG adds one canonical 512 × 512 vector file when the project is eligible: a path-only vector source, a solid color background, and no foreground effect. When SVG is ineligible, your PNG and WebP sizes stay available.',
+    )
+
+    fireEvent.click(svgBox)
+    fireEvent.click(pngBox)
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), { target: { value: '64' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+
+    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['svg'])
+    expect(within(panel).getByText('svg/icon.svg')).toBeVisible()
+    expect(within(panel).getByText('Canonical 512 × 512 viewBox · 431 bytes')).toBeVisible()
+
+    fireEvent.click(pngBox)
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['png', 'svg'])
+
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    const zhPanel = screen.getByRole('region', { name: '额外资源包' })
+    const zhSvgBox = within(zhPanel).getByRole('checkbox', { name: 'SVG（矢量）' })
+    expect(zhSvgBox).toBeChecked()
+    expect(zhSvgBox).toHaveAccessibleDescription(
+      '项目符合条件时，SVG 会追加一个标准的 512 × 512 矢量文件：纯路径矢量源、纯色背景且无前景效果。SVG 不符合条件时，您的 PNG 与 WebP 尺寸仍然可用。',
+    )
+    expect(within(zhPanel).getByText('标准 512 × 512 视窗 · 431 字节')).toBeVisible()
+    expect(within(zhPanel).getByText('Extras Bundle 已就绪 · PNG 2 个 · WebP 1 个 · SVG 1 个')).toBeVisible()
+  })
+
+  it('reports ineligible SVG requests bilingually with the recovery path and no download', async () => {
+    const compilerMessage = 'Ineligible detail from the compiler must not reach the Workbench.'
+    const extrasService = {
+      start: vi.fn(async () => {
+        throw new IconError('extras.svg.background-image', compilerMessage)
+      }),
+      cancel: vi.fn(),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
+
+    await uploadSvg(container, 'extras-svg-ineligible')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    const platformAttemptCount = vi.mocked(exporter.createAttempt).mock.calls.length
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'SVG (vector)' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Image backgrounds cannot be serialized to SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
+    )
+    expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64, 128, 256, 512', ['png', 'svg'])
+    expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
+    expect(exporter.exportProject).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    const zhPanel = screen.getByRole('region', { name: '额外资源包' })
+    expect(within(zhPanel).getByRole('alert')).toHaveTextContent(
+      '图片背景无法序列化为 SVG。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
+    )
+    expect(within(zhPanel).queryByText(compilerMessage)).not.toBeInTheDocument()
+    expect(within(zhPanel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
   })
 
   it('cancels an in-flight Extras request bilingually and restores focus to the generate control', async () => {
