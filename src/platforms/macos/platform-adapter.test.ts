@@ -55,6 +55,40 @@ describe('formal macOS PlatformAdapter seam', () => {
       .toThrow(/Mismatched macOS fixture identities/)
   })
 
+  it('threads the delivery raster observation through every appicon variant', async () => {
+    const { resolveMacosDeliveryPlan } = await import('./formal-fixture')
+    const { macosPlatformAdapter } = await import('./platform-adapter')
+    const invocations: Array<{ target: string; artifactId: string; variantId?: string }> = []
+    const observation = {
+      raster(metadata: { target: string; artifactId: string; variantId?: string }) {
+        invocations.push({ ...metadata })
+        return { begin: () => () => undefined }
+      },
+    }
+
+    await macosPlatformAdapter.render(
+      resolveMacosDeliveryPlan(project()),
+      undefined,
+      observation as Parameters<typeof macosPlatformAdapter.render>[2],
+    )
+
+    expect(invocations).toHaveLength(10)
+    expect(invocations.every(({ target }) => target === 'macos')).toBe(true)
+    expect(invocations.every(({ artifactId }) => artifactId === 'macos-appicon-images')).toBe(true)
+    expect(invocations.map(({ variantId }) => variantId)).toEqual([
+      '16-1x',
+      '16-2x',
+      '32-1x',
+      '32-2x',
+      '128-1x',
+      '128-2x',
+      '256-1x',
+      '256-2x',
+      '512-1x',
+      '512-2x',
+    ])
+  })
+
   it('renders twelve ordinary macOS nodes with candidate byte parity except its formal README', async () => {
     const { macosCandidateAdapter } = await import('./adapter')
     const { resolveMacosDeliveryPlan } = await import('./formal-fixture')
