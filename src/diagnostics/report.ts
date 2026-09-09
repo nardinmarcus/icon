@@ -35,7 +35,7 @@ type ReportBackground = Readonly<
 
 export type ResolvedScopeReport = Readonly<{
   target: Target
-  scope: 'adaptive' | 'monochrome' | 'legacy' | 'play-store' | 'any' | 'dark' | 'tinted' | 'regular' | 'maskable' | 'appicon'
+  scope: 'adaptive' | 'monochrome' | 'legacy' | 'play-store' | 'any' | 'dark' | 'tinted' | 'regular' | 'maskable' | 'appicon' | 'win32-application-icon'
   delivery: DeliveryProfile | 'preview-only'
   enabled?: boolean
   shape?: AndroidLegacyShape

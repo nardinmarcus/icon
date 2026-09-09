@@ -2061,9 +2061,13 @@ describe('App', () => {
       'Include iOS in Preview and Download',
       'Include Web in Preview and Download',
       'Include macOS in Preview and Download',
+      'Include Windows Win32 in Preview and Download',
     ])
     expect(screen.getByRole('checkbox', { name: 'Include macOS in Preview and Download' })).not.toBeChecked()
-    expect(screen.queryByText('Windows Win32')).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Include Windows Win32 in Preview and Download' })).not.toBeChecked()
+    const windowsRailItem = container.querySelector('[data-workbench-section="targets"] [data-platform="windows-win32"]')
+    expect(windowsRailItem).not.toBeNull()
+    expect(windowsRailItem).toHaveAttribute('data-enabled', 'false')
 
     expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
     expect(androidEnabled).toBeChecked()
@@ -2160,6 +2164,69 @@ describe('App', () => {
 
     await waitFor(() => expect(save.mock.calls.at(-1)?.[0].overrides).toMatchObject({
       macos: { recipe: { foreground: { scale: 0.9 } } },
+    }))
+    expect(save.mock.calls.at(-1)?.[0].overrides.ios).toBeUndefined()
+  })
+
+  it('enables Windows Win32 only through explicit opt-in and keeps it out of the default Download scope', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project: ProjectDocument = {
+      ...createDefaultProject(selected.source, selected.origin),
+      enabledTargets: ['web', 'windows-win32'],
+    }
+    const save = vi.fn(async (projectToSave: ProjectDocument) => {
+      void projectToSave
+      return { mode: 'indexeddb' as const }
+    })
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save,
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    render(<App recovery={recovery} />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    expect(screen.getByText('2 enabled')).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: 'Include Windows Win32 in Preview and Download' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Include macOS in Preview and Download' })).not.toBeChecked()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include Windows Win32 in Preview and Download' }))
+    expect(screen.getByRole('checkbox', { name: 'Include Windows Win32 in Preview and Download' })).not.toBeChecked()
+    expect(screen.getByText('1 enabled')).toBeVisible()
+    await waitFor(() => expect(save.mock.calls.at(-1)?.[0].enabledTargets).toEqual(['web']))
+  })
+
+  it('customizes the explicit Windows Win32 Application Icon scope without writing an iOS override', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project: ProjectDocument = {
+      ...createDefaultProject(selected.source, selected.origin),
+      enabledTargets: ['windows-win32'],
+    }
+    const save = vi.fn(async (projectToSave: ProjectDocument) => {
+      void projectToSave
+      return { mode: 'indexeddb' as const }
+    })
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save,
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    render(<App recovery={recovery} />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Windows Win32' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Customize Windows Win32' }))
+    expect(screen.getByRole('button', { name: 'Application Icon' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+
+    await waitFor(() => expect(save.mock.calls.at(-1)?.[0].overrides).toMatchObject({
+      'windows-win32': { recipe: { foreground: { scale: 0.9 } } },
     }))
     expect(save.mock.calls.at(-1)?.[0].overrides.ios).toBeUndefined()
   })

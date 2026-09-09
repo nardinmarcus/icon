@@ -21,6 +21,8 @@ import type {
 } from './fixtures/schema'
 import { resolveMacosDeliveryPlan } from './macos/formal-fixture'
 import type { MacosDeliveryPlan } from './macos/types'
+import { resolveWindowsWin32DeliveryPlan } from './windows-win32/formal-fixture'
+import type { WindowsWin32DeliveryPlan } from './windows-win32/types'
 
 export type ScopeDelivery = DeliveryProfile | 'preview-only'
 
@@ -92,7 +94,11 @@ type MacosSupportedDeliveryPlan = MacosDeliveryPlan & Readonly<{
   scopes: readonly [MacosDeliveryPlan['scope']]
 }>
 
-type SupportedTargetDeliveryPlan = AndroidTargetDeliveryPlan | IosTargetDeliveryPlan | WebTargetDeliveryPlan | MacosSupportedDeliveryPlan
+type WindowsWin32SupportedDeliveryPlan = WindowsWin32DeliveryPlan & Readonly<{
+  scopes: readonly [WindowsWin32DeliveryPlan['scope']]
+}>
+
+type SupportedTargetDeliveryPlan = AndroidTargetDeliveryPlan | IosTargetDeliveryPlan | WebTargetDeliveryPlan | MacosSupportedDeliveryPlan | WindowsWin32SupportedDeliveryPlan
 
 export type TargetDeliveryPlan<TargetName extends Target = Target> = Extract<
   SupportedTargetDeliveryPlan,
@@ -315,6 +321,7 @@ export function resolveTargetDeliveryPlan(
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: 'ios'): IosTargetDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: 'web'): WebTargetDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: 'macos'): MacosSupportedDeliveryPlan
+export function resolveTargetDeliveryPlan(project: ProjectDocument, target: 'windows-win32'): WindowsWin32SupportedDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: Target): TargetDeliveryPlan
 export function resolveTargetDeliveryPlan(project: ProjectDocument, target: Target): TargetDeliveryPlan {
   switch (target) {
@@ -327,6 +334,13 @@ export function resolveTargetDeliveryPlan(project: ProjectDocument, target: Targ
         ...plan,
         scopes: Object.freeze([plan.scope]) as unknown as readonly [MacosDeliveryPlan['scope']],
       }) as MacosSupportedDeliveryPlan
+    }
+    case 'windows-win32': {
+      const plan = resolveWindowsWin32DeliveryPlan(project)
+      return Object.freeze({
+        ...plan,
+        scopes: Object.freeze([plan.scope]) as unknown as readonly [WindowsWin32DeliveryPlan['scope']],
+      }) as WindowsWin32SupportedDeliveryPlan
     }
     default: {
       const unsupportedTarget: never = target

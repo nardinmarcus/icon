@@ -19,6 +19,7 @@ const trimRecipeContexts: readonly TargetRecipeContext[] = Object.freeze([
   { target: 'web' },
   { target: 'web', subconfig: 'maskable' },
   { target: 'macos' },
+  { target: 'windows-win32' },
 ])
 
 function snapshotRasterReference(raster: ImportedRaster): ImportedRaster {

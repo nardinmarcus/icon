@@ -272,6 +272,27 @@ function windowsWin32IcoEntrySchema<const Size extends 16 | 24 | 32 | 48 | 256>(
   }).strict()
 }
 
+const windowsWin32IcoContractSchema = z.object({
+  filename: z.literal('app.ico'),
+  directoryOrder: z.literal('ascending-size'),
+  entries: z.tuple([
+    windowsWin32IcoEntrySchema(16),
+    windowsWin32IcoEntrySchema(24),
+    windowsWin32IcoEntrySchema(32),
+    windowsWin32IcoEntrySchema(48),
+    windowsWin32IcoEntrySchema(256),
+  ]),
+}).strict()
+
+const windowsWin32ResourceIntegrationSchema = z.object({
+  headerFilename: z.literal('resource.h'),
+  scriptFilename: z.literal('app.rc'),
+  readmeFilename: z.literal('README.md'),
+  symbol: z.literal('IDI_APP_ICON'),
+  numericId: z.literal(101),
+  resourceType: z.literal('ICON'),
+}).strict()
+
 const windowsWin32SpecDocumentSchema = z.object({
   ...commonSpecFields,
   fixtureId: z.literal('windows-win32-ico-spec'),
@@ -280,25 +301,22 @@ const windowsWin32SpecDocumentSchema = z.object({
     candidateStatus: z.literal('governed-dormant'),
     defaultEnabled: z.literal(false),
     officialWindowsToolchainAcceptance: z.literal('pending'),
-    ico: z.object({
-      filename: z.literal('app.ico'),
-      directoryOrder: z.literal('ascending-size'),
-      entries: z.tuple([
-        windowsWin32IcoEntrySchema(16),
-        windowsWin32IcoEntrySchema(24),
-        windowsWin32IcoEntrySchema(32),
-        windowsWin32IcoEntrySchema(48),
-        windowsWin32IcoEntrySchema(256),
-      ]),
+    ico: windowsWin32IcoContractSchema,
+    resourceIntegration: windowsWin32ResourceIntegrationSchema,
+    exclusions: z.object({
+      msix: z.literal(true),
+      winui: z.literal(true),
     }).strict(),
-    resourceIntegration: z.object({
-      headerFilename: z.literal('resource.h'),
-      scriptFilename: z.literal('app.rc'),
-      readmeFilename: z.literal('README.md'),
-      symbol: z.literal('IDI_APP_ICON'),
-      numericId: z.literal(101),
-      resourceType: z.literal('ICON'),
-    }).strict(),
+  }).strict(),
+}).strict()
+
+const windowsWin32DeliverySpecDocumentSchema = z.object({
+  ...commonSpecFields,
+  fixtureId: z.literal('windows-win32-delivery'),
+  platform: z.literal('windows-win32'),
+  spec: z.object({
+    ico: windowsWin32IcoContractSchema,
+    resourceIntegration: windowsWin32ResourceIntegrationSchema,
     exclusions: z.object({
       msix: z.literal(true),
       winui: z.literal(true),
@@ -416,7 +434,7 @@ export const artifactContractDocumentSchema = z
   .object({
     ...commonDocumentFields,
     documentType: z.literal('artifact-contract'),
-    fixtureId: z.string().regex(new RegExp(`^(${fixturePlatformPattern})-mvp-artifacts$|^macos-delivery-mvp-artifacts$`)),
+    fixtureId: z.string().regex(new RegExp(`^(${fixturePlatformPattern})-mvp-artifacts$|^macos-delivery-mvp-artifacts$|^windows-win32-delivery-mvp-artifacts$`)),
     platform: fixturePlatformSchema,
     artifacts: z.array(artifactSchema).min(1),
     deliveryProfiles: z.record(
@@ -430,6 +448,13 @@ export const artifactContractDocumentSchema = z
       context.addIssue({
         code: 'custom',
         message: 'macOS delivery artifact fixture must use the macOS platform.',
+        path: ['platform'],
+      })
+    }
+    if (document.fixtureId === 'windows-win32-delivery-mvp-artifacts' && document.platform !== 'windows-win32') {
+      context.addIssue({
+        code: 'custom',
+        message: 'Windows Win32 delivery artifact fixture must use the Windows Win32 platform.',
         path: ['platform'],
       })
     }
@@ -521,8 +546,13 @@ const macosPlatformSpecDocumentSchema = z.union([
   macosDeliverySpecDocumentSchema,
 ])
 
+const windowsPlatformSpecDocumentSchema = z.union([
+  windowsWin32SpecDocumentSchema,
+  windowsWin32DeliverySpecDocumentSchema,
+])
+
 export const platformSpecDocumentSchema = z
-  .union([nonMacosPlatformSpecDocumentSchema, macosPlatformSpecDocumentSchema])
+  .union([nonMacosPlatformSpecDocumentSchema, macosPlatformSpecDocumentSchema, windowsPlatformSpecDocumentSchema])
   .superRefine((document, context) => {
     const sourceIds = new Set<string>()
     const ruleIds = new Set<string>()

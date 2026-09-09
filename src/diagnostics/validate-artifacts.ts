@@ -5,6 +5,7 @@ import {
   isAuxiliaryArtifact,
   isPlatformArtifact,
   sha256Hex,
+  textBytes,
   type ArtifactNode,
   type StagedArtifactNode,
 } from '../export/artifact'
@@ -36,6 +37,13 @@ import { serializeIosIntegrationReadme } from '../platforms/ios/integration-read
 import { createMacosContentsDocument } from '../platforms/macos/contents'
 import { serializeMacosFormalIntegrationReadme } from '../platforms/macos/integration-readme'
 import type { MacosDeliveryPlan } from '../platforms/macos/types'
+import { inspectWindowsWin32Ico } from '../platforms/windows-win32/ico-structure'
+import {
+  serializeWindowsWin32DeliveryReadme,
+  serializeWindowsWin32ResourceHeader,
+  serializeWindowsWin32ResourceScript,
+} from '../platforms/windows-win32/integration-files'
+import type { WindowsWin32DeliveryPlan } from '../platforms/windows-win32/types'
 
 function fail(code: string, message: string, node?: StagedArtifactNode): never {
   throw new IconError(code, message, {
@@ -211,7 +219,7 @@ function validateAndroidXml(
 function validateJson(
   node: ArtifactNode,
   nodes: readonly ArtifactNode[],
-  plan: IosTargetDeliveryPlan | MacosDeliveryPlan | WebTargetDeliveryPlan,
+  plan: IosTargetDeliveryPlan | MacosDeliveryPlan | WebTargetDeliveryPlan | WindowsWin32DeliveryPlan,
 ): void {
   let value: unknown
   try {
@@ -495,6 +503,27 @@ export async function validateArtifactGraph(
           if (plan.target === 'android') fail('artifact.json-target', 'Android delivery does not define JSON artifacts.', node)
           validateJson(node, platformNodes, plan)
         } else if (definition.kind === 'ico') {
+          if (target === 'windows-win32') {
+            if (plan.target !== 'windows-win32') {
+              fail('windows-win32.delivery-plan', 'Windows ICO requires the formal Windows Win32 delivery plan.', node)
+            }
+            const windowsPlan = plan as WindowsWin32DeliveryPlan
+            const frames = windowsPlan.fixtures.spec.spec.ico.entries
+            inspectWindowsWin32Ico(node.bytes, frames)
+            const expectedBytes = encodeIco(frames.map((entry) => ({
+              width: entry.widthPx,
+              height: entry.heightPx,
+              png: renderProjectPng(windowsPlan.renderProject, { size: entry.widthPx, safeZoneRatio: 1 }),
+            })))
+            if (!equalBytes(node.bytes, expectedBytes)) {
+              fail(
+                'windows-win32.ico.canonical-directory',
+                'Windows Win32 ICO bytes differ from the formal resolved RenderPlan.',
+                node,
+              )
+            }
+            continue
+          }
           if (plan.target !== 'web') fail('web.delivery-plan', 'Web favicon requires the Web delivery plan.', node)
           const frames = definition.frames
           if (!frames || node.artifactId !== 'web-favicon') {
@@ -546,6 +575,35 @@ export async function validateArtifactGraph(
             && (plan.target !== 'macos' || content !== serializeMacosFormalIntegrationReadme())
           ) {
             fail('macos.appicon.readme-formal', 'macOS integration README differs from the formal AppIcon contract.', node)
+          }
+          if (
+            target === 'windows-win32'
+            && (plan.target !== 'windows-win32' || content !== serializeWindowsWin32DeliveryReadme(plan as WindowsWin32DeliveryPlan))
+          ) {
+            fail(
+              'windows-win32.resource.integration-guidance',
+              'Windows Win32 integration README differs from the formal delivery contract.',
+              node,
+            )
+          }
+        } else if (definition.kind === 'text') {
+          if (target === 'windows-win32') {
+            if (plan.target !== 'windows-win32') {
+              fail('windows-win32.delivery-plan', 'Windows resource files require the formal Windows Win32 delivery plan.', node)
+            }
+            const windowsPlan = plan as WindowsWin32DeliveryPlan
+            const expectedText = definition.artifactId === 'windows-win32-resource-header'
+              ? serializeWindowsWin32ResourceHeader(windowsPlan)
+              : definition.artifactId === 'windows-win32-resource-script'
+                ? serializeWindowsWin32ResourceScript(windowsPlan)
+                : undefined
+            if (expectedText === undefined || !equalBytes(node.bytes, textBytes(expectedText))) {
+              fail(
+                'windows-win32.resource.closed-integration',
+                `Windows Win32 resource file differs from the formal delivery contract: ${node.relativePath}.`,
+                node,
+              )
+            }
           }
         }
       }

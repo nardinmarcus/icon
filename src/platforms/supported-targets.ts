@@ -37,11 +37,18 @@ const currentSupportedTargets = [
     deliveryProfile: 'mvp',
     integrationKey: 'macos',
   },
+  {
+    id: 'windows-win32',
+    name: 'Windows Win32',
+    detail: 'ICO · Resource · README',
+    status: 'supported',
+    defaultEnabled: false,
+    deliveryProfile: 'mvp',
+    integrationKey: 'windows-win32',
+  },
 ] as const
 
-const reservedTargets = [
-  { id: 'windows-win32', name: 'Windows Win32', status: 'reserved', defaultEnabled: false },
-] as const
+const reservedTargets = [] as const
 
 export type SupportedTargetDefinition = (typeof currentSupportedTargets)[number]
 export type ReservedTargetDefinition = (typeof reservedTargets)[number]

@@ -3,6 +3,8 @@ import integrationCopy from '../../fixtures/public-info/integration-copy.v1.json
 import { serializeAndroidIntegrationReadme } from './android/integration-readme'
 import { serializeIosIntegrationReadme } from './ios/integration-readme'
 import { serializeMacosFormalIntegrationReadme } from './macos/integration-readme'
+import { serializeWindowsWin32DeliveryReadme } from './windows-win32/integration-files'
+import { formalWindowsWin32Fixture } from './windows-win32/formal-fixture'
 import { supportedTargets } from './supported-targets'
 import { webIntegrationReadme } from './web/integration-readme'
 
@@ -15,6 +17,7 @@ const readmeByIntegrationKey = {
   ios: serializeIosIntegrationReadme(),
   web: webIntegrationReadme,
   macos: serializeMacosFormalIntegrationReadme(),
+  'windows-win32': serializeWindowsWin32DeliveryReadme({ fixtures: formalWindowsWin32Fixture }),
 } satisfies Readonly<Record<(typeof supportedTargets)[number]['integrationKey'], string>>
 
 describe('public integration copy contract', () => {

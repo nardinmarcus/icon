@@ -10,6 +10,7 @@ import { encodeRgbaPng } from '../export/png'
 import type { ImportedRaster, ImportedSource, ImportedText, ProjectDocument, SourceOrigin } from '../model/types'
 import { sourceExampleCatalog } from '../source-examples/catalog'
 import { formalMacosFixture } from '../platforms/macos/formal-fixture'
+import { formalWindowsWin32Fixture } from '../platforms/windows-win32/formal-fixture'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#fff"/></svg>'
 
@@ -213,6 +214,27 @@ describe('.icon-project', () => {
       { platform: 'macos', fixtureId: formalMacosFixture.spec.fixtureId },
       { platform: 'macos', fixtureId: formalMacosFixture.artifacts.fixtureId },
     ])
+    expect(await openIconProject(saved.bytes)).toEqual({ mode: 'editable', project: input, fixtureDifferences: [] })
+  })
+
+  it('persists the formal Windows Win32 fixture baseline only when Windows is explicitly enabled', async () => {
+    const base = await project()
+    const withoutWindows = snapshotProject({ ...base, enabledTargets: ['ios'] })
+    const disabled = JSON.parse(new TextDecoder().decode(unpackZip((await saveIconProject(withoutWindows)).bytes)['project.json'])) as {
+      fixtureBaselines: readonly { platform: string }[]
+    }
+    expect(disabled.fixtureBaselines.some((fixture) => fixture.platform === 'windows-win32')).toBe(false)
+
+    const input = snapshotProject({ ...base, enabledTargets: ['windows-win32'] })
+    const saved = await saveIconProject(input)
+    const document = JSON.parse(new TextDecoder().decode(unpackZip(saved.bytes)['project.json'])) as {
+      fixtureBaselines: readonly { platform: string; fixtureId: string }[]
+    }
+    expect(document.fixtureBaselines.filter((fixture) => fixture.platform === 'windows-win32')).toMatchObject([
+      { platform: 'windows-win32', fixtureId: formalWindowsWin32Fixture.spec.fixtureId },
+      { platform: 'windows-win32', fixtureId: formalWindowsWin32Fixture.artifacts.fixtureId },
+    ])
+    expect(document.fixtureBaselines.some((fixture) => fixture.fixtureId === 'windows-win32-ico-spec')).toBe(false)
     expect(await openIconProject(saved.bytes)).toEqual({ mode: 'editable', project: input, fixtureDifferences: [] })
   })
 

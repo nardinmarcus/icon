@@ -51,6 +51,12 @@ export const windowsWin32CandidateRendererDeclaration = declaration(
   'governed-dormant-windows-win32:16-24-32-48-256:rgba32:canonical-png:resource-files',
 )
 
+export const windowsWin32DeliveryRendererDeclaration = declaration(
+  'icon-windows-win32-ico-delivery-renderer',
+  '1.0.0',
+  'windows-win32-delivery:16-24-32-48-256:rgba32:canonical-png:resource-files',
+)
+
 export const windowsWin32CandidateCompilerDeclaration = declaration(
   'icon-windows-win32-candidate-delivery-compiler',
   '1.0.0',
