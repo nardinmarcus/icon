@@ -8,6 +8,7 @@ import type { ImportedRaster, ImportedText, ProjectDocument } from '../../model/
 import { createRenderProject } from '../../render/plan'
 import { resolveTargetDeliveryPlan } from '../delivery-plan'
 import { inspectPng } from '../../export/png'
+import type { DeliveryRenderObservation } from '../../performance/metrics'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
 
@@ -110,6 +111,52 @@ async function foregroundScale(value: number): Promise<number> {
 }
 
 describe('Android adapter', () => {
+  it('attributes the frozen raster-source and image-background project as exactly 26 encoded rasters', async () => {
+    const source = rasterSource()
+    const base = createDefaultProject(source)
+    const project = snapshotProject({
+      ...base,
+      enabledTargets: ['android'],
+      recipe: {
+        ...base.recipe,
+        background: { kind: 'image', image: source, fit: 'cover', positionX: 0, positionY: 0 },
+      },
+    })
+    const invocations: Array<Readonly<{
+      artifactId: string
+      variantId?: string
+      width: number
+      height: number
+    }>> = []
+    const completed = vi.fn()
+    const observation: DeliveryRenderObservation = {
+      raster(metadata) {
+        return {
+          begin(width, height) {
+            invocations.push({ ...metadata, width, height })
+            return completed
+          },
+        }
+      },
+    }
+
+    await androidAdapter.render(
+      resolveTargetDeliveryPlan(project, 'android'),
+      undefined,
+      observation,
+    )
+
+    expect(invocations).toHaveLength(26)
+    expect(invocations.filter(({ artifactId }) => artifactId === 'android-legacy-launcher')).toHaveLength(5)
+    expect(invocations.filter(({ artifactId }) => artifactId === 'android-round-launcher')).toHaveLength(5)
+    expect(invocations.filter(({ artifactId }) => artifactId === 'android-adaptive-foreground-raster')).toHaveLength(5)
+    expect(invocations.filter(({ artifactId }) => artifactId === 'android-adaptive-background-raster')).toHaveLength(5)
+    expect(invocations.filter(({ artifactId }) => artifactId === 'android-adaptive-monochrome-raster')).toHaveLength(5)
+    expect(invocations.filter(({ artifactId }) => artifactId === 'android-play-store-icon')).toHaveLength(1)
+    expect(completed).toHaveBeenCalledTimes(26)
+    expect(completed).toHaveBeenCalledWith(true)
+  })
+
   it('emits the closed all-vector MVP set with Legacy, round, adaptive, and Play assets', async () => {
     const source = await importPathOnlySvg({ name: 'MVP.svg', text: svg, byteLength: svg.length })
     const artifacts = await renderAndroid(createDefaultProject(source))

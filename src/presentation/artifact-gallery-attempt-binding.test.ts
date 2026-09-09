@@ -73,6 +73,7 @@ describe('Artifact Gallery production attempt binding', () => {
     const readArtifactBytes = vi.fn()
     const attempt: DeliveryCompilationAttempt = {
       attemptId: 'attempt-gallery-binding-test',
+      generation: 1,
       projectIdentity: identity,
       dependencies: {} as DeliveryCompilationAttempt['dependencies'],
       manifest: manifest('android', 0),
@@ -82,6 +83,14 @@ describe('Artifact Gallery production attempt binding', () => {
       finalize,
       cancel,
       readArtifactBytes,
+      readDiagnostics: () => ({
+        generation: 1,
+        attemptId: 'attempt-gallery-binding-test',
+        projectIdentity: identity,
+        ownership: { adapterTransientBytes: 0, canonicalBytes: 0, owners: [] },
+        targetCompilations: { started: 0, settled: 0, inFlight: 0, maxInFlight: 0 },
+        rasters: { started: 0, completed: 0, inFlight: 0, maxInFlight: 0, invocations: [] },
+      }),
     }
     const createAttempt = vi.fn(async (
       receivedProject: ProjectDocument,

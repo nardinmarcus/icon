@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectDocument, Target } from '../model/types'
 import {
   createSupportedTargetRegistryDeclaration,
@@ -18,6 +18,28 @@ import {
   type DeliveryManifestRevision,
 } from './delivery-compiler'
 import { createDeliveryDependencySnapshot } from './delivery-manifest'
+import {
+  artifactGalleryQualificationGlobalNames,
+  readArtifactGalleryQualificationSnapshot,
+  resetArtifactGalleryQualificationState,
+} from '../performance/metrics'
+
+const qualificationRoot = globalThis as typeof globalThis & Record<string, unknown>
+
+function enableQualificationDiagnostics(cohort: string): void {
+  qualificationRoot[artifactGalleryQualificationGlobalNames.config] = {
+    schemaVersion: 1,
+    cohort,
+    sampleIndex: 0,
+  }
+  resetArtifactGalleryQualificationState()
+}
+
+afterEach(() => {
+  delete qualificationRoot[artifactGalleryQualificationGlobalNames.config]
+  delete qualificationRoot[artifactGalleryQualificationGlobalNames.bridge]
+  resetArtifactGalleryQualificationState()
+})
 
 type Deferred<T> = Readonly<{
   promise: Promise<T>
@@ -399,6 +421,57 @@ describe('Delivery Compilation Attempt', () => {
     expect(attempt.readArtifactBytes(entries[0].artifactIdentity)).toEqual(new Uint8Array([1, 2, 3]))
   })
 
+  it('reconciles every final Manifest entry to one attempt-canonical payload owner', async () => {
+    enableQualificationDiagnostics('ownership-test')
+    const first = await node('web', {
+      artifactId: 'web-fixture',
+      variantId: 'one',
+      relativePath: 'one.txt',
+      bytes: new Uint8Array([1, 2, 3]),
+    })
+    const second = await node('web', {
+      artifactId: 'web-fixture',
+      variantId: 'two',
+      relativePath: 'two.txt',
+      bytes: new Uint8Array([4, 5]),
+    })
+    const attempt = await compiler([
+      adapter('web', async () => [first, second]),
+    ]).createAttempt(project(['web']))
+
+    const prepared = await attempt.prepare()
+    const diagnostics = attempt.readDiagnostics()
+    const canonical = diagnostics.ownership.owners.filter(({ role }) => role === 'attempt-canonical')
+
+    expect(attempt.generation).toBe(1)
+    expect(diagnostics.attemptId).toBe(attempt.attemptId)
+    expect(diagnostics.projectIdentity).toBe(attempt.projectIdentity)
+    expect(diagnostics.ownership.adapterTransientBytes).toBe(0)
+    expect(canonical.map(({ artifactIdentity, byteLength }) => ({ artifactIdentity, byteLength })))
+      .toEqual(prepared.manifest.entries.map(({ artifactIdentity, byteLength }) => ({
+        artifactIdentity,
+        byteLength,
+      })))
+    expect(diagnostics.ownership.canonicalBytes).toBe(
+      prepared.manifest.entries.reduce((sum, entry) => sum + entry.byteLength, 0),
+    )
+    expect(diagnostics.manifest).toEqual({
+      revision: prepared.manifest.revision,
+      isFinal: true,
+      entries: prepared.manifest.entries.map(({ artifactIdentity, target, byteLength }) => ({
+        artifactIdentity,
+        target,
+        byteLength,
+      })),
+    })
+    expect(diagnostics.targetCompilations).toEqual({
+      started: 1,
+      settled: 1,
+      inFlight: 0,
+      maxInFlight: 1,
+    })
+  })
+
   it('gives graph validation and Doctor only the final Delivery Manifest authority', async () => {
     const validate = vi.fn(async (...args: unknown[]) => {
       const manifest = args[1] as DeliveryManifestRevision
@@ -587,7 +660,102 @@ describe('Delivery Compilation Attempt', () => {
     expect(revisions).toHaveLength(1)
     expect(attempt.manifest.entries).toEqual([])
     expect(attempt.readArtifactBytes('web:web-fixture')).toBeUndefined()
+    expect(attempt.readDiagnostics().ownership).toMatchObject({
+      adapterTransientBytes: 0,
+      canonicalBytes: 0,
+      owners: [],
+    })
     expect(packageMock).not.toHaveBeenCalled()
+  })
+
+  it('does not reacquire canonical ownership when cancellation lands during Artifact hashing', async () => {
+    enableQualificationDiagnostics('ownership-cancel-race')
+    const artifactBytes = new Uint8Array([19, 23, 29, 31])
+    const rendered = await node('web', { relativePath: 'hash-gated.txt', bytes: artifactBytes })
+    const originalDigest = globalThis.crypto.subtle.digest.bind(globalThis.crypto.subtle)
+    const completedDigest = await originalDigest('SHA-256', artifactBytes)
+    const hashGate = deferred<ArrayBuffer>()
+    let hashReached = false
+    vi.spyOn(globalThis.crypto.subtle, 'digest').mockImplementation((algorithm, data) => {
+      const bytes = data instanceof ArrayBuffer
+        ? new Uint8Array(data)
+        : new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+      if (bytes.length === artifactBytes.length && bytes.every((byte, index) => byte === artifactBytes[index])) {
+        hashReached = true
+        return hashGate.promise
+      }
+      return originalDigest(algorithm, data)
+    })
+    const attempt = await compiler([adapter('web', async () => [rendered])])
+      .createAttempt(project(['web']))
+    const preparing = attempt.prepare()
+    const targetPreparing = attempt.prepareTarget?.('web')
+    if (!targetPreparing) throw new Error('Expected a target preparation promise.')
+    await vi.waitFor(() => expect(hashReached).toBe(true))
+    expect(attempt.readDiagnostics().ownership).toMatchObject({
+      adapterTransientBytes: artifactBytes.byteLength,
+      canonicalBytes: 0,
+    })
+    expect(attempt.readDiagnostics().targetCompilations.inFlight).toBe(1)
+
+    attempt.cancel('cancel-during-own-node')
+    expect(attempt.readDiagnostics().ownership).toMatchObject({
+      adapterTransientBytes: 0,
+      canonicalBytes: 0,
+    })
+    expect(attempt.readDiagnostics().targetCompilations.inFlight).toBe(1)
+    hashGate.resolve(completedDigest)
+
+    await expect(preparing).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(targetPreparing).rejects.toMatchObject({ name: 'AbortError' })
+    await vi.waitFor(() => expect(attempt.readDiagnostics().targetCompilations.inFlight).toBe(0))
+    expect(attempt.readDiagnostics().ownership).toEqual({
+      adapterTransientBytes: 0,
+      canonicalBytes: 0,
+      owners: [],
+    })
+  })
+
+  it('holds one qualification target deterministically until the attempt is cancelled', async () => {
+    const root = globalThis as typeof globalThis & Record<string, unknown>
+    root[artifactGalleryQualificationGlobalNames.config] = {
+      schemaVersion: 1,
+      cohort: 'cancel',
+      sampleIndex: 0,
+    }
+    resetArtifactGalleryQualificationState()
+    try {
+      const render = vi.fn(async () => [await node('web')])
+      const attempt = await compiler([adapter('web', render)]).createAttempt(project(['web']))
+      const bridge = root[artifactGalleryQualificationGlobalNames.bridge] as Readonly<{
+        armTargetHold(target: Target): boolean
+      }>
+      expect(bridge.armTargetHold('web')).toBe(true)
+
+      const preparing = attempt.prepare()
+      await vi.waitFor(() => expect(readArtifactGalleryQualificationSnapshot().hold).toEqual({
+        engagedTarget: 'web',
+      }))
+      expect(attempt.readDiagnostics().targetCompilations).toMatchObject({
+        started: 1,
+        inFlight: 1,
+        maxInFlight: 1,
+      })
+      expect(render).not.toHaveBeenCalled()
+      expect(attempt.readDiagnostics().rasters.started).toBe(0)
+
+      attempt.cancel('qualification-clear')
+      await expect(preparing).rejects.toMatchObject({ name: 'AbortError' })
+      expect(attempt.readDiagnostics().targetCompilations).toMatchObject({
+        settled: 1,
+        inFlight: 0,
+      })
+      expect(attempt.readDiagnostics().ownership.canonicalBytes).toBe(0)
+    } finally {
+      delete root[artifactGalleryQualificationGlobalNames.config]
+      delete root[artifactGalleryQualificationGlobalNames.bridge]
+      resetArtifactGalleryQualificationState()
+    }
   })
 
   it('supersedes an older attempt when a newer project attempt becomes authoritative', async () => {
@@ -620,6 +788,11 @@ describe('Delivery Compilation Attempt', () => {
     expect(prepared.manifest.entries.map(({ path }) => path)).toEqual(['current.txt'])
     expect(revisions.filter((revision) => revision.startsWith('old:'))).toEqual(['old:0'])
     expect(stale.readArtifactBytes('web:web-fixture')).toBeUndefined()
+    expect(stale.readDiagnostics().ownership).toMatchObject({
+      adapterTransientBytes: 0,
+      canonicalBytes: 0,
+      owners: [],
+    })
   })
 
   it('finalizes the prepared attempt without rendering a second time', async () => {

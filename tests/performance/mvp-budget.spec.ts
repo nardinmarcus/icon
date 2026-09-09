@@ -143,6 +143,11 @@ async function downloadBytes(download: Download): Promise<Buffer> {
 // fixture produces no Doctor warnings; an unexpected warning review fails
 // closed instead of silently accepting a drifted export.
 async function downloadDefaultZip(page: Page): Promise<Download> {
+  // Maintainer decision 2026-09-02 (issue #204): the frozen default-export
+  // contract is extended to include macOS. macOS is an opt-in Supported Target,
+  // so the export flow enables it before compiling the recounted artifact set.
+  await page.getByRole('checkbox', { name: 'Include macOS in Preview and Download' }).check()
+  await expect(page.getByRole('checkbox', { name: 'Include macOS in Preview and Download' })).toBeChecked()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download ZIP' }).click()
   const scope = page.getByRole('dialog', { name: 'Download targets' })
@@ -169,9 +174,13 @@ function assertDefaultExport(bytes: Buffer): void {
     artifacts: Array<{ target: string }>
   }
   expect(report.status).toBe('passed')
-  expect(report.artifacts).toHaveLength(28)
-  expect([...new Set(report.artifacts.map((artifact) => artifact.target))].sort()).toEqual(['android', 'ios', 'web'])
-  expect(Object.keys(entries)).toHaveLength(29)
+  // Recounted Every Enabled Target artifact set including macOS (issue #204,
+  // maintainer decision 2026-09-02): previous android/ios/web set of 28 plus
+  // macOS's 12 files (10 raster PNGs + Contents.json + README) = 40 artifacts
+  // across ['android','ios','macos','web']; ZIP entries + icon-doctor.json = 41.
+  expect(report.artifacts).toHaveLength(40)
+  expect([...new Set(report.artifacts.map((artifact) => artifact.target))].sort()).toEqual(['android', 'ios', 'macos', 'web'])
+  expect(Object.keys(entries)).toHaveLength(41)
 }
 
 test('meets the frozen production performance budgets', async ({ browser }) => {

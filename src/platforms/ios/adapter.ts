@@ -12,7 +12,7 @@ export const iosAdapter: PlatformAdapter<'ios'> = Object.freeze({
   target: 'ios',
   renderer: iosRendererDeclaration,
   encoders: Object.freeze([pngEncoderDeclaration, textEncoderDeclaration]),
-  async render(plan, signal): Promise<readonly ArtifactNode[]> {
+  async render(plan, signal, observation): Promise<readonly ArtifactNode[]> {
     signal?.throwIfAborted()
     const { definitions, fixtures, profile, renderProjects } = plan
     if (fixtures.spec.platform !== 'ios') throw new Error('Expected iOS fixture.')
@@ -32,6 +32,10 @@ export const iosAdapter: PlatformAdapter<'ios'> = Object.freeze({
             appearance,
             fixtures,
             assetCatalog.masterWidthPx,
+            observation?.raster({
+              target: 'ios',
+              artifactId: definition.artifactId,
+            }),
           )
         } else if (definition.artifactId === 'ios-integration-readme') {
           bytes = textBytes(serializeIosIntegrationReadme())

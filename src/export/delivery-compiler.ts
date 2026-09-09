@@ -28,6 +28,12 @@ import {
   supportedTargets,
 } from '../platforms/supported-targets'
 import { verifyForegroundEffectsFixture } from '../render/effects'
+import {
+  createDeliveryAttemptDiagnostics,
+  type DeliveryAttemptDiagnostics,
+  type DeliveryAttemptDiagnosticsSnapshot,
+  waitForArtifactGalleryTargetHold,
+} from '../performance/metrics'
 import { sourceExampleCatalog } from '../source-examples/catalog'
 import {
   artifactArchivePath,
@@ -92,6 +98,7 @@ export type PreparedDeliveryCompilation = Readonly<{
 
 export type DeliveryCompilationAttempt = Readonly<{
   attemptId: string
+  generation: number
   projectIdentity: string
   dependencies: DeliveryDependencySnapshot
   readonly manifest: DeliveryManifestRevision
@@ -101,6 +108,7 @@ export type DeliveryCompilationAttempt = Readonly<{
   finalize(options?: DeliveryFinalizeOptions): Promise<ExportResult>
   cancel(reason?: unknown): void
   readArtifactBytes(artifactIdentity: string): Uint8Array | undefined
+  readDiagnostics(): DeliveryAttemptDiagnosticsSnapshot
 }>
 
 type DeliveryCompilerDependencies = Readonly<{
@@ -285,14 +293,28 @@ function snapshotAdapter(adapter: PlatformAdapter): PlatformAdapter {
     target: adapter.target,
     renderer: Object.freeze({ ...adapter.renderer }),
     encoders: Object.freeze(adapter.encoders.map((encoder) => Object.freeze({ ...encoder }))),
-    render: (plan, signal) => render(plan as never, signal),
+    render: (plan, signal, observation) => render(plan as never, signal, observation),
   })
 }
 
-async function ownNode(node: StagedArtifactNode): Promise<StagedArtifactNode> {
+function payloadOwner(node: StagedArtifactNode) {
+  return {
+    artifactIdentity: artifactIdentityForNode(node),
+    ...(isPlatformArtifact(node) ? { target: node.target } : {}),
+    byteLength: node.byteLength,
+  }
+}
+
+async function ownNode(
+  node: StagedArtifactNode,
+  diagnostics: DeliveryAttemptDiagnostics,
+  ensureCurrent: () => void,
+): Promise<StagedArtifactNode> {
   assertArtifactPath(node.relativePath)
   const bytes = node.bytes.slice()
-  if (node.byteLength !== bytes.byteLength || node.sha256 !== await sha256Hex(bytes)) {
+  const actualSha256 = await sha256Hex(bytes)
+  ensureCurrent()
+  if (node.byteLength !== bytes.byteLength || node.sha256 !== actualSha256) {
     throw new IconError(
       'artifact.compiled-integrity',
       `Artifact metadata disagrees with compiled bytes: ${artifactArchivePath(node)}.`,
@@ -313,13 +335,15 @@ async function ownNode(node: StagedArtifactNode): Promise<StagedArtifactNode> {
     sourceRuleIds: Object.freeze([...node.sourceRuleIds]),
     fixture: Object.freeze({ ...node.fixture }),
   }
-  return Object.freeze(isPlatformArtifact(node)
+  const owned = Object.freeze(isPlatformArtifact(node)
     ? {
         ...common,
         target: node.target,
         ...(node.variantId ? { variantId: node.variantId } : {}),
       }
     : { ...common, scope: node.scope }) as StagedArtifactNode
+  diagnostics.transitionToCanonical(payloadOwner(owned))
+  return owned
 }
 
 async function verifyPackage(
@@ -452,11 +476,22 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
         })))}`
         ensureCurrent()
 
+        const attemptDiagnostics = createDeliveryAttemptDiagnostics({
+          generation: attemptGeneration,
+          attemptId,
+          projectIdentity,
+        })
+
         const statusByTarget = new Map<Target, DeliveryManifestTargetState>(
           enabledTargets.map((target) => [target, Object.freeze({ target, status: 'pending' })]),
         )
         let staged: StagedArtifactNode[] = []
         let nodeByIdentity = new Map<string, StagedArtifactNode>()
+        controller.signal.addEventListener('abort', () => {
+          staged = []
+          nodeByIdentity = new Map()
+          attemptDiagnostics.releaseAll()
+        }, { once: true })
         let revision = 0
         let manifest = await createDeliveryManifestRevision({
           attemptId,
@@ -469,6 +504,7 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
           nodes: staged,
         })
         ensureCurrent()
+        attemptDiagnostics.publishManifest(manifest)
         options.onManifest?.(manifest)
         ensureCurrent()
 
@@ -491,6 +527,7 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
           ensureCurrent()
           revision += 1
           manifest = candidate
+          attemptDiagnostics.publishManifest(manifest)
           options.onManifest?.(manifest)
           ensureCurrent()
           return manifest
@@ -504,6 +541,7 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
 
         const rebuildNodeIndex = () => {
           nodeByIdentity = new Map(staged.map((node) => [artifactIdentityForNode(node), node]))
+          attemptDiagnostics.replaceCanonical(staged.map(payloadOwner))
         }
 
         const readArtifact: DeliveryManifestArtifactReader = (artifactIdentity) => {
@@ -587,6 +625,7 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
           schedulerStage = 'render'
           schedulerTarget = target
           currentTarget = target
+          const settleTargetCompilation = attemptDiagnostics.beginTargetCompilation(target)
           try {
             reportProgress('render', target)
             const adapter = attemptAdapters.find((candidate) => candidate.target === target)
@@ -607,7 +646,11 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
               'render',
               target,
               plans,
-              () => adapter.render(deliveryPlan, controller.signal),
+              async () => {
+                await waitForArtifactGalleryTargetHold(target, controller.signal)
+                ensureCurrent()
+                return adapter.render(deliveryPlan, controller.signal, attemptDiagnostics)
+              },
             )
             ensureCurrent()
             if (rendered.some((node) => !isPlatformArtifact(node) || node.target !== target)) {
@@ -618,7 +661,12 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
                 plans,
               )
             }
-            staged.push(...(await Promise.all(rendered.map(ownNode))))
+            for (const node of rendered) attemptDiagnostics.acquireAdapterTransient(payloadOwner(node))
+            staged.push(...(await Promise.all(rendered.map((node) => ownNode(
+              node,
+              attemptDiagnostics,
+              ensureCurrent,
+            )))))
             rebuildNodeIndex()
             statusByTarget.set(target, Object.freeze({ target, status: 'ready' }))
             const published = await publishManifest(false)
@@ -635,6 +683,7 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
             job.settled = true
             job.reject(error)
           } finally {
+            settleTargetCompilation()
             currentTarget = undefined
             schedulerTarget = undefined
           }
@@ -750,7 +799,11 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
             )
             ensureCurrent()
             if (auxiliary.length > 0) {
-              staged.push(...(await Promise.all(auxiliary.map(ownNode))))
+              staged.push(...(await Promise.all(auxiliary.map((node) => ownNode(
+                node,
+                attemptDiagnostics,
+                ensureCurrent,
+              )))))
               rebuildNodeIndex()
               await publishManifest(false)
             }
@@ -913,6 +966,7 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
 
         const attempt: DeliveryCompilationAttempt = Object.freeze({
           attemptId,
+          generation: attemptGeneration,
           projectIdentity,
           dependencies: dependencySnapshot,
           get manifest() {
@@ -938,6 +992,7 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
             ) return undefined
             return nodeByIdentity.get(artifactIdentity)?.bytes.slice()
           },
+          readDiagnostics: attemptDiagnostics.snapshot,
         })
         return attempt
       } catch (caught) {

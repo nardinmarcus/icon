@@ -61,10 +61,10 @@ export const macosCandidateAdapter: MacosCandidateAdapter = Object.freeze({
   target: 'macos',
   renderer: macosCandidateRendererDeclaration,
   encoders: Object.freeze([pngEncoderDeclaration, textEncoderDeclaration]),
-  async render(plan, signal) {
+  async render(plan, signal, observation) {
     const nodes: MacosCandidateArtifactNode[] = []
     try {
-      const drafts = compileMacosAppIconDrafts(plan, signal)
+      const drafts = compileMacosAppIconDrafts(plan, signal, observation)
       for (const draft of drafts) {
         signal?.throwIfAborted()
         nodes.push(await createMacosCandidateArtifactNode({ plan, ...draft }))

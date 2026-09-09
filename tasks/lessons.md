@@ -1,5 +1,6 @@
 # Lessons
 
+- TypeScript structural narrowing does not remove extra runtime properties before object spread. Retained-memory telemetry must construct durable events from an explicit scalar allowlist so caller payloads cannot leak into history through a narrower parameter type.
 - Catalog compatibility aliases may be uniquely resolvable even when multiple canonical names share identical geometry; enforce uniqueness at the alias-to-canonical mapping boundary, not across the entire canonical artwork set.
 - A self-consistent project mutation test must preserve asset descriptor identity fields such as path and media type while updating only byte length and hashes; otherwise the schema gate masks the trust boundary the test intends to exercise.
 - Monochrome Canvas work-copy validation must compare color in premultiplied-alpha space; direct RGB tolerances falsely reject legitimate low-alpha antialiasing pixels even though their composited color energy matches the intent.

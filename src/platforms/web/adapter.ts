@@ -13,7 +13,7 @@ export const webAdapter: PlatformAdapter<'web'> = Object.freeze({
   target: 'web',
   renderer: webRendererDeclaration,
   encoders: Object.freeze([pngEncoderDeclaration, icoEncoderDeclaration, textEncoderDeclaration]),
-  async render(plan, signal): Promise<readonly ArtifactNode[]> {
+  async render(plan, signal, observation): Promise<readonly ArtifactNode[]> {
     signal?.throwIfAborted()
     const { definitions, fixtures, profile, renderProjects } = plan
     if (fixtures.spec.platform !== 'web') throw new Error('Expected Web fixture.')
@@ -31,13 +31,28 @@ export const webAdapter: PlatformAdapter<'web'> = Object.freeze({
           bytes = encodeIco(frames.map(({ widthPx, heightPx }) => ({
             width: widthPx,
             height: heightPx,
-            png: renderProjectPng(regularProject, { size: widthPx, safeZoneRatio: 1 }),
+            png: renderProjectPng(
+              regularProject,
+              { size: widthPx, safeZoneRatio: 1 },
+              observation?.raster({
+                target: 'web',
+                artifactId: definition.artifactId,
+                frame: `${widthPx}x${heightPx}`,
+              }),
+            ),
           })))
         } else if (definition.kind === 'raster') {
-          bytes = renderProjectPng(definition.artifactId.includes('maskable') ? maskableProject : regularProject, {
-            size: definition.widthPx ?? 0,
-            safeZoneRatio: definition.artifactId.includes('maskable') ? safeZoneDiameter : 1,
-          })
+          bytes = renderProjectPng(
+            definition.artifactId.includes('maskable') ? maskableProject : regularProject,
+            {
+              size: definition.widthPx ?? 0,
+              safeZoneRatio: definition.artifactId.includes('maskable') ? safeZoneDiameter : 1,
+            },
+            observation?.raster({
+              target: 'web',
+              artifactId: definition.artifactId,
+            }),
+          )
         } else if (definition.artifactId === 'web-manifest-icons-fragment') {
           bytes = textBytes(
             `${JSON.stringify({ icons: manifestIcons }, null, 2)}\n`,
