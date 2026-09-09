@@ -3,7 +3,7 @@
   "declarationId": "icon-repo-libwebp-webp-encoder",
   "declarationVersion": "1.6.0",
   "upstreamCommit": "4fa21912338357f89e4fd51cf2368325b59e9bd9",
-  "wasmSha256": "05449d8ecc04dd71fd38959f72b1fa136d546526cf48972e9620c450c2c167b0",
+  "wasmSha256": "42ddc9605cf91ae55dd214aad782ba8f1ac7dad4fcfe471a200f0973fc343762",
   "goldens": [
     {
       "size": 16,

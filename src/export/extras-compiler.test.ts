@@ -148,7 +148,7 @@ function solidPixels(size: number): Uint8ClampedArray {
 describe('Extras Compiler request contract', () => {
   it.each([
     ['empty request', { outputs: [] }, 'extras.request-count'],
-    ['more than forty outputs', { outputs: Array.from({ length: 41 }, (_, index) => ({ format: index % 2 === 0 ? 'png' : 'webp', width: 16 + (index % 20), height: 16 + (index % 20) })) }, 'extras.request-count'],
+    ['more than sixty outputs', { outputs: Array.from({ length: 61 }, (_, index) => ({ format: index % 2 === 0 ? 'png' : 'webp', width: 16 + (index % 20), height: 16 + (index % 20) })) }, 'extras.request-count'],
     ['duplicate square', request(32, 32), 'extras.request-duplicate'],
     ['rectangle', { outputs: [{ format: 'png', width: 32, height: 64 }] }, 'extras.request-square'],
     ['non-integer', { outputs: [{ format: 'png', width: 32.5, height: 32.5 }] }, 'extras.request-size'],
@@ -244,8 +244,8 @@ describe('Extras Compiler attempt', () => {
       semantics: 'non-platform-extras',
       projectIdentity: expect.stringMatching(/^sha256-[a-f0-9]{64}$/),
       requestIdentity: expect.stringMatching(/^sha256-[a-f0-9]{64}$/),
-      compilerIdentity: { id: 'icon-extras-compiler', version: '3.0.0', hash: expect.stringMatching(/^sha256-/) },
-      archivePolicy: { maximumAssets: 40, metadataEntries: 2, maximumEntries: 42 },
+      compilerIdentity: { id: 'icon-extras-compiler', version: '4.0.0', hash: expect.stringMatching(/^sha256-/) },
+      archivePolicy: { maximumAssets: 60, metadataEntries: 2, maximumEntries: 62 },
     })
     expect(first.provenance).toMatchObject({
       schemaVersion: 2,
@@ -502,27 +502,24 @@ describe('Extras Compiler attempt', () => {
   })
 })
 
-describe('Extras Compiler WebP format contract', () => {
-  function webpAwareOverrides(overrides: BoundedDependencyOverrides = {}): ExtrasCompilerOverrides {
-    const closedSessions: unknown[] = []
-    const base = boundedOverrides(overrides)
-    return {
-      ...base,
-      dependencies: {
-        ...base.dependencies!,
-        webp: {
-          declaration: (overrides.dependencies ?? fakeDependencies()).webpEncoder,
-          createSession: overrides.createWebpSession ?? (() => {
-            const session = {
-              encode: async (width: number) => webpEncodedSize(width),
-              close: () => { closedSessions.push('webp') },
-            }
-            return session
-          }),
-        },
+function webpAwareOverrides(overrides: BoundedDependencyOverrides = {}): ExtrasCompilerOverrides {
+  const base = boundedOverrides(overrides)
+  return {
+    ...base,
+    dependencies: {
+      ...base.dependencies!,
+      webp: {
+        declaration: (overrides.dependencies ?? fakeDependencies()).webpEncoder,
+        createSession: overrides.createWebpSession ?? (() => ({
+          encode: async (width: number) => webpEncodedSize(width),
+          close: () => undefined,
+        })),
       },
-    }
+    },
   }
+}
+
+describe('Extras Compiler WebP format contract', () => {
 
   it.each([
     ['duplicate same-format same-size', { outputs: [{ format: 'webp', width: 32, height: 32 }, { format: 'webp', width: 32, height: 32 }] }],
@@ -588,7 +585,7 @@ describe('Extras Compiler WebP format contract', () => {
     }
   })
 
-  it('rejects more than twenty unique sizes and caps the archive at forty assets plus metadata', async () => {
+  it('rejects more than twenty unique sizes and declares the sixty-asset envelope archive policy', async () => {
     const compiler = createExtrasCompiler(webpAwareOverrides())
     await expect(compiler.createAttempt(project(), request(...Array.from({ length: 21 }, (_, index) => 16 + index))))
       .rejects.toMatchObject({ code: 'extras.request-size-count' })
@@ -600,6 +597,7 @@ describe('Extras Compiler WebP format contract', () => {
     )).compile()
 
     expect(bundle.inventory.entries).toHaveLength(40)
+    expect(bundle.inventory.archivePolicy).toMatchObject({ maximumAssets: 60, metadataEntries: 2, maximumEntries: 62 })
     expect(Object.keys(unpackZip(bundle.bytes))).toHaveLength(42)
   })
 
@@ -629,109 +627,111 @@ describe('Extras Compiler WebP format contract', () => {
   })
 })
 
+const svgDecoder = new TextDecoder()
+const svgTestEncoder = new TextEncoder()
+const svgSourceText = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M 2 3 H 22 V 21 H 2 Z" fill="#112233" fill-rule="nonzero" opacity="1"/></svg>'
+
+async function svgSource(text = svgSourceText): Promise<ImportedSvg> {
+  return importPathOnlySvg({ name: 'vector source.svg', text, byteLength: svgTestEncoder.encode(text).byteLength })
+}
+
+async function svgRasterAsset(name = 'Background image'): Promise<ImportedRaster> {
+  const rgba = new Uint8ClampedArray([17, 34, 51, 255])
+  const normalizedPng = encodeRgbaPng(1, 1, rgba)
+  return {
+    kind: 'raster',
+    name,
+    byteLength: normalizedPng.byteLength,
+    originalMediaType: 'image/png',
+    width: 1,
+    height: 1,
+    rgba,
+    alphaBounds: { minX: 0, minY: 0, width: 1, height: 1 },
+    normalizedPng,
+    sha256: await sha256Hex(normalizedPng),
+  }
+}
+
+async function svgSafeSource(): Promise<ImportedSafeSvg> {
+  const normalizedSource = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><g><path d="M 0 0 H 1 V 1 Z"/></g></svg>'
+  const rgba = new Uint8ClampedArray([17, 34, 51, 255])
+  return {
+    kind: 'safe-svg',
+    name: 'Safe SVG source',
+    byteLength: svgTestEncoder.encode(normalizedSource).byteLength,
+    viewBox: { minX: 0, minY: 0, width: 1, height: 1 },
+    elementCount: 3,
+    width: 1,
+    height: 1,
+    normalizedSource,
+    rgba,
+    alphaBounds: { minX: 0, minY: 0, width: 1, height: 1 },
+    normalizedPng: encodeRgbaPng(1, 1, rgba),
+    sha256: await sha256Hex(svgTestEncoder.encode(normalizedSource)),
+  }
+}
+
+async function svgTextSource(): Promise<ImportedText> {
+  const canonicalAsset = await svgRasterAsset('Rendered text')
+  return {
+    kind: 'text',
+    name: 'A',
+    intent: {
+      text: 'A',
+      font: { id: 'abeezee-regular', version: '1.003', fingerprint: `sha256-${'a'.repeat(64)}` },
+    },
+    compilation: {
+      registryId: 'builtin-fonts',
+      registryVersion: '1.0.0',
+      registryHash: `sha256-${'b'.repeat(64)}`,
+      rendererId: 'text-renderer',
+      rendererVersion: '1.0.0',
+      rendererHash: `sha256-${'c'.repeat(64)}`,
+    },
+    canonicalAsset,
+    sha256: canonicalAsset.sha256,
+  }
+}
+
+async function svgProject(input: Readonly<{
+  source?: ImportedSvg | ImportedRaster | ImportedText | ImportedSafeSvg
+  sourceKind?: 'path-only-svg' | 'raster' | 'text' | 'safe-svg'
+  trim?: boolean
+  effect?: ProjectDocument['recipe']['foreground']['effect']
+  background?: ProjectDocument['recipe']['background']
+}> = {}): Promise<ProjectDocument> {
+  const sourceKind = input.sourceKind ?? 'path-only-svg'
+  const source = input.source ?? (sourceKind === 'path-only-svg'
+    ? await svgSource()
+    : sourceKind === 'raster'
+      ? await svgRasterAsset('Raster source')
+      : sourceKind === 'text'
+        ? await svgTextSource()
+        : await svgSafeSource())
+  return {
+    schemaVersion: 10,
+    name: 'Extras svg fixture',
+    enabledTargets: ['android', 'ios', 'web'],
+    source,
+    sourceOrigin: sourceKind === 'text' ? { kind: 'text' } : { kind: 'upload' },
+    recipe: {
+      background: input.background ?? { kind: 'solid', color: { red: 1, green: 2, blue: 3, alpha: 255 } },
+      foreground: {
+        scale: 1,
+        positionX: 0,
+        positionY: 0,
+        padding: 0,
+        trim: input.trim ?? false,
+        effect: input.effect ?? 'none',
+      },
+    },
+    overrides: {},
+  }
+}
+
 describe('Extras Compiler SVG format contract', () => {
-  const svgDecoder = new TextDecoder()
-  const svgEncoder = new TextEncoder()
-  const svgSourceText = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M 2 3 H 22 V 21 H 2 Z" fill="#112233" fill-rule="nonzero" opacity="1"/></svg>'
   const trimSvgSourceText = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M 4 5 H 20 V 19 H 4 Z" fill="#112233" fill-rule="nonzero" opacity="1"/></svg>'
 
-  async function svgSource(text = svgSourceText): Promise<ImportedSvg> {
-    return importPathOnlySvg({ name: 'vector source.svg', text, byteLength: svgEncoder.encode(text).byteLength })
-  }
-
-  async function svgRasterAsset(name = 'Background image'): Promise<ImportedRaster> {
-    const rgba = new Uint8ClampedArray([17, 34, 51, 255])
-    const normalizedPng = encodeRgbaPng(1, 1, rgba)
-    return {
-      kind: 'raster',
-      name,
-      byteLength: normalizedPng.byteLength,
-      originalMediaType: 'image/png',
-      width: 1,
-      height: 1,
-      rgba,
-      alphaBounds: { minX: 0, minY: 0, width: 1, height: 1 },
-      normalizedPng,
-      sha256: await sha256Hex(normalizedPng),
-    }
-  }
-
-  async function svgSafeSource(): Promise<ImportedSafeSvg> {
-    const normalizedSource = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><g><path d="M 0 0 H 1 V 1 Z"/></g></svg>'
-    const rgba = new Uint8ClampedArray([17, 34, 51, 255])
-    return {
-      kind: 'safe-svg',
-      name: 'Safe SVG source',
-      byteLength: svgEncoder.encode(normalizedSource).byteLength,
-      viewBox: { minX: 0, minY: 0, width: 1, height: 1 },
-      elementCount: 3,
-      width: 1,
-      height: 1,
-      normalizedSource,
-      rgba,
-      alphaBounds: { minX: 0, minY: 0, width: 1, height: 1 },
-      normalizedPng: encodeRgbaPng(1, 1, rgba),
-      sha256: await sha256Hex(svgEncoder.encode(normalizedSource)),
-    }
-  }
-
-  async function svgTextSource(): Promise<ImportedText> {
-    const canonicalAsset = await svgRasterAsset('Rendered text')
-    return {
-      kind: 'text',
-      name: 'A',
-      intent: {
-        text: 'A',
-        font: { id: 'abeezee-regular', version: '1.003', fingerprint: `sha256-${'a'.repeat(64)}` },
-      },
-      compilation: {
-        registryId: 'builtin-fonts',
-        registryVersion: '1.0.0',
-        registryHash: `sha256-${'b'.repeat(64)}`,
-        rendererId: 'text-renderer',
-        rendererVersion: '1.0.0',
-        rendererHash: `sha256-${'c'.repeat(64)}`,
-      },
-      canonicalAsset,
-      sha256: canonicalAsset.sha256,
-    }
-  }
-
-  async function svgProject(input: Readonly<{
-    source?: ImportedSvg | ImportedRaster | ImportedText | ImportedSafeSvg
-    sourceKind?: 'path-only-svg' | 'raster' | 'text' | 'safe-svg'
-    trim?: boolean
-    effect?: ProjectDocument['recipe']['foreground']['effect']
-    background?: ProjectDocument['recipe']['background']
-  }> = {}): Promise<ProjectDocument> {
-    const sourceKind = input.sourceKind ?? 'path-only-svg'
-    const source = input.source ?? (sourceKind === 'path-only-svg'
-      ? await svgSource()
-      : sourceKind === 'raster'
-        ? await svgRasterAsset('Raster source')
-        : sourceKind === 'text'
-          ? await svgTextSource()
-          : await svgSafeSource())
-    return {
-      schemaVersion: 10,
-      name: 'Extras svg fixture',
-      enabledTargets: ['android', 'ios', 'web'],
-      source,
-      sourceOrigin: sourceKind === 'text' ? { kind: 'text' } : { kind: 'upload' },
-      recipe: {
-        background: input.background ?? { kind: 'solid', color: { red: 1, green: 2, blue: 3, alpha: 255 } },
-        foreground: {
-          scale: 1,
-          positionX: 0,
-          positionY: 0,
-          padding: 0,
-          trim: input.trim ?? false,
-          effect: input.effect ?? 'none',
-        },
-      },
-      overrides: {},
-    }
-  }
 
   function svgRequest(outputs: ExtrasRequest['outputs'] = []): ExtrasRequest {
     return { outputs, svg: true }
@@ -866,11 +866,6 @@ describe('Extras Compiler SVG format contract', () => {
     ['non-boolean svg selection', { outputs: [{ format: 'png', width: 16, height: 16 }], svg: 'yes' }, 'extras.request-format'],
     ['svg inside size outputs', { outputs: [{ format: 'svg', width: 16, height: 16 }] }, 'extras.request-format'],
     ['nothing requested', { outputs: [], svg: false }, 'extras.request-count'],
-    ['forty raster outputs plus svg', {
-      outputs: Array.from({ length: 20 }, (_, index) => 16 + index)
-        .flatMap((size) => [{ format: 'png', width: size, height: size }, { format: 'webp', width: size, height: size }]),
-      svg: true,
-    }, 'extras.request-count'],
   ] as const)('rejects $0 before rendering', async (_label, invalid, code) => {
     const renderPixels = vi.fn(async () => new Uint8ClampedArray())
     const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
@@ -895,5 +890,153 @@ describe('Extras Compiler SVG format contract', () => {
 
     await expect(attempt.compile()).rejects.toMatchObject({ code: 'zip.test-failure' })
     expect(packageCalls).toBe(1)
+  })
+})
+
+describe('Extras Compiler maximum combined envelope (#121)', () => {
+  const CANONICAL_20_SIZES = [16, 20, 24, 32, 40, 48, 57, 60, 64, 72, 76, 96, 120, 128, 144, 152, 180, 192, 512, 4096]
+
+  function combinedRequest(): ExtrasRequest {
+    return {
+      outputs: CANONICAL_20_SIZES.flatMap((size) => [
+        { format: 'png' as const, width: size, height: size },
+        { format: 'webp' as const, width: size, height: size },
+      ]),
+      svg: true,
+    }
+  }
+
+  it('rejects a request whose unique sizes exceed the 20,000,000 square-pixel budget before any work', async () => {
+    const renderPixels = vi.fn(async () => new Uint8ClampedArray([0, 0, 0, 255]))
+    const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
+
+    await expect(compiler.createAttempt(project(), request(4096, 4095)))
+      .rejects.toMatchObject({ code: 'extras.request-pixel-budget' })
+    expect(renderPixels).not.toHaveBeenCalled()
+  })
+
+  it('accepts the canonical twenty-size vector inside the square-pixel budget', async () => {
+    const renderPixels = vi.fn(async () => new Uint8ClampedArray(4))
+    const compiler = createExtrasCompiler(boundedOverrides({ renderPixels }))
+
+    await expect((await compiler.createAttempt(project(), request(...CANONICAL_20_SIZES))).compile())
+      .resolves.toMatchObject({ inventory: { entries: { length: 20 } } })
+    expect(renderPixels).toHaveBeenCalledTimes(20)
+  })
+
+  it('bumps the compiler and provenance declarations to the bounded-envelope v4 contract', async () => {
+    const compiler = createExtrasCompiler(boundedOverrides())
+    const bundle = await (await compiler.createAttempt(project(), request(16))).compile()
+
+    expect(bundle.inventory.compilerIdentity).toMatchObject({ id: 'icon-extras-compiler', version: '4.0.0' })
+    expect(bundle.inventory.provenanceContractIdentity).toMatchObject({ id: 'icon-extras-provenance', version: '4.0.0' })
+  })
+
+  it('compiles the maximum combined request into 41 assets plus 2 metadata entries under the 62-entry ceiling', async () => {
+    const compiler = createExtrasCompiler(webpAwareOverrides())
+    const bundle = await (await compiler.createAttempt(await svgProject(), combinedRequest())).compile()
+
+    expect(bundle.inventory.entries).toHaveLength(41)
+    expect(Object.keys(unpackZip(bundle.bytes))).toHaveLength(43)
+    expect(bundle.inventory.archivePolicy).toEqual({
+      maximumAssets: 60,
+      metadataEntries: 2,
+      maximumEntries: 62,
+      inventoryPath: 'extras-inventory.json',
+      provenancePath: 'extras-provenance.json',
+    })
+    expect(bundle.inventory.entries.map(({ path }) => path)).toEqual([
+      ...CANONICAL_20_SIZES.flatMap((size) => [`png/icon-${size}x${size}.png`, `webp/icon-${size}x${size}.webp`]),
+      'svg/icon.svg',
+    ])
+  })
+
+  it('produces byte-identical archives for different permutations of the maximum combined request', async () => {
+    const compiler = createExtrasCompiler(webpAwareOverrides())
+    const firstAttempt = await compiler.createAttempt(await svgProject(), combinedRequest())
+    const first = await firstAttempt.compile()
+    const reversedOutputs = [...combinedRequest().outputs].reverse()
+    const secondAttempt = await compiler.createAttempt(await svgProject(), { outputs: reversedOutputs, svg: true })
+    const second = await secondAttempt.compile()
+
+    expect(secondAttempt.requestIdentity).toBe(firstAttempt.requestIdentity)
+    expect(second.inventory.identity).toBe(first.inventory.identity)
+    expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+  })
+
+  it('renders each canonical size exactly once and keeps exactly one WebP session for the maximum combined request', async () => {
+    const renderPixels = vi.fn(async (_project: unknown, size: number) => {
+      void _project
+      return new Uint8ClampedArray(4).fill(size % 255)
+    })
+    const createWebpSession = vi.fn(() => ({
+      encode: async (width: number) => webpEncodedSize(width),
+      close: () => undefined,
+    }))
+    const compiler = createExtrasCompiler(webpAwareOverrides({ renderPixels, createWebpSession }))
+
+    await (await compiler.createAttempt(await svgProject(), combinedRequest())).compile()
+
+    expect(renderPixels.mock.calls.map(([, size]) => size)).toEqual([...CANONICAL_20_SIZES].sort((left, right) => left - right))
+    expect(createWebpSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('enforces the 83,886,080-byte single-entry ceiling fail-closed', async () => {
+    let inspectedWidth = 16
+    const compiler = createExtrasCompiler(boundedOverrides({
+      encodePng: async () => new Uint8Array(83_886_081),
+      inspectPng: () => ({ width: inspectedWidth, height: inspectedWidth, bitDepth: 8, colorType: 6, chunks: ['IHDR', 'sRGB', 'IDAT', 'IEND'] }),
+    }))
+    const attempt = await compiler.createAttempt(project(), request((inspectedWidth = 16)))
+
+    await expect(attempt.compile()).rejects.toMatchObject({ code: 'extras.entry-capacity' })
+  })
+
+  it('enforces the 201,326,592-byte cumulative asset ceiling fail-closed', async () => {
+    const chunk = new Uint8Array(70_000_000)
+    let inspectedWidth = 16
+    const compiler = createExtrasCompiler(boundedOverrides({
+      encodePng: async (width: number) => {
+        inspectedWidth = width
+        return chunk
+      },
+      inspectPng: () => ({ width: inspectedWidth, height: inspectedWidth, bitDepth: 8, colorType: 6, chunks: ['IHDR', 'sRGB', 'IDAT', 'IEND'] }),
+    }))
+    const attempt = await compiler.createAttempt(project(), request(16, 17, 18))
+
+    await expect(attempt.compile()).rejects.toMatchObject({ code: 'extras.archive-capacity' })
+  })
+
+  it('enforces the 201,326,592-byte packaged archive ceiling fail-closed', async () => {
+    const compiler = createExtrasCompiler(boundedOverrides({ package: () => new Uint8Array(201_326_593) }))
+    const attempt = await compiler.createAttempt(project(), request(16))
+
+    await expect(attempt.compile()).rejects.toMatchObject({ code: 'extras.archive-capacity' })
+  })
+
+  it('enforces the 536,870,912-byte compiler-owned peak ceiling fail-closed', async () => {
+    const oversizedRender = new Uint8ClampedArray(540_000_000)
+    const compiler = createExtrasCompiler(boundedOverrides({
+      renderPixels: async () => oversizedRender,
+      encodePng: async () => new Uint8Array(4),
+    }))
+    const attempt = await compiler.createAttempt(project(), request(16))
+
+    await expect(attempt.compile()).rejects.toMatchObject({ code: 'extras.memory-ceiling' })
+  })
+
+  it('reports per-asset progress facts at the attempt options seam', async () => {
+    const onProgress = vi.fn()
+    const compiler = createExtrasCompiler(webpAwareOverrides())
+    const attempt = await compiler.createAttempt(
+      await svgProject(),
+      { outputs: [{ format: 'png', width: 16, height: 16 }, { format: 'webp', width: 32, height: 32 }], svg: true },
+      { onProgress },
+    )
+    await attempt.compile()
+
+    expect(onProgress).toHaveBeenCalledTimes(3)
+    expect(onProgress).toHaveBeenNthCalledWith(1, { completedAssets: 1, totalAssets: 3 })
+    expect(onProgress).toHaveBeenNthCalledWith(3, { completedAssets: 3, totalAssets: 3 })
   })
 })

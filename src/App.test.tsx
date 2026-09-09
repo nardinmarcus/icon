@@ -310,9 +310,9 @@ function testExtrasBundle(): ExtrasBundle {
     encoderIdentities,
     provenanceIdentity: provenance.identity,
     archivePolicy: {
-      maximumAssets: 40 as const,
+      maximumAssets: 60 as const,
       metadataEntries: 2 as const,
-      maximumEntries: 42 as const,
+      maximumEntries: 62 as const,
       inventoryPath: 'extras-inventory.json',
       provenancePath: 'extras-provenance.json',
     },
@@ -658,7 +658,7 @@ describe('App', () => {
 
     const extrasDownload = await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
     expect(extrasService.start).toHaveBeenCalledOnce()
-    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 128', ['png'])
+    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 128', ['png'], expect.objectContaining({ onProgress: expect.any(Function) }))
     expect(within(panel).getByText('png/icon-64x64.png')).toBeVisible()
     expect(within(panel).getByText(bundle.inventory.identity)).toBeVisible()
     expect(download).not.toHaveBeenCalled()
@@ -706,7 +706,7 @@ describe('App', () => {
     )
     expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
     expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
-    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 64', ['png'])
+    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 64', ['png'], expect.objectContaining({ onProgress: expect.any(Function) }))
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
     expect(exporter.exportProject).not.toHaveBeenCalled()
 
@@ -718,6 +718,99 @@ describe('App', () => {
     expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
     expect(within(panel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
+  })
+
+  it('keeps the pending Extras surface alive with sub-250ms heartbeats and honest progress facts', async () => {
+    let resolveStart: ((bundle: ExtrasBundle) => void) | undefined
+    const extrasService = {
+      start: vi.fn((_project: unknown, _draft: string, _formats: unknown, options?: Readonly<{ onProgress?: (progress: { completedAssets: number; totalAssets: number }) => void }>) => {
+        options?.onProgress?.({ completedAssets: 3, totalAssets: 41 })
+        return new Promise<ExtrasBundle>((resolve) => { resolveStart = resolve })
+      }),
+      cancel: vi.fn(),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
+
+    await uploadSvg(container, 'extras-heartbeat')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), { target: { value: '64, 128' } })
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+      await act(async () => { await Promise.resolve() })
+
+      expect(within(panel).getByRole('status')).toHaveTextContent('Compiling Extras assets · 3 of 41')
+      const heartbeat = panel.querySelector('[data-extras-heartbeat]')
+      expect(heartbeat).not.toBeNull()
+      const beatsBefore = Number(heartbeat!.textContent)
+      expect(beatsBefore).not.toBeNaN()
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+      expect(Number(heartbeat!.textContent)).toBeGreaterThan(beatsBefore)
+
+      resolveStart?.(testExtrasBundle())
+      await act(async () => { await Promise.resolve() })
+
+      expect(within(panel).getByRole('button', { name: 'Download Extras Bundle' })).toBeVisible()
+      expect(within(panel).queryByRole('status')).toBeNull()
+      expect(panel.querySelector('[data-extras-heartbeat]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('surfaces the envelope capacity ceiling bilingually without exposing a download', async () => {
+    const extrasService = {
+      start: vi.fn(async () => {
+        throw new IconError('extras.archive-capacity', 'capacity exceeded')
+      }),
+      cancel: vi.fn(),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
+
+    await uploadSvg(container, 'extras-capacity')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'The Extras request exceeded a bundle capacity ceiling and no package was produced. The project is unchanged; remove large sizes or generate again without SVG.',
+    )
+    expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(within(panel).getByRole('alert')).toHaveTextContent(
+      'Extras 请求超出了包容量上限，未生成任何包。项目未改变；请去掉较大尺寸或去掉 SVG 后重新生成。',
+    )
+  })
+
+  it('surfaces the square-pixel budget request error bilingually', async () => {
+    const extrasService = {
+      start: vi.fn(async () => {
+        throw new IconError('extras.request-pixel-budget', 'budget exceeded')
+      }),
+      cancel: vi.fn(),
+    }
+    const exporter = attemptExporterForTest(vi.fn())
+    const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
+
+    await uploadSvg(container, 'extras-pixel-budget')
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
+    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'The requested sizes exceed the Extras budget of 20,000,000 square pixels. Remove a large size and generate again.',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(within(panel).getByRole('alert')).toHaveTextContent(
+      '请求的尺寸超出了 Extras 的 20,000,000 平方像素预算。请去掉一个较大的尺寸后重新生成。',
+    )
   })
 
   it('requests WebP alone or alongside PNG through accessible bilingual format controls', async () => {
@@ -746,7 +839,7 @@ describe('App', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
 
     await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
-    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64', ['png', 'webp'])
+    expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64', ['png', 'webp'], expect.objectContaining({ onProgress: expect.any(Function) }))
     expect(within(panel).getByText('Extras Bundle ready · 2 PNG · 1 WebP · 1 SVG')).toBeVisible()
     expect(within(panel).getByText('webp/icon-64x64.webp')).toBeVisible()
 
@@ -757,13 +850,13 @@ describe('App', () => {
     fireEvent.click(pngBox)
     fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
     await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
-    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['png'])
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['png'], expect.objectContaining({ onProgress: expect.any(Function) }))
 
     fireEvent.click(pngBox)
     fireEvent.click(webpBox)
     fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
     await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
-    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['webp'])
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['webp'], expect.objectContaining({ onProgress: expect.any(Function) }))
 
     fireEvent.click(pngBox)
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
@@ -798,14 +891,14 @@ describe('App', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
 
     await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
-    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['svg'])
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['svg'], expect.objectContaining({ onProgress: expect.any(Function) }))
     expect(within(panel).getByText('svg/icon.svg')).toBeVisible()
     expect(within(panel).getByText('Canonical 512 × 512 viewBox · 431 bytes')).toBeVisible()
 
     fireEvent.click(pngBox)
     fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
     await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
-    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['png', 'svg'])
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['png', 'svg'], expect.objectContaining({ onProgress: expect.any(Function) }))
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
     const zhPanel = screen.getByRole('region', { name: '额外资源包' })
@@ -842,7 +935,7 @@ describe('App', () => {
     )
     expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
     expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
-    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64, 128, 256, 512', ['png', 'svg'])
+    expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64, 128, 256, 512', ['png', 'svg'], expect.objectContaining({ onProgress: expect.any(Function) }))
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
     expect(exporter.exportProject).not.toHaveBeenCalled()
 

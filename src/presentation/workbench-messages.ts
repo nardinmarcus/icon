@@ -484,7 +484,7 @@ const english = {
   'extras.svgEntryFacts': ({ width, height, count }) => `Canonical ${width} × ${height} viewBox · ${count} bytes`,
   'extras.download': () => 'Download Extras Bundle',
   'extras.error': () => 'Extras Bundle generation stopped.',
-  'extras.requestCount': () => 'Request between 1 and 40 extras outputs (up to 20 unique square sizes).',
+  'extras.requestCount': () => 'Request between 1 and 60 extras outputs (up to 20 unique square sizes).',
   'extras.requestFormat': () => 'Extras size outputs must use PNG or WebP format.',
   'extras.requestSize': () => 'Each Extras size must be an integer.',
   'extras.requestSquare': () => 'Extras outputs must be square.',
@@ -499,6 +499,9 @@ const english = {
   'extras.svgBackgroundGradient': () => 'Gradient backgrounds are not yet available for SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
   'extras.svgForegroundEffect': () => 'Foreground effects are not available for SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
   'extras.svgFailed': () => 'SVG serialization failed and no package was produced. The project is unchanged; generate again without SVG or retry.',
+  'extras.pixelBudget': () => 'The requested sizes exceed the Extras budget of 20,000,000 square pixels. Remove a large size and generate again.',
+  'extras.capacity': () => 'The Extras request exceeded a bundle capacity ceiling and no package was produced. The project is unchanged; remove large sizes or generate again without SVG.',
+  'extras.progress': ({ completed, total }) => `Compiling Extras assets · ${completed} of ${total}`,
   'livePreflight.heading': () => 'Live Preflight',
   'livePreflight.boundary': () => 'Partial and snapshot-bound only · Complete Icon Doctor remains the sole Download-readiness authority.',
   'livePreflight.pending': () => 'Checking the partial Live Preflight for the current immutable project snapshot.',
@@ -775,6 +778,7 @@ type ParameterizedWorkbenchMessageValues = {
   'doctor.fixLabel': Readonly<{ title: string }>
   'doctor.reviewCount': Readonly<{ reviewed: number; total: number }>
   'extras.ready': Readonly<{ pngCount: number; webpCount: number; svgCount: number }>
+  'extras.progress': Readonly<{ completed: number; total: number }>
   'extras.entryFacts': Readonly<{ width: number; height: number; count: number }>
   'extras.svgEntryFacts': Readonly<{ width: number; height: number; count: number }>
   'livePreflight.ready': Readonly<{ identity: string }>
@@ -1185,7 +1189,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'extras.svgEntryFacts': ({ width, height, count }) => `标准 ${width} × ${height} 视窗 · ${count} 字节`,
   'extras.download': () => '下载 Extras Bundle',
   'extras.error': () => 'Extras Bundle 生成已停止。',
-  'extras.requestCount': () => '请请求 1 至 40 个 Extras 输出（最多 20 个唯一的正方形尺寸）。',
+  'extras.requestCount': () => '请请求 1 至 60 个 Extras 输出（最多 20 个唯一的正方形尺寸）。',
   'extras.requestFormat': () => 'Extras 尺寸输出必须使用 PNG 或 WebP 格式。',
   'extras.requestSize': () => '每个 Extras 尺寸必须是整数。',
   'extras.requestSquare': () => 'Extras 输出必须是正方形。',
@@ -1200,6 +1204,9 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'extras.svgBackgroundGradient': () => '渐变背景尚不支持 SVG。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
   'extras.svgForegroundEffect': () => '前景效果不支持 SVG。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
   'extras.svgFailed': () => 'SVG 序列化失败，未生成任何包。项目未改变；请去掉 SVG 后重新生成或重试。',
+  'extras.pixelBudget': () => '请求的尺寸超出了 Extras 的 20,000,000 平方像素预算。请去掉一个较大的尺寸后重新生成。',
+  'extras.capacity': () => 'Extras 请求超出了包容量上限，未生成任何包。项目未改变；请去掉较大尺寸或去掉 SVG 后重新生成。',
+  'extras.progress': ({ completed, total }) => `正在编译 Extras 资产 · 第 ${completed} / ${total} 项`,
   'livePreflight.heading': () => '实时预检',
   'livePreflight.boundary': () => '仅限部分规则并绑定当前快照 · 完整 Icon Doctor 仍是下载就绪性的唯一权威。',
   'livePreflight.pending': () => '正在检查当前不可变项目快照的部分实时预检。',
@@ -1457,7 +1464,15 @@ const extrasRequestErrorMessageIds: Readonly<Record<string, WorkbenchMessageId>>
   'extras.request-square': 'extras.requestSquare',
   'extras.request-range': 'extras.requestRange',
   'extras.request-duplicate': 'extras.requestDuplicate',
+  'extras.request-pixel-budget': 'extras.pixelBudget',
 })
+
+const extrasCapacityErrorMessageCodes: ReadonlySet<string> = new Set([
+  'extras.entry-capacity',
+  'extras.archive-capacity',
+  'extras.metadata-capacity',
+  'extras.memory-ceiling',
+])
 
 const extrasSvgIneligibilityMessageIds: Readonly<Record<string, WorkbenchMessageId>> = Object.freeze({
   'extras.svg.source-raster': 'extras.svgSourceRaster',
@@ -1471,6 +1486,7 @@ const extrasSvgIneligibilityMessageIds: Readonly<Record<string, WorkbenchMessage
 export function presentExtrasRequestError(code: string): WorkbenchMessage | undefined {
   const id = extrasRequestErrorMessageIds[code] ?? extrasSvgIneligibilityMessageIds[code]
   if (id) return workbenchMessage(id)
+  if (extrasCapacityErrorMessageCodes.has(code)) return workbenchMessage('extras.capacity')
   if (code.startsWith('webp.')) return workbenchMessage('extras.webpFailed')
   if (code.startsWith('extras.svg.')) return workbenchMessage('extras.svgFailed')
   return undefined

@@ -1,16 +1,17 @@
 import type { ProjectDocument } from '../model/types'
 import {
-  createExtrasCompiler,
   type ExtrasBundle,
   type ExtrasCompilationAttempt,
+  type ExtrasCompileProgress,
   type ExtrasRequest,
 } from './extras-compiler'
+import { createExtrasWorkerCompilerClient } from './extras-worker-client'
 
 export type ExtrasServiceCompiler = Readonly<{
   createAttempt(
     project: ProjectDocument,
     request: ExtrasRequest,
-    options?: Readonly<{ signal?: AbortSignal }>,
+    options?: Readonly<{ signal?: AbortSignal; onProgress?: (progress: ExtrasCompileProgress) => void }>,
   ): Promise<ExtrasCompilationAttempt>
 }>
 
@@ -43,12 +44,13 @@ function requestFromDraft(sizeDraft: string, formats: readonly ExtrasServiceForm
 }
 
 export function createExtrasService(
-  compiler: ExtrasServiceCompiler = createExtrasCompiler(),
+  compiler: ExtrasServiceCompiler = createExtrasWorkerCompilerClient(),
 ): Readonly<{
   start(
     project: ProjectDocument,
     sizeDraft: string,
     formats?: readonly ExtrasServiceFormat[],
+    options?: Readonly<{ onProgress?: (progress: ExtrasCompileProgress) => void }>,
   ): Promise<ExtrasBundle>
   cancel(reason?: unknown): void
 }> {
@@ -70,7 +72,7 @@ export function createExtrasService(
   }
 
   return Object.freeze({
-    async start(project, sizeDraft, formats = ['png']) {
+    async start(project, sizeDraft, formats = ['png'], options) {
       if (current) cancelRun(current, 'extras-service-superseded')
       const run: ActiveRun = {
         controller: new AbortController(),
@@ -83,7 +85,7 @@ export function createExtrasService(
         run.attempt = await compiler.createAttempt(
           project,
           requestFromDraft(sizeDraft, formats),
-          { signal: run.controller.signal },
+          { signal: run.controller.signal, onProgress: options?.onProgress },
         )
         if (run.cancelled || current !== run) {
           cancelAttempt(run)

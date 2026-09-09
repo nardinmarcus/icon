@@ -838,6 +838,8 @@ type ExtrasBundleState = Readonly<
   | { state: 'error'; project: ProjectDocument; message: WorkbenchCopy }
 >
 
+type ExtrasProgressFacts = Readonly<{ completedAssets: number; totalAssets: number }>
+
 type CatalogSearchState = Readonly<
   | { state: 'idle' }
   | { state: 'loading' }
@@ -1567,6 +1569,8 @@ export function App({
   const [extrasWebpEnabled, setExtrasWebpEnabled] = useState(false)
   const [extrasSvgEnabled, setExtrasSvgEnabled] = useState(false)
   const [extrasBundleState, setExtrasBundleState] = useState<ExtrasBundleState>()
+  const [extrasProgress, setExtrasProgress] = useState<ExtrasProgressFacts>()
+  const [extrasHeartbeat, setExtrasHeartbeat] = useState(0)
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [warningReview, setWarningReview] = useState<WarningReviewState>()
   const [downloadScopeOpen, setDownloadScopeOpen] = useState(false)
@@ -1847,6 +1851,16 @@ export function App({
   const activeExtrasBundleState = extrasBundleState?.project === project
     ? extrasBundleState
     : undefined
+  const extrasPending = activeExtrasBundleState?.state === 'pending'
+  useEffect(() => {
+    if (!extrasPending) return undefined
+    const interval = window.setInterval(() => {
+      setExtrasHeartbeat((value) => value + 1)
+    }, 200)
+    return () => {
+      window.clearInterval(interval)
+    }
+  }, [extrasPending])
   useEffect(() => () => {
     extrasService.cancel('extras-project-superseded')
   }, [extrasService, project])
@@ -3217,8 +3231,12 @@ export function App({
     if (extrasSvgEnabled) requestedFormats.push('svg')
     if (requestedFormats.length === 0) return
     setExtrasBundleState({ state: 'pending', project: snapshotProject })
+    setExtrasProgress(undefined)
+    setExtrasHeartbeat(0)
     try {
-      const bundle = await extrasService.start(snapshotProject, extrasSizeDraft, requestedFormats)
+      const bundle = await extrasService.start(snapshotProject, extrasSizeDraft, requestedFormats, {
+        onProgress: (progress) => { setExtrasProgress(progress) },
+      })
       if (historyRef.current?.present !== snapshotProject) return
       setExtrasBundleState({ state: 'ready', project: snapshotProject, bundle })
     } catch (caught) {
@@ -3233,12 +3251,15 @@ export function App({
           ? presentExtrasRequestError(caught.code) ?? workbenchMessage('extras.error')
           : workbenchMessage('extras.error'),
       })
+    } finally {
+      setExtrasProgress(undefined)
     }
   }
 
   function handleCancelExtras() {
     extrasService.cancel('extras-user-cancelled')
     setExtrasBundleState(undefined)
+    setExtrasProgress(undefined)
     window.setTimeout(() => {
       extrasGenerateButtonRef.current?.focus({ preventScroll: true })
     }, 0)
@@ -6612,6 +6633,14 @@ export function App({
         >
           {wt('extras.cancel')}
         </button>
+      ) : null}
+      {activeExtrasBundleState?.state === 'pending' ? (
+        <p className={styles.extrasPendingStatus} role="status">
+          {extrasProgress
+            ? wt('extras.progress', { completed: extrasProgress.completedAssets, total: extrasProgress.totalAssets })
+            : null}
+          <span className={styles.extrasHeartbeat} data-extras-heartbeat aria-hidden="true">{extrasHeartbeat}</span>
+        </p>
       ) : null}
       {activeExtrasBundleState?.state === 'error' ? (
         <p role="alert">{displayWorkbenchCopy(activeExtrasBundleState.message)}</p>
