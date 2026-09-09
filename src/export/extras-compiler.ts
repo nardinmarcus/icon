@@ -22,8 +22,18 @@ import { packageZip, unpackZip } from './zip'
 
 const MINIMUM_SIZE = 16
 const MAXIMUM_SIZE = 4096
-const MAXIMUM_ASSETS = 40
+// Accepted #121 numeric envelope: the archive policy is a fail-closed CEILING
+// (60 assets + 2 metadata = 62 entries), not a quota. Under the merged single
+// canonical SVG shape the maximum expressible combined request is
+// 20 sizes × (PNG+WebP) + 1 SVG = 41 assets + 2 metadata = 43 entries.
+const MAXIMUM_ASSETS = 60
+const MAXIMUM_ENTRIES = 62
 const MAXIMUM_SIZES = 20
+const MAXIMUM_PIXEL_BUDGET = 20_000_000
+const MAXIMUM_SINGLE_ENTRY_BYTES = 83_886_080
+const MAXIMUM_ARCHIVE_BYTES = 201_326_592
+const MAXIMUM_METADATA_BYTES = 1_048_576
+const MAXIMUM_OWNED_LIVE_BYTES = 536_870_912
 const INVENTORY_PATH = 'extras-inventory.json'
 const PROVENANCE_PATH = 'extras-provenance.json'
 const SVG_ASSET_PATH = 'svg/icon.svg'
@@ -33,14 +43,14 @@ const svgDecoder = new TextDecoder()
 
 const extrasCompilerDeclaration: CompilerDependencyDeclaration = Object.freeze({
   id: 'icon-extras-compiler',
-  version: '3.0.0',
-  contract: 'immutable-project-snapshot:png-webp-svg:canonical-metadata:serial-assets:zip-reopen-v3',
+  version: '4.0.0',
+  contract: 'immutable-project-snapshot:png-webp-svg:canonical-metadata:serial-assets:zip-reopen-v4:bounded-envelope-v1',
 })
 
 const extrasProvenanceDeclaration: CompilerDependencyDeclaration = Object.freeze({
   id: 'icon-extras-provenance',
-  version: '3.0.0',
-  contract: 'non-platform-extras:project-request-compiler-encoder-source-identities-v3',
+  version: '4.0.0',
+  contract: 'non-platform-extras:project-request-compiler-encoder-source-identities-v4',
 })
 
 const extrasRendererDeclaration: CompilerDependencyDeclaration = Object.freeze({
@@ -96,9 +106,9 @@ export type ExtrasInventory = Readonly<{
   encoderIdentities: readonly ExtrasDependencyIdentity[]
   provenanceIdentity: string
   archivePolicy: Readonly<{
-    maximumAssets: 40
+    maximumAssets: 60
     metadataEntries: 2
-    maximumEntries: 42
+    maximumEntries: 62
     inventoryPath: 'extras-inventory.json'
     provenancePath: 'extras-provenance.json'
   }>
@@ -129,6 +139,8 @@ export type ExtrasBundle = Readonly<{
   inventory: ExtrasInventory
   provenance: ExtrasProvenance
 }>
+
+export type ExtrasCompileProgress = Readonly<{ completedAssets: number; totalAssets: number }>
 
 export type ExtrasCompilationAttempt = Readonly<{
   attemptId: string
@@ -223,11 +235,12 @@ function normalizeRequest(request: ExtrasRequest): NormalizedRequest {
   const rasterOutputs = request?.outputs
   const rasterCount = Array.isArray(rasterOutputs) ? rasterOutputs.length : 0
   if (!Array.isArray(rasterOutputs) || rasterCount + (svg ? 1 : 0) < 1 || rasterCount + (svg ? 1 : 0) > MAXIMUM_ASSETS) {
-    throw new IconError('extras.request-count', 'Extras requests must contain between one and forty outputs.')
+    throw new IconError('extras.request-count', 'Extras requests must contain between one and sixty outputs.')
   }
 
   const seenFormats = new Set<string>()
   const seenSizes = new Set<number>()
+  let squarePixelSum = 0
   const outputs = rasterOutputs.map((output) => {
     if ((output?.format !== 'png' && output?.format !== 'webp')) {
       throw new IconError('extras.request-format', 'Extras size outputs must use PNG or WebP format.')
@@ -251,9 +264,16 @@ function normalizeRequest(request: ExtrasRequest): NormalizedRequest {
         throw new IconError('extras.request-size-count', 'Extras requests may contain at most twenty unique square sizes.')
       }
       seenSizes.add(output.width)
+      squarePixelSum += output.width * output.width
     }
     return Object.freeze({ format: output.format as ExtrasFormat, width: output.width, height: output.height })
   })
+  if (squarePixelSum > MAXIMUM_PIXEL_BUDGET) {
+    throw new IconError(
+      'extras.request-pixel-budget',
+      'Extras unique sizes exceed the 20,000,000 square-pixel request budget.',
+    )
+  }
 
   return Object.freeze({
     outputs: Object.freeze(outputs.sort((left, right) =>
@@ -312,7 +332,7 @@ async function verifyArchive(input: Readonly<{
   input.ensureCurrent()
   const expectedPaths = [...input.assets.keys(), INVENTORY_PATH, PROVENANCE_PATH].sort()
   const actualPaths = Object.keys(reopened).sort()
-  if (actualPaths.length > 42 || !equalPaths(actualPaths, expectedPaths)) {
+  if (actualPaths.length > MAXIMUM_ENTRIES || !equalPaths(actualPaths, expectedPaths)) {
     throw new IconError('extras.archive-paths', 'Extras archive paths do not match the bounded inventory closure.')
   }
 
@@ -382,7 +402,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
   createAttempt(
     project: ProjectDocument,
     request: ExtrasRequest,
-    options?: Readonly<{ signal?: AbortSignal }>,
+    options?: Readonly<{ signal?: AbortSignal; onProgress?: (progress: ExtrasCompileProgress) => void }>,
   ): Promise<ExtrasCompilationAttempt>
 }> {
   const dependencyOverrides = overrides.dependencies ?? {}
@@ -571,6 +591,36 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
             throw abortError(controller.signal.reason, 'Extras compilation references were released.')
           }
           const entries: ExtrasInventoryEntry[] = []
+          const totalAssets = outputs.length + (svgRequested ? 1 : 0)
+          let assetsBytes = 0
+          let pixelsBytes = 0
+          const ensureOwnedPeak = (additionalBytes = 0) => {
+            if (pixelsBytes + assetsBytes + additionalBytes > MAXIMUM_OWNED_LIVE_BYTES) {
+              throw new IconError(
+                'extras.memory-ceiling',
+                'Extras compilation exceeded its 536,870,912-byte compiler-owned peak ceiling.',
+              )
+            }
+          }
+          const acceptAsset = (bytes: Uint8Array, entry: ExtrasInventoryEntry) => {
+            if (bytes.byteLength > MAXIMUM_SINGLE_ENTRY_BYTES) {
+              throw new IconError(
+                'extras.entry-capacity',
+                'An Extras asset exceeded the 83,886,080-byte single-entry ceiling.',
+              )
+            }
+            ensureOwnedPeak(bytes.byteLength)
+            if (assetsBytes + bytes.byteLength > MAXIMUM_ARCHIVE_BYTES) {
+              throw new IconError(
+                'extras.archive-capacity',
+                'Extras assets exceed the 201,326,592-byte archive ceiling.',
+              )
+            }
+            assetsBytes += bytes.byteLength
+            assets.set(entry.path, bytes)
+            entries.push(Object.freeze(entry))
+            options.onProgress?.({ completedAssets: entries.length, totalAssets })
+          }
           let index = 0
           while (index < outputs.length) {
             const size = outputs[index].width
@@ -579,6 +629,8 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
               renderPixels(renderProject, size, controller.signal),
               controller.signal,
             )
+            pixelsBytes = pixels.byteLength
+            ensureOwnedPeak()
             while (index < outputs.length && outputs[index].width === size) {
               const output = outputs[index]
               index += 1
@@ -617,8 +669,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
               }
               const sha256 = `sha256-${await sha256Hex(bytes)}`
               ensureCurrent()
-              assets.set(path, bytes)
-              entries.push(Object.freeze({
+              acceptAsset(bytes, Object.freeze({
                 path,
                 format: output.format,
                 width: output.width,
@@ -628,6 +679,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
                 encoderIdentity,
               }))
             }
+            pixelsBytes = 0
           }
 
           if (svgContext) {
@@ -638,8 +690,7 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
             const sha256 = `sha256-${await sha256Hex(bytes)}`
             inspectSvgArtifact(artifact, bytes, sha256, svgContext)
             ensureCurrent()
-            assets.set(SVG_ASSET_PATH, bytes)
-            entries.push(Object.freeze({
+            acceptAsset(bytes, Object.freeze({
               path: SVG_ASSET_PATH,
               format: 'svg',
               width: SVG_OUTPUT_SIZE,
@@ -684,9 +735,9 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
             encoderIdentities,
             provenanceIdentity: provenance.identity,
             archivePolicy: Object.freeze({
-              maximumAssets: 40 as const,
+              maximumAssets: 60 as const,
               metadataEntries: 2 as const,
-              maximumEntries: 42 as const,
+              maximumEntries: 62 as const,
               inventoryPath: INVENTORY_PATH,
               provenancePath: PROVENANCE_PATH,
             }),
@@ -700,13 +751,29 @@ export function createExtrasCompiler(overrides: ExtrasCompilerOverrides = {}): R
 
           const archiveEntries: Record<string, Uint8Array> = {}
           for (const [path, bytes] of assets) archiveEntries[path] = bytes
-          archiveEntries[INVENTORY_PATH] = textBytes(canonicalJson(inventory))
-          archiveEntries[PROVENANCE_PATH] = textBytes(canonicalJson(provenance))
-          if (Object.keys(archiveEntries).length > 42) {
-            throw new IconError('extras.archive-limit', 'Extras archive exceeds its forty-two entry boundary.')
+          const inventoryArchiveBytes = textBytes(canonicalJson(inventory))
+          const provenanceArchiveBytes = textBytes(canonicalJson(provenance))
+          if (inventoryArchiveBytes.byteLength > MAXIMUM_METADATA_BYTES || provenanceArchiveBytes.byteLength > MAXIMUM_METADATA_BYTES) {
+            throw new IconError(
+              'extras.metadata-capacity',
+              'Extras metadata exceeds the 1,048,576-byte metadata ceiling.',
+            )
+          }
+          archiveEntries[INVENTORY_PATH] = inventoryArchiveBytes
+          archiveEntries[PROVENANCE_PATH] = provenanceArchiveBytes
+          if (Object.keys(archiveEntries).length > MAXIMUM_ENTRIES) {
+            throw new IconError('extras.archive-limit', 'Extras archive exceeds its sixty-two entry boundary.')
           }
           ensureCurrent()
           const archiveBytes = packageEntries(archiveEntries).slice()
+          ensureCurrent()
+          if (archiveBytes.byteLength > MAXIMUM_ARCHIVE_BYTES) {
+            throw new IconError(
+              'extras.archive-capacity',
+              'The packaged Extras archive exceeds the 201,326,592-byte archive ceiling.',
+            )
+          }
+          ensureOwnedPeak(archiveBytes.byteLength)
           ensureCurrent()
           await verifyArchive({ bytes: archiveBytes, assets, inventory, provenance, unpack, ensureCurrent })
           ensureCurrent()

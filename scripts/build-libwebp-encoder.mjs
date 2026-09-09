@@ -51,7 +51,11 @@ const EMCC_FLAGS = [
   '-sDYNAMIC_EXECUTION=0',
   '-sALLOW_MEMORY_GROWTH=1',
   '-sINITIAL_MEMORY=134217728',
-  '-sMAXIMUM_MEMORY=536870912',
+  // Issue #121 calibration: VP8L method=6 at the envelope's 4096-pixel ceiling needs
+  // ~1 GiB of encoder workspace (measured: 3072 px already peaks at 447 MiB, and the
+  // requirement scales superlinearly with the pixel count). The allocation CEILING is
+  // not an encoder input — output bytes stay identical; the goldens prove it.
+  '-sMAXIMUM_MEMORY=2147483648',
   '-sSTACK_SIZE=5242880',
   '-sMALLOC=emmalloc',
   '-sASSERTIONS=0',

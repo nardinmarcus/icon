@@ -28,15 +28,35 @@ export type RasterRenderOptions = Readonly<{
 type SourceLayer = Extract<RenderPlanLayer, { kind: 'source' }>
 type ImageLayer = Extract<RenderPlanLayer, { kind: 'image' }>
 
+type RenderCanvasContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+
+// The canonical renderer draws into 2D canvases. Inside the Extras compile
+// worker there is no document, so canvas acquisition falls back to
+// OffscreenCanvas with the identical context options; the document path is
+// unchanged and pixel-identical within the same engine.
+function createRenderContext(width: number, height: number, willReadFrequently = false): RenderCanvasContext {
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d', { alpha: true, colorSpace: 'srgb', willReadFrequently })
+    if (!context) throw new IconError('render.canvas-unavailable', '2D canvas is unavailable.')
+    return context
+  }
+  if (typeof OffscreenCanvas === 'undefined') {
+    throw new IconError('render.canvas-unavailable', '2D canvas is unavailable.')
+  }
+  const canvas = new OffscreenCanvas(width, height)
+  const context = canvas.getContext('2d', { alpha: true, colorSpace: 'srgb', willReadFrequently })
+  if (!context) throw new IconError('render.canvas-unavailable', '2D canvas is unavailable.')
+  return context
+}
+
 function rasterCanvas(
   image: Readonly<{ width: number; height: number; rgba: Uint8ClampedArray }>,
   monochrome: boolean,
-): HTMLCanvasElement {
-  const sourceCanvas = document.createElement('canvas')
-  sourceCanvas.width = image.width
-  sourceCanvas.height = image.height
-  const sourceContext = sourceCanvas.getContext('2d', { alpha: true, colorSpace: 'srgb' })
-  if (!sourceContext) throw new IconError('render.canvas-unavailable', '2D canvas is unavailable.')
+): RenderCanvasContext {
+  const sourceContext = createRenderContext(image.width, image.height)
   const pixels = monochrome
     ? Uint8ClampedArray.from(image.rgba)
     : new Uint8ClampedArray(image.rgba.buffer as ArrayBuffer, image.rgba.byteOffset, image.rgba.byteLength)
@@ -48,11 +68,11 @@ function rasterCanvas(
     }
   }
   sourceContext.putImageData(new ImageData(pixels, image.width, image.height, { colorSpace: 'srgb' }), 0, 0)
-  return sourceCanvas
+  return sourceContext
 }
 
 function drawTransformedImage(
-  context: CanvasRenderingContext2D,
+  context: RenderCanvasContext,
   image: Readonly<{ width: number; height: number; rgba: Uint8ClampedArray }>,
   transform: RenderTransform,
 ): void {
@@ -112,20 +132,16 @@ function drawTransformedImage(
     }
   }
 
-  const imageCanvas = document.createElement('canvas')
-  imageCanvas.width = width
-  imageCanvas.height = height
-  const imageContext = imageCanvas.getContext('2d', { alpha: true, colorSpace: 'srgb' })
-  if (!imageContext) throw new IconError('render.canvas-unavailable', '2D canvas is unavailable.')
+  const imageContext = createRenderContext(width, height)
   imageContext.putImageData(new ImageData(pixels, width, height, { colorSpace: 'srgb' }), 0, 0)
-  context.drawImage(imageCanvas, 0, 0)
+  context.drawImage(imageContext.canvas, 0, 0)
 }
 
-function drawImage(context: CanvasRenderingContext2D, layer: ImageLayer): void {
+function drawImage(context: RenderCanvasContext, layer: ImageLayer): void {
   drawTransformedImage(context, layer.image, layer.transform)
 }
 
-function drawSource(context: CanvasRenderingContext2D, layer: SourceLayer): void {
+function drawSource(context: RenderCanvasContext, layer: SourceLayer): void {
   const { source, transform } = layer
 
   if (source.kind === 'path-only-svg') {
@@ -149,7 +165,7 @@ function drawSource(context: CanvasRenderingContext2D, layer: SourceLayer): void
 
   const sourceCanvas = rasterCanvas(source, layer.monochrome)
   context.drawImage(
-    sourceCanvas,
+    sourceCanvas.canvas,
     transform.translateX,
     transform.translateY,
     source.width * transform.scale,
@@ -157,7 +173,7 @@ function drawSource(context: CanvasRenderingContext2D, layer: SourceLayer): void
   )
 }
 
-function drawEffectSource(context: CanvasRenderingContext2D, layer: SourceLayer): void {
+function drawEffectSource(context: RenderCanvasContext, layer: SourceLayer): void {
   if (!layer.effect) {
     drawSource(context, layer)
     return
@@ -169,18 +185,14 @@ function drawEffectSource(context: CanvasRenderingContext2D, layer: SourceLayer)
       `Foreground effect workspace exceeds ${foregroundEffectsFixture.maxWorkspacePixels} pixels.`,
     )
   }
-  const effectCanvas = document.createElement('canvas')
-  effectCanvas.width = context.canvas.width
-  effectCanvas.height = context.canvas.height
-  const effectContext = effectCanvas.getContext('2d', { alpha: true, colorSpace: 'srgb', willReadFrequently: true })
-  if (!effectContext) throw new IconError('render.canvas-unavailable', '2D canvas is unavailable.')
+  const effectContext = createRenderContext(context.canvas.width, context.canvas.height, true)
   if (layer.source.kind === 'path-only-svg') drawSource(effectContext, layer)
   else drawTransformedImage(effectContext, layer.source, layer.transform)
-  const source = effectContext.getImageData(0, 0, effectCanvas.width, effectCanvas.height, { colorSpace: 'srgb' }).data
-  const pixels = applyForegroundEffect(source, effectCanvas.width, effectCanvas.height, layer.effect)
+  const source = effectContext.getImageData(0, 0, effectContext.canvas.width, effectContext.canvas.height, { colorSpace: 'srgb' }).data
+  const pixels = applyForegroundEffect(source, effectContext.canvas.width, effectContext.canvas.height, layer.effect)
   const imagePixels = new Uint8ClampedArray(pixels.buffer as ArrayBuffer, pixels.byteOffset, pixels.byteLength)
-  effectContext.putImageData(new ImageData(imagePixels, effectCanvas.width, effectCanvas.height, { colorSpace: 'srgb' }), 0, 0)
-  context.drawImage(effectCanvas, 0, 0)
+  effectContext.putImageData(new ImageData(imagePixels, effectContext.canvas.width, effectContext.canvas.height, { colorSpace: 'srgb' }), 0, 0)
+  context.drawImage(effectContext.canvas, 0, 0)
 }
 
 function sampleInsideClip(clip: RenderClip, x: number, y: number): boolean {
@@ -235,11 +247,7 @@ export function renderPlanPixels(plan: RenderPlan): Uint8ClampedArray {
       `Foreground effect workspace exceeds ${foregroundEffectsFixture.maxWorkspacePixels} pixels.`,
     )
   }
-  const canvas = document.createElement('canvas')
-  canvas.width = plan.viewport.width
-  canvas.height = plan.viewport.height
-  const context = canvas.getContext('2d', { alpha: true, colorSpace: 'srgb', willReadFrequently: true })
-  if (!context) throw new IconError('render.canvas-unavailable', '2D canvas is unavailable.')
+  const context = createRenderContext(plan.viewport.width, plan.viewport.height, true)
 
   context.clearRect(0, 0, plan.viewport.width, plan.viewport.height)
 
