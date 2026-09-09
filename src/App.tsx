@@ -61,6 +61,7 @@ import type {
   TargetOverrides,
   TargetRecipeContext,
   WebTargetOverrides,
+  WindowsWin32TargetOverrides,
 } from './model/types'
 import { resolveAndroidLegacyClip } from './platforms/android/legacy-shape'
 import { fixtureCatalog } from './platforms/fixtures/catalog'
@@ -258,7 +259,7 @@ type SourceView = (typeof sourceTabs)[number]['id']
 type CatalogCategory = (typeof catalogCategories)[number]['id']
 type PreviewScene = (typeof previewScenes)[number]['id']
 type WorkbenchStatus = string | LocalizedMessage | WorkbenchMessage
-type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable' | 'appicon'
+type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable' | 'appicon' | 'win32-appicon'
 type IosAppearance = 'dark' | 'tinted'
 type DoctorFixControl = 'background' | 'effect' | 'foreground-scale' | 'ios-dark-transparent-background'
 
@@ -288,12 +289,14 @@ const defaultTargetScopes: Readonly<Record<Target, TargetScope>> = {
   ios: 'any',
   web: 'base',
   macos: 'appicon',
+  'windows-win32': 'win32-appicon',
 }
 const targetScopeMessageIds = {
   adaptive: 'scope.adaptive',
   any: 'scope.any',
   base: 'scope.base',
   appicon: 'scope.appicon',
+  'win32-appicon': 'scope.win32AppIcon',
   dark: 'scope.dark',
   monochrome: 'scope.monochrome',
   legacy: 'scope.legacy',
@@ -980,14 +983,16 @@ function targetRecipeContext(target: Target, scope: TargetScope): TargetRecipeCo
     return { target }
   }
   if (target === 'web') return scope === 'maskable' ? { target, subconfig: 'maskable' } : { target }
-  return { target: 'macos' }
+  if (target === 'macos') return { target: 'macos' }
+  return { target: 'windows-win32' }
 }
 
 function targetScopeOptions(target: Target): readonly TargetScope[] {
   if (target === 'android') return ['adaptive', 'monochrome', 'legacy', 'play-store']
   if (target === 'ios') return ['any', 'dark', 'tinted']
   if (target === 'web') return ['base', 'maskable']
-  return ['appicon']
+  if (target === 'macos') return ['appicon']
+  return ['win32-appicon']
 }
 
 function doctorFixDestination(issue: DoctorIssue): DoctorFixDestination | undefined {
@@ -1007,7 +1012,11 @@ function previewDeliveryState(
   target: Target,
   scope: TargetScope,
 ): 'Delivered' | 'Preview only' {
-  const deliveryScope = target === 'web' && scope === 'base' ? 'regular' : scope
+  const deliveryScope = target === 'web' && scope === 'base'
+    ? 'regular'
+    : target === 'windows-win32' && scope === 'win32-appicon'
+      ? 'win32-application-icon'
+      : scope
   const plan = resolveTargetDeliveryPlan(project, target)
   const resolved = plan.scopes.find((candidate) => candidate.scope === deliveryScope)
   return resolved?.delivery === 'preview-only' || !resolved ? 'Preview only' : 'Delivered'
@@ -1110,6 +1119,7 @@ function targetRecipeOverrideAtContext(
       : project.overrides.web?.recipe
   }
   if (context.target === 'macos') return project.overrides.macos?.recipe
+  if (context.target === 'windows-win32') return project.overrides['windows-win32']?.recipe
   if (context.appearance === 'dark') return project.overrides.ios?.appearances?.dark?.recipe
   if (context.appearance === 'tinted') return project.overrides.ios?.appearances?.tinted?.recipe
   return project.overrides.ios?.recipe
@@ -1214,7 +1224,7 @@ function recipeOverrideForScope(
 function replaceTargetOverride(
   overrides: TargetOverrides,
   target: Target,
-  next: AndroidTargetOverrides | IosTargetOverrides | MacosTargetOverrides | WebTargetOverrides | undefined,
+  next: AndroidTargetOverrides | IosTargetOverrides | MacosTargetOverrides | WebTargetOverrides | WindowsWin32TargetOverrides | undefined,
 ): TargetOverrides {
   return {
     ...(target === 'android'
@@ -1229,6 +1239,9 @@ function replaceTargetOverride(
     ...(target === 'macos'
       ? next && Object.keys(next).length > 0 ? { macos: next as MacosTargetOverrides } : {}
       : overrides.macos ? { macos: overrides.macos } : {}),
+    ...(target === 'windows-win32'
+      ? next && Object.keys(next).length > 0 ? { 'windows-win32': next as WindowsWin32TargetOverrides } : {}
+      : overrides['windows-win32'] ? { 'windows-win32': overrides['windows-win32'] } : {}),
   }
 }
 
@@ -1326,6 +1339,11 @@ function applyResolvedTargetRecipe(
     return { ...project, overrides: replaceTargetOverride(project.overrides, 'macos', next) }
   }
 
+  if (context.target === 'windows-win32') {
+    const next: WindowsWin32TargetOverrides = hasOverride ? { recipe: override } : {}
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'windows-win32', next) }
+  }
+
   const current = project.overrides.ios
   if (context.appearance) {
     const appearances = {
@@ -1379,6 +1397,9 @@ function resetTargetScopeOverride(project: ProjectDocument, context: TargetRecip
   }
   if (context.target === 'macos') {
     return { ...project, overrides: replaceTargetOverride(project.overrides, 'macos', undefined) }
+  }
+  if (context.target === 'windows-win32') {
+    return { ...project, overrides: replaceTargetOverride(project.overrides, 'windows-win32', undefined) }
   }
   const current = project.overrides.ios
   if (context.appearance) {
@@ -1454,6 +1475,7 @@ function targetOverrideCount(project: ProjectDocument | undefined, target: Targe
       + (override?.appearances?.tinted ? 1 : 0)
   }
   if (target === 'macos') return recipeOverrideCount(project.overrides.macos?.recipe)
+  if (target === 'windows-win32') return recipeOverrideCount(project.overrides['windows-win32']?.recipe)
   const override = project.overrides.web
   return recipeOverrideCount(override?.recipe) + recipeOverrideCount(override?.subconfigs?.maskable?.recipe)
 }
@@ -1477,6 +1499,7 @@ function targetScopeOverrideCount(project: ProjectDocument | undefined, target: 
       : recipeOverrideCount(project.overrides.web?.recipe)
   }
   if (target === 'macos') return recipeOverrideCount(project.overrides.macos?.recipe)
+  if (target === 'windows-win32') return recipeOverrideCount(project.overrides['windows-win32']?.recipe)
   const appearance = iosAppearanceForScope(scope)
   if (appearance) {
     const node = project.overrides.ios?.appearances?.[appearance]
@@ -1498,6 +1521,7 @@ function targetCustomScopeCount(project: ProjectDocument | undefined): number {
     recipeOverrideCount(project.overrides.web?.recipe),
     recipeOverrideCount(project.overrides.web?.subconfigs?.maskable?.recipe),
     recipeOverrideCount(project.overrides.macos?.recipe),
+    recipeOverrideCount(project.overrides['windows-win32']?.recipe),
   ].filter((count) => count > 0).length
 }
 

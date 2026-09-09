@@ -698,9 +698,9 @@ export async function verifyDeliveryManifestRevision(
     }
     if (
       state.target === 'windows-win32'
+      && 'candidate' in state
       && (
-        !('candidate' in state)
-        || !hasExactOwnKeys(state.candidate, [
+        !hasExactOwnKeys(state.candidate, [
           'defaultEnabled',
           'officialWindowsToolchainAcceptance',
           'status',
@@ -717,7 +717,12 @@ export async function verifyDeliveryManifestRevision(
         'A governed candidate Manifest must preserve its dormant, unsupported status.',
       )
     }
-    if (isSupportedTarget(state.target) && state.target !== 'macos' && 'candidate' in state) {
+    if (
+      isSupportedTarget(state.target)
+      && state.target !== 'macos'
+      && state.target !== 'windows-win32'
+      && 'candidate' in state
+    ) {
       throw new IconError(
         'delivery.manifest-candidate-target',
         'A Supported Target state cannot carry governed candidate status.',

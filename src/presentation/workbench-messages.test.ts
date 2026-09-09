@@ -198,4 +198,9 @@ describe('Scenario Gallery workbench messages', () => {
       '项目共享已停止 · 项目未改变',
     ])
   })
+
+  it('keeps the Windows Win32 application icon scope bilingual', () => {
+    expect(translateWorkbenchMessage('en', 'scope.win32AppIcon')).toBe('Application Icon')
+    expect(translateWorkbenchMessage('zh-CN', 'scope.win32AppIcon')).toBe('应用程序图标')
+  })
 })

@@ -31,10 +31,13 @@ macOS intent selects the formal fixture for the ten flattened multi-size AppIcon
 `Contents.json`, and integration guidance with no Layered Icon Composer output. The separate
 candidate fixture remains historical-only and is not the formal product delivery contract.
 
-The Windows Win32 documents define a separate governed, dormant, default-disabled candidate. Its
-closed contract emits one five-entry 32-bit PNG-compressed ICO in ascending size order plus exact
-`resource.h`, `app.rc`, and integration guidance files. MSIX and WinUI assets remain excluded, and
-official Windows toolchain acceptance is reserved for #125.
+The Windows Win32 delivery documents define the formal, default-disabled Supported Target Slice.
+Explicit Windows intent selects the formal fixture for the closed five-entry 32-bit
+PNG-compressed ICO in ascending size order plus exact `resource.h`, `app.rc`, and integration
+guidance files. MSIX and WinUI assets remain excluded. The official Windows toolchain consumed
+this exact ICO contract with byte-identical resource binding (#125, run 33624271678) before the
+target's promotion. The separate candidate fixture remains historical-only and is not the formal
+product delivery contract.
 
 ## Updating a fixture
 

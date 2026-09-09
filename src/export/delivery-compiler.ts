@@ -15,6 +15,8 @@ import { iosAdapter } from '../platforms/ios/adapter'
 import { webAdapter } from '../platforms/web/adapter'
 import { macosPlatformAdapter } from '../platforms/macos/platform-adapter'
 import { verifyFormalMacosFixtureIntegrity } from '../platforms/macos/formal-fixture'
+import { windowsWin32PlatformAdapter } from '../platforms/windows-win32/platform-adapter'
+import { verifyFormalWindowsWin32FixtureIntegrity } from '../platforms/windows-win32/formal-fixture'
 import { fixtureCatalog } from '../platforms/fixtures'
 import type { FixtureIntegrityResult } from '../platforms/fixtures'
 import { resolveTargetDeliveryPlan, type TargetDeliveryPlan } from '../platforms/delivery-plan'
@@ -156,6 +158,7 @@ const defaultAdapterByTarget: Readonly<Record<Target, PlatformAdapter>> = Object
   ios: iosAdapter,
   web: webAdapter,
   macos: macosPlatformAdapter as unknown as PlatformAdapter,
+  'windows-win32': windowsWin32PlatformAdapter as unknown as PlatformAdapter,
 })
 
 const defaults: DeliveryCompilerDependencies = {
@@ -170,6 +173,12 @@ const defaults: DeliveryCompilerDependencies = {
       expectedHash: 'formal-macos-fixture-pair',
       actualHash: 'formal-macos-fixture-pair',
       valid: (await verifyFormalMacosFixtureIntegrity()).valid,
+    },
+    {
+      fixtureId: 'windows-win32-formal-delivery',
+      expectedHash: 'formal-windows-win32-fixture-pair',
+      actualHash: 'formal-windows-win32-fixture-pair',
+      valid: (await verifyFormalWindowsWin32FixtureIntegrity()).valid,
     },
     await verifyForegroundEffectsFixture(),
     ...(await verifyActiveSourceExample(project)),

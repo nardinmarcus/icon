@@ -324,6 +324,7 @@ export type TargetRecipeContext = Readonly<
   | { target: 'ios'; appearance?: 'dark' | 'tinted' }
   | { target: 'web'; subconfig?: 'maskable' }
   | { target: 'macos' }
+  | { target: 'windows-win32' }
 >
 
 export type AppliedRecipePresetProvenance = Readonly<{

@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { assertFixtureBundleInvariants, fixtureCatalog } from './catalog'
+import { formalWindowsWin32Fixture } from '../windows-win32/formal-fixture'
 
 describe('fixtureCatalog', () => {
   it('exposes one immutable spec and artifact contract per MVP platform', () => {
@@ -111,7 +112,7 @@ describe('fixtureCatalog', () => {
 
   it('keeps the Windows Win32 candidate closed, dormant, and free of MSIX and WinUI output', () => {
     const bundle = fixtureCatalog.get('windows-win32')
-    if (bundle.spec.platform !== 'windows-win32') throw new Error('Expected Windows Win32 fixture.')
+    if (bundle.spec.fixtureId !== 'windows-win32-ico-spec') throw new Error('Expected Windows Win32 candidate fixture.')
 
     expect(bundle.spec.spec.candidateStatus).toBe('governed-dormant')
     expect(bundle.spec.spec.defaultEnabled).toBe(false)
@@ -122,6 +123,24 @@ describe('fixtureCatalog', () => {
     expect(bundle.artifacts.artifacts.some(({ pathTemplate }) => /msix|winui/i.test(pathTemplate))).toBe(false)
     expect(fixtureCatalog.resolveArtifacts('windows-win32', 'mvp', { targetEnabled: true }))
       .toEqual(bundle.artifacts.artifacts)
+  })
+
+  it('exposes the formal Windows Win32 delivery fixture as the supported contract with validated acceptance', () => {
+    if (formalWindowsWin32Fixture.spec.fixtureId !== 'windows-win32-delivery') {
+      throw new Error('Expected formal Windows Win32 fixture.')
+    }
+
+    expect('candidateStatus' in formalWindowsWin32Fixture.spec.spec).toBe(false)
+    expect('officialWindowsToolchainAcceptance' in formalWindowsWin32Fixture.spec.spec).toBe(false)
+    expect(formalWindowsWin32Fixture.spec.spec.ico.entries.map(({ widthPx }) => widthPx)).toEqual([16, 24, 32, 48, 256])
+    expect(formalWindowsWin32Fixture.spec.platformVersion.acceptance).toBe(
+      'Official Windows toolchain acceptance validated',
+    )
+    const ruleIds = formalWindowsWin32Fixture.spec.rules.map(({ ruleId }) => ruleId)
+    expect(ruleIds).toContain('windows-win32.official-toolchain-acceptance-validated')
+    expect(ruleIds).not.toContain('windows-win32.official-toolchain-acceptance-pending')
+    expect(formalWindowsWin32Fixture.artifacts.artifacts.some(({ pathTemplate }) => /msix|winui/i.test(pathTemplate)))
+      .toBe(false)
   })
 
   it('exposes the exact integrity-checked calibration guide identities and geometry', async () => {

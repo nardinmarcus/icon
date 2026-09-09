@@ -32,6 +32,13 @@
       "select AppIcon as the target App Icon set in Xcode",
       "every 1x and 2x slot for 16, 32, 128, 256, and 512 point sizes",
       "flattened AppIcon PNG files and Contents.json only"
+    ],
+    "windows-win32": [
+      "Copy the windows-win32 directory into the Win32 application project",
+      "Compile app.rc with the official Windows resource compiler",
+      "IDI_APP_ICON",
+      "16, 24, 32, 48, and 256",
+      "Flattened ICO and resource integration files only"
     ]
   }
 }

@@ -54,8 +54,8 @@
 
 | 状态 | 当前事实 |
 |---|---|
-| Supported Targets | Android、iOS、Web；新项目默认全部启用。`macos` 也是 Supported，但新项目默认关闭；显式启用后进入 Preview、Delivery Compiler、Download Review、Artifact Gallery、Icon Doctor 和原子 Download，并交付正式 AppIcon Asset Catalog。 |
-| Reserved Targets | `windows-win32`。候选 compiler、fixture、materializer 与验证 harness 已存在，但 registry 仍标记 `reserved`；在 #125 完成官方工具链和完整 Workbench 验收前不可启用、不可称 Supported。 |
+| Supported Targets | Android、iOS、Web；新项目默认全部启用。`macos` 与 `windows-win32` 也是 Supported，但新项目默认关闭；显式启用后进入 Preview、Delivery Compiler、Download Review、Artifact Gallery、Icon Doctor 和原子 Download，分别交付正式 AppIcon Asset Catalog 与正式 Win32 ICO/resource 交付。 |
+| Reserved Targets | 当前无 Reserved Target。Windows Win32 的 candidate compiler、fixture、materializer 与验证 harness 已由 #125 官方工具链验收（WINDOWS_NATIVE_RUN_TERMINAL/v1.3 PASS）后晋级为 default-off Supported Target；历史 candidate fixture 仅作为候选边界保留。 |
 | 已进入 Workbench | 中英文 Display Locale、System/Light/Dark Appearance、命令 registry 与快捷键帮助、Scenario Gallery、Manifest-backed Download Review、active-target Artifact Gallery、Project Share、A/B Compare、Layers、Icon Doctor Fix、snapshot-bound Live Preflight、Pasted SVG，以及 PNG Extras Bundle 双语 Workbench。 |
 | 已有部分核心、尚未形成完整用户能力 | #109 的 lazy Enabled Target coordinator 已合入，但 App 表面仍只完整展示 active target；#116 的 Unicode grapheme policy；#117 的 preset catalog/diff/apply-by-value domain；#118 的 deterministic PNG compiler/service 与双语 Workbench 已存在，但显式 Cancel/focus 与 maximum-request performance authority 未闭合；#120 的 Extras SVG eligibility/serializer core；#122/#124 及后续合入的 macOS/Windows candidate infrastructure。 |
 | 仍需闭合 | #84、#109、#114、#116–#121、#123、#125、#126，以及 triage 后继续保留的原始 backlog。#118 已提供 1–20 个唯一正方形 PNG 尺寸、inventory/provenance 与六类双语验证错误；PR #174 已关闭且未合入，因此 current `main` 仍缺显式 Cancel/focus，最大请求性能阈值也没有 authority。 |
@@ -140,7 +140,7 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 - URL 配方分享；项目分享只使用 `.icon-project`。
 - Badge 资产导出。系统通知 badge 以后只能作为 `PreviewContext` 模拟层。
 - Apple Icon Composer 原生文件生成承诺。
-- 当前 Supported Target 包含 opt-in 的 macOS，但不包含 Windows、watchOS、tvOS 或 Android TV；Windows Win32 仍由 #100 明确承诺为独立 Target Slice，其他平台仍延期。visionOS 不在已承诺路线中。
+- 当前 Supported Target 包含 opt-in 的 macOS 与 Windows Win32，但不包含 watchOS、tvOS 或 Android TV；其他平台仍延期。visionOS 不在已承诺路线中。
 - AI 生成或任何需要上传当前素材的能力。
 
 ### 4.3 #100 后续已承诺闭环
@@ -150,7 +150,7 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 1. **交付检查闭环**：#111 已交付 canonical Icon Doctor Live Preflight 并关闭；#109 的 lazy Enabled Target coordinator 已合入，仍需补齐 App 表面的全部 Enabled Targets Gallery。
 2. **受控创作与工作流**：#115 已交付经同一 safe-SVG 合同的 Pasted SVG 并关闭；#114 补真实支持设备 Share Sheet 证据；#116 完成 Unicode Text 与 Registered Fonts；#117 完成 preset diff、UI、Undo/Redo、recovery 与 Save/Open 生命周期。
 3. **独立 Extras Compiler**：#118 已合入 deterministic PNG compiler/service、双语 Workbench 与六类请求错误，仍需闭合显式 Cancel/focus 和有 authority 的 maximum-request performance 验收；其关闭后 #119 与 #120 可并行补齐 deterministic WebP 和完整 SVG 闭环；#121 最后关闭三格式最大请求、archive bound、取消和性能合同。Extras 始终独立于平台 Delivery Manifest 与 Download。
-4. **独立平台 Target Slices**：macOS Asset Catalog 已以 default-off Supported Target 进入 Workbench；#125 继续完成 Windows Win32 的官方工具链验收与 Workbench enablement。它们不与 watchOS/tvOS/Android TV 捆绑成一次批次。
+4. **独立平台 Target Slices**：macOS Asset Catalog 与 Windows Win32 ICO/resource 交付均已以 default-off Supported Target 进入 Workbench；#125 的 UI integration slice 已合入。它们不与 watchOS/tvOS/Android TV 捆绑成一次批次。
 5. **跨能力收口**：所有前置 Issue 关闭后，由 #126 做代表性的 real-build、offline、accessibility、performance 与 cross-browser 一致性验证；不把这些高成本门禁复制到每个普通 Issue。
 
 #99 继续承载明确延期的通用创作能力，例如任意旋转/翻转、渐变与纹理扩展、任意 mask、badge、丰富文字布局和通用图层编辑器。它们只有经过独立 compiler-first 规格与子票后才进入交付；AI source generator、Apple layered Icon Composer、watchOS/tvOS/Android TV 等也保持 deferred，不属于 #100 当前闭环。
@@ -172,7 +172,7 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 ### 5.2 目标生命周期
 
 - 新项目默认启用三目标。
-- 当前 registry 的 Supported Targets 是 Android、iOS、Web 与 default-off `macos`；`windows-win32` 是 Reserved，不能通过 UI 或项目迁移启用。
+- 当前 registry 的 Supported Targets 是 Android、iOS、Web 与 default-off `macos`、`windows-win32`；无 Reserved Target。
 - Remove target 实际为禁用：排除预览矩阵与导出，但保留该目标覆盖。
 - Reset target 才清除其覆盖；该操作进入 Undo 历史。
 - Download 总是处理全部启用目标；用户必须显式禁用目标，不能由导出器自动跳过。
@@ -350,10 +350,10 @@ Canvas、ImageBitmap、Object URL、preview data URL、Gallery 选择、compiler
 
 Maskable 使用独立的 scale/position/background 稀疏覆盖与 safe-zone 视图；当前 W3C 基线以图标中心、半径为尺寸 40% 的圆作为 safe zone，并写入 fixture。产品不编辑或生成用户的完整 PWA manifest。
 
-### 8.5 macOS Supported / Windows Reserved Target
+### 8.5 macOS / Windows Win32 Supported Targets
 
 - `macos`：按 ADR 0003 固定为完整多尺寸 AppIcon Asset Catalog。正式 fixture、正式 adapter、integration guidance 与验证 infrastructure 已形成 default-off Supported Target；历史 candidate compiler 与 fixture 仍仅供其明确候选边界使用。
-- `windows-win32`：按 ADR 0002 固定为 closed multi-image ICO 与 Win32 resource integration。#124/canonical main 已有 candidate compiler、fixture、materializer、integration files 与验证 infrastructure；只有 #125 的 official Windows toolchain acceptance 和完整 Workbench enablement 关闭后才进入 Supported registry。
+- `windows-win32`：按 ADR 0002 固定为 closed multi-image ICO 与 Win32 resource integration。#125 的官方工具链验收（run 33624271678 PASS）后，正式 delivery fixture、正式 adapter、integration guidance 与验证 infrastructure 已形成 default-off Supported Target；历史 candidate compiler 与 fixture 仍仅供其明确候选边界使用。
 - 两者默认关闭，旧项目迁移不得静默启用；一个平台的缺失工具链或失败不得弱化另一个平台的独立验收，也不得影响 Android/iOS/Web 的 Supported 状态。
 
 ## 9. Icon Doctor 与原子导出
@@ -698,7 +698,7 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 | Service Worker 旧缓存 | 版本化 cache、恢复快照回读、关键更新持久阻断、回滚演练 |
 | Apple 原生格式不稳定 | 只使用公开格式；否则交付经验证的 handoff bundle |
 | 浏览器能力不一致 | 受支持浏览器必须有兼容路径；做不到就不进入支持矩阵 |
-| 扩展平台范围膨胀 | 当前 Supported Targets 为 Android、iOS、Web 与 default-off macOS；Windows Win32 仍须通过完整 Target Slice 独立晋级，其他平台保持 deferred |
+| 扩展平台范围膨胀 | 当前 Supported Targets 为 Android、iOS、Web 与 default-off macOS、Windows Win32；新平台仍须通过完整 Target Slice 独立晋级，其他平台保持 deferred |
 | 项目长期不可读 | 永久迁移链、内嵌关键素材、未知 schema 只读恢复 |
 | AI 破坏隐私边界 | MVP 不接入；未来逐项披露发送内容并按项目会话授权 |
 
@@ -745,7 +745,7 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 
 - Apple layered Icon Composer 只有在公开格式与当前 Xcode 真实验证闭合后，才可称原生文件；否则只能交付并诚实命名 handoff bundle。
 - #99 中的任意旋转/翻转、额外渐变/纹理、任意 mask、badge、丰富文字布局、任意字体与通用图层编辑器保持 deferred，不是 #100 或 Public MVP 的隐性完成条件。
-- watchOS、tvOS、Android TV、MSIX、WinUI 和 AI source generator 均等待独立 compiler-first 规格；macOS Asset Catalog 与 Windows Win32 不再等待这些平台，可分别由 #123/#125 晋级。
+- watchOS、tvOS、Android TV、MSIX、WinUI 和 AI source generator 均等待独立 compiler-first 规格；macOS Asset Catalog 与 Windows Win32 已分别晋级，不再等待这些平台。
 - Badge 始终只作系统预览模拟；Play Store Banner 与 visionOS 不进入当前承诺范围。
 
 ## 18. 官方规范基线

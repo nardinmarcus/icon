@@ -252,6 +252,14 @@ export function createFixtureBundle(
   if (expectedMacosArtifactFixtureId && artifacts.fixtureId !== expectedMacosArtifactFixtureId) {
     throw new Error(`Mismatched macOS fixture identities: ${spec.fixtureId} and ${artifacts.fixtureId}.`)
   }
+  const expectedWindowsArtifactFixtureId = spec.fixtureId === 'windows-win32-ico-spec'
+    ? 'windows-win32-mvp-artifacts'
+    : spec.fixtureId === 'windows-win32-delivery'
+      ? 'windows-win32-delivery-mvp-artifacts'
+      : undefined
+  if (expectedWindowsArtifactFixtureId && artifacts.fixtureId !== expectedWindowsArtifactFixtureId) {
+    throw new Error(`Mismatched Windows Win32 fixture identities: ${spec.fixtureId} and ${artifacts.fixtureId}.`)
+  }
   assertFixtureBundleInvariants(spec, artifacts)
   return deepFreeze({ platform: spec.platform, spec, artifacts })
 }

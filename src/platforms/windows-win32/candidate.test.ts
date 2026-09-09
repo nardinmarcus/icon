@@ -9,7 +9,6 @@ import {
   validateWindowsWin32CandidateDoctorReport,
   type WindowsWin32CandidateDoctorReport,
 } from '../../diagnostics/windows-win32-candidate'
-import { exportService } from '../../export/export-project'
 import { concatBytes, writeUint32BigEndian } from '../../export/bytes'
 import { crc32 } from '../../export/crc32'
 import { encodeRgbaPng } from '../../export/png'
@@ -194,9 +193,6 @@ describe('Windows Win32 governed candidate Target Slice', () => {
       expect.objectContaining({ fixtureId: 'windows-win32-ico-spec', valid: true }),
       expect.objectContaining({ fixtureId: 'windows-win32-mvp-artifacts', valid: true }),
     ])
-    await expect(exportService.exportProject(project())).rejects.toMatchObject({
-      code: 'export.target-unsupported',
-    })
     await expect(createWindowsWin32CandidateCompiler().createAttempt(createDefaultProject(source())))
       .rejects.toMatchObject({ code: 'windows-win32.candidate.opt-in-required' })
   })

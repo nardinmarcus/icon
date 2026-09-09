@@ -23,6 +23,7 @@ import type {
 } from '../model/types'
 import { fixtureCatalog } from '../platforms/fixtures'
 import { formalMacosFixture } from '../platforms/macos/formal-fixture'
+import { formalWindowsWin32Fixture } from '../platforms/windows-win32/formal-fixture'
 import {
   projectFileV1Schema,
   projectFileV2Schema,
@@ -128,9 +129,7 @@ function currentFixtureBaselines(
   const catalogBaselines = fixtureCatalog.list()
     .filter((bundle) => (
       bundle.platform !== 'macos'
-      && (bundle.platform !== 'windows-win32'
-      || enabledTargets.includes(bundle.platform)
-      )
+      && bundle.platform !== 'windows-win32'
     ))
     .flatMap((bundle) => [
       {
@@ -166,7 +165,25 @@ function currentFixtureBaselines(
         },
       ]
     : []
-  return [...catalogBaselines, ...formalMacosBaselines]
+  const formalWindowsBaselines = enabledTargets.includes('windows-win32')
+    ? [
+        {
+          fixtureId: formalWindowsWin32Fixture.spec.fixtureId,
+          fixtureVersion: formalWindowsWin32Fixture.spec.fixtureVersion,
+          fixtureHash: formalWindowsWin32Fixture.spec.fixtureHash,
+          platform: 'windows-win32' as const,
+          kind: 'spec' as const,
+        },
+        {
+          fixtureId: formalWindowsWin32Fixture.artifacts.fixtureId,
+          fixtureVersion: formalWindowsWin32Fixture.artifacts.fixtureVersion,
+          fixtureHash: formalWindowsWin32Fixture.artifacts.fixtureHash,
+          platform: 'windows-win32' as const,
+          kind: 'artifact-contract' as const,
+        },
+      ]
+    : []
+  return [...catalogBaselines, ...formalMacosBaselines, ...formalWindowsBaselines]
     .sort((left, right) => left.fixtureId.localeCompare(right.fixtureId))
 }
 
