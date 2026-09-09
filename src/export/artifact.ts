@@ -2,6 +2,7 @@ import { IconError } from '../core/IconError'
 import type { Target } from '../model/types'
 import type { TargetDeliveryPlan } from '../platforms/delivery-plan'
 import type { ArtifactDefinition, PlatformFixtureBundle } from '../platforms/fixtures/schema'
+import type { DeliveryRenderObservation } from '../performance/metrics'
 
 export type ArtifactNode<TargetName extends string = Target> = Readonly<{
   artifactId: string
@@ -73,6 +74,7 @@ export type PlatformAdapter<
   render(
     plan: Plan,
     signal?: AbortSignal,
+    observation?: DeliveryRenderObservation,
   ): Promise<readonly ArtifactNode<AdapterArtifactTarget<TargetName>>[]>
 }>
 

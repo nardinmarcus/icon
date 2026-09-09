@@ -3,6 +3,7 @@ import { encodeRgbaPng } from '../export/png'
 import { quantizePathAlpha } from '../model/path-paint'
 import { canonicalSvgViewportEdges } from '../model/svg-viewport'
 import type { Color } from '../model/types'
+import type { DeliveryRasterObservation } from '../performance/metrics'
 import { foregroundEffectsFixture } from './effects'
 import { applyForegroundEffect } from './foreground-effects'
 import {
@@ -290,6 +291,7 @@ export function renderProjectPixels(project: RenderProject, options: RasterRende
 export function renderForegroundPng(
   project: RenderProject,
   options: Readonly<{ size: number; safeZoneRatio: number; monochrome?: boolean }>,
+  observation?: DeliveryRasterObservation,
 ): Uint8Array {
   const plan = createRenderPlan(project, {
     size: options.size,
@@ -297,21 +299,55 @@ export function renderForegroundPng(
     composition: 'foreground',
     monochrome: options.monochrome,
   })
-  return encodeRgbaPng(plan.viewport.width, plan.viewport.height, renderPlanPixels(plan))
+  const settle = observation?.begin(plan.viewport.width, plan.viewport.height)
+  try {
+    const bytes = encodeRgbaPng(plan.viewport.width, plan.viewport.height, renderPlanPixels(plan))
+    settle?.(true)
+    return bytes
+  } catch (caught) {
+    settle?.(false)
+    throw caught
+  }
 }
 
 export function renderBackgroundPng(
   project: RenderProject,
   options: Readonly<{ size: number; safeZoneRatio: number }>,
+  observation?: DeliveryRasterObservation,
 ): Uint8Array {
   const plan = createRenderPlan(project, {
     size: options.size,
     safeZoneRatio: options.safeZoneRatio,
     composition: 'background',
   })
-  return encodeRgbaPng(plan.viewport.width, plan.viewport.height, renderPlanPixels(plan))
+  const settle = observation?.begin(plan.viewport.width, plan.viewport.height)
+  try {
+    const bytes = encodeRgbaPng(plan.viewport.width, plan.viewport.height, renderPlanPixels(plan))
+    settle?.(true)
+    return bytes
+  } catch (caught) {
+    settle?.(false)
+    throw caught
+  }
 }
 
-export function renderProjectPng(project: RenderProject, options: RasterRenderOptions): Uint8Array {
-  return encodeRgbaPng(options.size, options.size, renderProjectPixels(project, options))
+export function renderProjectPng(
+  project: RenderProject,
+  options: RasterRenderOptions,
+  observation?: DeliveryRasterObservation,
+): Uint8Array {
+  const plan = createRenderPlan(project, {
+    size: options.size,
+    safeZoneRatio: options.safeZoneRatio,
+    clip: options.clip,
+  })
+  const settle = observation?.begin(plan.viewport.width, plan.viewport.height)
+  try {
+    const bytes = encodeRgbaPng(plan.viewport.width, plan.viewport.height, renderPlanPixels(plan))
+    settle?.(true)
+    return bytes
+  } catch (caught) {
+    settle?.(false)
+    throw caught
+  }
 }

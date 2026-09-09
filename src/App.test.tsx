@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type {
@@ -23,6 +23,12 @@ import type { CatalogIconRecord } from './source-icons/compiler'
 import type { DeliveryManifestRevision } from './export/delivery-manifest'
 import type { LivePreflightSnapshot } from './diagnostics/live-preflight'
 import type { ExtrasBundle } from './export/extras-compiler'
+import {
+  artifactGalleryQualificationGlobalNames,
+  performanceMetricNames,
+  readArtifactGalleryQualificationSnapshot,
+  resetArtifactGalleryQualificationState,
+} from './performance/metrics'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
 const sourceExamples = sourceExampleCatalog.list()
@@ -443,10 +449,23 @@ function testGalleryManifest(attemptId: string): DeliveryManifestRevision {
 function attemptGalleryCapabilitiesForTest(
   manifest: DeliveryManifestRevision,
   preparation: Promise<DeliveryManifestRevision> = Promise.resolve(manifest),
-): Pick<DeliveryCompilationAttempt, 'prepareTarget' | 'prioritizeTarget'> {
+  generation = 1,
+): Pick<
+  DeliveryCompilationAttempt,
+  'generation' | 'prepareTarget' | 'prioritizeTarget' | 'readDiagnostics'
+> {
   return {
+    generation,
     prepareTarget: vi.fn(() => preparation),
     prioritizeTarget: vi.fn(),
+    readDiagnostics: () => ({
+      generation,
+      attemptId: manifest.attemptId,
+      projectIdentity: `project-test-generation-${generation}`,
+      ownership: { adapterTransientBytes: 0, canonicalBytes: 0, owners: [] },
+      targetCompilations: { started: 0, settled: 0, inFlight: 0, maxInFlight: 0 },
+      rasters: { started: 0, completed: 0, inFlight: 0, maxInFlight: 0, invocations: [] },
+    }),
   }
 }
 
@@ -521,6 +540,12 @@ async function confirmDownloadReview(
 
 afterEach(() => {
   cleanup()
+  performance.clearMeasures()
+  performance.clearMarks()
+  resetArtifactGalleryQualificationState()
+  const qualificationRoot = globalThis as typeof globalThis & Record<string, unknown>
+  delete qualificationRoot[artifactGalleryQualificationGlobalNames.config]
+  delete qualificationRoot[artifactGalleryQualificationGlobalNames.bridge]
   window.localStorage.removeItem('icon.display-locale.v1')
   window.localStorage.removeItem('icon.appearance-preference.v1')
   document.documentElement.removeAttribute('data-workbench-appearance')
@@ -633,6 +658,44 @@ function criticalUpdateRuntime(targetVersion = '9.0.0'): PwaRuntime {
 }
 
 describe('App', () => {
+  it('exposes the production-import alpha bounds only to the qualification observer', async () => {
+    const qualificationRoot = globalThis as typeof globalThis & Record<string, unknown>
+    qualificationRoot[artifactGalleryQualificationGlobalNames.config] = {
+      schemaVersion: 1,
+      cohort: 'fixture-audit',
+      sampleIndex: -1,
+    }
+    const source = {
+      kind: 'raster' as const,
+      name: 'qualified-raster',
+      byteLength: 4,
+      originalMediaType: 'image/png' as const,
+      width: 2,
+      height: 2,
+      rgba: new Uint8ClampedArray(16).fill(255),
+      alphaBounds: { minX: 0, minY: 0, width: 2, height: 2 },
+      normalizedPng: new Uint8Array([1, 2, 3, 4]),
+      sha256: 'a'.repeat(64),
+    }
+    const project = createDefaultProject(source, { kind: 'upload' })
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save: vi.fn(async () => ({ mode: 'indexeddb' as const })),
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+
+    render(<App
+      recovery={recovery}
+      exporter={attemptExporterForTest(vi.fn())}
+    />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    expect(currentSourceSummary()).toHaveAttribute('data-source-alpha-bounds', '0,0,2,2')
+  })
+
   it('downloads one separately labeled PNG Extras Bundle from the bilingual Workbench surface', async () => {
     const bundle = testExtrasBundle()
     const extrasService = {
@@ -1815,6 +1878,79 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
     expect(screen.getByLabelText('Current source')).toHaveTextContent('No source selected')
     expect(clear).toHaveBeenCalledTimes(2)
+  })
+
+  it('measures successful project clear until the old preparation rejects with AbortError', async () => {
+    vi.stubGlobal(artifactGalleryQualificationGlobalNames.config, {
+      schemaVersion: 1,
+      cohort: 'cancel',
+      sampleIndex: 6,
+    })
+    resetArtifactGalleryQualificationState()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const manifest = {
+      ...testGalleryManifest('delivery-attempt-cancel-settle'),
+      isFinal: false,
+      entries: [],
+      targets: testGalleryManifest('delivery-attempt-cancel-settle').targets.map((state) => ({
+        ...state,
+        status: 'pending' as const,
+      })),
+    } satisfies DeliveryManifestRevision
+    const preparation = deferred<{
+      manifest: DeliveryManifestRevision
+      issues: readonly DoctorIssue[]
+    }>()
+    const cancel = vi.fn(() => preparation.reject(new DOMException('Cancelled.', 'AbortError')))
+    const prepare = vi.fn(() => preparation.promise)
+    const attempt: DeliveryCompilationAttempt = {
+      attemptId: manifest.attemptId,
+      projectIdentity: 'project-cancel-settle',
+      dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+      manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest, Promise.resolve(manifest), 7),
+      prepare,
+      finalize: vi.fn(),
+      cancel,
+      readArtifactBytes: vi.fn(),
+    }
+    const exporter = {
+      createAttempt: vi.fn(async () => attempt),
+      exportProject: vi.fn(),
+    } as unknown as typeof ExportService
+    const recovery = memoryRecovery().service
+    const { container } = render(<App exporter={exporter} recovery={recovery} />)
+    await uploadSvg(container, 'cancel-settle')
+    await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Project' }))
+
+    await waitFor(() => expect(cancel).toHaveBeenCalledOnce())
+    await waitFor(() => expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryCancelSettle,
+      'measure',
+    )).toHaveLength(1))
+    const measure = performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryCancelSettle,
+      'measure',
+    )[0] as PerformanceMeasure
+    expect(measure.detail).toMatchObject({
+      schemaVersion: 1,
+      cohort: 'cancel',
+      sampleIndex: 6,
+      projectIdentity: attempt.projectIdentity,
+      attemptId: attempt.attemptId,
+      generation: 7,
+      target: 'android',
+    })
+    expect(measure.duration).toBeGreaterThanOrEqual(0)
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(readArtifactGalleryQualificationSnapshot().gallery).toMatchObject({
+      ownedBytes: 0,
+      liveObjectUrls: 0,
+      owners: [],
+    })
+    expect(await screen.findByText('Project cleared · automatic recovery snapshot deleted')).toBeVisible()
   })
 
   it('suppresses a pending automatic save while recovery deletion is in flight', async () => {
@@ -3899,6 +4035,7 @@ describe('App', () => {
       projectIdentity: 'project-gallery-switch',
       dependencies: {} as DeliveryCompilationAttempt['dependencies'],
       manifest,
+      ...attemptGalleryCapabilitiesForTest(manifest),
       prepare: vi.fn(async () => ({ manifest, issues: [] })),
       prepareTarget,
       prioritizeTarget,
@@ -3983,6 +4120,7 @@ describe('App', () => {
       projectIdentity: 'project-fulfilled-target-lag',
       dependencies: {} as DeliveryCompilationAttempt['dependencies'],
       get manifest() { return latestPendingManifest },
+      ...attemptGalleryCapabilitiesForTest(latestPendingManifest),
       prepare: vi.fn(() => overallPreparation.promise),
       prepareTarget,
       prioritizeTarget: vi.fn(),
@@ -4011,6 +4149,354 @@ describe('App', () => {
     expect(gallery).toHaveAttribute('data-manifest-identity', latestPendingManifest.identity)
     expect(gallery).not.toHaveAttribute('data-manifest-identity', fulfilledReadyManifest.identity)
     expect(gallery.querySelector('[data-target-status]')).toHaveAttribute('data-target-status', 'pending')
+  })
+
+  it('records the native edit through distinct active-target and post-review preparation boundaries', async () => {
+    vi.stubGlobal(artifactGalleryQualificationGlobalNames.config, {
+      schemaVersion: 1,
+      cohort: 'treatment',
+      sampleIndex: 4,
+    })
+    resetArtifactGalleryQualificationState()
+    const initialManifest = testGalleryManifest('delivery-attempt-timing-initial')
+    const treatmentManifest = {
+      ...testGalleryManifest('delivery-attempt-timing-treatment'),
+      entries: testGalleryManifest('delivery-attempt-timing-treatment').entries.map((entry) => (
+        entry.artifactIdentity === 'android:second'
+          ? { ...entry, mediaType: 'image/png' }
+          : entry
+      )),
+    } satisfies DeliveryManifestRevision
+    const activeTargetManifest = {
+      ...treatmentManifest,
+      isFinal: false,
+      targets: treatmentManifest.targets.map((state) => state.target === 'android'
+        ? state
+        : { ...state, status: 'pending' as const }),
+      entries: treatmentManifest.entries.filter((entry) => entry.target === 'android'),
+    } satisfies DeliveryManifestRevision
+    const targetPreparation = deferred<DeliveryManifestRevision>()
+    const overallPreparation = deferred<{
+      manifest: DeliveryManifestRevision
+      issues: readonly DoctorIssue[]
+    }>()
+    let treatmentSettled = false
+    const prepareTreatmentTarget = vi.fn((target: ProjectDocument['enabledTargets'][number]) => (
+      target === 'android' && !treatmentSettled
+        ? targetPreparation.promise
+        : Promise.resolve(treatmentManifest)
+    ))
+    const initialAttempt: DeliveryCompilationAttempt = {
+      attemptId: initialManifest.attemptId,
+      projectIdentity: 'project-timing-initial',
+      dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+      manifest: initialManifest,
+      ...attemptGalleryCapabilitiesForTest(initialManifest),
+      prepare: vi.fn(async () => ({ manifest: initialManifest, issues: [] })),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(() => new Uint8Array([1, 2, 3, 4])),
+    }
+    const treatmentAttempt: DeliveryCompilationAttempt = {
+      attemptId: treatmentManifest.attemptId,
+      projectIdentity: 'project-timing-treatment',
+      dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+      get manifest() { return treatmentSettled ? treatmentManifest : activeTargetManifest },
+      ...attemptGalleryCapabilitiesForTest(activeTargetManifest, targetPreparation.promise, 2),
+      prepareTarget: prepareTreatmentTarget,
+      prepare: vi.fn(() => overallPreparation.promise),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn((artifactIdentity: string) => (
+        artifactIdentity === 'android:second'
+          ? new Uint8Array([5, 6])
+          : new Uint8Array([5, 6, 7, 8])
+      )),
+    }
+    const createAttempt = vi.fn(async (_project: ProjectDocument, options = {}) => {
+      const attempt = createAttempt.mock.calls.length === 1 ? initialAttempt : treatmentAttempt
+      ;(options as Parameters<(typeof ExportService)['createAttempt']>[1])?.onManifest?.(attempt.manifest)
+      return attempt
+    })
+    const exporter = { createAttempt, exportProject: vi.fn() } as unknown as typeof ExportService
+    vi.stubGlobal('URL', {
+      createObjectURL: vi.fn(() => 'blob:timing-preview'),
+      revokeObjectURL: vi.fn(),
+    })
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'timing-boundaries')
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+
+    const dropShadow = screen.getByRole('radio', { name: 'Drop Shadow' })
+    const click = createEvent.click(dropShadow)
+    Object.defineProperty(click, 'timeStamp', { value: performance.now() })
+    fireEvent(dropShadow, click)
+    await waitFor(() => expect(createAttempt).toHaveBeenCalledTimes(2))
+
+    await act(async () => {
+      targetPreparation.resolve(activeTargetManifest)
+      await targetPreparation.promise
+    })
+    await waitFor(() => expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryActiveTargetPrepare,
+      'measure',
+    )).toHaveLength(1))
+    expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryAllTargetsPrepare,
+      'measure',
+    )).toHaveLength(0)
+
+    const preview = await waitFor(() => {
+      const image = screen.getByRole('region', { name: 'Artifact Gallery' }).querySelector('img')
+      expect(image).toBeInTheDocument()
+      return image as HTMLImageElement
+    })
+    Object.defineProperties(preview, {
+      complete: { configurable: true, value: true },
+      naturalWidth: { configurable: true, value: 512 },
+    })
+    fireEvent.load(preview)
+    await waitFor(() => expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryCompletedPreviewVisible,
+      'measure',
+    )).toHaveLength(1))
+    fireEvent.load(preview)
+    expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryCompletedPreviewVisible,
+      'measure',
+    )).toHaveLength(1)
+    const ownership = readArtifactGalleryQualificationSnapshot().gallery
+    expect(ownership.owners.filter(({ generation }) => generation === 2)).toEqual([
+      expect.objectContaining({ role: 'blob', byteLength: 4 }),
+    ])
+    expect(ownership.liveObjectUrls).toBe(1)
+    expect(ownership.maxLiveObjectUrls).toBe(1)
+    // The measured settle re-creates the completed-preview state with the
+    // prepared timestamp, which recycles the previous blob URL and lease
+    // (revoke/release first, then a fresh acquire/publish cycle) while keeping
+    // exactly one live object URL and one blob owner for the generation.
+    expect(ownership.events.filter(({ generation }) => generation === 2).map(({ action }) => action)).toEqual([
+      'acquire',
+      'acquire',
+      'acquire',
+      'url-publish',
+      'release',
+      'release',
+      'url-revoke',
+      'release',
+      'acquire',
+      'acquire',
+      'acquire',
+      'url-publish',
+      'release',
+      'release',
+    ])
+
+    await act(async () => {
+      treatmentSettled = true
+      overallPreparation.resolve({ manifest: treatmentManifest, issues: [] })
+      await overallPreparation.promise
+    })
+    await waitFor(() => expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryAllTargetsPrepare,
+      'measure',
+    )).toHaveLength(1))
+    const activeMeasure = performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryActiveTargetPrepare,
+      'measure',
+    )[0] as PerformanceMeasure
+    const allMeasure = performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryAllTargetsPrepare,
+      'measure',
+    )[0] as PerformanceMeasure
+    expect(activeMeasure.detail).toMatchObject({
+      schemaVersion: 1,
+      cohort: 'treatment',
+      sampleIndex: 4,
+      projectIdentity: treatmentAttempt.projectIdentity,
+      attemptId: treatmentAttempt.attemptId,
+      generation: 2,
+      target: 'android',
+    })
+    expect(allMeasure.detail).toMatchObject({
+      projectIdentity: treatmentAttempt.projectIdentity,
+      attemptId: treatmentAttempt.attemptId,
+      generation: 2,
+    })
+    expect(activeMeasure.startTime).toBe(allMeasure.startTime)
+    expect(allMeasure.duration).toBeGreaterThanOrEqual(activeMeasure.duration)
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Artifact Gallery' }))
+      .toHaveAttribute('data-gallery-phase', 'prepared'))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Artifact Gallery' }))
+      .toHaveAttribute('data-doctor-state', 'prepared'))
+
+    const clickWithTimelineTimestamp = (element: HTMLElement) => {
+      const event = createEvent.click(element)
+      Object.defineProperty(event, 'timeStamp', { value: performance.now() })
+      fireEvent(element, event)
+    }
+    clickWithTimelineTimestamp(screen.getByRole('button', { name: 'Preview Web' }))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Artifact Gallery' }))
+      .getByText('web', { selector: 'code' })).toBeVisible())
+    await waitFor(() => expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGallerySelectionPaint,
+      'measure',
+    )).toHaveLength(1))
+
+    clickWithTimelineTimestamp(screen.getByRole('button', { name: 'Preview Android' }))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Artifact Gallery' }))
+      .getByText('android', { selector: 'code' })).toBeVisible())
+    await waitFor(() => expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGallerySelectionPaint,
+      'measure',
+    )).toHaveLength(2))
+
+    const currentGallery = screen.getByRole('region', { name: 'Artifact Gallery' })
+    const summary = currentGallery.querySelector('summary')
+    if (!summary) throw new Error('Artifact Gallery summary is missing.')
+    fireEvent.click(summary)
+    const secondArtifact = within(currentGallery).getByRole('option', { name: /mipmap\/second\.png/ })
+    clickWithTimelineTimestamp(secondArtifact)
+    await waitFor(() => expect(secondArtifact).toHaveAttribute('aria-selected', 'true'))
+    await waitFor(() => expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGallerySelectionPaint,
+      'measure',
+    )).toHaveLength(3))
+    const selectionDetails = (performance.getEntriesByName(
+      performanceMetricNames.artifactGallerySelectionPaint,
+      'measure',
+    ) as PerformanceMeasure[]).map(({ detail }) => detail)
+    expect(selectionDetails).toEqual([
+      expect.objectContaining({ operation: 'target', target: 'web', generation: 2 }),
+      expect.objectContaining({ operation: 'target', target: 'android', generation: 2 }),
+      expect.objectContaining({
+        operation: 'artifact',
+        target: 'android',
+        artifactIdentity: 'android:second',
+        generation: 2,
+      }),
+    ])
+  })
+
+  it('re-creates the completed-preview measurement when the measured prepare settles after an earlier preview load', async () => {
+    vi.stubGlobal(artifactGalleryQualificationGlobalNames.config, {
+      schemaVersion: 1,
+      cohort: 'treatment',
+      sampleIndex: 5,
+    })
+    resetArtifactGalleryQualificationState()
+    const initialManifest = testGalleryManifest('delivery-attempt-preview-early-initial')
+    const treatmentManifest = testGalleryManifest('delivery-attempt-preview-early-treatment')
+    const activeTargetManifest = {
+      ...treatmentManifest,
+      isFinal: false,
+      targets: treatmentManifest.targets.map((state) => state.target === 'android'
+        ? state
+        : { ...state, status: 'pending' as const }),
+      entries: treatmentManifest.entries.filter((entry) => entry.target === 'android'),
+    } satisfies DeliveryManifestRevision
+    const targetPreparation = deferred<DeliveryManifestRevision>()
+    let blobSequence = 0
+    const initialAttempt: DeliveryCompilationAttempt = {
+      attemptId: initialManifest.attemptId,
+      projectIdentity: 'project-preview-early-initial',
+      dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+      manifest: initialManifest,
+      ...attemptGalleryCapabilitiesForTest(initialManifest),
+      prepare: vi.fn(async () => ({ manifest: initialManifest, issues: [] })),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(() => new Uint8Array([1, 2, 3, 4])),
+    }
+    const treatmentAttempt: DeliveryCompilationAttempt = {
+      attemptId: treatmentManifest.attemptId,
+      projectIdentity: 'project-preview-early-treatment',
+      dependencies: {} as DeliveryCompilationAttempt['dependencies'],
+      manifest: activeTargetManifest,
+      ...attemptGalleryCapabilitiesForTest(activeTargetManifest, targetPreparation.promise, 2),
+      prepare: vi.fn(async () => ({ manifest: treatmentManifest, issues: [] })),
+      finalize: vi.fn(),
+      cancel: vi.fn(),
+      readArtifactBytes: vi.fn(() => new Uint8Array([5, 6, 7, 8])),
+    }
+    const createAttempt = vi.fn(async (_project: ProjectDocument, options = {}) => {
+      const attempt = createAttempt.mock.calls.length === 1 ? initialAttempt : treatmentAttempt
+      ;(options as Parameters<(typeof ExportService)['createAttempt']>[1])?.onManifest?.(attempt.manifest)
+      return attempt
+    })
+    const exporter = { createAttempt, exportProject: vi.fn() } as unknown as typeof ExportService
+    vi.stubGlobal('URL', {
+      createObjectURL: vi.fn(() => `blob:preview-early-${++blobSequence}`),
+      revokeObjectURL: vi.fn(),
+    })
+    const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
+    await uploadSvg(container, 'timing-boundaries')
+    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
+
+    const dropShadow = screen.getByRole('radio', { name: 'Drop Shadow' })
+    const click = createEvent.click(dropShadow)
+    Object.defineProperty(click, 'timeStamp', { value: performance.now() })
+    fireEvent(dropShadow, click)
+    await waitFor(() => expect(createAttempt).toHaveBeenCalledTimes(2))
+
+    // The real pipeline publishes the active-target manifest (phase 'prepared')
+    // before the measured prepare settles, so the first preview load carries no
+    // visibleStartedAt and must not record the measure.
+    const firstPreview = await waitFor(() => {
+      const image = gallery.querySelector('img')
+      expect(image).not.toBeNull()
+      return image as HTMLImageElement
+    })
+    Object.defineProperties(firstPreview, {
+      complete: { configurable: true, value: true },
+      naturalWidth: { configurable: true, value: 512 },
+    })
+    fireEvent.load(firstPreview)
+    expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryCompletedPreviewVisible,
+      'measure',
+    )).toHaveLength(0)
+    const firstPreviewSrc = firstPreview.getAttribute('src')
+
+    await act(async () => {
+      targetPreparation.resolve(activeTargetManifest)
+      await targetPreparation.promise
+    })
+    await waitFor(() => expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryActiveTargetPrepare,
+      'measure',
+    )).toHaveLength(1))
+
+    // The settle must re-create the preview state with the prepared timestamp
+    // (fresh blob URL), so the next load records exactly one measure.
+    const secondPreview = await waitFor(() => {
+      const currentGallery = screen.getByRole('region', { name: 'Artifact Gallery' })
+      const image = currentGallery.querySelector('img')
+      if (!image || image.getAttribute('src') === firstPreviewSrc) {
+        throw new Error('Completed-preview state was not re-created after the measured settle.')
+      }
+      return image as HTMLImageElement
+    })
+    Object.defineProperties(secondPreview, {
+      complete: { configurable: true, value: true },
+      naturalWidth: { configurable: true, value: 512 },
+    })
+    fireEvent.load(secondPreview)
+    await waitFor(() => expect(performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryCompletedPreviewVisible,
+      'measure',
+    )).toHaveLength(1))
+    const previewMeasure = performance.getEntriesByName(
+      performanceMetricNames.artifactGalleryCompletedPreviewVisible,
+      'measure',
+    )[0] as PerformanceMeasure
+    expect(previewMeasure.detail).toMatchObject({
+      attemptId: treatmentAttempt.attemptId,
+      generation: 2,
+      target: 'android',
+    })
   })
 
   it("keeps each Enabled Target's Artifact Gallery state honest before terminal failure and preserves the terminal failure override", async () => {
@@ -4068,6 +4554,7 @@ describe('App', () => {
       projectIdentity: 'project-target-truth-live',
       dependencies: {} as DeliveryCompilationAttempt['dependencies'],
       get manifest() { return currentManifest },
+      ...attemptGalleryCapabilitiesForTest(androidReadyManifest),
       prepare,
       prepareTarget,
       prioritizeTarget,
@@ -4500,6 +4987,12 @@ describe('App', () => {
   })
 
   it('keeps Gallery selection read-only and revokes display URLs when selection changes and on unmount', async () => {
+    vi.stubGlobal(artifactGalleryQualificationGlobalNames.config, {
+      schemaVersion: 1,
+      cohort: 'selection-lifecycle',
+      sampleIndex: 8,
+    })
+    resetArtifactGalleryQualificationState()
     const manifest = testGalleryManifest('delivery-attempt-gallery-lifecycle')
     const projectArguments: ProjectDocument[] = []
     const attempt = {
@@ -4544,6 +5037,11 @@ describe('App', () => {
     fireEvent.click(within(gallery).getByRole('option', { name: /mipmap\/second\.png/ }))
 
     await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:gallery-first'))
+    expect(readArtifactGalleryQualificationSnapshot().gallery).toMatchObject({
+      ownedBytes: 0,
+      liveObjectUrls: 0,
+      owners: [],
+    })
     expect(createObjectURL).toHaveBeenCalledOnce()
     expect(exporter.createAttempt).toHaveBeenCalledOnce()
     expect(projectArguments).toEqual([originalProject])
@@ -4551,8 +5049,27 @@ describe('App', () => {
 
     fireEvent.click(within(gallery).getByRole('option', { name: /mipmap\/first\.png/ }))
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(2))
+    const ownership = readArtifactGalleryQualificationSnapshot().gallery
+    const publications = ownership.events.filter(({ action }) => action === 'url-publish')
+    expect(publications).toHaveLength(2)
+    const oldBlobRelease = ownership.events.find((event) => (
+      event.leaseId === publications[0].leaseId
+      && event.action === 'release'
+      && event.role === 'blob'
+    ))
+    expect(oldBlobRelease?.sequence).toBeLessThan(publications[1].sequence)
+    expect(ownership).toMatchObject({
+      ownedBytes: 4,
+      liveObjectUrls: 1,
+      maxLiveObjectUrls: 1,
+    })
     view.unmount()
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:gallery-first')
+    expect(readArtifactGalleryQualificationSnapshot().gallery).toMatchObject({
+      ownedBytes: 0,
+      liveObjectUrls: 0,
+      owners: [],
+    })
   })
 
   it('suppresses late Manifest, Doctor and byte publication from a superseded eager attempt', async () => {

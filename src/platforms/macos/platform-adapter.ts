@@ -61,10 +61,10 @@ export const macosPlatformAdapter: MacosPlatformAdapter = Object.freeze({
   target: 'macos',
   renderer: macosFormalRendererDeclaration,
   encoders: Object.freeze([pngEncoderDeclaration, textEncoderDeclaration]),
-  async render(plan, signal) {
+  async render(plan, signal, observation) {
     const nodes: MacosFormalArtifactNode[] = []
     try {
-      for (const draft of compileMacosAppIconDrafts(plan, signal)) {
+      for (const draft of compileMacosAppIconDrafts(plan, signal, observation)) {
         signal?.throwIfAborted()
         nodes.push(await createMacosFormalArtifactNode({ plan, ...draft }))
       }

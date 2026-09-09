@@ -5,6 +5,7 @@ import { createDefaultProject, snapshotProject } from '../../model/project'
 import { renderProjectPng } from '../../render/raster'
 import { resolveTargetDeliveryPlan } from '../delivery-plan'
 import { iosAdapter } from './adapter'
+import type { DeliveryRenderObservation } from '../../performance/metrics'
 
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z" fill="#fff"/></svg>'
 
@@ -72,6 +73,47 @@ async function source() {
 }
 
 describe('iOS adapter', () => {
+  it('attributes enabled Any, Dark, and Tinted outputs as exactly three encoded rasters', async () => {
+    const base = createDefaultProject(await source())
+    const project = snapshotProject({
+      ...base,
+      enabledTargets: ['ios'],
+      overrides: {
+        ios: {
+          appearances: {
+            dark: {
+              enabled: true,
+              recipe: { background: { kind: 'solid', color: { red: 0, green: 0, blue: 0, alpha: 0 } } },
+            },
+            tinted: { enabled: true, recipe: {} },
+          },
+        },
+      },
+    })
+    const invocations: Array<Readonly<{ artifactId: string; width: number; height: number }>> = []
+    const completed = vi.fn()
+    const observation: DeliveryRenderObservation = {
+      raster(metadata) {
+        return {
+          begin(width, height) {
+            invocations.push({ ...metadata, width, height })
+            return completed
+          },
+        }
+      },
+    }
+
+    await iosAdapter.render(resolveTargetDeliveryPlan(project, 'ios'), undefined, observation)
+
+    expect(invocations.map(({ artifactId }) => artifactId)).toEqual([
+      'ios-appicon-any',
+      'ios-appicon-dark',
+      'ios-appicon-tinted',
+    ])
+    expect(completed).toHaveBeenCalledTimes(3)
+    expect(completed).toHaveBeenCalledWith(true)
+  })
+
   it('keeps the default Any PNG and Contents bytes compatible while using the MVP profile', async () => {
     const project = snapshotProject({ ...createDefaultProject(await source()), enabledTargets: ['ios'] })
     const plan = resolveTargetDeliveryPlan(project, 'ios')

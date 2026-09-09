@@ -14,7 +14,7 @@ export const androidAdapter: PlatformAdapter<'android'> = Object.freeze({
   target: 'android',
   renderer: androidRendererDeclaration,
   encoders: Object.freeze([pngEncoderDeclaration, textEncoderDeclaration]),
-  async render(plan, signal): Promise<readonly ArtifactNode[]> {
+  async render(plan, signal, observation): Promise<readonly ArtifactNode[]> {
     signal?.throwIfAborted()
     const { definitions, fixtures, profile, renderProjects, vectorEligibility: eligibility } = plan
     if (fixtures.spec.platform !== 'android') throw new Error('Expected Android fixture.')
@@ -46,23 +46,32 @@ export const androidAdapter: PlatformAdapter<'android'> = Object.freeze({
           if (!width || !height || width !== height) {
             throw new Error(`Android raster artifact must declare square dimensions: ${definition.artifactId}.`)
           }
+          const rasterObservation = observation?.raster({
+            target: 'android',
+            artifactId: definition.artifactId,
+            ...(variant ? { variantId: variant.variantId } : {}),
+          })
           let bytes: Uint8Array
           if (definition.artifactId === 'android-legacy-launcher') {
             bytes = renderProjectPng(renderProjects.legacy, {
               size: width,
               safeZoneRatio: 1,
               clip: resolveAndroidLegacyClip(fixtures, plan.legacyShape),
-            })
+            }, rasterObservation)
           } else if (definition.artifactId === 'android-round-launcher') {
             bytes = renderProjectPng(renderProjects.legacy, {
               size: width,
               safeZoneRatio: 1,
               clip: resolveAndroidLegacyClip(fixtures, legacySpec.roundResourceShape),
-            })
+            }, rasterObservation)
           } else if (definition.artifactId === 'android-play-store-icon') {
-            bytes = renderProjectPng(renderProjects.playStore, { size: width, safeZoneRatio: 1 })
+            bytes = renderProjectPng(
+              renderProjects.playStore,
+              { size: width, safeZoneRatio: 1 },
+              rasterObservation,
+            )
           } else if (definition.artifactId === 'android-adaptive-background-raster') {
-            bytes = renderBackgroundPng(baseProject, { size: width, safeZoneRatio })
+            bytes = renderBackgroundPng(baseProject, { size: width, safeZoneRatio }, rasterObservation)
           } else if (
             definition.artifactId === 'android-adaptive-foreground-raster'
             || definition.artifactId === 'android-adaptive-monochrome-raster'
@@ -72,7 +81,7 @@ export const androidAdapter: PlatformAdapter<'android'> = Object.freeze({
               size: width,
               safeZoneRatio,
               monochrome,
-            })
+            }, rasterObservation)
           } else {
             throw new Error(`Unsupported Android raster artifact: ${definition.artifactId}.`)
           }

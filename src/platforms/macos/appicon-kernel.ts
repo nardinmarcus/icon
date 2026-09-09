@@ -1,5 +1,6 @@
 import { textBytes } from '../../export/artifact'
 import { renderProjectPng } from '../../render/raster'
+import type { DeliveryRenderObservation } from '../../performance/metrics'
 import { serializeMacosContents } from './contents'
 import type {
   MacosAppIconArtifactDraft,
@@ -27,6 +28,7 @@ function createMacosAppIconArtifactDraft(input: Readonly<{
 export function* compileMacosAppIconDrafts(
   plan: MacosAppIconCompilationPlan,
   signal?: AbortSignal,
+  observation?: DeliveryRenderObservation,
 ): IterableIterator<MacosAppIconArtifactDraft> {
   for (const definition of plan.definitions) {
     signal?.throwIfAborted()
@@ -50,10 +52,18 @@ export function* compileMacosAppIconDrafts(
           relativePath: variant.path,
           mediaType: definition.mediaType,
           sourceRuleIds: definition.sourceRuleIds,
-          bytes: renderProjectPng(plan.renderProject, {
-            size: variant.widthPx,
-            safeZoneRatio: 1,
-          }),
+          bytes: renderProjectPng(
+            plan.renderProject,
+            {
+              size: variant.widthPx,
+              safeZoneRatio: 1,
+            },
+            observation?.raster({
+              target: 'macos',
+              artifactId: definition.artifactId,
+              ...(variant.variantId ? { variantId: variant.variantId } : {}),
+            }),
+          ),
         })
       }
       continue

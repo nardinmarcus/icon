@@ -1,7 +1,8 @@
 import { encodeRgbaPng } from '../../export/png'
-import { renderProjectPixels } from '../../render/raster'
-import type { RenderProject } from '../../render/plan'
+import { renderPlanPixels, renderProjectPixels } from '../../render/raster'
+import { createRenderPlan, type RenderProject } from '../../render/plan'
 import type { PlatformFixtureBundle } from '../fixtures/schema'
+import type { DeliveryRasterObservation } from '../../performance/metrics'
 
 export type IosAppearance = 'any' | 'dark' | 'tinted'
 
@@ -33,14 +34,12 @@ function applyTintedRendering(
   return output
 }
 
-export function renderIosAppearancePixels(
-  project: RenderProject,
+function applyIosAppearance(
+  pixels: Uint8ClampedArray,
   appearance: IosAppearance,
   fixtures: PlatformFixtureBundle,
-  size: number,
 ): Uint8ClampedArray {
   const rendering = iosAppearanceRendering(fixtures)
-  const pixels = renderProjectPixels(project, { size, safeZoneRatio: 1 })
 
   if (appearance === 'tinted') return applyTintedRendering(pixels, fixtures)
   if (appearance === 'dark' && rendering.dark.transform !== 'identity') {
@@ -49,11 +48,35 @@ export function renderIosAppearancePixels(
   return pixels
 }
 
+export function renderIosAppearancePixels(
+  project: RenderProject,
+  appearance: IosAppearance,
+  fixtures: PlatformFixtureBundle,
+  size: number,
+): Uint8ClampedArray {
+  return applyIosAppearance(
+    renderProjectPixels(project, { size, safeZoneRatio: 1 }),
+    appearance,
+    fixtures,
+  )
+}
+
 export function renderIosAppearancePng(
   project: RenderProject,
   appearance: IosAppearance,
   fixtures: PlatformFixtureBundle,
   size: number,
+  observation?: DeliveryRasterObservation,
 ): Uint8Array {
-  return encodeRgbaPng(size, size, renderIosAppearancePixels(project, appearance, fixtures, size))
+  const plan = createRenderPlan(project, { size, safeZoneRatio: 1 })
+  const settle = observation?.begin(plan.viewport.width, plan.viewport.height)
+  try {
+    const pixels = applyIosAppearance(renderPlanPixels(plan), appearance, fixtures)
+    const bytes = encodeRgbaPng(plan.viewport.width, plan.viewport.height, pixels)
+    settle?.(true)
+    return bytes
+  } catch (caught) {
+    settle?.(false)
+    throw caught
+  }
 }

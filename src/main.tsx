@@ -8,6 +8,7 @@ import {
   resolveWorkbenchAppearance,
 } from './presentation/appearance-preference'
 import { PwaRuntimeProvider } from './pwa'
+import { registerArtifactGalleryQualificationUnmount } from './performance/metrics'
 import './styles/tokens.css'
 import './styles/global.css'
 
@@ -21,7 +22,9 @@ if (!root) {
   throw new Error('The application root element is missing.')
 }
 
-createRoot(root).render(
+const appRoot = createRoot(root)
+registerArtifactGalleryQualificationUnmount(() => appRoot.unmount())
+appRoot.render(
   <PwaRuntimeProvider>
     <StrictMode>
       <App />
