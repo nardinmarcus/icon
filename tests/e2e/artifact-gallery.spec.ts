@@ -597,12 +597,29 @@ test('cancels obsolete Artifact Gallery work across rapid target switching, Open
   }, publishedUrl)).toBe(false)
   await settleArtifactGalleryObservation(page)
   const clearSuffix = (await artifactGallerySnapshots(page)).slice(clearCheckpoint)
-  expect(clearSuffix).toEqual([{
+  // The in-flight final manifest of the CURRENT attempt may legally publish
+  // between the Clear click and the Clear commit — the attempt is still current
+  // until the commit, and the abort still wins afterwards (verified by the
+  // object-URL ledger above). Since #266's inter-raster drains moved that
+  // finalize publish past the click on slower engines (CI webkit run
+  // 34458980476), the suffix may begin with that attempt's prepared
+  // transitions; it must never contain a NEW attempt, revisions must increase
+  // strictly, and the Gallery must end absent.
+  expect(clearSuffix.at(-1)).toEqual({
     present: false,
     attemptId: null,
     manifestIdentity: null,
     manifestRevision: null,
     phase: null,
-  }])
+  })
+  let previousRevision = 0
+  for (const snapshot of clearSuffix.slice(0, -1)) {
+    expect(snapshot.present).toBe(true)
+    expect(snapshot.attemptId).toBe(currentAttemptId)
+    expect(snapshot.phase).toBe('prepared')
+    const revision = Number(snapshot.manifestRevision)
+    expect(revision).toBeGreaterThan(previousRevision)
+    previousRevision = revision
+  }
   await stopArtifactGalleryObservation(page)
 })
