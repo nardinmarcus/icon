@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import rendererData from '../../fixtures/source-text/renderer.v1.json'
+import rendererData from '../../fixtures/source-text/renderer.v1.json' with { type: 'json' }
 import { catalogLicenseMetadataMatchesIncludedText } from '../source-icons/license-corpus-manifest'
 import { isGovernedTargetId, type GovernedTargetId } from '../platforms/supported-targets'
 
