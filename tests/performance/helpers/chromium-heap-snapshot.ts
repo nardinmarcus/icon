@@ -402,6 +402,7 @@ function payloadBackingAttribution(
   queue[write] = payloadNode
   write += 1
 
+  let backingShapedEdgeCount = 0
   while (read < write) {
     const sourceNode = queue[read]
     read += 1
@@ -410,6 +411,7 @@ function payloadBackingAttribution(
       const type = edgeType(snapshot, edgeIndex)
       if (type !== 'internal' && type !== 'property') continue
       if (!PAYLOAD_BACKING_EDGE_NAMES.has(edgeName(snapshot, edgeIndex))) continue
+      backingShapedEdgeCount += 1
       const targetNode = edgeTarget(snapshot, edgeIndex)
       const arrayBuffer = isArrayBufferNode(snapshot, targetNode)
       const externalBacking = isExternalBackingNode(snapshot, targetNode)
@@ -426,6 +428,19 @@ function payloadBackingAttribution(
   }
 
   if (terminalBackingNodes.size === 0) {
+    // Chromium 149 heap snapshots do not expose a backing edge for small
+    // off-JS-heap Blob payloads (verified from a captured attempt-9 snapshot:
+    // the Blob node's only edges are __proto__/internal map). The payload
+    // bytes remain pinned by the synchronous ownership ledger (metadata
+    // byteLength). Accept an empty attribution only for a Blob payload with
+    // zero backing-shaped edges — every payload that presents backing-shaped
+    // edges must still close, and Uint8Array payloads always carry an
+    // on-heap JSArrayBufferData backing.
+    if (/Blob/i.test(nodeName(snapshot, payloadNode)) && backingShapedEdgeCount === 0) {
+      const blobClosure = new Uint8Array(snapshot.source.snapshot.node_count)
+      blobClosure[payloadNode] = 1
+      return Object.freeze({ closedNodes: blobClosure, backingNodeIds: new Set<number>() })
+    }
     throw new Error(`Gallery payload backing attribution is not closed for ${heapIdentity}.`)
   }
 
@@ -482,7 +497,13 @@ function validateMetadata(
   }
   for (const key of Object.keys(values) as Array<keyof typeof values>) {
     if (values[key] !== identity[key]) {
-      throw new Error(`Gallery metadata ${key} disagrees with ${identity.heapIdentity}.`)
+      const diagnosticNode = exactlyOneProperty(properties, key, 'Gallery metadata (diagnostic)')
+      const diagnosticType = nodeType(snapshot, diagnosticNode)
+      const diagnosticName = nodeName(snapshot, diagnosticNode)
+      const diagnosticValue = snapshot.fields.nodeValue === undefined
+        ? '<no field>'
+        : String(nodeField(snapshot, diagnosticNode, snapshot.fields.nodeValue))
+      throw new Error(`Gallery metadata ${key} disagrees with ${identity.heapIdentity}. (diagnostic: expected=${JSON.stringify(identity[key])} got=${JSON.stringify(values[key])} node=${diagnosticNode} type=${diagnosticType} name=${JSON.stringify(diagnosticName)} nodeValueRaw=${diagnosticValue})`)
     }
   }
 }

@@ -245,6 +245,32 @@ describe('Chromium Artifact Gallery heap attribution', () => {
     ])
   })
 
+  it('accepts a Blob payload with no exposed backing edge (Chromium 149 off-heap backing shape)', () => {
+    // Real captured shape (attempt-9 receipt): small off-JS-heap Blob payloads
+    // expose no backing_store edge in the heap snapshot; the payload bytes are
+    // pinned by the synchronous ownership ledger (metadata byteLength).
+    const builder = new FlatHeapSnapshotBuilder()
+    const owner = addBrandedOwner(builder, {
+      generation: 10,
+      attemptId: 'attempt-d',
+      artifactIdentity: 'android:android-play-store-icon',
+      leaseId: 'lease-d',
+      role: 'blob',
+    }, { includeBacking: false })
+
+    const inspection = inspectArtifactGalleryHeapSnapshot(builder.snapshot(), {
+      expectedHeapIdentities: [owner.identity],
+    })
+
+    expect(inspection.wrappers).toHaveLength(1)
+    expect(inspection.wrappers[0]).toMatchObject({
+      generation: 10,
+      leaseId: 'lease-d',
+      role: 'blob',
+      payloadBackingNodeIds: [],
+    })
+  })
+
   it('fails closed when a payload reaches only itself and an unrelated prototype backing', () => {
     const builder = new FlatHeapSnapshotBuilder()
     const owner = addBrandedOwner(builder, {
