@@ -161,6 +161,27 @@ async function verifyActiveSourceExample(project: ProjectDocument): Promise<read
   }]
 }
 
+// Attempt-7 (issue #204): a bounded main-thread yield so the completed
+// Artifact Gallery preview can decode and paint between queued target
+// compilations. A painted frame resolves immediately; a timeout guard bounds
+// the yield when frames stop painting.
+const previewPaintYield = (): Promise<void> => new Promise<void>((resolve) => {
+  let settled = false
+  const settle = (): void => {
+    if (settled) return
+    settled = true
+    resolve()
+  }
+  const timer = setTimeout(settle, 250)
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      clearTimeout(timer)
+      settle()
+    })
+    return
+  }
+})
+
 const defaultAdapterByTarget: Readonly<Record<Target, PlatformAdapter>> = Object.freeze({
   android: androidAdapter,
   ios: iosAdapter,
@@ -708,6 +729,15 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
             while (queuedTargets.length > 0) {
               ensureCurrent()
               const target = queuedTargets.shift() as Target
+              if (eagerTargetStarted) {
+                // Attempt-7 (maintainer decision on issue #204): the completed
+                // preview must not be starved by the queued compilation — yield
+                // a frame between remaining-target compilations so preview
+                // decode/rAF/paint can interleave. Work, order, and the
+                // one-in-flight envelope are unchanged.
+                await previewPaintYield()
+                ensureCurrent()
+              }
               await compileTarget(target)
             }
           } catch (caught) {
