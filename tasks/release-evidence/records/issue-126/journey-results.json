@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "issue": 126,
+  "generatedAt": "2026-09-10T19:58:51.508Z",
+  "buildOrigin": "http://127.0.0.1:4189",
+  "journeyA": {
+    "sourceImported": true,
+    "artifactGalleryPhase": "prepared",
+    "galleryListsArtifacts": true,
+    "iconDoctor": true,
+    "deliveryManifest": {
+      "attemptId": "delivery-attempt-f3443bdff291efd635e668662048605408812f0ccd3c40d16abd711288921da2",
+      "manifestIdentity": "sha256-dd8f00ac139d8eacb8fe498e3b21a9dce2c33ee450085b8bb00c1a06acbf70e4",
+      "manifestRevision": 4,
+      "entryCount": 28
+    },
+    "reviewedPathsEqualDelivered": true,
+    "reviewedHashesEqualDelivered": true,
+    "doctorManifestMatches": {
+      "attemptId": true,
+      "identity": true,
+      "revision": true,
+      "isFinal": true,
+      "targets": [
+        "android",
+        "ios",
+        "web"
+      ]
+    },
+    "deliveredZipSha256": "b599c496ae5a3dc9aea03ac5843db10ecca77c9ec6237bf1d937b54344a76af2",
+    "result": "PASS"
+  },
+  "journeyB": {
+    "pasted-svg": {
+      "result": "PASS",
+      "error": null,
+      "zipASha256": "88c7fbddbef5d134c040f38d85c895d6a2c4b5269c351ecabcbbb24bdcfc0882",
+      "doctorASha256": "132358d294da7be6f8d70954d530c856c6103f4fb64af16d305342c177bab871",
+      "attemptA": "delivery-attempt-613559b7789a6450d44cc88b09f1386ebbb79962e527b67092aaf66163a9635d",
+      "targetsA": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "entryCount": 29,
+      "projectSha256": "968040ef52a9284e25bc8be52f721bb702cdd34ade8ecb0d61fbb5b022deb17c",
+      "projectSchemaVersion": 11,
+      "zipBSha256": "88c7fbddbef5d134c040f38d85c895d6a2c4b5269c351ecabcbbb24bdcfc0882",
+      "doctorBSha256": "132358d294da7be6f8d70954d530c856c6103f4fb64af16d305342c177bab871",
+      "attemptB": "delivery-attempt-613559b7789a6450d44cc88b09f1386ebbb79962e527b67092aaf66163a9635d",
+      "zipRoundTripByteIdentical": true,
+      "doctorRoundTripByteIdentical": true,
+      "enabledTargetsPreserved": true
+    },
+    "text-cjk": {
+      "result": "PASS",
+      "error": null,
+      "zipASha256": "5b1afd1c2ba732d09ed9aaeb3a207eb6305edc5474c9eabfb39f163c965c5d6a",
+      "doctorASha256": "3a84c84507da6bc6b8e715795b2d2425c1ad415b6dc8ca85f3bc2303b32cefa3",
+      "attemptA": "delivery-attempt-11a0a158eb6af16b3a1b99f1e9574ae965b108446cb91be1fbdeaa0f8e682029",
+      "targetsA": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "entryCount": 37,
+      "projectSha256": "ea4be5c1d0de22fa4149c11990fa1ee31fa7aa25ae4d29796bd8e62fdaf027a9",
+      "projectSchemaVersion": 11,
+      "zipBSha256": "5b1afd1c2ba732d09ed9aaeb3a207eb6305edc5474c9eabfb39f163c965c5d6a",
+      "doctorBSha256": "3a84c84507da6bc6b8e715795b2d2425c1ad415b6dc8ca85f3bc2303b32cefa3",
+      "attemptB": "delivery-attempt-11a0a158eb6af16b3a1b99f1e9574ae965b108446cb91be1fbdeaa0f8e682029",
+      "zipRoundTripByteIdentical": true,
+      "doctorRoundTripByteIdentical": true,
+      "enabledTargetsPreserved": true
+    },
+    "text-kana": {
+      "result": "PASS",
+      "error": null,
+      "zipASha256": "a3b6bd6967b8c6eb8fa9f0b26a1146977882b0552e766d4487ed4c7c80ad8a08",
+      "doctorASha256": "1efdad78adf9e670e47090c9e6eb91d6e238c6745697e27d5dcc3cf208f8477f",
+      "attemptA": "delivery-attempt-8178c8776aeb821cc44b2f084d714f5d395ab434b704d6ea195ef61cb2489970",
+      "targetsA": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "entryCount": 37,
+      "projectSha256": "a5b334057abaa1fc5d0ac386a8ed695c337b4e0d2861f99aa7f83a1f6acd025e",
+      "projectSchemaVersion": 11,
+      "zipBSha256": "a3b6bd6967b8c6eb8fa9f0b26a1146977882b0552e766d4487ed4c7c80ad8a08",
+      "doctorBSha256": "1efdad78adf9e670e47090c9e6eb91d6e238c6745697e27d5dcc3cf208f8477f",
+      "attemptB": "delivery-attempt-8178c8776aeb821cc44b2f084d714f5d395ab434b704d6ea195ef61cb2489970",
+      "zipRoundTripByteIdentical": true,
+      "doctorRoundTripByteIdentical": true,
+      "enabledTargetsPreserved": true
+    },
+    "text-hangul": {
+      "result": "PASS",
+      "error": null,
+      "zipASha256": "d73c91272054b763fa2d818f08c274ceff03dc178ef8759d96be4456324bebba",
+      "doctorASha256": "8e33bb042d9c46f9b7bbd4258a806428fcc0b50121c35b79ad6f0ab7c569ee86",
+      "attemptA": "delivery-attempt-48062b95f1ec17a9b18a9f911fa97ae9f84a0e96f85479021ba75bbeec132024",
+      "targetsA": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "entryCount": 37,
+      "projectSha256": "cd88a7f286fe99c65c026d7d0f75598cdc82777abd64abe43ec508f5711fa420",
+      "projectSchemaVersion": 11,
+      "zipBSha256": "d73c91272054b763fa2d818f08c274ceff03dc178ef8759d96be4456324bebba",
+      "doctorBSha256": "8e33bb042d9c46f9b7bbd4258a806428fcc0b50121c35b79ad6f0ab7c569ee86",
+      "attemptB": "delivery-attempt-48062b95f1ec17a9b18a9f911fa97ae9f84a0e96f85479021ba75bbeec132024",
+      "zipRoundTripByteIdentical": true,
+      "doctorRoundTripByteIdentical": true,
+      "enabledTargetsPreserved": true
+    },
+    "recipe-preset": {
+      "result": "PASS",
+      "error": null,
+      "zipASha256": "8a747fbb400f476e4d9e2a99ccc67ed3ad4b871b4485d0fe3aed2df636af582f",
+      "doctorASha256": "4a960f5aa5f58970fe885dc523e607711050f3a0b2b4e012e0bc0f4ccbc5150f",
+      "attemptA": "delivery-attempt-309ce6432481a2110487499ec78ac61cd32fe35112fcfba42104fffad83f768b",
+      "targetsA": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "entryCount": 29,
+      "projectSha256": "0ed6659903e688c743f3407a78246af802f347f3259423c9ffe2c78bf06968aa",
+      "projectSchemaVersion": 11,
+      "zipBSha256": "8a747fbb400f476e4d9e2a99ccc67ed3ad4b871b4485d0fe3aed2df636af582f",
+      "doctorBSha256": "4a960f5aa5f58970fe885dc523e607711050f3a0b2b4e012e0bc0f4ccbc5150f",
+      "attemptB": "delivery-attempt-309ce6432481a2110487499ec78ac61cd32fe35112fcfba42104fffad83f768b",
+      "zipRoundTripByteIdentical": true,
+      "doctorRoundTripByteIdentical": true,
+      "enabledTargetsPreserved": true
+    },
+    "macos-opt-in": {
+      "result": "PASS",
+      "error": null,
+      "zipASha256": "1ef4281e6b8cbbc55d0435e9d4f4e733ab4af942f787fdc4c685b8716e905330",
+      "doctorASha256": "36936f9416192ff8fda5129ea3a9f95c1d4ea944ecb6cecc8d931210429b430e",
+      "attemptA": "delivery-attempt-9ddaecfb9b4f1ca647a3a243183179967ea5985a3ba8bb57787ea8ff80101ff5",
+      "targetsA": [
+        "android",
+        "ios",
+        "web",
+        "macos"
+      ],
+      "entryCount": 41,
+      "projectSha256": "ae3ce3a608572bf728821c936a534491907822695c2317c61920d5ea6c9c590a",
+      "projectSchemaVersion": 11,
+      "zipBSha256": "1ef4281e6b8cbbc55d0435e9d4f4e733ab4af942f787fdc4c685b8716e905330",
+      "doctorBSha256": "36936f9416192ff8fda5129ea3a9f95c1d4ea944ecb6cecc8d931210429b430e",
+      "attemptB": "delivery-attempt-9ddaecfb9b4f1ca647a3a243183179967ea5985a3ba8bb57787ea8ff80101ff5",
+      "zipRoundTripByteIdentical": true,
+      "doctorRoundTripByteIdentical": true,
+      "enabledTargetsPreserved": true
+    },
+    "windows-opt-in": {
+      "result": "PASS",
+      "error": null,
+      "zipASha256": "08d50e902b1d92e156cf1257469e33fd82abe73e11550f696db530aca65a01a8",
+      "doctorASha256": "b2cc60dfb85c57d9b0a87afd899194865e2ab68905fa9266395260b117f02216",
+      "attemptA": "delivery-attempt-74dececd58f6900c901622d9654235013a90f97ccb29f690c63145e30a9ef9fb",
+      "targetsA": [
+        "android",
+        "ios",
+        "web",
+        "windows-win32"
+      ],
+      "entryCount": 33,
+      "projectSha256": "9520516e5b910d282efa99713d5af6cfd77af55fc6818c9f656f6822652883a9",
+      "projectSchemaVersion": 11,
+      "zipBSha256": "08d50e902b1d92e156cf1257469e33fd82abe73e11550f696db530aca65a01a8",
+      "doctorBSha256": "b2cc60dfb85c57d9b0a87afd899194865e2ab68905fa9266395260b117f02216",
+      "attemptB": "delivery-attempt-74dececd58f6900c901622d9654235013a90f97ccb29f690c63145e30a9ef9fb",
+      "zipRoundTripByteIdentical": true,
+      "doctorRoundTripByteIdentical": true,
+      "enabledTargetsPreserved": true
+    }
+  },
+  "errors": []
+}

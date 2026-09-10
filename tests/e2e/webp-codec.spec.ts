@@ -10,7 +10,9 @@ import { expect, test } from '@playwright/test'
  * artifact is exercised exactly as shipped: module worker, same-origin adjacent
  * glue/WASM, versioned message protocol.
  */
-const COMMITTED_WASM_SHA256 = '05449d8ecc04dd71fd38959f72b1fa136d546526cf48972e9620c450c2c167b0'
+// Realigned with the #261 re-pin of the committed libwebp encoder WASM
+// (identity authority: public/codecs/libwebp-1.6.0/manifest.json).
+const COMMITTED_WASM_SHA256 = '42ddc9605cf91ae55dd214aad782ba8f1ac7dad4fcfe471a200f0973fc343762'
 const goldenRoot = fileURLToPath(new URL('../../fixtures/extras/webp', import.meta.url))
 
 const goldens = [16, 64, 256].map((size) => ({

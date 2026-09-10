@@ -1425,7 +1425,7 @@ test('discards the session baseline for every source-changing action and desktop
   await page.getByRole('button', { name: 'Compare' }).click()
   await page.getByRole('tab', { name: 'Text', exact: true }).click()
   await page.getByRole('textbox', { name: 'Text' }).fill('COMPARE')
-  await expect(page.getByText('Coverage complete · 7 characters')).toBeVisible()
+  await expect(page.getByText('Coverage complete · 7 grapheme clusters')).toBeVisible()
   await page.getByRole('button', { name: 'Use Text' }).click()
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
 
@@ -2215,35 +2215,35 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   await expect(textTab).toBeFocused()
   await expect(textTab).toHaveAttribute('aria-selected', 'true')
   const fontSelect = page.getByRole('combobox', { name: 'Font' })
-  await expect(fontSelect.locator('option')).toHaveCount(12)
+  await expect(fontSelect.locator('option')).toHaveCount(17)
   await fontSelect.selectOption('press-start-2p')
   const textInput = page.getByRole('textbox', { name: 'Text' })
-  await textInput.fill('ICON 42')
-  await expect(page.getByText('Coverage complete · 7 characters')).toBeVisible()
+  await textInput.fill('ICON42')
+  await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
   await expect.poll(() => fontRequests.length).toBe(1)
   expect(new URL(fontRequests[0]).origin).toBe(new URL(page.url()).origin)
 
   await page.getByRole('button', { name: 'Use Text' }).click()
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Text')
-  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON 42')
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON42')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Press Start 2P')
   await openDoctorDetails(page)
-  await expect(page.getByText(/Source · Text “ICON 42” · Press Start 2P/)).toBeVisible()
+  await expect(page.getByText(/Source · Text “ICON42” · Press Start 2P/)).toBeVisible()
 
-  await textInput.fill('ICON 43')
-  await expect(page.getByText('Coverage complete · 7 characters')).toBeVisible()
+  await textInput.fill('ICON43')
+  await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
   await expect(page.getByText('Draft not applied · Apply before Save or Download.')).toBeVisible()
   await openFileMenu(page)
   await expect(page.getByRole('button', { name: 'Save Project' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   await page.getByRole('button', { name: 'Update Text' }).click()
-  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON 43')
+  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON43')
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(textInput).toHaveValue('ICON 42')
+  await expect(textInput).toHaveValue('ICON42')
   await page.getByRole('button', { name: 'Redo' }).click()
-  await expect(textInput).toHaveValue('ICON 43')
+  await expect(textInput).toHaveValue('ICON43')
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(textInput).toHaveValue('ICON 42')
+  await expect(textInput).toHaveValue('ICON42')
   expect(fontRequests).toHaveLength(1)
 
   const textExportPromise = page.waitForEvent('download')
@@ -2269,7 +2269,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
     schemaVersion: 11,
     sourceOrigin: { kind: 'text' },
     text: {
-      intent: { text: 'ICON 42', font: { id: 'press-start-2p', version: '3.000' } },
+      intent: { text: 'ICON42', font: { id: 'press-start-2p', version: '3.000' } },
       compilation: { registryId: 'source-text-fonts', rendererId: 'source-text-renderer' },
     },
   })
@@ -2310,7 +2310,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
     sourceOrigin: { kind: 'text' },
     source: {
       kind: 'text',
-      intent: { text: 'ICON 42', font: { id: 'press-start-2p' } },
+      intent: { text: 'ICON42', font: { id: 'press-start-2p' } },
       compilation: { registryId: 'source-text-fonts', rendererId: 'source-text-renderer' },
       asset: { path: 'assets/source.png' },
     },
@@ -2337,13 +2337,13 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
 
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(textTab).toHaveAttribute('aria-selected', 'true')
-  await expect(textInput).toHaveValue('ICON 42')
+  await expect(textInput).toHaveValue('ICON42')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
   const compiledFontRequestCount = fontRequests.length
   await page.reload()
   await expect(textTab).toHaveAttribute('aria-selected', 'true')
-  await expect(textInput).toHaveValue('ICON 42')
+  await expect(textInput).toHaveValue('ICON42')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   expect(fontRequests).toHaveLength(compiledFontRequestCount)
 
@@ -2353,19 +2353,26 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
     buffer: savedBytes,
   })
   await expect(textTab).toHaveAttribute('aria-selected', 'true')
-  await expect(textInput).toHaveValue('ICON 42')
+  await expect(textInput).toHaveValue('ICON42')
   expect(fontRequests).toHaveLength(compiledFontRequestCount)
 
   await textInput.fill('中')
   // The bundled-font compile is debounced and heavy; under full-suite serial
   // load it can exceed the default 5s actionability window on slower engines.
+  // Since #271 Han is inside the Unicode 17 script allowlist, so this sample
+  // is rejected by the font-bound glyph check, not the script policy.
   await expect
     .poll(async () => page.getByRole('alert').textContent(), { timeout: 20_000 })
-    .toContain('1–12 ASCII characters')
+    .toContain('The selected registered font does not provide this glyph.')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
-  await textInput.fill('ICON 42')
+  // The first post-reload draft compile may fetch the font bytes once (the
+  // module cache restarts with the page; the glyph check needs them). After
+  // that first fetch, further draft compiles must not re-fetch.
+  const postReloadFontRequests = fontRequests.length
+  expect(postReloadFontRequests).toBeLessThanOrEqual(compiledFontRequestCount + 1)
+  await textInput.fill('ICON42')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-  expect(fontRequests).toHaveLength(compiledFontRequestCount)
+  expect(fontRequests).toHaveLength(postReloadFontRequests)
 })
 
 test('saves and reopens the authoritative .icon-project container', async ({ page, browser }) => {
@@ -3680,10 +3687,10 @@ test('edits with one verified cached font and exports while offline', async ({ p
   await waitForControlledOfflineShell(page)
   await page.getByRole('tab', { name: 'Text', exact: true }).click()
   await page.getByRole('combobox', { name: 'Font' }).selectOption('press-start-2p')
-  await page.getByRole('textbox', { name: 'Text' }).fill('ICON 42')
-  await expect(page.getByText('Coverage complete · 7 characters')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Text' }).fill('ICON42')
+  await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
   await page.getByRole('button', { name: 'Use Text' }).click()
-  await expect(page.getByLabel('Current source')).toContainText('ICON 42')
+  await expect(page.getByLabel('Current source')).toContainText('ICON42')
   await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 5_000 })
 
   const onlineCaches = await cachedRequestPaths(page)
@@ -3704,10 +3711,10 @@ test('edits with one verified cached font and exports while offline', async ({ p
   await expect(fontSelect.locator('option[value="press-start-2p"]')).toContainText('Cached')
   await expect(fontSelect.locator('option[value="abeezee"]')).toContainText('Unavailable offline')
 
-  await offlinePage.getByRole('textbox', { name: 'Text' }).fill('ICON 43')
-  await expect(offlinePage.getByText('Coverage complete · 7 characters · font cached offline')).toBeVisible()
+  await offlinePage.getByRole('textbox', { name: 'Text' }).fill('ICON43')
+  await expect(offlinePage.getByText('Coverage complete · 6 grapheme clusters · font cached offline')).toBeVisible()
   await offlinePage.getByRole('button', { name: 'Update Text' }).click()
-  await expect(offlinePage.getByLabel('Current source')).toContainText('ICON 43')
+  await expect(offlinePage.getByLabel('Current source')).toContainText('ICON43')
 
   const downloadPromise = offlinePage.waitForEvent('download')
   await compileEnabledTargets(offlinePage)
@@ -3718,6 +3725,6 @@ test('edits with one verified cached font and exports while offline', async ({ p
     resolvedScopes: Array<{ target: string }>
   }
   expect(report.status).toBe('passed')
-  expect(report.project.text?.intent).toMatchObject({ text: 'ICON 43', font: { id: 'press-start-2p' } })
+  expect(report.project.text?.intent).toMatchObject({ text: 'ICON43', font: { id: 'press-start-2p' } })
   expect([...new Set(report.resolvedScopes.map(({ target }) => target))]).toEqual(['android', 'ios', 'web'])
 })

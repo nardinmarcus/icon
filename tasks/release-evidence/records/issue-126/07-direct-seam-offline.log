@@ -1,0 +1,9 @@
+
+> icon@0.1.0 test:e2e:direct-seam
+> playwright test --config=playwright.direct-seam.config.ts --workers=1 --retries=0
+
+
+Running 1 test using 1 worker
+
+[1/1] [chromium] › tests/e2e/iconify-offline.spec.ts:309:1 › R5 current Iconify direct seam preserves the native source, Project, Manifest, Doctor, and ZIP contract
+  1 passed (6.0s)
