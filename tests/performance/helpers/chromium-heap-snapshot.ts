@@ -264,10 +264,58 @@ function exactlyOneProperty(
   return targets[0]
 }
 
+// Chromium 149 resolves plain string content in the name field, but
+// 'concatenated string' / 'sliced string' nodes carry only the generic
+// '(concatenated string)' / '(sliced string)' label; the content rides
+// internal edges ('first'/'second' for concatenated, 'parent' with numeric
+// 'index'/'length' for sliced) — verified from a captured attempt-10 snapshot.
+function readHeapStringValue(
+  snapshot: ParsedChromiumHeapSnapshot,
+  nodeIndex: number,
+  depth = 0,
+): string {
+  if (depth > 8) throw new Error(`Chromium heap string node ${nodeIndex} is unreadable (concatenation depth).`)
+  const type = nodeType(snapshot, nodeIndex)
+  if (type === 'string') return nodeName(snapshot, nodeIndex)
+  if (type !== 'concatenated string' && type !== 'sliced string') {
+    throw new Error(`Chromium heap node ${nodeIndex} is not a string value.`)
+  }
+  const { start, end } = outgoingEdges(snapshot, nodeIndex)
+  const parts = new Map<string, number>()
+  for (let edgeIndex = start; edgeIndex < end; edgeIndex += 1) {
+    if (edgeType(snapshot, edgeIndex) !== 'internal') continue
+    parts.set(edgeName(snapshot, edgeIndex), edgeTarget(snapshot, edgeIndex))
+  }
+  if (type === 'concatenated string') {
+    const first = parts.get('first')
+    const second = parts.get('second')
+    if (first === undefined || second === undefined) {
+      throw new Error(`Chromium heap concatenated string node ${nodeIndex} is unreadable (missing parts).`)
+    }
+    return readHeapStringValue(snapshot, first, depth + 1) + readHeapStringValue(snapshot, second, depth + 1)
+  }
+  const parent = parts.get('parent')
+  if (parent === undefined) {
+    throw new Error(`Chromium heap sliced string node ${nodeIndex} is unreadable (missing parent).`)
+  }
+  const base = readHeapStringValue(snapshot, parent, depth + 1)
+  const indexTarget = parts.get('index')
+  const lengthTarget = parts.get('length')
+  if (indexTarget === undefined || lengthTarget === undefined) return base
+  const index = primitiveValue(snapshot, indexTarget)
+  const length = primitiveValue(snapshot, lengthTarget)
+  if (typeof index !== 'number' || typeof length !== 'number') {
+    throw new Error(`Chromium heap sliced string node ${nodeIndex} is unreadable (non-numeric slice).`)
+  }
+  return base.slice(index, index + length)
+}
+
 function primitiveValue(snapshot: ParsedChromiumHeapSnapshot, nodeIndex: number): string | number | boolean | null {
   const type = nodeType(snapshot, nodeIndex)
   const name = nodeName(snapshot, nodeIndex)
-  if (type === 'string' || type === 'concatenated string' || type === 'sliced string') return name
+  if (type === 'string' || type === 'concatenated string' || type === 'sliced string') {
+    return readHeapStringValue(snapshot, nodeIndex)
+  }
   if (type === 'number') {
     // Chromium 149+ with captureNumericValue emits number nodes with a generic
     // name ('smi number' / 'heap number'), no value column in node_fields, and
