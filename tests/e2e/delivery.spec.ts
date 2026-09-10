@@ -1425,7 +1425,7 @@ test('discards the session baseline for every source-changing action and desktop
   await page.getByRole('button', { name: 'Compare' }).click()
   await page.getByRole('tab', { name: 'Text', exact: true }).click()
   await page.getByRole('textbox', { name: 'Text' }).fill('COMPARE')
-  await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
+  await expect(page.getByText('Coverage complete · 7 grapheme clusters')).toBeVisible()
   await page.getByRole('button', { name: 'Use Text' }).click()
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
 
