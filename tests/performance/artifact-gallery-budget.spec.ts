@@ -1138,7 +1138,7 @@ test('Issue #204 timing qualification', async ({ browser }) => {
   // deadline becomes 250ms, aligned with the amended max — the earlier p95
   // <= 100ms was set before the shared-host load floor was measured across
   // nine collections (gallery preview-visible p95 series 217.7ms post-#266,
-  // 1449-1503ms pre-#266; mvp preview p95 217.7-300.1ms across all runs); the
+  // 1449-1503ms pre-#266; mvp previewResponse p95 88.2-300.1ms across fifteen collections); the
   // full series is recorded in the #204 evidence.) Every measured
   // preview/selection plus the deterministic cancel settle within the amended
   // deadlines.

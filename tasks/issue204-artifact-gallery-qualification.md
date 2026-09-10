@@ -39,10 +39,10 @@ retries=0, SW controller off · MacBookPro18,3 arm64 10 CPU 16 GiB · macOS 26.5
 2. **2026-09-11 — threshold re-decision:** preview p95 deadline re-decided to 250 ms, aligned with
    the amended max. Evidence: the p95 ≤ 100 form predated the measured shared-host load floor —
    gallery preview-visible p95 series 1449–1503 ms pre-#266 and 217.7 ms post-#266 (attempt 8), with
-   mvp preview p95 276–300 ms across fifteen collections; the 2026-09-10 quiet-window fire at load
-   4.18 still measured p95 217.7 (attempt 8) and the earlier post-#266 fire p95 217.7 with max
-   261.7 — the deadline is now certified against the measured floor (this collection: baseline
-   p95 230.8 / max 232.7 at fire-load 4.18).
+   mvp previewResponse p95 88.2–300.1 ms across fifteen collections; the earlier post-#266 fires at
+   load ~5.5 measured p95 217.7 with max 261.7 — the deadline is now certified against the measured
+   floor (this collection: baseline p95 230.8 / max 232.7 at fire-load 4.18, three consecutive
+   quiet-gate polls 4.39/3.56/4.18).
 
 ## Fix lineage carried by this record
 
