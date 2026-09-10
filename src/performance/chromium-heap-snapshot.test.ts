@@ -245,6 +245,76 @@ describe('Chromium Artifact Gallery heap attribution', () => {
     ])
   })
 
+  it('resolves concatenated and sliced string metadata values through internal part edges (Chromium 149 shape)', () => {
+    // Real captured shape (attempt-10 receipt): 'concatenated string' nodes
+    // carry the generic '(concatenated string)' label; content rides internal
+    // 'first'/'second' edges. 'sliced string' nodes ride 'parent' plus numeric
+    // 'index'/'length' edges (numbers via captureNumericValue value edges).
+    const builder = new FlatHeapSnapshotBuilder()
+    const wrapper = builder.addNode('object', 'Object', { selfSize: 24 })
+    const brand = builder.addNode('string', heapIdentity({
+      generation: 11,
+      attemptId: 'attempt-concat',
+      artifactIdentity: 'android:android-play-store-icon',
+      leaseId: 'gallery-lease-d',
+      role: 'blob',
+    }))
+    const payload = builder.addNode('object', 'Blob', { selfSize: 16 })
+    const metadata = builder.addNode('object', 'Object', { selfSize: 24 })
+    builder.addEdge(0, 'internal', 'fixture-root', wrapper)
+    builder.addEdge(wrapper, 'property', 'heapIdentity', brand)
+    builder.addEdge(wrapper, 'property', 'payload', payload)
+    builder.addEdge(wrapper, 'property', 'metadata', metadata)
+
+    const leaseFirst = builder.addNode('string', 'gallery-lease-')
+    const leaseSecond = builder.addNode('string', 'd')
+    const leaseConcat = builder.addNode('concatenated string', '(concatenated string)')
+    builder.addEdge(leaseConcat, 'internal', 'first', leaseFirst)
+    builder.addEdge(leaseConcat, 'internal', 'second', leaseSecond)
+
+    const roleParent = builder.addNode('string', 'xblobx')
+    const roleIndex = builder.addNode('number', String(1), { value: 1 })
+    const roleLength = builder.addNode('number', String(4), { value: 4 })
+    const roleSliced = builder.addNode('sliced string', '(sliced string)')
+    builder.addEdge(roleSliced, 'internal', 'parent', roleParent)
+    builder.addEdge(roleSliced, 'internal', 'index', roleIndex)
+    builder.addEdge(roleSliced, 'internal', 'length', roleLength)
+
+    const attemptIdNode = builder.addNode('string', 'attempt-concat')
+    const artifactIdentityNode = builder.addNode('string', 'android:android-play-store-icon')
+    const generationNode = builder.addNode('number', String(11), { value: 11 })
+    const brandNode2 = builder.addNode('string', heapIdentity({
+      generation: 11,
+      attemptId: 'attempt-concat',
+      artifactIdentity: 'android:android-play-store-icon',
+      leaseId: 'gallery-lease-d',
+      role: 'blob',
+    }))
+    builder.addEdge(metadata, 'property', 'heapIdentity', brandNode2)
+    builder.addEdge(metadata, 'property', 'generation', generationNode)
+    builder.addEdge(metadata, 'property', 'attemptId', attemptIdNode)
+    builder.addEdge(metadata, 'property', 'artifactIdentity', artifactIdentityNode)
+    builder.addEdge(metadata, 'property', 'leaseId', leaseConcat)
+    builder.addEdge(metadata, 'property', 'role', roleSliced)
+
+    const fullIdentity = heapIdentity({
+      generation: 11,
+      attemptId: 'attempt-concat',
+      artifactIdentity: 'android:android-play-store-icon',
+      leaseId: 'gallery-lease-d',
+      role: 'blob',
+    })
+    const inspection = inspectArtifactGalleryHeapSnapshot(builder.snapshot(), {
+      expectedHeapIdentities: [fullIdentity],
+    })
+    expect(inspection.wrappers).toHaveLength(1)
+    expect(inspection.wrappers[0]).toMatchObject({
+      generation: 11,
+      leaseId: 'gallery-lease-d',
+      role: 'blob',
+    })
+  })
+
   it('accepts a Blob payload with no exposed backing edge (Chromium 149 off-heap backing shape)', () => {
     // Real captured shape (attempt-9 receipt): small off-JS-heap Blob payloads
     // expose no backing_store edge in the heap snapshot; the payload bytes are
