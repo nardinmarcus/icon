@@ -10,7 +10,12 @@ import {
   recordArtifactGalleryObjectUrl,
   registerArtifactGalleryQualificationUnmount,
   releaseArtifactGalleryOwner,
+  resetArtifactGalleryPreviewPaintHandshake,
   resetArtifactGalleryQualificationState,
+  armArtifactGalleryPreviewPaintHandshake,
+  notifyArtifactGalleryPreviewPaintConsumed,
+  readArtifactGalleryPreviewPaintHandshake,
+  waitForArtifactGalleryPreviewPaintHandshake,
 } from './metrics'
 
 const qualificationGlobal = globalThis as typeof globalThis & Record<string, unknown>
@@ -236,5 +241,66 @@ describe('Issue #109 performance observations', () => {
     expect(bridge.unmountApp()).toBe(true)
     expect(unmount).toHaveBeenCalledOnce()
     expect(bridge.unmountApp()).toBe(false)
+  })
+})
+
+describe('Issue #204 preview-paint handshake', () => {
+  beforeEach(() => {
+    resetArtifactGalleryQualificationState()
+  })
+
+  afterEach(() => {
+    resetArtifactGalleryQualificationState()
+  })
+
+  it('starts idle, so the scheduler never waits without a pending preview', async () => {
+    expect(readArtifactGalleryPreviewPaintHandshake()).toBe('idle')
+    await expect(waitForArtifactGalleryPreviewPaintHandshake(0)).resolves.toBe(false)
+  })
+
+  it('holds a pending waiter until the preview consumes a painted frame', async () => {
+    armArtifactGalleryPreviewPaintHandshake()
+    expect(readArtifactGalleryPreviewPaintHandshake()).toBe('pending')
+    const waiting = waitForArtifactGalleryPreviewPaintHandshake(250)
+    let settled = false
+    void waiting.then((consumed) => {
+      settled = consumed
+    })
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    expect(settled).toBe(false)
+    notifyArtifactGalleryPreviewPaintConsumed()
+    await expect(waiting).resolves.toBe(true)
+    expect(readArtifactGalleryPreviewPaintHandshake()).toBe('consumed')
+  })
+
+  it('releases a pending waiter after the bounded timeout without a consume', async () => {
+    vi.useFakeTimers()
+    try {
+      armArtifactGalleryPreviewPaintHandshake()
+      const waiting = waitForArtifactGalleryPreviewPaintHandshake(250)
+      const result: Array<boolean | 'pending'> = ['pending']
+      void waiting.then((consumed) => result.push(consumed))
+      await vi.advanceTimersByTimeAsync(249)
+      expect(result).toEqual(['pending'])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(result).toEqual(['pending', false])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('resets an in-flight handshake for a fresh attempt', async () => {
+    armArtifactGalleryPreviewPaintHandshake()
+    const waiting = waitForArtifactGalleryPreviewPaintHandshake(250)
+    resetArtifactGalleryPreviewPaintHandshake()
+    await expect(waiting).resolves.toBe(false)
+    expect(readArtifactGalleryPreviewPaintHandshake()).toBe('idle')
+  })
+
+  it('keeps a consumed handshake latched until the next attempt resets it', () => {
+    armArtifactGalleryPreviewPaintHandshake()
+    notifyArtifactGalleryPreviewPaintConsumed()
+    armArtifactGalleryPreviewPaintHandshake()
+    expect(readArtifactGalleryPreviewPaintHandshake()).toBe('consumed')
   })
 })

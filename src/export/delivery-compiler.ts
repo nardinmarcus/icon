@@ -30,8 +30,11 @@ import {
 import { verifyForegroundEffectsFixture } from '../render/effects'
 import {
   createDeliveryAttemptDiagnostics,
+  resetArtifactGalleryPreviewPaintHandshake,
   type DeliveryAttemptDiagnostics,
   type DeliveryAttemptDiagnosticsSnapshot,
+  type DeliveryRenderObservation,
+  waitForArtifactGalleryPreviewPaintHandshake,
   waitForArtifactGalleryTargetHold,
 } from '../performance/metrics'
 import { sourceExampleCatalog } from '../source-examples/catalog'
@@ -161,26 +164,55 @@ async function verifyActiveSourceExample(project: ProjectDocument): Promise<read
   }]
 }
 
-// Attempt-7 (issue #204): a bounded main-thread yield so the completed
-// Artifact Gallery preview can decode and paint between queued target
-// compilations. A painted frame resolves immediately; a timeout guard bounds
-// the yield when frames stop painting.
-const previewPaintYield = (): Promise<void> => new Promise<void>((resolve) => {
+// Attempt-8 (issue #204, browser-side diagnosis in
+// .scratch/decisions/j-diagnosis.md): the Attempt-7 rAF yield was structurally
+// unable to let the completed preview paint — it resolved INSIDE the rAF
+// callback, so each remaining-target compilation resumed within that same
+// task (the diagnosed 1 s macOS compile ran as one unbreakable
+// FireAnimationFrame). Two changes:
+//
+// 1. Preview-first handoff: the interleave yield is a REAL event-loop drain —
+//    a frame callback followed by a setTimeout(0) continuation, so the next
+//    compilation starts in a fresh task AFTER the frame's rendering steps and
+//    queued tasks (the preview's blob fetch / load dispatch) can run — plus a
+//    bounded handshake that holds the train until the App reports the
+//    completed preview's load + two rAFs consumed a painted frame.
+// 2. Inter-raster drains: non-eager targets render with an observation whose
+//    drainBetweenRasters hook the adapter render loops await between raster
+//    units, so no remaining-target render can monopolize the main thread with
+//    one unbreakable task.
+const PREVIEW_PAINT_HANDSHAKE_BOUNDED_MS = 250
+
+const interRasterEventLoopDrain = (): Promise<void> => new Promise<void>((resolve) => {
+  setTimeout(resolve, 0)
+})
+
+const frameTaskDrain = (): Promise<void> => new Promise<void>((resolve) => {
   let settled = false
   const settle = (): void => {
     if (settled) return
     settled = true
     resolve()
   }
-  const timer = setTimeout(settle, 250)
+  // Background/hidden pages never fire rAF; the guard bounds the drain.
+  const guard = setTimeout(settle, PREVIEW_PAINT_HANDSHAKE_BOUNDED_MS)
   if (typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(() => {
-      clearTimeout(timer)
-      settle()
+      clearTimeout(guard)
+      // setTimeout(0) continuation = a fresh task that runs after this frame's
+      // rendering steps: a painted frame plus an event-loop turn.
+      setTimeout(settle, 0)
     })
     return
   }
+  clearTimeout(guard)
+  setTimeout(settle, 0)
 })
+
+const previewPaintHandoff = async (): Promise<void> => {
+  await frameTaskDrain()
+  await waitForArtifactGalleryPreviewPaintHandshake(PREVIEW_PAINT_HANDSHAKE_BOUNDED_MS)
+}
 
 const defaultAdapterByTarget: Readonly<Record<Target, PlatformAdapter>> = Object.freeze({
   android: androidAdapter,
@@ -502,6 +534,9 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
           attemptId,
           projectIdentity,
         })
+        // Attempt-8 (issue #204): a fresh attempt must not inherit a stale
+        // preview-paint handshake from a superseded attempt.
+        resetArtifactGalleryPreviewPaintHandshake()
 
         const statusByTarget = new Map<Target, DeliveryManifestTargetState>(
           enabledTargets.map((target) => [target, Object.freeze({ target, status: 'pending' })]),
@@ -670,7 +705,18 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
               async () => {
                 await waitForArtifactGalleryTargetHold(target, controller.signal)
                 ensureCurrent()
-                return adapter.render(deliveryPlan, controller.signal, attemptDiagnostics)
+                // Attempt-8 (issue #204): non-eager targets render with an
+                // inter-raster drain so their render loops cannot build one
+                // unbreakable main-thread task (diagnosed 1 s macOS compile).
+                // The eager target keeps the bare diagnostics observation:
+                // pre-anchor behavior is unchanged.
+                const renderObservation: DeliveryRenderObservation = target === eagerTarget
+                  ? attemptDiagnostics
+                  : Object.freeze({
+                      raster: (metadata: Parameters<DeliveryRenderObservation['raster']>[0]) => attemptDiagnostics.raster(metadata),
+                      drainBetweenRasters: interRasterEventLoopDrain,
+                    })
+                return adapter.render(deliveryPlan, controller.signal, renderObservation)
               },
             )
             ensureCurrent()
@@ -730,12 +776,12 @@ export function createDeliveryCompiler(overrides: DeliveryCompilerOverrides = {}
               ensureCurrent()
               const target = queuedTargets.shift() as Target
               if (eagerTargetStarted) {
-                // Attempt-7 (maintainer decision on issue #204): the completed
-                // preview must not be starved by the queued compilation — yield
-                // a frame between remaining-target compilations so preview
-                // decode/rAF/paint can interleave. Work, order, and the
-                // one-in-flight envelope are unchanged.
-                await previewPaintYield()
+                // Attempt-8 (maintainer-authorized scheduling fix on issue
+                // #204): preview-first handoff — a real event-loop drain plus a
+                // bounded hold until the completed preview consumed a painted
+                // frame. Work, order, and the one-in-flight envelope are
+                // unchanged.
+                await previewPaintHandoff()
                 ensureCurrent()
               }
               await compileTarget(target)

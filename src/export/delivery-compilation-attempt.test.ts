@@ -19,9 +19,12 @@ import {
 } from './delivery-compiler'
 import { createDeliveryDependencySnapshot } from './delivery-manifest'
 import {
+  armArtifactGalleryPreviewPaintHandshake,
   artifactGalleryQualificationGlobalNames,
+  notifyArtifactGalleryPreviewPaintConsumed,
   readArtifactGalleryQualificationSnapshot,
   resetArtifactGalleryQualificationState,
+  type DeliveryRenderObservation,
 } from '../performance/metrics'
 
 const qualificationRoot = globalThis as typeof globalThis & Record<string, unknown>
@@ -645,6 +648,163 @@ describe('Delivery Compilation Attempt', () => {
         targets: expect.arrayContaining([expect.objectContaining({ target: 'web', status: 'ready' })]),
       })
       expect(requestFrame.mock.calls.length).toBeGreaterThanOrEqual(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('hands the remaining train a fresh task after the frame drain and arms non-eager renders with an inter-raster drain', async () => {
+    const gates = new Map<Target, Deferred<readonly ArtifactNode[]>>([
+      ['android', deferred<readonly ArtifactNode[]>()],
+      ['ios', deferred<readonly ArtifactNode[]>()],
+      ['web', deferred<readonly ArtifactNode[]>()],
+    ])
+    const order: string[] = []
+    const observations: Array<DeliveryRenderObservation | undefined> = []
+    const enabledTargets: readonly Target[] = ['android', 'ios', 'web']
+    const deliveryCompiler = compiler(enabledTargets.map((target) => (
+      adapter(target, (plan, signal, observation) => {
+        order.push(target)
+        observations.push(observation)
+        void plan
+        void signal
+        return gates.get(target)?.promise ?? Promise.reject(new Error(`Missing gate for ${target}.`))
+      })
+    )))
+    const frameCallbacks: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+      frameCallbacks.push(callback)
+      return frameCallbacks.length
+    })
+
+    try {
+      const attempt = await deliveryCompiler.createAttempt(project(), { activeTarget: 'web' })
+      const prepareTarget = attempt.prepareTarget
+      if (!prepareTarget) throw new Error('Expected Phase A target scheduler API.')
+      const webPreparation = prepareTarget('web')
+      await vi.waitFor(() => expect(order).toEqual(['web']))
+
+      gates.get('web')?.resolve([await node('web')])
+      await vi.waitFor(() => expect(frameCallbacks.length).toBeGreaterThan(0))
+
+      // Attempt-8 fresh-task proof: a timer registered BEFORE the frame
+      // callback fires must run BEFORE the next compilation starts. If the
+      // scheduler resumed inside the rAF callback (Attempt-7 behavior), the
+      // next target would render before any pending timer.
+      setTimeout(() => order.push('fresh-task'), 0)
+      frameCallbacks.shift()?.()
+      await vi.waitFor(() => expect(order).toContain('android'))
+      expect(order.indexOf('fresh-task')).toBeGreaterThanOrEqual(0)
+      expect(order.indexOf('fresh-task')).toBeLessThan(order.indexOf('android'))
+
+      // The eager target renders with the bare diagnostics observation; every
+      // remaining target renders with the scheduler's inter-raster drain.
+      expect(observations[0]?.drainBetweenRasters).toBeUndefined()
+      expect(typeof observations[1]?.drainBetweenRasters).toBe('function')
+      gates.get('android')?.resolve([await node('android')])
+      await vi.waitFor(() => expect(order).toContain('ios'))
+      expect(typeof observations[2]?.drainBetweenRasters).toBe('function')
+
+      gates.get('ios')?.resolve([await node('ios')])
+      await expect(webPreparation).resolves.toMatchObject({
+        targets: expect.arrayContaining([expect.objectContaining({ target: 'web', status: 'ready' })]),
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('holds the remaining train until the completed preview consumes a painted frame, then releases', async () => {
+    const gates = new Map<Target, Deferred<readonly ArtifactNode[]>>([
+      ['android', deferred<readonly ArtifactNode[]>()],
+      ['ios', deferred<readonly ArtifactNode[]>()],
+      ['web', deferred<readonly ArtifactNode[]>()],
+    ])
+    const order: Target[] = []
+    const enabledTargets: readonly Target[] = ['android', 'ios', 'web']
+    const deliveryCompiler = compiler(enabledTargets.map((target) => (
+      adapter(target, () => {
+        order.push(target)
+        return gates.get(target)?.promise ?? Promise.reject(new Error(`Missing gate for ${target}.`))
+      })
+    )))
+    const frameCallbacks: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+      frameCallbacks.push(callback)
+      return frameCallbacks.length
+    })
+
+    try {
+      const attempt = await deliveryCompiler.createAttempt(project(), { activeTarget: 'web' })
+      const prepareTarget = attempt.prepareTarget
+      if (!prepareTarget) throw new Error('Expected Phase A target scheduler API.')
+      const webPreparation = prepareTarget('web')
+      await vi.waitFor(() => expect(order).toEqual(['web']))
+
+      // The App arms the handshake when the qualifying prepare settles —
+      // before the scheduler's post-frame handshake check.
+      gates.get('web')?.resolve([await node('web')])
+      armArtifactGalleryPreviewPaintHandshake()
+      await vi.waitFor(() => expect(frameCallbacks.length).toBeGreaterThan(0))
+      frameCallbacks.shift()?.()
+
+      // The train must NOT resume while the preview has not yet painted.
+      await new Promise<void>((resolve) => setTimeout(resolve, 30))
+      expect(order).toEqual(['web'])
+
+      notifyArtifactGalleryPreviewPaintConsumed()
+      await vi.waitFor(() => expect(order).toEqual(['web', 'android']))
+      gates.get('android')?.resolve([await node('android')])
+      await vi.waitFor(() => expect(order).toEqual(['web', 'android', 'ios']))
+      gates.get('ios')?.resolve([await node('ios')])
+      await expect(webPreparation).resolves.toMatchObject({
+        targets: expect.arrayContaining([expect.objectContaining({ target: 'web', status: 'ready' })]),
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('releases the held train after the bounded handshake timeout when no preview paint arrives', async () => {
+    const gates = new Map<Target, Deferred<readonly ArtifactNode[]>>([
+      ['android', deferred<readonly ArtifactNode[]>()],
+      ['ios', deferred<readonly ArtifactNode[]>()],
+      ['web', deferred<readonly ArtifactNode[]>()],
+    ])
+    const order: Target[] = []
+    const enabledTargets: readonly Target[] = ['android', 'ios', 'web']
+    const deliveryCompiler = compiler(enabledTargets.map((target) => (
+      adapter(target, () => {
+        order.push(target)
+        return gates.get(target)?.promise ?? Promise.reject(new Error(`Missing gate for ${target}.`))
+      })
+    )))
+    const frameCallbacks: Array<() => void> = []
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+      frameCallbacks.push(callback)
+      return frameCallbacks.length
+    })
+
+    try {
+      const attempt = await deliveryCompiler.createAttempt(project(), { activeTarget: 'web' })
+      const prepareTarget = attempt.prepareTarget
+      if (!prepareTarget) throw new Error('Expected Phase A target scheduler API.')
+      const webPreparation = prepareTarget('web')
+      await vi.waitFor(() => expect(order).toEqual(['web']))
+
+      gates.get('web')?.resolve([await node('web')])
+      armArtifactGalleryPreviewPaintHandshake()
+      await vi.waitFor(() => expect(frameCallbacks.length).toBeGreaterThan(0))
+      frameCallbacks.shift()?.()
+
+      // No consume arrives: the bounded guard must release the train.
+      const holdStartedAt = Date.now()
+      await vi.waitFor(() => expect(order).toEqual(['web', 'android']), { timeout: 2_000 })
+      expect(Date.now() - holdStartedAt).toBeGreaterThanOrEqual(200)
+      gates.get('android')?.resolve([await node('android')])
+      await expect(webPreparation).resolves.toMatchObject({
+        targets: expect.arrayContaining([expect.objectContaining({ target: 'web', status: 'ready' })]),
+      })
     } finally {
       vi.unstubAllGlobals()
     }

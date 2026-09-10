@@ -157,6 +157,55 @@ describe('Android adapter', () => {
     expect(completed).toHaveBeenCalledWith(true)
   })
 
+  it('awaits the scheduler inter-raster drain between consecutive raster variants (issue #204)', async () => {
+    const source = rasterSource()
+    const base = createDefaultProject(source)
+    const project = snapshotProject({
+      ...base,
+      enabledTargets: ['android'],
+      recipe: {
+        ...base.recipe,
+        background: { kind: 'image', image: source, fit: 'cover', positionX: 0, positionY: 0 },
+      },
+    })
+    const order: string[] = []
+    const observation: DeliveryRenderObservation = {
+      raster(metadata) {
+        order.push(`raster:${metadata.artifactId}${metadata.variantId ? `:${metadata.variantId}` : ''}`)
+        return {
+          begin(width) {
+            order.push(`begin:${width}`)
+            return () => undefined
+          },
+        }
+      },
+      drainBetweenRasters: () => new Promise<void>((resolve) => {
+        // A real macrotask: proves consecutive rasters ran in separate tasks.
+        setTimeout(() => {
+          order.push('drain')
+          resolve()
+        }, 0)
+      }),
+    }
+
+    await androidAdapter.render(
+      resolveTargetDeliveryPlan(project, 'android'),
+      undefined,
+      observation,
+    )
+
+    const rasterEntries = order
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => entry.startsWith('raster:'))
+    expect(rasterEntries).toHaveLength(26)
+    // Every raster from the second on is separated from its predecessor by a
+    // resolved drain — no two rasters shared one main-thread task.
+    for (let index = 1; index < rasterEntries.length; index += 1) {
+      const between = order.slice(rasterEntries[index - 1].index + 1, rasterEntries[index].index)
+      expect(between).toContain('drain')
+    }
+  })
+
   it('emits the closed all-vector MVP set with Legacy, round, adaptive, and Play assets', async () => {
     const source = await importPathOnlySvg({ name: 'MVP.svg', text: svg, byteLength: svg.length })
     const artifacts = await renderAndroid(createDefaultProject(source))

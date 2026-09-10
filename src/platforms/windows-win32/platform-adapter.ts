@@ -57,10 +57,16 @@ export const windowsWin32PlatformAdapter: WindowsWin32PlatformAdapter = Object.f
   target: 'windows-win32',
   renderer: windowsWin32DeliveryRendererDeclaration,
   encoders: Object.freeze([pngEncoderDeclaration, textEncoderDeclaration]),
-  async render(plan, signal) {
+  async render(plan, signal, observation) {
     signal?.throwIfAborted()
     const nodes: WindowsWin32DeliveryArtifactNode[] = []
+    let firstDefinition = true
     for (const definition of plan.definitions) {
+      // Attempt-8 (issue #204): inter-raster drain between consecutive
+      // definitions keeps remaining-target renders from building one
+      // unbreakable main-thread task.
+      if (firstDefinition) firstDefinition = false
+      else await observation?.drainBetweenRasters?.()
       signal?.throwIfAborted()
       let bytes: Uint8Array
       if (definition.artifactId === 'windows-win32-ico') {
