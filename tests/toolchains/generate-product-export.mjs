@@ -133,10 +133,10 @@ try {
   if (scenario === 'source-text') {
     await page.getByRole('tab', { name: 'Text', exact: true }).click()
     await page.getByRole('combobox', { name: 'Font' }).selectOption('press-start-2p')
-    await page.getByRole('textbox', { name: 'Text' }).fill('ICON 42')
-    await page.getByText('Coverage complete · 7 characters').waitFor()
+    await page.getByRole('textbox', { name: 'Text' }).fill('ICON42')
+    await page.getByText('Coverage complete · 6 grapheme clusters').waitFor()
     await page.getByRole('button', { name: 'Use Text' }).click()
-    await page.getByRole('group', { name: 'Current source' }).getByText('“ICON 42”').waitFor()
+    await page.getByRole('group', { name: 'Current source' }).getByText('“ICON42”').waitFor()
   }
   if (scenario === 'background-image') {
     const encoded = await page.evaluate(async () => {

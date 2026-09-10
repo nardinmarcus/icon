@@ -746,7 +746,7 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
     const textInput = page.getByRole('textbox', { name: 'Text' })
     await textInput.fill('ABCDEFGHIJKLM')
     await expect(textInput).toHaveAttribute('aria-invalid', 'true')
-    await expect(textInput).toHaveAccessibleDescription(/Use 1–12 ASCII characters/i)
+    await expect(textInput).toHaveAccessibleDescription(/Use 1–12 characters from the supported scripts/i)
     await expect(page.getByRole('alert')).toBeVisible()
     await expectNoWcagViolations(page, `${viewport.label} text error`)
 
