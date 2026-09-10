@@ -4,10 +4,10 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Font, Glyph } from 'opentype.js/dist/opentype.mjs'
 import { describe, expect, it } from 'vitest'
-import registryData from '../../fixtures/source-text/font-registry.v1.json'
+import registryData from '../../fixtures/source-text/font-registry.v2.json'
 import { sha256Hex } from '../export/artifact'
 import { sourceTextCatalog, type LoadedSourceTextFont, type SourceTextFontSummary } from './catalog'
-import { createSourceTextCompiler, type SourceTextRasterPlan } from './compiler'
+import { createSourceTextCompiler, type CanonicalOutlineCommand, type SourceTextRasterPlan } from './compiler'
 
 function visiblePixels(plan: SourceTextRasterPlan): Uint8ClampedArray {
   const pixels = new Uint8ClampedArray(plan.width * plan.height * 4)
@@ -88,7 +88,7 @@ describe('sourceTextCompiler', () => {
     expect(source).toMatchObject({
       kind: 'text',
       name: 'AV',
-      intent: { text: 'AV', font: { id: 'fake', version: '1.0', fingerprint: 'a'.repeat(64) } },
+      intent: { text: 'AV', letterSpacing: 0, font: { id: 'fake', version: '1.0', fingerprint: 'a'.repeat(64) } },
       canonicalAsset: {
         kind: 'raster',
         width: 1024,
@@ -111,7 +111,7 @@ describe('sourceTextCompiler', () => {
         return visiblePixels(plan)
       },
     })
-    const source = await compiler.compile({ text: 'Icon 12', fontId: 'abeezee' })
+    const source = await compiler.compile({ text: 'Icon12', fontId: 'abeezee' })
     expect(commandCount).toBeGreaterThan(10)
     expect(source.intent.font).toEqual({
       id: 'abeezee',
@@ -120,12 +120,67 @@ describe('sourceTextCompiler', () => {
     })
     expect(source.compilation).toEqual({
       registryId: 'source-text-fonts',
-      registryVersion: '1.0.0',
+      registryVersion: '2.0.0',
       registryHash: registryData.fixtureHash,
       rendererId: 'source-text-renderer',
-      rendererVersion: '1.0.0',
-      rendererHash: 'sha256-f9cf371db86b1d4acfddff2f1a8b8dfa3d77557ed3ca5c96555f75cde9dc16f2',
+      rendererVersion: '1.1.0',
+      rendererHash: 'sha256-69675c5942257325043c972e9084c8dce63c4a5211e3d3daf89f3ddc2cb5fb2a',
     })
+  })
+
+  it('accepts representative CJK, kana, and combining text through the registered CJK font', async () => {
+    const compiler = createSourceTextCompiler({
+      loadFont: (id) => sourceTextCatalog.load(id, { loadFontBytes: loadFixtureFont }),
+      rasterize: visiblePixels,
+    })
+    await expect(compiler.compile({ text: '中文字ABC', fontId: 'noto-sans-sc-regular' }))
+      .resolves.toMatchObject({ name: '中文字ABC', intent: { letterSpacing: 0 } })
+    await expect(compiler.compile({ text: '文字あ', fontId: 'noto-sans-kr-regular' }))
+      .resolves.toMatchObject({ name: '文字あ' })
+    await expect(compiler.compile({ text: 'é', fontId: 'noto-sans-sc-regular' }))
+      .resolves.toMatchObject({ name: 'é' })
+  })
+
+  it('rejects unsupported glyphs from the selected font without replacing error state', async () => {
+    const compiler = createSourceTextCompiler({
+      loadFont: (id) => sourceTextCatalog.load(id, { loadFontBytes: loadFixtureFont }),
+      rasterize: visiblePixels,
+    })
+    // ZCOOL KuaiLe covers only GB2312-class Han: Greek fails closed per font.
+    await expect(compiler.compile({ text: '中文字', fontId: 'zcool-kuaile-regular' })).resolves.toMatchObject({ name: '中文字' })
+    await expect(compiler.compile({ text: 'Ω', fontId: 'zcool-kuaile-regular' })).rejects.toMatchObject({
+      code: 'source-text.missing-glyph',
+    })
+    // Hangul has exactly one governing font.
+    await expect(compiler.compile({ text: '가', fontId: 'noto-sans-kr-regular' })).resolves.toMatchObject({ name: '가' })
+    await expect(compiler.compile({ text: '가', fontId: 'noto-sans-sc-regular' })).rejects.toMatchObject({
+      code: 'source-text.missing-glyph',
+    })
+  })
+
+  it('applies governed letter spacing deterministically and rejects ungoverned values', async () => {
+    const capturedPlans: SourceTextRasterPlan[] = []
+    const compiler = createSourceTextCompiler({
+      loadFont: async () => fakeLoadedFont(),
+      rasterize: (plan) => {
+        capturedPlans.push(plan)
+        return visiblePixels(plan)
+      },
+    })
+    const spaced = await compiler.compile({ text: 'AV', fontId: 'fake', letterSpacing: 0.1 })
+    const compact = await compiler.compile({ text: 'AV', fontId: 'fake' })
+    expect(spaced.intent.letterSpacing).toBe(0.1)
+    expect(compact.intent.letterSpacing).toBe(0)
+    // Deterministic: identical inputs produce identical bytes.
+    await expect(compiler.compile({ text: 'AV', fontId: 'fake', letterSpacing: 0.1 }))
+      .resolves.toMatchObject({ sha256: spaced.sha256 })
+    await expect(compiler.compile({ text: 'AV', fontId: 'fake', letterSpacing: 0.07 }))
+      .rejects.toMatchObject({ code: 'source-text.invalid-letter-spacing' })
+    // The first glyph keeps its position; governed letter spacing shifts only later glyphs.
+    const xOf = (command: CanonicalOutlineCommand): number => ('x' in command ? command.x : Number.NaN)
+    const [spacedPlan, compactPlan] = capturedPlans
+    expect(xOf(spacedPlan.commands[0])).toBe(xOf(compactPlan.commands[0]))
+    expect(xOf(spacedPlan.commands[5])).toBeGreaterThan(xOf(compactPlan.commands[5]))
   })
 
   it('reuses one verified font load across successive drafts in the same session', async () => {

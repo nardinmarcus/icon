@@ -60,7 +60,7 @@ function allowedScriptFor(codePoint: number): AllowedScript | undefined {
   return range && allowedScripts.has(range.script) ? range.script : undefined
 }
 
-export function normalizeGraphemeSourceText(value: string, options: GraphemeSourceOptions): string {
+export function normalizeGraphemePolicyText(value: string): string {
   assertOnlyUnicodeScalars(value)
 
   const text = value.normalize('NFC')
@@ -80,19 +80,36 @@ export function normalizeGraphemeSourceText(value: string, options: GraphemeSour
         'Each grapheme cluster must normalize to exactly one Unicode scalar.',
       )
     }
-    const scalar = scalars[0]
-    const codePoint = scalar.codePointAt(0)!
+    const codePoint = scalars[0].codePointAt(0)!
     if (!allowedScriptFor(codePoint)) {
       throw new IconError('source-text.unsupported-script', 'Text contains a script outside the Unicode 17 allowlist.', {
         codePoint: `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`,
       })
     }
-    if (!options.hasRegisteredGlyph(scalar)) {
-      throw new IconError('source-text.missing-glyph', 'The selected registered font does not provide this glyph.', {
-        codePoint: `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`,
-      })
-    }
   }
 
+  return text
+}
+
+export function assertGraphemesHaveRegisteredGlyphs(text: string, options: GraphemeSourceOptions): void {
+  for (const grapheme of splitGraphemes(text)) {
+    for (const scalar of [...grapheme]) {
+      if (!options.hasRegisteredGlyph(scalar)) {
+        const codePoint = scalar.codePointAt(0)!
+        throw new IconError('source-text.missing-glyph', 'The selected registered font does not provide this glyph.', {
+          codePoint: `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`,
+        })
+      }
+    }
+  }
+}
+
+export function countGraphemeClusters(value: string): number {
+  return [...splitGraphemes(value.normalize('NFC'))].length
+}
+
+export function normalizeGraphemeSourceText(value: string, options: GraphemeSourceOptions): string {
+  const text = normalizeGraphemePolicyText(value)
+  assertGraphemesHaveRegisteredGlyphs(text, options)
   return text
 }

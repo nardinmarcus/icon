@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "fixtureId": "source-text-renderer",
-  "fixtureVersion": "1.0.0",
-  "fixtureHash": "sha256-f9cf371db86b1d4acfddff2f1a8b8dfa3d77557ed3ca5c96555f75cde9dc16f2",
+  "fixtureVersion": "1.1.0",
+  "fixtureHash": "sha256-69675c5942257325043c972e9084c8dce63c4a5211e3d3daf89f3ddc2cb5fb2a",
   "canvas": {
     "width": 1024,
     "height": 1024,
@@ -14,7 +14,13 @@
     "direction": "ltr",
     "kerning": true,
     "ligatures": false,
-    "hinting": false
+    "hinting": false,
+    "letterSpacing": {
+      "mode": "discrete-em",
+      "unit": "em",
+      "default": 0,
+      "values": [0, 0.05, 0.1, 0.15, 0.2]
+    }
   },
   "outline": {
     "coordinateDecimals": 4,

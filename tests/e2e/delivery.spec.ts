@@ -518,7 +518,7 @@ const representativeRecipePresets = [
 
 for (const preset of representativeRecipePresets) {
   test.describe(`Recipe Preset ${preset.id}`, () => {
-    test('preserves representative Recipe Preset Doctor and Download bytes through schema 10 Save/Open', async ({ browser, baseURL }) => {
+    test('preserves representative Recipe Preset Doctor and Download bytes through schema 11 Save/Open', async ({ browser, baseURL }) => {
       if (!baseURL) throw new Error('Expected the Workbench base URL.')
 
       const withCleanPage = async <Result>(run: (page: Page) => Promise<Result>): Promise<Result> => {
@@ -588,10 +588,10 @@ for (const preset of representativeRecipePresets) {
         const projectBytes = await downloadBytes(await savePromise)
         const projectEntries = unzipSync(projectBytes)
         const projectDocumentBytes = projectEntries['project.json']
-        if (!projectDocumentBytes) throw new Error('Expected schema 10 project.json.')
+        if (!projectDocumentBytes) throw new Error('Expected schema 11 project.json.')
         const projectDocument = JSON.parse(new TextDecoder().decode(projectDocumentBytes)) as unknown
         expect(projectDocument).toMatchObject({
-          schemaVersion: 10,
+          schemaVersion: 11,
           enabledTargets: ['android', 'ios', 'web'],
           appliedRecipePreset: {
             presetId: preset.id,
@@ -687,7 +687,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
     }
   }
   expect(projectDocument).toMatchObject({
-    schemaVersion: 10,
+    schemaVersion: 11,
     sourceOrigin: { kind: 'catalog' },
     source: {
       kind: 'catalog',
@@ -2171,7 +2171,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
     schemaVersion: number
     sourceOrigin: Record<string, unknown>
   }
-  expect(savedDocument.schemaVersion).toBe(10)
+  expect(savedDocument.schemaVersion).toBe(11)
   expect(savedDocument.sourceOrigin).toMatchObject({
     kind: 'sample',
     sampleId: 'orbit',
@@ -2266,7 +2266,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   }
   expect(textReport.schemaVersion).toBe(7)
   expect(textReport.project).toMatchObject({
-    schemaVersion: 10,
+    schemaVersion: 11,
     sourceOrigin: { kind: 'text' },
     text: {
       intent: { text: 'ICON 42', font: { id: 'press-start-2p', version: '3.000' } },
@@ -2306,7 +2306,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
     }
   }
   expect(savedDocument).toMatchObject({
-    schemaVersion: 10,
+    schemaVersion: 11,
     sourceOrigin: { kind: 'text' },
     source: {
       kind: 'text',
@@ -2720,7 +2720,7 @@ test('persists normalized position and padding through RenderPlan platform outpu
     schemaVersion: number
     recipe: { foreground: { positionX: number; positionY: number; padding: number; trim: boolean } }
   }
-  expect(projectDocument.schemaVersion).toBe(10)
+  expect(projectDocument.schemaVersion).toBe(11)
   expect(projectDocument.recipe.foreground).toMatchObject({ positionX: 0.25, positionY: 0, padding: 0.1, trim: false })
 
   await page.reload()
@@ -2934,7 +2934,7 @@ test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }
     schemaVersion: number
     recipe: { background: unknown }
   }
-  expect(projectDocument.schemaVersion).toBe(10)
+  expect(projectDocument.schemaVersion).toBe(11)
   expect(projectDocument.recipe.background).toEqual({
     kind: 'linear-gradient',
     startColor: { red: 255, green: 0, blue: 0, alpha: 255 },
@@ -3041,7 +3041,7 @@ test('embeds, positions, restores, and delivers one normalized background image'
     schemaVersion: number
     recipe: { background: Record<string, unknown> }
   }
-  expect(projectDocument.schemaVersion).toBe(10)
+  expect(projectDocument.schemaVersion).toBe(11)
   expect(projectDocument.recipe.background).toMatchObject({
     kind: 'image',
     fit: 'contain',
@@ -3207,7 +3207,7 @@ test('renders, persists, and delivers deterministic foreground effects without c
     recipe: { foreground: { effect: string } }
     renderingBaselines: Array<{ fixtureId: string; fixtureVersion: string }>
   }
-  expect(document.schemaVersion).toBe(10)
+  expect(document.schemaVersion).toBe(11)
   expect(document.recipe.foreground.effect).toBe('score')
   expect(document.renderingBaselines).toEqual([
     expect.objectContaining({ fixtureId: 'foreground-effects', fixtureVersion: '1.0.0' }),
@@ -3341,7 +3341,7 @@ test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP',
     overrides: { android?: { recipe?: { foreground?: { effect?: string } } } }
   }
   expect(correctedProject).toMatchObject({
-    schemaVersion: 10,
+    schemaVersion: 11,
     recipe: { foreground: { effect: 'drop-shadow' } },
     overrides: { android: { recipe: { foreground: { effect: 'none' } } } },
   })

@@ -13,7 +13,7 @@ import { sourceLicenseBinding } from '../source-icons/license-corpus-manifest'
 
 function project(): ProjectDocument {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     name: 'Atomic sample',
     enabledTargets: ['android', 'ios', 'web'],
     source: {
@@ -57,6 +57,7 @@ function textProject(): ProjectDocument {
       name: 'A',
       intent: {
         text: 'A',
+        letterSpacing: 0,
         font: { id: 'abeezee-regular', version: '1.003', fingerprint: `sha256-${'a'.repeat(64)}` },
       },
       compilation: {

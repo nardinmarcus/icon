@@ -251,7 +251,7 @@ export function createDefaultProject(
   origin: SourceOrigin = { kind: 'upload' },
 ): ProjectDocument {
   return deepFreeze({
-    schemaVersion: 10 as const,
+    schemaVersion: 11 as const,
     name: source.name,
     enabledTargets: [...defaultEnabledTargets],
     source: snapshotSource(source),

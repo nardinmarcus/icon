@@ -7,7 +7,7 @@ import { createExtrasWorkerCompilerClient, type ExtrasWorkerLike } from './extra
 
 function project(name = 'Extras worker fixture'): ProjectDocument {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     name,
     enabledTargets: ['android', 'ios', 'web'],
     source: {

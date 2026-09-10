@@ -254,7 +254,7 @@ function assertCurrentContract(run: DirectSeamRun, mode: Mode): void {
   expect(run.source.canonicalSourceSha256).toBe(expected.sourceSha256)
   expect(run.source.rawSourceSha256).toBe(run.source.rawAssetSha256)
   expect(run.project.document).toMatchObject({
-    schemaVersion: 10,
+    schemaVersion: 11,
     sourceOrigin: { kind: 'catalog' },
     source: {
       kind: 'catalog',
@@ -273,7 +273,7 @@ function assertCurrentContract(run: DirectSeamRun, mode: Mode): void {
   expect(run.project.canonicalJsonNewline).toBe(true)
   expect(run.project.roundTripExact).toBe(true)
   expect(run.export.report.schemaVersion).toBe(7)
-  expect(run.export.report.project.schemaVersion).toBe(10)
+  expect(run.export.report.project.schemaVersion).toBe(11)
   expect(run.export.report.project.sourceOrigin).toEqual({ kind: 'catalog' })
   expect(run.export.manifest.schemaVersion).toBe(1)
   expect(run.export.manifest.isFinal).toBe(true)

@@ -82,6 +82,7 @@ export type BuiltInFontRef = Readonly<{
 
 export type TextIntent = Readonly<{
   text: string
+  letterSpacing: number
   font: BuiltInFontRef
 }>
 
@@ -334,7 +335,7 @@ export type AppliedRecipePresetProvenance = Readonly<{
 }>
 
 export type ProjectDocument = Readonly<{
-  schemaVersion: 10
+  schemaVersion: 11
   name: string
   enabledTargets: readonly TargetId[]
   source: ImportedSource

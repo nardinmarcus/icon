@@ -54,7 +54,7 @@ function text(seed: number): ImportedText {
   return {
     kind: 'text',
     name: 'A',
-    intent: { text: 'A', font: { id: 'abeezee', version: '1.003', fingerprint: 'a'.repeat(64) } },
+    intent: { text: 'A', letterSpacing: 0, font: { id: 'abeezee', version: '1.003', fingerprint: 'a'.repeat(64) } },
     compilation: {
       registryId: 'source-text-fonts',
       registryVersion: '1.0.0',
@@ -165,9 +165,9 @@ const sourceCases = [
 ] as const
 
 describe('project binary ownership', () => {
-  it('creates schema 10 projects with no target overrides', () => {
+  it('creates schema 11 projects with no target overrides', () => {
     const project = createDefaultProject(raster(1))
-    expect(project.schemaVersion).toBe(10)
+    expect(project.schemaVersion).toBe(11)
     expect(project.enabledTargets).toEqual(['android', 'ios', 'web'])
     expect(project.enabledTargets).not.toContain('macos')
     expect(project.enabledTargets).not.toContain('windows-win32')

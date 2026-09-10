@@ -129,7 +129,7 @@ async function capture(mode: Mode) {
 
   const project = createDefaultProject(catalog, { kind: 'catalog' })
   trace.push('createDefaultProject')
-  assertCondition(project.schemaVersion === 10, 'ProjectDocument schema is not 10')
+  assertCondition(project.schemaVersion === 11, 'ProjectDocument schema is not 11')
   assertCondition(project.sourceOrigin.kind === 'catalog', 'ProjectDocument sourceOrigin is not catalog')
   assertCondition(project.source.kind === 'catalog', 'ProjectDocument source is not catalog')
   assertCondition(project.source.sha256 === project.source.canonicalAsset.sha256, 'source/canonical SHA linkage failed')
@@ -147,7 +147,7 @@ async function capture(mode: Mode) {
   assertCondition(projectJsonBytes, 'saved Project is missing project.json')
   const projectJsonText = new TextDecoder().decode(projectJsonBytes)
   const projectJson = JSON.parse(projectJsonText) as ProjectFileV10
-  assertCondition(projectJson.schemaVersion === 10, 'embedded Project schema is not 10')
+  assertCondition(projectJson.schemaVersion === 11, 'embedded Project schema is not 11')
   assertCondition(projectJsonText.endsWith('\n'), 'embedded Project JSON is missing canonical newline')
   assertCondition(canonicalJson(projectJson) === projectJsonText, 'embedded Project JSON is not canonical JSON')
 
@@ -165,7 +165,7 @@ async function capture(mode: Mode) {
   assertCondition(manifest.targets.every((target: Record<string, unknown>) => target.status === 'ready'), 'final Manifest has a non-ready target')
   assertCondition(JSON.stringify(manifest.targets.map((target: Record<string, unknown>) => target.target).sort()) === JSON.stringify([...project.enabledTargets].sort()), 'Manifest target closure differs from Project targets')
   assertCondition(project.sourceOrigin.kind === 'catalog' && report.project.sourceOrigin.kind === 'catalog', 'Doctor sourceOrigin linkage failed')
-  assertCondition(report.project.schemaVersion === 10, 'Doctor Project schema is not 10')
+  assertCondition(report.project.schemaVersion === 11, 'Doctor Project schema is not 11')
   const projection: DoctorArtifactProjection[] = manifest.entries.map((entry) => ({
     target: entry.target,
     path: entry.path,

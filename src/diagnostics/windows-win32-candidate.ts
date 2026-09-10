@@ -52,7 +52,7 @@ export type WindowsWin32CandidateDoctorReport = Readonly<{
   schemaVersion: 7
   project: Readonly<{
     name: string
-    schemaVersion: 10
+    schemaVersion: 11
     identity: string
     sourceSha256: string
     enabledTargets: readonly string[]
@@ -586,7 +586,7 @@ export async function validateWindowsWin32CandidateDoctorReport(
     || canonicalJson({ target: candidateState.target, ...candidateState.candidate }) !== canonicalJson(report.candidate)
     || canonicalJson(actualEntries) !== canonicalJson(expectedEntries)
     || report.deliveryManifest.projectIdentity !== report.project.identity
-    || report.project.schemaVersion !== 10
+    || report.project.schemaVersion !== 11
     || !/^[a-f0-9]{64}$/.test(report.project.sourceSha256)
     || !report.project.enabledTargets.includes('windows-win32')
     || report.deliveryManifest.entries.some((entry) => !entry.provenanceRefs.some((reference) => (

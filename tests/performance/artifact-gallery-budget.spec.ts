@@ -303,7 +303,7 @@ function expectFrozenDocument(
   cohort: Cohort,
   effect: 'none' | 'drop-shadow',
 ): void {
-  expect(document.schemaVersion).toBe(10)
+  expect(document.schemaVersion).toBe(11)
   expect(document.name).toBe('play_store_512')
   expect(document.sourceOrigin).toEqual({ kind: 'upload' })
   expect(document.enabledTargets).toEqual(cohort === 'treatment' ? ['android', 'ios', 'web', 'macos'] : ['android'])

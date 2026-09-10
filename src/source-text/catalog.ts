@@ -1,6 +1,6 @@
 import { parse, type Font } from 'opentype.js/dist/opentype.mjs'
 import { z } from 'zod'
-import registryData from '../../fixtures/source-text/font-registry.v1.json'
+import registryData from '../../fixtures/source-text/font-registry.v2.json'
 import rendererData from '../../fixtures/source-text/renderer.v1.json'
 import noticeMarkdown from '../../fixtures/source-text/NOTICE.md?raw'
 import abeezeeLicense from '../../fixtures/source-text/licenses/abeezee-OFL.txt?raw'
@@ -15,6 +15,11 @@ import rubikMonoOneLicense from '../../fixtures/source-text/licenses/rubik-mono-
 import sairaStencilOneLicense from '../../fixtures/source-text/licenses/saira-stencil-one-OFL.txt?raw'
 import spaceMonoLicense from '../../fixtures/source-text/licenses/space-mono-OFL.txt?raw'
 import unifrakturcookLicense from '../../fixtures/source-text/licenses/unifrakturcook-OFL.txt?raw'
+import notoSansScLicense from '../../fixtures/source-text/licenses/noto-sans-sc-OFL.txt?raw'
+import notoSansScBoldLicense from '../../fixtures/source-text/licenses/noto-sans-sc-bold-OFL.txt?raw'
+import notoSansKrLicense from '../../fixtures/source-text/licenses/noto-sans-kr-OFL.txt?raw'
+import zcoolKuaileLicense from '../../fixtures/source-text/licenses/zcool-kuaile-OFL.txt?raw'
+import dotgothic16License from '../../fixtures/source-text/licenses/dotgothic16-OFL.txt?raw'
 import abeezeeUrl from '../../fixtures/source-text/fonts/abeezee-regular.ttf?url'
 import antonUrl from '../../fixtures/source-text/fonts/anton-regular.ttf?url'
 import bungeeUrl from '../../fixtures/source-text/fonts/bungee-regular.ttf?url'
@@ -27,16 +32,41 @@ import rubikMonoOneUrl from '../../fixtures/source-text/fonts/rubik-mono-one-reg
 import sairaStencilOneUrl from '../../fixtures/source-text/fonts/saira-stencil-one-regular.ttf?url'
 import spaceMonoUrl from '../../fixtures/source-text/fonts/space-mono-regular.ttf?url'
 import unifrakturcookUrl from '../../fixtures/source-text/fonts/unifrakturcook-bold.ttf?url'
+import notoSansScUrl from '../../fixtures/source-text/fonts/noto-sans-sc-regular.ttf?url'
+import notoSansScBoldUrl from '../../fixtures/source-text/fonts/noto-sans-sc-bold.ttf?url'
+import notoSansKrUrl from '../../fixtures/source-text/fonts/noto-sans-kr-regular.ttf?url'
+import zcoolKuaileUrl from '../../fixtures/source-text/fonts/zcool-kuaile-regular.ttf?url'
+import dotgothic16Url from '../../fixtures/source-text/fonts/dotgothic16-regular.ttf?url'
 import { IconError } from '../core/IconError'
 import { deepFreeze } from '../core/freeze'
 import { sha256Hex } from '../export/artifact'
 import { cacheVerifiedFontAsset } from '../pwa/font-cache'
-import { sourceTextCoverage, sourceTextCoverageSchema } from './coverage'
 
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/)
 const fixtureHashSchema = z.string().regex(/^sha256-[a-f0-9]{64}$/)
 const safeFontPathSchema = z.string().regex(/^fonts\/[a-z0-9-]+-(?:regular|bold)\.ttf$/)
 const safeLicensePathSchema = z.string().regex(/^licenses\/[a-z0-9-]+-OFL\.txt$/)
+const sourceCommitSchema = z.string().regex(/^[a-f0-9]{40}$/)
+
+const coverageRangeSchema = z.object({
+  start: z.number().int().min(0).max(0x10ffff),
+  end: z.number().int().min(0).max(0x10ffff),
+}).strict()
+
+const derivationSchema = z.discriminatedUnion('method', [
+  z.object({
+    method: z.literal('verbatim'),
+    sourceFontSha256: sha256Schema,
+  }).strict(),
+  z.object({
+    method: z.literal('instance+subset'),
+    instanceWeights: z.array(z.number().int().positive()).max(4),
+    subsetTool: z.literal('pyftsubset'),
+    subsetToolVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+    governedUnicodesSha256: sha256Schema,
+    sourceFontSha256: sha256Schema,
+  }).strict(),
+])
 
 const referenceSchema = z.object({
   id: z.string().min(1),
@@ -56,7 +86,17 @@ const fontSchema = z.object({
   byteLength: z.number().int().positive().max(20 * 1024 * 1024),
   sha256: sha256Schema,
   sourceUrl: z.string().url(),
+  sourceCommit: sourceCommitSchema,
   copyright: z.string().min(1).max(300),
+  coverage: z.object({
+    ranges: z.array(coverageRangeSchema).min(1),
+    claims: z.array(z.object({
+      script: z.literal('Han'),
+      range: coverageRangeSchema,
+      codePoints: z.number().int().positive(),
+    }).strict()).max(4),
+  }).strict(),
+  derivation: derivationSchema,
   license: z.object({
     spdx: z.literal('OFL-1.1'),
     licensePath: safeLicensePathSchema,
@@ -74,21 +114,19 @@ const registrySchema = z.object({
   fixtureHash: fixtureHashSchema,
   checkedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   sourceRepository: z.literal('https://github.com/google/fonts'),
-  sourceCommit: z.string().regex(/^[a-f0-9]{40}$/),
-  coverageFixture: referenceSchema.extend({ id: z.literal('source-text-coverage') }).strict(),
   rendererFixture: referenceSchema.extend({ id: z.literal('source-text-renderer') }).strict(),
   notice: z.object({
     path: z.literal('NOTICE.md'),
     byteLength: z.number().int().positive().max(1024 * 1024),
     sha256: sha256Schema,
   }).strict(),
-  fonts: z.array(fontSchema).length(12),
+  fonts: z.array(fontSchema).min(12),
 }).strict().superRefine((registry, context) => {
   const ids = new Set<string>()
   const assets = new Set<string>()
   const licenses = new Set<string>()
-  const pinnedPrefix = `https://raw.githubusercontent.com/google/fonts/${registry.sourceCommit}/`
   for (const [index, font] of registry.fonts.entries()) {
+    const pinnedPrefix = `https://raw.githubusercontent.com/google/fonts/${font.sourceCommit}/`
     for (const [value, seen, field] of [
       [font.id, ids, 'id'],
       [font.assetPath, assets, 'assetPath'],
@@ -123,6 +161,12 @@ const rendererSchema = z.object({
     kerning: z.literal(true),
     ligatures: z.literal(false),
     hinting: z.literal(false),
+    letterSpacing: z.object({
+      mode: z.literal('discrete-em'),
+      unit: z.literal('em'),
+      default: z.number(),
+      values: z.array(z.number()).min(1),
+    }).strict(),
   }).strict(),
   outline: z.object({
     coordinateDecimals: z.literal(4),
@@ -177,6 +221,11 @@ const fontUrls = deepFreeze<Readonly<Record<string, string>>>({
   'fonts/righteous-regular.ttf': righteousUrl,
   'fonts/saira-stencil-one-regular.ttf': sairaStencilOneUrl,
   'fonts/rubik-mono-one-regular.ttf': rubikMonoOneUrl,
+  'fonts/noto-sans-sc-regular.ttf': notoSansScUrl,
+  'fonts/noto-sans-sc-bold.ttf': notoSansScBoldUrl,
+  'fonts/noto-sans-kr-regular.ttf': notoSansKrUrl,
+  'fonts/zcool-kuaile-regular.ttf': zcoolKuaileUrl,
+  'fonts/dotgothic16-regular.ttf': dotgothic16Url,
 })
 
 const bundledTextResources = deepFreeze<Readonly<Record<string, string>>>({
@@ -193,6 +242,11 @@ const bundledTextResources = deepFreeze<Readonly<Record<string, string>>>({
   'licenses/righteous-OFL.txt': righteousLicense,
   'licenses/saira-stencil-one-OFL.txt': sairaStencilOneLicense,
   'licenses/rubik-mono-one-OFL.txt': rubikMonoOneLicense,
+  'licenses/noto-sans-sc-OFL.txt': notoSansScLicense,
+  'licenses/noto-sans-sc-bold-OFL.txt': notoSansScBoldLicense,
+  'licenses/noto-sans-kr-OFL.txt': notoSansKrLicense,
+  'licenses/zcool-kuaile-OFL.txt': zcoolKuaileLicense,
+  'licenses/dotgothic16-OFL.txt': dotgothic16License,
 })
 
 const registry = deepFreeze(registrySchema.parse(registryData))
@@ -247,11 +301,6 @@ async function fixtureIssues(candidate: Registry, textResources: Readonly<Record
   const issues: string[] = []
   if (actualHash !== candidate.fixtureHash) issues.push('Font registry content does not match fixtureHash.')
 
-  const coverage = sourceTextCoverageSchema.parse(sourceTextCoverage)
-  const coverageHash = await canonicalFixtureHash(coverage)
-  if (coverage.fixtureId !== candidate.coverageFixture.id || coverage.fixtureVersion !== candidate.coverageFixture.version || coverage.fixtureHash !== coverageHash || coverageHash !== candidate.coverageFixture.hash) {
-    issues.push('Coverage fixture identity or hash does not match the registry.')
-  }
   const rendererHash = await canonicalFixtureHash(sourceTextRenderer)
   if (sourceTextRenderer.fixtureId !== candidate.rendererFixture.id || sourceTextRenderer.fixtureVersion !== candidate.rendererFixture.version || sourceTextRenderer.fixtureHash !== rendererHash || rendererHash !== candidate.rendererFixture.hash) {
     issues.push('Renderer fixture identity or hash does not match the registry.')
@@ -294,9 +343,15 @@ function parseVerifiedFont(entry: RegisteredFont, bytes: Uint8Array, issues: str
   if (englishName(font, 'fontSubfamily') !== entry.style) issues.push(`${entry.id}: style metadata does not match.`)
   if (englishName(font, 'postScriptName') !== entry.postScriptName) issues.push(`${entry.id}: PostScript metadata does not match.`)
   if (englishName(font, 'version') !== entry.versionString) issues.push(`${entry.id}: version metadata does not match.`)
-  const missingCodePoint = firstMissingRequiredCodePoint(font, sourceTextCoverage.allowedRanges)
+  const missingCodePoint = firstMissingRequiredCodePoint(font, entry.coverage.ranges)
   if (missingCodePoint !== undefined) {
-    issues.push(`${entry.id}: cmap is missing U+${missingCodePoint.toString(16).toUpperCase().padStart(4, '0')}.`)
+    issues.push(`${entry.id}: cmap is missing advertised U+${missingCodePoint.toString(16).toUpperCase().padStart(4, '0')}.`)
+  }
+  for (const claim of entry.coverage.claims) {
+    const present = countPresentCodePoints(font, claim.range)
+    if (present !== claim.codePoints) {
+      issues.push(`${entry.id}: ${claim.script} coverage claim does not match the font (expected ${claim.codePoints}, found ${present}).`)
+    }
   }
   return font
 }
@@ -311,6 +366,17 @@ function firstMissingRequiredCodePoint(
     }
   }
   return undefined
+}
+
+function countPresentCodePoints(
+  font: Pick<Font, 'charToGlyphIndex'>,
+  range: Readonly<{ start: number; end: number }>,
+): number {
+  let present = 0
+  for (let codePoint = range.start; codePoint <= range.end; codePoint += 1) {
+    if (font.charToGlyphIndex(String.fromCodePoint(codePoint)) !== 0) present += 1
+  }
+  return present
 }
 
 async function verifyFont(entry: RegisteredFont, bytes: Uint8Array, issues: string[]): Promise<Font | undefined> {

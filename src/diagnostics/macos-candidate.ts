@@ -47,7 +47,7 @@ export type MacosCandidateDoctorReport = Readonly<{
   schemaVersion: 7
   project: Readonly<{
     name: string
-    schemaVersion: 10
+    schemaVersion: 11
     identity: string
     sourceSha256: string
     enabledTargets: readonly string[]
@@ -384,7 +384,7 @@ export async function validateMacosCandidateDoctorReport(
     || JSON.stringify({ target: candidateState.target, ...candidateState.candidate }) !== JSON.stringify(report.candidate)
     || JSON.stringify(actualEntries) !== JSON.stringify(expectedEntries)
     || report.deliveryManifest.projectIdentity !== report.project.identity
-    || report.project.schemaVersion !== 10
+    || report.project.schemaVersion !== 11
     || !report.project.enabledTargets.includes('macos')
     || JSON.stringify(report.fixtures) !== JSON.stringify(expectedFixtureReport)
     || report.resolvedScopes.length !== 1

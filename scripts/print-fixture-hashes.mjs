@@ -14,9 +14,8 @@ const fixturePaths = [
   ...governedFixturePaths,
   'fixtures/rendering/foreground-effects.v1.json',
   'fixtures/source-examples/source-examples.v1.json',
-  'fixtures/source-text/coverage.v1.json',
   'fixtures/source-text/renderer.v1.json',
-  'fixtures/source-text/font-registry.v1.json',
+  'fixtures/source-text/font-registry.v2.json',
 ]
 
 function canonicalize(value) {

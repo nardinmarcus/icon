@@ -182,7 +182,8 @@ const english = {
   'source.rawSvg.use': () => 'Use pasted SVG',
   'source.text.label': () => 'Text',
   'source.text.font': () => 'Font',
-  'source.text.rule': () => 'Use 1–12 ASCII characters without leading or trailing spaces.',
+  'source.text.spacing': () => 'Letter spacing',
+  'source.text.rule': () => 'Use 1–12 characters from the supported scripts · no spaces, no emoji.',
   'source.text.checkingCache': () => 'Checking cached fonts for offline editing…',
   'source.text.unavailableOffline': () => 'Unavailable offline · choose a cached font before editing Text.',
   'source.text.loading': () => 'Loading font and checking coverage…',
@@ -190,7 +191,7 @@ const english = {
   'source.text.cached': () => 'Cached',
   'source.text.unavailableSuffix': () => 'Unavailable offline',
   'source.text.checkingSuffix': () => 'Checking offline availability',
-  'source.text.coverage': ({ count, offline }) => `Coverage complete · ${count} characters${offline ? ' · font cached offline' : ''}`,
+  'source.text.coverage': ({ count, offline }) => `Coverage complete · ${count} grapheme ${count === 1 ? 'cluster' : 'clusters'}${offline ? ' · font cached offline' : ''}`,
   'source.text.draft': () => 'Draft not applied · Apply before Save or Download.',
   'source.text.draftPending': () => 'Text draft pending',
   'source.detail.catalogPaths': ({ count: paths }) => `${paths} catalog paths`,
@@ -449,7 +450,7 @@ const english = {
   'preview.previewOnly': () => 'Preview only',
   'preview.noChanges': () => 'No project changes since baseline',
   'preview.disabledIos': ({ scope }) => `This canvas previews the saved iOS ${scope} scope. It is disabled and is not included in Download.`,
-  'doctor.sourceText': ({ text, font, version }) => `Source · Text “${text}” · ${font} ${version}`,
+  'doctor.sourceText': ({ text, font, version, spacing }) => `Source · Text “${text}” · ${font} ${version} · letter spacing ${spacing} em`,
   'doctor.sourceCatalog': ({ provider, collection, icon, license, brand }) => `Source · Catalog ${provider} · ${collection} · ${icon} · ${license}${brand ? ' · Brand' : ''}`,
   'doctor.sourceUpload': () => 'Source · Uploaded asset',
   'doctor.exportGroup': () => 'Export',
@@ -626,7 +627,9 @@ const english = {
   'error.numericFinite': ({ field }) => `${englishTerm(field)} requires a finite value.`,
   'error.numericRange': ({ field, min, max, unit }) => `${englishTerm(field)} accepts ${min} to ${max}${unit} in 1${unit} steps.`,
   'error.numericStep': ({ field, value, unit }) => `${englishTerm(field)} uses 1${unit} steps; ${value}${unit} is not supported.`,
-  'error.textRule': () => 'Use 1–12 ASCII characters without leading or trailing spaces.',
+  'error.textRule': () => 'Use 1–12 characters from the supported scripts.',
+  'error.textScript': () => 'Text contains characters outside the supported scripts.',
+  'error.textEmojiSequence': () => 'Emoji sequences cannot be used as the text source.',
   'error.importSource': () => 'The SVG could not be imported.',
   'error.importSample': () => 'The sample could not be imported.',
   'error.applyText': () => 'The Text source could not be applied.',
@@ -773,7 +776,7 @@ type ParameterizedWorkbenchMessageValues = {
   'preview.layersBackground': Readonly<{ kind: string }>
   'preview.renderedIconPreview': Readonly<{ pane: string }>
   'preview.disabledIos': Readonly<{ scope: string }>
-  'doctor.sourceText': Readonly<{ text: string; font: string; version: string }>
+  'doctor.sourceText': Readonly<{ text: string; font: string; version: string; spacing: number }>
   'doctor.sourceCatalog': Readonly<{ provider: string; collection: string; icon: string; license: string; brand: boolean }>
   'doctor.reviewedLabel': Readonly<{ state: string; title: string }>
   'doctor.fixLabel': Readonly<{ title: string }>
@@ -888,7 +891,8 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'source.rawSvg.use': () => '使用粘贴的 SVG',
   'source.text.label': () => '文字',
   'source.text.font': () => '字体',
-  'source.text.rule': () => '使用 1–12 个 ASCII 字符，首尾不得有空格。',
+  'source.text.spacing': () => '字间距',
+  'source.text.rule': () => '使用 1–12 个受支持文字的字符 · 不支持空格和 emoji。',
   'source.text.checkingCache': () => '正在检查可供离线编辑的缓存字体…',
   'source.text.unavailableOffline': () => '离线不可用 · 编辑文字前请选择已缓存字体。',
   'source.text.loading': () => '正在加载字体并检查字符覆盖…',
@@ -896,7 +900,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'source.text.cached': () => '已缓存',
   'source.text.unavailableSuffix': () => '离线不可用',
   'source.text.checkingSuffix': () => '正在检查离线可用性',
-  'source.text.coverage': ({ count, offline }) => `覆盖检查完成 · ${count} 个字符${offline ? ' · 字体已离线缓存' : ''}`,
+  'source.text.coverage': ({ count, offline }) => `覆盖检查完成 · ${count} 个字素簇${offline ? ' · 字体已离线缓存' : ''}`,
   'source.text.draft': () => '草稿尚未应用 · 保存或下载前请先应用。',
   'source.text.draftPending': () => '文字草稿待处理',
   'source.detail.catalogPaths': ({ count: paths }) => `${paths} 条目录路径`,
@@ -1155,7 +1159,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'preview.previewOnly': () => '仅预览',
   'preview.noChanges': () => '自基线以来项目没有变化',
   'preview.disabledIos': ({ scope }) => `此画布预览已保存的 iOS ${scope} 范围。该范围已禁用，不包含在下载中。`,
-  'doctor.sourceText': ({ text, font, version }) => `来源 · 文字“${text}” · ${font} ${version}`,
+  'doctor.sourceText': ({ text, font, version, spacing }) => `来源 · 文字“${text}” · ${font} ${version} · 字间距 ${spacing} em`,
   'doctor.sourceCatalog': ({ provider, collection, icon, license, brand }) => `来源 · 目录 ${provider} · ${collection} · ${icon} · ${license}${brand ? ' · 品牌' : ''}`,
   'doctor.sourceUpload': () => '来源 · 已上传资源',
   'doctor.exportGroup': () => '导出',
@@ -1332,7 +1336,9 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'error.numericFinite': ({ field }) => `${chineseTerm(field)}必须是有限数值。`,
   'error.numericRange': ({ field, min, max, unit }) => `${chineseTerm(field)}接受 ${min} 到 ${max}${unit}，步长为 1${unit}。`,
   'error.numericStep': ({ field, value, unit }) => `${chineseTerm(field)}使用 1${unit} 步长；不支持 ${value}${unit}。`,
-  'error.textRule': () => '请输入 1–12 个 ASCII 字符，且首尾不能有空格。',
+  'error.textRule': () => '请输入 1–12 个受支持文字的字符。',
+  'error.textScript': () => '文字包含超出支持范围的字符。',
+  'error.textEmojiSequence': () => 'Emoji 序列无法用作文字来源。',
   'error.importSource': () => '无法导入此 SVG。',
   'error.importSample': () => '无法导入此示例。',
   'error.applyText': () => '无法应用文字来源。',

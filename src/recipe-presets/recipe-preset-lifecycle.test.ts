@@ -82,7 +82,7 @@ describe('Recipe Preset lifecycle', () => {
         new TextDecoder().decode(unpackZip(saved.bytes)['project.json']),
       ) as { schemaVersion: number; appliedRecipePreset?: unknown }
       expect(savedDocument).toMatchObject({
-        schemaVersion: 10,
+        schemaVersion: 11,
         appliedRecipePreset: appliedProject.appliedRecipePreset,
       })
 

@@ -6,11 +6,12 @@ import { encodeRgbaPng } from '../export/png'
 import { findAlphaBounds } from '../import/alpha-bounds'
 import type { ImportedText } from '../model/types'
 import { sourceTextCatalog, sourceTextRenderer, type LoadedSourceTextFont } from './catalog'
-import { normalizeSourceText } from './coverage'
+import { assertGraphemesHaveRegisteredGlyphs, normalizeGraphemePolicyText } from './graphemes'
 
 export type SourceTextCompileInput = Readonly<{
   text: string
   fontId: string
+  letterSpacing?: number
 }>
 
 export type CanonicalOutlineCommand =
@@ -48,13 +49,14 @@ function advanceWidth(glyph: Glyph): number {
   return width
 }
 
-function positionGlyphs(font: Font, text: string): Readonly<{ commands: PositionedCommand[]; bounds: Bounds }> {
+function positionGlyphs(font: Font, text: string, spacingUnits: number): Readonly<{ commands: PositionedCommand[]; bounds: Bounds }> {
   const commands: PositionedCommand[] = []
   const bounds: Bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
   let cursorX = 0
   let previous: Glyph | undefined
 
-  for (const character of Array.from(text)) {
+  const characters = Array.from(text)
+  for (const [index, character] of characters.entries()) {
     const glyph = font.charToGlyph(character)
     if (glyph.index === 0) {
       throw new IconError('source-text.missing-glyph', `Selected font does not contain ${character}.`)
@@ -69,6 +71,7 @@ function positionGlyphs(font: Font, text: string): Readonly<{ commands: Position
       for (const command of glyph.path.commands) commands.push({ command, offsetX: cursorX })
     }
     cursorX += advanceWidth(glyph)
+    if (index < characters.length - 1) cursorX += spacingUnits
     previous = glyph
   }
 
@@ -82,8 +85,8 @@ function rounded(value: number): number {
   return Number(value.toFixed(sourceTextRenderer.outline.coordinateDecimals))
 }
 
-function canonicalCommands(font: Font, text: string): readonly CanonicalOutlineCommand[] {
-  const positioned = positionGlyphs(font, text)
+function canonicalCommands(font: Font, text: string, spacingUnits: number): readonly CanonicalOutlineCommand[] {
+  const positioned = positionGlyphs(font, text, spacingUnits)
   const { width, height, padding } = sourceTextRenderer.canvas
   const availableWidth = width - padding * 2
   const availableHeight = height - padding * 2
@@ -160,14 +163,23 @@ export function createSourceTextCompiler(dependencies: SourceTextCompilerDepende
   return deepFreeze({
     async compile(input: SourceTextCompileInput): Promise<ImportedText> {
       const request = ++latestRequest
-      const text = normalizeSourceText(input.text)
+      const text = normalizeGraphemePolicyText(input.text)
       const loaded = await loadFontOnce(input.fontId)
+      const letterSpacing = input.letterSpacing ?? sourceTextRenderer.layout.letterSpacing.default
+      if (!sourceTextRenderer.layout.letterSpacing.values.includes(letterSpacing)) {
+        throw new IconError('source-text.invalid-letter-spacing', 'Letter spacing must be one of the governed values.', {
+          letterSpacing,
+        })
+      }
+      assertGraphemesHaveRegisteredGlyphs(text, {
+        hasRegisteredGlyph: (scalar) => loaded.font.charToGlyphIndex(scalar) !== 0,
+      })
       const plan: SourceTextRasterPlan = deepFreeze({
         width: sourceTextRenderer.canvas.width,
         height: sourceTextRenderer.canvas.height,
         colorSpace: sourceTextRenderer.canvas.colorSpace,
         fill: sourceTextRenderer.canvas.fill,
-        commands: canonicalCommands(loaded.font, text),
+        commands: canonicalCommands(loaded.font, text, letterSpacing * loaded.font.unitsPerEm),
       })
       const pixels = Uint8ClampedArray.from(await rasterize(plan))
       if (pixels.byteLength !== plan.width * plan.height * 4) {
@@ -185,6 +197,7 @@ export function createSourceTextCompiler(dependencies: SourceTextCompilerDepende
         name: text,
         intent: {
           text,
+          letterSpacing,
           font: {
             id: loaded.summary.id,
             version: loaded.summary.version,
