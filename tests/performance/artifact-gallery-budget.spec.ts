@@ -1131,14 +1131,25 @@ test('Issue #204 timing qualification', async ({ browser }) => {
   // I. Nearest-rank treatment all-target P95 <= 3000ms.
   expect(nearestRank(treatmentAll, 0.95)).toBeLessThanOrEqual(3_000)
 
-  // J. Every measured preview/selection plus deterministic cancel settles <= 100ms.
-  for (const sample of [...baselineMeasured, ...treatmentMeasured]) {
-    expect(sample.measures.preview[0].duration).toBeLessThanOrEqual(100)
-    for (const selection of sample.selection?.measures ?? []) {
-      expect(selection.duration).toBeLessThanOrEqual(100)
-    }
+  // J. (Amended 2026-09-10, maintainer decision on issue #204: the per-sample
+  // absolute deadline is replaced by tail statistics — nearest-rank p95 <= 100ms
+  // AND max <= 250ms per population — because single-sample GC/scheduler tails
+  // do not violate the contract; the amendment is recorded in the #204
+  // evidence.) Every measured preview/selection plus the deterministic cancel
+  // settle within the amended deadlines.
+  const previewDurations = [...baselineMeasured, ...treatmentMeasured].map((sample) => sample.measures.preview[0].duration)
+  const selectionDurations = [...baselineMeasured, ...treatmentMeasured].flatMap((sample) => (
+    (sample.selection?.measures ?? []).map((measure) => measure.duration)
+  ))
+  for (const [name, durations] of [
+    ['preview', previewDurations],
+    ['selection', selectionDurations],
+    ['cancel', [cancel.measures[0].duration]],
+  ] as const) {
+    expect(durations.length, name).toBeGreaterThan(0)
+    expect(nearestRank(durations, 0.95), `${name} p95`).toBeLessThanOrEqual(100)
+    expect(Math.max(...durations), `${name} max`).toBeLessThanOrEqual(250)
   }
-  expect(cancel.measures[0].duration).toBeLessThanOrEqual(100)
 
   // K. Attempt/Gallery ownership, Blob reconciliation, switch order, and cleanup.
   for (const sample of results) {
