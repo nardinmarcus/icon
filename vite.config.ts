@@ -51,7 +51,7 @@ export default defineConfig({
             cacheName: FONT_ASSET_CACHE_NAME,
             cacheableResponse: { statuses: [200] },
             expiration: {
-              maxEntries: 12,
+              maxEntries: 17,
               purgeOnQuotaError: true,
             },
           },

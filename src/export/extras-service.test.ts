@@ -10,7 +10,7 @@ import { createExtrasService } from './extras-service'
 
 function project(): ProjectDocument {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     name: 'Extras service fixture',
     enabledTargets: ['android', 'ios', 'web'],
     source: {

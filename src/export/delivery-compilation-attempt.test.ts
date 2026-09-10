@@ -69,7 +69,7 @@ function project(
   name = 'Attempt sample',
 ): ProjectDocument {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     name,
     enabledTargets,
     source: {

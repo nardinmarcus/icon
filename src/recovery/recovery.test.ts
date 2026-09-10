@@ -358,7 +358,7 @@ describe('recovery snapshots', () => {
     expect(loaded.project.project).toEqual(await project())
   })
 
-  it('round-trips schema 10 governed targets and Recipe Preset provenance through recovery', async () => {
+  it('round-trips schema 11 governed targets and Recipe Preset provenance through recovery', async () => {
     const backend = createMemoryRecoveryBackend()
     const service = createRecoveryService(backend)
     const base = await project()
@@ -379,7 +379,7 @@ describe('recovery snapshots', () => {
 
     expect(await service.save(input)).toEqual({ mode: 'indexeddb' })
     const loaded = await service.load()
-    if (loaded.project?.mode !== 'editable') throw new Error('Expected editable schema 10 recovery project.')
+    if (loaded.project?.mode !== 'editable') throw new Error('Expected editable schema 11 recovery project.')
     expect(loaded.project.project).toEqual(input)
     expect(loaded.project.project.enabledTargets).toEqual(['web', 'macos', 'windows-win32'])
     expect(loaded.project.project.overrides['windows-win32']).toEqual(input.overrides['windows-win32'])

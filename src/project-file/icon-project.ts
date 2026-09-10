@@ -37,6 +37,7 @@ import {
   projectFileV8Schema,
   projectFileV9Schema,
   projectFileV10Schema,
+  projectFileV11Schema,
   type ProjectFileV1,
   type ProjectFileV2,
   type ProjectFileV3,
@@ -47,6 +48,7 @@ import {
   type ProjectFileV8,
   type ProjectFileV9,
   type ProjectFileV10,
+  type ProjectFileV11,
 } from './schema'
 import { foregroundEffectsFixture } from '../render/effects'
 import { sourceExampleCatalog } from '../source-examples/catalog'
@@ -57,7 +59,7 @@ const SOURCE_SVG_PATH = 'assets/source.svg'
 const SOURCE_RASTER_PATH = 'assets/source.png'
 const SAFE_SVG_RENDER_PATH = 'assets/source.render.png'
 const BACKGROUND_IMAGE_PATH = 'assets/background.png'
-const CURRENT_SCHEMA_VERSION = 10
+const CURRENT_SCHEMA_VERSION = 11
 
 type SupportedProjectFile =
   | ProjectFileV1
@@ -70,8 +72,10 @@ type SupportedProjectFile =
   | ProjectFileV8
   | ProjectFileV9
   | ProjectFileV10
+  | ProjectFileV11
 
 type ProjectFileV10EmbeddedSource = Exclude<ProjectFileV10['source'], { kind: 'catalog' }>
+type ProjectFileV11EmbeddedSource = Exclude<ProjectFileV11['source'], { kind: 'catalog' }>
 type ProjectFileV10CatalogCanonical =
   | Extract<ProjectFileV10EmbeddedSource, { kind: 'path-only-svg' }>
   | Extract<ProjectFileV10EmbeddedSource, { kind: 'safe-svg' }>
@@ -217,7 +221,7 @@ function readHeader(value: unknown): Readonly<{ schemaVersion: number; name: str
 }
 
 function embeddedSourceDocument(document: SupportedProjectFile): ProjectFileV10EmbeddedSource {
-  if ((document.schemaVersion === 9 || document.schemaVersion === 10) && document.source.kind === 'catalog') {
+  if ((document.schemaVersion === 9 || document.schemaVersion === 10 || document.schemaVersion === 11) && document.source.kind === 'catalog') {
     return document.source.canonicalAsset
   }
   return document.source as ProjectFileV10EmbeddedSource
@@ -228,7 +232,7 @@ function expectedEntries(document: SupportedProjectFile): readonly string[] {
   const backgroundAsset = 'kind' in document.recipe.background && document.recipe.background.kind === 'image'
     ? [document.recipe.background.image.asset.path]
     : []
-  const overrideBackgroundAssets = document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10
+  const overrideBackgroundAssets = document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10 || document.schemaVersion === 11
     ? [
         document.overrides.android?.recipe?.background,
         document.overrides.android?.subconfigs?.legacy?.recipe.background,
@@ -238,7 +242,7 @@ function expectedEntries(document: SupportedProjectFile): readonly string[] {
         document.overrides.ios?.appearances?.tinted?.recipe.background,
         document.overrides.web?.recipe?.background,
         document.overrides.web?.subconfigs?.maskable?.recipe.background,
-        ...(document.schemaVersion === 10
+        ...(document.schemaVersion === 10 || document.schemaVersion === 11
           ? [
               document.overrides.macos?.recipe?.background,
               document.overrides['windows-win32']?.recipe?.background,
@@ -274,6 +278,7 @@ function fixtureDifferences(document: SupportedProjectFile): readonly string[] {
     || document.schemaVersion === 8
     || document.schemaVersion === 9
     || document.schemaVersion === 10
+    || document.schemaVersion === 11
   ) {
     const saved = document.renderingBaselines[0]
     const active = currentRenderingBaselines()[0]
@@ -287,7 +292,7 @@ function fixtureDifferences(document: SupportedProjectFile): readonly string[] {
     }
   }
   if (
-    (document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10)
+    (document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10 || document.schemaVersion === 11)
     && document.sourceOrigin.kind === 'sample'
   ) {
     const origin = document.sourceOrigin
@@ -848,7 +853,9 @@ export async function openIconProject(
                 ? projectFileV8Schema.safeParse(raw)
                 : header.schemaVersion === 9
                   ? projectFileV9Schema.safeParse(raw)
-                  : projectFileV10Schema.safeParse(raw)
+                  : header.schemaVersion === 11
+                    ? projectFileV11Schema.safeParse(raw)
+                    : projectFileV10Schema.safeParse(raw)
   if (!parsed.success) fail('project.invalid-document', `project.json does not match schema ${header.schemaVersion}.`)
   const document = parsed.data
   const actualPaths = Object.keys(entries).sort()
@@ -897,10 +904,21 @@ export async function openIconProject(
     if (!canonicalAsset.alphaBounds) {
       fail('project.text-empty-raster', 'The embedded Text canonical raster contains no visible pixels.')
     }
+    const committedLetterSpacing = 'letterSpacing' in canonicalDocument.intent
+      ? canonicalDocument.intent.letterSpacing
+      : undefined
     source = deepFreeze({
       kind: 'text' as const,
       name: canonicalDocument.name,
-      intent: canonicalDocument.intent,
+      // Rebuilt in canonical key order so Save/Open round-trips stay byte-stable
+      // across pre-v11 documents (whose JSON lacks letter spacing entirely).
+      intent: {
+        text: canonicalDocument.intent.text,
+        // Pre-v11 documents predate governed letter spacing; absence means the
+        // deterministic default that produced their canonical bytes.
+        letterSpacing: typeof committedLetterSpacing === 'number' ? committedLetterSpacing : 0,
+        font: { ...canonicalDocument.intent.font },
+      },
       compilation: canonicalDocument.compilation,
       canonicalAsset,
       sha256: canonicalDocument.sha256,
@@ -948,7 +966,7 @@ export async function openIconProject(
       sha256: canonicalDocument.asset.sha256,
     })
   }
-  if ((document.schemaVersion === 9 || document.schemaVersion === 10) && document.source.kind === 'catalog') {
+  if ((document.schemaVersion === 9 || document.schemaVersion === 10 || document.schemaVersion === 11) && document.source.kind === 'catalog') {
     if (source.kind !== 'path-only-svg' && source.kind !== 'safe-svg') {
       fail('project.catalog-canonical-kind', 'The embedded Catalog canonical asset is not a validated SVG source.')
     }
@@ -1010,21 +1028,22 @@ export async function openIconProject(
       || document.schemaVersion === 8
       || document.schemaVersion === 9
       || document.schemaVersion === 10
+      || document.schemaVersion === 11
       ? document.recipe.foreground
       : { ...document.recipe.foreground, effect: 'none' }
   const project = snapshotProject({
-    schemaVersion: 10,
+    schemaVersion: 11,
     name: document.name,
     enabledTargets: document.enabledTargets,
     source,
-    sourceOrigin: document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10
+    sourceOrigin: document.schemaVersion === 6 || document.schemaVersion === 7 || document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10 || document.schemaVersion === 11
       ? document.sourceOrigin
       : { kind: 'upload' },
     recipe: { background, foreground },
-    overrides: document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10
+    overrides: document.schemaVersion === 8 || document.schemaVersion === 9 || document.schemaVersion === 10 || document.schemaVersion === 11
       ? await decodeOverrides(document.overrides, entries)
       : {},
-    ...(document.schemaVersion === 10 && document.appliedRecipePreset
+    ...((document.schemaVersion === 10 || document.schemaVersion === 11) && document.appliedRecipePreset
       ? { appliedRecipePreset: document.appliedRecipePreset }
       : {}),
   })
@@ -1086,7 +1105,7 @@ export async function saveIconProject(
   const sourceHash = await sha256Hex(sourceBytes)
   if (sourceHash !== canonicalSource.sha256) fail('project.source-integrity', 'The current normalized source hash is invalid.')
 
-  const embeddedSourceDocument: ProjectFileV10EmbeddedSource = canonicalSource.kind === 'path-only-svg'
+  const embeddedSourceDocument: ProjectFileV11EmbeddedSource = canonicalSource.kind === 'path-only-svg'
     ? {
         kind: 'path-only-svg',
         name: canonicalSource.name,
@@ -1149,7 +1168,7 @@ export async function saveIconProject(
             sha256: await sha256Hex(canonicalSource.normalizedPng),
           },
         }
-  const sourceDocument: ProjectFileV10['source'] = snapshot.source.kind === 'catalog'
+  const sourceDocument: ProjectFileV11['source'] = snapshot.source.kind === 'catalog'
     ? {
         kind: 'catalog',
         name: snapshot.source.name,
@@ -1168,8 +1187,8 @@ export async function saveIconProject(
     'background image',
   )
   const serializedOverrides = await serializeOverrides(snapshot.overrides)
-  const document: ProjectFileV10 = {
-    schemaVersion: 10,
+  const document: ProjectFileV11 = {
+    schemaVersion: 11,
     name: snapshot.name,
     enabledTargets: [...snapshot.enabledTargets],
     recipe: {

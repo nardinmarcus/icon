@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import registryData from '../../fixtures/source-text/font-registry.v1.json'
+import registryData from '../../fixtures/source-text/font-registry.v2.json'
 import { FONT_ASSET_CACHE_NAME } from '../pwa/font-cache'
 import { sourceTextCatalog, type SourceTextFontSummary } from './catalog'
 
@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 describe('sourceTextCatalog', () => {
-  it('exposes exactly the twelve immutable pinned font summaries', () => {
+  it('exposes exactly the seventeen immutable pinned font summaries', () => {
     expect(sourceTextCatalog.list().map((font) => font.id)).toEqual([
       'abeezee',
       'anton',
@@ -34,8 +34,13 @@ describe('sourceTextCatalog', () => {
       'righteous',
       'saira-stencil-one',
       'rubik-mono-one',
+      'noto-sans-sc-regular',
+      'noto-sans-sc-bold',
+      'noto-sans-kr-regular',
+      'zcool-kuaile-regular',
+      'dotgothic16-regular',
     ])
-    expect(sourceTextCatalog.list()).toHaveLength(12)
+    expect(sourceTextCatalog.list()).toHaveLength(17)
     expect(Object.isFrozen(sourceTextCatalog.list())).toBe(true)
     expect(sourceTextCatalog.list().every(Object.isFrozen)).toBe(true)
   })
@@ -48,7 +53,20 @@ describe('sourceTextCatalog', () => {
     expect(() => sourceTextCatalog.assetUrl('missing')).toThrow('Unknown built-in font: missing.')
   })
 
-  it('verifies registry, renderer, coverage, NOTICE, every OFL, font hash, metadata, and cmap', async () => {
+  it('verifies every registered weight of the CJK package with real glyphs', async () => {
+    const kr = await sourceTextCatalog.load('noto-sans-kr-regular', { loadFontBytes: loadFixtureFont })
+    expect(kr.font.charToGlyph('가').index).toBeGreaterThan(0)
+    expect(kr.summary.version).toBe('2.004')
+    const bold = await sourceTextCatalog.load('noto-sans-sc-bold', { loadFontBytes: loadFixtureFont })
+    expect(bold.summary.style).toBe('Bold')
+    expect(bold.font.charToGlyph('中').index).toBeGreaterThan(0)
+    for (const id of ['zcool-kuaile-regular', 'dotgothic16-regular']) {
+      await expect(sourceTextCatalog.load(id, { loadFontBytes: loadFixtureFont }))
+        .resolves.toMatchObject({ summary: { id } })
+    }
+  })
+
+  it('verifies registry, renderer, NOTICE, every OFL, font hash, metadata, and cmap', async () => {
     await expect(sourceTextCatalog.verifyIntegrity(undefined, { loadFontBytes: loadFixtureFont })).resolves.toEqual({
       fixtureId: 'source-text-fonts',
       expectedHash: registryData.fixtureHash,
@@ -70,7 +88,7 @@ describe('sourceTextCatalog', () => {
     vi.stubGlobal('fetch', fetchFont)
 
     await expect(sourceTextCatalog.verifyIntegrity()).resolves.toMatchObject({ valid: true, issues: [] })
-    expect(fetchFont).toHaveBeenCalledTimes(12)
+    expect(fetchFont).toHaveBeenCalledTimes(17)
     expect(open).not.toHaveBeenCalled()
     expect(put).not.toHaveBeenCalled()
   })

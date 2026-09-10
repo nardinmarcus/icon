@@ -239,7 +239,7 @@ if (!noticesHtml.includes('<td>libwebp</td><td>1.6.0</td>')) {
 }
 
 const fontRegistry = JSON.parse(await readFile(
-  path.join(root, 'fixtures', 'source-text', 'font-registry.v1.json'),
+  path.join(root, 'fixtures', 'source-text', 'font-registry.v2.json'),
   'utf8',
 ))
 for (const font of fontRegistry.fonts) {

@@ -13,7 +13,7 @@ const identity = `sha256-${'a'.repeat(64)}`
 
 function project(enabledTargets: readonly TargetId[]): ProjectDocument {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     name: 'Attempt binding sample',
     enabledTargets,
     source: {

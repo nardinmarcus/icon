@@ -1,9 +1,12 @@
 # Built-in Source Text fonts
 
-The Icon project redistributes the following unmodified font binaries from the Google Fonts
-repository snapshot `389b770410cc0b7c21c85673bfa2077420fe7f65` under the SIL Open Font License
-1.1. Each registry entry records the exact source URL, byte length, file SHA-256, copyright statement,
-license source URL, and license-source SHA-256.
+The Icon project redistributes the following font binaries from the Google Fonts repository
+under the SIL Open Font License 1.1. Each registry entry records the exact pinned source commit,
+source URL, byte length, file SHA-256, copyright statement, license source URL, license-source
+SHA-256, and derivation provenance.
+
+The first twelve fonts are unmodified copies pinned to the Google Fonts snapshot
+`389b770410cc0b7c21c85673bfa2077420fe7f65`:
 
 - ABeeZee: Copyright 2011 The ABeeZee Project Authors, with Reserved Font Name "ABeeZee".
 - Anton: Copyright 2020 The Anton Project Authors.
@@ -17,6 +20,20 @@ license source URL, and license-source SHA-256.
 - Righteous: Copyright 2011 Brian J. Bonislawsky DBA Astigmatic, with Reserved Font Name "Righteous".
 - Saira Stencil One: Copyright 2019 The Saira Stencil Project Authors.
 - Rubik Mono One: Copyright 2015 The Rubik Project Authors.
+
+The remaining five fonts are OFL Modified Versions: they are subset (and, where noted, instanced
+from a variable original) from sources pinned to the Google Fonts snapshot
+`77669fa9a8a89271bce79dfc05fd2529efb1a187` with fontTools 4.62.1 (`fonttools.varLib.instancer`
+plus `pyftsubset` over the governed Unicode set recorded per entry). The Redistribution conditions
+of the OFL-1.1 are honored: each copy retains the original copyright notice and license, no Modified
+Version uses any Reserved Font Name as its primary font name, and every reserved name is kept in its
+copyright statement (the Noto Sans SC/KR modified versions retain the "Source" Reserved Font Name in
+their copyright notice and do not use it as the font name):
+
+- Noto Sans SC (Regular and Bold instanced at wght 400/700): (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name "Source".
+- Noto Sans KR (Regular instanced at wght 400): (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name "Source".
+- ZCOOL KuaiLe: Copyright 2018 The ZCOOL KuaiLe Project Authors (https://github.com/googlefonts/zcool-kuaile).
+- DotGothic16: Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16/).
 
 ## SIL Open Font License
 

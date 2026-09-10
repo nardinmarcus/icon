@@ -139,6 +139,7 @@ async function textSource(): Promise<ImportedText> {
     name: 'A',
     intent: {
       text: 'A',
+      letterSpacing: 0,
       font: { id: 'abeezee-regular', version: '1.003', fingerprint: `sha256-${'a'.repeat(64)}` },
     },
     compilation: {
@@ -189,7 +190,7 @@ function catalogSource(canonicalAsset: ImportedSvg | ImportedSafeSvg): ImportedC
 
 function projectFor(source: ImportedSource, sourceOrigin: SourceOrigin = { kind: 'upload' }): ProjectDocument {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     name: 'Phase A SVG project',
     enabledTargets: ['android'],
     source,

@@ -199,18 +199,18 @@ describe('macOS governed candidate Target Slice', () => {
       .rejects.toMatchObject({ code: 'macos.doctor.closed-report' })
   })
 
-  it('round-trips dormant opt-in intent through schema 10 Save/Open and recovery', async () => {
+  it('round-trips dormant opt-in intent through schema 11 Save/Open and recovery', async () => {
     const input = project()
     const saved = await saveIconProject(input)
     const savedDocument = JSON.parse(new TextDecoder().decode(unpackZip(saved.bytes)['project.json']))
-    expect(savedDocument.schemaVersion).toBe(10)
+    expect(savedDocument.schemaVersion).toBe(11)
     expect(savedDocument.enabledTargets).toEqual(['macos'])
     expect(savedDocument.overrides.macos).toEqual(input.overrides.macos)
     expect(savedDocument.fixtureBaselines.filter(({ platform }: { platform: string }) => platform === 'macos'))
       .toHaveLength(2)
     const opened = await openIconProject(saved.bytes)
     expect(opened.mode).toBe('editable')
-    if (opened.mode !== 'editable') throw new Error('Expected editable schema 10 project.')
+    if (opened.mode !== 'editable') throw new Error('Expected editable schema 11 project.')
     expect(opened.project.enabledTargets).toEqual(['macos'])
     expect(opened.project.overrides.macos).toEqual(input.overrides.macos)
 

@@ -187,6 +187,7 @@ function textProject() {
     name: 'A',
     intent: {
       text: 'A',
+      letterSpacing: 0,
       font: { id: 'abeezee-regular', version: '1.003', fingerprint: `sha256-${'a'.repeat(64)}` },
     },
     compilation: {

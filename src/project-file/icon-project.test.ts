@@ -105,6 +105,7 @@ async function textSource(): Promise<ImportedText> {
     name: 'Hello',
     intent: {
       text: 'Hello',
+      letterSpacing: 0,
       font: { id: 'abeezee-regular', version: '1.003', fingerprint: 'a'.repeat(64) },
     },
     compilation: {
@@ -147,7 +148,7 @@ describe('.icon-project', () => {
     expect(Object.keys(entries).sort()).toEqual(['assets/source.svg', 'project.json'])
     expect(new TextDecoder().decode(entries['project.json']).endsWith('\n')).toBe(true)
     expect(JSON.parse(new TextDecoder().decode(entries['project.json']))).toMatchObject({
-      schemaVersion: 10,
+      schemaVersion: 11,
       sourceOrigin: { kind: 'upload' },
       recipe: {
         background: { kind: 'solid', color: { red: 11, green: 107, blue: 211, alpha: 255 } },
@@ -285,7 +286,7 @@ describe('.icon-project', () => {
     }))).rejects.toMatchObject({ code: 'project.empty-vector-trim' })
   })
 
-  it('migrates schema 1 through 9 with exact enabled targets and only saves schema 10', async () => {
+  it('migrates schema 1 through 9 with exact enabled targets and only saves schema 11', async () => {
     const input = snapshotProject({
       ...await project(),
       enabledTargets: ['web', 'android'],
@@ -335,7 +336,7 @@ describe('.icon-project', () => {
       expect(resavedProject.bytes).toEqual(current.bytes)
       const resaved = unpackZip(resavedProject.bytes)
       const document = JSON.parse(new TextDecoder().decode(resaved['project.json'])) as { schemaVersion: number }
-      expect(document.schemaVersion).toBe(10)
+      expect(document.schemaVersion).toBe(11)
     }
   })
 
@@ -368,7 +369,7 @@ describe('.icon-project', () => {
       schemaVersion: number
       recipe: { background: unknown }
     }
-    expect(document.schemaVersion).toBe(10)
+    expect(document.schemaVersion).toBe(11)
     expect(document.recipe.background).toEqual(input.recipe.background)
 
     const entries = unpackZip(saved.bytes)
@@ -494,7 +495,7 @@ describe('.icon-project', () => {
       sourceOrigin: SourceOrigin
     }
     expect(document).toMatchObject({
-      schemaVersion: 10,
+      schemaVersion: 11,
       sourceOrigin: { kind: 'text' },
       source: {
         kind: 'text',
@@ -835,7 +836,7 @@ describe('.icon-project', () => {
 
   it('opens a future schema as read-only and exposes only safe embedded assets', async () => {
     const bytes = packageZip({
-      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 11, name: 'From the future', unknown: true })),
+      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 12, name: 'From the future', unknown: true })),
       'assets/source.svg': new TextEncoder().encode(svg),
       'assets/background.png': new Uint8Array([1, 2, 3]),
       'notes.txt': new TextEncoder().encode('not an asset'),
@@ -843,9 +844,9 @@ describe('.icon-project', () => {
     const opened = await openIconProject(bytes)
     expect(opened.mode).toBe('read-only')
     if (opened.mode !== 'read-only') throw new Error('Expected read-only project.')
-    expect(opened.schemaVersion).toBe(11)
+    expect(opened.schemaVersion).toBe(12)
     expect(opened.name).toBe('From the future')
-    expect(opened.reason).toBe('This project uses schema 11; this app supports schema 10.')
+    expect(opened.reason).toBe('This project uses schema 12; this app supports schema 11.')
     expect(Object.keys(opened.assets).sort()).toEqual(['assets/background.png', 'assets/source.svg'])
     expect(Array.from(opened.assets['assets/source.svg'])).toEqual(Array.from(new TextEncoder().encode(svg)))
     expect(Object.isFrozen(deepFreeze(opened))).toBe(true)

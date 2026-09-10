@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import rendererData from '../../fixtures/source-text/renderer.v1.json'
 import { catalogLicenseMetadataMatchesIncludedText } from '../source-icons/license-corpus-manifest'
 import { isGovernedTargetId, type GovernedTargetId } from '../platforms/supported-targets'
 
@@ -331,18 +332,20 @@ export const projectFileV6Schema = projectFileV5Schema.extend({
 
 export type ProjectFileV6 = z.infer<typeof projectFileV6Schema>
 
-const textSourceSchema = z.object({
+const textIntentSchema = z.object({
+  text: z.string().min(1).max(80),
+  font: z.object({
+    id: z.string().min(1).max(80),
+    version: z.string().min(1).max(40),
+    fingerprint: sha256Schema,
+  }).strict(),
+}).strict()
+
+const textSourceShape = {
   kind: z.literal('text'),
   name: z.string().min(1).max(80),
   originalByteLength: z.number().int().positive().max(20 * 1024 * 1024),
-  intent: z.object({
-    text: z.string().min(1).max(80),
-    font: z.object({
-      id: z.string().min(1).max(80),
-      version: z.string().min(1).max(40),
-      fingerprint: sha256Schema,
-    }).strict(),
-  }).strict(),
+  intent: textIntentSchema,
   compilation: z.object({
     registryId: z.string().min(1).max(80),
     registryVersion: z.string().min(1).max(40),
@@ -360,14 +363,18 @@ const textSourceSchema = z.object({
     byteLength: z.number().int().positive(),
     sha256: sha256Schema,
   }).strict(),
-}).strict().superRefine((source, context) => {
+}
+
+const textSourceSuperRefine = (source: { width: number; height: number; sha256: string; asset: { sha256: string } }, context: z.RefinementCtx) => {
   if (source.width * source.height > MAX_RASTER_PIXELS) {
     context.addIssue({ code: 'custom', message: 'Text canonical asset exceeds the supported pixel boundary.' })
   }
   if (source.sha256 !== source.asset.sha256) {
     context.addIssue({ code: 'custom', path: ['sha256'], message: 'Text source hash must match its canonical rendered asset.' })
   }
-})
+}
+
+const textSourceSchema = z.object(textSourceShape).strict().superRefine(textSourceSuperRefine)
 
 const sourceOriginV7Schema = z.discriminatedUnion('kind', [
   uploadSourceOriginSchema,
@@ -747,3 +754,41 @@ export const projectFileV10Schema = z.object({
 })
 
 export type ProjectFileV10 = z.infer<typeof projectFileV10Schema>
+
+const governedLetterSpacingValues: readonly number[] = rendererData.layout.letterSpacing.values
+const governedLetterSpacingSchema = z.number().refine(
+  (value) => governedLetterSpacingValues.includes(value),
+  'Letter spacing must be one of the governed renderer values.',
+)
+
+export const projectFileV11Schema = z.object({
+  ...projectFileV10Schema.shape,
+  schemaVersion: z.literal(11),
+  source: z.union([
+    sourceSchema,
+    z.object({
+      ...textSourceShape,
+      intent: textIntentSchema.extend({ letterSpacing: governedLetterSpacingSchema }).strict(),
+    }).strict().superRefine(textSourceSuperRefine),
+    catalogSourceSchema,
+  ]),
+}).strict().superRefine((document, context) => {
+  if (document.sourceOrigin.kind === 'sample' && document.source.kind !== 'path-only-svg') {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'kind'], message: 'Sample identity requires a path-only SVG source.' })
+  }
+  if (
+    document.sourceOrigin.kind === 'sample'
+    && document.source.kind === 'path-only-svg'
+    && document.sourceOrigin.assetSha256 !== document.source.asset.sha256
+  ) {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'assetSha256'], message: 'Sample identity must match the embedded source asset.' })
+  }
+  if ((document.source.kind === 'text') !== (document.sourceOrigin.kind === 'text')) {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'kind'], message: 'Text source identity must match the embedded Text source.' })
+  }
+  if ((document.source.kind === 'catalog') !== (document.sourceOrigin.kind === 'catalog')) {
+    context.addIssue({ code: 'custom', path: ['sourceOrigin', 'kind'], message: 'Catalog source identity must match the embedded Catalog source.' })
+  }
+})
+
+export type ProjectFileV11 = z.infer<typeof projectFileV11Schema>

@@ -83,6 +83,7 @@ function compiledText(text: string, fontId: string): ImportedText {
     name: text,
     intent: {
       text,
+      letterSpacing: 0,
       font: { id: fontId, version: '1.0.0', fingerprint: `sha256-${'a'.repeat(64)}` },
     },
     compilation: {
@@ -1170,8 +1171,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('tab', { name: '图像' }))
     expect(screen.getByRole('button', { name: '试用示例' })).toBeVisible()
     fireEvent.click(screen.getByRole('tab', { name: '文字' }))
-    fireEvent.change(screen.getByRole('textbox', { name: '文字' }), { target: { value: '中文' } })
-    expect(screen.getByRole('alert')).toHaveTextContent('请输入 1–12 个 ASCII 字符，且首尾不能有空格。')
+    fireEvent.change(screen.getByRole('textbox', { name: '文字' }), { target: { value: '👍' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Emoji 序列无法用作文字来源。')
 
     view.unmount()
     render(<App />)
@@ -3245,14 +3246,15 @@ describe('App', () => {
     expect(beforeUnloadPrevented()).toBe(true)
   })
 
-  it('shows a single-column Text draft with exactly 12 fonts without creating a project', () => {
+  it('shows a single-column Text draft with exactly 17 registered fonts without creating a project', () => {
     render(<App />)
 
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
 
     expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('')
-    expect(screen.getByRole('combobox', { name: 'Font' }).querySelectorAll('option')).toHaveLength(12)
-    expect(screen.getByText(/1–12 ASCII characters/)).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'Font' }).querySelectorAll('option')).toHaveLength(17)
+    expect(screen.getByRole('combobox', { name: 'Letter spacing' }).querySelectorAll('option')).toHaveLength(5)
+    expect(screen.getByText(/1–12 characters from the supported scripts/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Use Text' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Save Project' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
@@ -3264,11 +3266,11 @@ describe('App', () => {
     const input = screen.getByRole('textbox', { name: 'Text' })
 
     fireEvent.compositionStart(input)
-    fireEvent.change(input, { target: { value: '中' } })
+    fireEvent.change(input, { target: { value: '👍' } })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
-    fireEvent.compositionEnd(input, { data: '中' })
-    expect(await screen.findByRole('alert')).toHaveTextContent('1–12 ASCII characters')
+    fireEvent.compositionEnd(input, { data: '👍' })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Emoji sequences cannot be used as the text source.')
     expect(input).toHaveAttribute('aria-invalid', 'true')
   })
 
@@ -3289,7 +3291,7 @@ describe('App', () => {
       fireEvent.input(input, { data: 'ICON', inputType: 'insertCompositionText' })
     })
 
-    expect(await screen.findByText('Coverage complete · 4 characters')).toBeVisible()
+    expect(await screen.findByText('Coverage complete · 4 grapheme clusters')).toBeVisible()
     expect(compiler.compile).toHaveBeenCalledTimes(1)
   })
 
@@ -3400,8 +3402,8 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
     const input = screen.getByRole('textbox', { name: 'Text' })
-    fireEvent.change(input, { target: { value: 'USER TEXT' } })
-    expect(await screen.findByText(/Coverage complete · 9 characters/)).toBeVisible()
+    fireEvent.change(input, { target: { value: 'USERTEXT9' } })
+    expect(await screen.findByText(/Coverage complete · 9 grapheme clusters/)).toBeVisible()
 
     // A recovery run starts after the in-flight draft exists (identity change
     // re-runs the load effect, as under full-suite load) and its resolution
@@ -3415,7 +3417,7 @@ describe('App', () => {
     })
 
     // User input wins: the late restore must not clobber the dirty draft.
-    expect(input).toHaveValue('USER TEXT')
+    expect(input).toHaveValue('USERTEXT9')
     expect(screen.getByText('Draft not applied · Apply before Save or Download.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Update Text' })).toBeEnabled()
   })
@@ -5900,7 +5902,7 @@ describe('App', () => {
       clear: vi.fn(async () => { throw new Error('IndexedDB delete failed') }),
     } as unknown as typeof RecoveryService
     const futureBytes = packageZip({
-      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 11, name: 'Future project' })),
+      'project.json': new TextEncoder().encode(JSON.stringify({ schemaVersion: 12, name: 'Future project' })),
       'assets/source.svg': new TextEncoder().encode(svg),
     })
     const { container } = render(<App recovery={recovery} pwaRuntime={criticalUpdateRuntime()} />)

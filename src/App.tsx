@@ -97,8 +97,9 @@ import {
   type RecipePresetDiffValue,
 } from './recipe-presets/recipe-presets'
 import { sourceExampleCatalog } from './source-examples/catalog'
-import { sourceTextCatalog } from './source-text/catalog'
+import { sourceTextCatalog, sourceTextRenderer } from './source-text/catalog'
 import { sourceTextCompiler } from './source-text/compiler'
+import { countGraphemeClusters, normalizeGraphemePolicyText } from './source-text/graphemes'
 import { isFontAssetCached } from './pwa/font-cache'
 import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
 import {
@@ -288,6 +289,12 @@ type DoctorFixDestination = Readonly<{
 const sourceExamples = sourceExampleCatalog.list()
 const sourceFonts = sourceTextCatalog.list()
 const defaultSourceFontId = sourceFonts[0]?.id ?? ''
+const sourceTextSpacingValues = sourceTextRenderer.layout.letterSpacing.values
+const defaultSourceTextSpacing = sourceTextRenderer.layout.letterSpacing.default
+
+function textSpacingLabel(value: number): string {
+  return `${value} em`
+}
 const androidFixtures = fixtureCatalog.get('android')
 if (androidFixtures.spec.platform !== 'android') throw new Error('Expected Android fixture.')
 const androidLegacySpec = androidFixtures.spec.spec.legacy
@@ -1000,9 +1007,30 @@ function sourceFontName(id: string): string {
   return font ? `${font.family} · ${font.style}` : id
 }
 
-function textRuleError(text: string): boolean {
-  return text.length > 0
-    && (!/^[\x20-\x7e]{1,12}$/.test(text) || text.startsWith(' ') || text.endsWith(' '))
+function emojiCodePoint(codePoint: number): boolean {
+  return (codePoint >= 0x1f000 && codePoint <= 0x1faff)
+    || (codePoint >= 0x2600 && codePoint <= 0x27bf)
+    || (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff)
+    || codePoint === 0xfe0f
+    || codePoint === 0x200d
+}
+
+function textPolicyDraftError(text: string): 'error.textRule' | 'error.textScript' | 'error.textEmojiSequence' | undefined {
+  if (text.length === 0) return undefined
+  try {
+    normalizeGraphemePolicyText(text)
+    return undefined
+  } catch (caught) {
+    if (caught instanceof IconError) {
+      if (caught.code === 'source-text.multiscalar-grapheme') return 'error.textEmojiSequence'
+      if (caught.code === 'source-text.unsupported-script') {
+        // Emoji scalars sit outside the script allowlist; name the real reason.
+        const codePoint = Number.parseInt(String(caught.details?.codePoint ?? '').replace(/^U\+/, ''), 16)
+        if (Number.isFinite(codePoint) && emojiCodePoint(codePoint)) return 'error.textEmojiSequence'
+      }
+    }
+    return 'error.textRule'
+  }
 }
 
 function targetRecipeContext(target: Target, scope: TargetScope): TargetRecipeContext {
@@ -1596,11 +1624,14 @@ export function App({
   const [rawSvgError, setRawSvgError] = useState<string>()
   const [textDraft, setTextDraft] = useState('')
   const [textFontId, setTextFontId] = useState(defaultSourceFontId)
+  const [textSpacingDraft, setTextSpacingDraft] = useState(defaultSourceTextSpacing)
   const textDraftRef = useRef(textDraft)
   const textFontIdRef = useRef(textFontId)
+  const textSpacingRef = useRef(textSpacingDraft)
   useEffect(() => {
     textDraftRef.current = textDraft
     textFontIdRef.current = textFontId
+    textSpacingRef.current = textSpacingDraft
   })
   const textComposing = useRef(false)
   const [textCompositionActive, setTextCompositionActive] = useState(false)
@@ -2723,7 +2754,9 @@ export function App({
   const committedTextSource = project?.source.kind === 'text' ? project.source : undefined
   const committedText = committedTextSource?.intent
   const textDraftDirty = committedText
-    ? textDraft !== committedText.text || textFontId !== committedText.font.id
+    ? textDraft !== committedText.text
+      || textFontId !== committedText.font.id
+      || textSpacingDraft !== committedText.letterSpacing
     : textDraft.length > 0
   const projectDirty = Boolean(project && (!savedProject || !sameProjectDocument(savedProject, project)))
   const hasUnsavedWork = projectDirty || textDraftDirty || backgroundDraft !== undefined
@@ -2921,7 +2954,9 @@ export function App({
       const present = historyRef.current?.present
       const committed = present?.source.kind === 'text' ? present.source : undefined
       const draftDirty = committed
-        ? textDraftRef.current !== committed.intent.text || textFontIdRef.current !== committed.intent.font.id
+        ? textDraftRef.current !== committed.intent.text
+          || textFontIdRef.current !== committed.intent.font.id
+          || textSpacingRef.current !== committed.intent.letterSpacing
         : textDraftRef.current.length > 0
       if (draftDirty) return
     }
@@ -2932,14 +2967,18 @@ export function App({
     if (nextProject?.source.kind === 'text') {
       textDraftRef.current = nextProject.source.intent.text
       textFontIdRef.current = nextProject.source.intent.font.id
+      textSpacingRef.current = nextProject.source.intent.letterSpacing
       setTextDraft(nextProject.source.intent.text)
       setTextFontId(nextProject.source.intent.font.id)
+      setTextSpacingDraft(nextProject.source.intent.letterSpacing)
       setTextCompilation({ state: 'ready', source: nextProject.source })
     } else {
       textDraftRef.current = ''
       textFontIdRef.current = defaultSourceFontId
+      textSpacingRef.current = defaultSourceTextSpacing
       setTextDraft('')
       setTextFontId(defaultSourceFontId)
+      setTextSpacingDraft(defaultSourceTextSpacing)
       setTextCompilation({ state: 'idle' })
     }
   }, [])
@@ -2963,7 +3002,7 @@ export function App({
     return () => { active = false }
   }, [pwa.offline])
 
-  function compileTextDraft(nextText: string, nextFontId: string) {
+  function compileTextDraft(nextText: string, nextFontId: string, nextSpacing: number) {
     const generation = textCompilationGeneration.current + 1
     textCompilationGeneration.current = generation
     if (nextText.length === 0) {
@@ -2974,17 +3013,18 @@ export function App({
       committedTextSource
       && nextText === committedTextSource.intent.text
       && nextFontId === committedTextSource.intent.font.id
+      && nextSpacing === committedTextSource.intent.letterSpacing
     ) {
       setTextCompilation({ state: 'ready', source: committedTextSource })
       return
     }
-    const ruleError = textRuleError(nextText)
-    if (ruleError) {
-      setTextCompilation({ state: 'error', message: workbenchMessage('error.textRule') })
+    const policyError = textPolicyDraftError(nextText)
+    if (policyError) {
+      setTextCompilation({ state: 'error', message: workbenchMessage(policyError) })
       return
     }
     setTextCompilation({ state: 'loading' })
-    void textCompiler.compile({ text: nextText, fontId: nextFontId }).then((source) => {
+    void textCompiler.compile({ text: nextText, fontId: nextFontId, letterSpacing: nextSpacing }).then((source) => {
       if (textCompilationGeneration.current === generation) {
         setTextCompilation({ state: 'ready', source })
         if (pwa.offline) void refreshFontCacheState()
@@ -5422,7 +5462,7 @@ export function App({
           <div className={styles.textSourceField}>
             <div className={styles.textSourceLabel}>
               <label htmlFor="source-text-value">{wt('source.text.label')}</label>
-              <span aria-hidden="true">{textDraft.length} / 12</span>
+              <span aria-hidden="true">{countGraphemeClusters(textDraft)} / 12</span>
             </div>
             <input
               id="source-text-value"
@@ -5445,7 +5485,7 @@ export function App({
                   return
                 }
                 textCompositionCommit.current = undefined
-                if (!textComposing.current) compileTextDraft(value, textFontId)
+                if (!textComposing.current) compileTextDraft(value, textFontId, textSpacingDraft)
               }}
               onCompositionStart={() => {
                 textCompilationGeneration.current += 1
@@ -5458,7 +5498,7 @@ export function App({
                 textComposing.current = false
                 setTextCompositionActive(false)
                 textCompositionCommit.current = event.currentTarget.value
-                compileTextDraft(event.currentTarget.value, textFontId)
+                compileTextDraft(event.currentTarget.value, textFontId, textSpacingDraft)
               }}
             />
             <small id="source-text-rule">{wt('source.text.rule')}</small>
@@ -5476,7 +5516,7 @@ export function App({
                 textDraftGeneration.current += 1
                 textFontIdRef.current = fontId
                 setTextFontId(fontId)
-                compileTextDraft(textDraft, fontId)
+                compileTextDraft(textDraft, fontId, textSpacingDraft)
               }}
             >
               {sourceFonts.map((font) => {
@@ -5498,6 +5538,27 @@ export function App({
               })}
             </select>
           </div>
+          <div className={styles.textSourceField}>
+            <label htmlFor="source-text-spacing">{wt('source.text.spacing')}</label>
+            <select
+              id="source-text-spacing"
+              value={textSpacingDraft}
+              disabled={busy || offlineFontChecking}
+              aria-describedby="source-text-status"
+              aria-invalid={textCompilation.state === 'error'}
+              onChange={(event) => {
+                const spacing = Number(event.target.value)
+                textDraftGeneration.current += 1
+                textSpacingRef.current = spacing
+                setTextSpacingDraft(spacing)
+                compileTextDraft(textDraft, textFontId, spacing)
+              }}
+            >
+              {sourceTextSpacingValues.map((value) => (
+                <option key={value} value={value}>{textSpacingLabel(value)}</option>
+              ))}
+            </select>
+          </div>
           <div className={styles.textSourceState}>
             {textCompilation.state === 'error' ? (
               <p id="source-text-status" className={styles.textSourceError} role="alert">{displayWorkbenchCopy(textCompilation.message)}</p>
@@ -5510,7 +5571,7 @@ export function App({
                     : textCompilation.state === 'loading'
                   ? wt('source.text.loading')
                   : textCompilation.state === 'ready'
-                    ? wt('source.text.coverage', { count: textDraft.length, offline: pwa.offline })
+                    ? wt('source.text.coverage', { count: countGraphemeClusters(textDraft), offline: pwa.offline })
                     : wt('source.text.enter')}
               </p>
             )}
@@ -7679,7 +7740,7 @@ export function App({
               </p>
               <p className={styles.doctorIntent}>
                 {project.source.kind === 'text'
-                  ? wt('doctor.sourceText', { text: project.source.intent.text, font: sourceFontName(project.source.intent.font.id), version: project.source.intent.font.version })
+                  ? wt('doctor.sourceText', { text: project.source.intent.text, font: sourceFontName(project.source.intent.font.id), version: project.source.intent.font.version, spacing: project.source.intent.letterSpacing })
                   : project.source.kind === 'catalog'
                     ? wt('doctor.sourceCatalog', {
                         provider: project.source.intent.provider,

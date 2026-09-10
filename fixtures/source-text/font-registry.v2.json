@@ -1,0 +1,951 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "source-text-fonts",
+  "fixtureVersion": "2.0.0",
+  "fixtureHash": "sha256-06e70f8f2ca2e7a09c4fe950d7f568e99cd9fd384ff64a3c51abbfce77046087",
+  "checkedAt": "2026-09-10",
+  "sourceRepository": "https://github.com/google/fonts",
+  "rendererFixture": {
+    "id": "source-text-renderer",
+    "version": "1.1.0",
+    "hash": "sha256-69675c5942257325043c972e9084c8dce63c4a5211e3d3daf89f3ddc2cb5fb2a"
+  },
+  "notice": {
+    "path": "NOTICE.md",
+    "byteLength": 6666,
+    "sha256": "540098319e1fca96da8c3a1e4c13c55d5d237ff753f5784236f07d59ab252773"
+  },
+  "fonts": [
+    {
+      "id": "abeezee",
+      "family": "ABeeZee",
+      "style": "Regular",
+      "version": "1.003",
+      "versionString": "Version 1.003; ttfautohint (v1.8.3)",
+      "postScriptName": "ABeeZee-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/abeezee-regular.ttf",
+      "byteLength": 46016,
+      "sha256": "2901c8df256648cc2bb2e3afb381cb8d28e65ed3dbe11de20695ae4d5ffdeda9",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/abeezee/ABeeZee-Regular.ttf",
+      "copyright": "Copyright 2011 The ABeeZee Project Authors (https://github.com/googlefonts/abeezee), with Reserved Font Name 'ABeeZee'",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/abeezee-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/abeezee/OFL.txt",
+        "byteLength": 4516,
+        "sha256": "f0376d04eb58fb19e9f1690a99a1eb37380ad0246f7d503f2abd8e8a74ed12be",
+        "reservedFontNames": [
+          "ABeeZee"
+        ]
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "2901c8df256648cc2bb2e3afb381cb8d28e65ed3dbe11de20695ae4d5ffdeda9"
+      }
+    },
+    {
+      "id": "anton",
+      "family": "Anton",
+      "style": "Regular",
+      "version": "2.116",
+      "versionString": "Version 2.116; ttfautohint (v1.8.3)",
+      "postScriptName": "Anton-Regular",
+      "unitsPerEm": 2048,
+      "assetPath": "fonts/anton-regular.ttf",
+      "byteLength": 170812,
+      "sha256": "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/anton/Anton-Regular.ttf",
+      "copyright": "Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/anton-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/anton/OFL.txt",
+        "byteLength": 4484,
+        "sha256": "ee67e6ee22790b7929f1a3769ca2801d565c64b5a9096942c1adf5596de9c9e4",
+        "reservedFontNames": []
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab"
+      }
+    },
+    {
+      "id": "bungee",
+      "family": "Bungee",
+      "style": "Regular",
+      "version": "2.000",
+      "versionString": "Version 2.000",
+      "postScriptName": "Bungee-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/bungee-regular.ttf",
+      "byteLength": 118996,
+      "sha256": "c4f5361ce120af3e6b9156d0bf379fa19cda2ea0cd18ac01fd99596c6bf66e3f",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/bungee/Bungee-Regular.ttf",
+      "copyright": "Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/bungee-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/bungee/OFL.txt",
+        "byteLength": 4473,
+        "sha256": "d5787a50dde5be6c6daecab9ed459939b1bc37cff0d0e00257eaf1ec2cf4c16c",
+        "reservedFontNames": []
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "c4f5361ce120af3e6b9156d0bf379fa19cda2ea0cd18ac01fd99596c6bf66e3f"
+      }
+    },
+    {
+      "id": "crimson-text",
+      "family": "Crimson Text",
+      "style": "Regular",
+      "version": "1.100",
+      "versionString": "Version 1.100; ttfautohint (v1.8.4)",
+      "postScriptName": "CrimsonText-Regular",
+      "unitsPerEm": 1024,
+      "assetPath": "fonts/crimson-text-regular.ttf",
+      "byteLength": 107200,
+      "sha256": "48e6c5d5ad1d01599d374ecb817e15890d1feb3b8a3a88e527d44c90389e1f06",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/crimsontext/CrimsonText-Regular.ttf",
+      "copyright": "Copyright 2010 The Crimson Text Project Authors (https://github.com/googlefonts/Crimson)",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/crimson-text-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/crimsontext/OFL.txt",
+        "byteLength": 4393,
+        "sha256": "50fd67cddc097377a5c871e8452b778bc5aedfa3480a705cb27c5e3a078218df",
+        "reservedFontNames": []
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "48e6c5d5ad1d01599d374ecb817e15890d1feb3b8a3a88e527d44c90389e1f06"
+      }
+    },
+    {
+      "id": "dm-serif-display",
+      "family": "DM Serif Display",
+      "style": "Regular",
+      "version": "5.200",
+      "versionString": "Version 5.200; ttfautohint (v1.8.3)",
+      "postScriptName": "DMSerifDisplay-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/dm-serif-display-regular.ttf",
+      "byteLength": 76580,
+      "sha256": "8cc3643535edf039aa5d95440a8542735e9197e4f4b8d9303e980fefbf5ab616",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/dmserifdisplay/DMSerifDisplay-Regular.ttf",
+      "copyright": "Copyright 2014-2018 Adobe, with Reserved Font Name 'Source'. Copyright 2019 Google LLC.",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/dm-serif-display-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/dmserifdisplay/OFL.txt",
+        "byteLength": 4605,
+        "sha256": "a3e5cdd67d4571dd0a24fcc968de0efde7ae97ef752daf0906e4767619dd7231",
+        "reservedFontNames": [
+          "Source"
+        ]
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "8cc3643535edf039aa5d95440a8542735e9197e4f4b8d9303e980fefbf5ab616"
+      }
+    },
+    {
+      "id": "pacifico",
+      "family": "Pacifico",
+      "style": "Regular",
+      "version": "3.001",
+      "versionString": "Version 3.001",
+      "postScriptName": "Pacifico-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/pacifico-regular.ttf",
+      "byteLength": 329380,
+      "sha256": "5b6c0d5334a7bf77dea52b975c5a0c408878c0f7115ed5b6fb151f634b7bf701",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/pacifico/Pacifico-Regular.ttf",
+      "copyright": "Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/pacifico-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/pacifico/OFL.txt",
+        "byteLength": 4389,
+        "sha256": "a47e5daeda73568969395c656823102678f2eefb0d7d7ecb47aac4cc17e42204",
+        "reservedFontNames": []
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "5b6c0d5334a7bf77dea52b975c5a0c408878c0f7115ed5b6fb151f634b7bf701"
+      }
+    },
+    {
+      "id": "press-start-2p",
+      "family": "Press Start 2P",
+      "style": "Regular",
+      "version": "3.000",
+      "versionString": "Version 3.000",
+      "postScriptName": "PressStart2P-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/press-start-2p-regular.ttf",
+      "byteLength": 118204,
+      "sha256": "034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/pressstart2p/PressStart2P-Regular.ttf",
+      "copyright": "Copyright 2012 The Press Start 2P Project Authors, with Reserved Font Name 'Press Start 2P'.",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/press-start-2p-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/pressstart2p/OFL.txt",
+        "byteLength": 4413,
+        "sha256": "705960c3281a5765ecc0b59bd4ed7ca59eed165748076bc2fc3e8fdbfeb944b0",
+        "reservedFontNames": [
+          "Press Start 2P"
+        ]
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d"
+      }
+    },
+    {
+      "id": "space-mono",
+      "family": "Space Mono",
+      "style": "Regular",
+      "version": "1.003",
+      "versionString": "Version 1.003; ttfautohint (v1.8.4.7-5d5b)",
+      "postScriptName": "SpaceMono-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/space-mono-regular.ttf",
+      "byteLength": 99356,
+      "sha256": "95837e182baeeada83368f7748db28357f0a1b75c6b84ff7065b5edf933c8e18",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/spacemono/SpaceMono-Regular.ttf",
+      "copyright": "Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/space-mono-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/spacemono/OFL.txt",
+        "byteLength": 4392,
+        "sha256": "8e4ee42b2553e1e01504e61cb0d46d148cd8c9e5eacaa3622a7df2d4f2955b9f",
+        "reservedFontNames": []
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "95837e182baeeada83368f7748db28357f0a1b75c6b84ff7065b5edf933c8e18"
+      }
+    },
+    {
+      "id": "unifrakturcook",
+      "family": "UnifrakturCook",
+      "style": "Bold",
+      "version": "2011-09-01",
+      "versionString": "Version 2011-09-01 ",
+      "postScriptName": "UnifrakturCook-Bold",
+      "unitsPerEm": 2048,
+      "assetPath": "fonts/unifrakturcook-bold.ttf",
+      "byteLength": 42688,
+      "sha256": "ea002fa9c65f1a612af100e00d87ab65f16381f450020ec3d021f3dbf79a6dcd",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/unifrakturcook/UnifrakturCook-Bold.ttf",
+      "copyright": "Copyright 2010 j. 'mach' wust, with Reserved Font Name UnifrakturCook. Copyright 2009 Peter Wiegel.",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/unifrakturcook-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/unifrakturcook/OFL.txt",
+        "byteLength": 4413,
+        "sha256": "99d2f30e282d6174af8ff68597f58bb53c0dcb2b104a4c1b8d19da49021d00d3",
+        "reservedFontNames": [
+          "UnifrakturCook"
+        ]
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "ea002fa9c65f1a612af100e00d87ab65f16381f450020ec3d021f3dbf79a6dcd"
+      }
+    },
+    {
+      "id": "righteous",
+      "family": "Righteous",
+      "style": "Regular",
+      "version": "1.000",
+      "versionString": "Version 1.000",
+      "postScriptName": "Righteous-Regular",
+      "unitsPerEm": 2048,
+      "assetPath": "fonts/righteous-regular.ttf",
+      "byteLength": 43104,
+      "sha256": "2ffb3fe5c27d7e6571210b800448c4e234e651b46c6b4426c1bb567e5341348a",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/righteous/Righteous-Regular.ttf",
+      "copyright": "Copyright 2011 Brian J. Bonislawsky DBA Astigmatic, with Reserved Font Name 'Righteous'.",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/righteous-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/righteous/OFL.txt",
+        "byteLength": 4432,
+        "sha256": "1c5bc055869d5e9151ec7774082727db720ec4293c65be67f91a4bdcaeb02998",
+        "reservedFontNames": [
+          "Righteous"
+        ]
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "2ffb3fe5c27d7e6571210b800448c4e234e651b46c6b4426c1bb567e5341348a"
+      }
+    },
+    {
+      "id": "saira-stencil-one",
+      "family": "Saira Stencil One",
+      "style": "Regular",
+      "version": "1.004",
+      "versionString": "Version 1.004",
+      "postScriptName": "SairaStencilOne-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/saira-stencil-one-regular.ttf",
+      "byteLength": 109944,
+      "sha256": "781496fdaf8e04cf6741b31025f6b4ba84f66021b097a8e0d85cbea2180cf223",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/sairastencilone/SairaStencilOne-Regular.ttf",
+      "copyright": "Copyright 2019 The Saira Stencil Project Authors (https://github.com/Omnibus-Type/Saira/SairaStencil)",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/saira-stencil-one-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/sairastencilone/OFL.txt",
+        "byteLength": 4405,
+        "sha256": "fc7c16a0d286a351a7de245a0bd661275e9d393de8955c7fa37ef3c8b85b7e3e",
+        "reservedFontNames": []
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "781496fdaf8e04cf6741b31025f6b4ba84f66021b097a8e0d85cbea2180cf223"
+      }
+    },
+    {
+      "id": "rubik-mono-one",
+      "family": "Rubik Mono One",
+      "style": "Regular",
+      "version": "2.000",
+      "versionString": "Version 2.000",
+      "postScriptName": "RubikMonoOne-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/rubik-mono-one-regular.ttf",
+      "byteLength": 141088,
+      "sha256": "b22624b6a36e543e942106edfccd198c50b57b65b924bfe02a6f0a5699429e6b",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/rubikmonoone/RubikMonoOne-Regular.ttf",
+      "copyright": "Copyright 2015 The Rubik Project Authors (mail@hubertfischer.com)",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/rubik-mono-one-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/389b770410cc0b7c21c85673bfa2077420fe7f65/ofl/rubikmonoone/OFL.txt",
+        "byteLength": 4462,
+        "sha256": "43d530580461a574f6dfed9e15af6a74e95f7c04d9bfa1174a63ff036e8eee07",
+        "reservedFontNames": []
+      },
+      "sourceCommit": "389b770410cc0b7c21c85673bfa2077420fe7f65",
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": []
+      },
+      "derivation": {
+        "method": "verbatim",
+        "sourceFontSha256": "b22624b6a36e543e942106edfccd198c50b57b65b924bfe02a6f0a5699429e6b"
+      }
+    },
+    {
+      "id": "noto-sans-sc-regular",
+      "family": "Noto Sans SC",
+      "style": "Regular",
+      "version": "2.004",
+      "versionString": "Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603",
+      "postScriptName": "NotoSansSC-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/noto-sans-sc-regular.ttf",
+      "byteLength": 7395584,
+      "sha256": "7af4356da195d374a1e908b031f3505cf66a206253c52d702eb277c98a55095f",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/notosanssc/NotoSansSC[wght].ttf",
+      "sourceCommit": "77669fa9a8a89271bce79dfc05fd2529efb1a187",
+      "copyright": "(c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/noto-sans-sc-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/notosanssc/OFL.txt",
+        "byteLength": 4388,
+        "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+        "reservedFontNames": [
+          "Source"
+        ]
+      },
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          },
+          {
+            "start": 192,
+            "end": 214
+          },
+          {
+            "start": 216,
+            "end": 246
+          },
+          {
+            "start": 248,
+            "end": 255
+          },
+          {
+            "start": 768,
+            "end": 769
+          },
+          {
+            "start": 772,
+            "end": 772
+          },
+          {
+            "start": 775,
+            "end": 775
+          },
+          {
+            "start": 780,
+            "end": 780
+          },
+          {
+            "start": 913,
+            "end": 929
+          },
+          {
+            "start": 931,
+            "end": 937
+          },
+          {
+            "start": 945,
+            "end": 969
+          },
+          {
+            "start": 1040,
+            "end": 1103
+          },
+          {
+            "start": 12353,
+            "end": 12438
+          },
+          {
+            "start": 12449,
+            "end": 12538
+          },
+          {
+            "start": 12549,
+            "end": 12591
+          }
+        ],
+        "claims": [
+          {
+            "script": "Han",
+            "range": {
+              "start": 19968,
+              "end": 40959
+            },
+            "codePoints": 20976
+          }
+        ]
+      },
+      "derivation": {
+        "method": "instance+subset",
+        "instanceWeights": [
+          400
+        ],
+        "subsetTool": "pyftsubset",
+        "subsetToolVersion": "4.62.1",
+        "governedUnicodesSha256": "d6e8d7a5c449ee6ae58ed3601962aa79e7b36734560b29b20b077f7bc3eb61b8",
+        "sourceFontSha256": "41ecf9ab2f9a4f409bef6db540ebf885d81264abdcce4fe24b5144149fdd2535"
+      }
+    },
+    {
+      "id": "noto-sans-sc-bold",
+      "family": "Noto Sans SC",
+      "style": "Bold",
+      "version": "2.004",
+      "versionString": "Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603",
+      "postScriptName": "NotoSansSC-Bold",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/noto-sans-sc-bold.ttf",
+      "byteLength": 7384916,
+      "sha256": "71246879e1c53c2071917a839155740f355b07d8154962931c9d99e96a3ce411",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/notosanssc/NotoSansSC[wght].ttf",
+      "sourceCommit": "77669fa9a8a89271bce79dfc05fd2529efb1a187",
+      "copyright": "(c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/noto-sans-sc-bold-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/notosanssc/OFL.txt",
+        "byteLength": 4388,
+        "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+        "reservedFontNames": [
+          "Source"
+        ]
+      },
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          },
+          {
+            "start": 192,
+            "end": 214
+          },
+          {
+            "start": 216,
+            "end": 246
+          },
+          {
+            "start": 248,
+            "end": 255
+          },
+          {
+            "start": 768,
+            "end": 769
+          },
+          {
+            "start": 772,
+            "end": 772
+          },
+          {
+            "start": 775,
+            "end": 775
+          },
+          {
+            "start": 780,
+            "end": 780
+          },
+          {
+            "start": 913,
+            "end": 929
+          },
+          {
+            "start": 931,
+            "end": 937
+          },
+          {
+            "start": 945,
+            "end": 969
+          },
+          {
+            "start": 1040,
+            "end": 1103
+          },
+          {
+            "start": 12353,
+            "end": 12438
+          },
+          {
+            "start": 12449,
+            "end": 12538
+          },
+          {
+            "start": 12549,
+            "end": 12591
+          }
+        ],
+        "claims": [
+          {
+            "script": "Han",
+            "range": {
+              "start": 19968,
+              "end": 40959
+            },
+            "codePoints": 20976
+          }
+        ]
+      },
+      "derivation": {
+        "method": "instance+subset",
+        "instanceWeights": [
+          700
+        ],
+        "subsetTool": "pyftsubset",
+        "subsetToolVersion": "4.62.1",
+        "governedUnicodesSha256": "d6e8d7a5c449ee6ae58ed3601962aa79e7b36734560b29b20b077f7bc3eb61b8",
+        "sourceFontSha256": "dd655f585e4d2b16d4a48c8b3b619d35a3c78ee486899519114591969059a6e3"
+      }
+    },
+    {
+      "id": "noto-sans-kr-regular",
+      "family": "Noto Sans KR",
+      "style": "Regular",
+      "version": "2.004",
+      "versionString": "Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603",
+      "postScriptName": "NotoSansKR-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/noto-sans-kr-regular.ttf",
+      "byteLength": 5189052,
+      "sha256": "83005f2c5e35195fc4f84c5e5fb1f3938f618885bb213d272b742fbfcf413137",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/notosanskr/NotoSansKR[wght].ttf",
+      "sourceCommit": "77669fa9a8a89271bce79dfc05fd2529efb1a187",
+      "copyright": "(c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/noto-sans-kr-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/notosanskr/OFL.txt",
+        "byteLength": 4388,
+        "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+        "reservedFontNames": [
+          "Source"
+        ]
+      },
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          },
+          {
+            "start": 192,
+            "end": 214
+          },
+          {
+            "start": 216,
+            "end": 246
+          },
+          {
+            "start": 248,
+            "end": 255
+          },
+          {
+            "start": 768,
+            "end": 769
+          },
+          {
+            "start": 772,
+            "end": 772
+          },
+          {
+            "start": 775,
+            "end": 775
+          },
+          {
+            "start": 780,
+            "end": 780
+          },
+          {
+            "start": 913,
+            "end": 929
+          },
+          {
+            "start": 931,
+            "end": 937
+          },
+          {
+            "start": 945,
+            "end": 969
+          },
+          {
+            "start": 1040,
+            "end": 1103
+          },
+          {
+            "start": 12353,
+            "end": 12438
+          },
+          {
+            "start": 12449,
+            "end": 12538
+          },
+          {
+            "start": 12549,
+            "end": 12591
+          },
+          {
+            "start": 44032,
+            "end": 55203
+          }
+        ],
+        "claims": [
+          {
+            "script": "Han",
+            "range": {
+              "start": 19968,
+              "end": 40959
+            },
+            "codePoints": 8138
+          }
+        ]
+      },
+      "derivation": {
+        "method": "instance+subset",
+        "instanceWeights": [
+          400
+        ],
+        "subsetTool": "pyftsubset",
+        "subsetToolVersion": "4.62.1",
+        "governedUnicodesSha256": "d6e8d7a5c449ee6ae58ed3601962aa79e7b36734560b29b20b077f7bc3eb61b8",
+        "sourceFontSha256": "744f716b150b400275031aa0d8d43fdd584f9137db96af26856d930ed7a35c7e"
+      }
+    },
+    {
+      "id": "zcool-kuaile-regular",
+      "family": "ZCOOL KuaiLe",
+      "style": "Regular",
+      "version": "2.001",
+      "versionString": "Version 2.001",
+      "postScriptName": "ZCOOLKuaiLe-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/zcool-kuaile-regular.ttf",
+      "byteLength": 1435300,
+      "sha256": "7aaf0b2ec8dfd942222c1d7ebc762710b550e5f0aca6a143489a4c71c8619f2f",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf",
+      "sourceCommit": "77669fa9a8a89271bce79dfc05fd2529efb1a187",
+      "copyright": "Copyright 2018 The ZCOOL KuaiLe Project Authors (https://github.com/googlefonts/zcool-kuaile)",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/zcool-kuaile-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/zcoolkuaile/OFL.txt",
+        "byteLength": 4398,
+        "sha256": "538078469839b4a2e7ad22bef4ebe41681a4e53749bb2a072144024f1d6d703d",
+        "reservedFontNames": []
+      },
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          }
+        ],
+        "claims": [
+          {
+            "script": "Han",
+            "range": {
+              "start": 19968,
+              "end": 40959
+            },
+            "codePoints": 6766
+          }
+        ]
+      },
+      "derivation": {
+        "method": "instance+subset",
+        "instanceWeights": [],
+        "subsetTool": "pyftsubset",
+        "subsetToolVersion": "4.62.1",
+        "governedUnicodesSha256": "d6e8d7a5c449ee6ae58ed3601962aa79e7b36734560b29b20b077f7bc3eb61b8",
+        "sourceFontSha256": "812a6fc1fe54b6d73a419245c32dfeba8aa33104d5be90d1cf6af082007cb71d"
+      }
+    },
+    {
+      "id": "dotgothic16-regular",
+      "family": "DotGothic16",
+      "style": "Regular",
+      "version": "1.100",
+      "versionString": "Version 1.100",
+      "postScriptName": "DotGothic16-Regular",
+      "unitsPerEm": 1000,
+      "assetPath": "fonts/dotgothic16-regular.ttf",
+      "byteLength": 1560976,
+      "sha256": "f5cde3efca588abe9ecdb196af0d41966f6e5ae6919f1af0de00928b16d9089a",
+      "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/dotgothic16/DotGothic16-Regular.ttf",
+      "sourceCommit": "77669fa9a8a89271bce79dfc05fd2529efb1a187",
+      "copyright": "Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16/)",
+      "license": {
+        "spdx": "OFL-1.1",
+        "licensePath": "licenses/dotgothic16-OFL.txt",
+        "sourceUrl": "https://raw.githubusercontent.com/google/fonts/77669fa9a8a89271bce79dfc05fd2529efb1a187/ofl/dotgothic16/OFL.txt",
+        "byteLength": 4492,
+        "sha256": "b6630c61ea078cacd7fabe37d14ffe557a0b45b06683374a9aa9e24262993e33",
+        "reservedFontNames": []
+      },
+      "coverage": {
+        "ranges": [
+          {
+            "start": 32,
+            "end": 126
+          },
+          {
+            "start": 192,
+            "end": 214
+          },
+          {
+            "start": 216,
+            "end": 246
+          },
+          {
+            "start": 248,
+            "end": 255
+          },
+          {
+            "start": 768,
+            "end": 776
+          },
+          {
+            "start": 778,
+            "end": 780
+          },
+          {
+            "start": 807,
+            "end": 808
+          },
+          {
+            "start": 818,
+            "end": 818
+          },
+          {
+            "start": 822,
+            "end": 822
+          },
+          {
+            "start": 913,
+            "end": 929
+          },
+          {
+            "start": 931,
+            "end": 937
+          },
+          {
+            "start": 945,
+            "end": 961
+          },
+          {
+            "start": 963,
+            "end": 969
+          },
+          {
+            "start": 1040,
+            "end": 1103
+          },
+          {
+            "start": 12353,
+            "end": 12438
+          },
+          {
+            "start": 12449,
+            "end": 12538
+          }
+        ],
+        "claims": [
+          {
+            "script": "Han",
+            "range": {
+              "start": 19968,
+              "end": 40959
+            },
+            "codePoints": 6714
+          }
+        ]
+      },
+      "derivation": {
+        "method": "instance+subset",
+        "instanceWeights": [],
+        "subsetTool": "pyftsubset",
+        "subsetToolVersion": "4.62.1",
+        "governedUnicodesSha256": "d6e8d7a5c449ee6ae58ed3601962aa79e7b36734560b29b20b077f7bc3eb61b8",
+        "sourceFontSha256": "3ad9af88726d42b40f7f365f0dcac785af73cf20ea6f1d5b44e57cc21150b8f1"
+      }
+    }
+  ]
+}

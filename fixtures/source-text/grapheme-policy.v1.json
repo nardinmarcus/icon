@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "fixtureId": "source-text-grapheme-policy",
-  "fixtureVersion": "1.0.0",
-  "checkedAt": "2026-08-02",
+  "fixtureVersion": "1.1.0",
+  "checkedAt": "2026-09-10",
   "unicodeVersion": "17.0.0",
   "uax29Revision": 47,
   "sources": {
@@ -161,6 +161,36 @@
       "input": "􏿿",
       "script": "Unknown",
       "codePoints": ["U+10FFFF"]
+    }
+  ],
+  "rejectedEmojiVectors": [
+    {
+      "label": "single-scalar thumbs-up emoji is outside the script allowlist",
+      "input": "👍",
+      "graphemeClusters": 1,
+      "scalars": ["U+1F44D"],
+      "expectedCode": "source-text.unsupported-script"
+    },
+    {
+      "label": "heart with variation selector-16 is a multi-scalar grapheme cluster",
+      "input": "❤️",
+      "graphemeClusters": 1,
+      "scalars": ["U+2764", "U+FE0F"],
+      "expectedCode": "source-text.multiscalar-grapheme"
+    },
+    {
+      "label": "Japanese flag regional-indicator pair is a multi-scalar grapheme cluster",
+      "input": "🇯🇵",
+      "graphemeClusters": 1,
+      "scalars": ["U+1F1EF", "U+1F1F5"],
+      "expectedCode": "source-text.multiscalar-grapheme"
+    },
+    {
+      "label": "family ZWJ sequence is a multi-scalar grapheme cluster",
+      "input": "👨‍👩‍👧‍👦",
+      "graphemeClusters": 1,
+      "scalars": ["U+1F468", "U+200D", "U+1F469", "U+200D", "U+1F467", "U+200D", "U+1F466"],
+      "expectedCode": "source-text.multiscalar-grapheme"
     }
   ],
   "rejectedScalarVectors": [

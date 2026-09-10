@@ -10,7 +10,7 @@ import {
   saveIconProject as saveIconProjectDefault,
   type ProjectSaveOptions,
 } from './icon-project'
-import { projectFileV10Schema } from './schema'
+import { projectFileV11Schema } from './schema'
 
 const testSafeSvgRenderer: SafeSvgDecoder = async (_source, width, height) => ({
   width,
@@ -98,7 +98,7 @@ describe('Catalog project container', () => {
       sourceOrigin: { kind: string }
     }
     expect(document).toMatchObject({
-      schemaVersion: 10,
+      schemaVersion: 11,
       source: {
         kind: 'catalog',
         provenance: { rawAssetSha256: source.provenance.rawAssetSha256 },
@@ -110,7 +110,7 @@ describe('Catalog project container', () => {
     expect(opened).toMatchObject({
       mode: 'editable',
       project: {
-        schemaVersion: 10,
+        schemaVersion: 11,
         source: {
           kind: 'catalog',
           intent: source.intent,
@@ -135,7 +135,7 @@ describe('Catalog project container', () => {
     const entries = unpackZip(saved.bytes)
     const document = JSON.parse(new TextDecoder().decode(entries['project.json']))
 
-    expect(projectFileV10Schema.parse(document)).toMatchObject({
+    expect(projectFileV11Schema.parse(document)).toMatchObject({
       source: {
         kind: 'catalog',
         intent: { colorMode: 'monochrome' },
@@ -328,7 +328,7 @@ describe('Catalog project container', () => {
     document.source.provenance.license.text.textId = 'cc-by-4.0'
     document.source.provenance.license.text.archivePath = 'LICENSES/CC-BY-4.0.txt'
 
-    const parsed = projectFileV10Schema.safeParse(document)
+    const parsed = projectFileV11Schema.safeParse(document)
     expect(parsed.success).toBe(false)
     if (parsed.success) throw new Error('Expected mismatched license metadata to fail schema validation.')
     expect(parsed.error.issues).toContainEqual(expect.objectContaining({
@@ -349,7 +349,7 @@ describe('Catalog project container', () => {
     }
     document.source.provenance.license.text = { status: 'unavailable' }
 
-    expect(projectFileV10Schema.safeParse(document).success).toBe(false)
+    expect(projectFileV11Schema.safeParse(document).success).toBe(false)
     await expect(openIconProject(packageZip({
       ...entries,
       'project.json': new TextEncoder().encode(JSON.stringify(document)),
@@ -365,7 +365,7 @@ describe('Catalog project container', () => {
     }
     document.source.provenance.author = 'Google\nLicense: MIT'
 
-    expect(projectFileV10Schema.safeParse(document).success).toBe(false)
+    expect(projectFileV11Schema.safeParse(document).success).toBe(false)
     await expect(openIconProject(packageZip({
       ...entries,
       'project.json': new TextEncoder().encode(JSON.stringify(document)),

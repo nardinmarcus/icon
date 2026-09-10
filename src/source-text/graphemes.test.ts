@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import policy from '../../fixtures/source-text/grapheme-policy.v1.json'
-import { normalizeGraphemeSourceText } from './graphemes'
+import {
+  assertGraphemesHaveRegisteredGlyphs,
+  countGraphemeClusters,
+  normalizeGraphemePolicyText,
+  normalizeGraphemeSourceText,
+} from './graphemes'
 
 describe('normalizeGraphemeSourceText Unicode 17 B1 policy', () => {
   it('binds the project-owned conservative allowlist to the frozen Unicode authority', () => {
     expect(policy).toMatchObject({
       schemaVersion: 1,
-      fixtureVersion: '1.0.0',
-      checkedAt: '2026-08-02',
+      fixtureVersion: '1.1.0',
+      checkedAt: '2026-09-10',
       unicodeVersion: '17.0.0',
       uax29Revision: 47,
       sources: {
@@ -137,5 +142,34 @@ describe('normalizeGraphemeSourceText Unicode 17 B1 policy', () => {
       expect.objectContaining({ code: 'source-text.invalid-scalar' }),
     )
     expect(hasRegisteredGlyph).not.toHaveBeenCalled()
+  })
+
+  it.each(policy.rejectedEmojiVectors)('deterministically rejects emoji: $label', ({ input, expectedCode }) => {
+    const hasRegisteredGlyph = vi.fn(() => true)
+
+    expect(countGraphemeClusters(input)).toBe(1)
+    expect(() => normalizeGraphemeSourceText(input, { hasRegisteredGlyph })).toThrow(
+      expect.objectContaining({ code: expectedCode }),
+    )
+    expect(hasRegisteredGlyph).not.toHaveBeenCalled()
+  })
+
+  it('counts grapheme clusters rather than UTF-16 code units', () => {
+    expect(countGraphemeClusters('中文字ABC')).toBe(6)
+    expect(countGraphemeClusters('가')).toBe(1)
+    expect(countGraphemeClusters('é')).toBe(1)
+    expect(countGraphemeClusters('👍')).toBe(1)
+    expect(countGraphemeClusters('')).toBe(0)
+  })
+
+  it('splits the policy-only normalization from the font-bound glyph check', () => {
+    expect(normalizeGraphemePolicyText('中文字')).toBe('中文字')
+    expect(() => normalizeGraphemePolicyText('A\nA')).toThrow(
+      expect.objectContaining({ code: 'source-text.unsupported-script' }),
+    )
+    expect(() => assertGraphemesHaveRegisteredGlyphs('中文', { hasRegisteredGlyph: () => false })).toThrow(
+      expect.objectContaining({ code: 'source-text.missing-glyph' }),
+    )
+    expect(() => assertGraphemesHaveRegisteredGlyphs('中文', { hasRegisteredGlyph: () => true })).not.toThrow()
   })
 })

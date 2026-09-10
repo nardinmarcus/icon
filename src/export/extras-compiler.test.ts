@@ -16,7 +16,7 @@ import {
 
 function project(name = 'Extras fixture'): ProjectDocument {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     name,
     enabledTargets: ['android', 'ios', 'web'],
     source: {
@@ -678,6 +678,7 @@ async function svgTextSource(): Promise<ImportedText> {
     name: 'A',
     intent: {
       text: 'A',
+      letterSpacing: 0,
       font: { id: 'abeezee-regular', version: '1.003', fingerprint: `sha256-${'a'.repeat(64)}` },
     },
     compilation: {
@@ -709,7 +710,7 @@ async function svgProject(input: Readonly<{
         ? await svgTextSource()
         : await svgSafeSource())
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     name: 'Extras svg fixture',
     enabledTargets: ['android', 'ios', 'web'],
     source,
