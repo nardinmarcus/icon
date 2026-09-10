@@ -339,6 +339,10 @@ describe('Delivery Compilation Attempt', () => {
 
     iosGate.resolve([await node('ios', { relativePath: 'actual-ios.txt' })])
     await vi.waitFor(() => expect(targetStatus(attempt.manifest, 'ios')?.status).toBe('ready'))
+    // The scheduler may be inside its interleave yield when the queued gate
+    // rejects; guard the deferred so the rejection has a handler until the
+    // scheduler's own await attaches.
+    webGate.promise.catch(() => {})
     webGate.reject(new Error('Web compiler failed'))
     await expect(preparing).rejects.toThrow('Web compiler failed')
 
@@ -591,6 +595,59 @@ describe('Delivery Compilation Attempt', () => {
         deliveryManifest: expect.objectContaining({ isFinal: true }),
       }),
     })
+  })
+
+  it('yields a frame between remaining-target compilations so preview paint can interleave', async () => {
+    const gates = new Map<Target, Deferred<readonly ArtifactNode[]>>([
+      ['android', deferred<readonly ArtifactNode[]>()],
+      ['ios', deferred<readonly ArtifactNode[]>()],
+      ['web', deferred<readonly ArtifactNode[]>()],
+    ])
+    const order: Target[] = []
+    const enabledTargets: readonly Target[] = ['android', 'ios', 'web']
+    const deliveryCompiler = compiler(enabledTargets.map((target) => (
+      adapter(target, () => {
+        order.push(target)
+        return gates.get(target)?.promise ?? Promise.reject(new Error(`Missing gate for ${target}.`))
+      })
+    )))
+    const frameCallbacks: Array<() => void> = []
+    const requestFrame = vi.fn((callback: () => void) => {
+      frameCallbacks.push(callback)
+      return frameCallbacks.length
+    })
+    vi.stubGlobal('requestAnimationFrame', requestFrame)
+
+    try {
+      const attempt = await deliveryCompiler.createAttempt(project(), { activeTarget: 'web' })
+      const prepareTarget = attempt.prepareTarget
+      if (!prepareTarget) throw new Error('Expected Phase A target scheduler API.')
+      const webPreparation = prepareTarget('web')
+      await vi.waitFor(() => expect(order).toEqual(['web']))
+
+      gates.get('web')?.resolve([await node('web')])
+      // The settle must request a frame yield before the next queued
+      // compilation starts: remaining-target work must not run synchronously
+      // in the settle's task, starving the completed-preview paint.
+      await vi.waitFor(() => expect(requestFrame).toHaveBeenCalled())
+      expect(order).toEqual(['web'])
+
+      frameCallbacks.shift()?.()
+      await vi.waitFor(() => expect(order).toEqual(['web', 'android']))
+      gates.get('android')?.resolve([await node('android')])
+      await vi.waitFor(() => expect(requestFrame.mock.calls.length).toBeGreaterThanOrEqual(2))
+      expect(order).toEqual(['web', 'android'])
+
+      frameCallbacks.shift()?.()
+      await vi.waitFor(() => expect(order).toEqual(['web', 'android', 'ios']))
+      gates.get('ios')?.resolve([await node('ios')])
+      await expect(webPreparation).resolves.toMatchObject({
+        targets: expect.arrayContaining([expect.objectContaining({ target: 'web', status: 'ready' })]),
+      })
+      expect(requestFrame.mock.calls.length).toBeGreaterThanOrEqual(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('isolates a failed target while continuing queued target compilation', async () => {
