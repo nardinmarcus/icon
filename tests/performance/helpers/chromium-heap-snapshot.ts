@@ -269,10 +269,27 @@ function primitiveValue(snapshot: ParsedChromiumHeapSnapshot, nodeIndex: number)
   const name = nodeName(snapshot, nodeIndex)
   if (type === 'string' || type === 'concatenated string' || type === 'sliced string') return name
   if (type === 'number') {
+    // Chromium 149+ with captureNumericValue emits number nodes with a generic
+    // name ('smi number' / 'heap number'), no value column in node_fields, and
+    // the actual value on an internal 'value' edge targeting a string node.
+    const { start, end } = outgoingEdges(snapshot, nodeIndex)
+    for (let edgeIndex = start; edgeIndex < end; edgeIndex += 1) {
+      if (edgeType(snapshot, edgeIndex) !== 'internal') continue
+      if (edgeName(snapshot, edgeIndex) !== 'value') continue
+      const target = edgeTarget(snapshot, edgeIndex)
+      if (nodeType(snapshot, target) !== 'string') continue
+      const captured = Number(nodeName(snapshot, target))
+      if (!Number.isFinite(captured)) {
+        throw new Error(`Chromium heap number node ${nodeIndex} carries an unreadable captureNumericValue value.`)
+      }
+      return captured
+    }
     const raw = snapshot.fields.nodeValue === undefined
       ? Number(name)
       : nodeField(snapshot, nodeIndex, snapshot.fields.nodeValue)
-    if (!Number.isFinite(raw)) throw new Error(`Chromium heap number node ${nodeIndex} is unreadable.`)
+    if (!Number.isFinite(raw)) {
+      throw new Error(`Chromium heap number node ${nodeIndex} is unreadable (type=${type}, name=${JSON.stringify(name)}, nodeFields=${JSON.stringify(snapshot.source.snapshot.meta.node_fields)}).`)
+    }
     return raw
   }
   if (name === 'true') return true
@@ -646,7 +663,12 @@ export async function takeChromiumHeapSnapshot(
   }
   if (chunkError) throw chunkError
   if (chunks.length === 0) throw new Error('Chromium emitted no heap snapshot chunks.')
-  return parseChromiumHeapSnapshot(chunks.join(''))
+  const rawSnapshot = chunks.join('')
+  if (process.env.ICON_DUMP_HEAP_SNAPSHOT) {
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(process.env.ICON_DUMP_HEAP_SNAPSHOT, rawSnapshot)
+  }
+  return parseChromiumHeapSnapshot(rawSnapshot)
 }
 
 function isParsedChromiumHeapSnapshot(value: unknown): value is ParsedChromiumHeapSnapshot {

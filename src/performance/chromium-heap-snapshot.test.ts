@@ -315,6 +315,117 @@ describe('Chromium Artifact Gallery heap attribution', () => {
     })).toThrow(`Obsolete Gallery retaining identity remains live: ${owner.identity}`)
   })
 
+  it('reads number properties through captureNumericValue value edges (Chromium 149 shape)', () => {
+    // Real captured shape (attempt-5 receipt): node_fields have no value column,
+    // number nodes carry the generic names 'smi number' / 'heap number', and the
+    // numeric value rides an internal 'value' edge targeting a string node.
+    const nodeFields = ['type', 'name', 'id', 'self_size', 'edge_count', 'detachedness'] as const
+    const typeIndex = (type: NodeType): number => NODE_TYPES.indexOf(type)
+    const strings: string[] = ['']
+    const stringIndex = (value: string): number => {
+      const existing = strings.indexOf(value)
+      if (existing >= 0) return existing
+      strings.push(value)
+      return strings.length - 1
+    }
+    const rows: number[][] = []
+    const identitySeq = { value: 1 }
+    const addNode = (type: NodeType, name: string): number => {
+      const index = rows.length
+      identitySeq.value += 2
+      rows.push([
+        typeIndex(type),
+        stringIndex(name),
+        identitySeq.value,
+        0,
+        0,
+        0,
+      ])
+      return index
+    }
+    const rawEdges: Array<Readonly<{ from: number; type: EdgeType; name: string; to: number }>> = []
+    const addEdge = (from: number, type: EdgeType, name: string, to: number): void => {
+      rawEdges.push({ from, type, name, to })
+      rows[from][nodeFields.indexOf('edge_count')] += 1
+    }
+
+    addNode('synthetic', '(GC roots)')
+    const wrapper = addNode('object', 'Object')
+    const fullIdentity = heapIdentity({
+      generation: 7,
+      attemptId: 'delivery-attempt-capture-numeric',
+      artifactIdentity: 'android:first',
+      leaseId: 'lease-capture-numeric',
+      role: 'blob',
+    })
+    const brand = addNode('string', fullIdentity)
+    const payload = addNode('object', 'Blob')
+    const backing = addNode('native', 'BackingStore', )
+    rows[backing][nodeFields.indexOf('self_size')] = 4_096
+    const metadata = addNode('object', 'Object')
+    // Edges in the flat array must be grouped by source node in node order.
+    addEdge(0, 'internal', 'fixture-root', wrapper)
+    addEdge(wrapper, 'property', 'heapIdentity', brand)
+    addEdge(wrapper, 'property', 'payload', payload)
+    addEdge(wrapper, 'property', 'metadata', metadata)
+    addEdge(payload, 'internal', 'backing_store', backing)
+
+    const capturedValue = addNode('string', '7')
+    const generationNode = addNode('number', 'smi number')
+    addEdge(generationNode, 'internal', 'value', capturedValue)
+    const properties: Readonly<Record<string, readonly [string, number]>> = {
+      heapIdentity: ['string', brand],
+      generation: ['number', generationNode],
+      attemptId: ['string', addNode('string', 'delivery-attempt-capture-numeric')],
+      artifactIdentity: ['string', addNode('string', 'android:first')],
+      leaseId: ['string', addNode('string', 'lease-capture-numeric')],
+      role: ['string', addNode('string', 'blob')],
+    }
+    for (const [name, [, to]] of Object.entries(properties)) {
+      addEdge(metadata, 'property', name, to)
+    }
+
+    const edgeStarts: number[] = [0]
+    for (const row of rows) edgeStarts.push(edgeStarts[edgeStarts.length - 1] + row[nodeFields.indexOf('edge_count')])
+    const raw = {
+      snapshot: {
+        meta: {
+          node_fields: [...nodeFields],
+          node_types: [NODE_TYPES, 'string', 'number', 'number', 'number', 'number'],
+          edge_fields: ['type', 'name_or_index', 'to_node'],
+          edge_types: [EDGE_TYPES, 'string_or_number', 'node'],
+        },
+        node_count: rows.length,
+        edge_count: rawEdges.length,
+      },
+      nodes: rows.flat(),
+      edges: rawEdges
+        .map((edge, order) => [edge, order] as const)
+        .sort((left, right) => left[0].from - right[0].from || left[1] - right[1])
+        .map(([edge]) => [EDGE_TYPES.indexOf(edge.type), stringIndex(edge.name), edge.to * nodeFields.length])
+        .flat(),
+      strings,
+    }
+
+    const inspection = inspectArtifactGalleryHeapSnapshot(parseChromiumHeapSnapshot(raw), {
+      expectedHeapIdentities: [fullIdentity],
+      maxNonPayloadBytes: 65_536,
+    })
+    expect(inspection.wrappers).toHaveLength(1)
+    expect(inspection.wrappers[0]).toMatchObject({
+      generation: 7,
+      attemptId: 'delivery-attempt-capture-numeric',
+      leaseId: 'lease-capture-numeric',
+      role: 'blob',
+      // The Blob's backing store IS the payload, so it is excluded from the
+      // non-payload retained-byte accounting.
+      nonPayloadRetainedBytes: 0,
+    })
+    expect(() => assertNoArtifactGalleryRetainingPaths(raw, {
+      heapIdentities: [fullIdentity],
+    })).toThrow(`Obsolete Gallery retaining identity remains live: ${fullIdentity}`)
+  })
+
   it('rejects malformed flat-array snapshot schemas', () => {
     const builder = new FlatHeapSnapshotBuilder()
     const malformed = builder.snapshot() as {
