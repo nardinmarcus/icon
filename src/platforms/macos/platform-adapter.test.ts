@@ -123,4 +123,42 @@ describe('formal macOS PlatformAdapter seam', () => {
       fixtures: { ...plan.fixtures, spec: { ...plan.fixtures.spec, platform: 'ios' } },
     } as unknown as typeof plan)).rejects.toThrow('Expected formal macOS fixture.')
   })
+
+  it('awaits the scheduler inter-raster drain between consecutive appicon variants (issue #204)', async () => {
+    const { resolveMacosDeliveryPlan } = await import('./formal-fixture')
+    const { macosPlatformAdapter } = await import('./platform-adapter')
+    const order: string[] = []
+    const observation = {
+      raster(metadata: { target: string; artifactId: string; variantId?: string }) {
+        order.push(`raster:${metadata.variantId ?? metadata.artifactId}`)
+        return { begin: () => () => undefined }
+      },
+      drainBetweenRasters: () => new Promise<void>((resolve) => {
+        // A real macrotask: proves each raster ran in its own task.
+        setTimeout(() => {
+          order.push('drain')
+          resolve()
+        }, 0)
+      }),
+    }
+
+    await macosPlatformAdapter.render(
+      resolveMacosDeliveryPlan(project()),
+      undefined,
+      observation as Parameters<typeof macosPlatformAdapter.render>[2],
+    )
+
+    const rasterEntries = order
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => entry.startsWith('raster:'))
+    const drainCount = order.filter((entry) => entry === 'drain').length
+    expect(rasterEntries).toHaveLength(10)
+    // Every raster from the second on must be preceded by its drain marker —
+    // i.e. the previous raster's task ended with a fresh macrotask before the
+    // next raster started, instead of one synchronous stretch.
+    for (let index = 1; index < rasterEntries.length; index += 1) {
+      expect(order[rasterEntries[index].index - 1]).toBe('drain')
+    }
+    expect(drainCount).toBeGreaterThanOrEqual(rasterEntries.length)
+  })
 })

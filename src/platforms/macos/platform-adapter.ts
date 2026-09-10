@@ -67,6 +67,12 @@ export const macosPlatformAdapter: MacosPlatformAdapter = Object.freeze({
       for (const draft of compileMacosAppIconDrafts(plan, signal, observation)) {
         signal?.throwIfAborted()
         nodes.push(await createMacosFormalArtifactNode({ plan, ...draft }))
+        // Attempt-8 (issue #204): remaining-target renders await the scheduler's
+        // inter-raster drain after each raster unit so consecutive rasters
+        // never share one unbreakable main-thread task (the diagnosed ~1 s
+        // compile freeze). The generator performs the raster work of draft N+1
+        // at the next iteration boundary, so this drain lands between rasters.
+        await observation?.drainBetweenRasters?.()
       }
     } catch (caught) {
       rethrowFormalMacosFixtureError(caught)

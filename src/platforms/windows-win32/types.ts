@@ -1,4 +1,5 @@
 import type { CompilerDependencyDeclaration } from '../../export/artifact'
+import type { DeliveryRenderObservation } from '../../performance/metrics'
 import type { SharedRecipe } from '../../model/types'
 import type { RenderProject } from '../../render/plan'
 import type { ArtifactDefinition, PlatformFixtureBundle, PlatformSpecDocument } from '../fixtures/schema'
@@ -77,5 +78,6 @@ export type WindowsWin32PlatformAdapter = Readonly<{
   render(
     plan: WindowsWin32DeliveryPlan,
     signal?: AbortSignal,
+    observation?: DeliveryRenderObservation,
   ): Promise<readonly WindowsWin32DeliveryArtifactNode[]>
 }>

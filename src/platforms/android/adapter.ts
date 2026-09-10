@@ -37,10 +37,18 @@ export const androidAdapter: PlatformAdapter<'android'> = Object.freeze({
       ? createRenderPlan(baseProject, { size: canvas, safeZoneRatio, composition: 'background' })
       : undefined
 
-    const jobs = definitions.flatMap((definition) => {
+    // Attempt-8 (issue #204): sequential raster loop with the scheduler's
+    // inter-raster drain (hooked only for non-eager targets) so remaining-
+    // target renders cannot build one unbreakable main-thread task. Node
+    // order, contents, and failure semantics are unchanged.
+    const nodes: ArtifactNode[] = []
+    let rasterIndex = 0
+    for (const definition of definitions) {
       if (definition.kind === 'raster') {
         const variants = definition.variants?.length ? definition.variants : [undefined]
-        return variants.map((variant) => {
+        for (const variant of variants) {
+          if (rasterIndex > 0) await observation?.drainBetweenRasters?.()
+          rasterIndex += 1
           const width = variant?.widthPx ?? definition.widthPx
           const height = variant?.heightPx ?? definition.heightPx
           if (!width || !height || width !== height) {
@@ -85,50 +93,49 @@ export const androidAdapter: PlatformAdapter<'android'> = Object.freeze({
           } else {
             throw new Error(`Unsupported Android raster artifact: ${definition.artifactId}.`)
           }
-          return createArtifactNode({
+          nodes.push(await createArtifactNode({
             target: 'android',
             definition,
             ...(variant ? { variantId: variant.variantId, relativePath: variant.path } : {}),
             bytes,
             fixtures,
             profile,
-          })
-        })
-      }
-      return [Promise.resolve().then(() => {
-        let content: string
-        if (definition.artifactId === 'android-adaptive-foreground-vector') {
-          if (!foregroundVectorPlan) throw new Error('Foreground vector plan is unavailable.')
-          content = serializeForegroundVector(foregroundVectorPlan)
-        } else if (definition.artifactId === 'android-adaptive-background-vector') {
-          if (!backgroundVectorPlan) throw new Error('Background vector plan is unavailable.')
-          content = serializeBackgroundVector(backgroundVectorPlan)
-        } else if (definition.artifactId === 'android-adaptive-monochrome-vector') {
-          if (!monochromeVectorPlan) throw new Error('Monochrome vector plan is unavailable.')
-          content = serializeForegroundVector(monochromeVectorPlan)
-        } else if (
-          definition.artifactId === 'android-adaptive-icon-xml'
-          || definition.artifactId === 'android-round-adaptive-icon-xml'
-        ) {
-          content = serializeAdaptiveIcon({
-            background: backgroundVectorEligible ? 'drawable' : 'mipmap',
-            foreground: foregroundVectorEligible ? 'drawable' : 'mipmap',
-            monochrome: monochromeVectorEligible ? 'drawable' : 'mipmap',
-          })
-        } else if (definition.artifactId === 'android-integration-readme') {
-          content = serializeAndroidIntegrationReadme(eligibility, profile)
-        } else {
-          throw new Error(`Unsupported Android ${profile} artifact: ${definition.artifactId}.`)
+          }))
         }
-        return createArtifactNode({
-          target: 'android',
-          definition,
-          bytes: textBytes(content),
-          fixtures,
-          profile,
+        continue
+      }
+      let content: string
+      if (definition.artifactId === 'android-adaptive-foreground-vector') {
+        if (!foregroundVectorPlan) throw new Error('Foreground vector plan is unavailable.')
+        content = serializeForegroundVector(foregroundVectorPlan)
+      } else if (definition.artifactId === 'android-adaptive-background-vector') {
+        if (!backgroundVectorPlan) throw new Error('Background vector plan is unavailable.')
+        content = serializeBackgroundVector(backgroundVectorPlan)
+      } else if (definition.artifactId === 'android-adaptive-monochrome-vector') {
+        if (!monochromeVectorPlan) throw new Error('Monochrome vector plan is unavailable.')
+        content = serializeForegroundVector(monochromeVectorPlan)
+      } else if (
+        definition.artifactId === 'android-adaptive-icon-xml'
+        || definition.artifactId === 'android-round-adaptive-icon-xml'
+      ) {
+        content = serializeAdaptiveIcon({
+          background: backgroundVectorEligible ? 'drawable' : 'mipmap',
+          foreground: foregroundVectorEligible ? 'drawable' : 'mipmap',
+          monochrome: monochromeVectorEligible ? 'drawable' : 'mipmap',
         })
-      })]
-    })
-    return Promise.all(jobs)
+      } else if (definition.artifactId === 'android-integration-readme') {
+        content = serializeAndroidIntegrationReadme(eligibility, profile)
+      } else {
+        throw new Error(`Unsupported Android ${profile} artifact: ${definition.artifactId}.`)
+      }
+      nodes.push(await createArtifactNode({
+        target: 'android',
+        definition,
+        bytes: textBytes(content),
+        fixtures,
+        profile,
+      }))
+    }
+    return nodes
   },
 })

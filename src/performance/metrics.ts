@@ -213,6 +213,15 @@ export type DeliveryRenderObservation = Readonly<{
     variantId?: string
     frame?: string
   }>): DeliveryRasterObservation
+  /**
+   * Attempt-8 (issue #204): optional cooperative main-thread drain awaited by
+   * remaining-target render loops between consecutive raster units. Provided
+   * only by the scheduler for non-eager targets so no remaining-target render
+   * can monopolize the main thread with one unbreakable task (the diagnosed
+   * ~1 s macOS compile freeze). Absent for the eager target: pre-anchor
+   * behavior is unchanged.
+   */
+  drainBetweenRasters?: () => Promise<void>
 }>
 
 export type DeliveryAttemptDiagnostics = Readonly<{
@@ -709,6 +718,69 @@ export async function waitForArtifactGalleryTargetHold(target: Target, signal: A
 export function resetArtifactGalleryQualificationState(): void {
   qualificationState.hold.release?.()
   qualificationState = createQualificationState()
+  resetArtifactGalleryPreviewPaintHandshake()
+}
+
+// --- Attempt-8 (issue #204) preview-paint handshake -------------------------
+// The delivery scheduler must hold the remaining-target train until the
+// completed Artifact Gallery preview has actually painted (its load event
+// dispatched plus the two rAF confirmation frames), with a bounded guard for
+// environments where no preview will ever paint. The App arms the handshake
+// when a qualifying prepare settles, and consumes it from the second rAF of
+// the preview's load confirmation. Browser-side diagnosis:
+// .scratch/decisions/j-diagnosis.md.
+
+export type ArtifactGalleryPreviewPaintHandshakeState = 'idle' | 'pending' | 'consumed'
+
+let previewPaintHandshakeState: ArtifactGalleryPreviewPaintHandshakeState = 'idle'
+const previewPaintHandshakeWaiters = new Set<(consumed: boolean) => void>()
+
+function settlePreviewPaintHandshake(consumed: boolean): void {
+  previewPaintHandshakeState = consumed ? 'consumed' : 'idle'
+  const waiters = [...previewPaintHandshakeWaiters]
+  previewPaintHandshakeWaiters.clear()
+  for (const waiter of waiters) waiter(consumed)
+}
+
+export function resetArtifactGalleryPreviewPaintHandshake(): void {
+  settlePreviewPaintHandshake(false)
+}
+
+export function armArtifactGalleryPreviewPaintHandshake(): void {
+  if (previewPaintHandshakeState === 'consumed') return
+  previewPaintHandshakeState = 'pending'
+}
+
+export function notifyArtifactGalleryPreviewPaintConsumed(): void {
+  previewPaintHandshakeState = 'consumed'
+  const waiters = [...previewPaintHandshakeWaiters]
+  previewPaintHandshakeWaiters.clear()
+  for (const waiter of waiters) waiter(true)
+}
+
+export function readArtifactGalleryPreviewPaintHandshake(): ArtifactGalleryPreviewPaintHandshakeState {
+  return previewPaintHandshakeState
+}
+
+/**
+ * Resolves true when the completed preview consumed a painted frame before
+ * `boundedMs`; resolves false on timeout, reset, or when no preview is pending
+ * (nothing to wait for).
+ */
+export function waitForArtifactGalleryPreviewPaintHandshake(boundedMs: number): Promise<boolean> {
+  if (previewPaintHandshakeState !== 'pending') return Promise.resolve(false)
+  return new Promise<boolean>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const waiter = (consumed: boolean) => {
+      if (timer !== undefined) clearTimeout(timer)
+      resolve(consumed)
+    }
+    timer = setTimeout(() => {
+      previewPaintHandshakeWaiters.delete(waiter)
+      resolve(false)
+    }, boundedMs)
+    previewPaintHandshakeWaiters.add(waiter)
+  })
 }
 
 ensureQualificationBridge()

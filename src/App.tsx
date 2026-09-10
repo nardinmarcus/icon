@@ -103,7 +103,9 @@ import { isFontAssetCached } from './pwa/font-cache'
 import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
 import {
   acquireArtifactGalleryOwner,
+  armArtifactGalleryPreviewPaintHandshake,
   nextArtifactGalleryLeaseId,
+  notifyArtifactGalleryPreviewPaintConsumed,
   performanceMetricNames,
   readArtifactGalleryQualificationContext,
   recordArtifactGalleryObjectUrl,
@@ -2062,41 +2064,46 @@ export function App({
           targetPrepared
           && preparedManifest
           && preparedAt !== undefined
-          && qualificationTiming
-          && !qualificationTiming.activeTargetConsumed
-          && target === qualificationTiming.target
         ) {
-          qualificationTiming.activeTargetConsumed = true
           const targetReady = preparedManifest.targets.some((state) => (
             state.target === target && state.status === 'ready'
           ))
+          // Attempt-8 (issue #204, browser-side diagnosis in
+          // .scratch/decisions/j-diagnosis.md): a qualifying prepare means the
+          // completed preview is about to be created and painted — arm the
+          // scheduler's preview-paint handshake regardless of qualification
+          // context so the remaining-target train holds for real users too.
           if (
             preparedManifest.attemptId === binding.attempt.attemptId
             && targetReady
           ) {
-            qualificationTiming.activeTargetPreparedAt = preparedAt
-            // Attempt-5 (R5): the preparedAt timestamp lives on the mutable run
-            // object, so preview states created before this settle carry no
-            // visibleStartedAt and the completed-preview measure could never
-            // record. Bump a reactive revision so the preview effect re-runs
-            // (fresh blob URL -> one load event -> one measure) exactly once
-            // per qualifying prepare.
-            // DIAG-DISABLED: setArtifactGalleryPrepareTimingRevision((revision) => revision + 1)
-            // Attempt-5 (R5): reactive revision so preview states created
-            // before this settle re-create with visibleStartedAt (one load
-            // event -> one measure per qualifying prepare).
-            setArtifactGalleryPrepareTimingRevision((revision) => revision + 1)
-            recordArtifactGalleryMeasure(
-              performanceMetricNames.artifactGalleryActiveTargetPrepare,
-              qualificationTiming.startedAt,
-              preparedAt,
-              {
-                projectIdentity: binding.attempt.projectIdentity,
-                attemptId: binding.attempt.attemptId,
-                generation: binding.attempt.generation,
-                target,
-              },
-            )
+            armArtifactGalleryPreviewPaintHandshake()
+            if (
+              qualificationTiming
+              && !qualificationTiming.activeTargetConsumed
+              && target === qualificationTiming.target
+            ) {
+              qualificationTiming.activeTargetConsumed = true
+              qualificationTiming.activeTargetPreparedAt = preparedAt
+              // Attempt-5 (R5): the preparedAt timestamp lives on the mutable run
+              // object, so preview states created before this settle carry no
+              // visibleStartedAt and the completed-preview measure could never
+              // record. Bump a reactive revision so the preview effect re-runs
+              // (fresh blob URL -> one load event -> one measure) exactly once
+              // per qualifying prepare.
+              setArtifactGalleryPrepareTimingRevision((revision) => revision + 1)
+              recordArtifactGalleryMeasure(
+                performanceMetricNames.artifactGalleryActiveTargetPrepare,
+                qualificationTiming.startedAt,
+                preparedAt,
+                {
+                  projectIdentity: binding.attempt.projectIdentity,
+                  attemptId: binding.attempt.attemptId,
+                  generation: binding.attempt.generation,
+                  target,
+                },
+              )
+            }
           }
         }
         const manifest = binding.attempt.manifest
@@ -2582,30 +2589,37 @@ export function App({
     preview: ArtifactPreviewState,
   ): void {
     const image = event.currentTarget
-    if (!image.complete || image.naturalWidth <= 0 || preview.visibleStartedAt === undefined) return
+    if (!image.complete || image.naturalWidth <= 0) return
     const run = activeDeliveryRun.current
-    const timing = run?.qualificationTiming
     if (
       !run
-      || !timing
-      || timing.previewVisibleConsumed
       || run.attempt?.attemptId !== preview.attemptId
       || run.attempt.generation !== preview.generation
       || run.target !== preview.target
       || artifactPreviewRef.current !== preview
     ) return
-    timing.previewVisibleConsumed = true
+    // Attempt-8 (issue #204, browser-side diagnosis in
+    // .scratch/decisions/j-diagnosis.md): the two-rAF confirmation runs for
+    // every current-run preview (not only under qualification context) so the
+    // delivery scheduler's preview-paint handshake can release for real users;
+    // the qualification measure recording keeps its own guards below.
     const first = window.requestAnimationFrame(() => {
       const second = window.requestAnimationFrame(() => {
         artifactPreviewFrames.current = undefined
+        notifyArtifactGalleryPreviewPaintConsumed()
         const currentRun = activeDeliveryRun.current
+        const timing = currentRun?.qualificationTiming
         if (
           currentRun !== run
           || artifactPreviewRef.current !== preview
           || !image.isConnected
           || !image.complete
           || image.naturalWidth <= 0
+          || preview.visibleStartedAt === undefined
+          || !timing
+          || timing.previewVisibleConsumed
         ) return
+        timing.previewVisibleConsumed = true
         recordArtifactGalleryMeasure(
           performanceMetricNames.artifactGalleryCompletedPreviewVisible,
           preview.visibleStartedAt as number,
