@@ -770,15 +770,15 @@ export function readArtifactGalleryPreviewPaintHandshake(): ArtifactGalleryPrevi
 export function waitForArtifactGalleryPreviewPaintHandshake(boundedMs: number): Promise<boolean> {
   if (previewPaintHandshakeState !== 'pending') return Promise.resolve(false)
   return new Promise<boolean>((resolve) => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const waiter = (consumed: boolean) => {
-      if (timer !== undefined) clearTimeout(timer)
-      resolve(consumed)
-    }
-    timer = setTimeout(() => {
+    const timer = setTimeout(() => {
       previewPaintHandshakeWaiters.delete(waiter)
       resolve(false)
     }, boundedMs)
+    // Invoked only after registration below, so `timer` is always initialized.
+    const waiter = (consumed: boolean) => {
+      clearTimeout(timer)
+      resolve(consumed)
+    }
     previewPaintHandshakeWaiters.add(waiter)
   })
 }
