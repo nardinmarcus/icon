@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "issue": 126,
+  "collectedAt": "2026-09-11",
+  "worktree": "icon-126",
+  "baseCommit": "7bb439a",
+  "branch": "chore/issue-126-contract",
+  "commits": [
+    "211c833 test: realign stale Text-source assertions with the #271 Unicode registry",
+    "98783ce test(golden): pin the canonical doctor envelope to project schema 11",
+    "66bac95 test: realign the COMPARE coverage count and the committed WebP WASM pin"
+  ],
+  "environment": {
+    "os": "macOS 26.5.2 (25F84)",
+    "architecture": "arm64",
+    "cpu": "Apple M1 Pro (10 logical)",
+    "memoryGiB": 16,
+    "node": "v22.22.3",
+    "loadAverageDuringRuns": "5.2-6.5"
+  },
+  "verification": {
+    "build": { "log": "01-build.log", "result": "PASS", "notes": "tsc -b, vite build, verify:public-release; dist carries exactly pathkit + libwebp-encoder WASM" },
+    "lint": { "log": "01b-lint.log", "result": "PASS" },
+    "unit": { "log": "02-unit.log", "result": "PASS", "files": 90, "tests": 997, "durationSeconds": 150.36 },
+    "e2eThreeEngine": {
+      "logs": ["03-e2e-chromium.log", "03-e2e-firefox.log", "03-e2e-webkit.log"],
+      "result": "PASS",
+      "perEngine": { "chromium": 95, "firefox": 95, "webkit": 95 },
+      "total": 285,
+      "mode": "clean re-run after acceptance-discovered fixes; earlier failing round discarded"
+    },
+    "performance": {
+      "log": "08-performance.log",
+      "result": "PASS",
+      "tests": 6,
+      "covers": ["issue-204 timing qualification", "issue-204 heap falsifier", "catalog bounded browse", "issue-121 combined maximum Extras calibration incl. 4096 (wall P50 9984 / P95 10001 / max 10001 ms, heap peak max 116000000 B, identity sha256-597d834c)", "cancel settle 2 ms <= 100 ms with real worker CPU stop", "frozen mvp budgets (preview p95 50.2 ms, default export p95 419 ms)"]
+    },
+    "golden": { "log": "06-golden.log", "result": "PASS", "notes": "canonical exact-pixel + artifact-byte gate, zero channel tolerance, env-pinned per #251" },
+    "offlineDirectSeam": { "log": "07-direct-seam-offline.log", "result": "PASS" },
+    "acceptanceJourney": { "script": "journey.mjs", "log": "journey-run.log", "results": "journey-results.json", "result": "PASS", "capabilities": ["pasted-svg", "text-cjk", "text-kana", "text-hangul", "recipe-preset", "macos-opt-in", "windows-opt-in"] },
+    "negativeScope": { "script": "negative-scope-audit.mjs", "results": "negative-scope-audit.json", "result": "PASS" }
+  },
+  "acceptanceDiscoveredDrift": [
+    "delivery.spec: font option count 12 -> 17 (#271 registry)",
+    "delivery.spec + accessibility.spec: coverage/rule wording -> #271 grapheme counter + Unicode 17 allowlist",
+    "delivery.spec: text samples made space-free per grapheme policy; post-reload font fetch allowance",
+    "canonical-render.v1.json: projectSchemaVersion 10 -> 11 (#271)",
+    "webp-codec.spec: committed WASM pin 05449d8e -> 42ddc960 (#261); COMPARE = 7 clusters"
+  ],
+  "openItems": [
+    { "issue": 114, "state": "OPEN", "note": "real-device share-sheet evidence pending (human + hardware); code contract merged and covered by project-share.spec x3 engines" },
+    { "issue": null, "state": "OPEN", "note": "Scenario Gallery windows-win32 entry deferred from #125; not part of the #126 eight-checkbox contract; recorded as governance coverage gap" },
+    { "issue": null, "state": "OPEN", "note": "README.md 'Not complete in this baseline' inventory stale (lists delivered #116/#117/#119/#120/#121 capabilities); owned by governance gates" }
+  ],
+  "overall": "PASS"
+}

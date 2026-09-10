@@ -1,0 +1,150 @@
+
+> icon@0.1.0 test:performance
+> npm run build && npm run verify:build-budget && playwright test --config=playwright.performance.config.ts
+
+
+> icon@0.1.0 build
+> npm run prepare:public-release && tsc -b && vite build && npm run verify:public-release
+
+
+> icon@0.1.0 prepare:public-release
+> node scripts/generate-public-notices.mjs
+
+vite v8.1.5 building client environment for production...
+[2Ktransforming...[plugin rolldown:vite-resolve] Module "path" has been externalized for browser compatibility, imported by "/Users/dapeng/projects/icon-126/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "/Users/dapeng/projects/icon-126/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "path" has been externalized for browser compatibility, imported by "/Users/dapeng/projects/icon-126/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "fs" has been externalized for browser compatibility, imported by "/Users/dapeng/projects/icon-126/node_modules/pathkit-wasm/bin/pathkit.js". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 285 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                               0.61 kB
+dist/index.html                                         1.80 kB │ gzip:   0.93 kB
+dist/.vite/manifest.json                                5.56 kB │ gzip:   0.91 kB
+dist/assets/unifrakturcook-bold-DCcVtruz.ttf           42.68 kB
+dist/assets/righteous-regular-Bb80xR-s.ttf             43.10 kB
+dist/assets/abeezee-regular-DPa0IToU.ttf               46.01 kB
+dist/assets/dm-serif-display-regular-CVKzmwbz.ttf      76.58 kB
+dist/assets/space-mono-regular-DFDYVJRE.ttf            99.35 kB
+dist/assets/crimson-text-regular-BCzjjqmc.ttf         107.20 kB
+dist/assets/saira-stencil-one-regular-CU77QEwx.ttf    109.94 kB
+dist/assets/press-start-2p-regular-2BZhbCiP.ttf       118.20 kB
+dist/assets/bungee-regular-BbhcPAtb.ttf               118.99 kB
+dist/assets/extras-worker-BtS0baUJ.js                 140.31 kB
+dist/assets/rubik-mono-one-regular-B_hV5WxP.ttf       141.08 kB
+dist/assets/anton-regular-DDTWnLuj.ttf                170.81 kB
+dist/assets/pathkit-TvCMI01v.wasm                     324.29 kB │ gzip: 138.03 kB
+dist/assets/pacifico-regular-CxeUuf1v.ttf             329.38 kB
+dist/assets/zcool-kuaile-regular-DJwlsDT0.ttf       1,435.30 kB
+dist/assets/dotgothic16-regular-Cb6vs-RC.ttf        1,560.97 kB
+dist/assets/noto-sans-kr-regular-T_ddrb5h.ttf       5,189.05 kB
+dist/assets/noto-sans-sc-bold-DL-VG0dv.ttf          7,384.91 kB
+dist/assets/noto-sans-sc-regular-2sQvdm8b.ttf       7,395.58 kB
+dist/assets/index-CyJko7vV.css                        107.56 kB │ gzip:  16.14 kB
+dist/assets/pathkit-YgGYQQVe.js                         0.05 kB │ gzip:   0.07 kB
+dist/assets/workbox-window.prod.es5-Bd17z0YL.js         5.65 kB │ gzip:   2.20 kB
+dist/assets/pathkit-BJFnt_l3.js                        32.56 kB │ gzip:  11.33 kB
+dist/assets/license-corpus-BO3O5xjN.js                 37.80 kB │ gzip:  11.42 kB
+dist/assets/index-DV4Bw9QK.js                       1,347.35 kB │ gzip: 359.62 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.02s
+
+PWA v1.3.0
+mode      generateSW
+precache  121 entries (29079.86 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-271d3e69.js
+
+> icon@0.1.0 verify:public-release
+> node --experimental-strip-types scripts/verify-public-release.mjs
+
+{
+  "status": "passed",
+  "pages": [
+    "/privacy.html",
+    "/notices.html",
+    "/sources.html",
+    "/integration.html"
+  ],
+  "packages": 17,
+  "fonts": 17,
+  "sourceExamples": 3,
+  "sourceIcons": {
+    "fixtureHash": "sha256-b24a0bb2b33272f2669c56b1b161187b498f71da48caccb8e59edb439cd31d53",
+    "icons": 7904,
+    "assets": 15694,
+    "files": 97,
+    "precached": true,
+    "initialJavaScriptArtwork": false
+  },
+  "openSourceIcons": {
+    "fixtureHash": "sha256-04c87759da50894818e83f48903e67e5de386c47932df789a7c29e0081d62d73",
+    "icons": 8704,
+    "assets": 18282,
+    "files": 130,
+    "precachedByServiceWorker": false,
+    "verifiedAppCache": true,
+    "initialJavaScriptArtwork": false
+  },
+  "pathKitWasm": {
+    "url": "/assets/pathkit-TvCMI01v.wasm",
+    "bytes": 324290,
+    "sha256": "1356ccfa6551147c57624184445923393933beec4a85eff4440bb7381a78cd34",
+    "precached": true
+  },
+  "webpCodec": {
+    "url": "/codecs/libwebp-1.6.0/webp-encoder.wasm",
+    "bytes": 266681,
+    "sha256": "42ddc9605cf91ae55dd214aad782ba8f1ac7dad4fcfe471a200f0973fc343762",
+    "precached": true
+  },
+  "cloudflareHeaders": "present in production artifact; online enforcement still requires deployment"
+}
+
+> icon@0.1.0 verify:build-budget
+> node scripts/verify-build-budget.mjs
+
+{
+  "metric": "initial-javascript",
+  "method": "production index module scripts plus modulepreload dependencies, gzip level 9",
+  "environment": {
+    "node": "v22.22.3",
+    "zlib": "1.3.1-e00f703"
+  },
+  "files": [
+    {
+      "path": "assets/index-DV4Bw9QK.js",
+      "bytes": 1347359,
+      "gzipBytes": 354848,
+      "sha256": "sha256-cf8e2548bed204052b555cbbdb32ae19cb43cd864fdf8d053c7cec97e5cbb845"
+    }
+  ],
+  "bundleSha256": "sha256-315da4cad3862533e2bc01d69f790032d3bb7fdc498bed65c681a293bd725807",
+  "gzipBytes": 354848,
+  "gzipKiB": 346.53,
+  "budgetBytes": 358400,
+  "budgetKiB": 350,
+  "status": "passed"
+}
+
+Running 6 tests using 1 worker
+
+ICON_ISSUE_204_TIMING_REPORT {"schemaVersion":1,"issue":204,"environment":{"playwright":"1.61.1","browser":"149.0.7827.55","model":"MacBookPro18,3","architecture":"arm64","logicalCpuCount":10,"memoryGiB":16,"macos":"26.5.2","build":"25F84","viewport":{"width":1440,"height":900},"deviceScaleFactor":1,"headless":true},"fixture":{"path":"fixtures/sample-projects/android-toolchain/play_store_512.png","rawByteLength":9424,"rawSha256":"694c2c3338beca8977d1b63d7fa50f7d0f0372a3c7c39b990c748c10263dbeff","normalizedByteLength":7423,"normalizedSha256":"e4ad0d7a36edb1c118f37a665c3ab215c96975c45ef17a46103bb0ef4b50fa3f"},"auditedProjectIdentities":{"baselineNone":"sha256-9a8e8b07acd55ff92a8dbfdd10358f0e531126df1534dd4f99706b6aaa9fe067","baselineDropShadow":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2","treatmentNone":"sha256-ad74ff53154764ba489d99b0a9a5705ebbc43a4b5d8762501f509850515dcd7c","treatmentDropShadow":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},"warmupsPerCohort":3,"measuredSamplesPerCohort":20,"rawOrder":["-3:baseline","-3:treatment","-2:treatment","-2:baseline","-1:baseline","-1:treatment","0:baseline","0:treatment","1:treatment","1:baseline","2:baseline","2:treatment","3:treatment","3:baseline","4:baseline","4:treatment","5:treatment","5:baseline","6:baseline","6:treatment","7:treatment","7:baseline","8:baseline","8:treatment","9:treatment","9:baseline","10:baseline","10:treatment","11:treatment","11:baseline","12:baseline","12:treatment","13:treatment","13:baseline","14:baseline","14:treatment","15:treatment","15:baseline","16:baseline","16:treatment","17:treatment","17:baseline","18:baseline","18:treatment","19:treatment","19:baseline"],"activeTarget":{"baseline":{"samples":[131.6,149.8,148.9,155.9,151.9,130.9,129.8,131.7,132.1,150.2,133.1,148.3,130.1,131.5,149.2,131.1,148.6,129.1,150.7,130.3],"p50Ms":132.1,"p95Ms":151.9,"maxMs":155.9},"treatment":{"samples":[137.4,135.3,137.9,138,140.1,136.1,140.1,135.6,138.2,135.3,136,135.4,136.5,135.4,136.2,139.3,135.9,136,136.2,138.3],"p50Ms":136.2,"p95Ms":140.1,"maxMs":140.1},"regression":-0.077683},"allTargets":{"baseline":{"samples":[285,318.4,318.5,303.7,322,280.7,282,282.4,283.6,320.4,276.8,316.1,280.3,281.4,319.1,281.1,317.7,280.7,320.4,282.1],"p50Ms":283.6,"p95Ms":320.4,"maxMs":322},"treatment":{"samples":[1582.4,1589.9,1592.5,1593.8,1579.4,1594.3,1574.5,1567.2,1583.6,1585.1,1572.9,1584.8,1575.7,1588,1576.7,1586.2,1577.5,1574.3,1581.2,1608.6],"p50Ms":1582.4,"p95Ms":1594.3,"maxMs":1608.6}},"preview":{"baseline":{"samples":[215.9,224.3,225,209.5,229.6,209,210.2,208.3,208.1,230,200.6,224.6,211.2,209.5,224.7,209.3,224.7,210.9,230.4,209.5],"p50Ms":210.9,"p95Ms":230,"maxMs":230.4},"treatment":{"samples":[62.5,59.9,61,59.6,60.1,62.9,58.7,55,60.6,63.3,53.9,54.5,53.9,60.8,53.8,59.3,54.3,54.8,63.8,60.2],"p50Ms":59.6,"p95Ms":63.3,"maxMs":63.8}},"selection":{"samples":[27.6,26.4,16,28,26.1,16,27.2,27.1,15.9,26.6,27.6,16,26.7,27.9,14.7,26.6,26,16.1,26.1,25.9,16,26.9,26.4,16,28.2,26.1,14.7,29.7,28.3,14.1,26.5,26.6,16.3,26.8,27.7,15.3,28,26.2,14,27.3,27.7,16.1,30.3,28.9,16.2,28.3,27.3,13.3,26.9,26.4,16,26.4,27.2,15.8,30.6,25.3,16.4,27.5,26.1,12],"p50Ms":26.4,"p95Ms":28.9,"maxMs":30.6},"cancelMs":0.3,"measuredRaw":[{"cohort":"baseline","sampleIndex":0,"activeMs":131.6,"allMs":285,"previewMs":215.9,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":0,"activeMs":137.4,"allMs":1582.4,"previewMs":62.5,"selectionMs":[27.6,26.4,16],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":1,"activeMs":135.3,"allMs":1589.9,"previewMs":59.9,"selectionMs":[28,26.1,16],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":1,"activeMs":149.8,"allMs":318.4,"previewMs":224.3,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"baseline","sampleIndex":2,"activeMs":148.9,"allMs":318.5,"previewMs":225,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":2,"activeMs":137.9,"allMs":1592.5,"previewMs":61,"selectionMs":[27.2,27.1,15.9],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":3,"activeMs":138,"allMs":1593.8,"previewMs":59.6,"selectionMs":[26.6,27.6,16],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":3,"activeMs":155.9,"allMs":303.7,"previewMs":209.5,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"baseline","sampleIndex":4,"activeMs":151.9,"allMs":322,"previewMs":229.6,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":4,"activeMs":140.1,"allMs":1579.4,"previewMs":60.1,"selectionMs":[26.7,27.9,14.7],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":5,"activeMs":136.1,"allMs":1594.3,"previewMs":62.9,"selectionMs":[26.6,26,16.1],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":5,"activeMs":130.9,"allMs":280.7,"previewMs":209,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"baseline","sampleIndex":6,"activeMs":129.8,"allMs":282,"previewMs":210.2,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":6,"activeMs":140.1,"allMs":1574.5,"previewMs":58.7,"selectionMs":[26.1,25.9,16],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":7,"activeMs":135.6,"allMs":1567.2,"previewMs":55,"selectionMs":[26.9,26.4,16],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":7,"activeMs":131.7,"allMs":282.4,"previewMs":208.3,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"baseline","sampleIndex":8,"activeMs":132.1,"allMs":283.6,"previewMs":208.1,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":8,"activeMs":138.2,"allMs":1583.6,"previewMs":60.6,"selectionMs":[28.2,26.1,14.7],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":9,"activeMs":135.3,"allMs":1585.1,"previewMs":63.3,"selectionMs":[29.7,28.3,14.1],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":9,"activeMs":150.2,"allMs":320.4,"previewMs":230,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"baseline","sampleIndex":10,"activeMs":133.1,"allMs":276.8,"previewMs":200.6,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":10,"activeMs":136,"allMs":1572.9,"previewMs":53.9,"selectionMs":[26.5,26.6,16.3],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":11,"activeMs":135.4,"allMs":1584.8,"previewMs":54.5,"selectionMs":[26.8,27.7,15.3],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":11,"activeMs":148.3,"allMs":316.1,"previewMs":224.6,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"baseline","sampleIndex":12,"activeMs":130.1,"allMs":280.3,"previewMs":211.2,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":12,"activeMs":136.5,"allMs":1575.7,"previewMs":53.9,"selectionMs":[28,26.2,14],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":13,"activeMs":135.4,"allMs":1588,"previewMs":60.8,"selectionMs":[27.3,27.7,16.1],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":13,"activeMs":131.5,"allMs":281.4,"previewMs":209.5,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"baseline","sampleIndex":14,"activeMs":149.2,"allMs":319.1,"previewMs":224.7,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":14,"activeMs":136.2,"allMs":1576.7,"previewMs":53.8,"selectionMs":[30.3,28.9,16.2],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":15,"activeMs":139.3,"allMs":1586.2,"previewMs":59.3,"selectionMs":[28.3,27.3,13.3],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":15,"activeMs":131.1,"allMs":281.1,"previewMs":209.3,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"baseline","sampleIndex":16,"activeMs":148.6,"allMs":317.7,"previewMs":224.7,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":16,"activeMs":135.9,"allMs":1577.5,"previewMs":54.3,"selectionMs":[26.9,26.4,16],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":17,"activeMs":136,"allMs":1574.3,"previewMs":54.8,"selectionMs":[26.4,27.2,15.8],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":17,"activeMs":129.1,"allMs":280.7,"previewMs":210.9,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"baseline","sampleIndex":18,"activeMs":150.7,"allMs":320.4,"previewMs":230.4,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"},{"cohort":"treatment","sampleIndex":18,"activeMs":136.2,"allMs":1581.2,"previewMs":63.8,"selectionMs":[30.6,25.3,16.4],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"treatment","sampleIndex":19,"activeMs":138.3,"allMs":1608.6,"previewMs":60.2,"selectionMs":[27.5,26.1,12],"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","generation":2,"projectIdentity":"sha256-f7ef3e2d081936e2339919be2c4f61305d727fcd65dc73d4b087b2a8b8ffa466"},{"cohort":"baseline","sampleIndex":19,"activeMs":130.3,"allMs":282.1,"previewMs":209.5,"selectionMs":[],"attemptId":"delivery-attempt-7433b000a1ff51c6b446024e30b1350f567d4bb624ac8c9fe049ca37028f997d","generation":2,"projectIdentity":"sha256-568beaac0602015543729ce06ea61c07bf7e0da6f406932f64601298893443d2"}]}
+  ✓  1 [chromium-performance] › tests/performance/artifact-gallery-budget.spec.ts:1007:1 › Issue #204 timing qualification (2.2m)
+ICON_ISSUE_204_HEAP_REPORT {"schemaVersion":1,"issue":204,"projectIdentity":"sha256-ad74ff53154764ba489d99b0a9a5705ebbc43a4b5d8762501f509850515dcd7c","checkpoints":[{"checkpoint":"stable","inspection":{"wrappers":[{"heapIdentity":"IconArtifactGalleryOwner/v1|1|delivery-attempt-a3b549b9c13e3bf5e47522366d288b53337e0e6d47ee83765986507e118f861f|android:android-play-store-icon|gallery-lease-1|blob","generation":1,"attemptId":"delivery-attempt-a3b549b9c13e3bf5e47522366d288b53337e0e6d47ee83765986507e118f861f","artifactIdentity":"android:android-play-store-icon","leaseId":"gallery-lease-1","role":"blob","wrapperNodeId":587835,"payloadNodeId":587839,"payloadNodeName":"Blob","dominatedNodeCount":28,"payloadClosureNodeCount":1,"nonPayloadRetainedBytes":1296,"payloadBackingNodeIds":[]}],"nonPayloadRetainedBytes":1296}},{"checkpoint":"artifact-switch","inspection":{"wrappers":[{"heapIdentity":"IconArtifactGalleryOwner/v1|1|delivery-attempt-a3b549b9c13e3bf5e47522366d288b53337e0e6d47ee83765986507e118f861f|android:android-adaptive-background-raster:hdpi|gallery-lease-2|blob","generation":1,"attemptId":"delivery-attempt-a3b549b9c13e3bf5e47522366d288b53337e0e6d47ee83765986507e118f861f","artifactIdentity":"android:android-adaptive-background-raster:hdpi","leaseId":"gallery-lease-2","role":"blob","wrapperNodeId":952533,"payloadNodeId":952537,"payloadNodeName":"Blob","dominatedNodeCount":28,"payloadClosureNodeCount":1,"nonPayloadRetainedBytes":1312,"payloadBackingNodeIds":[]}],"nonPayloadRetainedBytes":1312}},{"checkpoint":"edit-supersession","inspection":{"wrappers":[{"heapIdentity":"IconArtifactGalleryOwner/v1|2|delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184|android:android-play-store-icon|gallery-lease-4|blob","generation":2,"attemptId":"delivery-attempt-a8bfee0d6835189199b874335722323006b1f4a99270d01563c022d064337184","artifactIdentity":"android:android-play-store-icon","leaseId":"gallery-lease-4","role":"blob","wrapperNodeId":946299,"payloadNodeId":946303,"payloadNodeName":"Blob","dominatedNodeCount":13,"payloadClosureNodeCount":1,"nonPayloadRetainedBytes":628,"payloadBackingNodeIds":[]}],"nonPayloadRetainedBytes":628}},{"checkpoint":"open-supersession","inspection":{"wrappers":[{"heapIdentity":"IconArtifactGalleryOwner/v1|3|delivery-attempt-a3b549b9c13e3bf5e47522366d288b53337e0e6d47ee83765986507e118f861f|android:android-play-store-icon|gallery-lease-5|blob","generation":3,"attemptId":"delivery-attempt-a3b549b9c13e3bf5e47522366d288b53337e0e6d47ee83765986507e118f861f","artifactIdentity":"android:android-play-store-icon","leaseId":"gallery-lease-5","role":"blob","wrapperNodeId":926445,"payloadNodeId":963885,"payloadNodeName":"Blob","dominatedNodeCount":13,"payloadClosureNodeCount":1,"nonPayloadRetainedBytes":628,"payloadBackingNodeIds":[]}],"nonPayloadRetainedBytes":628}},{"checkpoint":"clear","inspection":{"wrappers":[],"nonPayloadRetainedBytes":0}},{"checkpoint":"unmount","inspection":{"wrappers":[],"nonPayloadRetainedBytes":0}}]}
+  ✓  2 [chromium-performance] › tests/performance/artifact-gallery-budget.spec.ts:1268:1 › Issue #204 retained-memory and heap falsifier (24.8s)
+  ✓  3 [chromium-performance] › tests/performance/catalog-large-results.spec.ts:3:1 › keeps the complete pinned catalog browse bounded and incrementally rendered (726ms)
+EXTRAS_121_CALIBRATION {"wallP50":9984,"wallP95":10001,"wallMax":10001,"archiveEntryBytes":12722,"maxSingleEntryBytes":4096,"heapPeakMaxBytes":116000000,"identity":"sha256-597d834cbd34f9c8b6c25e1bfb28c2fab18e8319a9eae674f22a1bb6e64c835c"}
+  ✓  4 [chromium-performance] › tests/performance/extras-bundle.spec.ts:139:1 › combined maximum request calibration: 3 warmup + 20 measured with envelope caps (3.8m)
+EXTRAS_121_CANCEL_SETTLE_MS 2
+  ✓  5 [chromium-performance] › tests/performance/extras-bundle.spec.ts:203:1 › cancel settles within 100 ms with a real worker CPU stop and no partial bundle (10.8s)
+SLICE5B_PERFORMANCE {"schemaVersion":3,"measuredAt":"2026-09-10T20:09:14.111Z","releaseCandidateId":null,"source":"production build; browser-native markers; fresh contexts; no Service Worker controller or cached navigation","sourceSnapshot":{"gitHead":"211c83341cb8a9e203822707bd0ab442fd97e1f9","digest":"sha256-30b91597452d976b92c8bd2cca004f7546b93b41943b4b4121b8b13691bd60f8","fileCount":914},"environment":{"os":"darwin 25.5.0","architecture":"arm64","cpu":"Apple M1 Pro","logicalCpuCount":10,"memoryGiB":16,"node":"v22.22.3","browser":"Chromium 149.0.7827.55","headless":true,"viewport":{"width":1440,"height":900},"fixture":"tests/e2e/fixtures/path-only.svg"},"coldShell":{"samples":[177.7,169.5,174.8,175.7,171.5,173.3,177.1,175.3,174.5,174.1],"medianMs":174.5,"p95Ms":177.7,"maxMs":177.7},"pathOnlyImport":{"samples":[192.6,209.5,209.7,198.1,205.2,209.4,215.6,210.6,209.1,192.5],"medianMs":209.1,"p95Ms":215.6,"maxMs":215.6},"previewResponse":{"samples":[48.6,85.1,40.8,37.8,82.4,40.1,43.4,81.2,45.4,82.2,64.2,86,43.4,82.1,43.8,79.9,42,36.6,38.9,82.1,89.7,81.8,44.1,81.1,39,85.2,42.2,82.4,45.3,80.8,50.2,81.8,44.2,80.6,39.6,80.4,41,80.6,37.9,80.1,97.8,81.8,41.7,37.9,80.8,38.2,107.2,38.6,79.9,40.6],"medianMs":50.2,"p95Ms":89.7,"maxMs":107.2},"defaultExport":{"samples":[398.6,408.5,394.2,409.3,393.4,517.8,408.7,408.3,406.4,408.2,393.5,408.4,408.4,411,410,409.2,389.7,411.5,409.5,411.6,408.9,410.8,408.1,408.9,408.4,408.5,407.7,419,408.5,399.6,408.5,410.6,389.9,404.9,410,411.2,406.4,416.5,408.7,396.4,398.7,410.6,403.4,410.3,371.2,406.1,409.8,408.9,424.7,399.4],"medianMs":408.5,"p95Ms":419,"maxMs":517.8},"budgets":{"previewP95Ms":300,"defaultExportP95Ms":3000}}
+  ✓  6 [chromium-performance] › tests/performance/mvp-budget.spec.ts:186:1 › meets the frozen production performance budgets (1.5m)
+
+  6 passed (8.2m)

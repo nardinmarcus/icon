@@ -1,0 +1,194 @@
+
+Running 95 tests using 1 worker
+
+[1/95] [chromium] › tests/e2e/accessibility.spec.ts:96:1 › keeps Open Project as the single visible Tab stop
+[2/95] [chromium] › tests/e2e/accessibility.spec.ts:117:3 › passes empty and ready accessibility at desktop 1440x900
+[3/95] [chromium] › tests/e2e/accessibility.spec.ts:117:3 › passes empty and ready accessibility at tablet 768x1024
+[4/95] [chromium] › tests/e2e/accessibility.spec.ts:117:3 › passes empty and ready accessibility at mobile 390x844
+[5/95] [chromium] › tests/e2e/accessibility.spec.ts:117:3 › passes empty and ready accessibility at compact mobile 360x640
+[6/95] [chromium] › tests/e2e/accessibility.spec.ts:322:3 › passes dark-mode accessibility at desktop
+[7/95] [chromium] › tests/e2e/accessibility.spec.ts:322:3 › passes dark-mode accessibility at mobile
+[8/95] [chromium] › tests/e2e/accessibility.spec.ts:334:1 › keeps the bounded Catalog result window and Show more focus keyboard-stable
+[9/95] [chromium] › tests/e2e/accessibility.spec.ts:361:1 › keeps a pinned open-source Catalog result reachable and named on mobile
+[10/95] [chromium] › tests/e2e/accessibility.spec.ts:395:1 › keeps desktop Compare accessible, equal-width, focus-visible, and motion-free
+[11/95] [chromium] › tests/e2e/accessibility.spec.ts:465:1 › keeps desktop Layers read-only, reachable, and bound to B · Current
+[12/95] [chromium] › tests/e2e/accessibility.spec.ts:496:3 › keeps 1179px on the single Preview path without horizontal overflow
+[13/95] [chromium] › tests/e2e/accessibility.spec.ts:496:3 › keeps 900px on the single Preview path without horizontal overflow
+[14/95] [chromium] › tests/e2e/accessibility.spec.ts:496:3 › keeps 768px on the single Preview path without horizontal overflow
+[15/95] [chromium] › tests/e2e/accessibility.spec.ts:496:3 › keeps 390px on the single Preview path without horizontal overflow
+[16/95] [chromium] › tests/e2e/accessibility.spec.ts:496:3 › keeps 360px on the single Preview path without horizontal overflow
+[17/95] [chromium] › tests/e2e/accessibility.spec.ts:507:1 › keeps source tabs, target previews, and focus indication keyboard-operable
+[18/95] [chromium] › tests/e2e/accessibility.spec.ts:610:1 › keeps calibration guides stable for 200% zoom-equivalent reflow and reduced motion
+[19/95] [chromium] › tests/e2e/accessibility.spec.ts:668:1 › keeps public information reachable and accessible on mobile
+[20/95] [chromium] › tests/e2e/accessibility.spec.ts:711:3 › associates validation errors at desktop
+[21/95] [chromium] › tests/e2e/accessibility.spec.ts:711:3 › associates validation errors at mobile
+[22/95] [chromium] › tests/e2e/accessibility.spec.ts:779:1 › moves export completion focus to Doctor and returns Cancel to Download
+[23/95] [chromium] › tests/e2e/accessibility.spec.ts:817:1 › keeps Doctor Fix reachable and focus-visible across responsive and zoom-equivalent layouts
+[24/95] [chromium] › tests/e2e/accessibility.spec.ts:892:1 › exposes the offline notice as a named reachable status
+[25/95] [chromium] › tests/e2e/accessibility.spec.ts:904:1 › keeps the blocked Service Worker update notice above AA contrast
+[26/95] [chromium] › tests/e2e/appearance-preference.spec.ts:78:1 › keeps exactly one OS-matching theme color when all built modules abort
+[27/95] [chromium] › tests/e2e/appearance-preference.spec.ts:124:1 › keeps forced Dark coherent on a light OS
+[28/95] [chromium] › tests/e2e/appearance-preference.spec.ts:144:1 › keeps forced Light and theme color coherent on a dark OS
+[29/95] [chromium] › tests/e2e/appearance-preference.spec.ts:159:1 › reloads only the device-local preference and fails malformed storage to System
+[30/95] [chromium] › tests/e2e/appearance-preference.spec.ts:178:1 › retains focus, contrast, reduced motion, and the 360px responsive boundary
+[31/95] [chromium] › tests/e2e/artifact-gallery.spec.ts:308:1 › inspects actual active-target bytes from one eager attempt with accessible responsive lifecycle
+[32/95] [chromium] › tests/e2e/artifact-gallery.spec.ts:446:1 › holds the real recovered Orbit prepare pending until the exact Chinese Doctor state is inspected
+[33/95] [chromium] › tests/e2e/artifact-gallery.spec.ts:467:1 › rejects the real recovered Orbit prepare through the source-examples digest and shows exact Chinese failure copy
+[34/95] [chromium] › tests/e2e/artifact-gallery.spec.ts:486:1 › cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs
+[35/95] [chromium] › tests/e2e/delivery.spec.ts:468:1 › keeps choose, drop, and focused paste exactly equivalent through Preview, Doctor, recovery, and Download
+[36/95] [chromium] › tests/e2e/delivery.spec.ts:491:1 › keeps slider and exact numeric authoring equivalent through Preview, history, recovery, Doctor, and Download
+[37/95] [chromium] › tests/e2e/delivery.spec.ts:521:5 › Recipe Preset calm-blue › preserves representative Recipe Preset Doctor and Download bytes through schema 11 Save/Open
+[38/95] [chromium] › tests/e2e/delivery.spec.ts:521:5 › Recipe Preset soft-depth › preserves representative Recipe Preset Doctor and Download bytes through schema 11 Save/Open
+[39/95] [chromium] › tests/e2e/delivery.spec.ts:627:1 › selects, saves, reopens, recovers, and exports the verified offline icon catalog
+[chromium] › tests/e2e/delivery.spec.ts:627:1 › selects, saves, reopens, recovers, and exports the verified offline icon catalog
+[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:53961/","controller":null,"registrations":[{"scope":"http://127.0.0.1:53961/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:53961/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"ready","elapsedMs":17,"state":{"available":true,"href":"http://127.0.0.1:53961/","controller":null,"registrations":[{"scope":"http://127.0.0.1:53961/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:53961/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":21,"state":{"available":true,"href":"http://127.0.0.1:53961/","controller":null,"registrations":[{"scope":"http://127.0.0.1:53961/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:53961/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"controlled","elapsedMs":187,"state":{"available":true,"href":"http://127.0.0.1:53961/","controller":"http://127.0.0.1:53961/sw.js","registrations":[{"scope":"http://127.0.0.1:53961/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:53961/sw.js","state":"activated"}}]}}
+
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":8,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":8,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":10,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":10,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":121,"strategy":"protocol-offline"}
+
+[40/95] [chromium] › tests/e2e/delivery.spec.ts:849:1 › fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline
+[chromium] › tests/e2e/delivery.spec.ts:849:1 › fetches a pinned open-source icon from an empty verified cache and repeats the complete flow offline
+[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:53988/","controller":null,"registrations":[{"scope":"http://127.0.0.1:53988/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:53988/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"ready","elapsedMs":16,"state":{"available":true,"href":"http://127.0.0.1:53988/","controller":null,"registrations":[{"scope":"http://127.0.0.1:53988/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:53988/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":22,"state":{"available":true,"href":"http://127.0.0.1:53988/","controller":null,"registrations":[{"scope":"http://127.0.0.1:53988/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:53988/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"controlled","elapsedMs":193,"state":{"available":true,"href":"http://127.0.0.1:53988/","controller":"http://127.0.0.1:53988/sw.js","registrations":[{"scope":"http://127.0.0.1:53988/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:53988/sw.js","state":"activated"}}]}}
+
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":13,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":14,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":21,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":21,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":133,"strategy":"protocol-offline"}
+
+[41/95] [chromium] › tests/e2e/delivery.spec.ts:1076:1 › isolates one exact sparse scale edit through project, recovery, Preview, Doctor, and ZIP outputs
+[42/95] [chromium] › tests/e2e/delivery.spec.ts:1202:1 › settles valid and invalid numeric sessions before Preview Context and responsive layout changes
+[43/95] [chromium] › tests/e2e/delivery.spec.ts:1232:1 › captures a desktop baseline while Current remains the only editable project
+[44/95] [chromium] › tests/e2e/delivery.spec.ts:1291:1 › freezes Baseline across sparse scope edits, target enablement, and their history
+[45/95] [chromium] › tests/e2e/delivery.spec.ts:1343:1 › shares every Preview Context and calibration authority across both compare panes
+[46/95] [chromium] › tests/e2e/delivery.spec.ts:1390:1 › keeps captured and current delivery truth separate for iOS appearances
+[47/95] [chromium] › tests/e2e/delivery.spec.ts:1414:1 › discards the session baseline for every source-changing action and desktop breakpoint exit
+[48/95] [chromium] › tests/e2e/delivery.spec.ts:1452:1 › discards baseline on Open and confirmed Clear while Save keeps Compare active
+[49/95] [chromium] › tests/e2e/delivery.spec.ts:1483:1 › keeps canonical preview pixels identical between Home Screen and Canvas for every target scope
+[50/95] [chromium] › tests/e2e/delivery.spec.ts:1523:1 › cancels non-file dragover before atomically rejecting the subsequent drop
+[51/95] [chromium] › tests/e2e/delivery.spec.ts:1559:1 › shows fixture-backed calibration guides only in supported Live Preview contexts
+[52/95] [chromium] › tests/e2e/delivery.spec.ts:1676:1 › keeps scene and calibration UI state out of project, history, recovery, Doctor, and fixed ZIP bytes
+[53/95] [chromium] › tests/e2e/delivery.spec.ts:1752:1 › keeps Compare update and exit out of formal project, recovery, history, Doctor, and ZIP closure
+[54/95] [chromium] › tests/e2e/delivery.spec.ts:1853:1 › imports a safe SVG and downloads one verified atomic ZIP
+[55/95] [chromium] › tests/e2e/delivery.spec.ts:2104:1 › uses one bundled Sample as an ordinary, self-contained project source
+[56/95] [chromium] › tests/e2e/delivery.spec.ts:2191:1 › compiles one bundled font into a self-contained Text source and bitmap-only platform output
+[57/95] [chromium] › tests/e2e/delivery.spec.ts:2378:1 › saves and reopens the authoritative .icon-project container
+[58/95] [chromium] › tests/e2e/delivery.spec.ts:2409:1 › imports, exports, saves, and reopens a full safe SVG through the internal scene renderer
+[59/95] [chromium] › tests/e2e/delivery.spec.ts:2466:1 › restores the current project from a non-authoritative IndexedDB snapshot
+[60/95] [chromium] › tests/e2e/delivery.spec.ts:2477:1 › clears the current project and its automatic recovery snapshot together
+[61/95] [chromium] › tests/e2e/delivery.spec.ts:2494:1 › discards a damaged IndexedDB recovery snapshot without creating a project
+[62/95] [chromium] › tests/e2e/delivery.spec.ts:2527:1 › rejects an unsafe SVG without replacing the current valid project
+[63/95] [chromium] › tests/e2e/delivery.spec.ts:2540:1 › normalizes PNG, JPEG, and static WebP before exporting raster-safe platform artifacts
+[64/95] [chromium] › tests/e2e/delivery.spec.ts:2629:1 › coalesces a foreground scale gesture and preserves the edited intent in a project file
+[65/95] [chromium] › tests/e2e/delivery.spec.ts:2658:1 › edits one solid background through preview, history, recovery, project, and platform outputs
+[66/95] [chromium] › tests/e2e/delivery.spec.ts:2707:1 › persists normalized position and padding through RenderPlan platform outputs
+[67/95] [chromium] › tests/e2e/delivery.spec.ts:2759:1 › trims transparent raster edges from the canonical alpha work copy
+[68/95] [chromium] › tests/e2e/delivery.spec.ts:2828:1 › trims path-only SVG from canonical filled bounds through recovery, project, and platform outputs
+[69/95] [chromium] › tests/e2e/delivery.spec.ts:2879:1 › intersects and clips path-only Trim to the root SVG viewport
+[70/95] [chromium] › tests/e2e/delivery.spec.ts:2910:1 › edits and delivers one RenderPlan-backed linear gradient
+[71/95] [chromium] › tests/e2e/delivery.spec.ts:2982:1 › embeds, positions, restores, and delivers one normalized background image
+[72/95] [chromium] › tests/e2e/delivery.spec.ts:3118:1 › renders, persists, and delivers deterministic foreground effects without changing monochrome
+[73/95] [chromium] › tests/e2e/delivery.spec.ts:3233:1 › cancels an ExportAttempt while a warning is awaiting review
+[74/95] [chromium] › tests/e2e/delivery.spec.ts:3249:1 › returns from Doctor Fix to Current and delivers one corrected atomic ZIP
+[75/95] [chromium] › tests/e2e/delivery.spec.ts:3376:1 › keeps target lifecycle session state separate from sparse project overrides
+[76/95] [chromium] › tests/e2e/delivery.spec.ts:3433:1 › enables and delivers explicit iOS Dark and Tinted appearance variants
+[77/95] [chromium] › tests/e2e/delivery.spec.ts:3528:1 › keeps the mobile workflow DOM order aligned with its fixed export rail
+[78/95] [chromium] › tests/e2e/delivery.spec.ts:3580:1 › reloads the recovered workbench offline and exports the default three targets
+[chromium] › tests/e2e/delivery.spec.ts:3580:1 › reloads the recovered workbench offline and exports the default three targets
+[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:54244/","controller":null,"registrations":[{"scope":"http://127.0.0.1:54244/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54244/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"ready","elapsedMs":11,"state":{"available":true,"href":"http://127.0.0.1:54244/","controller":null,"registrations":[{"scope":"http://127.0.0.1:54244/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54244/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":15,"state":{"available":true,"href":"http://127.0.0.1:54244/","controller":null,"registrations":[{"scope":"http://127.0.0.1:54244/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54244/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"controlled","elapsedMs":183,"state":{"available":true,"href":"http://127.0.0.1:54244/","controller":"http://127.0.0.1:54244/sw.js","registrations":[{"scope":"http://127.0.0.1:54244/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54244/sw.js","state":"activated"}}]}}
+
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":202,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":202,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":208,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":208,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":312,"strategy":"protocol-offline"}
+
+[79/95] [chromium] › tests/e2e/delivery.spec.ts:3645:1 › keeps a known critical update blocked after an offline reload and project clear
+[chromium] › tests/e2e/delivery.spec.ts:3645:1 › keeps a known critical update blocked after an offline reload and project clear
+[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:54249/","controller":null,"registrations":[{"scope":"http://127.0.0.1:54249/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54249/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"ready","elapsedMs":11,"state":{"available":true,"href":"http://127.0.0.1:54249/","controller":null,"registrations":[{"scope":"http://127.0.0.1:54249/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54249/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":16,"state":{"available":true,"href":"http://127.0.0.1:54249/","controller":null,"registrations":[{"scope":"http://127.0.0.1:54249/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54249/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"controlled","elapsedMs":189,"state":{"available":true,"href":"http://127.0.0.1:54249/","controller":"http://127.0.0.1:54249/sw.js","registrations":[{"scope":"http://127.0.0.1:54249/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54249/sw.js","state":"activated"}}]}}
+
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":10,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":10,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":11,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":11,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":126,"strategy":"protocol-offline"}
+
+[80/95] [chromium] › tests/e2e/delivery.spec.ts:3683:1 › edits with one verified cached font and exports while offline
+[chromium] › tests/e2e/delivery.spec.ts:3683:1 › edits with one verified cached font and exports while offline
+[service-worker-readiness] {"phase":"before-ready","elapsedMs":0,"state":{"available":true,"href":"http://127.0.0.1:54256/","controller":null,"registrations":[{"scope":"http://127.0.0.1:54256/","installing":null,"waiting":null,"active":null}]}}
+
+[service-worker-readiness] {"phase":"ready","elapsedMs":621,"state":{"available":true,"href":"http://127.0.0.1:54256/","controller":null,"registrations":[{"scope":"http://127.0.0.1:54256/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54256/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"before-navigation","elapsedMs":627,"state":{"available":true,"href":"http://127.0.0.1:54256/","controller":null,"registrations":[{"scope":"http://127.0.0.1:54256/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54256/sw.js","state":"activated"}}]}}
+
+[service-worker-readiness] {"phase":"controlled","elapsedMs":800,"state":{"available":true,"href":"http://127.0.0.1:54256/","controller":"http://127.0.0.1:54256/sw.js","registrations":[{"scope":"http://127.0.0.1:54256/","installing":null,"waiting":null,"active":{"scriptURL":"http://127.0.0.1:54256/sw.js","state":"activated"}}]}}
+
+[offline-reload-readiness] {"phase":"strategy-selected","elapsedMs":7,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"server-stopped","elapsedMs":7,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"protocol-offline-enabled","elapsedMs":8,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-started","elapsedMs":8,"strategy":"protocol-offline"}
+
+[offline-reload-readiness] {"phase":"reload-completed","elapsedMs":118,"strategy":"protocol-offline"}
+
+[81/95] [chromium] › tests/e2e/display-locale.spec.ts:98:1 › Display Locale preserves one complete Source to Doctor delivery journey
+[82/95] [chromium] › tests/e2e/display-locale.spec.ts:191:1 › Display Locale stays keyboard and focus usable without compact overflow
+[83/95] [chromium] › tests/e2e/display-locale.spec.ts:236:1 › Scenario Gallery stays bilingual, keyboard-operable, responsive, and preview-only
+[84/95] [chromium] › tests/e2e/download-review.spec.ts:88:1 › edits canonical Enabled Targets before compiling one atomic scoped ZIP
+[85/95] [chromium] › tests/e2e/download-review.spec.ts:118:1 › reviews one immutable Manifest attempt and delivers those exact bytes with canonical Doctor
+[86/95] [chromium] › tests/e2e/download-review.spec.ts:245:1 › pauses an ordinary no-warning attempt for explicit bilingual Review confirmation
+[87/95] [chromium] › tests/e2e/project-share.spec.ts:84:1 › shares only the exact canonical Save file without a second download
+[88/95] [chromium] › tests/e2e/project-share.spec.ts:118:1 › falls back offline to one canonical local download when file sharing is unavailable
+[89/95] [chromium] › tests/e2e/project-share.spec.ts:164:3 › keeps a failed share keyboard-accessible and Save-focused at 360px in light reduced motion
+[90/95] [chromium] › tests/e2e/project-share.spec.ts:164:3 › keeps a failed share keyboard-accessible and Save-focused at 360px in dark reduced motion
+[91/95] [chromium] › tests/e2e/svg-extras.spec.ts:19:1 › an eligible path-only project reproduces the committed SVG golden byte-for-byte
+[92/95] [chromium] › tests/e2e/svg-extras.spec.ts:46:1 › an ineligible raster project reports the typed SVG reason with the recovery path
+[93/95] [chromium] › tests/e2e/webp-codec.spec.ts:23:1 › the repo-owned WebP encoder worker reproduces committed goldens byte-for-byte
+[94/95] [chromium] › tests/e2e/workbench-commands.spec.ts:11:1 › opens bilingual command Help with trapped focus and Escape restoration
+[95/95] [chromium] › tests/e2e/workbench-commands.spec.ts:74:1 › keeps Help accessible, compact, and motion-free at 360px
+  95 passed (4.9m)

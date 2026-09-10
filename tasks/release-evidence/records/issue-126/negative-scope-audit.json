@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "issue": 126,
+  "generatedAt": "2026-09-10T19:27:17.868Z",
+  "checks": {
+    "deferred99": {
+      "standard": "No #99 deferred capability appears as delivered project intent.",
+      "schemaMatches": {
+        "foregroundRotation": false,
+        "horizontalVerticalFlip": false,
+        "foregroundGradients": false,
+        "radialOrConicBackgrounds": false,
+        "patternsNoiseTextures": false,
+        "arbitraryMasks": false,
+        "badges": false,
+        "stroke": false,
+        "glow": false,
+        "highlight": false,
+        "parameterizedShadows": false,
+        "multilineText": false,
+        "curvedOrArcText": false,
+        "userProvidedFonts": false
+      },
+      "note": "Delivered governed background linear-gradient is a pre-existing supported intent; #99 defers only foreground gradients and radial/conic backgrounds, neither of which matches. Effect enum stays the governed closed set [none, drop-shadow, cast-shadow, score].",
+      "pass": true
+    },
+    "looseJsonProjectFormat": {
+      "standard": "No loose JSON project format; the project authority is the .icon-project ZIP container with embedded project.json.",
+      "evidence": {
+        "saveProducesZipContainer": true,
+        "containerMimeType": "application/vnd.icon-project+zip",
+        "projectJsonOnlyInsideContainer": true
+      },
+      "e2e": "tests/e2e/delivery.spec.ts \"saves and reopens the authoritative .icon-project container\" asserts the container entry set [assets/source.*, project.json].",
+      "pass": true
+    },
+    "remoteUrlSource": {
+      "standard": "No remote URL Source exists; the raw SVG intake states \"no remote URL source\" bilingually and every delivered Source is local (file, paste, sample, catalog, text).",
+      "bilingualCopy": {
+        "en": true,
+        "zh": true
+      },
+      "e2e": "tests/e2e/iconify-offline.spec.ts proves catalog sources resolve from the verified offline cache; tests/e2e/delivery.spec.ts blocks api.iconify.design and still completes full flows.",
+      "pass": true
+    },
+    "perFilePlatformDownload": {
+      "standard": "No per-file platform download; Download Review exposes zero per-entry download affordances and delivers one atomic ZIP as the final manifest revision.",
+      "e2e": "tests/e2e/download-review.spec.ts \"reviews one immutable Manifest attempt...\" asserts review.locator('a[download], [data-download-entry][download]')).toHaveCount(0) and one observed download.",
+      "sourceEvidence": {
+        "reviewRendersAnchorDownload": false
+      },
+      "pass": true
+    },
+    "unsupportedPlatformClaim": {
+      "standard": "Only the five governed Supported Target identities are claimed; opt-in targets (macos, windows-win32) default off; no Reserved Target is enabled by UI; Public MVP remains unclaimed (Web Technical Preview label).",
+      "supportedTargetIds": [
+        "android",
+        "ios",
+        "web",
+        "macos",
+        "windows-win32"
+      ],
+      "publicMvpClaimInReadme": false,
+      "webTechnicalPreviewLabel": true,
+      "reservedTargetUiLock": "src/App.test.tsx asserts reserved targets render with data-enabled=\"false\" and cannot enter Preview/Doctor/Gallery/Download; project-file schema migrates dormant governed intent without enabling.",
+      "pass": true
+    }
+  },
+  "pass": true
+}
