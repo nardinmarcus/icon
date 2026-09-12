@@ -38,12 +38,10 @@ import { rasterImporter } from './import/raster'
 import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from './import/source-transfer'
 import { importSvgSource } from './import/svg-source'
 import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
-import { resolveTargetRecipe } from './model/target-recipe'
 import { resolveTargetDeliveryPlan } from './platforms/delivery-plan'
 import { isSupportedTarget, supportedTargets } from './platforms/supported-targets'
 import type {
   AndroidLegacyShape,
-  AndroidTargetOverrides,
   BackgroundRecipe,
   CatalogLicense,
   Color,
@@ -52,17 +50,10 @@ import type {
   ImportedCatalog,
   ImportedSource,
   ImportedText,
-  IosTargetOverrides,
-  MacosTargetOverrides,
   ProjectDocument,
-  RecipeOverride,
   SharedRecipe,
   SourceOrigin,
   Target,
-  TargetOverrides,
-  TargetRecipeContext,
-  WebTargetOverrides,
-  WindowsWin32TargetOverrides,
 } from './model/types'
 import { resolveAndroidLegacyClip } from './platforms/android/legacy-shape'
 import { fixtureCatalog } from './platforms/fixtures/catalog'
@@ -187,6 +178,11 @@ import {
   type WorkbenchPlatform,
   type WorkbenchShortcut,
 } from './workbench/command-registry'
+import {
+  createTargetRecipeEditor,
+  type IosAppearance,
+  type TargetScope,
+} from './workbench/target-recipe-editor'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -273,8 +269,6 @@ type SourceView = (typeof sourceTabs)[number]['id']
 type CatalogCategory = (typeof catalogCategories)[number]['id']
 type PreviewScene = (typeof previewScenes)[number]['id']
 type WorkbenchStatus = string | LocalizedMessage | WorkbenchMessage
-type TargetScope = 'adaptive' | 'any' | 'base' | 'dark' | 'monochrome' | 'legacy' | 'play-store' | 'tinted' | 'maskable' | 'appicon' | 'win32-appicon'
-type IosAppearance = 'dark' | 'tinted'
 type DoctorFixControl = 'background' | 'effect' | 'foreground-scale' | 'ios-dark-transparent-background'
 
 type DoctorFixDestination = Readonly<{
@@ -298,19 +292,18 @@ function textSpacingLabel(value: number): string {
 const androidFixtures = fixtureCatalog.get('android')
 if (androidFixtures.spec.platform !== 'android') throw new Error('Expected Android fixture.')
 const androidLegacySpec = androidFixtures.spec.spec.legacy
+const targetRecipeEditor = createTargetRecipeEditor({
+  defaultAndroidLegacyShape: androidLegacySpec.defaultShape,
+})
 const androidAdaptiveSpec = androidFixtures.spec.spec.adaptive
 const iosFixtures = fixtureCatalog.get('ios')
 const webFixtures = fixtureCatalog.get('web')
 if (webFixtures.spec.platform !== 'web') throw new Error('Expected Web fixture.')
 const webMaskableSafeZone = webFixtures.spec.spec.maskableSafeZone
 const androidLegacyShapes = ['square', 'squircle', 'circle'] as const satisfies readonly AndroidLegacyShape[]
-const defaultTargetScopes: Readonly<Record<Target, TargetScope>> = {
-  android: 'adaptive',
-  ios: 'any',
-  web: 'base',
-  macos: 'appicon',
-  'windows-win32': 'win32-appicon',
-}
+const defaultTargetScopes = Object.freeze(Object.fromEntries(
+  targets.map(({ id }) => [id, targetRecipeEditor.scopeCatalogFor(id).defaultScope]),
+)) as Readonly<Record<Target, TargetScope>>
 const targetScopeMessageIds = {
   adaptive: 'scope.adaptive',
   any: 'scope.any',
@@ -1033,41 +1026,11 @@ function textPolicyDraftError(text: string): 'error.textRule' | 'error.textScrip
   }
 }
 
-function targetRecipeContext(target: Target, scope: TargetScope): TargetRecipeContext {
-  if (target === 'android') {
-    if (scope === 'monochrome') return { target, subconfig: 'monochrome' }
-    if (scope === 'legacy') return { target, subconfig: 'legacy' }
-    if (scope === 'play-store') return { target, subconfig: 'play-store' }
-    return { target }
-  }
-  if (target === 'ios') {
-    if (scope === 'dark') return { target, appearance: 'dark' }
-    if (scope === 'tinted') return { target, appearance: 'tinted' }
-    return { target }
-  }
-  if (target === 'web') return scope === 'maskable' ? { target, subconfig: 'maskable' } : { target }
-  if (target === 'macos') return { target: 'macos' }
-  return { target: 'windows-win32' }
-}
-
-function targetScopeOptions(target: Target): readonly TargetScope[] {
-  if (target === 'android') return ['adaptive', 'monochrome', 'legacy', 'play-store']
-  if (target === 'ios') return ['any', 'dark', 'tinted']
-  if (target === 'web') return ['base', 'maskable']
-  if (target === 'macos') return ['appicon']
-  return ['win32-appicon']
-}
-
 function doctorFixDestination(issue: DoctorIssue): DoctorFixDestination | undefined {
   const destination = doctorFixDestinations[issue.ruleId]
   return destination?.target === issue.target && destination.severity === issue.severity
     ? destination
     : undefined
-}
-
-function iosAppearanceForScope(scope: TargetScope): IosAppearance | undefined {
-  if (scope === 'dark' || scope === 'tinted') return scope
-  return undefined
 }
 
 function previewDeliveryState(
@@ -1092,7 +1055,8 @@ function renderPreviewCanvas(
   scope: TargetScope,
   size = 512,
 ): void {
-  const recipe = resolveTargetRecipe(project, targetRecipeContext(target, scope))
+  const inspection = targetRecipeEditor.inspect(project, target, scope)
+  const recipe = inspection.recipe
   const legacyShape = project.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
   const clip = target === 'android' && scope === 'legacy'
     ? resolveAndroidLegacyClip(androidFixtures, legacyShape)
@@ -1101,7 +1065,7 @@ function renderPreviewCanvas(
   const pixels = target === 'ios'
     ? renderIosAppearancePixels(
         renderProject,
-        iosAppearanceForScope(scope) ?? 'any',
+        inspection.iosAppearance?.id ?? 'any',
         iosFixtures,
         size,
       )
@@ -1164,428 +1128,6 @@ function ScenarioPreviewCanvas({
       />
     </span>
   )
-}
-
-function targetRecipeOverrideAtContext(
-  project: ProjectDocument,
-  context: TargetRecipeContext,
-): RecipeOverride | undefined {
-  if (context.target === 'android') {
-    if (context.subconfig === 'monochrome') return project.overrides.android?.subconfigs?.monochrome?.recipe
-    if (context.subconfig === 'legacy') return project.overrides.android?.subconfigs?.legacy?.recipe
-    if (context.subconfig === 'play-store') return project.overrides.android?.subconfigs?.playStore?.recipe
-    return project.overrides.android?.recipe
-  }
-  if (context.target === 'web') {
-    return context.subconfig === 'maskable'
-      ? project.overrides.web?.subconfigs?.maskable?.recipe
-      : project.overrides.web?.recipe
-  }
-  if (context.target === 'macos') return project.overrides.macos?.recipe
-  if (context.target === 'windows-win32') return project.overrides['windows-win32']?.recipe
-  if (context.appearance === 'dark') return project.overrides.ios?.appearances?.dark?.recipe
-  if (context.appearance === 'tinted') return project.overrides.ios?.appearances?.tinted?.recipe
-  return project.overrides.ios?.recipe
-}
-
-function recipeOverrideCustomizesIntent(
-  override: RecipeOverride | undefined,
-  intent: 'foreground' | 'background',
-): boolean {
-  return intent === 'foreground'
-    ? Object.keys(override?.foreground ?? {}).length > 0
-    : override?.background !== undefined
-}
-
-function layersIntentOwnerScope(
-  project: ProjectDocument,
-  target: Target,
-  scope: TargetScope,
-  intent: 'foreground' | 'background',
-  state: 'Shared' | 'Customized',
-): TargetScope | undefined {
-  if (state === 'Shared') return undefined
-  const baseScope = defaultTargetScopes[target]
-  if (
-    scope !== baseScope
-    && recipeOverrideCustomizesIntent(
-      targetRecipeOverrideAtContext(project, targetRecipeContext(target, scope)),
-      intent,
-    )
-  ) return scope
-  return baseScope
-}
-
-function sameColor(left: Color, right: Color): boolean {
-  return left.red === right.red
-    && left.green === right.green
-    && left.blue === right.blue
-    && left.alpha === right.alpha
-}
-
-function sameBackground(left: BackgroundRecipe, right: BackgroundRecipe): boolean {
-  if (left.kind !== right.kind) return false
-  if (left.kind === 'solid' && right.kind === 'solid') return sameColor(left.color, right.color)
-  if (left.kind === 'linear-gradient' && right.kind === 'linear-gradient') {
-    return sameColor(left.startColor, right.startColor)
-      && sameColor(left.endColor, right.endColor)
-      && left.angleDegrees === right.angleDegrees
-  }
-  if (left.kind === 'image' && right.kind === 'image') {
-    return left.image.sha256 === right.image.sha256
-      && left.fit === right.fit
-      && left.positionX === right.positionX
-      && left.positionY === right.positionY
-  }
-  return false
-}
-
-function sameForeground(left: ForegroundRecipe, right: ForegroundRecipe): boolean {
-  return left.scale === right.scale
-    && left.positionX === right.positionX
-    && left.positionY === right.positionY
-    && left.padding === right.padding
-    && left.trim === right.trim
-    && left.effect === right.effect
-}
-
-function recipeOverrideForScope(
-  recipe: SharedRecipe,
-  parent: SharedRecipe,
-  context: TargetRecipeContext,
-): RecipeOverride {
-  const allowBackground = context.target !== 'android' || context.subconfig !== 'monochrome'
-  const scalePositionOnly = (context.target === 'android' && context.subconfig === 'play-store')
-    || (context.target === 'web' && context.subconfig === 'maskable')
-  const allowPaddingAndTrim = !scalePositionOnly
-  const allowEffect = !(
-    (context.target === 'android' && (context.subconfig === 'monochrome' || context.subconfig === 'play-store'))
-    || (context.target === 'web' && context.subconfig === 'maskable')
-  )
-  const foreground = {
-    ...(recipe.foreground.scale !== parent.foreground.scale ? { scale: recipe.foreground.scale } : {}),
-    ...(recipe.foreground.positionX !== parent.foreground.positionX ? { positionX: recipe.foreground.positionX } : {}),
-    ...(recipe.foreground.positionY !== parent.foreground.positionY ? { positionY: recipe.foreground.positionY } : {}),
-    ...(allowPaddingAndTrim && recipe.foreground.padding !== parent.foreground.padding
-      ? { padding: recipe.foreground.padding }
-      : {}),
-    ...(allowPaddingAndTrim && recipe.foreground.trim !== parent.foreground.trim
-      ? { trim: recipe.foreground.trim }
-      : {}),
-    ...(allowEffect && recipe.foreground.effect !== parent.foreground.effect
-      ? { effect: recipe.foreground.effect }
-      : {}),
-  }
-  return {
-    ...(allowBackground && !sameBackground(recipe.background, parent.background)
-      ? { background: recipe.background }
-      : {}),
-    ...(Object.keys(foreground).length > 0 ? { foreground } : {}),
-  }
-}
-
-function replaceTargetOverride(
-  overrides: TargetOverrides,
-  target: Target,
-  next: AndroidTargetOverrides | IosTargetOverrides | MacosTargetOverrides | WebTargetOverrides | WindowsWin32TargetOverrides | undefined,
-): TargetOverrides {
-  return {
-    ...(target === 'android'
-      ? next && Object.keys(next).length > 0 ? { android: next as AndroidTargetOverrides } : {}
-      : overrides.android ? { android: overrides.android } : {}),
-    ...(target === 'ios'
-      ? next && Object.keys(next).length > 0 ? { ios: next as IosTargetOverrides } : {}
-      : overrides.ios ? { ios: overrides.ios } : {}),
-    ...(target === 'web'
-      ? next && Object.keys(next).length > 0 ? { web: next as WebTargetOverrides } : {}
-      : overrides.web ? { web: overrides.web } : {}),
-    ...(target === 'macos'
-      ? next && Object.keys(next).length > 0 ? { macos: next as MacosTargetOverrides } : {}
-      : overrides.macos ? { macos: overrides.macos } : {}),
-    ...(target === 'windows-win32'
-      ? next && Object.keys(next).length > 0 ? { 'windows-win32': next as WindowsWin32TargetOverrides } : {}
-      : overrides['windows-win32'] ? { 'windows-win32': overrides['windows-win32'] } : {}),
-  }
-}
-
-function applyResolvedTargetRecipe(
-  project: ProjectDocument,
-  context: TargetRecipeContext,
-  recipe: SharedRecipe,
-): ProjectDocument {
-  const contextual = (context.target === 'android' && context.subconfig !== undefined)
-    || (context.target === 'ios' && context.appearance !== undefined)
-    || (context.target === 'web' && context.subconfig === 'maskable')
-  const parent = contextual
-    ? resolveTargetRecipe(project, { target: context.target } as TargetRecipeContext)
-    : project.recipe
-  const override = recipeOverrideForScope(recipe, parent, context)
-  const hasOverride = Object.keys(override).length > 0
-
-  if (context.target === 'android') {
-    const current = project.overrides.android
-    if (context.subconfig === 'monochrome') {
-      const subconfigs = {
-        ...(hasOverride ? { monochrome: { recipe: override } } : {}),
-        ...(current?.subconfigs?.legacy ? { legacy: current.subconfigs.legacy } : {}),
-        ...(current?.subconfigs?.playStore ? { playStore: current.subconfigs.playStore } : {}),
-      }
-      const next: AndroidTargetOverrides = {
-        ...(current?.recipe ? { recipe: current.recipe } : {}),
-        ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
-      }
-      return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
-    }
-    if (context.subconfig === 'legacy') {
-      const currentLegacy = current?.subconfigs?.legacy
-      const customShape = currentLegacy?.shape !== undefined
-        && currentLegacy.shape !== androidLegacySpec.defaultShape
-        ? currentLegacy.shape
-        : undefined
-      const keepLegacy = hasOverride || customShape !== undefined
-      const subconfigs = {
-        ...(current?.subconfigs?.monochrome ? { monochrome: current.subconfigs.monochrome } : {}),
-        ...(keepLegacy
-          ? {
-              legacy: {
-                ...(customShape ? { shape: customShape } : {}),
-                recipe: override,
-              },
-            }
-          : {}),
-        ...(current?.subconfigs?.playStore ? { playStore: current.subconfigs.playStore } : {}),
-      }
-      const next: AndroidTargetOverrides = {
-        ...(current?.recipe ? { recipe: current.recipe } : {}),
-        ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
-      }
-      return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
-    }
-    if (context.subconfig === 'play-store') {
-      const subconfigs = {
-        ...(current?.subconfigs?.monochrome ? { monochrome: current.subconfigs.monochrome } : {}),
-        ...(current?.subconfigs?.legacy ? { legacy: current.subconfigs.legacy } : {}),
-        ...(hasOverride ? { playStore: { recipe: override } } : {}),
-      }
-      const next: AndroidTargetOverrides = {
-        ...(current?.recipe ? { recipe: current.recipe } : {}),
-        ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
-      }
-      return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
-    }
-    const next: AndroidTargetOverrides = {
-      ...(hasOverride ? { recipe: override } : {}),
-      ...(current?.subconfigs ? { subconfigs: current.subconfigs } : {}),
-    }
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
-  }
-
-  if (context.target === 'web') {
-    const current = project.overrides.web
-    if (context.subconfig === 'maskable') {
-      const subconfigs = hasOverride ? { maskable: { recipe: override } } : undefined
-      const next: WebTargetOverrides = {
-        ...(current?.recipe ? { recipe: current.recipe } : {}),
-        ...(subconfigs ? { subconfigs } : {}),
-      }
-      return { ...project, overrides: replaceTargetOverride(project.overrides, 'web', next) }
-    }
-    const next: WebTargetOverrides = {
-      ...(hasOverride ? { recipe: override } : {}),
-      ...(current?.subconfigs ? { subconfigs: current.subconfigs } : {}),
-    }
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'web', next) }
-  }
-
-  if (context.target === 'macos') {
-    const next: MacosTargetOverrides = hasOverride ? { recipe: override } : {}
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'macos', next) }
-  }
-
-  if (context.target === 'windows-win32') {
-    const next: WindowsWin32TargetOverrides = hasOverride ? { recipe: override } : {}
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'windows-win32', next) }
-  }
-
-  const current = project.overrides.ios
-  if (context.appearance) {
-    const appearances = {
-      ...(context.appearance === 'dark'
-        ? { dark: { enabled: true, recipe: override } }
-        : current?.appearances?.dark ? { dark: current.appearances.dark } : {}),
-      ...(context.appearance === 'tinted'
-        ? { tinted: { enabled: true, recipe: override } }
-        : current?.appearances?.tinted ? { tinted: current.appearances.tinted } : {}),
-    }
-    const next: IosTargetOverrides = {
-      ...(current?.recipe ? { recipe: current.recipe } : {}),
-      appearances,
-    }
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
-  }
-  const next: IosTargetOverrides = {
-    ...(hasOverride ? { recipe: override } : {}),
-    ...(current?.appearances ? { appearances: current.appearances } : {}),
-  }
-  return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
-}
-
-function resetTargetScopeOverride(project: ProjectDocument, context: TargetRecipeContext): ProjectDocument {
-  if (context.target === 'android') {
-    const current = project.overrides.android
-    const subconfigs = {
-      ...(context.subconfig !== 'monochrome' && current?.subconfigs?.monochrome
-        ? { monochrome: current.subconfigs.monochrome }
-        : {}),
-      ...(context.subconfig !== 'legacy' && current?.subconfigs?.legacy
-        ? { legacy: current.subconfigs.legacy }
-        : {}),
-      ...(context.subconfig !== 'play-store' && current?.subconfigs?.playStore
-        ? { playStore: current.subconfigs.playStore }
-        : {}),
-    }
-    const next: AndroidTargetOverrides = {
-      ...(context.subconfig !== undefined && current?.recipe ? { recipe: current.recipe } : {}),
-      ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
-    }
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'android', next) }
-  }
-  if (context.target === 'web') {
-    const current = project.overrides.web
-    const next: WebTargetOverrides = {
-      ...(context.subconfig === 'maskable' && current?.recipe ? { recipe: current.recipe } : {}),
-      ...(context.subconfig !== 'maskable' && current?.subconfigs ? { subconfigs: current.subconfigs } : {}),
-    }
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'web', next) }
-  }
-  if (context.target === 'macos') {
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'macos', undefined) }
-  }
-  if (context.target === 'windows-win32') {
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'windows-win32', undefined) }
-  }
-  const current = project.overrides.ios
-  if (context.appearance) {
-    const appearances = {
-      ...(context.appearance !== 'dark' && current?.appearances?.dark
-        ? { dark: current.appearances.dark }
-        : {}),
-      ...(context.appearance !== 'tinted' && current?.appearances?.tinted
-        ? { tinted: current.appearances.tinted }
-        : {}),
-    }
-    const next: IosTargetOverrides = {
-      ...(current?.recipe ? { recipe: current.recipe } : {}),
-      ...(Object.keys(appearances).length > 0 ? { appearances } : {}),
-    }
-    return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
-  }
-  const next: IosTargetOverrides = {
-    ...(current?.appearances ? { appearances: current.appearances } : {}),
-  }
-  return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
-}
-
-function resetTargetOverride(project: ProjectDocument, target: Target): ProjectDocument {
-  return { ...project, overrides: replaceTargetOverride(project.overrides, target, undefined) }
-}
-
-function setIosAppearanceEnabled(
-  project: ProjectDocument,
-  appearance: IosAppearance,
-  enabled: boolean,
-): ProjectDocument {
-  const current = project.overrides.ios
-  const currentAppearance = current?.appearances?.[appearance]
-  if (currentAppearance?.enabled === enabled) return project
-  const appearances = {
-    ...(appearance === 'dark'
-      ? { dark: { enabled, recipe: currentAppearance?.recipe ?? {} } }
-      : current?.appearances?.dark ? { dark: current.appearances.dark } : {}),
-    ...(appearance === 'tinted'
-      ? { tinted: { enabled, recipe: currentAppearance?.recipe ?? {} } }
-      : current?.appearances?.tinted ? { tinted: current.appearances.tinted } : {}),
-  }
-  const next: IosTargetOverrides = {
-    ...(current?.recipe ? { recipe: current.recipe } : {}),
-    appearances,
-  }
-  return { ...project, overrides: replaceTargetOverride(project.overrides, 'ios', next) }
-}
-
-function recipeOverrideCount(override: RecipeOverride | undefined): number {
-  if (!override) return 0
-  return (override.background ? 1 : 0) + Object.keys(override.foreground ?? {}).length
-}
-
-function targetOverrideCount(project: ProjectDocument | undefined, target: Target): number {
-  if (!project) return 0
-  if (target === 'android') {
-    const override = project.overrides.android
-    const legacy = override?.subconfigs?.legacy
-    return recipeOverrideCount(override?.recipe)
-      + recipeOverrideCount(override?.subconfigs?.monochrome?.recipe)
-      + recipeOverrideCount(legacy?.recipe)
-      + (legacy?.shape !== undefined && legacy.shape !== androidLegacySpec.defaultShape ? 1 : 0)
-      + recipeOverrideCount(override?.subconfigs?.playStore?.recipe)
-  }
-  if (target === 'ios') {
-    const override = project.overrides.ios
-    return recipeOverrideCount(override?.recipe)
-      + recipeOverrideCount(override?.appearances?.dark?.recipe)
-      + (override?.appearances?.dark ? 1 : 0)
-      + recipeOverrideCount(override?.appearances?.tinted?.recipe)
-      + (override?.appearances?.tinted ? 1 : 0)
-  }
-  if (target === 'macos') return recipeOverrideCount(project.overrides.macos?.recipe)
-  if (target === 'windows-win32') return recipeOverrideCount(project.overrides['windows-win32']?.recipe)
-  const override = project.overrides.web
-  return recipeOverrideCount(override?.recipe) + recipeOverrideCount(override?.subconfigs?.maskable?.recipe)
-}
-
-function targetScopeOverrideCount(project: ProjectDocument | undefined, target: Target, scope: TargetScope): number {
-  if (!project) return 0
-  if (target === 'android') {
-    const override = project.overrides.android
-    if (scope === 'monochrome') return recipeOverrideCount(override?.subconfigs?.monochrome?.recipe)
-    if (scope === 'legacy') {
-      const legacy = override?.subconfigs?.legacy
-      return recipeOverrideCount(legacy?.recipe)
-        + (legacy?.shape !== undefined && legacy.shape !== androidLegacySpec.defaultShape ? 1 : 0)
-    }
-    if (scope === 'play-store') return recipeOverrideCount(override?.subconfigs?.playStore?.recipe)
-    return recipeOverrideCount(override?.recipe)
-  }
-  if (target === 'web') {
-    return scope === 'maskable'
-      ? recipeOverrideCount(project.overrides.web?.subconfigs?.maskable?.recipe)
-      : recipeOverrideCount(project.overrides.web?.recipe)
-  }
-  if (target === 'macos') return recipeOverrideCount(project.overrides.macos?.recipe)
-  if (target === 'windows-win32') return recipeOverrideCount(project.overrides['windows-win32']?.recipe)
-  const appearance = iosAppearanceForScope(scope)
-  if (appearance) {
-    const node = project.overrides.ios?.appearances?.[appearance]
-    return node ? 1 + recipeOverrideCount(node.recipe) : 0
-  }
-  return recipeOverrideCount(project.overrides.ios?.recipe)
-}
-
-function targetCustomScopeCount(project: ProjectDocument | undefined): number {
-  if (!project) return 0
-  return [
-    recipeOverrideCount(project.overrides.android?.recipe),
-    recipeOverrideCount(project.overrides.android?.subconfigs?.monochrome?.recipe),
-    project.overrides.android?.subconfigs?.legacy ? 1 : 0,
-    recipeOverrideCount(project.overrides.android?.subconfigs?.playStore?.recipe),
-    recipeOverrideCount(project.overrides.ios?.recipe),
-    project.overrides.ios?.appearances?.dark ? 1 : 0,
-    project.overrides.ios?.appearances?.tinted ? 1 : 0,
-    recipeOverrideCount(project.overrides.web?.recipe),
-    recipeOverrideCount(project.overrides.web?.subconfigs?.maskable?.recipe),
-    recipeOverrideCount(project.overrides.macos?.recipe),
-    recipeOverrideCount(project.overrides['windows-win32']?.recipe),
-  ].filter((count) => count > 0).length
 }
 
 export function App({
@@ -2370,24 +1912,22 @@ export function App({
     : project && activeTarget === 'web' && activeScope === 'maskable'
       ? 'web-maskable'
       : undefined
-  const activeContext = targetRecipeContext(activeTarget, activeScope)
-  const activeIosAppearance = activeTarget === 'ios' ? iosAppearanceForScope(activeScope) : undefined
+  const activeRecipeInspection = project
+    ? targetRecipeEditor.inspect(project, activeTarget, activeScope)
+    : undefined
   useLayoutEffect(() => {
     const destination = pendingLayersFocus.current
     if (!destination) return
     pendingLayersFocus.current = undefined
     focusLayersDestination(destination)
   }, [activeScope, activeTarget, customizeOpen])
-  const activeIosAppearanceNode = activeIosAppearance
-    ? project?.overrides.ios?.appearances?.[activeIosAppearance]
+  const editingScope = customizeOpen && !compactEditing
+    ? { target: activeTarget, scope: activeScope }
     : undefined
-  const editingContext = customizeOpen && !compactEditing ? activeContext : undefined
   const editingRecipe = project
-    ? editingContext ? resolveTargetRecipe(project, editingContext) : project.recipe
+    ? editingScope ? activeRecipeInspection?.recipe : project.recipe
     : undefined
-  const editingOverride = project && editingContext
-    ? targetRecipeOverrideAtContext(project, editingContext)
-    : undefined
+  const editingCustomization = editingScope ? activeRecipeInspection?.customized : undefined
   const recipePresetDiff = project && selectedRecipePreset
     ? diffRecipePreset(project.recipe, selectedRecipePreset)
     : []
@@ -2397,8 +1937,9 @@ export function App({
     && project.appliedRecipePreset.presetVersion === selectedRecipePreset.version
     && project.appliedRecipePreset.presetFingerprint === selectedRecipePreset.fingerprint,
   )
-  const totalOverrideFields = targets.reduce((total, target) => total + targetOverrideCount(project, target.id), 0)
-  const totalOverrideScopes = targetCustomScopeCount(project)
+  const targetRecipeSummary = targetRecipeEditor.summarize(project)
+  const totalOverrideFields = targetRecipeSummary.totalOverrideFields
+  const totalOverrideScopes = targetRecipeSummary.customScopeCount
   const activeSampleId = project?.sourceOrigin.kind === 'sample' ? project.sourceOrigin.sampleId : undefined
   const currentCatalogSource = project?.source.kind === 'catalog' ? project.source : undefined
   const activeCatalogResultMatchesSource = Boolean(
@@ -2740,7 +2281,7 @@ export function App({
     && warningConfirmationKeys.every((key) => activeWarningReview.reviewedConfirmationKeys.includes(key)),
   )
   const background = editingRecipe?.background
-  const editingDarkAppearance = editingContext?.target === 'ios' && editingContext.appearance === 'dark'
+  const editingDarkAppearance = editingScope?.target === 'ios' && editingScope.scope === 'dark'
   const darkBackgroundIsOpaque = background?.kind === 'solid'
     ? background.color.alpha === 255
     : background?.kind === 'linear-gradient'
@@ -2784,24 +2325,11 @@ export function App({
     compareBaseline && project && sameProjectDocument(compareBaseline, project),
   )
   const layersAvailable = Boolean(compareLayout && project && !readOnlyProject)
-  const layersRecipe = project ? resolveTargetRecipe(project, activeContext) : undefined
-  const layersSharedRecipe = project
-    ? resolveTargetRecipe({ ...project, overrides: {} }, activeContext)
-    : undefined
-  const layersForegroundState = layersRecipe && layersSharedRecipe
-    && !sameForeground(layersRecipe.foreground, layersSharedRecipe.foreground)
-    ? 'Customized'
-    : 'Shared'
-  const layersBackgroundState = layersRecipe && layersSharedRecipe
-    && !sameBackground(layersRecipe.background, layersSharedRecipe.background)
-    ? 'Customized'
-    : 'Shared'
-  const layersForegroundOwnerScope = project
-    ? layersIntentOwnerScope(project, activeTarget, activeScope, 'foreground', layersForegroundState)
-    : undefined
-  const layersBackgroundOwnerScope = project
-    ? layersIntentOwnerScope(project, activeTarget, activeScope, 'background', layersBackgroundState)
-    : undefined
+  const layersRecipe = activeRecipeInspection?.recipe
+  const layersForegroundState = activeRecipeInspection?.intents.foreground.state ?? 'Shared'
+  const layersBackgroundState = activeRecipeInspection?.intents.background.state ?? 'Shared'
+  const layersForegroundOwnerScope = activeRecipeInspection?.intents.foreground.ownerScope
+  const layersBackgroundOwnerScope = activeRecipeInspection?.intents.background.ownerScope
   const selectedFontCached = cachedFontIds.has(textFontId)
   const offlineFontChecking = pwa.offline && !fontCacheChecked
   const selectedFontUnavailableOffline = pwa.offline && fontCacheChecked && !selectedFontCached
@@ -2852,7 +2380,7 @@ export function App({
     if (pending.phase === 'navigate') {
       const destinationAvailable = Boolean(
         project?.enabledTargets.includes(pending.destination.target)
-        && targetScopeOptions(pending.destination.target).includes(pending.destination.scope),
+        && targetRecipeEditor.scopeCatalogFor(pending.destination.target).scopes.includes(pending.destination.scope),
       )
       if (!destinationAvailable) {
         advance('restore')
@@ -4210,11 +3738,22 @@ export function App({
     current: ProjectDocument,
     edit: (recipe: SharedRecipe) => SharedRecipe,
   ): ProjectDocument {
-    const recipe = editingContext ? resolveTargetRecipe(current, editingContext) : current.recipe
+    const recipe = activeRecipeFor(current)
     const nextRecipe = edit(recipe)
-    return editingContext
-      ? applyResolvedTargetRecipe(current, editingContext, nextRecipe)
+    return editingScope
+      ? targetRecipeEditor.update(current, {
+          type: 'apply-recipe',
+          target: editingScope.target,
+          scope: editingScope.scope,
+          recipe: nextRecipe,
+        })
       : { ...current, recipe: nextRecipe }
+  }
+
+  function activeRecipeFor(current: ProjectDocument): SharedRecipe {
+    return editingScope
+      ? targetRecipeEditor.inspect(current, editingScope.target, editingScope.scope).recipe
+      : current.recipe
   }
 
   async function handleRecipePresetSelection(id: string): Promise<void> {
@@ -4396,7 +3935,7 @@ export function App({
     }
     setHistory((current) => {
       if (!current) return current
-      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      const activeRecipe = activeRecipeFor(current.present)
       if (activeRecipe.background.kind === kind) return current
       const active = activeRecipe.background
       const startColor = active.kind === 'solid'
@@ -4444,7 +3983,7 @@ export function App({
       if (userActionGeneration.current !== generation) return
       setHistory((current) => {
         if (!current) return current
-        const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+        const activeRecipe = activeRecipeFor(current.present)
         const active = activeRecipe.background
         const nextBackground: ProjectDocument['recipe']['background'] = {
           kind: 'image',
@@ -4473,7 +4012,7 @@ export function App({
   function commitBackgroundFit(fit: 'cover' | 'contain') {
     setHistory((current) => {
       if (!current) return current
-      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      const activeRecipe = activeRecipeFor(current.present)
       if (activeRecipe.background.kind !== 'image') return current
       return commitProject(current, editProjectRecipe(current.present, (recipe) => ({
         ...recipe,
@@ -4486,7 +4025,7 @@ export function App({
   function handleBackgroundPositionChange(field: 'positionX' | 'positionY', value: number) {
     setHistory((current) => {
       if (!current) return current
-      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      const activeRecipe = activeRecipeFor(current.present)
       if (activeRecipe.background.kind !== 'image') return current
       const next = editProjectRecipe(current.present, (recipe) => ({
         ...recipe,
@@ -4509,7 +4048,7 @@ export function App({
     }
     setHistory((current) => {
       if (!current) return current
-      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      const activeRecipe = activeRecipeFor(current.present)
       const active = activeRecipe.background
       const alpha = active.kind === 'solid' && field === 'solid'
         ? active.color.alpha
@@ -4540,7 +4079,7 @@ export function App({
   function handleBackgroundAngleChange(value: number) {
     setHistory((current) => {
       if (!current) return current
-      const activeRecipe = editingContext ? resolveTargetRecipe(current.present, editingContext) : current.present.recipe
+      const activeRecipe = activeRecipeFor(current.present)
       if (activeRecipe.background.kind !== 'linear-gradient') return current
       const next = editProjectRecipe(current.present, (recipe) => ({
         ...recipe,
@@ -4666,7 +4205,11 @@ export function App({
 
   function handleIosAppearanceEnabled(appearance: IosAppearance, enabled: boolean) {
     setHistory((current) => current
-      ? commitProject(current, setIosAppearanceEnabled(current.present, appearance, enabled))
+      ? commitProject(current, targetRecipeEditor.update(current.present, {
+          type: 'set-ios-appearance',
+          appearance,
+          enabled,
+        }))
       : current)
     updateStatus(workbenchMessage('status.iosAppearance', {
       scope: appearance,
@@ -4701,38 +4244,23 @@ export function App({
   }
 
   function handleLegacyShapeChange(shape: AndroidLegacyShape) {
-    setHistory((current) => {
-      if (!current) return current
-      const android = current.present.overrides.android
-      const currentLegacy = android?.subconfigs?.legacy
-      const currentShape = currentLegacy?.shape ?? androidLegacySpec.defaultShape
-      if (shape === currentShape) return current
-      const recipe = currentLegacy?.recipe ?? {}
-      const keepLegacy = shape !== androidLegacySpec.defaultShape || recipeOverrideCount(recipe) > 0
-      const subconfigs = {
-        ...(android?.subconfigs?.monochrome ? { monochrome: android.subconfigs.monochrome } : {}),
-        ...(keepLegacy
-          ? { legacy: { ...(shape !== androidLegacySpec.defaultShape ? { shape } : {}), recipe } }
-          : {}),
-        ...(android?.subconfigs?.playStore ? { playStore: android.subconfigs.playStore } : {}),
-      }
-      const next: AndroidTargetOverrides = {
-        ...(android?.recipe ? { recipe: android.recipe } : {}),
-        ...(Object.keys(subconfigs).length > 0 ? { subconfigs } : {}),
-      }
-      return commitProject(current, {
-        ...current.present,
-        overrides: replaceTargetOverride(current.present.overrides, 'android', next),
-      })
-    })
+    setHistory((current) => current
+      ? commitProject(current, targetRecipeEditor.update(current.present, {
+          type: 'set-android-legacy-shape',
+          shape,
+        }))
+      : current)
     updateStatus(workbenchMessage('status.androidLegacyShape', { shape: `${shape[0].toUpperCase()}${shape.slice(1)}` }))
   }
 
   function handleResetTargetScope(target: Target) {
     if (!project || busy) return
-    const context = targetRecipeContext(target, targetScopes[target])
     setHistory((current) => current
-      ? commitProject(current, resetTargetScopeOverride(current.present, context))
+      ? commitProject(current, targetRecipeEditor.update(current.present, {
+          type: 'reset-scope',
+          target,
+          scope: targetScopes[target],
+        }))
       : current)
     targetCustomizeButtonRefs.current[target]?.focus()
     updateStatus(workbenchMessage('status.targetScopeReset', {
@@ -4744,7 +4272,10 @@ export function App({
   function handleResetTarget(target: Target) {
     if (!project || busy) return
     setHistory((current) => current
-      ? commitProject(current, resetTargetOverride(current.present, target))
+      ? commitProject(current, targetRecipeEditor.update(current.present, {
+          type: 'reset-target',
+          target,
+        }))
       : current)
     targetCustomizeButtonRefs.current[target]?.focus()
     updateStatus(workbenchMessage('status.targetReset', { target: targets.find((candidate) => candidate.id === target)?.name ?? target }))
@@ -4914,11 +4445,14 @@ export function App({
     return () => window.removeEventListener('keydown', handleGlobalWorkbenchShortcut)
   }, [workbenchPlatform])
 
-  function overrideFieldMarker(section: 'background' | 'foreground', field: string) {
-    if (!editingContext) return null
+  function overrideFieldMarker(
+    section: 'background' | 'foreground',
+    field: keyof ForegroundRecipe | 'background',
+  ) {
+    if (!editingScope) return null
     const custom = section === 'background'
-      ? editingOverride?.background !== undefined
-      : Object.prototype.hasOwnProperty.call(editingOverride?.foreground ?? {}, field)
+      ? editingCustomization?.background === true
+      : editingCustomization?.foreground.includes(field as keyof ForegroundRecipe) === true
     return (
       <span
         className={styles.overrideState}
@@ -5607,7 +5141,7 @@ export function App({
           <h2>{wt('foreground.heading')}</h2>
         </div>
         <span className={styles.fileState}>
-          {editingContext
+          {editingScope
             ? wt('authoring.customizing', {
                 target: targets.find((target) => target.id === activeTarget)?.name ?? activeTarget,
                 scope: displayTargetScopeLabel(activeScope),
@@ -5615,7 +5149,7 @@ export function App({
             : wt('authoring.shared')}
         </span>
       </div>
-      {!editingContext ? (
+      {!editingScope ? (
         <section className={styles.recipePreset} aria-labelledby="recipe-preset-title">
           <div className={styles.recipePresetHeading}>
             <div>
@@ -5818,7 +5352,7 @@ export function App({
             </div>
           </div>
         </div>
-        {!editingContext || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
+        {!editingScope || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
           <div className={styles.recipeControl}>
             <div className={styles.recipeHeading}>
               <label htmlFor="foreground-padding">{wt('foreground.padding')}</label>
@@ -5862,7 +5396,7 @@ export function App({
             </div>
           </div>
         ) : null}
-        {!editingContext || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
+        {!editingScope || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
           <label className={styles.trimControl}>
             <input
               type="checkbox"
@@ -5877,7 +5411,7 @@ export function App({
             {overrideFieldMarker('foreground', 'trim')}
           </label>
         ) : null}
-        {!editingContext || activeScope === 'base' || activeScope === 'adaptive' || activeScope === 'legacy' ? (
+        {!editingScope || activeScope === 'base' || activeScope === 'adaptive' || activeScope === 'legacy' ? (
           <fieldset
             ref={(node) => { authoritativeControlRefs.current.effect = node }}
             data-doctor-fix-destination="effect"
@@ -5927,7 +5461,7 @@ export function App({
     const errorId = `background-${field}-error`
     return (
       <div className={styles.backgroundColorControl}>
-        {editingContext ? (
+        {editingScope ? (
           <div className={styles.overrideFieldHeading}>
             <span>{label}</span>
             {overrideFieldMarker('background', 'background')}
@@ -5982,14 +5516,14 @@ export function App({
           <h2>{wt('background.heading')}</h2>
         </div>
         <span className={styles.fileState}>
-          {editingContext && activeScope === 'monochrome'
+          {editingScope && activeScope === 'monochrome'
             ? wt('background.inheritedAndroid')
             : background.kind === 'image'
             ? `${wt('background.image')} · ${background.fit === 'cover' ? wt('background.cover') : wt('background.contain')}`
             : `${background.kind === 'solid' ? wt('background.solid') : wt('background.linear')} · ${displayBackgroundAlphaSummary(background)}`}
         </span>
       </div>
-      {editingContext && activeScope === 'monochrome' ? (
+      {editingScope && activeScope === 'monochrome' ? (
         <div className={styles.scopeReadOnly}>
           {wt('background.monochromeInherited')}
         </div>
@@ -6026,7 +5560,7 @@ export function App({
           disabled={busy}
           onChange={handleBackgroundImage}
         />
-        {editingContext ? (
+        {editingScope ? (
           <div className={styles.overrideFieldHeading}>
             <span>{wt('background.type')}</span>
             {overrideFieldMarker('background', 'background')}
@@ -6243,12 +5777,13 @@ export function App({
       <ul className={styles.targetList} aria-label={wt('targets.list')} tabIndex={project ? undefined : 0}>
         {targets.map((target) => {
           const enabled = project?.enabledTargets.includes(target.id) ?? true
-          const overrideCount = targetOverrideCount(project, target.id)
+          const overrideCount = targetRecipeSummary.targetOverrideFields[target.id]
           const selectedScope = targetScopes[target.id]
-          const iosAppearance = target.id === 'ios' ? iosAppearanceForScope(selectedScope) : undefined
-          const iosAppearanceNode = iosAppearance ? project?.overrides.ios?.appearances?.[iosAppearance] : undefined
-          const legacyShape = project?.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
+          const scopeCatalog = targetRecipeEditor.scopeCatalogFor(target.id)
           const expanded = !compactEditing && customizeOpen && activeTarget === target.id
+          const inspection = expanded ? activeRecipeInspection : undefined
+          const iosAppearance = inspection?.iosAppearance
+          const legacyShape = inspection?.androidLegacyShape ?? androidLegacySpec.defaultShape
           return (
             <li key={target.id} data-platform={target.id} data-active={activeTarget === target.id} data-enabled={enabled}>
               <button
@@ -6322,7 +5857,7 @@ export function App({
               {expanded ? (
                 <div id={`target-customize-${target.id}`} className={styles.targetDisclosure}>
                   <div className={styles.targetScopes} role="group" aria-label={wt('targets.scopeLabel', { target: target.name })}>
-                    {targetScopeOptions(target.id).map((scope) => (
+                    {scopeCatalog.scopes.map((scope) => (
                       <button
                         key={scope}
                         type="button"
@@ -6337,7 +5872,7 @@ export function App({
                   {target.id === 'ios' ? iosAppearance ? (
                     <div className={styles.scopeReadOnly}>
                       <p>
-                        {iosAppearanceNode?.enabled
+                        {iosAppearance.enabled
                           ? wt('targets.delivered', { target: 'iOS', scope: displayTargetScopeLabel(selectedScope) })
                           : wt('targets.notDelivered', { target: 'iOS', scope: displayTargetScopeLabel(selectedScope) })}
                       </p>
@@ -6345,16 +5880,16 @@ export function App({
                         className={styles.scopeAction}
                         type="button"
                         aria-label={wt('targets.enableAppearance', {
-                          action: iosAppearanceNode?.enabled ? wt('targets.disable') : wt('targets.enable'),
+                          action: iosAppearance.enabled ? wt('targets.disable') : wt('targets.enable'),
                           scope: displayTargetScopeLabel(selectedScope),
                         })}
                         disabled={busy}
-                        onClick={() => handleIosAppearanceEnabled(iosAppearance, !iosAppearanceNode?.enabled)}
+                        onClick={() => handleIosAppearanceEnabled(iosAppearance.id, !iosAppearance.enabled)}
                       >
-                        {iosAppearanceNode?.enabled ? wt('targets.disable') : wt('targets.enable')}
+                        {iosAppearance.enabled ? wt('targets.disable') : wt('targets.enable')}
                       </button>
                       <p>
-                        {iosAppearanceNode
+                        {iosAppearance.configured
                           ? wt('targets.appearancePreserved')
                           : wt('targets.appearanceIntent')}
                       </p>
@@ -6388,7 +5923,7 @@ export function App({
                     <button
                       type="button"
                       aria-label={wt('targets.resetScopeLabel', { target: target.name, scope: displayTargetScopeLabel(selectedScope), parent: displayTargetScopeParentLabel(target.id, selectedScope) })}
-                      disabled={busy || targetScopeOverrideCount(project, target.id, selectedScope) === 0}
+                      disabled={busy || (inspection?.scopeOverrideCount ?? 0) === 0}
                       onClick={() => handleResetTargetScope(target.id)}
                     >
                       {wt('targets.resetScope', { scope: displayTargetScopeLabel(selectedScope) })}
@@ -7033,7 +6568,7 @@ export function App({
             {previewScene === 'home-screen'
               ? t('preview.note.home')
               : t('preview.note.canvas')}
-            {activeIosAppearance && !activeIosAppearanceNode?.enabled
+            {activeRecipeInspection?.iosAppearance && !activeRecipeInspection.iosAppearance.enabled
               ? wt('preview.disabledIos', { scope: displayTargetScopeLabel(activeScope) })
               : t('preview.note.scope')}
           </>
