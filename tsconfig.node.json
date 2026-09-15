@@ -16,6 +16,7 @@
     "playwright.golden.config.ts",
     "playwright.performance.config.ts",
     "playwright.deployment.config.ts",
-    "playwright.real-browser.config.ts"
+    "playwright.real-browser.config.ts",
+    "tools/icon-api/vite.headless.config.ts"
   ]
 }
