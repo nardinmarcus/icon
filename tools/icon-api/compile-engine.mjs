@@ -97,18 +97,23 @@ export async function createHeadlessCompileEngine(options = {}) {
       /** @param {{projectBytes: Uint8Array, acknowledgedWarnings: readonly {target: string, ruleId: string}[]}} request */
       compile(request) {
         return serialize(async () => {
-          const pageResult = await page.evaluate(async (payload) => (
-            window.__iconHeadless.compile({
-              projectBase64: payload.projectBase64,
-              acknowledgedWarnings: payload.acknowledgedWarnings,
-            })
-          ), {
-            projectBase64: Buffer.from(request.projectBytes).toString('base64'),
-            acknowledgedWarnings: [...request.acknowledgedWarnings],
-          })
-          if (pageResult && typeof pageResult === 'object' && 'zipBytesBase64' in pageResult) {
-            const { zipBytesBase64, ...rest } /** @type {Record<string, unknown>} */ = pageResult
-            return { ...rest, zipBytes: new Uint8Array(Buffer.from(String(zipBytesBase64), 'base64')) }
+          const payload = request.sourceBytes !== undefined
+            ? {
+                sourceBase64: Buffer.from(request.sourceBytes).toString('base64'),
+                filename: request.filename,
+                acknowledgedWarnings: [...(request.acknowledgedWarnings ?? [])],
+              }
+            : {
+                projectBase64: Buffer.from(request.projectBytes).toString('base64'),
+                acknowledgedWarnings: [...(request.acknowledgedWarnings ?? [])],
+              }
+          const pageResult = await page.evaluate((args) => window.__iconHeadless.compile(args), payload)
+          if (pageResult && typeof pageResult === 'object' && ('zipBytesBase64' in pageResult || 'projectBytesBase64' in pageResult)) {
+            const { zipBytesBase64, projectBytesBase64, ...rest } /** @type {Record<string, unknown>} */ = pageResult
+            const expanded = { ...rest }
+            if (typeof zipBytesBase64 === 'string') expanded.zipBytes = new Uint8Array(Buffer.from(zipBytesBase64, 'base64'))
+            if (typeof projectBytesBase64 === 'string') expanded.projectBytes = new Uint8Array(Buffer.from(projectBytesBase64, 'base64'))
+            return expanded
           }
           return pageResult
         })

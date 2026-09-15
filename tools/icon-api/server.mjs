@@ -63,16 +63,17 @@ function requestError(statusCode, code, message) {
   return error
 }
 
-function decodeProjectBytes(projectBase64) {
-  if (typeof projectBase64 !== 'string' || projectBase64.length === 0) {
-    throw requestError(400, 'request.invalid', 'projectBase64 is required.')
+function decodeBase64Asset(field, payload) {
+  const value = payload[field]
+  if (typeof value !== 'string' || value.length === 0) {
+    throw requestError(400, 'request.invalid', `${field} is required.`)
   }
-  const buffer = Buffer.from(projectBase64, 'base64')
-  if (buffer.toString('base64').replace(/=+$/, '') !== projectBase64.replace(/=+$/, '')) {
-    throw requestError(400, 'request.invalid', 'projectBase64 is not valid base64.')
+  const buffer = Buffer.from(value, 'base64')
+  if (buffer.toString('base64').replace(/=+$/, '') !== value.replace(/=+$/, '')) {
+    throw requestError(400, 'request.invalid', `${field} is not valid base64.`)
   }
   if (buffer.byteLength === 0 || buffer.byteLength > MAX_PROJECT_BYTES) {
-    throw requestError(400, 'request.invalid', `projectBase64 must decode to 1..${MAX_PROJECT_BYTES} bytes.`)
+    throw requestError(400, 'request.invalid', `${field} must decode to 1..${MAX_PROJECT_BYTES} bytes.`)
   }
   return new Uint8Array(buffer)
 }
@@ -117,11 +118,11 @@ export async function createHeadlessApiServer(options) {
     job.status = 'running'
     job.startedAt = new Date().toISOString()
     let outcome
+    const engineRequest = job.projectBytes !== undefined
+      ? { projectBytes: job.projectBytes, acknowledgedWarnings: job.acknowledgedWarnings }
+      : { sourceBytes: job.sourceBytes, filename: job.filename, acknowledgedWarnings: job.acknowledgedWarnings }
     try {
-      outcome = await engine.compile({
-        projectBytes: job.projectBytes,
-        acknowledgedWarnings: job.acknowledgedWarnings,
-      })
+      outcome = await engine.compile(engineRequest)
     } catch (error) {
       job.status = 'failed'
       job.error = { code: error?.code ?? 'engine.crashed', message: error?.message ?? 'Engine crashed.' }
@@ -135,6 +136,10 @@ export async function createHeadlessApiServer(options) {
       job.zipBytes = outcome.zipBytes
       job.manifest = outcome.manifest
       job.doctorReport = outcome.doctorReport
+      if (outcome.projectBytes) {
+        job.authoredProjectBytes = outcome.projectBytes
+        job.authoredProjectFilename = outcome.projectFilename ?? 'project.icon-project'
+      }
       return
     }
     if (outcome.kind === 'warning-review-required') {
@@ -172,7 +177,7 @@ export async function createHeadlessApiServer(options) {
       return
     }
 
-    const compilationMatch = url.pathname.match(/^\/v1\/compilations\/([^/]+)(\/(manifest|doctor|artifacts\.zip))?$/)
+    const compilationMatch = url.pathname.match(/^\/v1\/compilations\/([^/]+)(\/(manifest|doctor|artifacts\.zip|project))?$/)
     if (method === 'POST' && url.pathname === '/v1/compilations') {
       const contentType = String(request.headers['content-type'] ?? '')
       if (!contentType.split(';').some((part) => part.trim() === 'application/json')) {
@@ -188,16 +193,36 @@ export async function createHeadlessApiServer(options) {
       if (typeof payload !== 'object' || payload === null) {
         throw requestError(400, 'request.invalid', 'Request body must be a JSON object.')
       }
-      const projectBytes = decodeProjectBytes(payload.projectBase64)
       const acknowledgedWarnings = payload.acknowledgedWarnings === undefined
         ? []
         : parseAcknowledgedWarnings(payload.acknowledgedWarnings)
-      const job = {
-        id: `c-${randomUUID()}`,
-        status: 'queued',
-        createdAt: new Date().toISOString(),
-        projectBytes,
-        acknowledgedWarnings,
+      const projectBytesGiven = payload.projectBase64 !== undefined
+      const sourceGiven = payload.sourceBase64 !== undefined || payload.filename !== undefined
+      if (projectBytesGiven && sourceGiven) {
+        throw requestError(400, 'request.invalid', 'Provide exactly one of projectBase64 or {sourceBase64, filename}.')
+      }
+      let job
+      if (sourceGiven) {
+        const sourceBytes = decodeBase64Asset('sourceBase64', payload)
+        if (typeof payload.filename !== 'string' || payload.filename.length === 0) {
+          throw requestError(400, 'request.invalid', 'filename is required with sourceBase64.')
+        }
+        job = {
+          id: `c-${randomUUID()}`,
+          status: 'queued',
+          createdAt: new Date().toISOString(),
+          sourceBytes,
+          filename: payload.filename,
+          acknowledgedWarnings,
+        }
+      } else {
+        job = {
+          id: `c-${randomUUID()}`,
+          status: 'queued',
+          createdAt: new Date().toISOString(),
+          projectBytes: decodeBase64Asset('projectBase64', payload),
+          acknowledgedWarnings,
+        }
       }
       retainJob(job)
       const queuedView = { id: job.id, status: job.status }
@@ -223,6 +248,15 @@ export async function createHeadlessApiServer(options) {
         response.end(JSON.stringify(payload))
         return
       }
+      if (subaction === 'project') {
+        if (!job.authoredProjectBytes) throw requestError(409, 'job.not-ready', `Compilation '${job.id}' has no authored project document in status '${job.status}'.`)
+        response.writeHead(200, {
+          'content-type': 'application/zip',
+          'content-disposition': `attachment; filename="${sanitizeFilename(job.authoredProjectFilename)}"`,
+        })
+        response.end(Buffer.from(job.authoredProjectBytes))
+        return
+      }
       if (!job.zipBytes) throw requestError(409, 'job.not-ready', `Compilation '${job.id}' has no artifact archive in status '${job.status}'.`)
       response.writeHead(200, {
         'content-type': 'application/zip',
@@ -241,6 +275,7 @@ export async function createHeadlessApiServer(options) {
     if (job.finishedAt) view.finishedAt = job.finishedAt
     if (job.warnings) view.warnings = job.warnings
     if (job.issues) view.issues = job.issues
+    if (job.authoredProjectBytes) view.projectAvailable = true
     if (job.error) view.error = job.error
     return view
   }

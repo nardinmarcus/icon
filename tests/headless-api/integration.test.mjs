@@ -116,6 +116,88 @@ describe('headless compile API integration (real engine)', { timeout: 300_000 },
     assert.equal(final.status, 'passed', `clean retry should pass: ${JSON.stringify(final.error ?? '')}`)
   })
 
+  it('compiles a raw SVG source and returns a re-compilable project document', async () => {
+    const svgBytes = new Uint8Array(await readFile(path.resolve(import.meta.dirname, '../e2e/fixtures/path-only.svg')))
+    const created = await (await fetch(`${base}/v1/compilations`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        sourceBase64: Buffer.from(svgBytes).toString('base64'),
+        filename: 'path-only.svg',
+      }),
+    })).json()
+    const final = await waitForTerminal(created.id)
+    assert.equal(final.status, 'passed', `expected passed, got ${final.status}: ${JSON.stringify(final.error ?? final.warnings ?? '')}`)
+    assert.equal(final.projectAvailable, true)
+
+    const manifest = await (await fetch(`${base}/v1/compilations/${created.id}/manifest`)).json()
+    const zipResponse = await fetch(`${base}/v1/compilations/${created.id}/artifacts.zip`)
+    assertDeliveryClosure(new Uint8Array(await zipResponse.arrayBuffer()), manifest, 'passed')
+
+    const projectResponse = await fetch(`${base}/v1/compilations/${created.id}/project`)
+    assert.equal(projectResponse.status, 200)
+    const authoredProjectBytes = new Uint8Array(await projectResponse.arrayBuffer())
+    const projectEntries = unzipSync(authoredProjectBytes)
+    const projectJson = JSON.parse(new TextDecoder().decode(projectEntries['project.json']))
+    assert.equal(projectJson.schemaVersion, 11)
+    assert.equal(projectJson.sourceOrigin.kind, 'upload')
+
+    // The authored project must itself be a valid, re-compilable input.
+    const recompiled = await (await fetch(`${base}/v1/compilations`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectBase64: Buffer.from(authoredProjectBytes).toString('base64') }),
+    })).json()
+    const recompiledFinal = await waitForTerminal(recompiled.id)
+    assert.equal(recompiledFinal.status, 'passed', `authored project did not recompile: ${JSON.stringify(recompiledFinal.error ?? '')}`)
+  })
+
+  it('compiles a raster PNG source through the warning-decision loop', async () => {
+    const pngBytes = new Uint8Array(await readFile(path.resolve(import.meta.dirname, '../../fixtures/sample-projects/android-toolchain/res/mipmap-xxxhdpi/ic_launcher.png')))
+    let payload = {
+      sourceBase64: Buffer.from(pngBytes).toString('base64'),
+      filename: 'ic_launcher.png',
+    }
+    let final
+    let jobId
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const created = await (await fetch(`${base}/v1/compilations`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })).json()
+      jobId = created.id
+      final = await waitForTerminal(created.id)
+      if (final.status !== 'warning-review-required') break
+      // Agent-style retry: acknowledge exactly the reported identities.
+      payload = { ...payload, acknowledgedWarnings: final.warnings }
+    }
+    assert.ok(final.status === 'passed' || final.status === 'passed-with-warnings', `raster source did not deliver: ${JSON.stringify(final.error ?? final.warnings ?? final.status)}`)
+    const manifest = await (await fetch(`${base}/v1/compilations/${jobId}/manifest`)).json()
+    const zipResponse = await fetch(`${base}/v1/compilations/${jobId}/artifacts.zip`)
+    assertDeliveryClosure(new Uint8Array(await zipResponse.arrayBuffer()), manifest, final.status === 'passed' ? 'passed' : 'passed-with-warnings')
+  })
+
+  it('rejects garbage SVG and unsupported extensions with importer codes', async () => {
+    const garbage = await (await fetch(`${base}/v1/compilations`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sourceBase64: Buffer.from('this is not an svg at all').toString('base64'), filename: 'logo.svg' }),
+    })).json()
+    const garbageFinal = await waitForTerminal(garbage.id)
+    assert.equal(garbageFinal.status, 'rejected')
+    assert.match(String(garbageFinal.error?.code ?? ''), /^svg\./, `expected an svg.* importer code, got ${garbageFinal.error?.code}`)
+
+    const unsupported = await (await fetch(`${base}/v1/compilations`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sourceBase64: Buffer.from('x').toString('base64'), filename: 'logo.tiff' }),
+    })).json()
+    const unsupportedFinal = await waitForTerminal(unsupported.id)
+    assert.equal(unsupportedFinal.status, 'rejected')
+    assert.equal(unsupportedFinal.error?.code, 'source.unsupported')
+  })
+
   it('compiles end to end through the CLI with artifact files on disk', async () => {
     const { execFile } = await import('node:child_process')
     const outDir = await mkdtemp(path.join(tmpdir(), 'icon-api-cli-'))
