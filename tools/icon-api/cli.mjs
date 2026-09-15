@@ -22,6 +22,7 @@ import { parseAcknowledgedWarnings } from './warning-contract.mjs'
 function usage() {
   process.stderr.write(`Usage:
   icon-api compile --project <file.icon-project> [--out <dir>] [--ack-warning <target>:<ruleId>]...
+  icon-api compile --source <logo.svg|png|jpg|jpeg|webp> [--out <dir>] [--ack-warning <target>:<ruleId>]...
   icon-api serve [--port <port>] [--vite-port <port>]
 `)
 }
@@ -59,19 +60,37 @@ function parseArgs(argv) {
 async function compileCommand(argv) {
   const args = parseArgs(argv)
   const projectPath = args.project
-  if (typeof projectPath !== 'string') {
+  const sourcePath = args.source
+  if (projectPath && sourcePath) {
     usage()
-    fail('compile requires --project <file.icon-project>.')
+    fail('--project and --source are mutually exclusive.')
+  }
+  if (!projectPath && !sourcePath) {
+    usage()
+    fail('compile requires --project <file.icon-project> or --source <logo file>.')
   }
   const outDir = path.resolve(typeof args.out === 'string' ? args.out : 'icon-api-out')
   const acknowledgedWarnings = parseAcknowledgedWarnings(args.ackWarnings ?? [])
 
-  const projectBytes = new Uint8Array(await readFile(projectPath))
   process.stderr.write('icon-api: starting headless engine (Chromium + Vite)...\n')
   const engine = await createHeadlessCompileEngine()
   try {
-    process.stderr.write(`icon-api: compiling ${path.basename(projectPath)}...\n`)
-    const outcome = await engine.compile({ projectBytes, acknowledgedWarnings })
+    let outcome
+    if (sourcePath) {
+      const filename = path.basename(String(sourcePath))
+      process.stderr.write(`icon-api: importing ${filename} and compiling...\n`)
+      outcome = await engine.compile({
+        sourceBytes: new Uint8Array(await readFile(sourcePath)),
+        filename,
+        acknowledgedWarnings,
+      })
+    } else {
+      process.stderr.write(`icon-api: compiling ${path.basename(String(projectPath))}...\n`)
+      outcome = await engine.compile({
+        projectBytes: new Uint8Array(await readFile(String(projectPath))),
+        acknowledgedWarnings,
+      })
+    }
     if (outcome.kind === 'passed' || outcome.kind === 'passed-with-warnings') {
       await mkdir(outDir, { recursive: true })
       const zipPath = path.join(outDir, 'icons.zip')
@@ -81,6 +100,11 @@ async function compileCommand(argv) {
       process.stderr.write(`icon-api: ${outcome.kind} -> ${zipPath}\n`)
       process.stderr.write(`icon-api: manifest -> ${path.join(outDir, 'delivery-manifest.json')}\n`)
       process.stderr.write(`icon-api: doctor  -> ${path.join(outDir, 'icon-doctor.json')}\n`)
+      if (outcome.projectBytes) {
+        const projectOut = String(outcome.projectFilename ?? 'project.icon-project').replace(/[^A-Za-z0-9._-]/g, '_')
+        await writeFile(path.join(outDir, projectOut), outcome.projectBytes)
+        process.stderr.write(`icon-api: project -> ${path.join(outDir, projectOut)}\n`)
+      }
       return 0
     }
     if (outcome.kind === 'warning-review-required') {

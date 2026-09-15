@@ -21,6 +21,8 @@
 
 import { createDefaultProject } from '../../src/model/project'
 import { createExportService } from '../../src/export/export-project'
+import { safeSvgImporter } from '../../src/import/safe-svg'
+import { createRasterImporter } from '../../src/import/raster'
 import { openIconProject, saveIconProject } from '../../src/project-file/icon-project'
 import { createCatalogSourceCompiler } from '../../src/source-icons/compiler'
 import { createIconifySourceIconRegistry } from '../../src/source-icons/iconify-registry'
@@ -78,15 +80,45 @@ async function createSampleProject({ mode = 'generic' } = {}) {
 }
 
 const exportService = createExportService()
+const rasterImporter = createRasterImporter()
 
-async function compile({ projectBase64, acknowledgedWarnings = [] }) {
-  let projectBytes
-  try {
-    projectBytes = base64ToBytes(projectBase64)
-  } catch {
-    return { kind: 'rejected', code: 'project.open.failed', message: 'projectBase64 is not decodable base64.' }
+const SOURCE_MEDIA_TYPES = Object.freeze({
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+})
+
+function sourceExtension(filename) {
+  const match = /\.([A-Za-z0-9]+)$/.exec(String(filename))
+  return match ? match[1].toLowerCase() : null
+}
+
+// Authors a .icon-project through the exact seams the Workbench upload flow
+// uses: importer -> createDefaultProject (origin 'upload') -> saveIconProject.
+// No parallel authoring path exists.
+async function authorProject({ sourceBytes, filename }) {
+  const extension = sourceExtension(filename)
+  const mediaType = extension ? SOURCE_MEDIA_TYPES[extension] : undefined
+  if (!mediaType) {
+    const error = new Error(`Unsupported source extension '${String(extension)}'; expected one of ${Object.keys(SOURCE_MEDIA_TYPES).join(', ')}.`)
+    error.code = 'source.unsupported'
+    throw error
   }
+  const source = mediaType === 'image/svg+xml'
+    ? await safeSvgImporter.importSafeSvg({
+        name: String(filename),
+        text: new TextDecoder().decode(sourceBytes),
+        byteLength: sourceBytes.byteLength,
+      })
+    : await rasterImporter.importRaster({ name: String(filename), mediaType, bytes: sourceBytes })
+  const project = createDefaultProject(source)
+  const saved = await saveIconProject(project)
+  return { projectBytes: saved.bytes, projectFilename: `${project.name}.icon-project` }
+}
 
+async function compileProject(projectBytes, acknowledgedWarnings, authored) {
   let opened
   try {
     opened = await openIconProject(projectBytes)
@@ -153,6 +185,10 @@ async function compile({ projectBase64, acknowledgedWarnings = [] }) {
       zipBytesBase64: bytesToBase64(exported.bytes),
       manifest: exported.report.deliveryManifest,
       doctorReport: exported.report,
+      ...(authored ? {
+        projectBytesBase64: bytesToBase64(authored.projectBytes),
+        projectFilename: authored.projectFilename,
+      } : {}),
     }
   } catch (error) {
     if (pendingWarningIdentities) {
@@ -164,6 +200,29 @@ async function compile({ projectBase64, acknowledgedWarnings = [] }) {
       message: error?.message ?? 'Compilation failed.',
     }
   }
+}
+
+async function compile({ projectBase64, sourceBase64, filename, acknowledgedWarnings = [] }) {
+  if (typeof sourceBase64 === 'string') {
+    let authored
+    try {
+      authored = await authorProject({ sourceBytes: base64ToBytes(sourceBase64), filename })
+    } catch (error) {
+      return {
+        kind: 'rejected',
+        code: error && typeof error.code === 'string' ? error.code : 'source.import.failed',
+        message: error?.message ?? 'The source asset could not be imported.',
+      }
+    }
+    return compileProject(authored.projectBytes, acknowledgedWarnings, authored)
+  }
+  let projectBytes
+  try {
+    projectBytes = base64ToBytes(projectBase64)
+  } catch {
+    return { kind: 'rejected', code: 'project.open.failed', message: 'projectBase64 is not decodable base64.' }
+  }
+  return compileProject(projectBytes, acknowledgedWarnings, undefined)
 }
 
 window.__iconHeadless = Object.freeze({
