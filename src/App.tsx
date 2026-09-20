@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -16,17 +15,10 @@ import {
 } from 'react'
 import styles from './App.module.css'
 import { IconError } from './core/IconError'
-import {
-  exportService,
-  type DeliveryCompilationAttempt,
-  type ExportPhase,
-  type WarningReviewDecision,
-} from './export/export-project'
-import type { DeliveryManifestRevision } from './export/delivery-manifest'
+import { exportService } from './export/export-project'
 import type { ExtrasBundle } from './export/extras-compiler'
 import { createExtrasService } from './export/extras-service'
 import {
-  doctorIssueFromError,
   serializeDoctorDiagnostics,
   type DoctorIssue,
 } from './diagnostics/issues'
@@ -95,7 +87,6 @@ import { isFontAssetCached } from './pwa/font-cache'
 import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
 import {
   acquireArtifactGalleryOwner,
-  armArtifactGalleryPreviewPaintHandshake,
   nextArtifactGalleryLeaseId,
   notifyArtifactGalleryPreviewPaintConsumed,
   performanceMetricNames,
@@ -148,20 +139,19 @@ import {
   type WorkbenchMessage,
   type WorkbenchMessageId,
 } from './presentation/workbench-messages'
-import {
-  projectDownloadReview,
-  type DownloadReviewProjection,
-} from './presentation/download-review'
+import { projectDownloadReview } from './presentation/download-review'
 import {
   isBrowserDisplayableArtifact,
   projectArtifactGallery,
   type ArtifactGalleryEntry,
   type ArtifactGalleryProjection,
 } from './presentation/artifact-gallery'
+import { useDeliveryLifecycle } from './presentation/use-delivery-lifecycle'
 import {
-  createArtifactGalleryAttemptBinding,
-  type ArtifactGalleryAttemptBinding,
-} from './presentation/artifact-gallery-attempt-binding'
+  reconcileDownloadReviewTreeItemId,
+  type DoctorState,
+  type DeliveryEvent,
+} from './presentation/delivery-lifecycle'
 import {
   deriveScenarioGallery,
   type ScenarioGalleryId,
@@ -729,80 +719,20 @@ function RecipeNumericInput({
   )
 }
 type BackgroundColorField = 'solid' | 'start' | 'end'
-type DoctorState = 'unvalidated' | 'validating' | 'prepared' | 'reviewing' | 'passed' | 'passed-with-warnings' | 'failed'
 type LivePreflightState = Readonly<
   | { state: 'pending'; project: ProjectDocument }
   | { state: 'ready'; project: ProjectDocument; snapshot: LivePreflightSnapshot }
   | { state: 'rejected'; project: ProjectDocument }
 >
-type DoctorResult = Readonly<{
-  state: Exclude<DoctorState, 'unvalidated'>
-  project: ProjectDocument
-  attempt?: DeliveryCompilationAttempt
-  issues: readonly DoctorIssue[]
-  phase: ExportPhase
-}>
 type PendingDoctorFix = Readonly<{
   phase: 'focus' | 'navigate' | 'refocus' | 'restore'
   destination: DoctorFixDestination
-  doctorResult: DoctorResult
+  project: ProjectDocument
   issueId: string
   previousTarget: Target
   previousScopes: Readonly<Record<Target, TargetScope>>
   previousCustomizeOpen: boolean
 }>
-type WarningReviewState = Readonly<{
-  project: ProjectDocument
-  attempt: DeliveryCompilationAttempt
-  warnings: readonly DoctorIssue[]
-  reviewedConfirmationKeys: readonly string[]
-}>
-type ActiveDeliveryRun = {
-  readonly project: ProjectDocument
-  target: Target
-  readonly controller: AbortController
-  binding?: ArtifactGalleryAttemptBinding
-  galleryRequestGeneration: number
-  requestGalleryTarget?: (target: Target) => void
-  preparation?: Promise<Readonly<{
-    attempt: DeliveryCompilationAttempt
-    manifest: DeliveryManifestRevision
-    issues: readonly DoctorIssue[]
-  }>>
-  attempt?: DeliveryCompilationAttempt
-  manifest?: DeliveryManifestRevision
-  issues: readonly DoctorIssue[]
-  phase: ExportPhase
-  state: 'preparing' | 'prepared' | 'cancelled' | 'failed' | 'complete'
-  downloadRequested: boolean
-  qualificationTiming?: {
-    readonly startedAt: number
-    readonly target: Target
-    activeTargetConsumed: boolean
-    activeTargetPreparedAt?: number
-    allTargetsConsumed: boolean
-    previewVisibleConsumed: boolean
-  }
-}
-type ArtifactGalleryState = Readonly<{
-  project: ProjectDocument
-  target: Target
-  phase: 'editing' | 'out-of-scope' | 'preparing' | 'prepared' | 'cancelled' | 'failed'
-  attempt?: DeliveryCompilationAttempt
-  manifest?: DeliveryManifestRevision
-}>
-
-function deriveArtifactGalleryPhase(
-  run: Pick<ActiveDeliveryRun, 'state' | 'target'>,
-  manifest: DeliveryManifestRevision,
-): ArtifactGalleryState['phase'] {
-  if (run.state === 'failed') return 'failed'
-  if (run.state === 'cancelled') return 'cancelled'
-  const targetStatus = manifest.targets.find((state) => state.target === run.target)?.status
-  if (targetStatus === 'failed') return 'failed'
-  return targetStatus === 'ready' ? 'prepared' : 'preparing'
-}
-
 type ArtifactPreviewState = Readonly<{
   attemptId: string
   projectIdentity: string
@@ -822,47 +752,6 @@ type PendingArtifactGallerySelection = Readonly<{
   target: Target
   artifactIdentity?: string
 }>
-type DownloadReviewState = Readonly<{
-  project: ProjectDocument
-  projectGeneration: number
-  manifest: DeliveryManifestRevision
-  selectedArtifactIdentity?: string
-  focusedTreeItemId?: string
-  reviewConfirmed?: boolean
-  phase: 'preparing' | 'reviewing' | 'finalizing' | 'complete' | 'failed'
-}>
-type DownloadReviewResolver = Readonly<{
-  attempt: DeliveryCompilationAttempt
-  resolve: (confirmed: boolean) => void
-}>
-type WarningReviewResolver = Readonly<{
-  attempt: DeliveryCompilationAttempt
-  resolve: (decision: WarningReviewDecision) => void
-}>
-
-function downloadReviewTreeItemIds(
-  projection: DownloadReviewProjection,
-  includeDoctor: boolean,
-): readonly string[] {
-  return [
-    ...projection.groups.flatMap((group) => [
-      `group:${group.target}`,
-      ...group.entries.map(({ entry }) => `entry:${entry.artifactIdentity}`),
-    ]),
-    ...(includeDoctor ? ['doctor'] : []),
-  ]
-}
-
-function reconcileDownloadReviewTreeItemId(
-  projection: DownloadReviewProjection,
-  currentTreeItemId: string | undefined,
-  includeDoctor: boolean,
-): string | undefined {
-  const treeItemIds = downloadReviewTreeItemIds(projection, includeDoctor)
-  if (currentTreeItemId && treeItemIds.includes(currentTreeItemId)) return currentTreeItemId
-  if (projection.selected) return `entry:${projection.selected.entry.artifactIdentity}`
-  return treeItemIds[0]
-}
 type TextCompilationState = Readonly<
   | { state: 'idle' }
   | { state: 'loading' }
@@ -1193,8 +1082,7 @@ export function App({
   const [selectedRecipePreset, setSelectedRecipePreset] = useState<RecipePreset>()
   const [recipePresetLoading, setRecipePresetLoading] = useState(false)
   const [status, setStatus] = useState<WorkbenchStatus>(() => localizedMessage('status.chooseSource'))
-  const [activity, setActivity] = useState<'export' | 'save' | 'share' | 'open' | 'background' | 'update' | 'clear'>()
-  const [doctorResult, setDoctorResult] = useState<DoctorResult>()
+  const [otherActivity, setActivity] = useState<'export' | 'save' | 'share' | 'open' | 'background' | 'update' | 'clear'>()
   const [livePreflightState, setLivePreflightState] = useState<LivePreflightState>()
   const [extrasSizeDraft, setExtrasSizeDraft] = useState('64, 128, 256, 512')
   const [extrasPngEnabled, setExtrasPngEnabled] = useState(true)
@@ -1204,13 +1092,7 @@ export function App({
   const [extrasProgress, setExtrasProgress] = useState<ExtrasProgressFacts>()
   const [extrasHeartbeat, setExtrasHeartbeat] = useState(0)
   const [doctorExpanded, setDoctorExpanded] = useState(false)
-  const [warningReview, setWarningReview] = useState<WarningReviewState>()
   const [downloadScopeOpen, setDownloadScopeOpen] = useState(false)
-  const [downloadReview, setDownloadReview] = useState<DownloadReviewState>()
-  const [artifactGallery, setArtifactGallery] = useState<ArtifactGalleryState>()
-  const [deliveryPreparationRevision, setDeliveryPreparationRevision] = useState(0)
-  const [artifactGalleryBindingRevision, setArtifactGalleryBindingRevision] = useState(0)
-  const [artifactGalleryPrepareTimingRevision, setArtifactGalleryPrepareTimingRevision] = useState(0)
   const [shareReturnFocusRevision, setShareReturnFocusRevision] = useState(0)
   const [selectedArtifactIdentity, setSelectedArtifactIdentity] = useState<string>()
   const [artifactPreview, setArtifactPreview] = useState<ArtifactPreviewState>()
@@ -1269,7 +1151,6 @@ export function App({
   const sourceImportingRef = useRef(false)
   const sourceDragDepth = useRef(0)
   const textCompilationGeneration = useRef(0)
-  const activeDeliveryRun = useRef<ActiveDeliveryRun | undefined>(undefined)
   const artifactPreviewRef = useRef<ArtifactPreviewState | undefined>(undefined)
   const artifactPreviewFrames = useRef<Readonly<{
     first: number
@@ -1280,10 +1161,6 @@ export function App({
     first: number
     second?: number
   }> | undefined>(undefined)
-  const canExport = useRef(pwa.canExport)
-  const warningReviewResolver = useRef<WarningReviewResolver | undefined>(undefined)
-  const downloadReviewResolver = useRef<DownloadReviewResolver | undefined>(undefined)
-  const downloadReviewProjectGeneration = useRef(0)
   const statusGeneration = useRef(0)
   const recoverySaveEpoch = useRef(0)
   const recoverySaveSuppressed = useRef(false)
@@ -1306,27 +1183,75 @@ export function App({
     invocation: 'visible' | 'shortcut',
     eventTarget: EventTarget | null,
   ) => boolean>(() => false)
-  const abortActiveDelivery = useCallback((reason?: unknown) => {
-    const active = activeDeliveryRun.current
-    if (!active) return
-    const downloadReview = downloadReviewResolver.current
-    if (downloadReview && (!active.attempt || downloadReview.attempt === active.attempt)) {
-      downloadReviewResolver.current = undefined
-      downloadReview.resolve(false)
-    }
-    const review = warningReviewResolver.current
-    if (!review || !active.attempt || review.attempt === active.attempt) {
-      warningReviewResolver.current = undefined
-      review?.resolve({ kind: 'cancel' })
-    }
-    active.controller.abort(reason)
-    active.attempt?.cancel(reason)
-  }, [])
   const updateStatus = useCallback((value: WorkbenchStatus) => {
     statusGeneration.current += 1
     setStatus(value)
   }, [])
-  const readActiveTarget = useEffectEvent(() => activeTarget)
+  function receiveDeliveryEvent(event: DeliveryEvent) {
+    switch (event.kind) {
+      case 'reset':
+      case 'inspection-changed':
+        setSelectedArtifactIdentity(undefined)
+        setArtifactPreview(undefined)
+        break
+      case 'preparing':
+        pendingArtifactGalleryQualificationEdit.current = undefined
+        setError((current) => current?.surface === 'doctor' ? undefined : current)
+        break
+      case 'download-started':
+        pendingDownloadReviewFocus.current = true
+        setError(undefined)
+        break
+      case 'review-dismissed':
+        pendingDownloadReviewFocus.current = false
+        if (event.destination) window.setTimeout(() => {
+          const destination = event.destination === 'critical-update' ? criticalUpdateNoticeRef : downloadButtonRef
+          destination.current?.focus({ preventScroll: true })
+        }, 0)
+        break
+      case 'failed':
+        if (event.downloading) pendingDoctorFocus.current = true
+        setError({ surface: 'doctor', message: event.error instanceof Error ? event.error.message : workbenchMessage('error.export') })
+        updateStatus(workbenchMessage('status.exportStopped'))
+        break
+      case 'downloaded':
+        pendingDoctorFocus.current = true
+        updateStatus(localizedMessage('status.downloaded', { filename: event.filename, artifactCount: event.artifactCount }))
+        break
+      case 'warning-review':
+        updateStatus(workbenchMessage('status.warningReview', { count: event.count }))
+        break
+      default: {
+        const messages = {
+          'review-ready': 'status.downloadReviewReady',
+          'review-confirmed': 'status.downloadReviewConfirmed',
+          'warning-continued': 'status.warningContinued',
+          cancelled: 'status.exportCancelled',
+          blocked: 'status.exportBlocked',
+        } as const
+        updateStatus(workbenchMessage(messages[event.kind]))
+      }
+    }
+  }
+  useLayoutEffect(() => {
+    historyRef.current = history
+  }, [history])
+  const [delivery, deliverySnapshot] = useDeliveryLifecycle({
+    project: history?.present,
+    target: activeTarget,
+    editing: hasProjectGestureChange(history),
+    canExport: () => pwa.updatePolicy.state !== 'blocked' && pwa.canExport(),
+    qualificationStartedAt: pendingArtifactGalleryQualificationEdit.current?.startedAt,
+  }, {
+    exporter,
+    handoff: (result) => triggerDownload(result.bytes, result.filename, 'application/zip'),
+    onEvent: receiveDeliveryEvent,
+    isProjectCurrent: (candidate) => historyRef.current?.present === candidate,
+  })
+  const { doctor: doctorResult, gallery: artifactGallery, downloadReview, warningReview,
+    prepareTimingRevision: artifactGalleryPrepareTimingRevision } = deliverySnapshot
+  const activity = deliverySnapshot.downloading ? 'export' : otherActivity
+
   const t = createTranslator(displayLocale)
   const wt = createWorkbenchTranslator(displayLocale)
   const workbenchPlatform = currentWorkbenchPlatform()
@@ -1396,13 +1321,7 @@ export function App({
     return subscribeToSystemAppearance(setSystemAppearance)
   }, [appearancePreference])
 
-  useLayoutEffect(() => {
-    canExport.current = pwa.canExport
-  }, [pwa.canExport])
 
-  useLayoutEffect(() => {
-    historyRef.current = history
-  }, [history])
 
   useEffect(() => {
     let active = true
@@ -1473,10 +1392,7 @@ export function App({
     }
   }, [catalogSearch])
 
-  useEffect(() => () => {
-    abortActiveDelivery('workbench-unmounted')
-    activeDeliveryRun.current = undefined
-  }, [abortActiveDelivery])
+
 
   useEffect(() => {
     let secondFrame: number | undefined
@@ -1492,8 +1408,6 @@ export function App({
   }, [])
 
   const project: ProjectDocument | undefined = history?.present
-  const projectGestureChanged = hasProjectGestureChange(history)
-  const activeTargetEnabled = Boolean(project?.enabledTargets.includes(activeTarget))
   const activeExtrasBundleState = extrasBundleState?.project === project
     ? extrasBundleState
     : undefined
@@ -1527,343 +1441,6 @@ export function App({
     return () => { active = false }
   }, [createLivePreflight, project])
 
-  useEffect(() => {
-    downloadReviewProjectGeneration.current += 1
-    if (activeDeliveryRun.current) {
-      abortActiveDelivery('delivery-revision-superseded')
-      activeDeliveryRun.current = undefined
-    }
-    // The Delivery Compiler is an external lifecycle; reset its projection at the revision boundary.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setWarningReview(undefined)
-    setDownloadReview(undefined)
-    setActivity(undefined)
-    setSelectedArtifactIdentity(undefined)
-    setArtifactPreview(undefined)
-    if (!project) {
-      setArtifactGallery(undefined)
-      setDoctorResult(undefined)
-      return
-    }
-    const initialTarget = readActiveTarget()
-    if (projectGestureChanged) {
-      setArtifactGallery({ project, target: initialTarget, phase: 'editing' })
-      setDoctorResult(undefined)
-      return
-    }
-    if (!project.enabledTargets.includes(initialTarget)) {
-      setArtifactGallery({ project, target: initialTarget, phase: 'out-of-scope' })
-      setDoctorResult(undefined)
-      return
-    }
-
-    const controller = new AbortController()
-    const qualificationEdit = pendingArtifactGalleryQualificationEdit.current
-    pendingArtifactGalleryQualificationEdit.current = undefined
-    const run: ActiveDeliveryRun = {
-      project,
-      target: initialTarget,
-      controller,
-      galleryRequestGeneration: 0,
-      issues: [],
-      phase: 'validate',
-      state: 'preparing',
-      downloadRequested: false,
-      ...(qualificationEdit ? {
-        qualificationTiming: {
-          startedAt: qualificationEdit.startedAt,
-          target: initialTarget,
-          activeTargetConsumed: false,
-          allTargetsConsumed: false,
-          previewVisibleConsumed: false,
-        },
-      } : {}),
-    }
-    activeDeliveryRun.current = run
-    setArtifactGallery({ project, target: initialTarget, phase: 'preparing' })
-    setDoctorResult((current) => current?.project === project
-      ? current
-      : { state: 'validating', project, issues: [], phase: 'validate' })
-    setError((current) => current?.surface === 'doctor' ? undefined : current)
-
-    const isCurrent = () => (
-      activeDeliveryRun.current === run
-      && historyRef.current?.present === project
-      && !controller.signal.aborted
-    )
-    run.requestGalleryTarget = (target) => {
-      if (!isCurrent()) return
-      run.target = target
-      const requestGeneration = run.galleryRequestGeneration += 1
-      setSelectedArtifactIdentity(undefined)
-      setArtifactPreview(undefined)
-      const binding = run.binding
-      if (!binding) {
-        const manifest = run.attempt?.manifest ?? run.manifest
-        setArtifactGallery({
-          project,
-          target,
-          phase: manifest ? deriveArtifactGalleryPhase(run, manifest) : 'preparing',
-          attempt: run.attempt,
-          ...(manifest ? { manifest } : {}),
-        })
-        return
-      }
-      const request = binding.coordinator.request(target)
-      if (request.kind === 'out-of-scope') {
-        setArtifactGallery({ project, target, phase: 'out-of-scope' })
-        return
-      }
-      const manifest = binding.attempt.manifest
-      setArtifactGallery({
-        project,
-        target,
-        phase: deriveArtifactGalleryPhase(run, manifest),
-        attempt: binding.attempt,
-        manifest,
-      })
-      const settleRequest = (
-        targetPrepared: boolean,
-        preparedManifest?: DeliveryManifestRevision,
-        preparedAt?: number,
-      ) => {
-        if (
-          !isCurrent()
-          || run.target !== target
-          || run.galleryRequestGeneration !== requestGeneration
-        ) return
-        const qualificationTiming = run.qualificationTiming
-        if (
-          targetPrepared
-          && preparedManifest
-          && preparedAt !== undefined
-        ) {
-          const targetReady = preparedManifest.targets.some((state) => (
-            state.target === target && state.status === 'ready'
-          ))
-          // Attempt-8 (issue #204, browser-side diagnosis in
-          // .scratch/decisions/j-diagnosis.md): a qualifying prepare means the
-          // completed preview is about to be created and painted — arm the
-          // scheduler's preview-paint handshake regardless of qualification
-          // context so the remaining-target train holds for real users too.
-          if (
-            preparedManifest.attemptId === binding.attempt.attemptId
-            && targetReady
-          ) {
-            armArtifactGalleryPreviewPaintHandshake()
-            if (
-              qualificationTiming
-              && !qualificationTiming.activeTargetConsumed
-              && target === qualificationTiming.target
-            ) {
-              qualificationTiming.activeTargetConsumed = true
-              qualificationTiming.activeTargetPreparedAt = preparedAt
-              // Attempt-5 (R5): the preparedAt timestamp lives on the mutable run
-              // object, so preview states created before this settle carry no
-              // visibleStartedAt and the completed-preview measure could never
-              // record. Bump a reactive revision so the preview effect re-runs
-              // (fresh blob URL -> one load event -> one measure) exactly once
-              // per qualifying prepare.
-              setArtifactGalleryPrepareTimingRevision((revision) => revision + 1)
-              recordArtifactGalleryMeasure(
-                performanceMetricNames.artifactGalleryActiveTargetPrepare,
-                qualificationTiming.startedAt,
-                preparedAt,
-                {
-                  projectIdentity: binding.attempt.projectIdentity,
-                  attemptId: binding.attempt.attemptId,
-                  generation: binding.attempt.generation,
-                  target,
-                },
-              )
-            }
-          }
-        }
-        const manifest = binding.attempt.manifest
-        run.manifest = manifest
-        const derivedPhase = deriveArtifactGalleryPhase(run, manifest)
-        setArtifactGallery({
-          project,
-          target,
-          phase: targetPrepared && derivedPhase === 'preparing' ? 'prepared' : derivedPhase,
-          attempt: binding.attempt,
-          manifest,
-        })
-      }
-      void request.preparation.then(
-        (preparedManifest) => {
-          const preparedAt = performance.now()
-          settleRequest(true, preparedManifest, preparedAt)
-        },
-        () => settleRequest(false),
-      )
-    }
-    const preparation = (async () => {
-      try {
-        const binding = await createArtifactGalleryAttemptBinding(exporter, project, {
-          activeTarget: initialTarget,
-          signal: controller.signal,
-          onProgress: (phase) => {
-            if (!isCurrent()) return
-            run.phase = phase
-            setDoctorResult((current) => current?.project === project
-              && (!current.attempt || current.attempt === run.attempt)
-              ? { ...current, phase }
-              : current)
-          },
-          onIssues: (issues) => {
-            if (!isCurrent() || !run.attempt) return
-            run.issues = issues
-            if (!issues.some((issue) => issue.severity === 'warning' && !issue.confirmation?.acknowledged)) return
-            setDoctorResult({
-              state: 'reviewing',
-              project,
-              attempt: run.attempt,
-              issues,
-              phase: run.phase,
-            })
-          },
-          onManifest: (manifest) => {
-            if (!isCurrent()) return
-            run.manifest = manifest
-            setArtifactGallery({
-              project,
-              target: run.target,
-              phase: deriveArtifactGalleryPhase(run, manifest),
-              attempt: run.attempt,
-              manifest,
-            })
-            if (run.downloadRequested) updateDownloadReview(run, manifest)
-          },
-        })
-        run.binding = binding
-        setArtifactGalleryBindingRevision((revision) => revision + 1)
-        const { attempt } = binding
-        run.attempt = attempt
-        run.manifest = attempt.manifest
-        if (!isCurrent()) {
-          attempt.cancel('delivery-revision-superseded')
-          throw new DOMException('Delivery Compilation Attempt was superseded.', 'AbortError')
-        }
-        setArtifactGallery({
-          project,
-          target: run.target,
-          phase: 'preparing',
-          attempt,
-          manifest: attempt.manifest,
-        })
-        if (run.downloadRequested) updateDownloadReview(run, attempt.manifest)
-
-        const prepared = await attempt.prepare()
-        const allTargetsPreparedAt = performance.now()
-        if (!isCurrent()) throw new DOMException('Delivery preparation was superseded.', 'AbortError')
-        const qualificationTiming = run.qualificationTiming
-        if (qualificationTiming && !qualificationTiming.allTargetsConsumed) {
-          qualificationTiming.allTargetsConsumed = true
-          const allTargetsReady = project.enabledTargets.every((target) => prepared.manifest.targets.some((state) => (
-            state.target === target && state.status === 'ready'
-          )))
-          if (
-            prepared.manifest.attemptId === attempt.attemptId
-            && prepared.manifest.isFinal
-            && allTargetsReady
-          ) {
-            recordArtifactGalleryMeasure(
-              performanceMetricNames.artifactGalleryAllTargetsPrepare,
-              qualificationTiming.startedAt,
-              allTargetsPreparedAt,
-              {
-                projectIdentity: attempt.projectIdentity,
-                attemptId: attempt.attemptId,
-                generation: attempt.generation,
-              },
-            )
-          }
-        }
-        run.state = 'prepared'
-        run.manifest = prepared.manifest
-        run.issues = prepared.issues
-        setArtifactGallery({
-          project,
-          target: run.target,
-          phase: deriveArtifactGalleryPhase(run, prepared.manifest),
-          attempt,
-          manifest: prepared.manifest,
-        })
-        setDoctorResult({
-          state: prepared.issues.some((issue) => issue.severity === 'warning' && !issue.confirmation?.acknowledged)
-            ? 'reviewing'
-            : 'prepared',
-          project,
-          attempt,
-          issues: prepared.issues,
-          phase: run.phase,
-        })
-        if (run.downloadRequested) updateDownloadReview(run, prepared.manifest, 'reviewing')
-        return { attempt, manifest: prepared.manifest, issues: prepared.issues }
-      } catch (caught) {
-        if (
-          !isCurrent()
-          || controller.signal.aborted
-          || (caught instanceof Error && caught.name === 'AbortError')
-        ) throw caught
-        run.state = 'failed'
-        const failureIssue = doctorIssueFromError(caught)
-        run.issues = [
-          ...run.issues.filter((issue) => issue.issueId !== failureIssue.issueId),
-          failureIssue,
-        ]
-        const manifest = run.attempt?.manifest ?? run.manifest
-        setArtifactGallery({
-          project,
-          target: run.target,
-          phase: manifest ? deriveArtifactGalleryPhase(run, manifest) : 'failed',
-          attempt: run.attempt,
-          ...(manifest ? { manifest } : {}),
-        })
-        setDoctorResult({
-          state: 'failed',
-          project,
-          attempt: run.attempt,
-          issues: run.issues,
-          phase: run.phase,
-        })
-        setError({
-          surface: 'doctor',
-          message: caught instanceof Error ? caught.message : workbenchMessage('error.export'),
-        })
-        updateStatus(workbenchMessage('status.exportStopped'))
-        throw caught
-      }
-    })()
-    run.preparation = preparation
-    void preparation.catch(() => {})
-
-    return () => {
-      if (activeDeliveryRun.current !== run) return
-      abortActiveDelivery('delivery-revision-superseded')
-      activeDeliveryRun.current = undefined
-    }
-  }, [
-    abortActiveDelivery,
-    deliveryPreparationRevision,
-    exporter,
-    project,
-    projectGestureChanged,
-    updateStatus,
-  ])
-  useEffect(() => {
-    if (!project || !activeTargetEnabled || projectGestureChanged) return
-    const run = activeDeliveryRun.current
-    if (run?.project !== project || run.controller.signal.aborted) return
-    run.requestGalleryTarget?.(activeTarget)
-  }, [
-    activeTarget,
-    activeTargetEnabled,
-    artifactGalleryBindingRevision,
-    project,
-    projectGestureChanged,
-  ])
   const enabledSupportedTargets = project ? enabledSupportedTargetsFor(project) : []
   const { singleColumn: singleColumnLayout, compactEditing } = useSingleColumnLayout(() => {
     const focusTarget = captureResponsiveFocusTarget()
@@ -2003,7 +1580,7 @@ export function App({
     const first = window.requestAnimationFrame(() => {
       const second = window.requestAnimationFrame(() => {
         artifactGallerySelectionFrames.current = undefined
-        const run = activeDeliveryRun.current
+        const run = delivery.observe()
         if (
           run?.attempt?.attemptId !== pending.attemptId
           || run.attempt.generation !== pending.generation
@@ -2034,6 +1611,7 @@ export function App({
       artifactGallerySelectionFrames.current = undefined
     }
   }, [
+    delivery,
     activeArtifactGallery?.attempt?.attemptId,
     activeArtifactGallery?.phase,
     activeTarget,
@@ -2064,7 +1642,7 @@ export function App({
       || typeof URL.createObjectURL !== 'function'
       || typeof URL.revokeObjectURL !== 'function'
     ) return
-    const run = activeDeliveryRun.current
+    const run = delivery.observe()
     const qualificationTiming = run?.attempt === artifactPreviewAttempt
       && run.target === activeTarget
       ? run.qualificationTiming
@@ -2146,6 +1724,7 @@ export function App({
       releaseArtifactGalleryOwner({ ...leaseIdentity, role: 'blob' })
     }
   }, [
+    delivery,
     artifactPreviewAttempt,
     artifactPreviewByteLength,
     artifactPreviewIdentity,
@@ -2162,7 +1741,7 @@ export function App({
   ): void {
     const image = event.currentTarget
     if (!image.complete || image.naturalWidth <= 0) return
-    const run = activeDeliveryRun.current
+    const run = delivery.observe()
     if (
       !run
       || run.attempt?.attemptId !== preview.attemptId
@@ -2179,10 +1758,10 @@ export function App({
       const second = window.requestAnimationFrame(() => {
         artifactPreviewFrames.current = undefined
         notifyArtifactGalleryPreviewPaintConsumed()
-        const currentRun = activeDeliveryRun.current
+        const currentRun = delivery.observe()
         const timing = currentRun?.qualificationTiming
         if (
-          currentRun !== run
+          currentRun?.attempt !== run.attempt
           || artifactPreviewRef.current !== preview
           || !image.isConnected
           || !image.complete
@@ -2191,7 +1770,7 @@ export function App({
           || !timing
           || timing.previewVisibleConsumed
         ) return
-        timing.previewVisibleConsumed = true
+        if (!run.attempt || !delivery.consumePreviewVisible(run.attempt)) return
         recordArtifactGalleryMeasure(
           performanceMetricNames.artifactGalleryCompletedPreviewVisible,
           preview.visibleStartedAt as number,
@@ -2212,7 +1791,6 @@ export function App({
   }
 
   const activeDownloadReview = downloadReview && downloadReview.project === project
-    && downloadReview.projectGeneration === downloadReviewProjectGeneration.current
     ? downloadReview
     : undefined
   const downloadReviewProjection = activeDownloadReview
@@ -2269,17 +1847,10 @@ export function App({
   const artifactGalleryDoctorState = artifactGalleryDoctorResult?.state ?? 'pending'
   const activeWarningReview = warningReview
     && warningReview.project === project
-    && activeDeliveryRun.current?.attempt === warningReview.attempt
+    && delivery.observe()?.attempt === warningReview.attempt
     ? warningReview
     : undefined
-  const warningConfirmationKeys = activeWarningReview?.warnings.flatMap((issue) => (
-    issue.confirmation ? [issue.confirmation.key] : []
-  )) ?? []
-  const warningReviewReady = Boolean(
-    activeWarningReview
-    && warningConfirmationKeys.length === activeWarningReview.warnings.length
-    && warningConfirmationKeys.every((key) => activeWarningReview.reviewedConfirmationKeys.includes(key)),
-  )
+  const warningReviewReady = Boolean(activeWarningReview && deliverySnapshot.canContinueWarnings)
   const background = editingRecipe?.background
   const editingDarkAppearance = editingScope?.target === 'ios' && editingScope.scope === 'dark'
   const darkBackgroundIsOpaque = background?.kind === 'solid'
@@ -2361,7 +1932,7 @@ export function App({
       setDoctorFixRevision((current) => current + 1)
     }
 
-    if (project !== pending.doctorResult.project) {
+    if (project !== pending.project) {
       pendingDoctorFix.current = undefined
       const issueItem = doctorIssueRefs.current[pending.issueId]
       const fallback = issueItem?.isConnected ? issueItem : doctorHeadingRef.current
@@ -2373,7 +1944,6 @@ export function App({
       setActiveTarget(pending.previousTarget)
       setTargetScopes(pending.previousScopes)
       setCustomizeOpen(pending.previousCustomizeOpen)
-      setDoctorResult(pending.doctorResult)
       advance('refocus')
     }
 
@@ -2433,26 +2003,18 @@ export function App({
     }
     control.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     pendingDoctorFix.current = undefined
-    setDoctorResult(pending.doctorResult)
     updateStatus(workbenchMessage(compactEditing ? 'status.fixWideRequired' : 'status.fix', {
       target: targets.find((target) => target.id === pending.destination.target)?.name ?? pending.destination.target,
       scope: pending.destination.scope,
       property: pending.destination.property,
       alternative: pending.destination.alternative,
     }))
-  }, [activity, activeScope, activeTarget, compactEditing, customizeOpen, doctorFixRevision, project, targetScopes, updateStatus])
+  }, [delivery, activity, activeScope, activeTarget, compactEditing, customizeOpen, doctorFixRevision, project, targetScopes, updateStatus])
   useLayoutEffect(() => {
     if (!compareBaseline || !pendingCompareEntryFocus.current) return
     pendingCompareEntryFocus.current = false
     compareExitButtonRef.current?.focus({ preventScroll: true })
   }, [compareBaseline])
-  useEffect(() => {
-    if (pwa.updatePolicy.state !== 'blocked') return
-    if (activeDeliveryRun.current) {
-      abortActiveDelivery('critical-update')
-      updateStatus(workbenchMessage('status.exportBlocked'))
-    }
-  }, [abortActiveDelivery, pwa.updatePolicy.state, updateStatus])
   const suppressRecoverySave = (suppressed: boolean) => {
     recoverySaveEpoch.current += 1
     recoverySaveSuppressed.current = suppressed
@@ -3185,37 +2747,6 @@ export function App({
     triggerDownload(activeExtrasBundleState.bundle.bytes, activeExtrasBundleState.bundle.filename, 'application/zip')
   }
 
-  function updateDownloadReview(
-    run: ActiveDeliveryRun,
-    manifest: DeliveryManifestRevision,
-    requestedPhase?: DownloadReviewState['phase'],
-  ) {
-    if (activeDeliveryRun.current !== run || historyRef.current?.present !== run.project) return
-    setDownloadReview((current) => {
-      const sameAttempt = current?.project === run.project
-        && current.manifest.attemptId === manifest.attemptId
-      const reviewConfirmed = sameAttempt ? current.reviewConfirmed : false
-      const phase = requestedPhase ?? (reviewConfirmed ? 'finalizing' : 'preparing')
-      const projection = projectDownloadReview(
-        manifest,
-        sameAttempt ? current.selectedArtifactIdentity : undefined,
-      )
-      return {
-        project: run.project,
-        projectGeneration: downloadReviewProjectGeneration.current,
-        manifest,
-        selectedArtifactIdentity: projection.selected?.entry.artifactIdentity,
-        focusedTreeItemId: reconcileDownloadReviewTreeItemId(
-          projection,
-          sameAttempt ? current.focusedTreeItemId : undefined,
-          phase === 'complete',
-        ),
-        reviewConfirmed,
-        phase,
-      }
-    })
-  }
-
   function handleDownload() {
     if (!project || busy || !pwa.canExport()) return
     setError(undefined)
@@ -3227,235 +2758,26 @@ export function App({
     window.setTimeout(() => downloadButtonRef.current?.focus({ preventScroll: true }), 0)
   }
 
-  async function handleCompileDownload() {
+  function handleCompileDownload() {
     if (!project || busy || !pwa.canExport()) return
     setDownloadScopeOpen(false)
-    const run = activeDeliveryRun.current
-    if (
-      !run
-      || run.project !== project
-      || run.target !== activeTarget
-      || run.state === 'failed'
-      || run.state === 'cancelled'
-      || !run.preparation
-    ) return
-    const exportStartedAt = performance.now()
-    setActivity('export')
-    run.downloadRequested = true
-    setWarningReview(undefined)
-    setDownloadReview(undefined)
-    pendingDownloadReviewFocus.current = true
-    setError(undefined)
-    const isCurrent = () => (
-      activeDeliveryRun.current === run
-      && historyRef.current?.present === project
-      && run.target === activeTarget
-      && !run.controller.signal.aborted
-    )
-    try {
-      if (run.manifest) updateDownloadReview(run, run.manifest)
-      const prepared = await run.preparation
-      if (!isCurrent()) throw new DOMException('Delivery preparation was superseded.', 'AbortError')
-      const { attempt } = prepared
-      updateDownloadReview(run, prepared.manifest, 'reviewing')
-      const reviewConfirmed = await new Promise<boolean>((resolve) => {
-        if (!isCurrent() || run.attempt !== attempt) {
-          resolve(false)
-          return
-        }
-        downloadReviewResolver.current = { attempt, resolve }
-        updateStatus(workbenchMessage('status.downloadReviewReady'))
-      })
-      if (!reviewConfirmed || !isCurrent()) {
-        if (run.controller.signal.aborted) {
-          throw new DOMException('Delivery attempt was cancelled.', 'AbortError')
-        }
-        dismissDownloadReview('download')
-        updateStatus(workbenchMessage('status.exportCancelled'))
-        return
-      }
-      const result = await attempt.finalize({
-        reviewWarnings: (warnings) => {
-          if (!isCurrent() || run.attempt !== attempt) return Promise.resolve({ kind: 'cancel' })
-          return new Promise<WarningReviewDecision>((resolve) => {
-            run.phase = 'review'
-            warningReviewResolver.current = { attempt, resolve }
-            setWarningReview({ project, attempt, warnings, reviewedConfirmationKeys: [] })
-            setDoctorResult({ state: 'reviewing', project, attempt, issues: run.issues, phase: 'review' })
-            updateStatus(workbenchMessage('status.warningReview', { count: warnings.length }))
-          })
-        },
-      })
-      if (!isCurrent()) throw new DOMException('Delivery finalization was superseded.', 'AbortError')
-      if (!canExport.current()) {
-        abortActiveDelivery('critical-update')
-        throw new DOMException('Delivery was blocked by a critical update.', 'AbortError')
-      }
-      triggerDownload(result.bytes, result.filename, 'application/zip')
-      run.state = 'complete'
-      run.manifest = attempt.manifest
-      run.issues = result.report.issues
-      recordPerformanceMeasure(performanceMetricNames.defaultExport, exportStartedAt)
-      pendingDoctorFocus.current = true
-      setDoctorResult({
-        state: result.report.status,
-        project,
-        attempt,
-        issues: result.report.issues,
-        phase: 'complete',
-      })
-      setArtifactGallery({
-        project,
-        target: activeTarget,
-        phase: 'prepared',
-        attempt,
-        manifest: attempt.manifest,
-      })
-      updateDownloadReview(run, attempt.manifest, 'complete')
-      updateStatus(localizedMessage('status.downloaded', {
-        filename: result.filename,
-        artifactCount: result.report.artifacts.length,
-      }))
-    } catch (caught) {
-      if (activeDeliveryRun.current !== run || historyRef.current?.present !== project) return
-      if (
-        run.controller.signal.aborted
-        || (caught instanceof DOMException && caught.name === 'AbortError')
-        || (caught instanceof Error && caught.name === 'AbortError')
-      ) {
-        const userCancelled = run.controller.signal.reason === 'user-cancelled'
-        run.state = userCancelled ? 'cancelled' : 'failed'
-        const manifest = run.attempt?.manifest ?? run.manifest
-        setArtifactGallery({
-          project,
-          target: activeTarget,
-          phase: userCancelled ? 'cancelled' : 'failed',
-          attempt: run.attempt,
-          ...(manifest ? { manifest } : {}),
-        })
-        dismissDownloadReview(run.controller.signal.reason === 'critical-update' ? 'critical-update' : undefined)
-        updateStatus(run.controller.signal.reason === 'critical-update'
-          ? workbenchMessage('status.exportBlocked')
-          : workbenchMessage('status.exportCancelled'))
-      } else {
-        const failureIssue = doctorIssueFromError(caught)
-        const issues = [
-          ...run.issues.filter((issue) => issue.issueId !== failureIssue.issueId),
-          failureIssue,
-        ]
-        run.state = 'failed'
-        run.issues = issues
-        pendingDoctorFocus.current = true
-        setDoctorResult({ state: 'failed', project, attempt: run.attempt, issues, phase: run.phase })
-        if (run.attempt) {
-          setArtifactGallery({
-            project,
-            target: activeTarget,
-            phase: 'failed',
-            attempt: run.attempt,
-            manifest: run.attempt.manifest,
-          })
-          updateDownloadReview(run, run.attempt.manifest, 'failed')
-        }
-        setError({
-          surface: 'doctor',
-          message: caught instanceof Error ? caught.message : workbenchMessage('error.export'),
-        })
-        updateStatus(workbenchMessage('status.exportStopped'))
-      }
-    } finally {
-      if (activeDeliveryRun.current === run) {
-        if (downloadReviewResolver.current?.attempt === run.attempt) {
-          downloadReviewResolver.current = undefined
-        }
-        warningReviewResolver.current = undefined
-        setWarningReview(undefined)
-        setActivity(undefined)
-      }
-    }
+    void delivery.download()
   }
 
   function handleCancelExport(event: ReactMouseEvent<HTMLButtonElement>) {
     event.currentTarget.focus()
-    abortActiveDelivery('user-cancelled')
     updateStatus(workbenchMessage('status.exportCancelling'))
+    delivery.cancel('user-cancelled')
   }
 
-  function handlePrepareAgain() {
-    if (!project || artifactGallery?.project !== project || artifactGallery.phase !== 'cancelled') return
-    setDeliveryPreparationRevision((revision) => revision + 1)
-  }
-
-  function handleCloseDownloadReview() {
-    const review = downloadReviewResolver.current
-    downloadReviewResolver.current = undefined
-    review?.resolve(false)
-    dismissDownloadReview('download')
-  }
-
-  function dismissDownloadReview(focusDestination?: 'download' | 'critical-update') {
-    pendingDownloadReviewFocus.current = false
-    setDownloadReview(undefined)
-    if (!focusDestination) return
-    window.setTimeout(() => {
-      if (focusDestination === 'critical-update') {
-        criticalUpdateNoticeRef.current?.focus({ preventScroll: true })
-        return
-      }
-      downloadButtonRef.current?.focus({ preventScroll: true })
-    }, 0)
-  }
-
-  function handleConfirmDownloadReview() {
-    const review = downloadReviewResolver.current
-    if (
-      !review
-      || !activeDownloadReview
-      || !downloadReviewProjection?.isComplete
-      || review.attempt !== activeDeliveryRun.current?.attempt
-      || review.attempt.attemptId !== activeDownloadReview.manifest.attemptId
-    ) return
-    downloadReviewResolver.current = undefined
-    setDownloadReview((current) => current
-      ? { ...current, reviewConfirmed: true, phase: 'finalizing' }
-      : current)
-    updateStatus(workbenchMessage('status.downloadReviewConfirmed'))
-    review.resolve(true)
-  }
-
+  function handlePrepareAgain() { delivery.prepareAgain() }
+  function handleCloseDownloadReview() { delivery.closeReview() }
+  function handleConfirmDownloadReview() { delivery.confirmReview() }
   function handleDownloadReviewTreeFocus(treeItemId: string, artifactIdentity?: string) {
-    setDownloadReview((current) => current
-      ? {
-          ...current,
-          focusedTreeItemId: treeItemId,
-          selectedArtifactIdentity: artifactIdentity ?? current.selectedArtifactIdentity,
-        }
-      : current)
+    delivery.focusReview(treeItemId, artifactIdentity)
   }
-
-  function handleReviewWarning(confirmationKey: string) {
-    setWarningReview((current) => {
-      if (!current || current.reviewedConfirmationKeys.includes(confirmationKey)) return current
-      return {
-        ...current,
-        reviewedConfirmationKeys: [...current.reviewedConfirmationKeys, confirmationKey],
-      }
-    })
-  }
-
-  function handleContinueWarningReview() {
-    const review = warningReviewResolver.current
-    if (
-      !review
-      || !activeWarningReview
-      || review.attempt !== activeWarningReview.attempt
-      || !warningReviewReady
-    ) return
-    warningReviewResolver.current = undefined
-    setWarningReview(undefined)
-    updateStatus(workbenchMessage('status.warningContinued'))
-    review.resolve({ kind: 'confirm', confirmationKeys: warningConfirmationKeys })
-  }
+  function handleReviewWarning(confirmationKey: string) { delivery.reviewWarning(confirmationKey) }
+  function handleContinueWarningReview() { delivery.continueWarnings() }
 
   function handleDoctorFix(issue: DoctorIssue) {
     const destination = doctorFixDestination(issue)
@@ -3463,14 +2785,14 @@ export function App({
     pendingDoctorFix.current = {
       phase: 'navigate',
       destination,
-      doctorResult,
+      project: doctorResult.project,
       issueId: issue.issueId,
       previousTarget: activeTarget,
       previousScopes: targetScopes,
       previousCustomizeOpen: customizeOpen,
     }
     setDoctorFixRevision((current) => current + 1)
-    abortActiveDelivery('doctor-fix')
+    delivery.cancel('doctor-fix')
   }
 
   async function handleCopyDiagnostics() {
@@ -3626,38 +2948,7 @@ export function App({
     updateStatus(workbenchMessage('status.projectClearing'))
     try {
       await recovery.clear()
-      const cancelledRun = activeDeliveryRun.current
-      const cancelClock: { startedAt?: number } = {}
-      if (cancelledRun?.attempt && cancelledRun.preparation) {
-        const { attempt, preparation, target } = cancelledRun
-        void preparation.then(
-          () => {},
-          (caught) => {
-            const cancelSettledAt = performance.now()
-            if (
-              cancelClock.startedAt === undefined
-              || typeof caught !== 'object'
-              || caught === null
-              || !('name' in caught)
-              || caught.name !== 'AbortError'
-            ) return
-            recordArtifactGalleryMeasure(
-              performanceMetricNames.artifactGalleryCancelSettle,
-              cancelClock.startedAt,
-              cancelSettledAt,
-              {
-                projectIdentity: attempt.projectIdentity,
-                attemptId: attempt.attemptId,
-                generation: attempt.generation,
-                target,
-              },
-            )
-          },
-        )
-      }
-      cancelClock.startedAt = performance.now()
-      abortActiveDelivery('project-cleared')
-      activeDeliveryRun.current = undefined
+      delivery.clear()
       setHistory(undefined)
       setSavedProject(undefined)
       setReadOnlyProject(undefined)
@@ -3669,8 +2960,6 @@ export function App({
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
       setBackgroundImageError(undefined)
-      setDoctorResult(undefined)
-      setWarningReview(undefined)
       updateStatus(workbenchMessage('status.projectCleared'))
     } catch (caught) {
       setError({
@@ -4103,7 +3392,7 @@ export function App({
     artifactIdentity?: string,
   ): void {
     if (startedAt === undefined || !readArtifactGalleryQualificationContext()) return
-    const run = activeDeliveryRun.current
+    const run = delivery.observe()
     const attempt = run?.attempt
     if (!run || !attempt || run.state !== 'prepared') return
     const pendingFrames = artifactGallerySelectionFrames.current
