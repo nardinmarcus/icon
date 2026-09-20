@@ -41,7 +41,6 @@ import type {
   ForegroundRecipe,
   ImportedCatalog,
   ImportedSource,
-  ImportedText,
   ProjectDocument,
   SharedRecipe,
   SourceOrigin,
@@ -82,7 +81,10 @@ import {
 import { sourceExampleCatalog } from './source-examples/catalog'
 import { sourceTextCatalog, sourceTextRenderer } from './source-text/catalog'
 import { sourceTextCompiler } from './source-text/compiler'
-import { countGraphemeClusters, normalizeGraphemePolicyText } from './source-text/graphemes'
+import { useTextDraft } from './source-text/use-text-draft'
+import type { TextDraftError } from './source-text/draft'
+import { sourceIdentityKey } from './model/source-identity'
+import { countGraphemeClusters } from './source-text/graphemes'
 import { isFontAssetCached } from './pwa/font-cache'
 import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
 import {
@@ -100,7 +102,6 @@ import {
 import {
   createSourceIconsService,
   sourceIconResultFromCatalogSource,
-  sourceIconReplacementIdentity,
   sourceIconResultIdentity,
   type SourceIconResult,
   type SourceIconActionOutcome,
@@ -752,13 +753,6 @@ type PendingArtifactGallerySelection = Readonly<{
   target: Target
   artifactIdentity?: string
 }>
-type TextCompilationState = Readonly<
-  | { state: 'idle' }
-  | { state: 'loading' }
-  | { state: 'ready'; source: ImportedText }
-  | { state: 'error'; message: WorkbenchCopy }
->
-
 type ExtrasBundleState = Readonly<
   | { state: 'pending'; project: ProjectDocument }
   | { state: 'ready'; project: ProjectDocument; bundle: ExtrasBundle }
@@ -872,46 +866,16 @@ function CatalogIconPreview({
   )
 }
 
-function sourceIdentityKey(project: ProjectDocument): string {
-  const source = project.source
-  if (source.kind === 'catalog') {
-    return `catalog:${sourceIconReplacementIdentity(source.intent)}`
-  }
-  const intent = source.kind === 'text'
-    ? `${source.intent.text}:${source.intent.font.id}:${source.intent.font.version}:${source.intent.font.fingerprint}`
-    : ''
-  const sample = project.sourceOrigin.kind === 'sample' ? project.sourceOrigin.sampleId : ''
-  return `${source.kind}:${source.sha256}:${intent}:${project.sourceOrigin.kind}:${sample}`
-}
-
 function sourceFontName(id: string): string {
   const font = sourceFonts.find((candidate) => candidate.id === id)
   return font ? `${font.family} · ${font.style}` : id
 }
 
-function emojiCodePoint(codePoint: number): boolean {
-  return (codePoint >= 0x1f000 && codePoint <= 0x1faff)
-    || (codePoint >= 0x2600 && codePoint <= 0x27bf)
-    || (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff)
-    || codePoint === 0xfe0f
-    || codePoint === 0x200d
-}
-
-function textPolicyDraftError(text: string): 'error.textRule' | 'error.textScript' | 'error.textEmojiSequence' | undefined {
-  if (text.length === 0) return undefined
-  try {
-    normalizeGraphemePolicyText(text)
-    return undefined
-  } catch (caught) {
-    if (caught instanceof IconError) {
-      if (caught.code === 'source-text.multiscalar-grapheme') return 'error.textEmojiSequence'
-      if (caught.code === 'source-text.unsupported-script') {
-        // Emoji scalars sit outside the script allowlist; name the real reason.
-        const codePoint = Number.parseInt(String(caught.details?.codePoint ?? '').replace(/^U\+/, ''), 16)
-        if (Number.isFinite(codePoint) && emojiCodePoint(codePoint)) return 'error.textEmojiSequence'
-      }
-    }
-    return 'error.textRule'
+function textDraftErrorCopy(error: TextDraftError): WorkbenchCopy {
+  switch (error.kind) {
+    case 'text-rule': return workbenchMessage('error.textRule')
+    case 'emoji-sequence': return workbenchMessage('error.textEmojiSequence')
+    case 'compile': return error.message ?? workbenchMessage('error.textCompile')
   }
 }
 
@@ -1053,21 +1017,13 @@ export function App({
   const [selectingExampleId, setSelectingExampleId] = useState<string>()
   const [rawSvgDraft, setRawSvgDraft] = useState('')
   const [rawSvgError, setRawSvgError] = useState<string>()
-  const [textDraft, setTextDraft] = useState('')
-  const [textFontId, setTextFontId] = useState(defaultSourceFontId)
-  const [textSpacingDraft, setTextSpacingDraft] = useState(defaultSourceTextSpacing)
-  const textDraftRef = useRef(textDraft)
-  const textFontIdRef = useRef(textFontId)
-  const textSpacingRef = useRef(textSpacingDraft)
-  useEffect(() => {
-    textDraftRef.current = textDraft
-    textFontIdRef.current = textFontId
-    textSpacingRef.current = textSpacingDraft
+  const [textDraftLifecycle, textDraftSnapshot] = useTextDraft(history?.present, {
+    compiler: textCompiler,
+    defaults: { fontId: defaultSourceFontId, letterSpacing: defaultSourceTextSpacing },
+    onCompiled: () => { if (pwa.offline) void refreshFontCacheState() },
   })
-  const textComposing = useRef(false)
-  const [textCompositionActive, setTextCompositionActive] = useState(false)
-  const textCompositionCommit = useRef<string | undefined>(undefined)
-  const [textCompilation, setTextCompilation] = useState<TextCompilationState>({ state: 'idle' })
+  const { text: textDraft, fontId: textFontId, letterSpacing: textSpacingDraft,
+    composing: textCompositionActive, compilation: textCompilation, dirty: textDraftDirty } = textDraftSnapshot
   const [sourceImporting, setSourceImporting] = useState(false)
   const [sourceDragActive, setSourceDragActive] = useState(false)
   const [cachedFontIds, setCachedFontIds] = useState<ReadonlySet<string>>(() => new Set())
@@ -1127,7 +1083,6 @@ export function App({
   })
   const scenarioGalleryRefs = useRef<Partial<Record<ScenarioGalleryId, HTMLButtonElement | null>>>({})
   const sourceViewGeneration = useRef(0)
-  const textDraftGeneration = useRef(0)
   const targetButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>(createTargetRefRecord())
   const targetCustomizeButtonRefs = useRef<Record<Target, HTMLButtonElement | null>>(createTargetRefRecord())
   const authoritativeControlRefs = useRef<Record<DoctorFixControl, HTMLElement | null>>({
@@ -1150,7 +1105,6 @@ export function App({
   const userActionGeneration = useRef(0)
   const sourceImportingRef = useRef(false)
   const sourceDragDepth = useRef(0)
-  const textCompilationGeneration = useRef(0)
   const artifactPreviewRef = useRef<ArtifactPreviewState | undefined>(undefined)
   const artifactPreviewFrames = useRef<Readonly<{
     first: number
@@ -1863,13 +1817,6 @@ export function App({
     : background?.kind === 'linear-gradient'
       ? background.startColor.alpha < 255 || background.endColor.alpha < 255
       : false
-  const committedTextSource = project?.source.kind === 'text' ? project.source : undefined
-  const committedText = committedTextSource?.intent
-  const textDraftDirty = committedText
-    ? textDraft !== committedText.text
-      || textFontId !== committedText.font.id
-      || textSpacingDraft !== committedText.letterSpacing
-    : textDraft.length > 0
   const projectDirty = Boolean(project && (!savedProject || !sameProjectDocument(savedProject, project)))
   const hasUnsavedWork = projectDirty || textDraftDirty || backgroundDraft !== undefined
   const activeTextUnready = project?.source.kind === 'text'
@@ -2034,45 +1981,6 @@ export function App({
     setCachedFontIds((previous) => new Set([...previous, ...states.flatMap(([id, cached]) => cached ? [id] : [])]))
     setFontCacheChecked(true)
   }, [])
-  const syncTextDraftFromProject = useCallback((nextProject: ProjectDocument | undefined, options?: Readonly<{ preserveDirtyDraft?: boolean }>) => {
-    if (options?.preserveDirtyDraft) {
-      // User input wins: a recovery restore landing after in-flight edits must
-      // not silently discard the draft. The dirty-draft badge already surfaces
-      // the divergence between the draft and the restored committed source.
-      // Dirtiness is measured against the pre-restore committed source, so an
-      // untouched draft still receives the restored text normally.
-      const present = historyRef.current?.present
-      const committed = present?.source.kind === 'text' ? present.source : undefined
-      const draftDirty = committed
-        ? textDraftRef.current !== committed.intent.text
-          || textFontIdRef.current !== committed.intent.font.id
-          || textSpacingRef.current !== committed.intent.letterSpacing
-        : textDraftRef.current.length > 0
-      if (draftDirty) return
-    }
-    textCompilationGeneration.current += 1
-    textComposing.current = false
-    setTextCompositionActive(false)
-    textCompositionCommit.current = undefined
-    if (nextProject?.source.kind === 'text') {
-      textDraftRef.current = nextProject.source.intent.text
-      textFontIdRef.current = nextProject.source.intent.font.id
-      textSpacingRef.current = nextProject.source.intent.letterSpacing
-      setTextDraft(nextProject.source.intent.text)
-      setTextFontId(nextProject.source.intent.font.id)
-      setTextSpacingDraft(nextProject.source.intent.letterSpacing)
-      setTextCompilation({ state: 'ready', source: nextProject.source })
-    } else {
-      textDraftRef.current = ''
-      textFontIdRef.current = defaultSourceFontId
-      textSpacingRef.current = defaultSourceTextSpacing
-      setTextDraft('')
-      setTextFontId(defaultSourceFontId)
-      setTextSpacingDraft(defaultSourceTextSpacing)
-      setTextCompilation({ state: 'idle' })
-    }
-  }, [])
-
   useEffect(() => {
     if (!pwa.offline) return
     let active = true
@@ -2092,47 +2000,11 @@ export function App({
     return () => { active = false }
   }, [pwa.offline])
 
-  function compileTextDraft(nextText: string, nextFontId: string, nextSpacing: number) {
-    const generation = textCompilationGeneration.current + 1
-    textCompilationGeneration.current = generation
-    if (nextText.length === 0) {
-      setTextCompilation({ state: 'idle' })
-      return
-    }
-    if (
-      committedTextSource
-      && nextText === committedTextSource.intent.text
-      && nextFontId === committedTextSource.intent.font.id
-      && nextSpacing === committedTextSource.intent.letterSpacing
-    ) {
-      setTextCompilation({ state: 'ready', source: committedTextSource })
-      return
-    }
-    const policyError = textPolicyDraftError(nextText)
-    if (policyError) {
-      setTextCompilation({ state: 'error', message: workbenchMessage(policyError) })
-      return
-    }
-    setTextCompilation({ state: 'loading' })
-    void textCompiler.compile({ text: nextText, fontId: nextFontId, letterSpacing: nextSpacing }).then((source) => {
-      if (textCompilationGeneration.current === generation) {
-        setTextCompilation({ state: 'ready', source })
-        if (pwa.offline) void refreshFontCacheState()
-      }
-    }).catch((caught) => {
-      if (textCompilationGeneration.current !== generation) return
-      setTextCompilation({
-        state: 'error',
-        message: caught instanceof Error ? caught.message : workbenchMessage('error.textCompile'),
-      })
-    })
-  }
-
   useEffect(() => {
     let active = true
     const generation = userActionGeneration.current
     const viewGeneration = sourceViewGeneration.current
-    const draftGeneration = textDraftGeneration.current
+    const completeTextRestoration = textDraftLifecycle.beginRestoration()
     void recovery.load().then((outcome) => {
       if (!active || userActionGeneration.current !== generation || !outcome.project) {
         if (active && userActionGeneration.current === generation && outcome.warning) {
@@ -2146,7 +2018,7 @@ export function App({
         setActiveTarget(firstEnabledSupportedTarget(outcome.project.project))
         setCustomizeOpen(false)
         if (sourceViewGeneration.current === viewGeneration) setSourceView(sourceViewForProject(outcome.project.project))
-        if (textDraftGeneration.current === draftGeneration) syncTextDraftFromProject(outcome.project.project, { preserveDirtyDraft: true })
+        completeTextRestoration(outcome.project.project)
         updateStatus(workbenchMessage('status.recoveryRestored'))
       } else {
         setSavedProject(undefined)
@@ -2155,7 +2027,7 @@ export function App({
       }
     })
     return () => { active = false }
-  }, [recovery, syncTextDraftFromProject, updateStatus])
+  }, [recovery, textDraftLifecycle, updateStatus])
 
   useEffect(() => {
     if (!hasUnsavedWork) return
@@ -2312,7 +2184,7 @@ export function App({
       setHistory(nextHistory)
       setReadOnlyProject(undefined)
       setSourceView('icons')
-      syncTextDraftFromProject(undefined)
+      textDraftLifecycle.reset(undefined)
       setActiveCatalogResult(result)
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
@@ -2500,7 +2372,7 @@ export function App({
       setHistory(nextHistory)
       setReadOnlyProject(undefined)
       setSourceView('image')
-      syncTextDraftFromProject(undefined)
+      textDraftLifecycle.reset(undefined)
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
       setBackgroundImageError(undefined)
@@ -2553,7 +2425,7 @@ export function App({
       setHistory(nextHistory)
       setReadOnlyProject(undefined)
       setSourceView('image')
-      syncTextDraftFromProject(undefined)
+      textDraftLifecycle.reset(undefined)
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
       setBackgroundImageError(undefined)
@@ -2643,7 +2515,7 @@ export function App({
       setHistory((current) => replaceSourceHistory(current, selected.source, selected.origin))
       setReadOnlyProject(undefined)
       setSourceView('image')
-      syncTextDraftFromProject(undefined)
+      textDraftLifecycle.reset(undefined)
       setBackgroundDraft(undefined)
       setBackgroundError(undefined)
       setBackgroundImageError(undefined)
@@ -2663,14 +2535,17 @@ export function App({
 
   function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || !textDraftDirty || textCompilation.state !== 'ready') return
+    const source = textDraftLifecycle.sourceForApply(busy)
+    if (!source) return
     discardCompareBaseline()
     userActionGeneration.current += 1
     clearSupersededSourceImport()
     setSelectingExampleId(undefined)
     setError(undefined)
     try {
-      setHistory(replaceSourceHistory(history, textCompilation.source, { kind: 'text' }))
+      const next = replaceSourceHistory(history, source, { kind: 'text' })
+      textDraftLifecycle.acceptApplied(next.present)
+      setHistory(next)
       setReadOnlyProject(undefined)
       setSourceView('text')
       setBackgroundDraft(undefined)
@@ -2892,7 +2767,7 @@ export function App({
         setSavedProject(undefined)
         setReadOnlyProject(opened)
         setSourceView('icons')
-        syncTextDraftFromProject(undefined)
+        textDraftLifecycle.reset(undefined)
         try {
           await recovery.clear()
           updateStatus(workbenchMessage('status.projectOpenedReadOnly', { name: opened.name, schema: opened.schemaVersion }))
@@ -2910,7 +2785,7 @@ export function App({
         }
         setReadOnlyProject(undefined)
         setSourceView(sourceViewForProject(opened.project))
-        syncTextDraftFromProject(opened.project)
+        textDraftLifecycle.reset(opened.project)
         setBackgroundDraft(undefined)
         setBackgroundError(undefined)
         setBackgroundImageError(undefined)
@@ -2953,7 +2828,7 @@ export function App({
       setSavedProject(undefined)
       setReadOnlyProject(undefined)
       setSourceView('icons')
-      syncTextDraftFromProject(undefined)
+      textDraftLifecycle.reset(undefined)
       setActiveTarget('android')
       setTargetScopes(defaultTargetScopes)
       setCustomizeOpen(false)
@@ -3179,6 +3054,7 @@ export function App({
     clearSupersededSourceImport()
     setSelectingExampleId(undefined)
     const next = undoProject(history)
+    textDraftLifecycle.reconcile(next.present)
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
     setHistory(next)
     if (!next.present.enabledTargets.includes(activeTarget)) {
@@ -3187,7 +3063,6 @@ export function App({
     }
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
       setSourceView(sourceViewForProject(next.present))
-      syncTextDraftFromProject(next.present)
     }
     setBackgroundDraft(undefined)
     setBackgroundError(undefined)
@@ -3201,6 +3076,7 @@ export function App({
     clearSupersededSourceImport()
     setSelectingExampleId(undefined)
     const next = redoProject(history)
+    textDraftLifecycle.reconcile(next.present)
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
     setHistory(next)
     if (!next.present.enabledTargets.includes(activeTarget)) {
@@ -3209,7 +3085,6 @@ export function App({
     }
     if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
       setSourceView(sourceViewForProject(next.present))
-      syncTextDraftFromProject(next.present)
     }
     setBackgroundDraft(undefined)
     setBackgroundError(undefined)
@@ -4298,31 +4173,9 @@ export function App({
                 ? 'source-text-status'
                 : 'source-text-rule source-text-status'}
               aria-invalid={textCompilation.state === 'error'}
-              onChange={(event) => {
-                const value = event.target.value
-                textDraftGeneration.current += 1
-                textDraftRef.current = value
-                setTextDraft(value)
-                if (textCompositionCommit.current === value) {
-                  textCompositionCommit.current = undefined
-                  return
-                }
-                textCompositionCommit.current = undefined
-                if (!textComposing.current) compileTextDraft(value, textFontId, textSpacingDraft)
-              }}
-              onCompositionStart={() => {
-                textCompilationGeneration.current += 1
-                textComposing.current = true
-                setTextCompositionActive(true)
-                textCompositionCommit.current = undefined
-                setTextCompilation({ state: 'idle' })
-              }}
-              onCompositionEnd={(event) => {
-                textComposing.current = false
-                setTextCompositionActive(false)
-                textCompositionCommit.current = event.currentTarget.value
-                compileTextDraft(event.currentTarget.value, textFontId, textSpacingDraft)
-              }}
+              onChange={(event) => textDraftLifecycle.edit({ text: event.target.value })}
+              onCompositionStart={() => textDraftLifecycle.beginComposition()}
+              onCompositionEnd={(event) => textDraftLifecycle.endComposition(event.currentTarget.value)}
             />
             <small id="source-text-rule">{wt('source.text.rule')}</small>
           </div>
@@ -4334,13 +4187,7 @@ export function App({
               disabled={busy || offlineFontChecking}
               aria-describedby="source-text-status"
               aria-invalid={textCompilation.state === 'error'}
-              onChange={(event) => {
-                const fontId = event.target.value
-                textDraftGeneration.current += 1
-                textFontIdRef.current = fontId
-                setTextFontId(fontId)
-                compileTextDraft(textDraft, fontId, textSpacingDraft)
-              }}
+              onChange={(event) => textDraftLifecycle.edit({ fontId: event.target.value })}
             >
               {sourceFonts.map((font) => {
                 const cached = cachedFontIds.has(font.id)
@@ -4369,13 +4216,7 @@ export function App({
               disabled={busy || offlineFontChecking}
               aria-describedby="source-text-status"
               aria-invalid={textCompilation.state === 'error'}
-              onChange={(event) => {
-                const spacing = Number(event.target.value)
-                textDraftGeneration.current += 1
-                textSpacingRef.current = spacing
-                setTextSpacingDraft(spacing)
-                compileTextDraft(textDraft, textFontId, spacing)
-              }}
+              onChange={(event) => textDraftLifecycle.edit({ letterSpacing: Number(event.target.value) })}
             >
               {sourceTextSpacingValues.map((value) => (
                 <option key={value} value={value}>{textSpacingLabel(value)}</option>
@@ -4384,7 +4225,7 @@ export function App({
           </div>
           <div className={styles.textSourceState}>
             {textCompilation.state === 'error' ? (
-              <p id="source-text-status" className={styles.textSourceError} role="alert">{displayWorkbenchCopy(textCompilation.message)}</p>
+              <p id="source-text-status" className={styles.textSourceError} role="alert">{displayWorkbenchCopy(textDraftErrorCopy(textCompilation.error))}</p>
             ) : (
               <p id="source-text-status" className={styles.textSourceStatus} aria-live="polite">
                 {offlineFontChecking
@@ -4403,7 +4244,7 @@ export function App({
           <button
             className={styles.textSourceApply}
             type="submit"
-            disabled={busy || selectedFontUnavailableOffline || !textDraftDirty || textCompilation.state !== 'ready'}
+            disabled={selectedFontUnavailableOffline || !textDraftLifecycle.sourceForApply(busy)}
           >
             {project?.source.kind === 'text' ? wt('source.text.update') : wt('source.text.use')}
           </button>
