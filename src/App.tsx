@@ -11,7 +11,6 @@ import {
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
-  type SyntheticEvent,
 } from 'react'
 import styles from './App.module.css'
 import { IconError } from './core/IconError'
@@ -88,16 +87,10 @@ import { countGraphemeClusters } from './source-text/graphemes'
 import { isFontAssetCached } from './pwa/font-cache'
 import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
 import {
-  acquireArtifactGalleryOwner,
-  nextArtifactGalleryLeaseId,
-  notifyArtifactGalleryPreviewPaintConsumed,
   performanceMetricNames,
   readArtifactGalleryQualificationContext,
-  recordArtifactGalleryObjectUrl,
   recordArtifactGalleryMeasure,
   recordPerformanceMeasure,
-  releaseArtifactGalleryOwner,
-  type ArtifactGalleryLeaseIdentity,
 } from './performance/metrics'
 import {
   createSourceIconsService,
@@ -147,6 +140,7 @@ import {
   type ArtifactGalleryEntry,
   type ArtifactGalleryProjection,
 } from './presentation/artifact-gallery'
+import { useArtifactPreview } from './presentation/use-artifact-preview'
 import { useDeliveryLifecycle } from './presentation/use-delivery-lifecycle'
 import {
   reconcileDownloadReviewTreeItemId,
@@ -734,16 +728,6 @@ type PendingDoctorFix = Readonly<{
   previousScopes: Readonly<Record<Target, TargetScope>>
   previousCustomizeOpen: boolean
 }>
-type ArtifactPreviewState = Readonly<{
-  attemptId: string
-  projectIdentity: string
-  generation: number
-  artifactIdentity: string
-  leaseId: string
-  target: Target
-  visibleStartedAt?: number
-  url: string
-}>
 type PendingArtifactGallerySelection = Readonly<{
   startedAt: number
   operation: 'target' | 'artifact'
@@ -1051,7 +1035,6 @@ export function App({
   const [downloadScopeOpen, setDownloadScopeOpen] = useState(false)
   const [shareReturnFocusRevision, setShareReturnFocusRevision] = useState(0)
   const [selectedArtifactIdentity, setSelectedArtifactIdentity] = useState<string>()
-  const [artifactPreview, setArtifactPreview] = useState<ArtifactPreviewState>()
   const [doctorFixRevision, setDoctorFixRevision] = useState(0)
   const [activeTarget, setActiveTarget] = useState<Target>('android')
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
@@ -1105,11 +1088,6 @@ export function App({
   const userActionGeneration = useRef(0)
   const sourceImportingRef = useRef(false)
   const sourceDragDepth = useRef(0)
-  const artifactPreviewRef = useRef<ArtifactPreviewState | undefined>(undefined)
-  const artifactPreviewFrames = useRef<Readonly<{
-    first: number
-    second?: number
-  }> | undefined>(undefined)
   const pendingArtifactGallerySelection = useRef<PendingArtifactGallerySelection | undefined>(undefined)
   const artifactGallerySelectionFrames = useRef<Readonly<{
     first: number
@@ -1146,7 +1124,6 @@ export function App({
       case 'reset':
       case 'inspection-changed':
         setSelectedArtifactIdentity(undefined)
-        setArtifactPreview(undefined)
         break
       case 'preparing':
         pendingArtifactGalleryQualificationEdit.current = undefined
@@ -1202,8 +1179,7 @@ export function App({
     onEvent: receiveDeliveryEvent,
     isProjectCurrent: (candidate) => historyRef.current?.present === candidate,
   })
-  const { doctor: doctorResult, gallery: artifactGallery, downloadReview, warningReview,
-    prepareTimingRevision: artifactGalleryPrepareTimingRevision } = deliverySnapshot
+  const { doctor: doctorResult, gallery: artifactGallery, downloadReview, warningReview } = deliverySnapshot
   const activity = deliverySnapshot.downloading ? 'export' : otherActivity
 
   const t = createTranslator(displayLocale)
@@ -1572,177 +1548,27 @@ export function App({
     selectedArtifact?.entry.artifactIdentity,
   ])
 
-  useLayoutEffect(() => {
-    artifactPreviewRef.current = artifactPreview
-  }, [artifactPreview])
-
-  useEffect(() => () => {
-    const pending = artifactPreviewFrames.current
-    if (!pending) return
-    window.cancelAnimationFrame(pending.first)
-    if (pending.second !== undefined) window.cancelAnimationFrame(pending.second)
-    artifactPreviewFrames.current = undefined
-  }, [artifactPreview])
-
-  useEffect(() => {
-    console.warn('[EFFDIAG] preview effect run phase=', artifactPreviewPhase, 'hasAttempt=', !!artifactPreviewAttempt)
-    if (
-      artifactPreviewPhase !== 'prepared'
-      || !artifactPreviewAttempt
-      || !artifactPreviewIdentity
-      || !artifactPreviewMediaType
-      || artifactPreviewByteLength === undefined
-      || !artifactPreviewIsDisplayable
-      || typeof URL.createObjectURL !== 'function'
-      || typeof URL.revokeObjectURL !== 'function'
-    ) return
-    const run = delivery.observe()
-    const qualificationTiming = run?.attempt === artifactPreviewAttempt
-      && run.target === activeTarget
-      ? run.qualificationTiming
-      : undefined
-    const leaseIdentity: ArtifactGalleryLeaseIdentity = {
-      generation: artifactPreviewAttempt.generation,
-      attemptId: artifactPreviewAttempt.attemptId,
-      artifactIdentity: artifactPreviewIdentity,
-      leaseId: nextArtifactGalleryLeaseId(),
-    }
-    const sourceBytes = artifactPreviewAttempt.readArtifactBytes(artifactPreviewIdentity)
-    if (!sourceBytes || sourceBytes.byteLength !== artifactPreviewByteLength) return
-    const qualificationEnabled = Boolean(readArtifactGalleryQualificationContext())
-    if (qualificationEnabled) {
-      acquireArtifactGalleryOwner({
-        ...leaseIdentity,
-        role: 'read-copy',
-        byteLength: sourceBytes.byteLength,
-        payload: sourceBytes,
-      })
-    }
-    console.warn('[EFFDIAG] preview effect BODY ran, preparedAt=', qualificationTiming?.activeTargetPreparedAt)
-    const blobBytes = Uint8Array.from(sourceBytes)
-    if (qualificationEnabled) {
-      acquireArtifactGalleryOwner({
-        ...leaseIdentity,
-        role: 'staging-copy',
-        byteLength: blobBytes.byteLength,
-        payload: blobBytes,
-      })
-    }
-    const blob = new Blob([blobBytes.buffer], { type: artifactPreviewMediaType })
-    if (blob.size !== artifactPreviewByteLength) {
-      releaseArtifactGalleryOwner({ ...leaseIdentity, role: 'read-copy' })
-      releaseArtifactGalleryOwner({ ...leaseIdentity, role: 'staging-copy' })
-      return
-    }
-    if (qualificationEnabled) {
-      acquireArtifactGalleryOwner({
-        ...leaseIdentity,
-        role: 'blob',
-        byteLength: blob.size,
-        payload: blob,
-      })
-    }
-    let url: string
-    try {
-      url = URL.createObjectURL(blob)
-    } catch (caught) {
-      releaseArtifactGalleryOwner({ ...leaseIdentity, role: 'read-copy' })
-      releaseArtifactGalleryOwner({ ...leaseIdentity, role: 'staging-copy' })
-      releaseArtifactGalleryOwner({ ...leaseIdentity, role: 'blob' })
-      throw caught
-    }
-    if (qualificationEnabled) recordArtifactGalleryObjectUrl(leaseIdentity, 'publish')
-    releaseArtifactGalleryOwner({ ...leaseIdentity, role: 'read-copy' })
-    releaseArtifactGalleryOwner({ ...leaseIdentity, role: 'staging-copy' })
-    let active = true
-    void Promise.resolve().then(() => {
-      if (!active) return
-      console.warn('[EFFDIAG] setArtifactPreview vsi=', qualificationTiming?.activeTargetPreparedAt)
-      setArtifactPreview({
-        attemptId: artifactPreviewAttempt.attemptId,
-        projectIdentity: artifactPreviewAttempt.projectIdentity,
-        generation: artifactPreviewAttempt.generation,
-        artifactIdentity: artifactPreviewIdentity,
-        leaseId: leaseIdentity.leaseId,
-        target: activeTarget,
-        ...(qualificationTiming?.activeTargetPreparedAt !== undefined
-          ? { visibleStartedAt: qualificationTiming.activeTargetPreparedAt }
-          : {}),
-        url,
-      })
-    })
-    return () => {
-      active = false
-      URL.revokeObjectURL(url)
-      if (qualificationEnabled) recordArtifactGalleryObjectUrl(leaseIdentity, 'revoke')
-      releaseArtifactGalleryOwner({ ...leaseIdentity, role: 'blob' })
-    }
-  }, [
+  const previewRun = delivery.observe()
+  const previewPreparedAt = previewRun?.attempt?.attemptId === artifactPreviewAttempt?.attemptId
+    && previewRun?.attempt?.generation === artifactPreviewAttempt?.generation
+    && previewRun?.attempt?.projectIdentity === artifactPreviewAttempt?.projectIdentity
+    && previewRun?.target === activeTarget
+    ? previewRun?.qualificationTiming?.activeTargetPreparedAt
+    : undefined
+  const { preview: artifactPreview, imageLoaded: handleArtifactPreviewLoad } = useArtifactPreview(
+    artifactPreviewPhase === 'prepared' && artifactPreviewAttempt && artifactPreviewIdentity
+      && artifactPreviewMediaType && artifactPreviewByteLength !== undefined && artifactPreviewIsDisplayable
+      ? {
+          reader: artifactPreviewAttempt,
+          target: activeTarget,
+          artifactIdentity: artifactPreviewIdentity,
+          mediaType: artifactPreviewMediaType,
+          byteLength: artifactPreviewByteLength,
+          visibleStartedAt: previewPreparedAt,
+        }
+      : undefined,
     delivery,
-    artifactPreviewAttempt,
-    artifactPreviewByteLength,
-    artifactPreviewIdentity,
-    artifactPreviewIsDisplayable,
-    artifactPreviewMediaType,
-    artifactPreviewPhase,
-    activeTarget,
-    artifactGalleryPrepareTimingRevision,
-  ])
-
-  function handleArtifactPreviewLoad(
-    event: SyntheticEvent<HTMLImageElement>,
-    preview: ArtifactPreviewState,
-  ): void {
-    const image = event.currentTarget
-    if (!image.complete || image.naturalWidth <= 0) return
-    const run = delivery.observe()
-    if (
-      !run
-      || run.attempt?.attemptId !== preview.attemptId
-      || run.attempt.generation !== preview.generation
-      || run.target !== preview.target
-      || artifactPreviewRef.current !== preview
-    ) return
-    // Attempt-8 (issue #204, browser-side diagnosis in
-    // .scratch/decisions/j-diagnosis.md): the two-rAF confirmation runs for
-    // every current-run preview (not only under qualification context) so the
-    // delivery scheduler's preview-paint handshake can release for real users;
-    // the qualification measure recording keeps its own guards below.
-    const first = window.requestAnimationFrame(() => {
-      const second = window.requestAnimationFrame(() => {
-        artifactPreviewFrames.current = undefined
-        notifyArtifactGalleryPreviewPaintConsumed()
-        const currentRun = delivery.observe()
-        const timing = currentRun?.qualificationTiming
-        if (
-          currentRun?.attempt !== run.attempt
-          || artifactPreviewRef.current !== preview
-          || !image.isConnected
-          || !image.complete
-          || image.naturalWidth <= 0
-          || preview.visibleStartedAt === undefined
-          || !timing
-          || timing.previewVisibleConsumed
-        ) return
-        if (!run.attempt || !delivery.consumePreviewVisible(run.attempt)) return
-        recordArtifactGalleryMeasure(
-          performanceMetricNames.artifactGalleryCompletedPreviewVisible,
-          preview.visibleStartedAt as number,
-          performance.now(),
-          {
-            projectIdentity: preview.projectIdentity,
-            attemptId: preview.attemptId,
-            generation: preview.generation,
-            target: preview.target,
-            artifactIdentity: preview.artifactIdentity,
-            leaseId: preview.leaseId,
-          },
-        )
-      })
-      artifactPreviewFrames.current = { first, second }
-    })
-    artifactPreviewFrames.current = { first }
-  }
+  )
 
   const activeDownloadReview = downloadReview && downloadReview.project === project
     ? downloadReview
@@ -5317,9 +5143,14 @@ export function App({
                         && artifactPreview.attemptId === activeArtifactGallery.attempt?.attemptId
                         && artifactPreview.artifactIdentity === selectedArtifact.entry.artifactIdentity ? (
                           <img
+                            key={artifactPreview.leaseId}
+                            data-preview-attempt-id={artifactPreview.attemptId}
+                            data-preview-generation={artifactPreview.generation}
+                            data-preview-artifact-identity={artifactPreview.artifactIdentity}
+                            data-preview-lease-id={artifactPreview.leaseId}
                             src={artifactPreview.url}
                             alt={wt('gallery.previewAlt', { path: selectedArtifact.archivePath })}
-                            onLoad={(event) => handleArtifactPreviewLoad(event, artifactPreview)}
+                            onLoad={(event) => handleArtifactPreviewLoad(artifactPreview, event.currentTarget)}
                           />
                         ) : isBrowserDisplayableArtifact(selectedArtifact.entry) ? (
                           <span aria-live="polite">{wt('gallery.preparing')}</span>
