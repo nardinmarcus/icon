@@ -1,27 +1,27 @@
 import type { Page } from '@playwright/test'
 
+// Optional Manifest review: File → "Review files, then download" opens the
+// Download Review for the current attempt and pauses until confirmation.
 export async function openDownloadReview(
   page: Page,
   locale: 'en' | 'zh-CN' = 'en',
 ): Promise<void> {
   const labels = locale === 'en'
-    ? { download: 'Download ZIP', dialog: 'Download targets', compile: /^Compile/ }
-    : { download: '下载 ZIP', dialog: '下载目标', compile: /^编译/ }
+    ? { menu: 'File', review: 'Review files, then download' }
+    : { menu: '文件', review: '先检查文件再下载' }
 
-  await page.getByRole('button', { name: labels.download }).click()
-  const scope = page.getByRole('dialog', { name: labels.dialog })
-  await scope.getByRole('button', { name: labels.compile }).click()
+  const fileMenu = page.locator('details').filter({ has: page.getByText(labels.menu, { exact: true }) })
+  if (!(await fileMenu.evaluate((element) => (element as HTMLDetailsElement).open))) {
+    await fileMenu.locator('summary').click()
+  }
+  await page.getByRole('button', { name: labels.review }).click()
 }
 
+// One-click delivery: Download ZIP compiles every Enabled Target and hands off
+// the atomic ZIP when Icon Doctor has no blocking errors or unreviewed warnings.
 export async function compileEnabledTargets(
   page: Page,
   locale: 'en' | 'zh-CN' = 'en',
 ): Promise<void> {
-  await openDownloadReview(page, locale)
-  const review = page.getByRole('dialog', {
-    name: locale === 'en' ? 'Download Review' : '下载复核',
-  })
-  await review.getByRole('button', {
-    name: locale === 'en' ? 'Confirm & Download' : '确认并下载',
-  }).click()
+  await page.getByRole('button', { name: locale === 'en' ? 'Download ZIP' : '下载 ZIP' }).click()
 }

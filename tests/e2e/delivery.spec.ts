@@ -985,7 +985,6 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     status: 'passed',
     project: { catalog: { intent: { provider: 'lucide', iconId: 'air-vent', variant: 'outline' } } },
   })
-  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   const selfContainedContext = await browser.newContext()
   try {
@@ -1105,7 +1104,6 @@ test('isolates one exact sparse scale edit through project, recovery, Preview, D
     const zipBytes = await downloadBytes(await download)
     const entries = unzipSync(zipBytes)
     await expect(page.getByText('Last export passed')).toBeVisible()
-    await page.getByRole('button', { name: 'Close Download Review' }).click()
     return {
       entries,
       artifactHashes: artifactEntryHashes(entries),
@@ -1702,7 +1700,6 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   const firstDoctor = new TextDecoder().decode(firstEntries['icon-doctor.json'])
   const firstArtifactHashes = artifactEntryHashes(firstEntries)
   await expect(page.getByText('Last export passed')).toBeVisible()
-  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   const guides = page.getByRole('button', { name: 'Calibration guides' })
   await guides.click()
@@ -1782,7 +1779,6 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
     const zipBytes = await downloadBytes(await download)
     const entries = unzipSync(zipBytes)
     await expect(page.getByText('Last export passed')).toBeVisible()
-    await page.getByRole('button', { name: 'Close Download Review' }).click()
     return {
       doctor: new TextDecoder().decode(entries['icon-doctor.json']),
       artifactHashes: artifactEntryHashes(entries),
@@ -2136,7 +2132,6 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
     license: 'CC0-1.0',
   })
   expect(Object.keys(sampleEntries).some((entry) => entry.includes('source-examples'))).toBe(false)
-  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   await imageTab.click()
   await page.getByLabel('Choose source image').setInputFiles(
@@ -2152,7 +2147,6 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   }
   expect(uploadReport.project.sourceOrigin).toEqual({ kind: 'upload' })
   expect(artifactEntryHashes(uploadEntries)).toEqual(artifactEntryHashes(sampleEntries))
-  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
@@ -2287,7 +2281,6 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   expect(textEntries['android/res/mipmap-mdpi/ic_launcher_monochrome.png']).toBeDefined()
   expect(textEntries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
   expect(textEntries['android/res/drawable/ic_launcher_monochrome.xml']).toBeUndefined()
-  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   const savePromise = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
@@ -2429,7 +2422,6 @@ test('imports, exports, saves, and reopens a full safe SVG through the internal 
     background: 'eligible',
     monochrome: 'ineligible:raster-source',
   })
-  await page.getByRole('button', { name: 'Close Download Review' }).click()
 
   const savePromise = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')

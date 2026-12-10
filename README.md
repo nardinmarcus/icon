@@ -58,7 +58,7 @@ You bring an existing mark (catalog icon, image, safe SVG, or short ASCII text),
 3. Adjust foreground scale / position / padding / trim, background, and deterministic effects as needed.
 4. Switch targets or Scenario Gallery entries to inspect governed masks, safe zones, and platform contexts.
 5. Inspect real active-target files in Artifact Gallery, then run through **Icon Doctor** and fix blockers.
-6. Open **Download Review** to inspect intermediate pending / failed / ready Manifest state; confirm only the final all-ready tree, then finalize the atomic ZIP for every enabled target.
+6. Click **Download ZIP** to compile and download the atomic ZIP for every enabled target in one step. Blocking errors and unreviewed warnings stop the download and point to the cause; **File → Review files, then download** optionally opens the Manifest-backed Download Review first.
 7. Optionally **Save** or **Share** the same canonical `.icon-project` bytes to continue elsewhere.
 
 The Workbench UI is available in English and Simplified Chinese. Machine identifiers, serialized contracts, Artifact paths, packaged files, and copied diagnostics remain canonical English.

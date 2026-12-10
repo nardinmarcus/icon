@@ -59,18 +59,12 @@ async function downloadBytes(download) {
   return Buffer.concat(chunks)
 }
 
-// Downloads one product ZIP through the current Download Review confirmation
-// flow (mirrors tests/e2e/helpers/download-flow.ts): 'Download ZIP' opens the
-// Download targets scope dialog, the Compile action opens the immutable
-// Download Review, and 'Confirm & Download' delivers the attempt — pausing on
-// the expected warning review when the scenario produces Doctor warnings.
+// Downloads one product ZIP through the one-click Download flow (#286; mirrors
+// tests/e2e/helpers/download-flow.ts): 'Download ZIP' compiles and delivers the
+// attempt directly — pausing on the expected warning review when the scenario produces Doctor warnings.
 async function downloadProductZip(page, scenario, expectedWarningCount) {
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download ZIP' }).click()
-  const scope = page.getByRole('dialog', { name: 'Download targets' })
-  await scope.getByRole('button', { name: /^Compile/ }).click()
-  const review = page.getByRole('dialog', { name: 'Download Review' })
-  await review.getByRole('button', { name: 'Confirm & Download' }).click()
   const reviewButtons = page.getByRole('button', { name: /^Review warning:/ })
   if (expectedWarningCount > 0) {
     await reviewButtons.first().waitFor()

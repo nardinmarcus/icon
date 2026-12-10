@@ -58,7 +58,7 @@ Icon 是给开发者用的 **App 图标编译器与校验器**，不是通用 Lo
 3. 按需调整前景缩放 / 位置 / padding / trim、背景和确定性效果。
 4. 切换 target 或 Scenario Gallery entry，检查受治理的遮罩、安全区和平台 context。
 5. 在 Artifact Gallery 检查真实 active-target files，再过一遍 **Icon Doctor** 并修复阻断项。
-6. 打开 **Download Review** 检查 intermediate pending / failed / ready Manifest 状态；只确认 final all-ready tree，再 finalize 全部已启用目标的原子 ZIP。
+6. 点击 **下载 ZIP**，一步编译并下载全部已启用目标的原子 ZIP。有阻断错误或未复核的警告时会停下并定位原因；如需先看文件清单，可用 **文件 → 先检查文件再下载** 打开 Manifest-backed Download Review。
 7. 需要续作时 **Save** 或 **Share** 同一组 canonical `.icon-project` bytes。
 
 Workbench UI 支持 English 与简体中文。Machine identifier、serialized contract、Artifact path、packaged file 和 copied diagnostics 保持 canonical English。

@@ -510,11 +510,8 @@ const english = {
   'livePreflight.ready': ({ identity }) => `Partial advisory for current immutable project snapshot · ${identity}`,
   'livePreflight.rejected': () => 'The partial Live Preflight failed for the current immutable project snapshot. The project is unchanged; complete Icon Doctor remains the sole Download-readiness authority.',
   'livePreflight.noIssues': () => 'No issues from the declared partial rules for this snapshot.',
-  'downloadScope.title': () => 'Download targets',
-  'downloadScope.description': () => 'Confirm the Enabled Targets for this project. Changes here also update Preview and Icon Doctor before one atomic ZIP is compiled.',
-  'downloadScope.compile': ({ targets }) => `Compile ${targets}`,
-  'downloadScope.cancel': () => 'Cancel',
   'downloadScope.included': () => 'Included',
+  'downloadReview.reviewFirst': () => 'Review files, then download',
   'downloadScope.excluded': () => 'Off',
   'downloadReview.title': () => 'Download Review',
   'downloadReview.eyebrow': () => 'Immutable Delivery Manifest',
@@ -786,7 +783,6 @@ type ParameterizedWorkbenchMessageValues = {
   'extras.entryFacts': Readonly<{ width: number; height: number; count: number }>
   'extras.svgEntryFacts': Readonly<{ width: number; height: number; count: number }>
   'livePreflight.ready': Readonly<{ identity: string }>
-  'downloadScope.compile': Readonly<{ targets: string }>
   'downloadReview.summary': Readonly<{ revision: number; count: number }>
   'downloadReview.targetCount': Readonly<{ count: number }>
   'downloadReview.failure': Readonly<{ phase: string; code: string }>
@@ -1219,11 +1215,8 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'livePreflight.ready': ({ identity }) => `当前不可变项目快照的部分建议 · ${identity}`,
   'livePreflight.rejected': () => '当前不可变项目快照的部分实时预检失败。项目未改变；完整 Icon Doctor 仍是下载就绪性的唯一权威。',
   'livePreflight.noIssues': () => '此快照的已声明部分规则未发现问题。',
-  'downloadScope.title': () => '下载目标',
-  'downloadScope.description': () => '确认此项目的已启用目标。这里的更改也会同步更新预览和 Icon Doctor，然后编译一个原子 ZIP。',
-  'downloadScope.compile': ({ targets }) => `编译 ${targets}`,
-  'downloadScope.cancel': () => '取消',
   'downloadScope.included': () => '已包含',
+  'downloadReview.reviewFirst': () => '先检查文件再下载',
   'downloadScope.excluded': () => '关闭',
   'downloadReview.title': () => '下载复核',
   'downloadReview.eyebrow': () => '不可变交付清单',

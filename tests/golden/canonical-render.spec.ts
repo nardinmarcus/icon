@@ -86,15 +86,10 @@ test('matches the pinned canonical pixels and artifact bytes', async ({ page, br
   })
   await expect(page.getByText(`Preview · ${baseline.fixture.previewTarget[0].toUpperCase()}${baseline.fixture.previewTarget.slice(1)} / ${baseline.fixture.previewScope[0].toUpperCase()}${baseline.fixture.previewScope.slice(1)}`)).toBeVisible()
 
-  // Download through the current Download Review confirmation flow (Download
-  // targets scope -> Compile -> 'Confirm & Download'); the pinned golden bytes
-  // are produced by the same deterministic delivery attempt as before.
+  // Download through the one-click Download flow (#286); the pinned golden
+  // bytes are produced by the same deterministic delivery attempt as before.
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download ZIP' }).click()
-  const scope = page.getByRole('dialog', { name: 'Download targets' })
-  await scope.getByRole('button', { name: /^Compile/ }).click()
-  const review = page.getByRole('dialog', { name: 'Download Review' })
-  await review.getByRole('button', { name: 'Confirm & Download' }).click()
   const reviewButtons = page.getByRole('button', { name: /^Review warning:/ })
   const outcome = await Promise.race([
     downloadPromise.then(() => 'download' as const),
