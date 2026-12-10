@@ -1032,7 +1032,6 @@ export function App({
   const [extrasProgress, setExtrasProgress] = useState<ExtrasProgressFacts>()
   const [extrasHeartbeat, setExtrasHeartbeat] = useState(0)
   const [doctorExpanded, setDoctorExpanded] = useState(false)
-  const [downloadScopeOpen, setDownloadScopeOpen] = useState(false)
   const [shareReturnFocusRevision, setShareReturnFocusRevision] = useState(0)
   const [selectedArtifactIdentity, setSelectedArtifactIdentity] = useState<string>()
   const [doctorFixRevision, setDoctorFixRevision] = useState(0)
@@ -1078,7 +1077,6 @@ export function App({
   const previewContextRef = useRef<HTMLSpanElement>(null)
   const doctorHeadingRef = useRef<HTMLHeadingElement>(null)
   const downloadButtonRef = useRef<HTMLButtonElement>(null)
-  const downloadScopeHeadingRef = useRef<HTMLHeadingElement>(null)
   const downloadReviewHeadingRef = useRef<HTMLHeadingElement>(null)
   const downloadReviewTreeRef = useRef<HTMLDivElement>(null)
   const previousDownloadReviewTreeFocusId = useRef<string | undefined>(undefined)
@@ -1583,10 +1581,6 @@ export function App({
         activeDownloadReview.phase === 'complete',
       )
     : undefined
-
-  useLayoutEffect(() => {
-    if (downloadScopeOpen) downloadScopeHeadingRef.current?.focus({ preventScroll: true })
-  }, [downloadScopeOpen])
 
   useLayoutEffect(() => {
     if (!pendingDownloadReviewFocus.current || !activeDownloadReview) return
@@ -2451,18 +2445,13 @@ export function App({
   function handleDownload() {
     if (!project || busy || !pwa.canExport()) return
     setError(undefined)
-    setDownloadScopeOpen(true)
-  }
-
-  function handleCloseDownloadScope() {
-    setDownloadScopeOpen(false)
-    window.setTimeout(() => downloadButtonRef.current?.focus({ preventScroll: true }), 0)
-  }
-
-  function handleCompileDownload() {
-    if (!project || busy || !pwa.canExport()) return
-    setDownloadScopeOpen(false)
     void delivery.download()
+  }
+
+  function handleReviewDownload() {
+    if (!project || busy || !pwa.canExport()) return
+    setError(undefined)
+    void delivery.download({ review: true })
   }
 
   function handleCancelExport(event: ReactMouseEvent<HTMLButtonElement>) {
@@ -3326,7 +3315,7 @@ export function App({
       case 'download-review.open':
         return !activeDownloadReview
       case 'help.open':
-        return helpOpen || downloadScopeOpen
+        return helpOpen
       case 'doctor.open':
         return false
     }
@@ -3358,7 +3347,7 @@ export function App({
     eventTarget: EventTarget | null,
     startedAt?: number,
   ): boolean {
-    const dialogOpen = helpOpen || downloadScopeOpen || Boolean(activeDownloadReview)
+    const dialogOpen = helpOpen || Boolean(activeDownloadReview)
     const blockedReason = blockedReasonForWorkbenchCommand(command, {
       invocation,
       textEntry: isEditableControl(eventTarget),
@@ -3556,6 +3545,16 @@ export function App({
     </section>
   ) : null
 
+  const downloadDisabled = !project
+    || textDraftDirty
+    || activeTextUnready
+    || activeArtifactGallery?.phase === 'editing'
+    || activeArtifactGallery?.phase === 'out-of-scope'
+    || activeArtifactGallery?.phase === 'cancelled'
+    || activeArtifactGallery?.phase === 'failed'
+    || (activity !== 'export' && pwa.updatePolicy.state !== 'clear')
+    || (busy && activity !== 'export')
+
   const projectActions = (
     <details className={styles.fileMenu}>
       <summary>{t('project.menu')}</summary>
@@ -3604,6 +3603,16 @@ export function App({
           aria-describedby={error?.surface === 'project' && error.projectControl === 'clear' ? 'project-action-error' : undefined}
         >
           {activity === 'clear' ? t('project.clearing') : t('project.clear')}
+        </button>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.currentTarget.closest('details')?.removeAttribute('open')
+            handleReviewDownload()
+          }}
+          disabled={downloadDisabled || activity === 'export'}
+        >
+          {wt('downloadReview.reviewFirst')}
         </button>
         {error?.surface === 'project' ? (
           <p id="project-action-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p>
@@ -5544,17 +5553,7 @@ export function App({
       ref={downloadButtonRef}
       className={styles.download}
       type="button"
-      disabled={
-        !project
-        || textDraftDirty
-        || activeTextUnready
-        || activeArtifactGallery?.phase === 'editing'
-        || activeArtifactGallery?.phase === 'out-of-scope'
-        || activeArtifactGallery?.phase === 'cancelled'
-        || activeArtifactGallery?.phase === 'failed'
-        || (activity !== 'export' && pwa.updatePolicy.state !== 'clear')
-        || (busy && activity !== 'export')
-      }
+      disabled={downloadDisabled}
       aria-describedby={pwa.updatePolicy.state === 'clear' ? undefined : 'export-policy-message'}
       onClick={activity === 'export' ? handleCancelExport : handleDownload}
     >
@@ -5689,88 +5688,6 @@ export function App({
       </div>
     </section>
   )
-
-  const downloadScopeTargetNames = targets
-    .filter(({ id }) => project?.enabledTargets.includes(id))
-    .map(({ name }) => name)
-    .join(' · ')
-  const downloadScopePanel = downloadScopeOpen && project ? (
-    <div
-      className={styles.downloadScopeBackdrop}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) handleCloseDownloadScope()
-      }}
-    >
-      <section
-        className={styles.downloadScope}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="download-scope-title"
-        aria-describedby="download-scope-description"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            handleCloseDownloadScope()
-            return
-          }
-          if (event.key !== 'Tab') return
-          const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('input:not(:disabled), button:not(:disabled)')]
-          if (controls.length === 0) return
-          const first = controls[0]
-          const last = controls[controls.length - 1]
-          const activeControl = controls.includes(document.activeElement as HTMLElement)
-          if (event.shiftKey && (!activeControl || document.activeElement === first)) {
-            event.preventDefault()
-            last.focus()
-          } else if (!event.shiftKey && (!activeControl || document.activeElement === last)) {
-            event.preventDefault()
-            first.focus()
-          }
-        }}
-      >
-        <header className={styles.downloadScopeHeader}>
-          <h2 id="download-scope-title" ref={downloadScopeHeadingRef} tabIndex={-1}>
-            {wt('downloadScope.title')}
-          </h2>
-          <p id="download-scope-description">{wt('downloadScope.description')}</p>
-        </header>
-        <ul className={styles.downloadScopeTargets} aria-label={wt('targets.heading')}>
-          {targets.map((target) => {
-            const enabled = project.enabledTargets.includes(target.id)
-            return (
-              <li key={target.id} data-enabled={enabled}>
-                <label>
-                  <input
-                    type="checkbox"
-                    aria-label={wt('targets.includeLabel', { target: target.name })}
-                    checked={enabled}
-                    disabled={busy || (enabled && enabledSupportedTargets.length === 1)}
-                    onChange={(event) => handleTargetEnabled(target.id, event.target.checked)}
-                  />
-                  <span>
-                    <strong>{target.name}</strong>
-                    <small>{target.detail}</small>
-                  </span>
-                  <em>{enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}</em>
-                </label>
-              </li>
-            )
-          })}
-        </ul>
-        <div className={styles.downloadScopeActions}>
-          <button type="button" onClick={handleCloseDownloadScope}>{wt('downloadScope.cancel')}</button>
-          <button
-            type="button"
-            className={styles.downloadScopeCompile}
-            disabled={!downloadScopeTargetNames || busy}
-            onClick={() => { void handleCompileDownload() }}
-          >
-            {wt('downloadScope.compile', { targets: downloadScopeTargetNames })}
-          </button>
-        </div>
-      </section>
-    </div>
-  ) : null
 
   const downloadReviewPanel = activeDownloadReview && !activeWarningReview && downloadReviewProjection ? (
     <aside
@@ -6422,7 +6339,7 @@ export function App({
           <button
             className={styles.commandPaletteButton}
             type="button"
-            disabled={helpOpen || downloadScopeOpen || Boolean(activeDownloadReview)}
+            disabled={helpOpen || Boolean(activeDownloadReview)}
             onClick={(event) => dispatchWorkbenchCommand({ id: 'help.open' }, 'visible', event.currentTarget)}
           >
             <kbd aria-hidden="true">⌘K</kbd>
@@ -6479,7 +6396,7 @@ export function App({
             className={styles.toolbarButton}
             type="button"
             aria-label={wt('commands.help.title')}
-            disabled={helpOpen || downloadScopeOpen || Boolean(activeDownloadReview)}
+            disabled={helpOpen || Boolean(activeDownloadReview)}
             onClick={(event) => dispatchWorkbenchCommand({ id: 'help.open' }, 'visible', event.currentTarget)}
           >
             ?
@@ -6590,7 +6507,6 @@ export function App({
           </>
         )}
       </main>
-      {downloadScopePanel}
       {downloadReviewPanel}
       {helpPanel}
     </div>

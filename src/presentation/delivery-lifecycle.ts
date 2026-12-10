@@ -44,6 +44,7 @@ type ActiveDeliveryRun = {
   phase: ExportPhase
   state: 'preparing' | 'prepared' | 'cancelled' | 'failed' | 'complete'
   downloadRequested: boolean
+  reviewRequested: boolean
   qualificationTiming?: {
     readonly startedAt: number
     readonly target: Target
@@ -233,7 +234,7 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
       state: 'failed', project: run.project, attempt: run.reader, issues: run.issues, phase: run.phase,
     }) })
     if (!current(run)) return
-    if (run.downloadRequested && run.attempt) review(run, run.attempt.manifest, 'failed')
+    if (run.downloadRequested && run.reviewRequested && run.attempt) review(run, run.attempt.manifest, 'failed')
     event({ kind: 'failed', error, downloading: run.downloadRequested }, run)
   }
   function requestTarget(run: ActiveDeliveryRun, target: Target) {
@@ -280,7 +281,7 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
     // Assign ownership before publishing: subscribers may synchronously replace it.
     const run: ActiveDeliveryRun | undefined = project && !editing && project.enabledTargets.includes(target) ? {
       project, target, controller: new AbortController(), galleryRequestGeneration: 0,
-      issues: [], phase: 'validate', state: 'preparing', downloadRequested: false,
+      issues: [], phase: 'validate', state: 'preparing', downloadRequested: false, reviewRequested: false,
       ...(qualificationStartedAt === undefined ? {} : { qualificationTiming: {
         startedAt: qualificationStartedAt, target, activeTargetConsumed: false, allTargetsConsumed: false, previewVisibleConsumed: false,
       } }),
@@ -322,7 +323,7 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
           if (!current(run)) return
           run.manifest = manifest
           publish({ gallery: gallery(run, manifest) })
-          if (current(run) && run.downloadRequested) review(run, manifest)
+          if (current(run) && run.downloadRequested && run.reviewRequested) review(run, manifest)
         },
       })
       const { attempt } = binding
@@ -340,7 +341,7 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
       run.manifest = attempt.manifest
       publish({ gallery: gallery(run) })
       if (!current(run)) throw new DOMException('Delivery preparation was superseded.', 'AbortError')
-      if (run.downloadRequested) review(run, attempt.manifest)
+      if (run.downloadRequested && run.reviewRequested) review(run, attempt.manifest)
       if (!current(run)) throw new DOMException('Delivery preparation was superseded.', 'AbortError')
       // Keep whole-attempt and target readiness independent. Queue target inspection
       // after prepare has started, matching the existing Workbench effect handoff.
@@ -365,7 +366,7 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
         state: prepared.issues.some((issue) => issue.severity === 'warning' && !issue.confirmation?.acknowledged) ? 'reviewing' : 'prepared',
         project: run.project, attempt: run.reader, issues: prepared.issues, phase: run.phase,
       }) })
-      if (current(run) && run.downloadRequested) review(run, prepared.manifest, 'reviewing')
+      if (current(run) && run.downloadRequested && run.reviewRequested) review(run, prepared.manifest, 'reviewing')
       return { attempt, reader: run.reader, manifest: prepared.manifest, issues: prepared.issues }
     } catch (error) {
       if (!(isAbortError(error))) fail(run, error)
@@ -389,7 +390,11 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
     if (owns(run) && reason === 'critical-update') dependencies.onEvent?.({ kind: 'blocked' })
     else if (owns(run) && downloading) dependencies.onEvent?.({ kind: 'cancelled' })
   }
-  async function download() {
+  // One-click Download finalizes the prepared attempt directly. `review: true`
+  // keeps the optional Manifest review: the attempt pauses until confirmReview.
+  // Blocking Doctor errors and unreviewed warnings still stop either path.
+  async function download(options: Readonly<{ review?: boolean }> = {}) {
+    const reviewing = options.review === true
     const run = active
     if (!run || !current(run) || !input?.canExport() || snapshot.downloading
       || run.state === 'failed' || run.state === 'cancelled' || !run.preparation || !current(run)) return
@@ -397,22 +402,25 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
     const isDownloading = () => current(run) && downloadGeneration === generation
     const startedAt = performance.now()
     run.downloadRequested = true
+    run.reviewRequested = reviewing
     publish({ downloading: true, warningReview: undefined, downloadReview: undefined })
     if (!isDownloading()) return
     event({ kind: 'download-started' }, run)
     if (!isDownloading()) return
     try {
-      if (run.manifest) review(run, run.manifest)
+      if (reviewing && run.manifest) review(run, run.manifest)
       const prepared = await run.preparation
       if (!isDownloading()) return
       const { attempt, reader } = prepared
-      // Install resolvers before publication, so synchronous actions can settle them.
-      const confirmation = new Promise<boolean>((resolve) => { downloadResolver = { run, resolve } })
-      review(run, prepared.manifest, 'reviewing')
-      if (isDownloading() && downloadResolver?.run === run) event({ kind: 'review-ready' }, run)
-      const confirmed = await confirmation
-      if (!isDownloading()) return
-      if (!confirmed) { event({ kind: 'cancelled' }, run); return }
+      if (reviewing) {
+        // Install resolvers before publication, so synchronous actions can settle them.
+        const confirmation = new Promise<boolean>((resolve) => { downloadResolver = { run, resolve } })
+        review(run, prepared.manifest, 'reviewing')
+        if (isDownloading() && downloadResolver?.run === run) event({ kind: 'review-ready' }, run)
+        const confirmed = await confirmation
+        if (!isDownloading()) return
+        if (!confirmed) { event({ kind: 'cancelled' }, run); return }
+      }
       const result = await attempt.finalize({ reviewWarnings: (warnings) => {
         if (!isDownloading()) return Promise.resolve({ kind: 'cancel' })
         return new Promise<WarningReviewDecision>((resolve) => {
@@ -436,7 +444,7 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
       recordPerformanceMeasure(performanceMetricNames.defaultExport, startedAt)
       publish({ doctor: Object.freeze({ state: result.report.status, project: run.project, attempt: run.reader, issues: result.report.issues, phase: 'complete' }), gallery: Object.freeze({ ...gallery(run), phase: 'prepared' }) })
       if (!isDownloading()) return
-      review(run, attempt.manifest, 'complete')
+      if (reviewing) review(run, attempt.manifest, 'complete')
       if (!isDownloading()) return
       event({ kind: 'downloaded', filename: result.filename, artifactCount: result.report.artifacts.length }, run)
     } catch (error) {

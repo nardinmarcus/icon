@@ -342,20 +342,6 @@ function button(text) {
   return By.xpath(`//button[normalize-space(.)=${JSON.stringify(text)}]`)
 }
 
-// The Download Review flow gates every ZIP behind two confirmations: the scope
-// dialog ("Download targets" → Compile <targets>) and the immutable-manifest
-// review ("Confirm & Download"). The chromium/edge rows exercise this through
-// the playwright suite (helpers/download-flow.ts); the W3C journey must mirror
-// it because a bare "Download ZIP" click now only opens the scope dialog.
-async function confirmDownloadTargetsReview(driver, timeout = 30_000) {
-  const compile = By.xpath('//button[starts-with(normalize-space(.), "Compile")]')
-  await driver.wait(async () => (await driver.findElements(compile)).length === 1, timeout, 'Download targets compile control did not appear.')
-  await driver.findElement(compile).click()
-  const confirm = button('Confirm & Download')
-  await waitForEnabled(driver, confirm, timeout)
-  await driver.findElement(confirm).click()
-}
-
 async function clickProjectAction(driver, text) {
   const fileMenus = await driver.findElements(By.xpath('//details[summary[normalize-space(.)="File"]]'))
   if (fileMenus.length !== 1) {
@@ -597,16 +583,9 @@ async function main() {
 
     const onlineBefore = await downloadSnapshot(downloadRoot)
     await driver.findElement(button('Download ZIP')).click()
-    await confirmDownloadTargetsReview(driver)
     const onlinePath = await waitForNewDownload(downloadRoot, onlineBefore, ['.zip'], downloadTimeout)
     const onlineZip = assertDefaultZip(await readFile(onlinePath))
     await restoreBrowserWindowAfterDownload(driver, family)
-    // The review dialog stays mounted in its complete phase and would obscure
-    // the File menu for the Save Project action below.
-    const reviewClose = By.css('button[aria-label="Close Download Review"]')
-    await driver.wait(async () => (await driver.findElements(reviewClose)).length === 1, 30_000, 'Download review close control did not appear.')
-    await driver.findElement(reviewClose).click()
-    await driver.wait(async () => (await driver.findElements(reviewClose)).length === 0, 30_000, 'Download review did not close.')
 
     const projectBefore = await downloadSnapshot(downloadRoot)
     await clickProjectAction(driver, 'Save Project')
@@ -623,7 +602,6 @@ async function main() {
     await clickEffect(driver, 'drop-shadow')
     const cancelBefore = await downloadSnapshot(downloadRoot)
     await driver.findElement(button('Download ZIP')).click()
-    await confirmDownloadTargetsReview(driver)
     await driver.wait(async () => {
       const matches = await driver.findElements(By.css('button[aria-label^="Review warning:"]'))
       return matches.length === 1
@@ -658,7 +636,6 @@ async function main() {
     if (!await trim.isSelected()) await trim.click()
     const offlineBefore = await downloadSnapshot(downloadRoot)
     await driver.findElement(button('Download ZIP')).click()
-    await confirmDownloadTargetsReview(driver)
     const offlinePath = await waitForNewDownload(downloadRoot, offlineBefore, ['.zip'], downloadTimeout)
     const offlineZip = assertDefaultZip(await readFile(offlinePath))
     await restoreBrowserWindowAfterDownload(driver, family)

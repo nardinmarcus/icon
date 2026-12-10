@@ -136,10 +136,9 @@ async function downloadBytes(download: Download): Promise<Buffer> {
   return Buffer.concat(chunks)
 }
 
-// Downloads one product ZIP through the current Download Review confirmation
-// flow (mirrors tests/e2e/helpers/download-flow.ts): 'Download ZIP' opens the
-// Download targets scope dialog, the Compile action opens the immutable
-// Download Review, and 'Confirm & Download' delivers the attempt. The default
+// Downloads one product ZIP through the one-click Download flow (#286; mirrors
+// tests/e2e/helpers/download-flow.ts): 'Download ZIP' compiles and delivers the
+// attempt directly. The default
 // fixture produces no Doctor warnings; an unexpected warning review fails
 // closed instead of silently accepting a drifted export.
 async function downloadDefaultZip(page: Page): Promise<Download> {
@@ -150,10 +149,6 @@ async function downloadDefaultZip(page: Page): Promise<Download> {
   await expect(page.getByRole('checkbox', { name: 'Include macOS in Preview and Download' })).toBeChecked()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download ZIP' }).click()
-  const scope = page.getByRole('dialog', { name: 'Download targets' })
-  await scope.getByRole('button', { name: /^Compile/ }).click()
-  const review = page.getByRole('dialog', { name: 'Download Review' })
-  await review.getByRole('button', { name: 'Confirm & Download' }).click()
   const reviewButtons = page.getByRole('button', { name: /^Review warning:/ })
   const outcome = await Promise.race([
     downloadPromise.then(() => 'download' as const),

@@ -85,23 +85,21 @@ function expectDoctorManifestMatchesReview(
   }))).toEqual(reviewed)
 }
 
-test('edits canonical Enabled Targets before compiling one atomic scoped ZIP', async ({ page }) => {
+test('downloads one atomic ZIP scoped to the Targets panel with a single Download ZIP click (#286)', async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await selectOrbitSample(page)
 
-  await page.getByRole('button', { name: 'Download ZIP' }).click()
-  const scope = page.getByRole('dialog', { name: 'Download targets' })
-  await scope.getByRole('checkbox', { name: 'Include iOS in Preview and Download' }).uncheck()
-  await scope.getByRole('checkbox', { name: 'Include Web in Preview and Download' }).uncheck()
-  await scope.getByRole('button', { name: 'Compile Android' }).click()
+  await page.getByRole('checkbox', { name: 'Include iOS in Preview and Download' }).uncheck()
+  await page.getByRole('checkbox', { name: 'Include Web in Preview and Download' }).uncheck()
 
-  const review = page.getByRole('dialog', { name: 'Download Review' })
-  await expect(review).toBeVisible()
+  // #286: one activation of Download ZIP delivers the atomic ZIP; no target
+  // confirmation or Manifest review dialog interrupts a ready project.
   const downloadPromise = page.waitForEvent('download')
-  await review.getByRole('button', { name: 'Confirm & Download' }).click()
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
   const archive = unzipSync(await downloadBytes(await downloadPromise))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   const paths = Object.keys(archive)
 
   expect(paths).toContain('icon-doctor.json')

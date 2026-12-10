@@ -102,7 +102,7 @@ it('reuses one attempt while reprioritizing targets and reviewing then finalizin
   h.lifecycle.sync({ ...h.input, target: 'web' })
   expect(h.attempt.prioritizeTarget).toHaveBeenLastCalledWith('web')
   await h.prepare()
-  const download = h.lifecycle.download()
+  const download = h.lifecycle.download({ review: true })
   await tick()
   expect(h.lifecycle.getSnapshot().downloadReview?.phase).toBe('reviewing')
   h.lifecycle.confirmReview()
@@ -119,11 +119,11 @@ it('reuses one attempt while reprioritizing targets and reviewing then finalizin
 
 it('dismisses a review without cancelling the attempt and permits Download again', async () => {
   const h = setup(); h.lifecycle.sync(h.input); await tick(); await h.prepare()
-  const first = h.lifecycle.download(); await tick()
+  const first = h.lifecycle.download({ review: true }); await tick()
   h.lifecycle.closeReview(); await first
   expect(h.attempt.cancel).not.toHaveBeenCalled()
   expect(h.lifecycle.getSnapshot().downloadReview).toBeUndefined()
-  const second = h.lifecycle.download(); await tick()
+  const second = h.lifecycle.download({ review: true }); await tick()
   h.lifecycle.confirmReview(); await tick(); h.final.resolve(h.result); await second
   expect(h.handoff).toHaveBeenCalledOnce()
   expect(h.createAttempt).toHaveBeenCalledOnce()
@@ -155,7 +155,7 @@ it('keeps target readiness distinct from a terminal whole-attempt failure', asyn
 it('rechecks eligibility after finalization resolves', async () => {
   const h = setup(); let eligible = true
   h.lifecycle.sync({ ...h.input, canExport: () => eligible }); await tick(); await h.prepare()
-  const download = h.lifecycle.download(); await tick(); h.lifecycle.confirmReview(); await tick()
+  const download = h.lifecycle.download({ review: true }); await tick(); h.lifecycle.confirmReview(); await tick()
   eligible = false; h.final.resolve(h.result); await download
   expect(h.handoff).not.toHaveBeenCalled()
   expect(h.attempt.cancel).toHaveBeenCalledWith('critical-update')
@@ -166,7 +166,7 @@ it('does not finalize when a synchronous subscriber cancels on review publicatio
   h.lifecycle.subscribe(() => {
     if (h.lifecycle.getSnapshot().downloadReview?.phase === 'reviewing') h.lifecycle.cancel()
   })
-  await h.lifecycle.download()
+  await h.lifecycle.download({ review: true })
   expect(h.attempt.finalize).not.toHaveBeenCalled()
   expect(h.lifecycle.getSnapshot().downloading).toBe(false)
 })
@@ -176,7 +176,7 @@ it('accepts synchronous confirmation because the resolver precedes publication',
   h.lifecycle.subscribe(() => {
     if (h.lifecycle.getSnapshot().downloadReview?.phase === 'reviewing') h.lifecycle.confirmReview()
   })
-  const download = h.lifecycle.download(); await tick(); h.final.resolve(h.result); await download
+  const download = h.lifecycle.download({ review: true }); await tick(); h.final.resolve(h.result); await download
   expect(h.handoff).toHaveBeenCalledOnce()
 })
 
@@ -194,7 +194,7 @@ it('does not start preparation when a subscriber replaces the newly bound attemp
 it('suppresses old finalization after project replacement and after disposal', async () => {
   for (const action of ['replace', 'dispose'] as const) {
     const h = setup(); h.lifecycle.sync(h.input); await tick(); await h.prepare()
-    const download = h.lifecycle.download(); await tick(); h.lifecycle.confirmReview(); await tick()
+    const download = h.lifecycle.download({ review: true }); await tick(); h.lifecycle.confirmReview(); await tick()
     if (action === 'replace') h.lifecycle.sync({ ...h.input, project: undefined })
     else h.lifecycle.dispose()
     const snapshot = h.lifecycle.getSnapshot()
@@ -223,14 +223,14 @@ it('does not emit review-ready after a reentrant confirmation has advanced to fi
   h.lifecycle.subscribe(() => {
     if (h.lifecycle.getSnapshot().downloadReview?.phase === 'reviewing') h.lifecycle.confirmReview()
   })
-  const download = h.lifecycle.download(); await tick()
+  const download = h.lifecycle.download({ review: true }); await tick()
   expect(h.onEvent.mock.calls.map(([event]) => event.kind)).not.toContain('review-ready')
   h.lifecycle.cancel(); h.final.resolve(h.result); await download
 })
 
 it('closing a preparing review cannot reopen it when preparation later settles', async () => {
   const h = setup(); h.lifecycle.sync(h.input); await tick()
-  const download = h.lifecycle.download()
+  const download = h.lifecycle.download({ review: true })
   h.lifecycle.closeReview()
   expect(h.lifecycle.getSnapshot().downloading).toBe(false)
   await h.prepare(); await download
@@ -246,7 +246,7 @@ it('settles warning review with exact keys, ignoring unrecognized or incomplete 
     decision(await options!.reviewWarnings!([warning]))
     return h.result
   })
-  const download = h.lifecycle.download(); await tick(); h.lifecycle.confirmReview(); await tick()
+  const download = h.lifecycle.download({ review: true }); await tick(); h.lifecycle.confirmReview(); await tick()
   h.lifecycle.reviewWarning('wrong-key'); h.lifecycle.continueWarnings(); await tick()
   expect(decision).not.toHaveBeenCalled()
   h.lifecycle.reviewWarning('exact-key'); h.lifecycle.continueWarnings(); await download
@@ -265,7 +265,7 @@ it('settles reentrantly cancelled warning review and suppresses an exporter igno
   h.lifecycle.subscribe(() => {
     if (h.lifecycle.getSnapshot().warningReview) h.lifecycle.cancel()
   })
-  const download = h.lifecycle.download(); await tick(); h.lifecycle.confirmReview(); await download
+  const download = h.lifecycle.download({ review: true }); await tick(); h.lifecycle.confirmReview(); await download
   expect(decision).toHaveBeenCalledWith({ kind: 'cancel' })
   expect(h.handoff).not.toHaveBeenCalled()
   expect(h.lifecycle.getSnapshot().warningReview).toBeUndefined()
@@ -286,9 +286,9 @@ it('does not overwrite a replacement requested synchronously by an abort listene
 
 it('does not let a closed download continuation replace a later review on the same attempt', async () => {
   const h = setup(); h.lifecycle.sync(h.input); await tick()
-  const first = h.lifecycle.download()
+  const first = h.lifecycle.download({ review: true })
   h.lifecycle.closeReview()
-  const second = h.lifecycle.download()
+  const second = h.lifecycle.download({ review: true })
   await h.prepare(); await first
   expect(h.lifecycle.getSnapshot().downloading).toBe(true)
   expect(h.lifecycle.getSnapshot().downloadReview?.phase).toBe('reviewing')
@@ -329,7 +329,7 @@ it('does not emit a stale download-started event when publication synchronously 
   h.lifecycle.subscribe(() => {
     if (h.lifecycle.getSnapshot().downloading) h.lifecycle.closeReview()
   })
-  await h.lifecycle.download()
+  await h.lifecycle.download({ review: true })
   expect(h.onEvent.mock.calls.map(([event]) => event.kind)).not.toContain('download-started')
   expect(h.lifecycle.getSnapshot().downloading).toBe(false)
 })
@@ -366,7 +366,7 @@ it('does not cancel a replacement created by the final eligibility check', async
     return true
   } })
   await tick(); await h.prepare()
-  const download = h.lifecycle.download(); await tick(); h.lifecycle.confirmReview(); await tick()
+  const download = h.lifecycle.download({ review: true }); await tick(); h.lifecycle.confirmReview(); await tick()
   replace = true; h.final.resolve(h.result); await download; await tick()
   expect(h.handoff).not.toHaveBeenCalled()
   expect(h.attempt.cancel).not.toHaveBeenCalledWith('critical-update')
@@ -392,7 +392,7 @@ it.each(['confirm', 'event'] as const)('does not reopen a review closed by curre
     return true
   } })
   h.lifecycle.sync(h.input); await tick(); await h.prepare()
-  const download = h.lifecycle.download(); await tick()
+  const download = h.lifecycle.download({ review: true }); await tick()
   if (stage === 'confirm') close = true
   else h.lifecycle.subscribe(() => {
     if (h.lifecycle.getSnapshot().downloadReview?.phase === 'finalizing') close = true
@@ -416,7 +416,7 @@ it('does not continue warnings after currentness synchronously closes their revi
     decision(await options!.reviewWarnings!([warning]))
     return h.result
   })
-  const download = h.lifecycle.download(); await tick(); h.lifecycle.confirmReview(); await tick()
+  const download = h.lifecycle.download({ review: true }); await tick(); h.lifecycle.confirmReview(); await tick()
   h.lifecycle.reviewWarning('key')
   expect(h.lifecycle.getSnapshot().canContinueWarnings).toBe(true)
   close = true; h.lifecycle.continueWarnings(); await download
@@ -424,4 +424,37 @@ it('does not continue warnings after currentness synchronously closes their revi
   expect(h.lifecycle.getSnapshot().canContinueWarnings).toBe(false)
   expect(h.handoff).not.toHaveBeenCalled()
   expect(h.onEvent.mock.calls.map(([event]) => event.kind)).not.toContain('warning-continued')
+})
+
+it('delivers on one Download without publishing a Manifest review gate (#286)', async () => {
+  const h = setup(); h.lifecycle.sync(h.input); await tick()
+  const published: Array<ReturnType<typeof h.lifecycle.getSnapshot>['downloadReview']> = []
+  h.lifecycle.subscribe(() => { published.push(h.lifecycle.getSnapshot().downloadReview) })
+  const download = h.lifecycle.download()
+  await h.prepare()
+  h.final.resolve(h.result)
+  await download
+  expect(h.attempt.finalize).toHaveBeenCalledOnce()
+  expect(h.handoff).toHaveBeenCalledWith(h.result)
+  expect(published.every((review) => review === undefined)).toBe(true)
+  expect(h.onEvent).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'review-ready' }))
+  expect(h.onEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'downloaded' }))
+  expect(h.lifecycle.getSnapshot().downloading).toBe(false)
+})
+
+it('still stops one-click delivery on unreviewed warnings until they are continued (#286)', async () => {
+  const h = setup(); h.lifecycle.sync(h.input); await tick(); await h.prepare()
+  const warning = { severity: 'warning', confirmation: { key: 'w1' } }
+  let decision: Promise<unknown> | undefined
+  vi.mocked(h.attempt.finalize).mockImplementationOnce(async (options) => {
+    decision = options?.reviewWarnings?.([warning] as never)
+    await decision
+    return h.result
+  })
+  const download = h.lifecycle.download(); await tick(); await tick()
+  expect(h.lifecycle.getSnapshot().warningReview?.warnings).toHaveLength(1)
+  expect(h.handoff).not.toHaveBeenCalled()
+  h.lifecycle.reviewWarning('w1'); h.lifecycle.continueWarnings()
+  await download
+  expect(h.handoff).toHaveBeenCalledOnce()
 })
