@@ -5063,10 +5063,7 @@ export function App({
               <span className={styles.artifactGallerySummaryCopy}>
                 <strong>{wt('gallery.heading')}</strong>
                 <span aria-live="polite">
-                  {wt('gallery.summary', {
-                    revision: artifactGalleryProjection.manifest.revision,
-                    count: artifactGalleryProjection.entries.length,
-                  })}
+                  {wt('gallery.summary', { count: artifactGalleryProjection.entries.length })}
                 </span>
               </span>
             <span data-target-status={artifactGalleryProjection.targetState?.status ?? 'pending'}>
@@ -5306,9 +5303,7 @@ export function App({
       <div className={styles.scenarioAuthority} role="note">
         <span>{wt('scenario.selectionNote')}</span>
         {project && activeScenario ? (
-          <code>
-            {wt('scenario.fixtureBacked', { fixture: activeScenario.fixtureRef })} · {translateStoredWorkbenchMessage(displayLocale, activeScenario.authorityMessage)}
-          </code>
+          <code>{translateStoredWorkbenchMessage(displayLocale, activeScenario.authorityMessage)}</code>
         ) : null}
       </div>
     </section>
@@ -5692,12 +5687,15 @@ export function App({
               svgCount: activeExtrasBundleState.bundle.inventory.entries.filter((entry) => entry.format === 'svg').length,
             })}
           </p>
-          <p>
-            {wt('extras.inventoryIdentity')} · <code>{activeExtrasBundleState.bundle.inventory.identity}</code>
-          </p>
-          <p>
-            {wt('extras.projectIdentity')} · <code>{activeExtrasBundleState.bundle.inventory.projectIdentity}</code>
-          </p>
+          <details>
+            <summary>{wt('extras.details')}</summary>
+            <p>
+              {wt('extras.inventoryIdentity')} · <code>{activeExtrasBundleState.bundle.inventory.identity}</code>
+            </p>
+            <p>
+              {wt('extras.projectIdentity')} · <code>{activeExtrasBundleState.bundle.inventory.projectIdentity}</code>
+            </p>
+          </details>
           <ul aria-label={wt('extras.inventory')}>
             {activeExtrasBundleState.bundle.inventory.entries.map((entry) => (
               <li key={entry.path}>
@@ -5749,10 +5747,7 @@ export function App({
         <button type="button" onClick={handleCloseDownloadReview} aria-label={wt('downloadReview.close')}>×</button>
       </header>
       <div className={styles.downloadReviewSummary}>
-        <span>{wt('downloadReview.summary', {
-          revision: activeDownloadReview.manifest.revision,
-          count: downloadReviewProjection.totalEntryCount,
-        })}</span>
+        <span>{wt('downloadReview.summary', { count: downloadReviewProjection.totalEntryCount })}</span>
         <strong aria-live="polite" data-review-phase={activeDownloadReview.phase}>
           {activeDownloadReview.phase === 'preparing'
             ? wt('downloadReview.preparing')
@@ -6141,7 +6136,7 @@ export function App({
       <div id="live-preflight-details" className={styles.doctorDetails} hidden={!preflightDetailsVisible}>
         {currentLivePreflight?.state === 'ready' ? (
           <p className={styles.doctorIntent} aria-live="polite">
-            {wt('livePreflight.ready', { identity: currentLivePreflight.snapshot.projectIdentity })}
+            {wt('livePreflight.ready')}
           </p>
         ) : null}
       </div>

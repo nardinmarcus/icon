@@ -336,7 +336,7 @@ async function sourceTransportEvidence(browser: Browser, transport: ImageSourceT
     await page.clock.setFixedTime(new Date('2026-07-26T00:00:00.000Z'))
     await page.goto('/')
     await importPathOnlySourceVia(page, transport)
-    await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+    await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
     await openDoctorDetails(page)
     await expect(page.getByText('Source · Uploaded asset')).toBeVisible()
     const previewSha256 = (await previewPixelEvidence(page)).sha256
@@ -399,7 +399,7 @@ async function exactScaleEvidence(browser: Browser, authoring: RecipeAuthoringSu
     await page.getByRole('button', { name: 'Redo' }).click()
     const redone = await previewPixelEvidence(page)
     expect(redone).toEqual(edited)
-    await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+    await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
     const recovery = await recoverySnapshot(page)
 
     const savePromise = page.waitForEvent('download')
@@ -535,7 +535,7 @@ for (const preset of representativeRecipePresets) {
       }
 
       const downloadProject = async (page: Page, warningCount: number) => {
-        const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+        const gallery = page.getByRole('region', { name: 'Generated files' })
         await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
         const downloadPromise = page.waitForEvent('download')
         await openDownloadReview(page)
@@ -561,7 +561,7 @@ for (const preset of representativeRecipePresets) {
 
       const beforeSaveOpen = await withCleanPage(async (page) => {
         await importPathOnlySource(page)
-        const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+        const gallery = page.getByRole('region', { name: 'Generated files' })
         await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
         const initialAttemptId = await gallery.getAttribute('data-attempt-id')
         if (!initialAttemptId) throw new Error('Expected the initial Delivery Compilation Attempt.')
@@ -668,7 +668,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expect(color).toHaveValue('#123456')
   await expect(baseline).toContainText('Canvas')
   await expect(page.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   const savePromise = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
@@ -720,7 +720,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expect(page.getByText('Original multicolor palette preserved.')).toBeVisible()
   await expect(page.getByLabel('Icon color')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Exit compare' })).toHaveCount(0)
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   const emojiProjectPromise = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
   const emojiProjectBytes = await downloadBytes(await emojiProjectPromise)
@@ -762,7 +762,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expectCurrentSource(page, 'Icon', 'Material Symbols · round · Apache-2.0')
   await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('round')
   await expect(page.getByLabel('Icon color')).toHaveValue('#123456')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   await expect.poll(async () => {
     try {
       const snapshot = await recoverySnapshot(page)
@@ -905,7 +905,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
   await page.getByLabel('Icon color').fill('#654321')
   await expect(page.getByLabel('Icon color')).toHaveValue('#654321')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   const requestUrls = catalogRequests.map((request) => new URL(request))
   expect(requestUrls.length).toBeGreaterThanOrEqual(4)
@@ -1020,7 +1020,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   await expect(material).toBeVisible()
   await material.click()
   await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   await waitForControlledOfflineShell(page)
   await expect(page.getByRole('status')).not.toContainText('Choose an icon or another source to begin.')
@@ -1038,7 +1038,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   await expectCurrentSource(page, 'Icon', 'Lucide · outline · ISC', 20_000)
   await page.getByLabel('Icon color').fill('#654321')
   await expect(page.getByLabel('Icon color')).toHaveValue('#654321')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   await expect.poll(async () => {
     const snapshot = await recoverySnapshot(page)
     const recovered = JSON.parse(
@@ -1081,7 +1081,7 @@ test('isolates one exact sparse scale edit through project, recovery, Preview, D
   await page.clock.setFixedTime(new Date('2026-07-27T00:00:00.000Z'))
   await page.goto('/')
   await importPathOnlySource(page)
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   await page.getByRole('button', { name: 'Customize Android' }).click()
   await page.getByRole('button', { name: 'Play Store', exact: true }).click()
 
@@ -1143,7 +1143,7 @@ test('isolates one exact sparse scale edit through project, recovery, Preview, D
   await exactScale.fill('90')
   await exactScale.press('Enter')
   await expect(page.getByLabel('Android Play Store scale override status')).toHaveText('Custom')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   const customPreview = await previewByTarget()
   expect(customPreview.Android.sha256).not.toBe(baselinePreview.Android.sha256)
@@ -1385,7 +1385,7 @@ test('shares every Preview Context and calibration authority across both compare
   await page.getByRole('radio', { name: 'Canvas' }).click()
   await expect(page.getByRole('group', { name: /A · Baseline · Web · Maskable · Canvas ·/ })).toBeVisible()
   await expect(page.getByRole('group', { name: /B · Current · Web · Maskable · Canvas ·/ })).toBeVisible()
-  await expect(page.getByText(/Canvas is the unadorned precision view/)).toBeVisible()
+  await expect(page.getByText(/Canvas shows the exact rendered pixels/)).toBeVisible()
 })
 
 test('keeps captured and current delivery truth separate for iOS appearances', async ({ page }) => {
@@ -1566,11 +1566,11 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   const control = page.getByRole('button', { name: 'Calibration guides' })
   await expect(control).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toBeVisible()
-  await expect(page.getByText('Android / Adaptive Preview Context · layer canvas 108dp', { exact: true })).toBeVisible()
+  await expect(page.getByText('Android adaptive · 108dp layer canvas', { exact: true })).toBeVisible()
   await expect(page.getByText('Masked viewport · 72dp · solid', { exact: true })).toBeVisible()
   await expect(page.getByText('Conservative safe zone · 66dp · dashed', { exact: true })).toBeVisible()
   await expect(page.getByText(
-    'Actual launcher masks vary by OEM, launcher, and device and are not certified by this Preview.',
+    'Launcher masks vary by device; this is a guide, not a guarantee.',
     { exact: true },
   )).toBeVisible()
 
@@ -1585,7 +1585,7 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   expect(await page.getByLabel('72dp masked viewport guide').evaluate((element) => getComputedStyle(element).borderWidth)).toBe('1px')
   const androidLegendBox = await page.getByRole('note', { name: 'Android Adaptive calibration legend' }).boundingBox()
   const previewNoteBox = await page.getByText(
-    /This canvas shows one resolved scope\. Download includes every delivered scope for each enabled target\./,
+    /This canvas shows one variant\. Download includes every variant for each enabled platform\./,
   ).boundingBox()
   expect(androidLegendBox?.y ?? 0).toBeGreaterThanOrEqual((surfaceBox?.y ?? 0) + (surfaceBox?.height ?? 0))
   expect((androidLegendBox?.y ?? 0) + (androidLegendBox?.height ?? 0)).toBeLessThanOrEqual(previewNoteBox?.y ?? 0)
@@ -1597,10 +1597,10 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   const canvasSafeZoneBox = await page.getByLabel('66dp conservative safe zone guide').boundingBox()
   expect((canvasViewportBox?.width ?? 0) / (canvasSurfaceBox?.width ?? 1)).toBeCloseTo(2 / 3, 2)
   expect((canvasSafeZoneBox?.width ?? 0) / (canvasSurfaceBox?.width ?? 1)).toBeCloseTo(11 / 18, 2)
-  await expect(page.getByText('Actual launcher masks vary by OEM, launcher, and device and are not certified by this Preview.')).toBeVisible()
+  await expect(page.getByText('Launcher masks vary by device; this is a guide, not a guarantee.')).toBeVisible()
   const canvasLegendBox = await page.getByRole('note', { name: 'Android Adaptive calibration legend' }).boundingBox()
   const canvasPreviewNoteBox = await page.getByText(
-    /This canvas shows one resolved scope\. Download includes every delivered scope for each enabled target\./,
+    /This canvas shows one variant\. Download includes every variant for each enabled platform\./,
   ).boundingBox()
   expect((canvasLegendBox?.y ?? 0) + (canvasLegendBox?.height ?? 0)).toBeLessThanOrEqual(canvasPreviewNoteBox?.y ?? 0)
   await page.getByRole('radio', { name: 'Home Screen' }).click()
@@ -1631,10 +1631,10 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   await webScopes.getByRole('button', { name: 'Maskable' }).click()
   await expect(control).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('group', { name: 'Web Maskable calibration guides' })).toBeVisible()
-  await expect(page.getByText('Web / Maskable Preview Context · mask-application guidance', { exact: true })).toBeVisible()
+  await expect(page.getByText('Web maskable · mask guide', { exact: true })).toBeVisible()
   await expect(page.getByText('Safe zone · centered 80% diameter · dashed', { exact: true })).toBeVisible()
   await expect(page.getByText(
-    'Only the fixture-defined safe zone is presented as geometric authority. User-agent mask shapes vary.',
+    'Browsers crop to different shapes. Keep important content inside the safe zone.',
     { exact: true },
   )).toBeVisible()
 
@@ -1679,7 +1679,7 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   await page.clock.setFixedTime(new Date('2026-07-26T00:00:00.000Z'))
   await page.goto('/')
   await importPathOnlySource(page)
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   await expect(page.getByRole('radio', { name: 'Canvas' })).toHaveAttribute('aria-checked', 'true')
   const firstPreviewPixels = await previewPixelEvidence(page)
   const firstRecovery = await recoverySnapshot(page)
@@ -1757,7 +1757,7 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   await importPathOnlySource(page)
   await page.getByRole('slider', { name: 'Foreground scale', exact: true }).focus()
   await page.keyboard.press('ArrowLeft')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   const readSessionAuthority = async () => ({
     recovery: await recoverySnapshot(page),
@@ -1820,7 +1820,7 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   expect(await readExportClosure()).toEqual(closureBeforeEntry)
 
   await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.61')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   expect(await canvasPixelEvidence(baselineCanvas)).toEqual(capturedPixels)
   const editedPixels = await canvasPixelEvidence(currentCanvas)
   expect(editedPixels.sha256).not.toBe(capturedPixels.sha256)
@@ -2155,7 +2155,7 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   await page.reload()
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
@@ -2336,7 +2336,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   await expect(textTab).toHaveAttribute('aria-selected', 'true')
   await expect(textInput).toHaveValue('ICON42')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   const compiledFontRequestCount = fontRequests.length
   await page.reload()
   await expect(textTab).toHaveAttribute('aria-selected', 'true')
@@ -2512,7 +2512,7 @@ test('imports, exports, saves, and reopens a full safe SVG through the internal 
 test('restores the current project from a non-authoritative IndexedDB snapshot', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   await page.reload()
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
@@ -2523,7 +2523,7 @@ test('restores the current project from a non-authoritative IndexedDB snapshot',
 test('clears the current project and its automatic recovery snapshot together', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   page.once('dialog', async (dialog) => dialog.accept())
   await clickProjectAction(page, 'Clear Project')
@@ -2540,7 +2540,7 @@ test('clears the current project and its automatic recovery snapshot together', 
 test('discards a damaged IndexedDB recovery snapshot without creating a project', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
@@ -2717,7 +2717,7 @@ test('edits one solid background through preview, history, recovery, project, an
   await expect(picker).toHaveValue('#0b6bd3')
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(picker).toHaveValue('#ff0000')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 30_000 })
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser', { timeout: 30_000 })
 
   await page.reload()
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
@@ -2881,7 +2881,7 @@ test('trims path-only SVG from canonical filled bounds through recovery, project
   await expect(trim).not.toBeChecked()
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(trim).toBeChecked()
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   await page.reload()
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
@@ -2974,7 +2974,7 @@ test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }
       && right[0] < 5 && right[2] > 250 && right[3] === 255
   })).toBe(true)
 
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   await page.reload()
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
   await expect(page.getByLabel('Gradient start color')).toHaveValue('#ff0000')
@@ -3069,7 +3069,7 @@ test('embeds, positions, restores, and delivers one normalized background image'
   await exactPositionY.press('Enter')
   await expect(exactPositionY).toHaveValue('100')
   await expect(page.getByRole('slider', { name: 'Position Y' }).last()).toHaveValue('1')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   await page.getByLabel('Choose background image').setInputFiles({
     name: 'not-an-image.svg',
@@ -3247,7 +3247,7 @@ test('renders, persists, and delivers deterministic foreground effects without c
   await expect(page.getByText('Effect intent · Score · Monochrome excluded')).toBeVisible()
   await effectGroup.getByText('Cast Shadow', { exact: true }).click()
   await effectGroup.getByText('Score', { exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   await page.reload()
   await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
 
@@ -3305,7 +3305,7 @@ test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP',
   await importPathOnlySource(page)
   const effect = page.getByRole('group', { name: 'Effect' })
   await effect.getByText('Drop Shadow', { exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   const firstSave = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
@@ -3635,7 +3635,7 @@ test('reloads the recovered workbench offline and exports the default three targ
   await page.goto(staticServer.origin)
   await importPathOnlySource(page)
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 5_000 })
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser', { timeout: 5_000 })
   await waitForControlledOfflineShell(page)
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
 
@@ -3694,7 +3694,7 @@ test('keeps a known critical update blocked after an offline reload and project 
   await page.goto(staticServer.origin)
   await importPathOnlySource(page)
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 5_000 })
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser', { timeout: 5_000 })
   await waitForControlledOfflineShell(page)
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
   await seedCriticalUpdate(page, '9.0.0')
@@ -3737,7 +3737,7 @@ test('edits with one verified cached font and exports while offline', async ({ p
   await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
   await page.getByRole('button', { name: 'Use Text' }).click()
   await expect(page.getByLabel('Current source')).toContainText('ICON42')
-  await expect(page.getByRole('status')).toContainText('Recovery snapshot saved', { timeout: 5_000 })
+  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser', { timeout: 5_000 })
 
   const onlineCaches = await cachedRequestPaths(page)
   const fontCache = Object.entries(onlineCaches).find(([name]) => name === 'icon-font-assets-v1')

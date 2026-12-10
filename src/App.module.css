@@ -5212,6 +5212,10 @@
   .stage > .stageColumn > .previewComposition {
     width: min(420px, 72%, 44dvh, calc(100cqh - 160px));
   }
+
+  .previewNote {
+    min-height: calc(var(--type-caption) * 1.45 * 3 + var(--space-3) * 2 + 1px);
+  }
 }
 
 .inspectorDrawer:not(.inspectorCollapsed) {

@@ -237,7 +237,7 @@ async function selectForegroundEffect(page: Page, effect: 'None' | 'Drop Shadow'
 }
 
 async function waitForPrepared(page: Page): Promise<void> {
-  const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+  const gallery = page.getByRole('region', { name: 'Generated files' })
   await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
   // Maintainer decision 2026-09-02 (issue #204): Doctor state 'reviewing' is a
   // legitimate observation at this point for the frozen fixture (its warnings are
@@ -253,7 +253,7 @@ function latestAttempt(snapshot: ArtifactGalleryQualificationSnapshot): Delivery
 
 async function currentAttempt(page: Page): Promise<DeliveryAttemptDiagnosticsSnapshot> {
   await expect.poll(async () => (await diagnostics(page)).attempts.length).toBeGreaterThan(0)
-  const galleryAttemptId = await page.getByRole('region', { name: 'Artifact Gallery' }).getAttribute('data-attempt-id')
+  const galleryAttemptId = await page.getByRole('region', { name: 'Generated files' }).getAttribute('data-attempt-id')
   const candidates = (await diagnostics(page)).attempts
     .filter(({ attemptId }) => attemptId === galleryAttemptId)
     .sort((left, right) => right.generation - left.generation)
@@ -584,7 +584,7 @@ async function expectNoQualificationMeasures(page: Page): Promise<void> {
 }
 
 async function selectedArtifactMetadata(page: Page): Promise<ArtifactMetadata> {
-  const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+  const gallery = page.getByRole('region', { name: 'Generated files' })
   const selected = gallery.locator('[role="option"][aria-selected="true"]')
   await expect(selected).toHaveCount(1)
   const metadata = await selected.evaluate((element) => {
@@ -666,7 +666,7 @@ async function collectSelectionEvidence(
   const startingSequence = steady.snapshot.sequence
   const selectedArtifacts: ArtifactMetadata[] = [steady.metadata]
   const rasterStartedBefore = attempt.rasters.started
-  const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+  const gallery = page.getByRole('region', { name: 'Generated files' })
 
   await page.getByRole('button', { name: 'Preview Web' }).click()
   await expect(gallery.locator('header code')).toHaveText('web')
@@ -1283,7 +1283,7 @@ test('Issue #204 retained-memory and heap falsifier', async ({ browser }) => {
     const stableHeap = await heapCheckpoint(run.page, [stable.owner])
     heapReport.push({ checkpoint: 'stable', inspection: stableHeap })
 
-    const gallery = run.page.getByRole('region', { name: 'Artifact Gallery' })
+    const gallery = run.page.getByRole('region', { name: 'Generated files' })
     const details = gallery.locator('details')
     if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
       await details.locator('summary').click()

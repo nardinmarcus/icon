@@ -579,7 +579,7 @@ async function main() {
     await sourceInput.sendKeys(path.join(root, 'tests/e2e/fixtures/path-only.svg'))
     await waitForBodyText(driver, 'path-only')
     await waitForEnabled(driver, button('Download ZIP'))
-    await waitForBodyText(driver, 'Recovery snapshot saved')
+    await waitForBodyText(driver, 'Auto-saved in this browser')
 
     const onlineBefore = await downloadSnapshot(downloadRoot)
     await driver.findElement(button('Download ZIP')).click()
@@ -615,7 +615,7 @@ async function main() {
     }
     await clickEffect(driver, 'none')
 
-    await waitForBodyText(driver, 'Recovery snapshot saved')
+    await waitForBodyText(driver, 'Auto-saved in this browser')
     await waitForServiceWorkerControl(driver)
     await waitForBodyText(driver, 'path-only')
     await server.close()

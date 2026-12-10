@@ -166,7 +166,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByText('Preview · Android / Adaptive · Home Screen', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('note', { name: 'Neutral contextual guidance · not device certification.' })).toHaveCount(0)
     await expect(page.getByText('Choose a source to begin the Live Preview.', { exact: true })).toBeVisible()
-    await expect(page.getByText(/This canvas shows one resolved scope/)).toHaveCount(0)
+    await expect(page.getByText(/This canvas shows one variant/)).toHaveCount(0)
     await expectNoWcagViolations(page, `${viewport.label} empty Image`)
 
     await importPathOnlySource(page)
@@ -184,7 +184,7 @@ for (const viewport of VIEWPORTS) {
     await expect(sceneChoices).toHaveCount(2)
     await expect(sceneSelector.getByRole('radio', { name: 'Home Screen' })).toHaveAttribute('aria-checked', 'false')
     await expect(sceneSelector.getByRole('radio', { name: 'Canvas' })).toHaveAttribute('aria-checked', 'true')
-    await expect(page.getByRole('note', { name: 'Precision view · canonical 512 × 512 sRGB RGBA.' })).toBeVisible()
+    await expect(page.getByRole('note', { name: 'Exact view · 512 × 512 pixels.' })).toBeVisible()
     const numericControls = page.getByRole('spinbutton')
     await expect(numericControls).toHaveCount(4)
     const numericMetrics = await numericControls.evaluateAll((controls) => controls.map((control) => {
@@ -814,7 +814,7 @@ test('moves export completion focus to Doctor and returns Cancel to Download', a
   await expect(page.getByRole('status')).toContainText('Export cancelled')
   // Post-cancel design: the attempt is recorded as cancelled in the Artifact Gallery
   // and Download stays disabled until the user explicitly prepares again.
-  const gallery = page.getByRole('region', { name: 'Artifact Gallery' })
+  const gallery = page.getByRole('region', { name: 'Generated files' })
   await expect(gallery).toHaveAttribute('data-gallery-phase', 'cancelled')
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   await expect(gallery.getByRole('button', { name: 'Prepare again' })).toBeVisible()

@@ -47,8 +47,8 @@ async function prepareMaxRequest(page: Page): Promise<void> {
   await page.locator('input[accept^=".svg"]').setInputFiles(path.join(goldenRoot, 'golden-source.svg'))
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('golden-source')
 
-  const panel = page.getByRole('region', { name: 'Extras Bundle' })
-  await expect(panel.getByRole('button', { name: 'Generate Extras Bundle' })).toBeEnabled()
+  const panel = page.getByRole('region', { name: 'Extra sizes' })
+  await expect(panel.getByRole('button', { name: 'Generate extra sizes' })).toBeEnabled()
   await panel.getByRole('checkbox', { name: 'WebP (lossless)' }).check()
   await panel.getByRole('checkbox', { name: 'SVG (vector)' }).check()
   await panel.getByRole('textbox', { name: 'Square sizes' }).fill(CANONICAL_20_SIZES)
@@ -68,7 +68,7 @@ async function usedHeapBytes(page: Page): Promise<number> {
 }
 
 async function runMaxRequest(page: Page, run: number, warmup: boolean): Promise<RunSample> {
-  const panel = page.getByRole('region', { name: 'Extras Bundle' })
+  const panel = page.getByRole('region', { name: 'Extra sizes' })
   const heapSamples: number[] = []
   const sampler = setInterval(() => {
     void usedHeapBytes(page)
@@ -79,14 +79,14 @@ async function runMaxRequest(page: Page, run: number, warmup: boolean): Promise<
   }, 100)
 
   const t0 = Date.now()
-  await panel.getByRole('button', { name: 'Generate Extras Bundle' }).click()
+  await panel.getByRole('button', { name: 'Generate extra sizes' }).click()
 
-  const downloadButton = panel.getByRole('button', { name: 'Download Extras Bundle' })
+  const downloadButton = panel.getByRole('button', { name: 'Download extra sizes' })
   await expect(downloadButton).toBeVisible({ timeout: 30 * 60 * 1000 })
   const wallMs = Date.now() - t0
   clearInterval(sampler)
 
-  await expect(panel.getByText(/Extras Bundle ready · 20 PNG · 20 WebP · 1 SVG/)).toBeVisible()
+  await expect(panel.getByText(/Extra sizes ready · 20 PNG · 20 WebP · 1 SVG/)).toBeVisible()
 
   const facts = await page.evaluate(() => {
     const list = document.querySelector('ul[aria-label*="inventory" i], ul[aria-label*="清单" i]')
@@ -204,8 +204,8 @@ test('cancel settles within 100 ms with a real worker CPU stop and no partial bu
   test.setTimeout(30 * 60 * 1000)
   await prepareMaxRequest(page)
 
-  const panel = page.getByRole('region', { name: 'Extras Bundle' })
-  await panel.getByRole('button', { name: 'Generate Extras Bundle' }).click()
+  const panel = page.getByRole('region', { name: 'Extra sizes' })
+  await panel.getByRole('button', { name: 'Generate extra sizes' }).click()
 
   // Wait for the compile-worker heartbeat loop — proof that real work is in flight.
   const heartbeat = page.locator('[data-extras-heartbeat]')
@@ -229,7 +229,7 @@ test('cancel settles within 100 ms with a real worker CPU stop and no partial bu
   await page.evaluate(() => {
     const record = window as unknown as { __cancelClickedAt?: number }
     const buttons = Array.from(document.querySelectorAll('button'))
-    const cancelButton = buttons.find((button) => button.textContent === 'Cancel Extras Bundle')
+    const cancelButton = buttons.find((button) => button.textContent === 'Cancel extra sizes')
     record.__cancelClickedAt = performance.now()
     cancelButton?.click()
   })
@@ -246,11 +246,11 @@ test('cancel settles within 100 ms with a real worker CPU stop and no partial bu
 
   console.log('EXTRAS_121_CANCEL_SETTLE_MS', settleMs)
   expect(settleMs).toBeLessThanOrEqual(100)
-  await expect(panel.getByRole('button', { name: 'Download Extras Bundle' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Download extra sizes' })).toHaveCount(0)
   await expect(heartbeat).toHaveCount(0)
 
   // Workspace release: the compile worker is terminated; a fresh max run must succeed cleanly afterwards.
-  await expect(panel.getByRole('button', { name: 'Generate Extras Bundle' })).toBeEnabled({ timeout: 10_000 })
+  await expect(panel.getByRole('button', { name: 'Generate extra sizes' })).toBeEnabled({ timeout: 10_000 })
   const rerun = await runMaxRequest(page, 0, true)
   expect(rerun.entryCount).toBe(41)
 })

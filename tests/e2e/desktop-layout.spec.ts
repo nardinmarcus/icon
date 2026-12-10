@@ -40,14 +40,14 @@ for (const locale of ['en', 'zh'] as const) {
     await loadSampleAt1440(page, locale)
 
     const inspector = page.getByRole('complementary', { name: locale === 'zh' ? '检查器' : 'Inspector' })
-    const gallery = inspector.getByRole('region', { name: locale === 'zh' ? '产物画廊' : 'Artifact Gallery' })
+    const gallery = inspector.getByRole('region', { name: locale === 'zh' ? '生成的文件' : 'Generated files' })
     await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
     await gallery.locator('summary').click()
     await expect(gallery.locator('[role="option"]').first()).toBeVisible()
     expect.soft(await overflowingDescendants(inspector), 'Artifact Gallery inside Inspector').toEqual([])
 
-    const extras = page.getByRole('region', { name: locale === 'zh' ? '额外资源包' : 'Extras Bundle' })
-    expect.soft(await overflowingDescendants(extras), 'Extras Bundle').toEqual([])
+    const extras = page.getByRole('region', { name: locale === 'zh' ? '额外尺寸' : 'Extra sizes' })
+    expect.soft(await overflowingDescendants(extras), 'Extra sizes').toEqual([])
 
     const background = page.locator('[data-workbench-section="background"]')
     expect.soft(await overflowingDescendants(background), 'Background').toEqual([])
@@ -58,7 +58,7 @@ for (const locale of ['en', 'zh'] as const) {
     })
     expect.soft(ladder.ladderBottom, 'size ladder inside the stage').toBeLessThanOrEqual(ladder.stageBottom)
 
-    const scenarios = page.getByRole('region', { name: locale === 'zh' ? '场景画廊' : 'Scenario Gallery' })
+    const scenarios = page.getByRole('region', { name: locale === 'zh' ? '场景预览' : 'Scenario preview' })
     const lineBreaks = await scenarios.evaluate((root) => Array.from(
       root.querySelectorAll<HTMLElement>('[class*="scenarioGroupState"], [class*="scenarioScopeCaption"]'),
     ).filter((element) => element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).fontSize) * 2)

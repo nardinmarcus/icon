@@ -522,7 +522,7 @@ async function openPreparedDownloadReview(
   downloadName = 'Download ZIP',
   dialogName = 'Download Review',
 ): Promise<HTMLElement> {
-  const gallery = await screen.findByRole('region', { name: /^(?:Artifact Gallery|产物画廊)$/ })
+  const gallery = await screen.findByRole('region', { name: /^(?:Generated files|生成的文件)$/ })
   await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
   // Optional Manifest review lives in the File menu (#286).
   const reviewName = downloadName === '下载 ZIP' ? '先检查文件再下载' : 'Review files, then download'
@@ -532,7 +532,7 @@ async function openPreparedDownloadReview(
 
 // One-click Download ZIP (#286): no target or Manifest confirmation.
 async function downloadZip(downloadName = 'Download ZIP'): Promise<void> {
-  const gallery = await screen.findByRole('region', { name: /^(?:Artifact Gallery|产物画廊)$/ })
+  const gallery = await screen.findByRole('region', { name: /^(?:Generated files|生成的文件)$/ })
   await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
   fireEvent.click(screen.getByRole('button', { name: downloadName }))
 }
@@ -705,9 +705,9 @@ describe('App', () => {
     const download = mockZipDownload()
     const { container } = render(<App exporter={exporter} extrasService={extrasService} />)
 
-    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    const panel = screen.getByRole('region', { name: 'Extra sizes' })
     expect(within(panel).queryByText(/Not platform-validated/)).not.toBeInTheDocument()
-    expect(within(panel).getByRole('button', { name: 'Generate Extras Bundle' })).toBeDisabled()
+    expect(within(panel).getByRole('button', { name: 'Generate extra sizes' })).toBeDisabled()
 
     await uploadSvg(container, 'extras-surface')
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
@@ -716,12 +716,14 @@ describe('App', () => {
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), {
       target: { value: '64, 128' },
     })
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
 
-    const extrasDownload = await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    const extrasDownload = await within(panel).findByRole('button', { name: 'Download extra sizes' })
     expect(extrasService.start).toHaveBeenCalledOnce()
     expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 128', ['png'], expect.objectContaining({ onProgress: expect.any(Function) }))
     expect(within(panel).getByText('png/icon-64x64.png')).toBeVisible()
+    expect(within(panel).getByText(bundle.inventory.identity)).not.toBeVisible()
+    fireEvent.click(within(panel).getByText('Details'))
     expect(within(panel).getByText(bundle.inventory.identity)).toBeVisible()
     expect(download).not.toHaveBeenCalled()
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
@@ -729,7 +731,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(within(panel).queryByText(/未经平台验证/)).not.toBeInTheDocument()
-    fireEvent.click(within(panel).getByRole('button', { name: '下载 Extras Bundle' }))
+    fireEvent.click(within(panel).getByRole('button', { name: '下载额外尺寸' }))
 
     await waitFor(() => expect(download).toHaveBeenCalledOnce())
     const downloadedBlob = vi.mocked(URL.createObjectURL).mock.calls[0]?.[0]
@@ -753,7 +755,7 @@ describe('App', () => {
     await uploadSvg(container, 'extras-invalid-request')
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
     const platformAttemptCount = vi.mocked(exporter.createAttempt).mock.calls.length
-    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    const panel = screen.getByRole('region', { name: 'Extra sizes' })
 
     expect(within(panel).getByRole('textbox', { name: 'Square sizes' })).toHaveAccessibleDescription(
       'Enter up to 20 unique square sizes from 16 through 4096, separated by commas or spaces. Each selected format produces one file per size.',
@@ -761,13 +763,13 @@ describe('App', () => {
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), {
       target: { value: '64, 64' },
     })
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
 
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
       'Each format and size pair can be requested only once.',
     )
     expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
-    expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Download extra sizes' })).not.toBeInTheDocument()
     expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64, 64', ['png'], expect.objectContaining({ onProgress: expect.any(Function) }))
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
     expect(exporter.exportProject).not.toHaveBeenCalled()
@@ -778,7 +780,7 @@ describe('App', () => {
     )
     expect(within(panel).getByRole('alert')).toHaveTextContent('每种格式与尺寸的组合只能请求一次。')
     expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
-    expect(within(panel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: '下载额外尺寸' })).not.toBeInTheDocument()
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
   })
 
@@ -796,15 +798,15 @@ describe('App', () => {
 
     await uploadSvg(container, 'extras-heartbeat')
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
-    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    const panel = screen.getByRole('region', { name: 'Extra sizes' })
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), { target: { value: '64, 128' } })
 
     vi.useFakeTimers()
     try {
-      fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+      fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
       await act(async () => { await Promise.resolve() })
 
-      expect(within(panel).getByRole('status')).toHaveTextContent('Compiling Extras assets · 3 of 41')
+      expect(within(panel).getByRole('status')).toHaveTextContent('Generating extra sizes · 3 of 41')
       const heartbeat = panel.querySelector('[data-extras-heartbeat]')
       expect(heartbeat).not.toBeNull()
       const beatsBefore = Number(heartbeat!.textContent)
@@ -816,7 +818,7 @@ describe('App', () => {
       resolveStart?.(testExtrasBundle())
       await act(async () => { await Promise.resolve() })
 
-      expect(within(panel).getByRole('button', { name: 'Download Extras Bundle' })).toBeVisible()
+      expect(within(panel).getByRole('button', { name: 'Download extra sizes' })).toBeVisible()
       expect(within(panel).queryByRole('status')).toBeNull()
       expect(panel.querySelector('[data-extras-heartbeat]')).toBeNull()
     } finally {
@@ -836,17 +838,17 @@ describe('App', () => {
 
     await uploadSvg(container, 'extras-capacity')
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
-    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    const panel = screen.getByRole('region', { name: 'Extra sizes' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
 
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
-      'The Extras request exceeded a bundle capacity ceiling and no package was produced. The project is unchanged; remove large sizes or generate again without SVG.',
+      'The request is too large and no package was produced. The project is unchanged; remove large sizes or generate again without SVG.',
     )
-    expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Download extra sizes' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(within(panel).getByRole('alert')).toHaveTextContent(
-      'Extras 请求超出了包容量上限，未生成任何包。项目未改变；请去掉较大尺寸或去掉 SVG 后重新生成。',
+      '请求过大，未生成任何包。项目未改变；请去掉较大尺寸或去掉 SVG 后重新生成。',
     )
   })
 
@@ -862,16 +864,16 @@ describe('App', () => {
 
     await uploadSvg(container, 'extras-pixel-budget')
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
-    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    const panel = screen.getByRole('region', { name: 'Extra sizes' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
 
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
-      'The requested sizes exceed the Extras budget of 20,000,000 square pixels. Remove a large size and generate again.',
+      'The requested sizes exceed the budget of 20,000,000 square pixels. Remove a large size and generate again.',
     )
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(within(panel).getByRole('alert')).toHaveTextContent(
-      '请求的尺寸超出了 Extras 的 20,000,000 平方像素预算。请去掉一个较大的尺寸后重新生成。',
+      '请求的尺寸超出了 20,000,000 平方像素的上限。请去掉一个较大的尺寸后重新生成。',
     )
   })
 
@@ -886,45 +888,45 @@ describe('App', () => {
 
     await uploadSvg(container, 'extras-webp-formats')
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
-    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    const panel = screen.getByRole('region', { name: 'Extra sizes' })
 
     const webpBox = within(panel).getByRole('checkbox', { name: 'WebP (lossless)' })
     const pngBox = within(panel).getByRole('checkbox', { name: 'PNG' })
     expect(pngBox).toBeChecked()
     expect(webpBox).not.toBeChecked()
     expect(within(panel).getByRole('group', { name: 'Formats' })).toHaveAccessibleDescription(
-      'Choose PNG, lossless WebP, SVG, or any combination. The bundle stays a separate non-platform package.',
+      'Choose PNG, lossless WebP, SVG, or any combination.',
     )
 
     fireEvent.click(webpBox)
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), { target: { value: '64' } })
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
 
-    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    await within(panel).findByRole('button', { name: 'Download extra sizes' })
     expect(extrasService.start).toHaveBeenCalledWith(expect.any(Object), '64', ['png', 'webp'], expect.objectContaining({ onProgress: expect.any(Function) }))
-    expect(within(panel).getByText('Extras Bundle ready · 2 PNG · 1 WebP · 1 SVG')).toBeVisible()
+    expect(within(panel).getByText('Extra sizes ready · 2 PNG · 1 WebP · 1 SVG')).toBeVisible()
     expect(within(panel).getByText('webp/icon-64x64.webp')).toBeVisible()
 
     fireEvent.click(pngBox)
     fireEvent.click(webpBox)
-    expect(within(panel).getByRole('button', { name: 'Generate Extras Bundle' })).toBeDisabled()
+    expect(within(panel).getByRole('button', { name: 'Generate extra sizes' })).toBeDisabled()
 
     fireEvent.click(pngBox)
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
-    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
+    await within(panel).findByRole('button', { name: 'Download extra sizes' })
     expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['png'], expect.objectContaining({ onProgress: expect.any(Function) }))
 
     fireEvent.click(pngBox)
     fireEvent.click(webpBox)
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
-    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
+    await within(panel).findByRole('button', { name: 'Download extra sizes' })
     expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['webp'], expect.objectContaining({ onProgress: expect.any(Function) }))
 
     fireEvent.click(pngBox)
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    const zhPanel = screen.getByRole('region', { name: '额外资源包' })
+    const zhPanel = screen.getByRole('region', { name: '额外尺寸' })
     expect(within(zhPanel).getByRole('checkbox', { name: 'WebP（无损）' })).toBeChecked()
-    expect(within(zhPanel).getByText('Extras Bundle 已就绪 · PNG 2 个 · WebP 1 个 · SVG 1 个')).toBeVisible()
+    expect(within(zhPanel).getByText('额外尺寸已就绪 · PNG 2 个 · WebP 1 个 · SVG 1 个')).toBeVisible()
   })
 
   it('requests SVG alone or alongside raster sizes through an accessible bilingual eligibility surface', async () => {
@@ -938,39 +940,39 @@ describe('App', () => {
 
     await uploadSvg(container, 'extras-svg-formats')
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
-    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    const panel = screen.getByRole('region', { name: 'Extra sizes' })
 
     const svgBox = within(panel).getByRole('checkbox', { name: 'SVG (vector)' })
     const pngBox = within(panel).getByRole('checkbox', { name: 'PNG' })
     expect(svgBox).not.toBeChecked()
     expect(svgBox).toHaveAccessibleDescription(
-      'SVG adds one canonical 512 × 512 vector file when the project is eligible: a path-only vector source, a solid color background, and no foreground effect. When SVG is ineligible, your PNG and WebP sizes stay available.',
+      'SVG adds one 512 × 512 vector file when the source is a path-only SVG with a solid background and no foreground effect. Otherwise your PNG and WebP sizes still work.',
     )
 
     fireEvent.click(svgBox)
     fireEvent.click(pngBox)
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Square sizes' }), { target: { value: '64' } })
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
 
-    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    await within(panel).findByRole('button', { name: 'Download extra sizes' })
     expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['svg'], expect.objectContaining({ onProgress: expect.any(Function) }))
     expect(within(panel).getByText('svg/icon.svg')).toBeVisible()
-    expect(within(panel).getByText('Canonical 512 × 512 viewBox · 431 bytes')).toBeVisible()
+    expect(within(panel).getByText('512 × 512 viewBox · 431 bytes')).toBeVisible()
 
     fireEvent.click(pngBox)
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
-    await within(panel).findByRole('button', { name: 'Download Extras Bundle' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
+    await within(panel).findByRole('button', { name: 'Download extra sizes' })
     expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64', ['png', 'svg'], expect.objectContaining({ onProgress: expect.any(Function) }))
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    const zhPanel = screen.getByRole('region', { name: '额外资源包' })
+    const zhPanel = screen.getByRole('region', { name: '额外尺寸' })
     const zhSvgBox = within(zhPanel).getByRole('checkbox', { name: 'SVG（矢量）' })
     expect(zhSvgBox).toBeChecked()
     expect(zhSvgBox).toHaveAccessibleDescription(
-      '项目符合条件时，SVG 会追加一个标准的 512 × 512 矢量文件：纯路径矢量源、纯色背景且无前景效果。SVG 不符合条件时，您的 PNG 与 WebP 尺寸仍然可用。',
+      '当来源是纯路径 SVG、背景为纯色且没有前景效果时，SVG 会额外生成一个 512 × 512 的矢量文件。否则 PNG 和 WebP 尺寸照常生成。',
     )
-    expect(within(zhPanel).getByText('标准 512 × 512 视窗 · 431 字节')).toBeVisible()
-    expect(within(zhPanel).getByText('Extras Bundle 已就绪 · PNG 2 个 · WebP 1 个 · SVG 1 个')).toBeVisible()
+    expect(within(zhPanel).getByText('512 × 512 视窗 · 431 字节')).toBeVisible()
+    expect(within(zhPanel).getByText('额外尺寸已就绪 · PNG 2 个 · WebP 1 个 · SVG 1 个')).toBeVisible()
   })
 
   it('reports ineligible SVG requests bilingually with the recovery path and no download', async () => {
@@ -987,27 +989,27 @@ describe('App', () => {
     await uploadSvg(container, 'extras-svg-ineligible')
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
     const platformAttemptCount = vi.mocked(exporter.createAttempt).mock.calls.length
-    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
+    const panel = screen.getByRole('region', { name: 'Extra sizes' })
 
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'SVG (vector)' }))
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
 
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
       'Image backgrounds cannot be serialized to SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
     )
     expect(within(panel).queryByText(compilerMessage)).not.toBeInTheDocument()
-    expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Download extra sizes' })).not.toBeInTheDocument()
     expect(extrasService.start).toHaveBeenLastCalledWith(expect.any(Object), '64, 128, 256, 512', ['png', 'svg'], expect.objectContaining({ onProgress: expect.any(Function) }))
     expect(exporter.createAttempt).toHaveBeenCalledTimes(platformAttemptCount)
     expect(exporter.exportProject).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    const zhPanel = screen.getByRole('region', { name: '额外资源包' })
+    const zhPanel = screen.getByRole('region', { name: '额外尺寸' })
     expect(within(zhPanel).getByRole('alert')).toHaveTextContent(
       '图片背景无法序列化为 SVG。未生成任何包；您的 PNG 与 WebP 尺寸仍然可用——去掉 SVG 后重新生成即可。',
     )
     expect(within(zhPanel).queryByText(compilerMessage)).not.toBeInTheDocument()
-    expect(within(zhPanel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(zhPanel).queryByRole('button', { name: '下载额外尺寸' })).not.toBeInTheDocument()
   })
 
   it('cancels an in-flight Extras request bilingually and restores focus to the generate control', async () => {
@@ -1031,34 +1033,34 @@ describe('App', () => {
 
     await uploadSvg(container, 'extras-cancel')
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
-    const panel = screen.getByRole('region', { name: 'Extras Bundle' })
-    expect(within(panel).queryByRole('button', { name: 'Cancel Extras Bundle' })).not.toBeInTheDocument()
+    const panel = screen.getByRole('region', { name: 'Extra sizes' })
+    expect(within(panel).queryByRole('button', { name: 'Cancel extra sizes' })).not.toBeInTheDocument()
 
-    fireEvent.click(within(panel).getByRole('button', { name: 'Generate Extras Bundle' }))
-    const cancelButton = within(panel).getByRole('button', { name: 'Cancel Extras Bundle' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Generate extra sizes' }))
+    const cancelButton = within(panel).getByRole('button', { name: 'Cancel extra sizes' })
     expect(cancelButton).toBeEnabled()
-    expect(within(panel).getByRole('button', { name: 'Generating Extras Bundle…' })).toBeDisabled()
+    expect(within(panel).getByRole('button', { name: 'Generating extra sizes…' })).toBeDisabled()
 
     fireEvent.click(cancelButton)
     expect(extrasService.cancel).toHaveBeenLastCalledWith('extras-user-cancelled')
-    const generateButton = await within(panel).findByRole('button', { name: 'Generate Extras Bundle' })
+    const generateButton = await within(panel).findByRole('button', { name: 'Generate extra sizes' })
     expect(generateButton).toBeEnabled()
     await waitFor(() => expect(generateButton).toHaveFocus())
-    expect(within(panel).queryByRole('button', { name: 'Cancel Extras Bundle' })).not.toBeInTheDocument()
-    expect(within(panel).queryByRole('button', { name: 'Download Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Cancel extra sizes' })).not.toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Download extra sizes' })).not.toBeInTheDocument()
     expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    const zhPanel = screen.getByRole('region', { name: '额外资源包' })
-    expect(within(zhPanel).queryByRole('button', { name: '取消 Extras Bundle' })).not.toBeInTheDocument()
-    fireEvent.click(within(zhPanel).getByRole('button', { name: '生成 Extras Bundle' }))
-    fireEvent.click(within(zhPanel).getByRole('button', { name: '取消 Extras Bundle' }))
+    const zhPanel = screen.getByRole('region', { name: '额外尺寸' })
+    expect(within(zhPanel).queryByRole('button', { name: '取消生成额外尺寸' })).not.toBeInTheDocument()
+    fireEvent.click(within(zhPanel).getByRole('button', { name: '生成额外尺寸' }))
+    fireEvent.click(within(zhPanel).getByRole('button', { name: '取消生成额外尺寸' }))
     expect(extrasService.cancel).toHaveBeenLastCalledWith('extras-user-cancelled')
-    const zhGenerateButton = await within(zhPanel).findByRole('button', { name: '生成 Extras Bundle' })
+    const zhGenerateButton = await within(zhPanel).findByRole('button', { name: '生成额外尺寸' })
     expect(zhGenerateButton).toBeEnabled()
     await waitFor(() => expect(zhGenerateButton).toHaveFocus())
-    expect(within(zhPanel).queryByRole('button', { name: '取消 Extras Bundle' })).not.toBeInTheDocument()
-    expect(within(zhPanel).queryByRole('button', { name: '下载 Extras Bundle' })).not.toBeInTheDocument()
+    expect(within(zhPanel).queryByRole('button', { name: '取消生成额外尺寸' })).not.toBeInTheDocument()
+    expect(within(zhPanel).queryByRole('button', { name: '下载额外尺寸' })).not.toBeInTheDocument()
     expect(within(zhPanel).queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -1073,9 +1075,9 @@ describe('App', () => {
 
     await uploadSvg(container, 'old-preflight')
     await waitFor(() => expect(createLivePreflight).toHaveBeenCalledTimes(1))
-    let region = screen.getByRole('region', { name: 'Live Preflight' })
+    let region = screen.getByRole('region', { name: 'Quick check' })
     expect(within(region).getByText(
-      'Checking the partial Live Preflight for the current immutable project snapshot.',
+      'Checking…',
     )).toHaveAttribute('aria-live', 'polite')
     expect(within(region).queryAllByRole('button').every((button) => (
       button.getAttribute('aria-controls') === 'live-preflight-details'
@@ -1097,9 +1099,9 @@ describe('App', () => {
       })
       await oldRequest.promise
     })
-    region = screen.getByRole('region', { name: 'Live Preflight' })
+    region = screen.getByRole('region', { name: 'Quick check' })
     expect(within(region).getByText(
-      'Checking the partial Live Preflight for the current immutable project snapshot.',
+      'Checking…',
     )).toHaveAttribute('aria-live', 'polite')
     expect(region).not.toHaveTextContent('old-snapshot-identity')
     expect(region).not.toHaveTextContent('Play icon outer-shadow review')
@@ -1117,16 +1119,16 @@ describe('App', () => {
       })
       await currentRequest.promise
     })
-    region = screen.getByRole('region', { name: 'Live Preflight' })
+    region = screen.getByRole('region', { name: 'Quick check' })
     expect(within(region).getByText(
-      'Partial advisory for current immutable project snapshot · current-snapshot-identity',
+      'Checked the current version.',
     )).toHaveAttribute('aria-live', 'polite')
     expect(region).toHaveTextContent('Adaptive icon safe-zone review')
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    region = screen.getByRole('region', { name: '实时预检' })
+    region = screen.getByRole('region', { name: '快速检查' })
     expect(within(region).getByText(
-      '当前不可变项目快照的部分建议 · current-snapshot-identity',
+      '已检查当前版本。',
     )).toHaveAttribute('aria-live', 'polite')
     expect(region).toHaveTextContent('Adaptive 图标安全区复核')
 
@@ -1137,8 +1139,8 @@ describe('App', () => {
       /上传.*rejected-preflight.*1 条路径/,
     ))
     await waitFor(() => expect(createLivePreflight).toHaveBeenCalledTimes(3))
-    region = screen.getByRole('region', { name: '实时预检' })
-    expect(within(region).getByText('正在检查当前不可变项目快照的部分实时预检。')).toHaveAttribute(
+    region = screen.getByRole('region', { name: '快速检查' })
+    expect(within(region).getByText('正在检查…')).toHaveAttribute(
       'aria-live',
       'polite',
     )
@@ -1147,7 +1149,7 @@ describe('App', () => {
       await rejectedRequest.promise.catch(() => undefined)
     })
     expect(within(region).getByRole('alert')).toHaveTextContent(
-      '当前不可变项目快照的部分实时预检失败。项目未改变；完整 Icon Doctor 仍是下载就绪性的唯一权威。',
+      '快速检查未能运行。项目没有变化；下载前 Icon Doctor 仍会完整检查。',
     )
     expect(region).not.toHaveTextContent('current-snapshot-identity')
   })
@@ -2089,7 +2091,7 @@ describe('App', () => {
       releaseAttemptCreation?.()
       await attemptCreationGate
     })
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     await downloadZip()
     await waitFor(() => expect(exporter.exportProject).toHaveBeenCalledOnce())
@@ -2159,7 +2161,7 @@ describe('App', () => {
 
     const settings = screen.getByRole('complementary', { name: 'Source and settings' })
     const preview = screen.getByRole('region', { name: 'Live Preview' })
-    const scenarios = within(preview).getByRole('region', { name: 'Scenario Gallery' })
+    const scenarios = within(preview).getByRole('region', { name: 'Scenario preview' })
     const inspector = screen.getByRole('complementary', { name: 'Inspector' })
 
     expect(settings).toContainElement(screen.getByRole('heading', { name: 'Source' }))
@@ -2171,9 +2173,9 @@ describe('App', () => {
       .filter((chip) => /Android|iOS|Web|macOS/.test(chip.textContent ?? ''))
     expect(platformChips.length).toBeGreaterThanOrEqual(3)
     // Readiness and compiled artifacts live in the right inspector drawer.
-    expect(within(inspector).getByRole('region', { name: 'Live Preflight' })).toBeInTheDocument()
+    expect(within(inspector).getByRole('region', { name: 'Quick check' })).toBeInTheDocument()
     expect(within(inspector).getByRole('heading', { name: 'Icon Doctor' })).toBeInTheDocument()
-    const artifactGallery = await within(inspector).findByRole('region', { name: 'Artifact Gallery' })
+    const artifactGallery = await within(inspector).findByRole('region', { name: 'Generated files' })
     expect(inspector).toContainElement(artifactGallery)
     expect(preview).not.toContainElement(screen.getByRole('heading', { name: 'Icon Doctor' }))
     const previewStage = preview.querySelector('[data-scene]')
@@ -2474,7 +2476,7 @@ describe('App', () => {
     expect(screen.queryByText('Preview · Android / Adaptive · Home Screen')).not.toBeInTheDocument()
     expect(screen.queryByRole('note', { name: 'Neutral contextual guidance · not device certification.' })).not.toBeInTheDocument()
     expect(screen.getByText('Choose a source to begin the Live Preview.')).toBeVisible()
-    expect(screen.queryByText(/This canvas shows one resolved scope/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/This canvas shows one variant/)).not.toBeInTheDocument()
     await uploadSvg(container, 'scene-selection')
 
     const sceneSelector = screen.getByRole('radiogroup', { name: 'Preview scene' })
@@ -2516,10 +2518,9 @@ describe('App', () => {
       undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
       doctor: screen.getByLabelText('Android diagnostic').textContent,
     }
-    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
-    expect(gallery).toHaveTextContent('Separate from Artifact Gallery')
-    expect(gallery).toHaveTextContent('not compiled Artifacts, platform proof, device certification, or Download evidence')
-    const selector = within(gallery).getByRole('radiogroup', { name: 'Governed preview scenarios' })
+    const gallery = screen.getByRole('region', { name: 'Scenario preview' })
+    expect(gallery).toHaveTextContent('Preview only; it does not change the Download.')
+    const selector = within(gallery).getByRole('radiogroup', { name: 'Preview scenarios' })
     const scenarios = within(selector).getAllByRole('radio')
     expect(scenarios).toHaveLength(12)
     expect(scenarios.every((scenario) => (
@@ -2551,7 +2552,7 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Preview Web' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Preview · Web / Maskable · Canvas')).toBeVisible()
     expect(screen.getByRole('group', { name: 'Web Maskable calibration guides' })).toBeVisible()
-    expect(within(gallery).getByText('Selection changes only this read-only preview.')).toBeVisible()
+    expect(within(gallery).getByText('Selecting a scenario only changes this preview.')).toBeVisible()
 
     for (const [name, scenarioId, authority] of [
       [/Web · favicon · Preview only/, 'web-favicon', '16/32px'],
@@ -2572,12 +2573,12 @@ describe('App', () => {
     }).toEqual(authorityBeforeSelection)
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    const chineseGallery = screen.getByRole('region', { name: '场景画廊' })
-    expect(chineseGallery).toHaveTextContent('它与产物画廊分离')
-    expect(within(chineseGallery).getByRole('radiogroup', { name: '受治理的预览场景' })).toBeVisible()
+    const chineseGallery = screen.getByRole('region', { name: '场景预览' })
+    expect(chineseGallery).toHaveTextContent('仅供预览，不影响下载内容')
+    expect(within(chineseGallery).getByRole('radiogroup', { name: '预览场景' })).toBeVisible()
     expect(within(chineseGallery).getByRole('radio', { name: /Web · 可遮罩 PWA · 仅预览/ }))
       .toHaveAttribute('aria-checked', 'true')
-    expect(within(chineseGallery).getByText('选择只会改变此只读预览。')).toBeVisible()
+    expect(within(chineseGallery).getByText('选择场景只会改变此预览。')).toBeVisible()
     expect(within(chineseGallery).getByText('192/512px · 可遮罩 · 80% 安全区', { exact: false })).toBeVisible()
     expect(save).not.toHaveBeenCalled()
   })
@@ -2587,7 +2588,7 @@ describe('App', () => {
     await uploadSvg(container, 'disabled-gallery-target')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include Web in Preview and Download' }))
 
-    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
+    const gallery = screen.getByRole('region', { name: 'Scenario preview' })
     const favicon = within(gallery).getByRole('radio', { name: /Web · favicon/ })
     expect(favicon).toBeDisabled()
     fireEvent.click(favicon)
@@ -2607,7 +2608,7 @@ describe('App', () => {
     const { container } = render(<App />)
     await uploadSvg(container, 'macos-scenario-gallery')
 
-    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
+    const gallery = screen.getByRole('region', { name: 'Scenario preview' })
     const appIcon = within(gallery).getByRole('radio', { name: 'macOS · AppIcon · Preview only' })
     expect(appIcon).toBeDisabled()
 
@@ -2619,10 +2620,10 @@ describe('App', () => {
     expect(screen.getByText('Preview · macOS / AppIcon · Canvas')).toBeVisible()
     expect(screen.getByTestId('canvas-scene')).toHaveAttribute('data-scenario', 'macos-appicon')
     expect(within(gallery).getByText('16/32/128/256/512pt · 1x/2x · 10 AppIcon slots', { exact: false })).toBeVisible()
-    expect(gallery).toHaveTextContent('not compiled Artifacts, platform proof, device certification, or Download evidence')
+    expect(gallery).toHaveTextContent('Preview only; it does not change the Download.')
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    const chineseGallery = screen.getByRole('region', { name: '场景画廊' })
+    const chineseGallery = screen.getByRole('region', { name: '场景预览' })
     expect(within(chineseGallery).getByRole('radio', { name: 'macOS · AppIcon · 仅预览' }))
       .toHaveAttribute('aria-checked', 'true')
     expect(within(chineseGallery).getByText('16/32/128/256/512pt · 1x/2x · 10 个 AppIcon 槽位', { exact: false }))
@@ -3858,7 +3859,7 @@ describe('App', () => {
       releaseAttemptCreation?.()
       await attemptCreationGate
     })
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     await downloadZip()
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel Export' }))
@@ -3904,7 +3905,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'one-click')
     const download = mockZipDownload()
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Download ZIP' }))
@@ -3942,7 +3943,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'same-attempt')
     const download = mockZipDownload()
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
 
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
@@ -3994,7 +3995,7 @@ describe('App', () => {
 
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledOnce())
     await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     expect(gallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
     expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
     expect(gallery).toHaveAttribute('data-doctor-state', 'prepared')
@@ -4011,7 +4012,7 @@ describe('App', () => {
     expect(disclosure).toHaveAttribute('open')
     expect(within(gallery).getAllByRole('option')).toHaveLength(2)
     expect(within(gallery).queryByText(/AppIcon-1024|favicon\.png/)).not.toBeInTheDocument()
-    expect(within(gallery).getByText('Doctor prepared for this attempt; final pass awaits Download.')).toBeVisible()
+    expect(within(gallery).getByText('Icon Doctor is ready. The final check runs when you download.')).toBeVisible()
     expect(screen.queryByText('Last export passed')).not.toBeInTheDocument()
     expect(within(gallery).getByText('Default', { exact: true })).toBeVisible()
     expect(readArtifactBytes).toHaveBeenCalledWith('android:first')
@@ -4022,8 +4023,8 @@ describe('App', () => {
     expect(finalize).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    expect(within(gallery).getByText('来自本次交付编译尝试中当前目标的真实已完成文件。', { exact: true })).toBeVisible()
-    expect(within(gallery).getByText('清单修订 1 · 2 个当前目标文件')).toBeVisible()
+    expect(within(gallery).getByText('为当前平台生成的文件。', { exact: true })).toBeVisible()
+    expect(within(gallery).getByText('当前平台 2 个文件')).toBeVisible()
     expect(within(gallery).getByText('已编译', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
     fireEvent.click(screen.getByRole('button', { name: 'EN' }))
@@ -4074,18 +4075,18 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'gallery-switch')
 
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     expect(gallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview Web' }))
-    const webGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const webGallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(within(webGallery).getByText('web', { selector: 'code' })).toBeVisible())
     await waitFor(() => expect(webGallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     expect(webGallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview Android' }))
-    const androidGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const androidGallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(within(androidGallery).getByText('android', { selector: 'code' })).toBeVisible())
     await waitFor(() => expect(androidGallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     expect(androidGallery).toHaveAttribute('data-attempt-id', manifest.attemptId)
@@ -4098,16 +4099,16 @@ describe('App', () => {
     const scale = screen.getByRole('slider', { name: 'Foreground scale' })
     fireEvent.pointerDown(scale)
     fireEvent.change(scale, { target: { value: '0.8' } })
-    const editingGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const editingGallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(editingGallery).toHaveAttribute('data-gallery-phase', 'editing'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview Web' }))
-    const editingWebGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const editingWebGallery = await screen.findByRole('region', { name: 'Generated files' })
     expect(within(editingWebGallery).getByText('web', { selector: 'code' })).toBeVisible()
     expect(editingWebGallery).toHaveAttribute('data-gallery-phase', 'editing')
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview Android' }))
-    const editingAndroidGallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const editingAndroidGallery = await screen.findByRole('region', { name: 'Generated files' })
     expect(within(editingAndroidGallery).getByText('android', { selector: 'code' })).toBeVisible()
     expect(editingAndroidGallery).toHaveAttribute('data-gallery-phase', 'editing')
   })
@@ -4156,7 +4157,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'fulfilled-target-lag')
 
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(prepareTarget).toHaveBeenCalledWith('android'))
     expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
     expect(gallery).toHaveAttribute('data-manifest-identity', latestPendingManifest.identity)
@@ -4246,7 +4247,7 @@ describe('App', () => {
     })
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'timing-boundaries')
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
 
     const dropShadow = screen.getByRole('radio', { name: 'Drop Shadow' })
@@ -4269,7 +4270,7 @@ describe('App', () => {
     )).toHaveLength(0)
 
     const preview = await waitFor(() => {
-      const image = screen.getByRole('region', { name: 'Artifact Gallery' }).querySelector('img')
+      const image = screen.getByRole('region', { name: 'Generated files' }).querySelector('img')
       expect(image).toBeInTheDocument()
       return image as HTMLImageElement
     })
@@ -4347,9 +4348,9 @@ describe('App', () => {
     })
     expect(activeMeasure.startTime).toBe(allMeasure.startTime)
     expect(allMeasure.duration).toBeGreaterThanOrEqual(activeMeasure.duration)
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Artifact Gallery' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Generated files' }))
       .toHaveAttribute('data-gallery-phase', 'prepared'))
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Artifact Gallery' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Generated files' }))
       .toHaveAttribute('data-doctor-state', 'prepared'))
 
     const clickWithTimelineTimestamp = (element: HTMLElement) => {
@@ -4358,7 +4359,7 @@ describe('App', () => {
       fireEvent(element, event)
     }
     clickWithTimelineTimestamp(screen.getByRole('button', { name: 'Preview Web' }))
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Artifact Gallery' }))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Generated files' }))
       .getByText('web', { selector: 'code' })).toBeVisible())
     await waitFor(() => expect(performance.getEntriesByName(
       performanceMetricNames.artifactGallerySelectionPaint,
@@ -4366,14 +4367,14 @@ describe('App', () => {
     )).toHaveLength(1))
 
     clickWithTimelineTimestamp(screen.getByRole('button', { name: 'Preview Android' }))
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Artifact Gallery' }))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Generated files' }))
       .getByText('android', { selector: 'code' })).toBeVisible())
     await waitFor(() => expect(performance.getEntriesByName(
       performanceMetricNames.artifactGallerySelectionPaint,
       'measure',
     )).toHaveLength(2))
 
-    const currentGallery = screen.getByRole('region', { name: 'Artifact Gallery' })
+    const currentGallery = screen.getByRole('region', { name: 'Generated files' })
     const summary = currentGallery.querySelector('summary')
     if (!summary) throw new Error('Artifact Gallery summary is missing.')
     fireEvent.click(summary)
@@ -4453,7 +4454,7 @@ describe('App', () => {
     })
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'timing-boundaries')
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
 
     const dropShadow = screen.getByRole('radio', { name: 'Drop Shadow' })
@@ -4493,7 +4494,7 @@ describe('App', () => {
     // The settle must re-create the preview state with the prepared timestamp
     // (fresh blob URL), so the next load records exactly one measure.
     const secondPreview = await waitFor(() => {
-      const currentGallery = screen.getByRole('region', { name: 'Artifact Gallery' })
+      const currentGallery = screen.getByRole('region', { name: 'Generated files' })
       const image = currentGallery.querySelector('img')
       if (!image || image.getAttribute('src') === firstPreviewSrc) {
         throw new Error('Completed-preview state was not re-created after the measured settle.')
@@ -4597,7 +4598,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'target-truth-live')
 
-    const currentGallery = () => screen.getByRole('region', { name: 'Artifact Gallery' })
+    const currentGallery = () => screen.getByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(currentGallery()).toHaveAttribute('data-gallery-phase', 'prepared'))
     expect(currentGallery()).toHaveAttribute('data-manifest-identity', androidReadyManifest.identity)
     expect(currentGallery().querySelector('[data-target-status]')).toHaveAttribute('data-target-status', 'ready')
@@ -4626,7 +4627,7 @@ describe('App', () => {
       await expect(webPreparation.promise).rejects.toThrow('Web target failed.')
     })
     await waitFor(() => expect(currentGallery()).toHaveAttribute('data-gallery-phase', 'failed'))
-    expect(within(currentGallery()).getByText('This attempt failed. No Download is available.')).toBeVisible()
+    expect(within(currentGallery()).getByText('Generation failed. No Download is available.')).toBeVisible()
     expect(createObjectURL).toHaveBeenCalledOnce()
     expect(revokeObjectURL).toHaveBeenCalledOnce()
 
@@ -4655,7 +4656,7 @@ describe('App', () => {
     })
     await waitFor(() => expect(currentGallery()).toHaveAttribute('data-gallery-phase', 'failed'))
     await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledTimes(2))
-    expect(within(currentGallery()).getByText('This attempt failed. No Download is available.')).toBeVisible()
+    expect(within(currentGallery()).getByText('Generation failed. No Download is available.')).toBeVisible()
     expect(revokeObjectURL.mock.calls.map(([url]) => url)).toEqual([firstPreviewUrl, secondPreviewUrl])
     expect(currentGallery().querySelector('img')).not.toBeInTheDocument()
     expect(exporter.createAttempt).toHaveBeenCalledOnce()
@@ -4695,7 +4696,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'pending-gallery')
 
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(prepare).toHaveBeenCalledOnce())
     await waitFor(() => expect(resolvePrepare).toEqual(expect.any(Function)))
     expect(gallery).toHaveAttribute('data-doctor-state', 'pending')
@@ -4703,7 +4704,7 @@ describe('App', () => {
     const summary = gallery.querySelector('summary')
     if (!summary) throw new Error('Artifact Gallery summary is missing.')
     fireEvent.click(summary)
-    expect(within(gallery).getByText('本次编译尝试的 Doctor 尚未就绪。', { exact: true })).toBeVisible()
+    expect(within(gallery).getByText('Icon Doctor 尚未就绪。', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
 
     resolvePrepare({ manifest, issues: [] })
@@ -4722,10 +4723,10 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'failed-gallery')
 
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'failed'))
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    expect(within(gallery).getByText('本次编译尝试已失败，无法下载。', { exact: true })).toBeVisible()
+    expect(within(gallery).getByText('生成失败，无法下载。', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
   })
 
@@ -4775,7 +4776,7 @@ describe('App', () => {
     await waitFor(() => expect(firstAttempt.finalize).toHaveBeenCalledOnce())
     fireEvent.click(screen.getByRole('button', { name: 'Cancel Export' }))
 
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'cancelled'))
     await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith('blob:cancelled-gallery-preview'))
     expect(gallery.querySelector('img[src="blob:cancelled-gallery-preview"]')).not.toBeInTheDocument()
@@ -4853,7 +4854,7 @@ describe('App', () => {
     const view = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(view.container, 'gallery-preview-ownership')
 
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     expect(gallery).toHaveAttribute('data-manifest-revision', String(activeTargetRevision.revision))
     expect(gallery).toHaveAttribute('data-doctor-state', 'pending')
@@ -4965,7 +4966,7 @@ describe('App', () => {
     const view = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(view.container, 'gallery-binding-handoff')
 
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(attempt.prepareTarget).toHaveBeenCalledOnce())
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
     const phaseDuringHandoff = gallery.getAttribute('data-gallery-phase')
@@ -5047,7 +5048,7 @@ describe('App', () => {
     const view = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(view.container, 'gallery-lifecycle')
 
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce())
     const originalProject = projectArguments[0]
     const disclosure = gallery.querySelector('details')
@@ -5165,7 +5166,7 @@ describe('App', () => {
     expect(screen.queryByText('mipmap/stale.png')).not.toBeInTheDocument()
     expect(screen.queryByText('Stale Gallery warning')).not.toBeInTheDocument()
     expect(oldAttempt.readArtifactBytes).not.toHaveBeenCalledWith('android:stale')
-    expect(screen.getByRole('region', { name: 'Artifact Gallery' })).toHaveAttribute(
+    expect(screen.getByRole('region', { name: 'Generated files' })).toHaveAttribute(
       'data-attempt-id',
       replacementManifest.attemptId,
     )
@@ -5400,7 +5401,7 @@ describe('App', () => {
     expect(signalWasAborted).toBe(true)
     expect(exporter.exportProject).toHaveBeenCalledOnce()
     expect(download).not.toHaveBeenCalled()
-    const gallery = screen.getByRole('region', { name: 'Artifact Gallery' })
+    const gallery = screen.getByRole('region', { name: 'Generated files' })
     expect(gallery).toHaveAttribute('data-gallery-phase', 'cancelled')
     expect(within(gallery).getByRole('button', { name: 'Prepare again' })).toBeVisible()
     expect(screen.queryByText('Last export passed')).not.toBeInTheDocument()
@@ -5746,7 +5747,7 @@ describe('App', () => {
       releaseAttemptCreation?.()
       await attemptCreationGate
     })
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
 
     await downloadZip()
@@ -5890,7 +5891,7 @@ describe('App', () => {
       releaseAttemptCreation?.()
       await attemptCreationGate
     })
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     await downloadZip()
     await screen.findByText('Export failed during validation')
@@ -6398,7 +6399,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={memoryRecovery().service} />)
     await uploadSvg(container, 'review-revision')
 
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Artifact Gallery' })).toHaveAttribute('data-gallery-phase', 'preparing'))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Generated files' })).toHaveAttribute('data-gallery-phase', 'preparing'))
     fireEvent.click(screen.getByRole('button', { name: 'Review files, then download' }))
     const review = await screen.findByRole('dialog', { name: 'Download Review' })
     expect(review.querySelector('[data-review-phase]')).toHaveAttribute('data-review-phase', 'preparing')
@@ -6492,6 +6493,16 @@ describe('App', () => {
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledTimes(3))
   })
 
+  it('keeps internal contract jargon off the Workbench surface in English and Chinese (#295)', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'plain-copy')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Quick check' })).toHaveTextContent(/No issues found|issue/i))
+    expect(container.textContent).not.toMatch(/snapshot-bound|readiness authority|fixture|attempt|Manifest revision|immutable|canonical/i)
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(container.textContent).not.toMatch(/权威|编译尝试|不可变|清单修订|fixture/i)
+  })
+
   it('shows the new-project default targets, disabled, before a source exists (#291)', () => {
     render(<App />)
     const switches = screen.getAllByRole('checkbox', { name: / in Preview and Download$/ })
@@ -6516,7 +6527,7 @@ describe('App', () => {
   it('shows Scenario Gallery target chips only for targets that have scenarios (#291)', async () => {
     const { container } = render(<App />)
     await uploadSvg(container, 'scenario-chips')
-    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
+    const gallery = screen.getByRole('region', { name: 'Scenario preview' })
     const chips = within(within(gallery).getByRole('group', { name: 'Targets' })).getAllByRole('button')
     expect(chips.map((chip) => chip.textContent)).toEqual(['Android', 'iOS', 'Web', 'macOS'])
   })
@@ -6568,7 +6579,7 @@ describe('App', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Keyboard command is currently unavailable')
 
     await uploadSvg(container, 'command-dispatch')
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     await waitFor(() => expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared'))
     const saveIconProject = iconProject.saveIconProject
     let releaseSave!: () => void
@@ -6659,8 +6670,8 @@ describe('App', () => {
     expect(ios).toHaveAttribute('aria-pressed', 'true')
     expect(ios).toHaveFocus()
 
-    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
-    const selector = within(gallery).getByRole('radiogroup', { name: 'Governed preview scenarios' })
+    const gallery = screen.getByRole('region', { name: 'Scenario preview' })
+    const selector = within(gallery).getByRole('radiogroup', { name: 'Preview scenarios' })
     const adaptive = within(selector).getByRole('radio', { name: /Android · Adaptive/ })
     const maskable = within(selector).getByRole('radio', { name: /Web · maskable PWA/ })
     fireEvent.click(maskable)
@@ -6717,7 +6728,7 @@ describe('App', () => {
 
     await uploadSvg(container, 'command-review')
     await waitFor(() => expect(createAttempt).toHaveBeenCalledOnce())
-    const gallery = await screen.findByRole('region', { name: 'Artifact Gallery' })
+    const gallery = await screen.findByRole('region', { name: 'Generated files' })
     expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
     await act(async () => {
       releaseAttemptCreation?.()

@@ -25,22 +25,22 @@ describe('Scenario Gallery workbench messages', () => {
   })
 
   it('keeps the English surface explicitly preview-only and separate from delivery evidence', () => {
-    expect(translateWorkbenchMessage('en', 'scenario.heading')).toBe('Scenario Gallery')
+    expect(translateWorkbenchMessage('en', 'scenario.heading')).toBe('Scenario preview')
     expect(translateWorkbenchMessage('en', 'scenario.description')).toBe(
-      'Fixture-backed Preview Contexts for contextual simulation. Separate from Artifact Gallery: not compiled Artifacts, platform proof, device certification, or Download evidence.',
+      'See how your icon looks in common platform contexts. Preview only; it does not change the Download.',
     )
     expect(translateWorkbenchMessage('en', 'scenario.selectionNote')).toBe(
-      'Selection changes only this read-only preview.',
+      'Selecting a scenario only changes this preview.',
     )
     expect(translateWorkbenchMessage('en', 'scenario.previewOnly')).toBe('Preview only')
   })
 
   it('provides Chinese boundary copy and every governed scenario name', () => {
-    expect(translateWorkbenchMessage('zh-CN', 'scenario.heading')).toBe('场景画廊')
+    expect(translateWorkbenchMessage('zh-CN', 'scenario.heading')).toBe('场景预览')
     expect(translateWorkbenchMessage('zh-CN', 'scenario.description')).toBe(
-      '由 fixture 支撑的预览上下文，仅用于情境模拟。它与产物画廊分离：不是已编译产物、平台证明、设备认证或下载证据。',
+      '看看图标在常见平台场景中的效果。仅供预览，不影响下载内容。',
     )
-    expect(translateWorkbenchMessage('zh-CN', 'scenario.selectionNote')).toBe('选择只会改变此只读预览。')
+    expect(translateWorkbenchMessage('zh-CN', 'scenario.selectionNote')).toBe('选择场景只会改变此预览。')
 
     expect(([
       'scenario.androidAdaptive',
