@@ -21,19 +21,19 @@ test('an eligible path-only project reproduces the committed SVG golden byte-for
   await page.locator('input[accept^=".svg"]').setInputFiles(path.join(goldenRoot, 'golden-source.svg'))
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('golden-source')
 
-  const panel = page.getByRole('region', { name: 'Extras Bundle' })
-  await expect(panel.getByRole('button', { name: 'Generate Extras Bundle' })).toBeEnabled()
+  const panel = page.getByRole('region', { name: 'Extra sizes' })
+  await expect(panel.getByRole('button', { name: 'Generate extra sizes' })).toBeEnabled()
   await panel.getByRole('checkbox', { name: 'PNG' }).uncheck()
   await panel.getByRole('checkbox', { name: 'SVG (vector)' }).check()
-  await panel.getByRole('button', { name: 'Generate Extras Bundle' }).click()
+  await panel.getByRole('button', { name: 'Generate extra sizes' }).click()
 
-  const downloadButton = panel.getByRole('button', { name: 'Download Extras Bundle' })
+  const downloadButton = panel.getByRole('button', { name: 'Download extra sizes' })
   await expect(downloadButton).toBeVisible()
   await expect(panel.getByText('svg/icon.svg')).toBeVisible()
-  await expect(panel.getByText(/Extras Bundle ready · 0 PNG · 0 WebP · 1 SVG/)).toBeVisible()
+  await expect(panel.getByText(/Extra sizes ready · 0 PNG · 0 WebP · 1 SVG/)).toBeVisible()
 
   const downloadPromise = page.waitForEvent('download')
-  await panel.getByRole('button', { name: 'Download Extras Bundle' }).click()
+  await panel.getByRole('button', { name: 'Download extra sizes' }).click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toMatch(/-extras\.zip$/)
   const archive = unzipSync(new Uint8Array(readFileSync(await download.path())))
@@ -50,13 +50,13 @@ test('an ineligible raster project reports the typed SVG reason with the recover
   await imageIntake.locator('input[type="file"]').setInputFiles(path.join(goldenRoot, 'golden-ineligible-source.png'))
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('golden-ineligible-source')
 
-  const panel = page.getByRole('region', { name: 'Extras Bundle' })
-  await expect(panel.getByRole('button', { name: 'Generate Extras Bundle' })).toBeEnabled()
+  const panel = page.getByRole('region', { name: 'Extra sizes' })
+  await expect(panel.getByRole('button', { name: 'Generate extra sizes' })).toBeEnabled()
   await panel.getByRole('checkbox', { name: 'SVG (vector)' }).check()
-  await panel.getByRole('button', { name: 'Generate Extras Bundle' }).click()
+  await panel.getByRole('button', { name: 'Generate extra sizes' }).click()
 
   await expect(panel.getByRole('alert')).toHaveText(
     'Raster sources cannot be serialized to SVG. No package was produced; your PNG and WebP sizes remain available — generate again without SVG.',
   )
-  await expect(panel.getByRole('button', { name: 'Download Extras Bundle' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Download extra sizes' })).toHaveCount(0)
 })

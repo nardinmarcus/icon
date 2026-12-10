@@ -167,7 +167,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 360, height: 640 })
     await page.goto('/')
     await page.getByLabel('Choose source image').setInputFiles(fixture)
-    await expect(page.getByRole('status')).toContainText('Recovery snapshot saved')
+    await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
     await openFileMenu(page)
 
     let downloads = 0
