@@ -2942,19 +2942,21 @@ describe('App', () => {
     expect(screen.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
   })
 
-  it('exposes Icons first and by default with automatically activated keyboard tabs', () => {
+  it('opens a new workbench on Image while keeping Icons first in automatically activated keyboard tabs (#289)', () => {
     render(<App />)
 
     const icons = screen.getByRole('tab', { name: 'Icons' })
     const image = screen.getByRole('tab', { name: 'Image' })
     const text = screen.getByRole('tab', { name: 'Text' })
-    expect(icons).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Icons', 'Image', 'Text'])
+    expect(image).toHaveAttribute('aria-selected', 'true')
+    expect(icons).toHaveAttribute('tabindex', '-1')
     expect(icons).toHaveAttribute('aria-controls', 'source-panel-icons')
-    expect(image).toHaveAttribute('tabindex', '-1')
     expect(image).toHaveAttribute('aria-controls', 'source-panel-image')
     expect(text).toHaveAttribute('tabindex', '-1')
     expect(text).toHaveAttribute('aria-controls', 'source-panel-text')
 
+    fireEvent.click(icons)
     icons.focus()
     fireEvent.keyDown(icons, { key: 'ArrowRight' })
     expect(image).toHaveFocus()
@@ -2983,6 +2985,7 @@ describe('App', () => {
     const { service, registry } = testSourceIconsService()
     render(<App sourceIcons={service} />)
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Icons' }))
     expect(screen.getByRole('tab', { name: 'Icons' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('searchbox', { name: 'Search icons' })).toBeVisible()
     expect(screen.getByRole('radio', { name: 'All' })).toBeChecked()
@@ -3021,6 +3024,7 @@ describe('App', () => {
     registry.search.mockImplementation(() => completeSearch)
 
     render(<App sourceIcons={service} recovery={recovery} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Icons' }))
 
     expect(await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })).toBeVisible()
     expect(screen.getByText('Loading Iconify results… 3 of 3 local and cached results shown.')).toBeVisible()
@@ -3059,6 +3063,7 @@ describe('App', () => {
     vi.stubGlobal('IntersectionObserver', TestIntersectionObserver)
     const { service, registry } = testSourceIconsService()
     render(<App sourceIcons={service} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Icons' }))
     const home = await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
 
     await act(async () => {
@@ -3085,6 +3090,7 @@ describe('App', () => {
     const { service: recovery } = memoryRecovery()
     registry.resolve.mockImplementation(() => pending)
     const rendered = render(<App sourceIcons={service} recovery={recovery} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Icons' }))
     await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
     await waitFor(() => expect(registry.resolve).toHaveBeenCalled())
     const signal = registry.resolve.mock.calls[0]?.[1]?.signal
@@ -3101,6 +3107,7 @@ describe('App', () => {
     const resolveCallsBeforeFailure = registry.resolve.mock.calls.length
     registry.resolve.mockImplementation(() => integrityFailure)
     render(<App sourceIcons={service} recovery={recovery} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Icons' }))
     await screen.findByRole('button', { name: /Home.*Material Symbols.*filled.*Apache-2.0/i })
     await waitFor(() => expect(registry.resolve.mock.calls.length).toBeGreaterThan(resolveCallsBeforeFailure))
     await act(async () => {
@@ -3154,6 +3161,7 @@ describe('App', () => {
     }))
     const exporter = attemptExporterForTest(exportProject)
     render(<App sourceIcons={service} recovery={recovery} exporter={exporter} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Icons' }))
     fireEvent.click(await screen.findByRole('button', { name: /Home.*filled.*Apache-2.0/i }))
     await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home.*filled/))
     fireEvent.change(screen.getByRole('combobox', { name: 'Icon style' }), { target: { value: 'round' } })
@@ -3189,6 +3197,7 @@ describe('App', () => {
     stubDesktopCompareLayout()
     const { service } = testSourceIconsService()
     render(<App sourceIcons={service} recovery={memoryRecovery().service} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Icons' }))
     fireEvent.click(await screen.findByRole('button', { name: /Home.*filled.*Apache-2.0/i }))
     await waitFor(() => expect(currentSourceSummary()).toHaveTextContent(/Icon.*Home/))
 
@@ -3471,16 +3480,13 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
   })
 
-  it('applies the first bundled Sample directly from the empty Image panel', async () => {
+  it('applies the first bundled Sample directly from the empty Live Preview intake', async () => {
     const sample = sourceExamples[0]
     if (!sample) throw new Error('A source example is required for this test.')
     render(<App />)
 
     fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
-    expect(screen.queryByRole('button', { name: 'Try a sample' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Image' }))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Try a sample' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Start with your icon' })).getByRole('button', { name: 'Try a sample' }))
 
     await waitFor(() => expect(screen.getByLabelText('Current source')).toHaveTextContent(new RegExp(`Sample.*${sample.name}`)))
     expect(screen.getByRole('tab', { name: 'Image' })).toHaveAttribute('aria-selected', 'true')
@@ -3858,6 +3864,35 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel Export' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export cancelled'))
     expect(exporter.exportProject).toHaveBeenCalledOnce()
+  })
+
+  it('makes the empty Live Preview the primary intake for a new workbench (#289)', async () => {
+    render(<App recovery={memoryRecovery().service} />)
+    const intake = await screen.findByRole('group', { name: 'Start with your icon' })
+
+    expect(screen.getByRole('tab', { name: 'Image' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getAllByRole('button', { name: 'Try a sample' })).toHaveLength(1)
+    expect(within(intake).getByRole('button', { name: 'Try a sample' })).toBeEnabled()
+
+    const fileInput = screen.getByLabelText('Choose source image') as HTMLInputElement
+    const pick = vi.spyOn(fileInput, 'click')
+    fireEvent.click(within(intake).getByRole('button', { name: 'Upload image' }))
+    expect(pick).toHaveBeenCalledOnce()
+
+    fireEvent.click(within(intake).getByRole('button', { name: 'Browse icons' }))
+    expect(screen.getByRole('tab', { name: 'Icons' })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(screen.getByLabelText('Search icons')).toHaveFocus())
+  })
+
+  it('imports a file dropped on the empty Live Preview through the source intake (#289)', async () => {
+    render(<App recovery={memoryRecovery().service} />)
+    const intake = await screen.findByRole('group', { name: 'Start with your icon' })
+    const dataTransfer = sourceTransfer([sourceFile('stage-dropped.svg')])
+    fireEvent.dragEnter(intake, { dataTransfer })
+    expect(intake).toHaveAttribute('data-drag-active', 'true')
+    fireEvent.drop(intake, { dataTransfer })
+    await expectCurrentUpload('stage-dropped')
+    expect(screen.queryByRole('group', { name: 'Start with your icon' })).not.toBeInTheDocument()
   })
 
   it('downloads once from a single Download ZIP click without any confirmation dialog (#286)', async () => {
