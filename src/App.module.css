@@ -247,36 +247,9 @@
   opacity: 1;
 }
 
-.commandPaletteButton {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-utility);
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  font: inherit;
-  font-family: var(--font-mono);
-  font-size: var(--type-micro);
-}
 
-.commandPaletteButton:hover:not(:disabled) {
-  background: var(--color-surface-sunken);
-  color: var(--color-ink);
-}
 
-.commandPaletteButton:focus-visible {
-  outline: 2px solid var(--color-action);
-  outline-offset: 3px;
-}
 
-.commandPaletteButton:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
 
 .localeControl select:focus-visible {
   outline: 2px solid var(--color-action);
@@ -5033,9 +5006,6 @@
     flex: 0 0 var(--control-h);
   }
 
-  .commandPaletteButton {
-    display: none;
-  }
 
   .toolbarButton,
   .fileMenu summary {
