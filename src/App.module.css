@@ -2415,32 +2415,6 @@
   line-height: 1.5;
 }
 
-.trySample {
-  display: flex;
-  min-height: var(--control-h);
-  align-items: center;
-  justify-content: center;
-  margin: 0 var(--space-3) var(--space-3);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--color-surface-subtle);
-  color: var(--color-ink);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--type-control);
-  font-weight: 620;
-}
-
-.trySample:hover {
-  background: var(--color-surface-subtle);
-}
-
-.trySample:focus-visible {
-  outline: 2px solid var(--color-action);
-  outline-offset: 3px;
-}
-
 .examplePicker {
   min-width: 0;
   margin: 0;
@@ -2894,7 +2868,88 @@
   border-radius: var(--radius-well);
 }
 
-.previewPanel > .stage > .previewComposition {
+.previewPanel > .stage > .stageIntake {
+  display: grid;
+  width: min(420px, 72%, 52dvh);
+  aspect-ratio: 1;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 2px dashed var(--color-hairline-strong);
+  border-radius: 25%;
+  background: var(--color-surface-raised);
+  text-align: center;
+  transition: border-color var(--motion-color), background var(--motion-color);
+}
+
+.stageIntake:focus-visible,
+.stageIntake[data-drag-active='true'] {
+  border-color: var(--color-action);
+  background: var(--color-action-soft);
+  outline: none;
+}
+
+.stageIntakeTitle {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--type-heading);
+  font-weight: 650;
+}
+
+.stageIntakeHint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.stageIntakeUpload {
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-action-fill);
+  color: var(--color-on-action-fill);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.stageIntakeSecondary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.stageIntakeSecondary button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+}
+
+.stageIntakeSecondary button:hover {
+  background: var(--color-surface-sunken);
+}
+
+.stageIntake button:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.stageIntake button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+.previewComposition {
   border: 1.5px dashed var(--well-line);
   border-radius: 20px;
   max-width: 720px;
@@ -3776,10 +3831,6 @@
 }
 
 .previewComposition,
-.emptyPreview {
-  width: min(420px, 72%, 52dvh);
-}
-
 .previewComposition {
   display: grid;
   gap: var(--space-2);
@@ -3793,8 +3844,7 @@
   width: min(420px, 72%, 44dvh);
 }
 
-.previewSurface,
-.emptyPreview {
+.previewSurface {
   aspect-ratio: 1;
   box-shadow: var(--shadow-product);
 }
@@ -3962,15 +4012,6 @@
   image-rendering: auto;
 }
 
-.emptyPreview {
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 25%;
-  background: var(--color-surface-raised);
-  box-shadow: none;
-}
-
 .calibrationOverlay {
   position: absolute;
   inset: 0;
@@ -4036,13 +4077,6 @@
 
 .calibrationLegend .dashedKey {
   border-top-style: dashed;
-}
-
-.emptyPreview span {
-  width: 36%;
-  aspect-ratio: 1;
-  border: 2px solid var(--color-hairline-strong);
-  border-radius: var(--radius-round);
 }
 
 .previewNote {

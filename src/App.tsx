@@ -987,10 +987,11 @@ export function App({
   const historyRef = useRef<ProjectHistory | undefined>(undefined)
   const [savedProject, setSavedProject] = useState<ProjectDocument>()
   const [readOnlyProject, setReadOnlyProject] = useState<ReadOnlyProjectOpenResult>()
-  const [sourceView, setSourceView] = useState<SourceView>('icons')
+  const [sourceView, setSourceView] = useState<SourceView>('image')
   const [catalogCategory, setCatalogCategory] = useState<CatalogCategory>('all')
   const [catalogQuery, setCatalogQuery] = useState('')
   const [catalogSearch, setCatalogSearch] = useState<CatalogSearchState>({ state: 'idle' })
+  const sourceFileInputRef = useRef<HTMLInputElement>(null)
   const catalogPerformanceMeasure = useRef<Readonly<{
     name: string
     startedAt: number
@@ -1945,6 +1946,11 @@ export function App({
     if (focus) sourceTabRefs.current[view]?.focus()
   }
 
+  function handleBrowseIcons() {
+    activateSourceView('icons')
+    window.setTimeout(() => document.getElementById('source-icon-search')?.focus({ preventScroll: true }), 0)
+  }
+
   function handleSourceTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
     let nextIndex: number | undefined
     if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + sourceTabs.length) % sourceTabs.length
@@ -2642,7 +2648,7 @@ export function App({
       setHistory(undefined)
       setSavedProject(undefined)
       setReadOnlyProject(undefined)
-      setSourceView('icons')
+      setSourceView('image')
       textDraftLifecycle.reset(undefined)
       setActiveTarget('android')
       setTargetScopes(defaultTargetScopes)
@@ -3921,6 +3927,7 @@ export function App({
         >
           <label className={styles.filePicker}>
             <input
+              ref={sourceFileInputRef}
               type="file"
               accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
               aria-label={wt('source.image.chooseLabel')}
@@ -3968,16 +3975,6 @@ export function App({
           </button>
           {rawSvgError ? <p id="raw-svg-error" className={styles.rawSvgError} role="alert">{rawSvgError}</p> : null}
         </form>
-        {!project ? (
-          <button
-            className={styles.trySample}
-            type="button"
-            disabled={busy || selectingExampleId !== undefined}
-            onClick={() => { void handleExampleChange(sourceExamples[0].id) }}
-          >
-            {wt('source.image.trySample')}
-          </button>
-        ) : null}
       </div>
       <div
         id="source-panel-text"
@@ -5529,7 +5526,46 @@ export function App({
             </div>
           </div>
         ) : (
-          <div className={styles.emptyPreview} aria-hidden="true"><span /></div>
+          <div
+            className={styles.stageIntake}
+            role="group"
+            aria-label={wt('stage.intake.label')}
+            aria-busy={sourceImporting}
+            aria-describedby="stage-intake-hint"
+            data-drag-active={sourceDragActive ? 'true' : undefined}
+            tabIndex={busy ? -1 : 0}
+            onDragEnter={handleSourceDragEnter}
+            onDragOver={handleSourceDragOver}
+            onDragLeave={handleSourceDragLeave}
+            onDragEnd={clearSourceDragState}
+            onDrop={handleSourceDrop}
+            onPaste={handleSourcePaste}
+          >
+            <p className={styles.stageIntakeTitle}>
+              {sourceDragActive ? wt('source.image.release') : wt('stage.intake.title')}
+            </p>
+            <p className={styles.stageIntakeHint} id="stage-intake-hint">{wt('stage.intake.hint')}</p>
+            <button
+              className={styles.stageIntakeUpload}
+              type="button"
+              disabled={busy}
+              onClick={() => sourceFileInputRef.current?.click()}
+            >
+              {wt('stage.intake.upload')}
+            </button>
+            <div className={styles.stageIntakeSecondary}>
+              <button
+                type="button"
+                disabled={busy || selectingExampleId !== undefined}
+                onClick={() => { void handleExampleChange(sourceExamples[0].id) }}
+              >
+                {wt('source.image.trySample')}
+              </button>
+              <button type="button" disabled={busy} onClick={handleBrowseIcons}>
+                {wt('stage.intake.browse')}
+              </button>
+            </div>
+          </div>
         )}
       </div>
       <p className={styles.previewNote}>

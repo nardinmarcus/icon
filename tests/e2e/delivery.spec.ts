@@ -636,6 +636,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await page.goto(staticServer.origin)
 
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
+  await iconsTab.click()
   await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
   const search = page.getByRole('searchbox', { name: 'Search icons' })
   await search.fill('home')
@@ -872,6 +873,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   await page.goto(staticServer.origin)
   const initialSource = await page.getByRole('group', { name: 'Current source' }).textContent()
 
+  await page.getByRole('tab', { name: 'Icons', exact: true }).click()
   const openSourceCategory = page.getByRole('radio', { name: 'Open source' })
   await page.locator('label').filter({ has: openSourceCategory }).click()
   await expect(page.getByText('Open-source catalogs unavailable · verified cached results remain available.')).toBeVisible()
@@ -888,6 +890,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   expect(catalogRequests).toEqual([])
   await page.goto(staticServer.origin)
 
+  await page.getByRole('tab', { name: 'Icons', exact: true }).click()
   const search = page.getByRole('searchbox', { name: 'Search icons' })
   await search.fill('air vent')
   const lucide = page.getByLabel('Icon results').getByRole('button', {
@@ -2101,7 +2104,8 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   await page.goto('/')
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
-  await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
+  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
+  await iconsTab.click()
   await imageTab.click()
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
 
@@ -2192,7 +2196,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
   const textTab = page.getByRole('tab', { name: 'Text', exact: true })
-  await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
+  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
   await iconsTab.focus()
   await iconsTab.press('End')
   await expect(textTab).toBeFocused()
@@ -2397,6 +2401,24 @@ test('saves and reopens the authoritative .icon-project container', async ({ pag
   } finally {
     await cleanContext.close()
   }
+})
+
+test('goes from the empty Live Preview intake to one atomic ZIP in two clicks (#289)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const intake = page.getByRole('group', { name: 'Start with your icon' })
+  await expect(intake).toBeVisible()
+  await expect(intake.getByRole('button', { name: 'Upload image' })).toBeVisible()
+
+  await intake.getByRole('button', { name: 'Try a sample' }).click()
+  await expect(intake).toHaveCount(0)
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  const archive = unzipSync(await downloadBytes(await downloadPromise))
+  expect(Object.keys(archive)).toContain('icon-doctor.json')
+  expect(Object.keys(archive).some((path) => path.startsWith('android/'))).toBe(true)
 })
 
 test('renders a small-viewport safe SVG at Artifact resolution instead of upscaling its intrinsic raster (#285)', async ({ page }) => {

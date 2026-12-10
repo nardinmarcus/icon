@@ -121,6 +121,8 @@ for (const viewport of VIEWPORTS) {
     if (viewport.width < 1180) {
       await page.getByText('Source and settings', { exact: true }).click()
     }
+    await expect(page.getByRole('group', { name: 'Start with your icon' })).toBeVisible()
+    await page.getByRole('tab', { name: 'Icons', exact: true }).click()
     await expect(page.getByRole('tab', { name: 'Icons', exact: true })).toHaveAttribute('aria-selected', 'true')
     const catalogSearch = page.getByRole('searchbox', { name: 'Search icons' })
     const searchBounds = await catalogSearch.boundingBox()
@@ -334,6 +336,9 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
 test('keeps the bounded Catalog result window and Show more focus keyboard-stable', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
+  // Activate Icons from the keyboard so focus-visible modality stays keyboard.
+  await page.getByRole('tab', { name: 'Image', exact: true }).focus()
+  await page.keyboard.press('ArrowLeft')
   const results = page.getByLabel('Icon results')
   await expect(results.getByRole('button')).toHaveCount(100)
   const showMore = page.getByRole('button', { name: 'Show more icons' })
@@ -362,6 +367,7 @@ test('keeps a pinned open-source Catalog result reachable and named on mobile', 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.getByText('Source and settings', { exact: true }).click()
+  await page.getByRole('tab', { name: 'Icons', exact: true }).click()
   const openSourceCategory = page.getByRole('radio', { name: 'Open source' })
   await page.locator('label').filter({ has: openSourceCategory }).click()
   const search = page.getByRole('searchbox', { name: 'Search icons' })
@@ -511,7 +517,7 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
   const textTab = page.getByRole('tab', { name: 'Text', exact: true })
-  await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
+  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
   await iconsTab.focus()
   await page.keyboard.press('ArrowRight')
   await expect(imageTab).toBeFocused()
