@@ -2230,10 +2230,10 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
 
   await textInput.fill('ICON43')
   await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
-  await expect(page.getByText('Draft not applied · Apply before Save or Download.')).toBeVisible()
+  await expect(page.getByText('Draft not applied · Download uses the current source; apply before Save.')).toBeVisible()
   await openFileMenu(page)
   await expect(page.getByRole('button', { name: 'Save Project' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   await page.getByRole('button', { name: 'Update Text' }).click()
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON43')
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -2361,7 +2361,7 @@ test('compiles one bundled font into a self-contained Text source and bitmap-onl
   await expect
     .poll(async () => page.getByRole('alert').textContent(), { timeout: 20_000 })
     .toContain('The selected registered font does not provide this glyph.')
-  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   // The first post-reload draft compile may fetch the font bytes once (the
   // module cache restarts with the page; the glyph check needs them). After
   // that first fetch, further draft compiles must not re-fetch.

@@ -30,7 +30,7 @@ import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from 
 import { importSvgSource } from './import/svg-source'
 import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
 import { resolveTargetDeliveryPlan } from './platforms/delivery-plan'
-import { isSupportedTarget, supportedTargets } from './platforms/supported-targets'
+import { defaultEnabledTargets, isSupportedTarget, supportedTargets } from './platforms/supported-targets'
 import type {
   AndroidLegacyShape,
   BackgroundRecipe,
@@ -248,6 +248,7 @@ const previewScenes = [
 ] as const
 
 const scenarioGalleryGroups = deriveScenarioGallery()
+const scenarioGalleryTargets = supportedTargets.filter((target) => scenarioGalleryGroups.some((group) => group.target === target.id))
 const scenarioGalleryScenarios = scenarioGalleryGroups.flatMap((group) => group.scenarios)
 
 type SourceView = (typeof sourceTabs)[number]['id']
@@ -3552,7 +3553,6 @@ export function App({
   ) : null
 
   const downloadDisabled = !project
-    || textDraftDirty
     || activeTextUnready
     || activeArtifactGallery?.phase === 'editing'
     || activeArtifactGallery?.phase === 'out-of-scope'
@@ -4738,7 +4738,7 @@ export function App({
       </div>
       <ul className={styles.targetList} aria-label={wt('targets.list')} tabIndex={project ? undefined : 0}>
         {targets.map((target) => {
-          const enabled = project?.enabledTargets.includes(target.id) ?? true
+          const enabled = project?.enabledTargets.includes(target.id) ?? (defaultEnabledTargets as readonly string[]).includes(target.id)
           const overrideCount = targetRecipeSummary.targetOverrideFields[target.id]
           const selectedScope = targetScopes[target.id]
           const scopeCatalog = targetRecipeEditor.scopeCatalogFor(target.id)
@@ -5231,7 +5231,7 @@ export function App({
         </div>
         <div className={styles.scenarioGalleryMeta}>
           <div className={styles.scenarioPlatformChips} role="group" aria-label={wt('targets.heading')}>
-            {targets.map((target) => {
+            {scenarioGalleryTargets.map((target) => {
               const enabled = project?.enabledTargets.includes(target.id) ?? false
               return (
                 <button
@@ -6372,15 +6372,6 @@ export function App({
               {wt('commands.downloadReview.open')}
             </button>
           ) : null}
-          <button
-            className={styles.commandPaletteButton}
-            type="button"
-            disabled={helpOpen || Boolean(activeDownloadReview)}
-            onClick={(event) => dispatchWorkbenchCommand({ id: 'help.open' }, 'visible', event.currentTarget)}
-          >
-            <kbd aria-hidden="true">⌘K</kbd>
-            <span className={styles.visuallyHidden}>{wt('commands.help.open')}</span>
-          </button>
           <button
             className={styles.toolbarButton}
             type="button"

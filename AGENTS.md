@@ -15,6 +15,7 @@ This is a single-context repository using root `CONTEXT.md` and `docs/adr/`. See
 ### Verification
 
 Follow the tiered verification policy in `docs/agents/verification.md`; ordinary implementation work must not run Public MVP Release Qualification gates.
+Run Vitest on Node 24 (e.g. via `fnm`). Node 26's built-in `localStorage` shadows jsdom's and makes most `App.test.tsx` cases fail with `Cannot read properties of undefined (reading 'removeItem')`.
 
 ## Release worktree ownership
 

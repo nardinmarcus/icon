@@ -3425,7 +3425,7 @@ describe('App', () => {
 
     // User input wins: the late restore must not clobber the dirty draft.
     expect(input).toHaveValue('USERTEXT9')
-    expect(screen.getByText('Draft not applied · Apply before Save or Download.')).toBeVisible()
+    expect(screen.getByText('Draft not applied · Download uses the current source; apply before Save.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Update Text' })).toBeEnabled()
   })
 
@@ -3477,7 +3477,7 @@ describe('App', () => {
 
     expect(await screen.findByText('Selected font does not cover this text.')).toHaveAttribute('role', 'alert')
     expect(screen.getByLabelText('Current source')).toHaveTextContent(/Upload.*preserved/)
-    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   })
 
   it('applies the first bundled Sample directly from the empty Live Preview intake', async () => {
@@ -6490,6 +6490,35 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.queryByRole('dialog', { name: 'Download Review' })).not.toBeInTheDocument()
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledTimes(3))
+  })
+
+  it('shows the new-project default targets, disabled, before a source exists (#291)', () => {
+    render(<App />)
+    const switches = screen.getAllByRole('checkbox', { name: / in Preview and Download$/ })
+    expect(switches.map((control) => (control as HTMLInputElement).checked)).toEqual([true, true, true, false, false])
+    for (const control of switches) expect(control).toBeDisabled()
+  })
+
+  it('keeps Download available while a Text draft is unapplied (#291)', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'text-draft-download')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('tab', { name: 'Text' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'DRAFT' } })
+    expect(screen.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+  })
+
+  it('offers a single header Help entry (#291)', () => {
+    render(<App />)
+    expect(screen.getAllByRole('button', { name: /keyboard shortcuts/i })).toHaveLength(1)
+  })
+
+  it('shows Scenario Gallery target chips only for targets that have scenarios (#291)', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'scenario-chips')
+    const gallery = screen.getByRole('region', { name: 'Scenario Gallery' })
+    const chips = within(within(gallery).getByRole('group', { name: 'Targets' })).getAllByRole('button')
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Android', 'iOS', 'Web', 'macOS'])
   })
 
   it('opens a bilingual modal Help surface, traps focus, and closes explicitly', async () => {
