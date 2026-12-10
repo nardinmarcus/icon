@@ -4,6 +4,7 @@ import { quantizePathAlpha } from '../model/path-paint'
 import { canonicalSvgViewportEdges } from '../model/svg-viewport'
 import type { Color } from '../model/types'
 import type { DeliveryRasterObservation } from '../performance/metrics'
+import { rasterizeSafeSvgScene } from '../import/safe-svg-scene'
 import { foregroundEffectsFixture } from './effects'
 import { applyForegroundEffect } from './foreground-effects'
 import {
@@ -138,6 +139,50 @@ function drawTransformedImage(
   context.drawImage(imageContext.canvas, 0, 0)
 }
 
+// Safe SVG sources carry an import-time work copy rasterized at their
+// intrinsic viewport (24×24 for typical catalog icons). Upscaling that copy
+// by the layout scale blurs every edge, so the renderer re-rasterizes the
+// normalized SVG at the output resolution and compensates the transform.
+// The layout (translate, effective size) is unchanged. Without a document
+// (Extras worker) or when the scene exceeds its effect budget at the higher
+// resolution, the import-time work copy is used as before.
+const MAX_SAFE_SVG_RENDER_EDGE = 2048
+const SAFE_SVG_RENDER_CACHE_LIMIT = 8
+const safeSvgRenderCache = new Map<string, Readonly<{ width: number; height: number; rgba: Uint8ClampedArray }>>()
+
+type DrawableImage = Readonly<{ width: number; height: number; rgba: Uint8ClampedArray }>
+
+function resolveSourceImage(
+  source: SourceLayer['source'],
+  transform: RenderTransform,
+): Readonly<{ image: DrawableImage; transform: RenderTransform }> | undefined {
+  if (source.kind === 'path-only-svg') return undefined
+  if (source.kind !== 'safe-svg' || transform.scale <= 1 || typeof document === 'undefined') {
+    return { image: source, transform }
+  }
+  const factor = Math.min(
+    Math.ceil(transform.scale),
+    Math.floor(MAX_SAFE_SVG_RENDER_EDGE / Math.max(source.width, source.height)),
+  )
+  if (factor <= 1) return { image: source, transform }
+  const width = source.width * factor
+  const height = source.height * factor
+  const key = `${source.sha256}:${width}x${height}`
+  let image = safeSvgRenderCache.get(key)
+  if (!image) {
+    try {
+      image = rasterizeSafeSvgScene(source.normalizedSource, width, height)
+    } catch {
+      return { image: source, transform }
+    }
+    safeSvgRenderCache.set(key, image)
+    if (safeSvgRenderCache.size > SAFE_SVG_RENDER_CACHE_LIMIT) {
+      safeSvgRenderCache.delete(safeSvgRenderCache.keys().next().value as string)
+    }
+  }
+  return { image, transform: { ...transform, scale: transform.scale / factor } }
+}
+
 function drawImage(context: RenderCanvasContext, layer: ImageLayer): void {
   drawTransformedImage(context, layer.image, layer.transform)
 }
@@ -164,13 +209,14 @@ function drawSource(context: RenderCanvasContext, layer: SourceLayer): void {
     return
   }
 
-  const sourceCanvas = rasterCanvas(source, layer.monochrome)
+  const resolved = resolveSourceImage(source, transform) ?? { image: source, transform }
+  const sourceCanvas = rasterCanvas(resolved.image, layer.monochrome)
   context.drawImage(
     sourceCanvas.canvas,
-    transform.translateX,
-    transform.translateY,
-    source.width * transform.scale,
-    source.height * transform.scale,
+    resolved.transform.translateX,
+    resolved.transform.translateY,
+    resolved.image.width * resolved.transform.scale,
+    resolved.image.height * resolved.transform.scale,
   )
 }
 
@@ -188,7 +234,10 @@ function drawEffectSource(context: RenderCanvasContext, layer: SourceLayer): voi
   }
   const effectContext = createRenderContext(context.canvas.width, context.canvas.height, true)
   if (layer.source.kind === 'path-only-svg') drawSource(effectContext, layer)
-  else drawTransformedImage(effectContext, layer.source, layer.transform)
+  else {
+    const resolved = resolveSourceImage(layer.source, layer.transform) ?? { image: layer.source, transform: layer.transform }
+    drawTransformedImage(effectContext, resolved.image, resolved.transform)
+  }
   const source = effectContext.getImageData(0, 0, effectContext.canvas.width, effectContext.canvas.height, { colorSpace: 'srgb' }).data
   const pixels = applyForegroundEffect(source, effectContext.canvas.width, effectContext.canvas.height, layer.effect)
   const imagePixels = new Uint8ClampedArray(pixels.buffer as ArrayBuffer, pixels.byteOffset, pixels.byteLength)
