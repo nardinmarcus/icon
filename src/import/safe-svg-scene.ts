@@ -635,6 +635,13 @@ function preflightEffectBudget(scene: SafeSvgScene): void {
 }
 
 export async function renderSafeSvgScene(normalizedSource: string, width: number, height: number): Promise<DecodedRaster> {
+  return rasterizeSafeSvgScene(normalizedSource, width, height)
+}
+
+// Synchronous form used by the canonical renderer to re-rasterize a safe SVG
+// at the resolution it is drawn into, instead of upscaling the import-time
+// work copy. Requires a document (DOMParser and HTMLCanvasElement).
+export function rasterizeSafeSvgScene(normalizedSource: string, width: number, height: number): DecodedRaster {
   const scene = buildSafeSvgScene(normalizedSource, width, height)
   preflightEffectBudget(scene)
   const surface = createCanvas(width, height)

@@ -2406,6 +2406,38 @@ test('saves and reopens the authoritative .icon-project container', async ({ pag
   }
 })
 
+test('renders a small-viewport safe SVG at Artifact resolution instead of upscaling its intrinsic raster (#285)', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Choose source image').setInputFiles({
+    name: 'small-safe.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" fill="#000"/></svg>'),
+  })
+  await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
+
+  const exportPromise = page.waitForEvent('download')
+  await compileEnabledTargets(page)
+  const entries = unzipSync(await downloadBytes(await exportPromise))
+  const artifact = decodeCanonicalRgbaPng(entries['android/play_store_512.png'])
+  expect(artifact).toMatchObject({ width: 512, height: 512 })
+
+  const row = artifact.height / 2
+  const pixel = (x: number) => [...artifact.rgba.slice((row * artifact.width + x) * 4, (row * artifact.width + x) * 4 + 3)]
+  const background = pixel(2)
+  const distance = (left: number[], right: number[]) => Math.max(...left.map((channel, index) => Math.abs(channel - right[index])))
+  // A vector-resolution edge resolves within ~1–2 output pixels; an upscaled
+  // 24px raster smears each edge across roughly the upscale factor.
+  let transitional = 0
+  let foreground = 0
+  for (let x = 0; x < artifact.width; x += 1) {
+    const value = pixel(x)
+    if (distance(value, [0, 0, 0]) <= 24) foreground += 1
+    else if (distance(value, background) > 24) transitional += 1
+  }
+  expect(foreground).toBeGreaterThan(100)
+  expect(transitional).toBeLessThanOrEqual(4)
+})
+
 test('imports, exports, saves, and reopens a full safe SVG through the internal scene renderer', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Choose source image').setInputFiles(path.join(process.cwd(), 'tests/e2e/fixtures/full-safe.svg'))
