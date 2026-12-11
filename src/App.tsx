@@ -23,7 +23,7 @@ import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from 
 import { importSvgSource } from './import/svg-source'
 import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
 import { resolveTargetDeliveryPlan } from './platforms/delivery-plan'
-import { defaultEnabledTargets, isSupportedTarget, supportedTargets } from './platforms/supported-targets'
+import { isSupportedTarget, supportedTargets } from './platforms/supported-targets'
 import type { AndroidLegacyShape, BackgroundRecipe, CatalogLicense, Color, ForegroundEffect, ForegroundRecipe, ImportedCatalog, ImportedSource, ProjectDocument, SharedRecipe, SourceOrigin, Target } from './model/types'
 import {
   openIconProject,
@@ -82,9 +82,7 @@ import {
   localizedMessage,
   persistDisplayLocale,
   readDisplayLocale,
-  translateDoctorIssue,
   translateLocalizedMessage,
-  type LocalizedMessage,
 } from './presentation/display-locale'
 import {
   applyWorkbenchAppearance,
@@ -100,7 +98,6 @@ import {
   presentRecoveryWarning,
   translateStoredWorkbenchMessage,
   workbenchMessage,
-  type WorkbenchMessage,
 } from './presentation/workbench-messages'
 import { projectDownloadReview } from './presentation/download-review'
 import { isBrowserDisplayableArtifact, projectArtifactGallery, type ArtifactGalleryProjection } from './presentation/artifact-gallery'
@@ -137,23 +134,12 @@ import {
   type RecipeNumericField,
   type RecipeNumericDraft,
 } from './workbench/app/recipe-numeric'
-import {
-  androidLegacySpec,
-  targetRecipeEditor,
-  androidAdaptiveSpec,
-  webMaskableSafeZone,
-} from './workbench/app/platform-fixtures'
+import { targetRecipeEditor, androidAdaptiveSpec, webMaskableSafeZone } from './workbench/app/platform-fixtures'
 import { CatalogIconPreview } from './workbench/app/CatalogIconPreview'
 import { renderPreviewCanvas } from './workbench/app/preview-canvas'
 import type { LivePreflightState } from './workbench/app/live-preflight-state'
 import { scenarioGalleryScenarios } from './workbench/app/scenario-catalog'
-import type {
-  ExtrasBundleState,
-  ExtrasProgressFacts,
-  WorkbenchActivity,
-  WorkbenchCopy,
-  WorkbenchError,
-} from './workbench/app/workbench-types'
+import type { ExtrasBundleState, ExtrasProgressFacts, TargetDiagnosticState, WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench/app/workbench-types'
 import { PublicFooter } from './workbench/app/PublicFooter'
 import { LivePreflightPanel } from './workbench/app/LivePreflightPanel'
 import { DownloadReviewPanel } from './workbench/app/DownloadReviewPanel'
@@ -163,6 +149,15 @@ import { WorkbenchHelpDialog } from './workbench/app/WorkbenchHelpDialog'
 import { ProjectFileMenu } from './workbench/app/ProjectFileMenu'
 import { ReadOnlyProjectNotice } from './workbench/app/ReadOnlyProjectNotice'
 import { ExtrasPanel } from './workbench/app/ExtrasPanel'
+import { type DoctorFixControl, type DoctorFixDestination, doctorFixDestination } from './workbench/app/doctor-fix'
+import {
+  sourceFonts,
+  foregroundEffects,
+  foregroundEffectDefinition,
+  sourceFontName,
+} from './workbench/app/recipe-catalog'
+import { DoctorPanel } from './workbench/app/DoctorPanel'
+import { TargetPanel } from './workbench/app/TargetPanel'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -213,20 +208,8 @@ const previewScenes = [
 type SourceView = (typeof sourceTabs)[number]['id']
 type CatalogCategory = (typeof catalogCategories)[number]['id']
 type PreviewScene = (typeof previewScenes)[number]['id']
-type WorkbenchStatus = string | LocalizedMessage | WorkbenchMessage
-type DoctorFixControl = 'background' | 'effect' | 'foreground-scale' | 'ios-dark-transparent-background'
-
-type DoctorFixDestination = Readonly<{
-  target: Target
-  scope: TargetScope
-  control: DoctorFixControl
-  property: string
-  severity: DoctorIssue['severity']
-  alternative?: string
-}>
 
 const sourceExamples = sourceExampleCatalog.list()
-const sourceFonts = sourceTextCatalog.list()
 const defaultSourceFontId = sourceFonts[0]?.id ?? ''
 const sourceTextSpacingValues = sourceTextRenderer.layout.letterSpacing.values
 const defaultSourceTextSpacing = sourceTextRenderer.layout.letterSpacing.default
@@ -234,7 +217,6 @@ const defaultSourceTextSpacing = sourceTextRenderer.layout.letterSpacing.default
 function textSpacingLabel(value: number): string {
   return `${value} em`
 }
-const androidLegacyShapes = ['square', 'squircle', 'circle'] as const satisfies readonly AndroidLegacyShape[]
 const defaultTargetScopes = Object.freeze(Object.fromEntries(
   targets.map(({ id }) => [id, targetRecipeEditor.scopeCatalogFor(id).defaultScope]),
 )) as Readonly<Record<Target, TargetScope>>
@@ -251,53 +233,6 @@ const targetScopeMessageIds = {
   tinted: 'scope.tinted',
   maskable: 'scope.maskable',
 } as const
-
-const doctorFixDestinations: Readonly<Record<string, DoctorFixDestination>> = Object.freeze({
-  'android.launcher.adaptive.safe-zone': Object.freeze({
-    target: 'android',
-    scope: 'adaptive',
-    control: 'foreground-scale',
-    property: 'Foreground Scale',
-    severity: 'warning',
-    alternative: 'Position X/Y is an alternative',
-  }),
-  'android.play.icon.no-pre-mask': Object.freeze({
-    target: 'android',
-    scope: 'play-store',
-    control: 'background',
-    property: 'Background',
-    severity: 'warning',
-  }),
-  'android.play.icon.no-outer-shadow': Object.freeze({
-    target: 'android',
-    scope: 'adaptive',
-    control: 'effect',
-    property: 'Effect',
-    severity: 'warning',
-  }),
-  'web.maskable.safe-zone': Object.freeze({
-    target: 'web',
-    scope: 'maskable',
-    control: 'foreground-scale',
-    property: 'Foreground Scale',
-    severity: 'warning',
-    alternative: 'Position X/Y is an alternative',
-  }),
-  'web.maskable.transparency': Object.freeze({
-    target: 'web',
-    scope: 'maskable',
-    control: 'background',
-    property: 'Background',
-    severity: 'warning',
-  }),
-  'ios.appicon.dark-has-transparency': Object.freeze({
-    target: 'ios',
-    scope: 'dark',
-    control: 'ios-dark-transparent-background',
-    property: 'Use transparent background',
-    severity: 'error',
-  }),
-})
 
 const defaultBackgroundColor: Color = { red: 11, green: 107, blue: 211, alpha: 255 }
 
@@ -346,17 +281,6 @@ type CatalogSearchState = Readonly<
   | { state: 'error'; message: string }
 >
 
-const foregroundEffects = [
-  { value: 'none', label: 'None', description: 'Use the source without an added foreground effect.' },
-  { value: 'drop-shadow', label: 'Drop Shadow', description: 'Add a compact shadow behind the color foreground.' },
-  { value: 'cast-shadow', label: 'Cast Shadow', description: 'Project a longer directional shadow from the color foreground.' },
-  { value: 'score', label: 'Score', description: 'Add a centered horizontal crease inside the foreground.' },
-] as const satisfies readonly Readonly<{ value: ForegroundEffect; label: string; description: string }>[]
-
-function foregroundEffectDefinition(effect: ForegroundEffect) {
-  return foregroundEffects.find((candidate) => candidate.value === effect) ?? foregroundEffects[0]
-}
-
 function sourceViewForProject(project: ProjectDocument): SourceView {
   return project.sourceOrigin.kind === 'catalog'
     ? 'icons'
@@ -374,24 +298,12 @@ function replaceSourceHistory(
   return commitProject(history, replaceProjectSource(history.present, source, origin))
 }
 
-function sourceFontName(id: string): string {
-  const font = sourceFonts.find((candidate) => candidate.id === id)
-  return font ? `${font.family} · ${font.style}` : id
-}
-
 function textDraftErrorCopy(error: TextDraftError): WorkbenchCopy {
   switch (error.kind) {
     case 'text-rule': return workbenchMessage('error.textRule')
     case 'emoji-sequence': return workbenchMessage('error.textEmojiSequence')
     case 'compile': return error.message ?? workbenchMessage('error.textCompile')
   }
-}
-
-function doctorFixDestination(issue: DoctorIssue): DoctorFixDestination | undefined {
-  const destination = doctorFixDestinations[issue.ruleId]
-  return destination?.target === issue.target && destination.severity === issue.severity
-    ? destination
-    : undefined
 }
 
 function previewDeliveryState(
@@ -2704,7 +2616,7 @@ export function App({
     updateStatus(workbenchMessage('status.targetReset', { target: targets.find((candidate) => candidate.id === target)?.name ?? target }))
   }
 
-  function targetDiagnosticState(target: Target): 'not-checked' | 'excluded' | 'validating' | 'review' | 'checked' | 'passed' | 'confirmed-warning' | 'error' | 'stopped' | 'ready' {
+  function targetDiagnosticState(target: Target): TargetDiagnosticState {
     if (!project) return 'not-checked'
     if (!project.enabledTargets.includes(target)) return 'excluded'
     const targetHasWarning = doctorIssues.some((issue) => issue.severity === 'warning' && issue.target === target)
@@ -4114,193 +4026,35 @@ export function App({
     </div>
   ) : null
 
-  const targetPanel = (
-    <div className={styles.panel} data-workbench-section="targets">
-      <div className={styles.panelHeading}>
-        <div>
-          <h2>{wt('targets.heading')}</h2>
-        </div>
-        <span className={styles.fileState}>{project ? wt('targets.enabled', { count: enabledSupportedTargets.length }) : wt('targets.default')}</span>
-      </div>
-      <ul className={styles.targetList} aria-label={wt('targets.list')} tabIndex={project ? undefined : 0}>
-        {targets.map((target) => {
-          const enabled = project?.enabledTargets.includes(target.id) ?? (defaultEnabledTargets as readonly string[]).includes(target.id)
-          const overrideCount = targetRecipeSummary.targetOverrideFields[target.id]
-          const selectedScope = targetScopes[target.id]
-          const scopeCatalog = targetRecipeEditor.scopeCatalogFor(target.id)
-          const expanded = !compactEditing && customizeOpen && activeTarget === target.id
-          const inspection = expanded ? activeRecipeInspection : undefined
-          const iosAppearance = inspection?.iosAppearance
-          const legacyShape = inspection?.androidLegacyShape ?? androidLegacySpec.defaultShape
-          return (
-            <li key={target.id} data-platform={target.id} data-active={activeTarget === target.id} data-enabled={enabled}>
-              <button
-                ref={(node) => { targetButtonRefs.current[target.id] = node }}
-                className={styles.targetPreview}
-                type="button"
-                aria-label={wt('targets.preview', { target: target.name })}
-                aria-describedby={`target-summary-${target.id}`}
-                aria-pressed={activeTarget === target.id}
-                tabIndex={activeTarget === target.id && enabled ? 0 : -1}
-                disabled={!project || busy || !enabled}
-                onClick={(event) => dispatchWorkbenchCommand(
-                  { id: 'preview.target.select', payload: { targetId: target.id } },
-                  'visible',
-                  event.currentTarget,
-                  event.nativeEvent.timeStamp,
-                )}
-                onKeyDown={(event) => handleTargetPreviewKeyDown(event, target.id)}
-              >
-                <strong>{target.name}</strong>
-                <small>
-                  <span
-                    className={styles.targetDiagnostic}
-                    aria-label={wt('targets.diagnosticLabel', { target: target.name })}
-                    data-state={targetDiagnosticState(target.id)}
-                  >
-                    {targetDiagnosticLabel(target.id)}
-                  </span>
-                  {' · '}
-                  <span className={styles.targetOverrides} aria-label={wt('targets.overridesLabel', { target: target.name })}>
-                    {overrideCount > 0 ? wt('targets.custom', { count: overrideCount }) : wt('targets.shared')}
-                  </span>
-                  {' · '}{target.detail}
-                </small>
-              </button>
-              <span id={`target-summary-${target.id}`} className={styles.assistiveText}>
-                {activeTarget === target.id ? wt('targets.active') : wt('targets.inactive')}
-                {enabled ? wt('targets.included') : wt('targets.excluded')}
-                {wt('targets.diagnostic', { state: targetDiagnosticLabel(target.id) })}
-                {overrideCount > 0
-                  ? wt('targets.customFields', { count: overrideCount })
-                  : wt('targets.sharedRecipe')}
-                {expanded
-                  ? wt('targets.customizing', { target: target.name, scope: displayTargetScopeLabel(selectedScope) })
-                  : wt('targets.previewOnly')}
-              </span>
-              {!compactEditing ? (
-                <button
-                  ref={(node) => { targetCustomizeButtonRefs.current[target.id] = node }}
-                  className={styles.targetCustomize}
-                  type="button"
-                  aria-label={wt('targets.customizeLabel', { target: target.name })}
-                  aria-expanded={expanded}
-                  aria-controls={`target-customize-${target.id}`}
-                  disabled={!project || busy || !enabled}
-                  onClick={() => handleCustomizeTarget(target.id)}
-                >
-                  {wt('targets.customize')}
-                </button>
-              ) : null}
-              <label className={styles.targetSwitch}>
-                <input
-                  type="checkbox"
-                  aria-label={wt('targets.includeLabel', { target: target.name })}
-                  checked={enabled}
-                  disabled={!project || busy || (enabled && enabledSupportedTargets.length === 1)}
-                  onChange={(event) => handleTargetEnabled(target.id, event.target.checked)}
-                />
-                <span>{enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}</span>
-              </label>
-              {expanded ? (
-                <div id={`target-customize-${target.id}`} className={styles.targetDisclosure}>
-                  <div className={styles.targetScopes} role="group" aria-label={wt('targets.scopeLabel', { target: target.name })}>
-                    {scopeCatalog.scopes.map((scope) => (
-                      <button
-                        key={scope}
-                        type="button"
-                        aria-pressed={selectedScope === scope}
-                        onClick={() => handleTargetScope(target.id, scope)}
-                      >
-                        {displayTargetScopeLabel(scope)}
-                      </button>
-                    ))}
-                  </div>
-                  <p>{wt('targets.scopeHelp')}</p>
-                  {target.id === 'ios' ? iosAppearance ? (
-                    <div className={styles.scopeReadOnly}>
-                      <p>
-                        {iosAppearance.enabled
-                          ? wt('targets.delivered', { target: 'iOS', scope: displayTargetScopeLabel(selectedScope) })
-                          : wt('targets.notDelivered', { target: 'iOS', scope: displayTargetScopeLabel(selectedScope) })}
-                      </p>
-                      <button
-                        className={styles.scopeAction}
-                        type="button"
-                        aria-label={wt('targets.enableAppearance', {
-                          action: iosAppearance.enabled ? wt('targets.disable') : wt('targets.enable'),
-                          scope: displayTargetScopeLabel(selectedScope),
-                        })}
-                        disabled={busy}
-                        onClick={() => handleIosAppearanceEnabled(iosAppearance.id, !iosAppearance.enabled)}
-                      >
-                        {iosAppearance.enabled ? wt('targets.disable') : wt('targets.enable')}
-                      </button>
-                      <p>
-                        {iosAppearance.configured
-                          ? wt('targets.appearancePreserved')
-                          : wt('targets.appearanceIntent')}
-                      </p>
-                    </div>
-                  ) : (
-                    <p>{wt('targets.delivered', { target: 'iOS', scope: 'Any' })}</p>
-                  ) : null}
-                  {target.id === 'android' && selectedScope === 'legacy' ? (
-                    <fieldset className={styles.effectControl} disabled={busy}>
-                      <legend><span>{wt('targets.legacyShape')}</span></legend>
-                      <div className={`${styles.effectModes} ${styles.legacyShapeModes}`}>
-                        {androidLegacyShapes.map((shape) => (
-                          <label className={styles.effectOption} key={shape}>
-                            <input
-                              type="radio"
-                              name="android-legacy-shape"
-                              value={shape}
-                              checked={legacyShape === shape}
-                              onChange={() => handleLegacyShapeChange(shape)}
-                            />
-                            <span>{shape[0].toUpperCase()}{shape.slice(1)}</span>
-                          </label>
-                        ))}
-                      </div>
-                      <small className={styles.effectHint}>
-                        {wt('targets.legacyHelp')}
-                      </small>
-                    </fieldset>
-                  ) : null}
-                  <div className={styles.targetResetActions}>
-                    <button
-                      type="button"
-                      aria-label={wt('targets.resetScopeLabel', { target: target.name, scope: displayTargetScopeLabel(selectedScope), parent: displayTargetScopeParentLabel(target.id, selectedScope) })}
-                      disabled={busy || (inspection?.scopeOverrideCount ?? 0) === 0}
-                      onClick={() => handleResetTargetScope(target.id)}
-                    >
-                      {wt('targets.resetScope', { scope: displayTargetScopeLabel(selectedScope) })}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={wt('targets.resetTargetLabel', { target: target.name })}
-                      disabled={busy || overrideCount === 0}
-                      onClick={() => handleResetTarget(target.id)}
-                    >
-                      {wt('targets.resetTarget')}
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
-      {compactEditing ? (
-        <p className={styles.targetMobileNote}>
-          {totalOverrideFields > 0
-            ? wt('targets.mobileOverrides', { fields: totalOverrideFields, scopes: totalOverrideScopes })
-            : wt('targets.noOverrides')}
-          {wt('targets.mobileHelp')}
-        </p>
-      ) : null}
-    </div>
-  )
+  const targetPanel = <TargetPanel
+      activeRecipeInspection={activeRecipeInspection}
+      activeTarget={activeTarget}
+      busy={busy}
+      compactEditing={compactEditing}
+      customizeOpen={customizeOpen}
+      dispatchWorkbenchCommand={dispatchWorkbenchCommand}
+      displayTargetScopeLabel={displayTargetScopeLabel}
+      displayTargetScopeParentLabel={displayTargetScopeParentLabel}
+      enabledSupportedTargets={enabledSupportedTargets}
+      handleCustomizeTarget={handleCustomizeTarget}
+      handleIosAppearanceEnabled={handleIosAppearanceEnabled}
+      handleLegacyShapeChange={handleLegacyShapeChange}
+      handleResetTarget={handleResetTarget}
+      handleResetTargetScope={handleResetTargetScope}
+      handleTargetEnabled={handleTargetEnabled}
+      handleTargetPreviewKeyDown={handleTargetPreviewKeyDown}
+      handleTargetScope={handleTargetScope}
+      project={project}
+      targetButtonRefs={targetButtonRefs}
+      targetCustomizeButtonRefs={targetCustomizeButtonRefs}
+      targetDiagnosticLabel={targetDiagnosticLabel}
+      targetDiagnosticState={targetDiagnosticState}
+      targetRecipeSummary={targetRecipeSummary}
+      targetScopes={targetScopes}
+      totalOverrideFields={totalOverrideFields}
+      totalOverrideScopes={totalOverrideScopes}
+      wt={wt}
+    />
 
   const activeTargetName = targets.find((target) => target.id === activeTarget)?.name ?? activeTarget
   const activeScopeName = displayTargetScopeLabel(activeScope)
@@ -4813,191 +4567,35 @@ export function App({
       wt={wt}
     /> : null
 
-  const doctorPanel = (
-    <section className={styles.doctorPanel} data-workbench-section="doctor" aria-labelledby="icon-doctor-title">
-      <div className={styles.doctorSummary}>
-        <span className={doctorPresentation.indicator} aria-hidden="true" />
-        <div className={styles.doctorSummaryCopy}>
-          <h2 ref={doctorHeadingRef} id="icon-doctor-title" tabIndex={-1}>{t('doctor.heading')}</h2>
-          <span>{doctorPresentation.label}</span>
-        </div>
-        {!singleColumnLayout ? (
-          <button
-            className={styles.doctorDisclosure}
-            type="button"
-            aria-expanded={doctorDetailsVisible}
-            aria-controls="doctor-details"
-            disabled={doctorDetailsVisible}
-            onClick={(event) => dispatchWorkbenchCommand(
-              { id: 'doctor.open' },
-              'visible',
-              event.currentTarget,
-            )}
-          >
-            {doctorDetailsVisible
-              ? t('doctor.details.open')
-              : t('doctor.details.show')}
-          </button>
-        ) : null}
-      </div>
-      {doctorDetailsVisible ? (
-        <div id="doctor-details" className={styles.doctorDetails}>
-          {error?.surface === 'doctor' ? <p id="doctor-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
-          <p className={styles.atomicNote}>{t('doctor.atomicNote')}</p>
-          {project ? (
-            <div className={styles.doctorIntents}>
-              <p className={styles.doctorIntent}>
-                {t('doctor.intent.effect', {
-                  effect: foregroundEffectDefinition(sharedForegroundEffect).label,
-                  monochrome: sharedForegroundEffect === 'none' ? 'none' : 'excluded',
-                })}
-              </p>
-              <p className={styles.doctorIntent}>
-                {project.source.kind === 'text'
-                  ? wt('doctor.sourceText', { text: project.source.intent.text, font: sourceFontName(project.source.intent.font.id), version: project.source.intent.font.version, spacing: project.source.intent.letterSpacing })
-                  : project.source.kind === 'catalog'
-                    ? wt('doctor.sourceCatalog', {
-                        provider: project.source.intent.provider,
-                        collection: project.source.provenance.collectionName,
-                        icon: project.source.intent.iconId,
-                        license: displayCatalogLicenseLabel(project.source.provenance.license),
-                        brand: project.source.provenance.brand,
-                      })
-                  : project.sourceOrigin.kind === 'sample'
-                    ? t('doctor.intent.sample', {
-                        sampleName: project.sourceOrigin.sampleName,
-                        license: project.sourceOrigin.license,
-                      })
-                    : wt('doctor.sourceUpload')}
-              </p>
-              {textDraftDirty ? <p className={styles.doctorIntent}>{wt('doctor.textDraft')}</p> : null}
-            </div>
-          ) : null}
-          {doctorState !== 'unvalidated' ? (
-            <div className={styles.doctorResults}>
-          <div className={styles.doctorCounts} aria-label={t('doctor.counts')}>
-            <span data-severity="error">{t('doctor.count.error')} <strong>{doctorIssueCounts.error}</strong></span>
-            <span data-severity="warning">{t('doctor.count.warning')} <strong>{doctorIssueCounts.warning}</strong></span>
-            <span data-severity="info">{t('doctor.count.info')} <strong>{doctorIssueCounts.info}</strong></span>
-          </div>
-          {doctorIssues.length > 0 ? (
-            <div className={styles.doctorIssueGroups} aria-label={t('doctor.issue.groups')}>
-              {doctorIssueGroups.map((group) => (
-                <section
-                  className={styles.doctorIssueGroup}
-                  aria-label={t('doctor.issue.group', { target: group.label })}
-                  key={group.target}
-                >
-                  <h3>{group.label}</h3>
-                  <ul className={styles.doctorIssues}>
-                    {group.issues.map((issue) => {
-                      const confirmationKey = issue.confirmation?.key
-                      const reviewed = Boolean(
-                        issue.confirmation?.acknowledged
-                        || (confirmationKey && activeWarningReview?.reviewedConfirmationKeys.includes(confirmationKey)),
-                      )
-                      const canReview = issue.severity === 'warning'
-                        && Boolean(activeWarningReview)
-                        && Boolean(confirmationKey)
-                      const fixDestination = doctorFixDestination(issue)
-                      const issuePresentation = translateDoctorIssue(displayLocale, issue)
-                      const issueTitle = displayLocale === 'en' ? issue.title : issuePresentation.title
-                      return (
-                        <li
-                          ref={(node) => { doctorIssueRefs.current[issue.issueId] = node }}
-                          className={styles.doctorIssue}
-                          data-doctor-issue={issue.issueId}
-                          data-severity={issue.severity}
-                          key={issue.issueId}
-                          tabIndex={-1}
-                        >
-                          <div className={styles.doctorIssueHeader}>
-                            <span>{issue.severity}</span>
-                            <code>{issue.target} · {issue.ruleId}</code>
-                          </div>
-                          <strong className={styles.doctorIssueTitle}>{issueTitle}</strong>
-                          <p>{issuePresentation.summary}</p>
-                          <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
-                          {issue.appliesTo.length > 0 ? (
-                            <p className={styles.doctorIssueMeta}><b>{t('doctor.issue.appliesTo')}</b> · {issue.appliesTo.join(', ')}</p>
-                          ) : null}
-                          {issue.affectedArtifacts.length > 0 ? (
-                            <p className={styles.doctorIssueMeta}>
-                              <b>{t('doctor.issue.affectedArtifacts')}</b> · {issue.affectedArtifacts
-                                .map((artifact) => `${artifact.artifactId} (${artifact.path})`)
-                                .join(', ')}
-                            </p>
-                          ) : null}
-                          {issue.sourceDetails.length > 0 ? (
-                            <p className={styles.doctorIssueMeta}>
-                              <b>{t('doctor.issue.sources')}</b> · {issue.sourceDetails
-                                .map((source) => `${source.title} · ${source.locator} · ${source.documentVersion}`)
-                                .join(', ')}
-                            </p>
-                          ) : null}
-                          {canReview ? (
-                            <button
-                              className={styles.reviewWarning}
-                              type="button"
-                              aria-label={wt('doctor.reviewedLabel', {
-                                state: reviewed ? wt('doctor.reviewedWarning') : wt('doctor.reviewWarning'),
-                                title: issueTitle,
-                              })}
-                              disabled={reviewed}
-                              onClick={() => { if (confirmationKey) handleReviewWarning(confirmationKey) }}
-                            >
-                              {reviewed ? wt('doctor.reviewed') : wt('doctor.reviewWarning')}
-                            </button>
-                          ) : null}
-                          {fixDestination ? (
-                            <button
-                              className={styles.doctorFix}
-                              type="button"
-                              aria-label={wt('doctor.fixLabel', {
-                                title: issueTitle,
-                              })}
-                              disabled={activity !== undefined && activity !== 'export'}
-                              onClick={() => handleDoctorFix(issue)}
-                            >
-                              {wt('doctor.fix')}
-                            </button>
-                          ) : null}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          ) : null}
-          {activeWarningReview ? (
-            <div className={styles.warningReviewActions} role="group" aria-label={wt('doctor.reviewActions')}>
-              <span>
-                {wt('doctor.reviewCount', { reviewed: activeWarningReview.reviewedConfirmationKeys.length, total: activeWarningReview.warnings.length })}
-              </span>
-              <button type="button" disabled={!warningReviewReady} onClick={handleContinueWarningReview}>
-                {wt('doctor.continue')}
-              </button>
-            </div>
-          ) : null}
-          {doctorIssues.length > 0 ? (
-            <button className={styles.copyDiagnostics} type="button" onClick={() => void handleCopyDiagnostics()}>
-              {t('doctor.copy')}
-            </button>
-          ) : null}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-      <p className={styles.status} role="status" aria-live="polite">
-        {typeof status === 'string'
-          ? status
-          : 'kind' in status
-            ? translateStoredWorkbenchMessage(displayLocale, status)
-            : translateLocalizedMessage(displayLocale, status)}
-      </p>
-    </section>
-  )
+  const doctorPanel = <DoctorPanel
+      activeWarningReview={activeWarningReview}
+      activity={activity}
+      dispatchWorkbenchCommand={dispatchWorkbenchCommand}
+      displayCatalogLicenseLabel={displayCatalogLicenseLabel}
+      displayLocale={displayLocale}
+      displayWorkbenchCopy={displayWorkbenchCopy}
+      doctorDetailsVisible={doctorDetailsVisible}
+      doctorHeadingRef={doctorHeadingRef}
+      doctorIssueCounts={doctorIssueCounts}
+      doctorIssueGroups={doctorIssueGroups}
+      doctorIssueRefs={doctorIssueRefs}
+      doctorIssues={doctorIssues}
+      doctorPresentation={doctorPresentation}
+      doctorState={doctorState}
+      error={error}
+      handleContinueWarningReview={handleContinueWarningReview}
+      handleCopyDiagnostics={handleCopyDiagnostics}
+      handleDoctorFix={handleDoctorFix}
+      handleReviewWarning={handleReviewWarning}
+      project={project}
+      sharedForegroundEffect={sharedForegroundEffect}
+      singleColumnLayout={singleColumnLayout}
+      status={status}
+      t={t}
+      textDraftDirty={textDraftDirty}
+      warningReviewReady={warningReviewReady}
+      wt={wt}
+    />
 
   const publicInformation = <PublicFooter wt={wt} />
 
