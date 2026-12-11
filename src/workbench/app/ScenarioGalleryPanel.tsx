@@ -1,0 +1,122 @@
+import type { KeyboardEvent, RefObject } from 'react'
+import styles from '../../App.module.css'
+import type { ProjectDocument, Target } from '../../model/types'
+import { supportedTargets as targets } from '../../platforms/supported-targets'
+import type { DisplayLocale } from '../../presentation/display-locale'
+import type { ScenarioGalleryId, ScenarioGalleryItem } from '../../presentation/scenario-gallery'
+import { translateStoredWorkbenchMessage } from '../../presentation/workbench-messages'
+import type { WorkbenchCommand } from '../command-registry'
+import { scenarioGalleryGroups, scenarioGalleryScenarios, scenarioGalleryTargets } from './scenario-catalog'
+import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas'
+import type { WorkbenchTranslator } from './translators'
+
+type ScenarioGalleryPanelProps = Readonly<{
+  activeScenario: ScenarioGalleryItem | undefined
+  activeScenarioId: ScenarioGalleryId | undefined
+  busy: boolean
+  dispatchWorkbenchCommand: (command: WorkbenchCommand, invocation: 'visible' | 'shortcut', eventTarget: EventTarget | null, startedAt?: number) => boolean
+  displayLocale: DisplayLocale
+  handleGalleryScenarioKeyDown: (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => void
+  handleTargetEnabled: (target: Target, enabled: boolean) => void
+  project: ProjectDocument | undefined
+  scenarioGalleryRefs: RefObject<Partial<Record<ScenarioGalleryId, HTMLButtonElement | null>>>
+  wt: WorkbenchTranslator
+}>
+
+export function ScenarioGalleryPanel({ activeScenario, activeScenarioId, busy, dispatchWorkbenchCommand, displayLocale, handleGalleryScenarioKeyDown, handleTargetEnabled, project, scenarioGalleryRefs, wt }: ScenarioGalleryPanelProps) {
+  return (
+    <section
+      className={styles.scenarioGallery}
+      role="region"
+      aria-labelledby="scenario-gallery-title"
+      aria-describedby="scenario-gallery-description"
+      data-workbench-section="scenarios"
+    >
+      <div className={styles.scenarioGalleryHeading}>
+        <div>
+          <h3 id="scenario-gallery-title">{wt('scenario.heading')}</h3>
+          <p id="scenario-gallery-description">{wt('scenario.description')}</p>
+        </div>
+        <div className={styles.scenarioGalleryMeta}>
+          <div className={styles.scenarioPlatformChips} role="group" aria-label={wt('targets.heading')}>
+            {scenarioGalleryTargets.map((target) => {
+              const enabled = project?.enabledTargets.includes(target.id) ?? false
+              return (
+                <button
+                  key={target.id}
+                  type="button"
+                  className={styles.scenarioPlatformChip}
+                  data-enabled={enabled}
+                  aria-pressed={enabled}
+                  disabled={busy || !project}
+                  onClick={() => handleTargetEnabled(target.id, !enabled)}
+                >
+                  {target.name}
+                </button>
+              )
+            })}
+          </div>
+          <span className={styles.scenarioScopeCaption}>
+            {wt('scenario.scopeCaption', { count: project?.enabledTargets.length ?? 0 })}
+          </span>
+        </div>
+      </div>
+      <div
+        className={styles.scenarioGroups}
+        role="radiogroup"
+        aria-label={wt('scenario.group')}
+        tabIndex={project ? undefined : 0}
+      >
+        {scenarioGalleryGroups.map((group) => {
+          const targetName = targets.find(({ id }) => id === group.target)?.name ?? group.target
+          const enabled = project?.enabledTargets.includes(group.target) ?? false
+          return (
+            <div className={styles.scenarioGroup} key={group.target} data-platform={group.target} data-enabled={enabled}>
+              <div className={styles.scenarioGroupHeading}>
+                <h4>{targetName}</h4>
+                <span className={styles.scenarioGroupState} data-enabled={enabled}>
+                  {enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}
+                </span>
+              </div>
+              <div className={styles.scenarioOptions}>
+                {group.scenarios.map((scenario) => {
+                  const index = scenarioGalleryScenarios.findIndex(({ id }) => id === scenario.id)
+                  const label = wt(scenario.labelMessageId)
+                  const checked = activeScenarioId === scenario.id
+                  return (
+                    <button
+                      ref={(node) => { scenarioGalleryRefs.current[scenario.id] = node }}
+                      key={scenario.id}
+                      type="button"
+                      role="radio"
+                      aria-label={`${targetName} · ${label} · ${wt('scenario.previewOnly')}`}
+                      aria-checked={checked}
+                      tabIndex={checked ? 0 : -1}
+                      disabled={busy || !project || !enabled}
+                      onClick={(event) => dispatchWorkbenchCommand(
+                        { id: 'preview.scenario.select', payload: { scenarioId: scenario.id } },
+                        'visible',
+                        event.currentTarget,
+                      )}
+                      onKeyDown={(event) => handleGalleryScenarioKeyDown(event, index)}
+                    >
+                      <ScenarioPreviewCanvas project={project} scenario={scenario} />
+                      <strong>{label}</strong>
+                      <small>{targetName}</small>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className={styles.scenarioAuthority} role="note">
+        <span>{wt('scenario.selectionNote')}</span>
+        {project && activeScenario ? (
+          <code>{translateStoredWorkbenchMessage(displayLocale, activeScenario.authorityMessage)}</code>
+        ) : null}
+      </div>
+    </section>
+  )
+}
