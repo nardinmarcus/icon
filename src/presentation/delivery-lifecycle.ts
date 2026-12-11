@@ -45,6 +45,8 @@ type ActiveDeliveryRun = {
   state: 'preparing' | 'prepared' | 'cancelled' | 'failed' | 'complete'
   downloadRequested: boolean
   reviewRequested: boolean
+  /** Stopped only because export was ineligible (e.g. update policy still hydrating). */
+  stoppedByExportPolicy?: boolean
   qualificationTiming?: {
     readonly startedAt: number
     readonly target: Target
@@ -468,10 +470,16 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
       if (!previous || previous.project !== next.project || previous.editing !== next.editing) start()
       else if (active && active.target !== next.target) requestTarget(active, next.target)
       else if (!active && next.project && !next.editing && next.project.enabledTargets.includes(next.target)) start()
+      // A run stopped only by export policy (e.g. the update policy was still
+      // hydrating when the project loaded) restarts once export is eligible.
+      else if (active?.stoppedByExportPolicy && next.canExport()) start()
       const run = active
       if (input === next && run) {
         const eligible = next.canExport()
-        if (!eligible && active === run && input === next) cancel('critical-update')
+        if (!eligible && active === run && input === next && !run.controller.signal.aborted) {
+          run.stoppedByExportPolicy = true
+          cancel('critical-update')
+        }
       }
     },
     dispose(reason: unknown = 'workbench-unmounted') { input = undefined; invalidate(reason) },
