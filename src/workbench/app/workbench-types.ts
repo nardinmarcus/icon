@@ -21,3 +21,17 @@ export type ExtrasBundleState = Readonly<
 export type ExtrasProgressFacts = Readonly<{ completedAssets: number; totalAssets: number }>
 
 export type WorkbenchActivity = 'export' | 'save' | 'share' | 'open' | 'background' | 'update' | 'clear'
+
+export type WorkbenchStatus = string | LocalizedMessage | WorkbenchMessage
+
+export type TargetDiagnosticState =
+  | 'not-checked'
+  | 'excluded'
+  | 'validating'
+  | 'review'
+  | 'checked'
+  | 'passed'
+  | 'confirmed-warning'
+  | 'error'
+  | 'stopped'
+  | 'ready'
