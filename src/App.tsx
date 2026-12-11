@@ -52,9 +52,7 @@ import { sourceExampleCatalog } from './source-examples/catalog'
 import { sourceTextCatalog, sourceTextRenderer } from './source-text/catalog'
 import { sourceTextCompiler } from './source-text/compiler'
 import { useTextDraft } from './source-text/use-text-draft'
-import type { TextDraftError } from './source-text/draft'
 import { sourceIdentityKey } from './model/source-identity'
-import { countGraphemeClusters } from './source-text/graphemes'
 import { isFontAssetCached } from './pwa/font-cache'
 import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
 import {
@@ -135,7 +133,6 @@ import {
   type RecipeNumericDraft,
 } from './workbench/app/recipe-numeric'
 import { targetRecipeEditor, androidAdaptiveSpec, webMaskableSafeZone } from './workbench/app/platform-fixtures'
-import { CatalogIconPreview } from './workbench/app/CatalogIconPreview'
 import { renderPreviewCanvas } from './workbench/app/preview-canvas'
 import type { LivePreflightState } from './workbench/app/live-preflight-state'
 import { scenarioGalleryScenarios } from './workbench/app/scenario-catalog'
@@ -155,6 +152,15 @@ import { DoctorPanel } from './workbench/app/DoctorPanel'
 import { TargetPanel } from './workbench/app/TargetPanel'
 import { ForegroundPanel } from './workbench/app/ForegroundPanel'
 import { BackgroundPanel } from './workbench/app/BackgroundPanel'
+import {
+  sourceTabs,
+  type SourceView,
+  type CatalogCategory,
+  type CatalogSearchState,
+} from './workbench/app/source-catalog'
+import { SourceIconsTab } from './workbench/app/SourceIconsTab'
+import { SourceImageTab } from './workbench/app/SourceImageTab'
+import { SourceTextTab } from './workbench/app/SourceTextTab'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -184,36 +190,16 @@ function createTargetRefRecord(): Record<Target, HTMLButtonElement | null> {
   return Object.fromEntries(targets.map((target) => [target.id, null])) as Record<Target, HTMLButtonElement | null>
 }
 
-const sourceTabs = [
-  { id: 'icons', messageId: 'source.tab.icons' },
-  { id: 'image', messageId: 'source.tab.image' },
-  { id: 'text', messageId: 'source.tab.text' },
-] as const
-
-const catalogCategories = [
-  { id: 'all', messageId: 'source.category.all' },
-  { id: 'open-source', messageId: 'source.category.openSource' },
-  { id: 'brands', messageId: 'source.category.brands' },
-  { id: 'emoji', messageId: 'source.category.emoji' },
-] as const
-
 const previewScenes = [
   { id: 'home-screen', messageId: 'preview.scene.home' },
   { id: 'canvas', messageId: 'preview.scene.canvas' },
 ] as const
 
-type SourceView = (typeof sourceTabs)[number]['id']
-type CatalogCategory = (typeof catalogCategories)[number]['id']
 type PreviewScene = (typeof previewScenes)[number]['id']
 
 const sourceExamples = sourceExampleCatalog.list()
 const defaultSourceFontId = sourceFonts[0]?.id ?? ''
-const sourceTextSpacingValues = sourceTextRenderer.layout.letterSpacing.values
 const defaultSourceTextSpacing = sourceTextRenderer.layout.letterSpacing.default
-
-function textSpacingLabel(value: number): string {
-  return `${value} em`
-}
 const defaultTargetScopes = Object.freeze(Object.fromEntries(
   targets.map(({ id }) => [id, targetRecipeEditor.scopeCatalogFor(id).defaultScope]),
 )) as Readonly<Record<Target, TargetScope>>
@@ -270,13 +256,6 @@ type PendingArtifactGallerySelection = Readonly<{
   artifactIdentity?: string
 }>
 
-type CatalogSearchState = Readonly<
-  | { state: 'idle' }
-  | { state: 'loading' }
-  | { state: 'ready'; window: SourceIconSearchWindow; onlineLoading?: boolean }
-  | { state: 'error'; message: string }
->
-
 function sourceViewForProject(project: ProjectDocument): SourceView {
   return project.sourceOrigin.kind === 'catalog'
     ? 'icons'
@@ -292,14 +271,6 @@ function replaceSourceHistory(
 ): ProjectHistory {
   if (!history) return createProjectHistory(createDefaultProject(source, origin))
   return commitProject(history, replaceProjectSource(history.present, source, origin))
-}
-
-function textDraftErrorCopy(error: TextDraftError): WorkbenchCopy {
-  switch (error.kind) {
-    case 'text-rule': return workbenchMessage('error.textRule')
-    case 'emoji-sequence': return workbenchMessage('error.textEmojiSequence')
-    case 'compile': return error.message ?? workbenchMessage('error.textCompile')
-  }
 }
 
 function previewDeliveryState(
@@ -2939,6 +2910,78 @@ export function App({
     />
   ) : null
 
+  const sourceIconsTab = (
+    <SourceIconsTab
+      busy={busy}
+      catalogAction={catalogAction}
+      catalogCategory={catalogCategory}
+      catalogPerformanceMeasureRef={catalogPerformanceMeasure}
+      catalogQuery={catalogQuery}
+      catalogSearch={catalogSearch}
+      currentCatalogResult={currentCatalogResult}
+      displayCatalogLicenseLabel={displayCatalogLicenseLabel}
+      handleCatalogColor={handleCatalogColor}
+      handleCatalogSelect={handleCatalogSelect}
+      handleCatalogStyle={handleCatalogStyle}
+      project={project}
+      pwa={pwa}
+      setCatalogCategory={setCatalogCategory}
+      setCatalogQuery={setCatalogQuery}
+      setCatalogSearch={setCatalogSearch}
+      sourceIcons={sourceIcons}
+      sourceView={sourceView}
+      wt={wt}
+    />
+  )
+
+  const sourceImageTab = (
+    <SourceImageTab
+      busy={busy}
+      clearSourceDragState={clearSourceDragState}
+      error={error}
+      handleFile={handleFile}
+      handleRawSvgSubmit={handleRawSvgSubmit}
+      handleSourceDragEnter={handleSourceDragEnter}
+      handleSourceDragLeave={handleSourceDragLeave}
+      handleSourceDragOver={handleSourceDragOver}
+      handleSourceDrop={handleSourceDrop}
+      handleSourcePaste={handleSourcePaste}
+      project={project}
+      rawSvgDraft={rawSvgDraft}
+      rawSvgError={rawSvgError}
+      setRawSvgDraft={setRawSvgDraft}
+      setRawSvgError={setRawSvgError}
+      sourceDragActive={sourceDragActive}
+      sourceFileInputRef={sourceFileInputRef}
+      sourceImporting={sourceImporting}
+      sourceView={sourceView}
+      wt={wt}
+    />
+  )
+
+  const sourceTextTab = (
+    <SourceTextTab
+      busy={busy}
+      cachedFontIds={cachedFontIds}
+      displayWorkbenchCopy={displayWorkbenchCopy}
+      error={error}
+      fontCacheChecked={fontCacheChecked}
+      handleTextSubmit={handleTextSubmit}
+      offlineFontChecking={offlineFontChecking}
+      project={project}
+      pwa={pwa}
+      selectedFontUnavailableOffline={selectedFontUnavailableOffline}
+      sourceView={sourceView}
+      textCompilation={textCompilation}
+      textDraft={textDraft}
+      textDraftDirty={textDraftDirty}
+      textDraftLifecycle={textDraftLifecycle}
+      textFontId={textFontId}
+      textSpacingDraft={textSpacingDraft}
+      wt={wt}
+    />
+  )
+
   const sourcePanel = (
     <div className={styles.panel} data-workbench-section="source">
       <div className={styles.panelHeading}>
@@ -3034,352 +3077,9 @@ export function App({
           </button>
         ))}
       </div>
-      <div
-        id="source-panel-icons"
-        className={styles.sourceTabPanel}
-        role="tabpanel"
-        aria-labelledby="source-tab-icons"
-        hidden={sourceView !== 'icons'}
-      >
-        <div className={styles.iconCatalog}>
-          <div className={styles.iconCatalogSearch}>
-            <label htmlFor="source-icon-search" className={styles.visuallyHidden}>{wt('source.search.label')}</label>
-            <input
-              id="source-icon-search"
-              type="search"
-              value={catalogQuery}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={wt('source.search.placeholder')}
-              disabled={busy}
-              onChange={(event) => setCatalogQuery(event.target.value)}
-            />
-          </div>
-          <fieldset className={styles.iconCatalogFilters} disabled={busy}>
-            <legend>{wt('source.category.legend')}</legend>
-            <div>
-              {catalogCategories.map((category) => (
-                <label key={category.id}>
-                  <input
-                    type="radio"
-                    name="icon-category"
-                    value={category.id}
-                    checked={catalogCategory === category.id}
-                    onChange={() => setCatalogCategory(category.id)}
-                  />
-                  <span>{wt(category.messageId)}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {catalogSearch.state === 'error' ? (
-            <p className={styles.iconCatalogError} aria-live="polite">{catalogSearch.message}</p>
-          ) : null}
-          {catalogSearch.state === 'ready' ? catalogSearch.window.notices.map((notice) => (
-            <p key={notice} className={styles.iconCatalogError} aria-live="polite">{notice}</p>
-          )) : null}
-          {catalogSearch.state === 'loading' ? (
-            <div className={styles.iconCatalogResults} aria-hidden="true">
-              {Array.from({ length: 24 }, (_, index) => (
-                <span key={index} className={styles.iconCatalogSkeleton} aria-hidden="true" />
-              ))}
-            </div>
-          ) : null}
-          {catalogSearch.state === 'ready' && catalogSearch.window.results.length > 0 ? (
-            <div className={styles.iconCatalogResults} aria-label={wt('source.results')}>
-              {catalogSearch.window.results.map((result) => {
-                const selected = project?.source.kind === 'catalog'
-                  && project.source.intent.provider === result.provider
-                  && project.source.intent.collectionId === result.collectionId
-                  && project.source.intent.iconId === result.iconId
-                  && project.source.intent.variant === result.variant
-                return (
-                  <button
-                    key={result.resultIdentity}
-                    type="button"
-                    aria-pressed={selected}
-                    disabled={busy || catalogAction !== undefined}
-                    onClick={() => handleCatalogSelect(result)}
-                  >
-                    {sourceIcons ? <CatalogIconPreview result={result} sourceIcons={sourceIcons} /> : null}
-                    <span className={styles.iconCatalogResultCopy}>
-                      <strong>{result.name}</strong>
-                      <small>{result.provider} · {result.collectionName} · {result.variant}</small>
-                      <small>{displayCatalogLicenseLabel(result.license)}{result.brand ? ` · ${wt('source.selected.brand')}` : ''}</small>
-                      {result.attribution ? <small>{result.attribution}</small> : null}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          ) : null}
-          {catalogSearch.state === 'ready' && catalogSearch.window.hasMore ? (
-            <button
-              className={styles.iconCatalogMore}
-              type="button"
-              disabled={busy || catalogAction !== undefined}
-              onClick={() => {
-                const startedAt = performance.now()
-                const window = sourceIcons?.loadMore()
-                if (window) {
-                  catalogPerformanceMeasure.current = Object.freeze({
-                    name: performanceMetricNames.catalogWindowReady,
-                    startedAt,
-                    visibleCount: window.visibleCount,
-                  })
-                  setCatalogSearch({ state: 'ready', window })
-                }
-              }}
-            >
-              {wt('source.results.more')}
-            </button>
-          ) : null}
-          {project?.source.kind === 'catalog' ? (
-            <div className={styles.iconCatalogSelection} role="group" aria-label={wt('source.selected.controls')}>
-              {currentCatalogResult && currentCatalogResult.variants.length > 1 ? (
-                <label>
-                  <span>{wt('source.selected.style')}</span>
-                  <select
-                    aria-label={wt('source.selected.styleLabel')}
-                    value={project.source.intent.variant}
-                    disabled={busy || catalogAction !== undefined}
-                    onChange={(event) => handleCatalogStyle(event.target.value)}
-                  >
-                    {currentCatalogResult.variants.map((variant) => (
-                      <option key={variant.id} value={variant.id}>{variant.id}</option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              {project.source.intent.colorMode === 'monochrome' ? (
-                <label>
-                  <span>{wt('source.selected.color')}</span>
-                  <input
-                    type="color"
-                    aria-label={wt('source.selected.color')}
-                    value={colorHex(project.source.intent.color)}
-                    disabled={busy || catalogAction !== undefined || !currentCatalogResult}
-                    onChange={(event) => handleCatalogColor(event.target.value)}
-                  />
-                </label>
-              ) : null}
-              <span className={styles.iconCatalogInfo} tabIndex={0}>
-                <span aria-hidden="true">ⓘ</span>
-                <span className={styles.iconCatalogInfoTip} role="tooltip">
-                  <strong>{project.source.provenance.collectionName}</strong>
-                  <small>{wt('source.selected.provider', { provider: project.source.intent.provider })}</small>
-                  <small>{project.source.provenance.author} · {displayCatalogLicenseLabel(project.source.provenance.license)}{project.source.provenance.brand ? ` · ${wt('source.selected.brand')}` : ''}</small>
-                  {project.source.provenance.attribution ? <small>{project.source.provenance.attribution}</small> : null}
-                  {project.source.intent.colorMode !== 'monochrome' ? (
-                    <small>{wt('source.selected.palette')}</small>
-                  ) : null}
-                  {project.source.provenance.brand ? (
-                    <small>{wt('source.selected.trademark')}</small>
-                  ) : null}
-                </span>
-              </span>
-            </div>
-          ) : null}
-          <p className={`${styles.iconCatalogStatus} ${styles.visuallyHidden}`} aria-live="polite" aria-atomic="true">
-            {catalogAction
-              ? wt(catalogAction === 'select' ? 'source.results.selecting' : catalogAction === 'style' ? 'source.results.changingStyle' : 'source.results.changingColor')
-              : catalogSearch.state === 'loading'
-                ? wt('source.results.loading')
-                : catalogSearch.state === 'ready'
-                  ? catalogSearch.onlineLoading
-                    ? wt('source.results.onlineLoading', {
-                        visible: catalogSearch.window.visibleCount,
-                        retained: catalogSearch.window.retainedCount,
-                      })
-                    : catalogSearch.window.results.length === 0
-                    ? wt('source.results.none', { offline: pwa.offline })
-                    : wt('source.results.count', { offline: pwa.offline, visible: catalogSearch.window.visibleCount, retained: catalogSearch.window.retainedCount })
-                  : sourceIcons
-                    ? wt('source.results.choose')
-                    : wt('source.results.waiting')}
-          </p>
-        </div>
-      </div>
-      <div
-        id="source-panel-image"
-        className={styles.sourceTabPanel}
-        role="tabpanel"
-        aria-labelledby="source-tab-image"
-        hidden={sourceView !== 'image'}
-      >
-        <div
-          className={styles.imageSourceIntake}
-          role="group"
-          aria-label={wt('source.image.intake')}
-          aria-busy={sourceImporting}
-          aria-invalid={error?.surface === 'source' && error.sourceControl === 'image'}
-          aria-describedby={error?.surface === 'source' && error.sourceControl === 'image' ? 'source-error' : 'image-source-intake-hint'}
-          data-drag-active={sourceDragActive ? 'true' : undefined}
-          tabIndex={busy ? -1 : 0}
-          onDragEnter={handleSourceDragEnter}
-          onDragOver={handleSourceDragOver}
-          onDragLeave={handleSourceDragLeave}
-          onDragEnd={clearSourceDragState}
-          onDrop={handleSourceDrop}
-          onPaste={handleSourcePaste}
-        >
-          <label className={styles.filePicker}>
-            <input
-              ref={sourceFileInputRef}
-              type="file"
-              accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
-              aria-label={wt('source.image.chooseLabel')}
-              aria-invalid={error?.surface === 'source' && error.sourceControl === 'image'}
-              aria-describedby={error?.surface === 'source' && error.sourceControl === 'image' ? 'source-error' : 'image-source-intake-hint'}
-              disabled={busy}
-              onChange={handleFile}
-            />
-            <span className={styles.fileAction} aria-live="polite">
-              {sourceDragActive ? wt('source.image.release') : project ? wt('source.image.replace') : wt('source.image.choose')}
-            </span>
-            <span className={styles.fileHint} id="image-source-intake-hint">
-              <span>{wt('source.image.formats')}</span>
-              <small>{wt('source.image.help')}</small>
-            </span>
-          </label>
-        </div>
-        <form
-          className={styles.rawSvgSource}
-          role="group"
-          aria-label={wt('source.rawSvg.group')}
-          aria-busy={sourceImporting}
-          onSubmit={handleRawSvgSubmit}
-        >
-          <label htmlFor="raw-svg-source">{wt('source.rawSvg.label')}</label>
-          <textarea
-            id="raw-svg-source"
-            value={rawSvgDraft}
-            spellCheck={false}
-            disabled={busy || sourceImporting}
-            aria-invalid={rawSvgError !== undefined}
-            aria-describedby={rawSvgError ? 'raw-svg-error' : 'raw-svg-help'}
-            onChange={(event) => {
-              setRawSvgDraft(event.target.value)
-              setRawSvgError(undefined)
-            }}
-          />
-          <small id="raw-svg-help">{wt('source.rawSvg.help')}</small>
-          <button
-            className={styles.rawSvgApply}
-            type="submit"
-            disabled={busy || sourceImporting || rawSvgDraft.length === 0}
-          >
-            {wt('source.rawSvg.use')}
-          </button>
-          {rawSvgError ? <p id="raw-svg-error" className={styles.rawSvgError} role="alert">{rawSvgError}</p> : null}
-        </form>
-      </div>
-      <div
-        id="source-panel-text"
-        className={styles.sourceTabPanel}
-        role="tabpanel"
-        aria-labelledby="source-tab-text"
-        hidden={sourceView !== 'text'}
-      >
-        <form
-          className={styles.textSourceForm}
-          aria-busy={textCompilation.state === 'loading'}
-          aria-describedby={error?.surface === 'source' && error.sourceControl === 'text' ? 'source-error' : undefined}
-          onSubmit={handleTextSubmit}
-        >
-          <div className={styles.textSourceField}>
-            <div className={styles.textSourceLabel}>
-              <label htmlFor="source-text-value">{wt('source.text.label')}</label>
-              <span aria-hidden="true">{countGraphemeClusters(textDraft)} / 12</span>
-            </div>
-            <input
-              id="source-text-value"
-              type="text"
-              value={textDraft}
-              autoComplete="off"
-              spellCheck={false}
-              disabled={busy || offlineFontChecking || selectedFontUnavailableOffline}
-              aria-describedby={textCompilation.state === 'error'
-                ? 'source-text-status'
-                : 'source-text-rule source-text-status'}
-              aria-invalid={textCompilation.state === 'error'}
-              onChange={(event) => textDraftLifecycle.edit({ text: event.target.value })}
-              onCompositionStart={() => textDraftLifecycle.beginComposition()}
-              onCompositionEnd={(event) => textDraftLifecycle.endComposition(event.currentTarget.value)}
-            />
-            <small id="source-text-rule">{wt('source.text.rule')}</small>
-          </div>
-          <div className={styles.textSourceField}>
-            <label htmlFor="source-text-font">{wt('source.text.font')}</label>
-            <select
-              id="source-text-font"
-              value={textFontId}
-              disabled={busy || offlineFontChecking}
-              aria-describedby="source-text-status"
-              aria-invalid={textCompilation.state === 'error'}
-              onChange={(event) => textDraftLifecycle.edit({ fontId: event.target.value })}
-            >
-              {sourceFonts.map((font) => {
-                const cached = cachedFontIds.has(font.id)
-                const offlineLabel = pwa.offline
-                  ? fontCacheChecked
-                    ? cached ? ` · ${wt('source.text.cached')}` : ` · ${wt('source.text.unavailableSuffix')}`
-                    : ` · ${wt('source.text.checkingSuffix')}`
-                  : ''
-                return (
-                  <option
-                    key={font.id}
-                    value={font.id}
-                    disabled={pwa.offline && fontCacheChecked && !cached}
-                  >
-                    {sourceFontName(font.id)}{offlineLabel}
-                  </option>
-                )
-              })}
-            </select>
-          </div>
-          <div className={styles.textSourceField}>
-            <label htmlFor="source-text-spacing">{wt('source.text.spacing')}</label>
-            <select
-              id="source-text-spacing"
-              value={textSpacingDraft}
-              disabled={busy || offlineFontChecking}
-              aria-describedby="source-text-status"
-              aria-invalid={textCompilation.state === 'error'}
-              onChange={(event) => textDraftLifecycle.edit({ letterSpacing: Number(event.target.value) })}
-            >
-              {sourceTextSpacingValues.map((value) => (
-                <option key={value} value={value}>{textSpacingLabel(value)}</option>
-              ))}
-            </select>
-          </div>
-          <div className={styles.textSourceState}>
-            {textCompilation.state === 'error' ? (
-              <p id="source-text-status" className={styles.textSourceError} role="alert">{displayWorkbenchCopy(textDraftErrorCopy(textCompilation.error))}</p>
-            ) : (
-              <p id="source-text-status" className={styles.textSourceStatus} aria-live="polite">
-                {offlineFontChecking
-                  ? wt('source.text.checkingCache')
-                  : selectedFontUnavailableOffline
-                    ? wt('source.text.unavailableOffline')
-                    : textCompilation.state === 'loading'
-                  ? wt('source.text.loading')
-                  : textCompilation.state === 'ready'
-                    ? wt('source.text.coverage', { count: countGraphemeClusters(textDraft), offline: pwa.offline })
-                    : wt('source.text.enter')}
-              </p>
-            )}
-            {textDraftDirty ? <p className={styles.textDraftNote}>{wt('source.text.draft')}</p> : null}
-          </div>
-          <button
-            className={styles.textSourceApply}
-            type="submit"
-            disabled={selectedFontUnavailableOffline || !textDraftLifecycle.sourceForApply(busy)}
-          >
-            {project?.source.kind === 'text' ? wt('source.text.update') : wt('source.text.use')}
-          </button>
-        </form>
-      </div>
+      {sourceIconsTab}
+      {sourceImageTab}
+      {sourceTextTab}
       {error?.surface === 'source' ? <p id="source-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
     </div>
   )
