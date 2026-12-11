@@ -161,6 +161,27 @@ it('rechecks eligibility after finalization resolves', async () => {
   expect(h.attempt.cancel).toHaveBeenCalledWith('critical-update')
 })
 
+it('restarts preparation when export eligibility returns after a policy-only stop', async () => {
+  const h = setup(); let eligible = false
+  h.lifecycle.sync({ ...h.input, canExport: () => eligible }); await tick()
+  expect(h.lifecycle.getSnapshot().gallery?.phase).toBe('failed')
+  eligible = true
+  h.lifecycle.sync({ ...h.input, canExport: () => eligible }); await tick()
+  expect(h.createAttempt).toHaveBeenCalledTimes(2)
+  await h.prepare()
+  expect(h.lifecycle.getSnapshot().gallery?.phase).toBe('prepared')
+  h.lifecycle.sync({ ...h.input, canExport: () => eligible }); await tick()
+  expect(h.createAttempt).toHaveBeenCalledTimes(2)
+})
+
+it('does not restart a run that failed for a reason other than export policy', async () => {
+  const h = setup(); h.lifecycle.sync(h.input); await tick()
+  h.pending.reject(new Error('compile failed')); await tick()
+  expect(h.lifecycle.getSnapshot().gallery?.phase).toBe('failed')
+  h.lifecycle.sync(h.input); await tick()
+  expect(h.createAttempt).toHaveBeenCalledOnce()
+})
+
 it('does not finalize when a synchronous subscriber cancels on review publication', async () => {
   const h = setup(); h.lifecycle.sync(h.input); await tick(); await h.prepare()
   h.lifecycle.subscribe(() => {
