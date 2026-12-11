@@ -11,7 +11,13 @@ type ReadOnlyProjectNoticeProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function ReadOnlyProjectNotice({ busy, error, handleExtractAssets, readOnlyProject, wt }: ReadOnlyProjectNoticeProps) {
+export function ReadOnlyProjectNotice({
+  busy,
+  error,
+  handleExtractAssets,
+  readOnlyProject,
+  wt,
+}: ReadOnlyProjectNoticeProps) {
   return (
     <div className={styles.readOnly} role="region" aria-label={wt('project.readOnly.label')}>
       <span>{wt('project.readOnly.summary', { name: readOnlyProject.name, schema: readOnlyProject.schemaVersion })}</span>

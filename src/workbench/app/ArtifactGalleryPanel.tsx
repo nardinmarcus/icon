@@ -34,7 +34,20 @@ type ArtifactGalleryPanelProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function ArtifactGalleryPanel({ activeArtifactGallery, activeTarget, artifactGalleryDoctorResult, artifactGalleryDoctorState, artifactGalleryProjection, artifactPreview, beginArtifactGallerySelection, handleArtifactPreviewLoad, handlePrepareAgain, selectedArtifact, setSelectedArtifactIdentity, wt }: ArtifactGalleryPanelProps) {
+export function ArtifactGalleryPanel({
+  activeArtifactGallery,
+  activeTarget,
+  artifactGalleryDoctorResult,
+  artifactGalleryDoctorState,
+  artifactGalleryProjection,
+  artifactPreview,
+  beginArtifactGallerySelection,
+  handleArtifactPreviewLoad,
+  handlePrepareAgain,
+  selectedArtifact,
+  setSelectedArtifactIdentity,
+  wt,
+}: ArtifactGalleryPanelProps) {
   return (
     <section
       className={styles.artifactGallery}

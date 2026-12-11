@@ -127,7 +127,7 @@ import {
   alphaPercentage,
   percentage,
 } from './workbench/app/format'
-import { RecipeNumericInput, type RecipeNumericInputProps } from './workbench/app/RecipeNumericInput'
+import type { RecipeNumericSharedProps } from './workbench/app/RecipeNumericInput'
 import {
   recipeNumericFieldLabels,
   type ForegroundNumericField,
@@ -139,7 +139,7 @@ import { CatalogIconPreview } from './workbench/app/CatalogIconPreview'
 import { renderPreviewCanvas } from './workbench/app/preview-canvas'
 import type { LivePreflightState } from './workbench/app/live-preflight-state'
 import { scenarioGalleryScenarios } from './workbench/app/scenario-catalog'
-import type { ExtrasBundleState, ExtrasProgressFacts, TargetDiagnosticState, WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench/app/workbench-types'
+import type { BackgroundColorField, BackgroundDraft, BackgroundFieldError, ExtrasBundleState, ExtrasProgressFacts, TargetDiagnosticState, WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench/app/workbench-types'
 import { PublicFooter } from './workbench/app/PublicFooter'
 import { LivePreflightPanel } from './workbench/app/LivePreflightPanel'
 import { DownloadReviewPanel } from './workbench/app/DownloadReviewPanel'
@@ -150,14 +150,11 @@ import { ProjectFileMenu } from './workbench/app/ProjectFileMenu'
 import { ReadOnlyProjectNotice } from './workbench/app/ReadOnlyProjectNotice'
 import { ExtrasPanel } from './workbench/app/ExtrasPanel'
 import { type DoctorFixControl, type DoctorFixDestination, doctorFixDestination } from './workbench/app/doctor-fix'
-import {
-  sourceFonts,
-  foregroundEffects,
-  foregroundEffectDefinition,
-  sourceFontName,
-} from './workbench/app/recipe-catalog'
+import { sourceFonts, foregroundEffectDefinition, sourceFontName } from './workbench/app/recipe-catalog'
 import { DoctorPanel } from './workbench/app/DoctorPanel'
 import { TargetPanel } from './workbench/app/TargetPanel'
+import { ForegroundPanel } from './workbench/app/ForegroundPanel'
+import { BackgroundPanel } from './workbench/app/BackgroundPanel'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -254,7 +251,6 @@ type AppProps = Readonly<{
   createLivePreflight?: typeof createLivePreflightSnapshot
 }>
 
-type BackgroundColorField = 'solid' | 'start' | 'end'
 type PendingDoctorFix = Readonly<{
   phase: 'focus' | 'navigate' | 'refocus' | 'restore'
   destination: DoctorFixDestination
@@ -370,8 +366,8 @@ export function App({
   const [recoverySaveRevision, setRecoverySaveRevision] = useState(0)
   const [error, setError] = useState<WorkbenchError>()
   const [updateError, setUpdateError] = useState<WorkbenchCopy>()
-  const [backgroundDraft, setBackgroundDraft] = useState<Readonly<{ field: BackgroundColorField; value: string }>>()
-  const [backgroundError, setBackgroundError] = useState<Readonly<{ field: BackgroundColorField; message: WorkbenchCopy }>>()
+  const [backgroundDraft, setBackgroundDraft] = useState<BackgroundDraft>()
+  const [backgroundError, setBackgroundError] = useState<BackgroundFieldError>()
   const [backgroundImageError, setBackgroundImageError] = useState<WorkbenchCopy>()
   const [recipeNumericDraft, setRecipeNumericDraft] = useState<RecipeNumericDraft>()
   const [selectedRecipePreset, setSelectedRecipePreset] = useState<RecipePreset>()
@@ -2910,7 +2906,8 @@ export function App({
     || (activity !== 'export' && pwa.updatePolicy.state !== 'clear')
     || (busy && activity !== 'export')
 
-  const projectActions = <ProjectFileMenu
+  const projectActions = (
+    <ProjectFileMenu
       activeTextUnready={activeTextUnready}
       activity={activity}
       busy={busy}
@@ -2930,14 +2927,17 @@ export function App({
       textDraftDirty={textDraftDirty}
       wt={wt}
     />
+  )
 
-  const readOnlyNotice = readOnlyProject ? <ReadOnlyProjectNotice
+  const readOnlyNotice = readOnlyProject ? (
+    <ReadOnlyProjectNotice
       busy={busy}
       error={error}
       handleExtractAssets={handleExtractAssets}
       readOnlyProject={readOnlyProject}
       wt={wt}
-    /> : null
+    />
+  ) : null
 
   const sourcePanel = (
     <div className={styles.panel} data-workbench-section="source">
@@ -3384,6 +3384,9 @@ export function App({
     </div>
   )
 
+  const registerAuthoritativeControl = (control: DoctorFixControl) => (node: HTMLElement | null) => {
+    authoritativeControlRefs.current[control] = node
+  }
   const recipeNumericSharedProps = {
     locale: displayLocale,
     draft: recipeNumericDraft,
@@ -3392,327 +3395,36 @@ export function App({
     onDraft: setRecipeNumericDraft,
     onFinish: finishRecipeNumericEdit,
     onCancel: cancelRecipeNumericEdit,
-  } satisfies Pick<RecipeNumericInputProps, 'locale' | 'draft' | 'disabled' | 'onBegin' | 'onDraft' | 'onFinish' | 'onCancel'>
+  } satisfies RecipeNumericSharedProps
 
   const foregroundPanel = project && editingRecipe ? (
-    <div className={styles.panel} data-workbench-section="foreground">
-      <div className={styles.panelHeading}>
-        <div>
-          <h2>{wt('foreground.heading')}</h2>
-        </div>
-        <span className={styles.fileState}>
-          {editingScope
-            ? wt('authoring.customizing', {
-                target: targets.find((target) => target.id === activeTarget)?.name ?? activeTarget,
-                scope: displayTargetScopeLabel(activeScope),
-              })
-            : wt('authoring.shared')}
-        </span>
-      </div>
-      {!editingScope ? (
-        <section className={styles.recipePreset} aria-labelledby="recipe-preset-title">
-          <div className={styles.recipePresetHeading}>
-            <div>
-              <h3 id="recipe-preset-title">{wt('recipePreset.heading')}</h3>
-            </div>
-            {selectedRecipePreset ? (
-              <span>{wt('recipePreset.selected', {
-                name: selectedRecipePreset.name,
-                version: selectedRecipePreset.version,
-              })}</span>
-            ) : null}
-          </div>
-          <label className={styles.recipePresetSelect}>
-            <select
-              aria-label={wt('recipePreset.select')}
-              value={selectedRecipePreset?.id ?? ''}
-              disabled={busy || recipePresetLoading || Boolean(history?.gestureStart)}
-              onChange={(event) => { void handleRecipePresetSelection(event.currentTarget.value) }}
-            >
-              <option value="">{wt('recipePreset.choose')}</option>
-              {recipePresetCatalog.list().map((preset) => (
-                <option key={preset.id} value={preset.id}>{preset.name}</option>
-              ))}
-            </select>
-          </label>
-          {selectedRecipePreset ? (
-            <section
-              className={styles.recipePresetReview}
-              role="region"
-              aria-labelledby="recipe-preset-review-title"
-            >
-              <h4 id="recipe-preset-review-title">{wt('recipePreset.review')}</h4>
-              {recipePresetDiff.length > 0 ? (
-                <div className={styles.recipePresetTableScroll}>
-                  <table className={styles.recipePresetTable}>
-                    <thead>
-                      <tr>
-                        <th scope="col">{wt('recipePreset.field')}</th>
-                        <th scope="col">{wt('recipePreset.before')}</th>
-                        <th scope="col">{wt('recipePreset.after')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recipePresetDiff.map((change) => (
-                        <tr key={change.field}>
-                          <th scope="row">{wt('recipePreset.fieldName', { field: change.field })}</th>
-                          <td>{displayRecipePresetDiffValue(change.before)}</td>
-                          <td>{displayRecipePresetDiffValue(change.after)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : <p>{wt('recipePreset.noChanges')}</p>}
-              <button
-                type="button"
-                disabled={busy
-                  || recipePresetLoading
-                  || Boolean(history?.gestureStart)
-                  || (recipePresetDiff.length === 0 && selectedRecipePresetProvenanceMatches)}
-                onClick={handleApplyRecipePreset}
-              >
-                {wt('recipePreset.apply')}
-              </button>
-            </section>
-          ) : null}
-        </section>
-      ) : null}
-      <div className={styles.recipeEditor}>
-        <div className={styles.recipeControl}>
-          <div className={styles.recipeHeading}>
-            <label htmlFor="foreground-scale">{wt('foreground.scale')}</label>
-            <span className={styles.recipeState}>
-              <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.scale)}</span>
-              {overrideFieldMarker('foreground', 'scale')}
-            </span>
-          </div>
-          <div className={styles.recipeInputPair}>
-            <input
-              ref={(node) => { authoritativeControlRefs.current['foreground-scale'] = node }}
-              data-doctor-fix-destination="foreground-scale"
-              id="foreground-scale"
-              aria-label={wt('foreground.scaleLabel')}
-              type="range"
-              min="0.25"
-              max="1.5"
-              step="0.01"
-              value={editingRecipe.foreground.scale}
-              disabled={busy}
-              onPointerDown={handleForegroundPointerDown}
-              onPointerUp={handleForegroundPointerEnd}
-              onPointerCancel={handleForegroundPointerEnd}
-              onBlur={handleForegroundPointerEnd}
-              onChange={(event) => handleForegroundChange(
-                'scale',
-                Number(event.target.value),
-                'Foreground scale',
-                event.timeStamp,
-              )}
-            />
-            <RecipeNumericInput
-              {...recipeNumericSharedProps}
-              field="foreground-scale"
-              label={wt('foreground.scaleExact')}
-              value={editingRecipe.foreground.scale * 100}
-              min={25}
-              max={150}
-              unit="%"
-              onValidChange={(value, startedAt) => handleForegroundChange(
-                'scale', value / 100, 'Foreground scale', startedAt,
-              )}
-            />
-          </div>
-        </div>
-        <div className={styles.framingGrid}>
-          <div className={styles.recipeControl}>
-            <div className={styles.recipeHeading}>
-              <label htmlFor="foreground-position-x">{wt('foreground.positionX')}</label>
-              <span className={styles.recipeState}>
-                <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.positionX, true)}</span>
-                {overrideFieldMarker('foreground', 'positionX')}
-              </span>
-            </div>
-            <div className={styles.recipeInputPair}>
-              <input
-                id="foreground-position-x"
-                type="range"
-                min="-1"
-                max="1"
-                step="0.01"
-                value={editingRecipe.foreground.positionX}
-                disabled={busy}
-                onPointerDown={handleForegroundPointerDown}
-                onPointerUp={handleForegroundPointerEnd}
-                onPointerCancel={handleForegroundPointerEnd}
-                onBlur={handleForegroundPointerEnd}
-                onChange={(event) => handleForegroundChange(
-                  'positionX',
-                  Number(event.target.value),
-                  'Foreground X',
-                  event.timeStamp,
-                  true,
-                )}
-              />
-              <RecipeNumericInput
-                {...recipeNumericSharedProps}
-                field="foreground-position-x"
-                label={wt('foreground.positionXExact')}
-                value={editingRecipe.foreground.positionX * 100}
-                min={-100}
-                max={100}
-                unit="%"
-                onValidChange={(value, startedAt) => handleForegroundChange(
-                  'positionX', value / 100, 'Foreground X', startedAt, true,
-                )}
-              />
-            </div>
-          </div>
-          <div className={styles.recipeControl}>
-            <div className={styles.recipeHeading}>
-              <label htmlFor="foreground-position-y">{wt('foreground.positionY')}</label>
-              <span className={styles.recipeState}>
-                <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.positionY, true)}</span>
-                {overrideFieldMarker('foreground', 'positionY')}
-              </span>
-            </div>
-            <div className={styles.recipeInputPair}>
-              <input
-                id="foreground-position-y"
-                type="range"
-                min="-1"
-                max="1"
-                step="0.01"
-                value={editingRecipe.foreground.positionY}
-                disabled={busy}
-                onPointerDown={handleForegroundPointerDown}
-                onPointerUp={handleForegroundPointerEnd}
-                onPointerCancel={handleForegroundPointerEnd}
-                onBlur={handleForegroundPointerEnd}
-                onChange={(event) => handleForegroundChange(
-                  'positionY',
-                  Number(event.target.value),
-                  'Foreground Y',
-                  event.timeStamp,
-                  true,
-                )}
-              />
-              <RecipeNumericInput
-                {...recipeNumericSharedProps}
-                field="foreground-position-y"
-                label={wt('foreground.positionYExact')}
-                value={editingRecipe.foreground.positionY * 100}
-                min={-100}
-                max={100}
-                unit="%"
-                onValidChange={(value, startedAt) => handleForegroundChange(
-                  'positionY', value / 100, 'Foreground Y', startedAt, true,
-                )}
-              />
-            </div>
-          </div>
-        </div>
-        {!editingScope || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
-          <div className={styles.recipeControl}>
-            <div className={styles.recipeHeading}>
-              <label htmlFor="foreground-padding">{wt('foreground.padding')}</label>
-              <span className={styles.recipeState}>
-                <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.padding)}</span>
-                {overrideFieldMarker('foreground', 'padding')}
-              </span>
-            </div>
-            <div className={styles.recipeInputPair}>
-              <input
-                id="foreground-padding"
-                type="range"
-                min="0"
-                max="0.45"
-                step="0.01"
-                value={editingRecipe.foreground.padding}
-                disabled={busy}
-                onPointerDown={handleForegroundPointerDown}
-                onPointerUp={handleForegroundPointerEnd}
-                onPointerCancel={handleForegroundPointerEnd}
-                onBlur={handleForegroundPointerEnd}
-                onChange={(event) => handleForegroundChange(
-                  'padding',
-                  Number(event.target.value),
-                  'Foreground padding',
-                  event.timeStamp,
-                )}
-              />
-              <RecipeNumericInput
-                {...recipeNumericSharedProps}
-                field="foreground-padding"
-                label={wt('foreground.paddingExact')}
-                value={editingRecipe.foreground.padding * 100}
-                min={0}
-                max={45}
-                unit="%"
-                onValidChange={(value, startedAt) => handleForegroundChange(
-                  'padding', value / 100, 'Foreground padding', startedAt,
-                )}
-              />
-            </div>
-          </div>
-        ) : null}
-        {!editingScope || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
-          <label className={styles.trimControl}>
-            <input
-              type="checkbox"
-              aria-label={wt('foreground.trim')}
-              checked={editingRecipe.foreground.trim}
-              disabled={busy || (project.source.kind === 'path-only-svg' && !project.source.filledBounds)}
-              onChange={handleTrimChange}
-            />
-            <span>
-              <strong>{wt('foreground.trim')}</strong>
-            </span>
-            {overrideFieldMarker('foreground', 'trim')}
-          </label>
-        ) : null}
-        {!editingScope || activeScope === 'base' || activeScope === 'adaptive' || activeScope === 'legacy' ? (
-          <fieldset
-            ref={(node) => { authoritativeControlRefs.current.effect = node }}
-            data-doctor-fix-destination="effect"
-            className={styles.effectControl}
-            disabled={busy}
-            tabIndex={-1}
-            aria-describedby="foreground-effect-help"
-          >
-            <legend><span>{wt('foreground.effect')}</span>{overrideFieldMarker('foreground', 'effect')}</legend>
-            <div className={styles.effectModes}>
-              {foregroundEffects.map((effect) => (
-                <label className={styles.effectOption} key={effect.value}>
-                  <input
-                    type="radio"
-                    name="foreground-effect"
-                    value={effect.value}
-                    checked={foregroundEffect === effect.value}
-                    onChange={(event) => handleForegroundEffectChange(event, effect.value)}
-                  />
-                  <span>{wt(effect.value === 'none'
-                    ? 'foreground.effect.none'
-                    : effect.value === 'drop-shadow'
-                      ? 'foreground.effect.dropShadow'
-                      : effect.value === 'cast-shadow'
-                        ? 'foreground.effect.castShadow'
-                        : 'foreground.effect.score')}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ) : (
-          <small className={styles.controlHint}>
-            {activeScope === 'monochrome'
-              ? wt('foreground.effect.monochromeHelp')
-              : activeScope === 'play-store'
-                ? wt('foreground.effect.playStoreHelp')
-                : wt('foreground.effect.maskableHelp')}
-          </small>
-        )}
-      </div>
-    </div>
+    <ForegroundPanel
+      activeScope={activeScope}
+      activeTarget={activeTarget}
+      registerAuthoritativeControl={registerAuthoritativeControl}
+      busy={busy}
+      displayRecipePresetDiffValue={displayRecipePresetDiffValue}
+      displayTargetScopeLabel={displayTargetScopeLabel}
+      editingRecipe={editingRecipe}
+      editingScope={editingScope}
+      foregroundEffect={foregroundEffect}
+      handleApplyRecipePreset={handleApplyRecipePreset}
+      handleForegroundChange={handleForegroundChange}
+      handleForegroundEffectChange={handleForegroundEffectChange}
+      handleForegroundPointerDown={handleForegroundPointerDown}
+      handleForegroundPointerEnd={handleForegroundPointerEnd}
+      handleRecipePresetSelection={handleRecipePresetSelection}
+      handleTrimChange={handleTrimChange}
+      history={history}
+      overrideFieldMarker={overrideFieldMarker}
+      project={project}
+      recipeNumericSharedProps={recipeNumericSharedProps}
+      recipePresetDiff={recipePresetDiff}
+      recipePresetLoading={recipePresetLoading}
+      selectedRecipePreset={selectedRecipePreset}
+      selectedRecipePresetProvenanceMatches={selectedRecipePresetProvenanceMatches}
+      wt={wt}
+    />
   ) : null
 
   function backgroundColorControl(field: BackgroundColorField, label: string, color: Color) {
@@ -3770,263 +3482,36 @@ export function App({
   }
 
   const backgroundPanel = project && background ? (
-    <div className={styles.panel} data-workbench-section="background">
-      <div className={styles.panelHeading}>
-        <div>
-          <h2>{wt('background.heading')}</h2>
-        </div>
-        <span className={styles.fileState}>
-          {editingScope && activeScope === 'monochrome'
-            ? wt('background.inheritedAndroid')
-            : background.kind === 'image'
-            ? `${wt('background.image')} · ${background.fit === 'cover' ? wt('background.cover') : wt('background.contain')}`
-            : `${background.kind === 'solid' ? wt('background.solid') : wt('background.linear')} · ${displayBackgroundAlphaSummary(background)}`}
-        </span>
-      </div>
-      {editingScope && activeScope === 'monochrome' ? (
-        <div className={styles.scopeReadOnly}>
-          {wt('background.monochromeInherited')}
-        </div>
-      ) : (
-        <div className={styles.recipeEditor}>
-        {editingDarkAppearance ? (
-          <div className={styles.scopeReadOnly}>
-            <button
-              ref={(node) => { authoritativeControlRefs.current['ios-dark-transparent-background'] = node }}
-              data-doctor-fix-destination="ios-dark-transparent-background"
-              className={styles.scopeAction}
-              type="button"
-              disabled={busy || (background.kind === 'solid' && background.color.alpha === 0)}
-              onClick={handleDarkTransparentBackground}
-            >
-              {wt('background.useTransparent')}
-            </button>
-            {darkBackgroundIsOpaque ? (
-              <p role="alert">{wt('background.darkRequired')}</p>
-            ) : darkBackgroundTransparencyExplicit ? (
-              <p>{wt('background.darkExplicit')}</p>
-            ) : (
-              <p>{wt('background.darkValidation')}</p>
-            )}
-          </div>
-        ) : null}
-        <input
-          ref={backgroundImageInputRef}
-          className={styles.backgroundImageInput}
-          type="file"
-          tabIndex={-1}
-          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-          aria-label={wt('background.image.choose')}
-          disabled={busy}
-          onChange={handleBackgroundImage}
-        />
-        {editingScope ? (
-          <div className={styles.overrideFieldHeading}>
-            <span>{wt('background.type')}</span>
-            {overrideFieldMarker('background', 'background')}
-          </div>
-        ) : null}
-        <div
-          ref={(node) => { authoritativeControlRefs.current.background = node }}
-          data-doctor-fix-destination="background"
-          className={styles.backgroundModes}
-          role="group"
-          aria-label={wt('background.type')}
-          tabIndex={-1}
-        >
-          <button
-            type="button"
-            aria-pressed={background.kind === 'solid'}
-            disabled={busy}
-            onClick={() => commitBackgroundKind('solid')}
-          >
-            {wt('background.solid')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={background.kind === 'linear-gradient'}
-            disabled={busy}
-            onClick={() => commitBackgroundKind('linear-gradient')}
-          >
-            {wt('background.linear')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={background.kind === 'image'}
-            aria-describedby={backgroundImageError ? 'background-image-error' : undefined}
-            disabled={busy}
-            onClick={() => commitBackgroundKind('image')}
-          >
-            {wt('background.image')}
-          </button>
-        </div>
-        {background.kind === 'solid' ? backgroundColorControl('solid', wt('background.heading'), background.color) : background.kind === 'linear-gradient' ? (
-          <div className={styles.gradientControls}>
-            {backgroundColorControl('start', wt('background.gradientStart'), background.startColor)}
-            {backgroundColorControl('end', wt('background.gradientEnd'), background.endColor)}
-            <div className={styles.recipeControl}>
-              <div className={styles.recipeHeading}>
-                <label htmlFor="background-angle">{wt('background.angle')}</label>
-                <span className={styles.recipeState}>
-                  <span className={styles.recipeValue}>{background.angleDegrees}°</span>
-                  {overrideFieldMarker('background', 'background')}
-                </span>
-              </div>
-              <div className={styles.recipeInputPair}>
-                <input
-                  id="background-angle"
-                  type="range"
-                  min="0"
-                  max="359"
-                  step="1"
-                  value={background.angleDegrees}
-                  disabled={busy}
-                  onPointerDown={handleForegroundPointerDown}
-                  onPointerUp={handleForegroundPointerEnd}
-                  onPointerCancel={handleForegroundPointerEnd}
-                  onBlur={handleForegroundPointerEnd}
-                  onChange={(event) => handleBackgroundAngleChange(Number(event.target.value))}
-                />
-                <RecipeNumericInput
-                  {...recipeNumericSharedProps}
-                  field="background-angle"
-                  label={wt('background.angleExact')}
-                  value={background.angleDegrees}
-                  min={0}
-                  max={359}
-                  unit="°"
-                  onValidChange={(value) => handleBackgroundAngleChange(value)}
-                />
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className={styles.backgroundImageControls}>
-            <div className={styles.backgroundAsset}>
-              <span className={styles.backgroundAssetMark} aria-hidden="true">IMG</span>
-              <span className={styles.backgroundAssetName}>
-                <strong title={background.image.name}>{background.image.name}</strong>
-                <small>{wt('background.imageNormalized', { width: background.image.width, height: background.image.height })}</small>
-              </span>
-              <button
-                type="button"
-                aria-describedby={backgroundImageError ? 'background-image-error' : undefined}
-                disabled={busy}
-                onClick={() => backgroundImageInputRef.current?.click()}
-              >
-                {wt('background.replace')}
-              </button>
-            </div>
-            <div className={styles.recipeControl}>
-              <div className={styles.recipeHeading}>
-                <span>{wt('background.fit')}</span>
-                {overrideFieldMarker('background', 'background')}
-              </div>
-              <div className={`${styles.backgroundModes} ${styles.fitModes}`} role="group" aria-label={wt('background.fitLabel')}>
-                <button
-                  type="button"
-                  aria-pressed={background.fit === 'cover'}
-                  disabled={busy}
-                  onClick={() => commitBackgroundFit('cover')}
-                >
-                  {wt('background.cover')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={background.fit === 'contain'}
-                  disabled={busy}
-                  onClick={() => commitBackgroundFit('contain')}
-                >
-                  {wt('background.contain')}
-                </button>
-              </div>
-            </div>
-            <div className={styles.framingGrid}>
-              <div className={styles.recipeControl}>
-                <div className={styles.recipeHeading}>
-                  <label htmlFor="background-image-position-x">{wt('background.positionX')}</label>
-                  <span className={styles.recipeState}>
-                    <span className={styles.recipeValue}>{percentage(background.positionX, true)}</span>
-                    {overrideFieldMarker('background', 'background')}
-                  </span>
-                </div>
-                <div className={styles.recipeInputPair}>
-                  <input
-                    id="background-image-position-x"
-                    type="range"
-                    min="-1"
-                    max="1"
-                    step="0.01"
-                    value={background.positionX}
-                    disabled={busy}
-                    onPointerDown={handleForegroundPointerDown}
-                    onPointerUp={handleForegroundPointerEnd}
-                    onPointerCancel={handleForegroundPointerEnd}
-                    onBlur={handleForegroundPointerEnd}
-                    onChange={(event) => handleBackgroundPositionChange('positionX', Number(event.target.value))}
-                  />
-                  <RecipeNumericInput
-                    {...recipeNumericSharedProps}
-                    field="background-image-position-x"
-                    label={wt('background.positionXExact')}
-                    value={background.positionX * 100}
-                    min={-100}
-                    max={100}
-                    unit="%"
-                    onValidChange={(value) => handleBackgroundPositionChange('positionX', value / 100)}
-                  />
-                </div>
-              </div>
-              <div className={styles.recipeControl}>
-                <div className={styles.recipeHeading}>
-                  <label htmlFor="background-image-position-y">{wt('background.positionY')}</label>
-                  <span className={styles.recipeState}>
-                    <span className={styles.recipeValue}>{percentage(background.positionY, true)}</span>
-                    {overrideFieldMarker('background', 'background')}
-                  </span>
-                </div>
-                <div className={styles.recipeInputPair}>
-                  <input
-                    id="background-image-position-y"
-                    type="range"
-                    min="-1"
-                    max="1"
-                    step="0.01"
-                    value={background.positionY}
-                    disabled={busy}
-                    onPointerDown={handleForegroundPointerDown}
-                    onPointerUp={handleForegroundPointerEnd}
-                    onPointerCancel={handleForegroundPointerEnd}
-                    onBlur={handleForegroundPointerEnd}
-                    onChange={(event) => handleBackgroundPositionChange('positionY', Number(event.target.value))}
-                  />
-                  <RecipeNumericInput
-                    {...recipeNumericSharedProps}
-                    field="background-image-position-y"
-                    label={wt('background.positionYExact')}
-                    value={background.positionY * 100}
-                    min={-100}
-                    max={100}
-                    unit="%"
-                    onValidChange={(value) => handleBackgroundPositionChange('positionY', value / 100)}
-                  />
-                </div>
-              </div>
-            </div>
-            <small className={styles.controlHint}>{wt('background.positionHelp')}</small>
-          </div>
-        )}
-          {backgroundImageError ? (
-            <p id="background-image-error" className={styles.fieldError} role="alert">
-              {displayWorkbenchCopy(backgroundImageError)}
-            </p>
-          ) : null}
-        </div>
-      )}
-    </div>
+    <BackgroundPanel
+      activeScope={activeScope}
+      registerAuthoritativeControl={registerAuthoritativeControl}
+      background={background}
+      backgroundColorControl={backgroundColorControl}
+      backgroundImageError={backgroundImageError}
+      backgroundImageInputRef={backgroundImageInputRef}
+      busy={busy}
+      commitBackgroundFit={commitBackgroundFit}
+      commitBackgroundKind={commitBackgroundKind}
+      darkBackgroundIsOpaque={darkBackgroundIsOpaque}
+      darkBackgroundTransparencyExplicit={darkBackgroundTransparencyExplicit}
+      displayBackgroundAlphaSummary={displayBackgroundAlphaSummary}
+      displayWorkbenchCopy={displayWorkbenchCopy}
+      editingDarkAppearance={editingDarkAppearance}
+      editingScope={editingScope}
+      handleBackgroundAngleChange={handleBackgroundAngleChange}
+      handleBackgroundImage={handleBackgroundImage}
+      handleBackgroundPositionChange={handleBackgroundPositionChange}
+      handleDarkTransparentBackground={handleDarkTransparentBackground}
+      handleForegroundPointerDown={handleForegroundPointerDown}
+      handleForegroundPointerEnd={handleForegroundPointerEnd}
+      overrideFieldMarker={overrideFieldMarker}
+      recipeNumericSharedProps={recipeNumericSharedProps}
+      wt={wt}
+    />
   ) : null
 
-  const targetPanel = <TargetPanel
+  const targetPanel = (
+    <TargetPanel
       activeRecipeInspection={activeRecipeInspection}
       activeTarget={activeTarget}
       busy={busy}
@@ -4055,6 +3540,7 @@ export function App({
       totalOverrideScopes={totalOverrideScopes}
       wt={wt}
     />
+  )
 
   const activeTargetName = targets.find((target) => target.id === activeTarget)?.name ?? activeTarget
   const activeScopeName = displayTargetScopeLabel(activeScope)
@@ -4162,7 +3648,8 @@ export function App({
       <span>{wt('preview.webLegendCaveat')}</span>
     </div>
   ) : null
-  const artifactGalleryPanel = project && activeArtifactGallery ? <ArtifactGalleryPanel
+  const artifactGalleryPanel = project && activeArtifactGallery ? (
+    <ArtifactGalleryPanel
       activeArtifactGallery={activeArtifactGallery}
       activeTarget={activeTarget}
       artifactGalleryDoctorResult={artifactGalleryDoctorResult}
@@ -4175,8 +3662,10 @@ export function App({
       selectedArtifact={selectedArtifact}
       setSelectedArtifactIdentity={setSelectedArtifactIdentity}
       wt={wt}
-    /> : null
-  const scenarioGalleryPanel = <ScenarioGalleryPanel
+    />
+  ) : null
+  const scenarioGalleryPanel = (
+    <ScenarioGalleryPanel
       activeScenario={activeScenario}
       activeScenarioId={activeScenarioId}
       busy={busy}
@@ -4188,6 +3677,7 @@ export function App({
       scenarioGalleryRefs={scenarioGalleryRefs}
       wt={wt}
     />
+  )
   const previewPanel = (
     <div
       className={styles.previewPanel}
@@ -4472,7 +3962,8 @@ export function App({
     </button>
   )
 
-  const extrasPanel = <ExtrasPanel
+  const extrasPanel = (
+    <ExtrasPanel
       activeExtrasBundleState={activeExtrasBundleState}
       displayWorkbenchCopy={displayWorkbenchCopy}
       extrasGenerateButtonRef={extrasGenerateButtonRef}
@@ -4492,8 +3983,10 @@ export function App({
       setExtrasWebpEnabled={setExtrasWebpEnabled}
       wt={wt}
     />
+  )
 
-  const downloadReviewPanel = activeDownloadReview && !activeWarningReview && downloadReviewProjection ? <DownloadReviewPanel
+  const downloadReviewPanel = activeDownloadReview && !activeWarningReview && downloadReviewProjection ? (
+    <DownloadReviewPanel
       activeDownloadReview={activeDownloadReview}
       downloadReviewHeadingRef={downloadReviewHeadingRef}
       downloadReviewProjection={downloadReviewProjection}
@@ -4503,14 +3996,17 @@ export function App({
       handleConfirmDownloadReview={handleConfirmDownloadReview}
       handleDownloadReviewTreeFocus={handleDownloadReviewTreeFocus}
       wt={wt}
-    /> : null
+    />
+  ) : null
 
-  const helpPanel = helpOpen ? <WorkbenchHelpDialog
+  const helpPanel = helpOpen ? (
+    <WorkbenchHelpDialog
       closeWorkbenchHelp={closeWorkbenchHelp}
       helpCloseButtonRef={helpCloseButtonRef}
       workbenchPlatform={workbenchPlatform}
       wt={wt}
-    /> : null
+    />
+  ) : null
 
   const doctorPresentation = !project
     ? { indicator: styles.doctorIdle, label: t('doctor.waiting') }
@@ -4558,16 +4054,19 @@ export function App({
     : currentLivePreflight?.state === 'ready' && currentLivePreflight.snapshot.issues.length > 0
       ? styles.doctorWarning
       : styles.doctorIdle
-  const livePreflightPanel = project ? <LivePreflightPanel
+  const livePreflightPanel = project ? (
+    <LivePreflightPanel
       currentLivePreflight={currentLivePreflight}
       displayLocale={displayLocale}
       preflightDetailsVisible={preflightDetailsVisible}
       setPreflightDetailsVisible={setPreflightDetailsVisible}
       t={t}
       wt={wt}
-    /> : null
+    />
+  ) : null
 
-  const doctorPanel = <DoctorPanel
+  const doctorPanel = (
+    <DoctorPanel
       activeWarningReview={activeWarningReview}
       activity={activity}
       dispatchWorkbenchCommand={dispatchWorkbenchCommand}
@@ -4596,6 +4095,7 @@ export function App({
       warningReviewReady={warningReviewReady}
       wt={wt}
     />
+  )
 
   const publicInformation = <PublicFooter wt={wt} />
 

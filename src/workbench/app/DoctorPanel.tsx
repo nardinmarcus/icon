@@ -41,7 +41,35 @@ type DoctorPanelProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function DoctorPanel({ activeWarningReview, activity, dispatchWorkbenchCommand, displayCatalogLicenseLabel, displayLocale, displayWorkbenchCopy, doctorDetailsVisible, doctorHeadingRef, doctorIssueCounts, doctorIssueGroups, doctorIssueRefs, doctorIssues, doctorPresentation, doctorState, error, handleContinueWarningReview, handleCopyDiagnostics, handleDoctorFix, handleReviewWarning, project, sharedForegroundEffect, singleColumnLayout, status, t, textDraftDirty, warningReviewReady, wt }: DoctorPanelProps) {
+export function DoctorPanel({
+  activeWarningReview,
+  activity,
+  dispatchWorkbenchCommand,
+  displayCatalogLicenseLabel,
+  displayLocale,
+  displayWorkbenchCopy,
+  doctorDetailsVisible,
+  doctorHeadingRef,
+  doctorIssueCounts,
+  doctorIssueGroups,
+  doctorIssueRefs,
+  doctorIssues,
+  doctorPresentation,
+  doctorState,
+  error,
+  handleContinueWarningReview,
+  handleCopyDiagnostics,
+  handleDoctorFix,
+  handleReviewWarning,
+  project,
+  sharedForegroundEffect,
+  singleColumnLayout,
+  status,
+  t,
+  textDraftDirty,
+  warningReviewReady,
+  wt,
+}: DoctorPanelProps) {
   return (
     <section className={styles.doctorPanel} data-workbench-section="doctor" aria-labelledby="icon-doctor-title">
       <div className={styles.doctorSummary}>

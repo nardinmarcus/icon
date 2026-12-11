@@ -13,7 +13,14 @@ type LivePreflightPanelProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function LivePreflightPanel({ currentLivePreflight, displayLocale, preflightDetailsVisible, setPreflightDetailsVisible, t, wt }: LivePreflightPanelProps) {
+export function LivePreflightPanel({
+  currentLivePreflight,
+  displayLocale,
+  preflightDetailsVisible,
+  setPreflightDetailsVisible,
+  t,
+  wt,
+}: LivePreflightPanelProps) {
   return (
     <section
       className={`${styles.doctorPanel} ${styles.livePreflightPanel}`}
