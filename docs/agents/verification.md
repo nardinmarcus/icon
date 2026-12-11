@@ -17,9 +17,13 @@ An issue checkpoint is part of this tier. It does not require the full repositor
 
 Pull requests and pushes to `main` run the repository workflow. It performs lint, typecheck, the complete Vitest suite, one production build, and the same bounded smoke journeys in Chromium, Firefox, and WebKit against the uploaded `dist` artifact. The smoke journeys cover the accessible entry point, production startup/theme behavior, and the core SVG-to-atomic-ZIP path. The stable aggregate check name is `PR verification`.
 
-Run the full repository verification once at the end of local implementation when practical; CI remains the canonical PR result. The complete three-engine E2E suite remains Public MVP Release Qualification because it is deliberately serial and candidate-grade. Do not invoke `test:e2e`, `test:golden`, or `test:performance` from PR CI because each rebuilds the application.
+Run the full repository verification once at the end of local implementation when practical; CI remains the canonical PR result. The complete three-engine E2E suite remains Public MVP Release Qualification because it is deliberately serial and candidate-grade. Do not invoke `test:e2e` or `test:golden` from PR CI because each rebuilds the application.
 
-## 3. Public MVP Release Qualification
+## 3. Public MVP Release Qualification (frozen)
+
+**Frozen by maintainer decision on 2026-12-11 (#297).** Ordinary work never runs, maintains, repairs, or extends this tier, including when a change makes its tooling stale. Reviving it requires a fresh explicit maintainer decision, and qualification then starts from the then-current clean product source (ADR-0001). The out-of-scope Tart / Ventura / Edge / physical-macOS-authority chain and the performance-budget Playwright suite were deleted in #297; git history keeps them. The build-time honesty gates (`prepare:public-release`, `verify:public-release`, the verbatim footer release-boundary text) are part of the normal build, not this tier, and remain mandatory.
+
+The rest of this section is the historical policy, kept for reference if the tier is revived.
 
 This tier is reserved for an issue that explicitly declares qualification or candidate scope. It includes candidate and evidence commands, native toolchains, real-browser or device checks, deployment qualification, and human task gates.
 

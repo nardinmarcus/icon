@@ -20,9 +20,11 @@ VMs for release evidence. Two decisions made it obsolete:
    retries (Slice 5O ledger, `tasks/todo.md`) — without the proposed
    registration fix, which never merged.
 
-The durable byproducts stay merged on main as historical reference:
-`scripts/edge-tart-transport.mjs`, `scripts/edge-tart-upload.mjs`,
-`scripts/edge-tart-ls-diagnostic.mjs` and their tests.
+The byproducts (`scripts/edge-tart-*.mjs`, `scripts/tart-ssh-control.mjs`,
+`scripts/open-ssh-control-diagnostic.mjs`, `scripts/cli-error.mjs`, the Ventura
+installer acquisition and physical-macOS authority scripts, and their tests)
+were deleted in #297 when Public MVP Release Qualification was frozen. Recover
+them from git history if ever needed.
 
 If a future qualification route re-selects macOS Edge real-browser rows,
 environment selection is re-triaged fresh. The assessed options (self-built
