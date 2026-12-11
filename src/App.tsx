@@ -18,7 +18,7 @@ import { exportService } from './export/export-project'
 import type { ExtrasBundle } from './export/extras-compiler'
 import { createExtrasService } from './export/extras-service'
 import { serializeDoctorDiagnostics, type DoctorIssue } from './diagnostics/issues'
-import { createLivePreflightSnapshot, type LivePreflightSnapshot } from './diagnostics/live-preflight'
+import { createLivePreflightSnapshot } from './diagnostics/live-preflight'
 import { rasterImporter } from './import/raster'
 import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from './import/source-transfer'
 import { importSvgSource } from './import/svg-source'
@@ -114,7 +114,7 @@ import {
 import { useArtifactPreview } from './presentation/use-artifact-preview'
 import { useDeliveryLifecycle } from './presentation/use-delivery-lifecycle'
 import { reconcileDownloadReviewTreeItemId, type DoctorState, type DeliveryEvent } from './presentation/delivery-lifecycle'
-import { deriveScenarioGallery, type ScenarioGalleryId, type ScenarioGalleryItem } from './presentation/scenario-gallery'
+import type { ScenarioGalleryId, ScenarioGalleryItem } from './presentation/scenario-gallery'
 import {
   blockedReasonForWorkbenchCommand,
   resolveWorkbenchShortcut,
@@ -142,7 +142,12 @@ import {
   percentage,
 } from './workbench/app/format'
 import { RecipeNumericInput, type RecipeNumericInputProps } from './workbench/app/RecipeNumericInput'
-import { recipeNumericFieldLabels, type ForegroundNumericField, type RecipeNumericField, type RecipeNumericDraft } from './workbench/app/recipe-numeric'
+import {
+  recipeNumericFieldLabels,
+  type ForegroundNumericField,
+  type RecipeNumericField,
+  type RecipeNumericDraft,
+} from './workbench/app/recipe-numeric'
 import {
   androidLegacySpec,
   targetRecipeEditor,
@@ -151,7 +156,12 @@ import {
 } from './workbench/app/platform-fixtures'
 import { CatalogIconPreview } from './workbench/app/CatalogIconPreview'
 import { renderPreviewCanvas } from './workbench/app/preview-canvas'
-import { ScenarioPreviewCanvas } from './workbench/app/ScenarioPreviewCanvas'
+import type { LivePreflightState } from './workbench/app/live-preflight-state'
+import { scenarioGalleryScenarios } from './workbench/app/scenario-catalog'
+import { PublicFooter } from './workbench/app/PublicFooter'
+import { LivePreflightPanel } from './workbench/app/LivePreflightPanel'
+import { DownloadReviewPanel } from './workbench/app/DownloadReviewPanel'
+import { ScenarioGalleryPanel } from './workbench/app/ScenarioGalleryPanel'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -229,9 +239,6 @@ const previewScenes = [
   { id: 'canvas', messageId: 'preview.scene.canvas' },
 ] as const
 
-const scenarioGalleryGroups = deriveScenarioGallery()
-const scenarioGalleryTargets = supportedTargets.filter((target) => scenarioGalleryGroups.some((group) => group.target === target.id))
-const scenarioGalleryScenarios = scenarioGalleryGroups.flatMap((group) => group.scenarios)
 
 type SourceView = (typeof sourceTabs)[number]['id']
 type CatalogCategory = (typeof catalogCategories)[number]['id']
@@ -352,11 +359,6 @@ type AppProps = Readonly<{
 }>
 
 type BackgroundColorField = 'solid' | 'start' | 'end'
-type LivePreflightState = Readonly<
-  | { state: 'pending'; project: ProjectDocument }
-  | { state: 'ready'; project: ProjectDocument; snapshot: LivePreflightSnapshot }
-  | { state: 'rejected'; project: ProjectDocument }
->
 type PendingDoctorFix = Readonly<{
   phase: 'focus' | 'navigate' | 'refocus' | 'restore'
   destination: DoctorFixDestination
@@ -4694,101 +4696,18 @@ export function App({
       <p className={styles.artifactGalleryNote}>{wt('gallery.inspectionOnly')}</p>
     </section>
   ) : null
-  const scenarioGalleryPanel = (
-    <section
-      className={styles.scenarioGallery}
-      role="region"
-      aria-labelledby="scenario-gallery-title"
-      aria-describedby="scenario-gallery-description"
-      data-workbench-section="scenarios"
-    >
-      <div className={styles.scenarioGalleryHeading}>
-        <div>
-          <h3 id="scenario-gallery-title">{wt('scenario.heading')}</h3>
-          <p id="scenario-gallery-description">{wt('scenario.description')}</p>
-        </div>
-        <div className={styles.scenarioGalleryMeta}>
-          <div className={styles.scenarioPlatformChips} role="group" aria-label={wt('targets.heading')}>
-            {scenarioGalleryTargets.map((target) => {
-              const enabled = project?.enabledTargets.includes(target.id) ?? false
-              return (
-                <button
-                  key={target.id}
-                  type="button"
-                  className={styles.scenarioPlatformChip}
-                  data-enabled={enabled}
-                  aria-pressed={enabled}
-                  disabled={busy || !project}
-                  onClick={() => handleTargetEnabled(target.id, !enabled)}
-                >
-                  {target.name}
-                </button>
-              )
-            })}
-          </div>
-          <span className={styles.scenarioScopeCaption}>
-            {wt('scenario.scopeCaption', { count: project?.enabledTargets.length ?? 0 })}
-          </span>
-        </div>
-      </div>
-      <div
-        className={styles.scenarioGroups}
-        role="radiogroup"
-        aria-label={wt('scenario.group')}
-        tabIndex={project ? undefined : 0}
-      >
-        {scenarioGalleryGroups.map((group) => {
-          const targetName = targets.find(({ id }) => id === group.target)?.name ?? group.target
-          const enabled = project?.enabledTargets.includes(group.target) ?? false
-          return (
-            <div className={styles.scenarioGroup} key={group.target} data-platform={group.target} data-enabled={enabled}>
-              <div className={styles.scenarioGroupHeading}>
-                <h4>{targetName}</h4>
-                <span className={styles.scenarioGroupState} data-enabled={enabled}>
-                  {enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}
-                </span>
-              </div>
-              <div className={styles.scenarioOptions}>
-                {group.scenarios.map((scenario) => {
-                  const index = scenarioGalleryScenarios.findIndex(({ id }) => id === scenario.id)
-                  const label = wt(scenario.labelMessageId)
-                  const checked = activeScenarioId === scenario.id
-                  return (
-                    <button
-                      ref={(node) => { scenarioGalleryRefs.current[scenario.id] = node }}
-                      key={scenario.id}
-                      type="button"
-                      role="radio"
-                      aria-label={`${targetName} · ${label} · ${wt('scenario.previewOnly')}`}
-                      aria-checked={checked}
-                      tabIndex={checked ? 0 : -1}
-                      disabled={busy || !project || !enabled}
-                      onClick={(event) => dispatchWorkbenchCommand(
-                        { id: 'preview.scenario.select', payload: { scenarioId: scenario.id } },
-                        'visible',
-                        event.currentTarget,
-                      )}
-                      onKeyDown={(event) => handleGalleryScenarioKeyDown(event, index)}
-                    >
-                      <ScenarioPreviewCanvas project={project} scenario={scenario} />
-                      <strong>{label}</strong>
-                      <small>{targetName}</small>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      <div className={styles.scenarioAuthority} role="note">
-        <span>{wt('scenario.selectionNote')}</span>
-        {project && activeScenario ? (
-          <code>{translateStoredWorkbenchMessage(displayLocale, activeScenario.authorityMessage)}</code>
-        ) : null}
-      </div>
-    </section>
-  )
+  const scenarioGalleryPanel = <ScenarioGalleryPanel
+      activeScenario={activeScenario}
+      activeScenarioId={activeScenarioId}
+      busy={busy}
+      dispatchWorkbenchCommand={dispatchWorkbenchCommand}
+      displayLocale={displayLocale}
+      handleGalleryScenarioKeyDown={handleGalleryScenarioKeyDown}
+      handleTargetEnabled={handleTargetEnabled}
+      project={project}
+      scenarioGalleryRefs={scenarioGalleryRefs}
+      wt={wt}
+    />
   const previewPanel = (
     <div
       className={styles.previewPanel}
@@ -5204,253 +5123,17 @@ export function App({
     </section>
   )
 
-  const downloadReviewPanel = activeDownloadReview && !activeWarningReview && downloadReviewProjection ? (
-    <aside
-      className={styles.downloadReview}
-      role="dialog"
-      aria-labelledby="download-review-title"
-      data-attempt-id={activeDownloadReview.manifest.attemptId}
-      data-manifest-identity={activeDownloadReview.manifest.identity}
-      data-manifest-revision={activeDownloadReview.manifest.revision}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return
-        event.preventDefault()
-        handleCloseDownloadReview()
-      }}
-    >
-      <header className={styles.downloadReviewHeader}>
-        <div>
-          <span>{wt('downloadReview.eyebrow')}</span>
-          <h2 id="download-review-title" ref={downloadReviewHeadingRef} tabIndex={-1}>
-            {wt('downloadReview.title')}
-          </h2>
-        </div>
-        <button type="button" onClick={handleCloseDownloadReview} aria-label={wt('downloadReview.close')}>×</button>
-      </header>
-      <div className={styles.downloadReviewSummary}>
-        <span>{wt('downloadReview.summary', { count: downloadReviewProjection.totalEntryCount })}</span>
-        <strong aria-live="polite" data-review-phase={activeDownloadReview.phase}>
-          {activeDownloadReview.phase === 'preparing'
-            ? wt('downloadReview.preparing')
-            : activeDownloadReview.phase === 'reviewing'
-              ? wt('downloadReview.reviewing')
-              : activeDownloadReview.phase === 'finalizing'
-                ? wt('downloadReview.finalizing')
-              : activeDownloadReview.phase === 'complete'
-                ? wt('downloadReview.complete')
-                : wt('downloadReview.failed')}
-        </strong>
-      </div>
-      <div className={styles.downloadReviewBody}>
-        <div
-          ref={downloadReviewTreeRef}
-          className={styles.downloadReviewTree}
-          role="tree"
-          aria-label={wt('downloadReview.files')}
-          onKeyDown={(event) => {
-            if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
-            const treeItems = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-review-tree-item]')]
-            if (treeItems.length === 0) return
-            const current = document.activeElement as HTMLElement
-            const currentIndex = treeItems.indexOf(current)
-            let next: HTMLElement | undefined
-            if (event.key === 'ArrowRight') {
-              next = treeItems.find((treeItem) => (
-                treeItem.dataset.reviewTreeParent === current.dataset.reviewTreeItem
-              ))
-            } else if (event.key === 'ArrowLeft') {
-              const parentId = current.dataset.reviewTreeParent
-              next = parentId
-                ? treeItems.find((treeItem) => treeItem.dataset.reviewTreeItem === parentId)
-                : undefined
-            } else {
-              const nextIndex = event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? treeItems.length - 1
-                  : event.key === 'ArrowDown'
-                    ? Math.min(treeItems.length - 1, Math.max(0, currentIndex + 1))
-                    : Math.max(0, currentIndex < 0 ? 0 : currentIndex - 1)
-              next = treeItems[nextIndex]
-            }
-            if (!next) return
-            event.preventDefault()
-            handleDownloadReviewTreeFocus(
-              next.dataset.reviewTreeItem ?? '',
-              next.dataset.artifactIdentity,
-            )
-            next.focus()
-          }}
-        >
-          {downloadReviewProjection.groups.map((group) => {
-            const treeItemId = `group:${group.target}`
-            const statusLabel = group.status === 'pending'
-              ? wt('downloadReview.status.pending')
-              : group.status === 'ready'
-                ? wt('downloadReview.status.ready')
-                : group.status === 'failed'
-                  ? wt('downloadReview.status.failed')
-                  : wt('downloadReview.status.manifest')
-            return (
-              <div
-                className={styles.downloadReviewGroup}
-                key={group.target}
-                role="treeitem"
-                aria-label={`${group.target} · ${statusLabel} · ${wt('downloadReview.targetCount', { count: group.entries.length })}`}
-                aria-expanded={group.entries.length > 0 ? true : undefined}
-                aria-level={1}
-                tabIndex={downloadReviewTreeFocusId === treeItemId ? 0 : -1}
-                data-review-tree-item={treeItemId}
-                onFocus={(event) => {
-                  if (event.target === event.currentTarget) handleDownloadReviewTreeFocus(treeItemId)
-                }}
-              >
-                <div className={styles.downloadReviewGroupHeading}>
-                  <code>{group.target}</code>
-                  <span>{wt('downloadReview.targetCount', { count: group.entries.length })}</span>
-                  <span data-target-status={group.status ?? 'manifest'}>{statusLabel}</span>
-                </div>
-                {group.failure ? (
-                  <p>{wt('downloadReview.failure', group.failure)}</p>
-                ) : null}
-                <div role="group">
-                  {group.entries.length === 0 ? (
-                    <span className={styles.downloadReviewEmpty}>{wt('downloadReview.noFiles')}</span>
-                  ) : group.entries.map(({ entry, archivePath }) => {
-                    const selected = downloadReviewProjection.selected?.entry.artifactIdentity === entry.artifactIdentity
-                    const entryTreeItemId = `entry:${entry.artifactIdentity}`
-                    return (
-                      <button
-                        className={styles.downloadReviewEntry}
-                        type="button"
-                        role="treeitem"
-                        aria-level={2}
-                        aria-selected={selected}
-                        tabIndex={downloadReviewTreeFocusId === entryTreeItemId ? 0 : -1}
-                        key={entry.artifactIdentity}
-                        data-review-tree-item={entryTreeItemId}
-                        data-review-tree-parent={treeItemId}
-                        data-download-entry=""
-                        data-artifact-identity={entry.artifactIdentity}
-                        data-archive-path={archivePath}
-                        data-media-type={entry.mediaType}
-                        data-byte-length={entry.byteLength}
-                        data-sha256={entry.sha256}
-                        onFocus={() => handleDownloadReviewTreeFocus(entryTreeItemId, entry.artifactIdentity)}
-                        onClick={() => handleDownloadReviewTreeFocus(entryTreeItemId, entry.artifactIdentity)}
-                      >
-                        {archivePath}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )
-          })}
-          {activeDownloadReview.phase === 'complete' ? (
-            <div
-              className={styles.downloadReviewDoctor}
-              role="treeitem"
-              aria-level={1}
-              aria-disabled="true"
-              tabIndex={downloadReviewTreeFocusId === 'doctor' ? 0 : -1}
-              data-review-tree-item="doctor"
-              data-doctor-envelope=""
-              onFocus={() => handleDownloadReviewTreeFocus('doctor')}
-            >
-              {wt('downloadReview.doctorEnvelope')}
-            </div>
-          ) : null}
-        </div>
-        <section className={styles.downloadReviewDetails} aria-labelledby="download-review-details-title">
-          <h3 id="download-review-details-title">{wt('downloadReview.details')}</h3>
-          {downloadReviewProjection.selected ? (
-            <dl>
-              <div>
-                <dt>{wt('downloadReview.path')}</dt>
-                <dd><code>{downloadReviewProjection.selected.archivePath}</code></dd>
-              </div>
-              <div>
-                <dt>{wt('downloadReview.mediaType')}</dt>
-                <dd><code>{downloadReviewProjection.selected.entry.mediaType}</code></dd>
-              </div>
-              <div>
-                <dt>{wt('downloadReview.byteCount')}</dt>
-                <dd>{wt('downloadReview.bytes', { count: downloadReviewProjection.selected.entry.byteLength })}</dd>
-              </div>
-              <div>
-                <dt>{wt('downloadReview.sha256')}</dt>
-                <dd><code>{downloadReviewProjection.selected.entry.sha256}</code></dd>
-              </div>
-              <div>
-                <dt>{wt('downloadReview.provenance')}</dt>
-                <dd>
-                  {downloadReviewProjection.selected.entry.provenanceRefs.length === 0
-                    ? wt('downloadReview.none')
-                    : (
-                        <ul>
-                          {downloadReviewProjection.selected.entry.provenanceRefs.map((reference, index) => (
-                            <li key={`${reference.kind}:${reference.id}:${index}`}>
-                              <code>{reference.kind} · {reference.id}{reference.version ? ` · ${reference.version}` : ''} · {reference.hash}{reference.sourceUrl ? ` · ${reference.sourceUrl}` : ''}</code>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                </dd>
-              </div>
-              <div>
-                <dt>{wt('downloadReview.licenses')}</dt>
-                <dd>
-                  {downloadReviewProjection.selected.entry.licenseRefs.length === 0
-                    ? wt('downloadReview.none')
-                    : (
-                        <ul>
-                          {downloadReviewProjection.selected.entry.licenseRefs.map((reference, index) => (
-                            <li key={`${reference.status}:${index}`}>
-                              {reference.status === 'unavailable'
-                                ? wt('downloadReview.licenseUnavailable')
-                                : reference.status === 'declared'
-                                  ? <code>{reference.name}</code>
-                                  : (
-                                      <>
-                                        <code>{[reference.spdxId, reference.name, reference.url].filter(Boolean).join(' · ')}</code>
-                                        {reference.text.status === 'included' ? (
-                                          <>
-                                            <br />
-                                            <span>{wt('downloadReview.licenseText')} · </span>
-                                            <code>{[
-                                              reference.text.corpusId,
-                                              reference.text.corpusVersion,
-                                              reference.text.corpusHash,
-                                              reference.text.textId,
-                                              reference.text.archivePath,
-                                              reference.text.textSha256,
-                                            ].join(' · ')}</code>
-                                          </>
-                                        ) : null}
-                                      </>
-                                    )}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                </dd>
-              </div>
-            </dl>
-          ) : <p>{wt('downloadReview.select')}</p>}
-        </section>
-      </div>
-      {activeDownloadReview.phase === 'reviewing' && downloadReviewProjection.isComplete ? (
-        <div className={styles.downloadReviewActions}>
-          <p>{wt('downloadReview.confirmHelp')}</p>
-          <button type="button" onClick={handleConfirmDownloadReview}>
-            {wt('downloadReview.confirm')}
-          </button>
-        </div>
-      ) : null}
-      <p className={styles.downloadReviewNote}>{wt('downloadReview.immutable')}</p>
-    </aside>
-  ) : null
+  const downloadReviewPanel = activeDownloadReview && !activeWarningReview && downloadReviewProjection ? <DownloadReviewPanel
+      activeDownloadReview={activeDownloadReview}
+      downloadReviewHeadingRef={downloadReviewHeadingRef}
+      downloadReviewProjection={downloadReviewProjection}
+      downloadReviewTreeFocusId={downloadReviewTreeFocusId}
+      downloadReviewTreeRef={downloadReviewTreeRef}
+      handleCloseDownloadReview={handleCloseDownloadReview}
+      handleConfirmDownloadReview={handleConfirmDownloadReview}
+      handleDownloadReviewTreeFocus={handleDownloadReviewTreeFocus}
+      wt={wt}
+    /> : null
 
   const helpPanel = helpOpen ? (
     <div
@@ -5553,76 +5236,14 @@ export function App({
     : currentLivePreflight?.state === 'ready' && currentLivePreflight.snapshot.issues.length > 0
       ? styles.doctorWarning
       : styles.doctorIdle
-  const livePreflightPanel = project ? (
-    <section
-      className={`${styles.doctorPanel} ${styles.livePreflightPanel}`}
-      role="region"
-      aria-labelledby="live-preflight-title"
-    >
-      <div className={styles.doctorSummary}>
-        <span
-          className={currentLivePreflight?.state === 'rejected'
-            ? styles.doctorError
-            : currentLivePreflight?.state === 'ready' && currentLivePreflight.snapshot.issues.length > 0
-              ? styles.doctorWarning
-              : styles.doctorIdle}
-          aria-hidden="true"
-        />
-        <div className={styles.doctorSummaryCopy}>
-          <h2 id="live-preflight-title">{wt('livePreflight.heading')}</h2>
-          <span>{wt('livePreflight.boundary')}</span>
-        </div>
-        <button
-          className={styles.doctorDisclosure}
-          type="button"
-          aria-expanded={preflightDetailsVisible}
-          aria-controls="live-preflight-details"
-          onClick={() => setPreflightDetailsVisible((visible) => !visible)}
-        >
-          {preflightDetailsVisible ? t('doctor.details.open') : t('doctor.details.show')}
-        </button>
-      </div>
-      {currentLivePreflight?.state === 'ready' ? (
-        currentLivePreflight.snapshot.issues.length > 0 ? (
-          <ul className={styles.doctorIssues} aria-live="polite">
-            {currentLivePreflight.snapshot.issues.map((issue) => {
-              const issuePresentation = translateDoctorIssue(displayLocale, issue)
-              return (
-                <li
-                  className={styles.doctorIssue}
-                  data-severity={issue.severity}
-                  key={issue.issueId}
-                >
-                  <div className={styles.doctorIssueHeader}>
-                    <span>{issue.severity}</span>
-                    <code>{issue.target} · {issue.ruleId}</code>
-                  </div>
-                  <strong className={styles.doctorIssueTitle}>{issuePresentation.title}</strong>
-                  <p>{issuePresentation.summary}</p>
-                  <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <p className={styles.doctorIntent} aria-live="polite">{wt('livePreflight.noIssues')}</p>
-        )
-      ) : currentLivePreflight?.state === 'rejected' ? (
-        <p className={styles.error} role="alert">{wt('livePreflight.rejected')}</p>
-      ) : (
-        <p className={styles.doctorIntent} aria-live="polite">
-          {wt('livePreflight.pending')}
-        </p>
-      )}
-      <div id="live-preflight-details" className={styles.doctorDetails} hidden={!preflightDetailsVisible}>
-        {currentLivePreflight?.state === 'ready' ? (
-          <p className={styles.doctorIntent} aria-live="polite">
-            {wt('livePreflight.ready')}
-          </p>
-        ) : null}
-      </div>
-    </section>
-  ) : null
+  const livePreflightPanel = project ? <LivePreflightPanel
+      currentLivePreflight={currentLivePreflight}
+      displayLocale={displayLocale}
+      preflightDetailsVisible={preflightDetailsVisible}
+      setPreflightDetailsVisible={setPreflightDetailsVisible}
+      t={t}
+      wt={wt}
+    /> : null
 
   const doctorPanel = (
     <section className={styles.doctorPanel} data-workbench-section="doctor" aria-labelledby="icon-doctor-title">
@@ -5810,16 +5431,7 @@ export function App({
     </section>
   )
 
-  const publicInformation = (
-    <footer className={styles.publicFooter} aria-label={wt('footer.label')} role="contentinfo">
-      <nav aria-label={wt('footer.links')}>
-        <a href="/privacy.html">{wt('footer.privacy')}</a>
-        <a href="/notices.html">{wt('footer.notices')}</a>
-        <a href="/sources.html">{wt('footer.sources')}</a>
-        <a href="/integration.html">{wt('footer.integration')}</a>
-      </nav>
-    </footer>
-  )
+  const publicInformation = <PublicFooter wt={wt} />
 
   return (
     <div className={styles.shell}>
