@@ -15,7 +15,6 @@ import {
 import styles from './App.module.css'
 import { IconError } from './core/IconError'
 import { exportService } from './export/export-project'
-import type { ExtrasBundle } from './export/extras-compiler'
 import { createExtrasService } from './export/extras-service'
 import { serializeDoctorDiagnostics, type DoctorIssue } from './diagnostics/issues'
 import { createLivePreflightSnapshot } from './diagnostics/live-preflight'
@@ -148,12 +147,22 @@ import { CatalogIconPreview } from './workbench/app/CatalogIconPreview'
 import { renderPreviewCanvas } from './workbench/app/preview-canvas'
 import type { LivePreflightState } from './workbench/app/live-preflight-state'
 import { scenarioGalleryScenarios } from './workbench/app/scenario-catalog'
+import type {
+  ExtrasBundleState,
+  ExtrasProgressFacts,
+  WorkbenchActivity,
+  WorkbenchCopy,
+  WorkbenchError,
+} from './workbench/app/workbench-types'
 import { PublicFooter } from './workbench/app/PublicFooter'
 import { LivePreflightPanel } from './workbench/app/LivePreflightPanel'
 import { DownloadReviewPanel } from './workbench/app/DownloadReviewPanel'
 import { ScenarioGalleryPanel } from './workbench/app/ScenarioGalleryPanel'
 import { ArtifactGalleryPanel } from './workbench/app/ArtifactGalleryPanel'
 import { WorkbenchHelpDialog } from './workbench/app/WorkbenchHelpDialog'
+import { ProjectFileMenu } from './workbench/app/ProjectFileMenu'
+import { ReadOnlyProjectNotice } from './workbench/app/ReadOnlyProjectNotice'
+import { ExtrasPanel } from './workbench/app/ExtrasPanel'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -292,15 +301,6 @@ const doctorFixDestinations: Readonly<Record<string, DoctorFixDestination>> = Ob
 
 const defaultBackgroundColor: Color = { red: 11, green: 107, blue: 211, alpha: 255 }
 
-type WorkbenchCopy = string | LocalizedMessage | WorkbenchMessage
-
-type WorkbenchError = Readonly<{
-  surface: 'project' | 'source' | 'preview' | 'doctor'
-  message: WorkbenchCopy
-  sourceControl?: 'icons' | 'image' | 'text'
-  projectControl?: 'save' | 'share' | 'open' | 'extract' | 'clear'
-}>
-
 function hasProjectGestureChange(history: ProjectHistory | undefined): boolean {
   return Boolean(
     history?.gestureStart
@@ -338,13 +338,6 @@ type PendingArtifactGallerySelection = Readonly<{
   target: Target
   artifactIdentity?: string
 }>
-type ExtrasBundleState = Readonly<
-  | { state: 'pending'; project: ProjectDocument }
-  | { state: 'ready'; project: ProjectDocument; bundle: ExtrasBundle }
-  | { state: 'error'; project: ProjectDocument; message: WorkbenchCopy }
->
-
-type ExtrasProgressFacts = Readonly<{ completedAssets: number; totalAssets: number }>
 
 type CatalogSearchState = Readonly<
   | { state: 'idle' }
@@ -472,7 +465,7 @@ export function App({
   const [selectedRecipePreset, setSelectedRecipePreset] = useState<RecipePreset>()
   const [recipePresetLoading, setRecipePresetLoading] = useState(false)
   const [status, setStatus] = useState<WorkbenchStatus>(() => localizedMessage('status.chooseSource'))
-  const [otherActivity, setActivity] = useState<'export' | 'save' | 'share' | 'open' | 'background' | 'update' | 'clear'>()
+  const [otherActivity, setActivity] = useState<WorkbenchActivity>()
   const [livePreflightState, setLivePreflightState] = useState<LivePreflightState>()
   const [extrasSizeDraft, setExtrasSizeDraft] = useState('64, 128, 256, 512')
   const [extrasPngEnabled, setExtrasPngEnabled] = useState(true)
@@ -3005,85 +2998,34 @@ export function App({
     || (activity !== 'export' && pwa.updatePolicy.state !== 'clear')
     || (busy && activity !== 'export')
 
-  const projectActions = (
-    <details className={styles.fileMenu}>
-      <summary>{t('project.menu')}</summary>
-      <div className={styles.fileMenuPanel} aria-label={t('project.actions')}>
-        <button
-          ref={saveButtonRef}
-          type="button"
-          onClick={(event) => dispatchWorkbenchCommand({ id: 'project.save' }, 'visible', event.currentTarget)}
-          disabled={!project || busy || textDraftDirty || activeTextUnready}
-          aria-describedby={error?.surface === 'project' && error.projectControl === 'save' ? 'project-action-error' : undefined}
-        >
-          {activity === 'save' ? t('project.saving') : t('project.save')}
-        </button>
-        <button
-          type="button"
-          onClick={() => { void handleShareProject() }}
-          disabled={!project || busy || textDraftDirty || activeTextUnready}
-          aria-describedby={error?.surface === 'project' && error.projectControl === 'share' ? 'project-action-error' : undefined}
-        >
-          {activity === 'share' ? t('project.sharing') : t('project.share')}
-        </button>
-        <div className={styles.projectOpen}>
-          <input
-            ref={projectOpenInputRef}
-            type="file"
-            hidden
-            aria-label="Open Project"
-            accept=".icon-project,application/vnd.icon-project+zip"
-            disabled={busy}
-            onChange={handleOpenProject}
-          />
-          <button
-            type="button"
-            disabled={busy}
-            aria-invalid={error?.surface === 'project' && error.projectControl === 'open'}
-            aria-describedby={error?.surface === 'project' && error.projectControl === 'open' ? 'project-action-error' : undefined}
-            onClick={(event) => dispatchWorkbenchCommand({ id: 'project.open' }, 'visible', event.currentTarget)}
-          >
-            {t('project.open')}
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={() => { void handleClearProject() }}
-          disabled={(!project && !readOnlyProject && !textDraftDirty) || busy}
-          aria-describedby={error?.surface === 'project' && error.projectControl === 'clear' ? 'project-action-error' : undefined}
-        >
-          {activity === 'clear' ? t('project.clearing') : t('project.clear')}
-        </button>
-        <button
-          type="button"
-          onClick={(event) => {
-            event.currentTarget.closest('details')?.removeAttribute('open')
-            handleReviewDownload()
-          }}
-          disabled={downloadDisabled || activity === 'export'}
-        >
-          {wt('downloadReview.reviewFirst')}
-        </button>
-        {error?.surface === 'project' ? (
-          <p id="project-action-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p>
-        ) : null}
-      </div>
-    </details>
-  )
+  const projectActions = <ProjectFileMenu
+      activeTextUnready={activeTextUnready}
+      activity={activity}
+      busy={busy}
+      dispatchWorkbenchCommand={dispatchWorkbenchCommand}
+      displayWorkbenchCopy={displayWorkbenchCopy}
+      downloadDisabled={downloadDisabled}
+      error={error}
+      handleClearProject={handleClearProject}
+      handleOpenProject={handleOpenProject}
+      handleReviewDownload={handleReviewDownload}
+      handleShareProject={handleShareProject}
+      project={project}
+      projectOpenInputRef={projectOpenInputRef}
+      readOnlyProject={readOnlyProject}
+      saveButtonRef={saveButtonRef}
+      t={t}
+      textDraftDirty={textDraftDirty}
+      wt={wt}
+    />
 
-  const readOnlyNotice = readOnlyProject ? (
-    <div className={styles.readOnly} role="region" aria-label={wt('project.readOnly.label')}>
-      <span>{wt('project.readOnly.summary', { name: readOnlyProject.name, schema: readOnlyProject.schemaVersion })}</span>
-      <button
-        type="button"
-        onClick={handleExtractAssets}
-        disabled={busy || Object.keys(readOnlyProject.assets).length === 0}
-        aria-describedby={error?.surface === 'project' && error.projectControl === 'extract' ? 'project-action-error' : undefined}
-      >
-        {wt('project.readOnly.extract')}
-      </button>
-    </div>
-  ) : null
+  const readOnlyNotice = readOnlyProject ? <ReadOnlyProjectNotice
+      busy={busy}
+      error={error}
+      handleExtractAssets={handleExtractAssets}
+      readOnlyProject={readOnlyProject}
+      wt={wt}
+    /> : null
 
   const sourcePanel = (
     <div className={styles.panel} data-workbench-section="source">
@@ -4776,136 +4718,26 @@ export function App({
     </button>
   )
 
-  const extrasPanel = (
-    <section className={styles.panel} role="region" aria-labelledby="extras-bundle-title">
-      <div className={styles.panelHeading}>
-        <div>
-          <span className={styles.step}>Extras</span>
-          <h2 id="extras-bundle-title">{wt('extras.heading')}</h2>
-        </div>
-        <span className={styles.fileState}>{wt('extras.separate')}</span>
-      </div>
-      <div className={styles.extrasBody}>
-      <label htmlFor="extras-size-draft">{wt('extras.sizeLabel')}</label>
-      <input
-        id="extras-size-draft"
-        className={styles.extrasInput}
-        type="text"
-        value={extrasSizeDraft}
-        aria-describedby="extras-size-help"
-        disabled={activeExtrasBundleState?.state === 'pending'}
-        onChange={(event) => setExtrasSizeDraft(event.currentTarget.value)}
-      />
-      <p id="extras-size-help" className={styles.visuallyHidden}>{wt('extras.sizeHelp')}</p>
-      <fieldset className={styles.extrasFormats} aria-describedby="extras-formats-help">
-        <legend>{wt('extras.formatsLabel')}</legend>
-        <label htmlFor="extras-format-png">
-          <input
-            id="extras-format-png"
-            type="checkbox"
-            checked={extrasPngEnabled}
-            disabled={activeExtrasBundleState?.state === 'pending'}
-            onChange={(event) => setExtrasPngEnabled(event.currentTarget.checked)}
-          />
-          {' '}{wt('extras.formatPng')}
-        </label>
-        <label htmlFor="extras-format-webp">
-          <input
-            id="extras-format-webp"
-            type="checkbox"
-            checked={extrasWebpEnabled}
-            disabled={activeExtrasBundleState?.state === 'pending'}
-            onChange={(event) => setExtrasWebpEnabled(event.currentTarget.checked)}
-          />
-          {' '}{wt('extras.formatWebp')}
-        </label>
-        <label htmlFor="extras-format-svg">
-          <input
-            id="extras-format-svg"
-            type="checkbox"
-            checked={extrasSvgEnabled}
-            aria-describedby="extras-svg-help"
-            disabled={activeExtrasBundleState?.state === 'pending'}
-            onChange={(event) => setExtrasSvgEnabled(event.currentTarget.checked)}
-          />
-          {' '}{wt('extras.formatSvg')}
-        </label>
-      </fieldset>
-      <p id="extras-svg-help" className={styles.visuallyHidden}>{wt('extras.svgHelp')}</p>
-      <p id="extras-formats-help" className={styles.visuallyHidden}>{wt('extras.formatsHelp')}</p>
-      <button
-        ref={extrasGenerateButtonRef}
-        className={styles.extrasGenerate}
-        type="button"
-        disabled={!project || (!extrasPngEnabled && !extrasWebpEnabled && !extrasSvgEnabled) || activeExtrasBundleState?.state === 'pending'}
-        onClick={() => { void handleGenerateExtras() }}
-      >
-        {activeExtrasBundleState?.state === 'pending' ? wt('extras.generating') : wt('extras.generate')}
-      </button>
-      {activeExtrasBundleState?.state === 'pending' ? (
-        <button
-          className={styles.extrasGenerate}
-          type="button"
-          onClick={handleCancelExtras}
-        >
-          {wt('extras.cancel')}
-        </button>
-      ) : null}
-      {activeExtrasBundleState?.state === 'pending' ? (
-        <p className={styles.extrasPendingStatus} role="status">
-          {extrasProgress
-            ? wt('extras.progress', { completed: extrasProgress.completedAssets, total: extrasProgress.totalAssets })
-            : null}
-          <span className={styles.extrasHeartbeat} data-extras-heartbeat aria-hidden="true">{extrasHeartbeat}</span>
-        </p>
-      ) : null}
-      {activeExtrasBundleState?.state === 'error' ? (
-        <p role="alert">{displayWorkbenchCopy(activeExtrasBundleState.message)}</p>
-      ) : null}
-      {activeExtrasBundleState?.state === 'ready' ? (
-        <div data-extras-bundle-identity={activeExtrasBundleState.bundle.inventory.identity}>
-          <p aria-live="polite">
-            {wt('extras.ready', {
-              pngCount: activeExtrasBundleState.bundle.inventory.entries.filter((entry) => entry.format === 'png').length,
-              webpCount: activeExtrasBundleState.bundle.inventory.entries.filter((entry) => entry.format === 'webp').length,
-              svgCount: activeExtrasBundleState.bundle.inventory.entries.filter((entry) => entry.format === 'svg').length,
-            })}
-          </p>
-          <details>
-            <summary>{wt('extras.details')}</summary>
-            <p>
-              {wt('extras.inventoryIdentity')} · <code>{activeExtrasBundleState.bundle.inventory.identity}</code>
-            </p>
-            <p>
-              {wt('extras.projectIdentity')} · <code>{activeExtrasBundleState.bundle.inventory.projectIdentity}</code>
-            </p>
-          </details>
-          <ul aria-label={wt('extras.inventory')}>
-            {activeExtrasBundleState.bundle.inventory.entries.map((entry) => (
-              <li key={entry.path}>
-                <code>{entry.path}</code>
-                {' · '}
-                <span>{entry.format === 'svg'
-                  ? wt('extras.svgEntryFacts', {
-                    width: entry.width,
-                    height: entry.height,
-                    count: entry.byteLength,
-                  })
-                  : wt('extras.entryFacts', {
-                    width: entry.width,
-                    height: entry.height,
-                    count: entry.byteLength,
-                  })}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <button className={styles.extrasGenerate} type="button" onClick={handleDownloadExtras}>{wt('extras.download')}</button>
-        </div>
-      ) : null}
-      </div>
-    </section>
-  )
+  const extrasPanel = <ExtrasPanel
+      activeExtrasBundleState={activeExtrasBundleState}
+      displayWorkbenchCopy={displayWorkbenchCopy}
+      extrasGenerateButtonRef={extrasGenerateButtonRef}
+      extrasHeartbeat={extrasHeartbeat}
+      extrasPngEnabled={extrasPngEnabled}
+      extrasProgress={extrasProgress}
+      extrasSizeDraft={extrasSizeDraft}
+      extrasSvgEnabled={extrasSvgEnabled}
+      extrasWebpEnabled={extrasWebpEnabled}
+      handleCancelExtras={handleCancelExtras}
+      handleDownloadExtras={handleDownloadExtras}
+      handleGenerateExtras={handleGenerateExtras}
+      project={project}
+      setExtrasPngEnabled={setExtrasPngEnabled}
+      setExtrasSizeDraft={setExtrasSizeDraft}
+      setExtrasSvgEnabled={setExtrasSvgEnabled}
+      setExtrasWebpEnabled={setExtrasWebpEnabled}
+      wt={wt}
+    />
 
   const downloadReviewPanel = activeDownloadReview && !activeWarningReview && downloadReviewProjection ? <DownloadReviewPanel
       activeDownloadReview={activeDownloadReview}
