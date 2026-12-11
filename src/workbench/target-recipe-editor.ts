@@ -34,7 +34,7 @@ export type TargetScope =
 export type IosAppearance = 'dark' | 'tinted'
 
 type RecipeIntent = 'foreground' | 'background'
-type RecipeIntentState = 'Shared' | 'Customized'
+export type RecipeIntentState = 'Shared' | 'Customized'
 
 export type TargetRecipeInspection = Readonly<{
   context: TargetRecipeContext

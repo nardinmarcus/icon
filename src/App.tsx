@@ -22,7 +22,6 @@ import { rasterImporter } from './import/raster'
 import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from './import/source-transfer'
 import { importSvgSource } from './import/svg-source'
 import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
-import { resolveTargetDeliveryPlan } from './platforms/delivery-plan'
 import { isSupportedTarget, supportedTargets } from './platforms/supported-targets'
 import type { AndroidLegacyShape, BackgroundRecipe, CatalogLicense, Color, ForegroundEffect, ForegroundRecipe, ImportedCatalog, ImportedSource, ProjectDocument, SharedRecipe, SourceOrigin, Target } from './model/types'
 import {
@@ -161,6 +160,10 @@ import {
 import { SourceIconsTab } from './workbench/app/SourceIconsTab'
 import { SourceImageTab } from './workbench/app/SourceImageTab'
 import { SourceTextTab } from './workbench/app/SourceTextTab'
+import { previewScenes, type PreviewScene } from './workbench/app/preview-scenes'
+import { PreviewHeading } from './workbench/app/PreviewHeading'
+import { LayersPanel } from './workbench/app/LayersPanel'
+import { PreviewStage } from './workbench/app/PreviewStage'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -190,14 +193,6 @@ function createTargetRefRecord(): Record<Target, HTMLButtonElement | null> {
   return Object.fromEntries(targets.map((target) => [target.id, null])) as Record<Target, HTMLButtonElement | null>
 }
 
-const previewScenes = [
-  { id: 'home-screen', messageId: 'preview.scene.home' },
-  { id: 'canvas', messageId: 'preview.scene.canvas' },
-] as const
-
-type PreviewScene = (typeof previewScenes)[number]['id']
-
-const sourceExamples = sourceExampleCatalog.list()
 const defaultSourceFontId = sourceFonts[0]?.id ?? ''
 const defaultSourceTextSpacing = sourceTextRenderer.layout.letterSpacing.default
 const defaultTargetScopes = Object.freeze(Object.fromEntries(
@@ -271,21 +266,6 @@ function replaceSourceHistory(
 ): ProjectHistory {
   if (!history) return createProjectHistory(createDefaultProject(source, origin))
   return commitProject(history, replaceProjectSource(history.present, source, origin))
-}
-
-function previewDeliveryState(
-  project: ProjectDocument,
-  target: Target,
-  scope: TargetScope,
-): 'Delivered' | 'Preview only' {
-  const deliveryScope = target === 'web' && scope === 'base'
-    ? 'regular'
-    : target === 'windows-win32' && scope === 'win32-appicon'
-      ? 'win32-application-icon'
-      : scope
-  const plan = resolveTargetDeliveryPlan(project, target)
-  const resolved = plan.scopes.find((candidate) => candidate.scope === deliveryScope)
-  return resolved?.delivery === 'preview-only' || !resolved ? 'Preview only' : 'Delivered'
 }
 
 export function App({
@@ -3378,6 +3358,87 @@ export function App({
       wt={wt}
     />
   )
+  const previewHeading = (
+    <PreviewHeading
+      activatePreviewScene={activatePreviewScene}
+      activeSceneName={activeSceneName}
+      activeScope={activeScope}
+      activeTarget={activeTarget}
+      busy={busy}
+      calibrationGuideContext={calibrationGuideContext}
+      calibrationGuidesVisible={calibrationGuidesVisible}
+      compareAvailable={compareAvailable}
+      compareBaseline={compareBaseline}
+      compareButtonRef={compareButtonRef}
+      compareExitButtonRef={compareExitButtonRef}
+      compareMatchesCurrent={compareMatchesCurrent}
+      dispatchWorkbenchCommand={dispatchWorkbenchCommand}
+      displayTargetScopeLabel={displayTargetScopeLabel}
+      handlePreviewSceneKeyDown={handlePreviewSceneKeyDown}
+      layersAvailable={layersAvailable}
+      layersOpen={layersOpen}
+      previewContextRef={previewContextRef}
+      previewScene={previewScene}
+      previewSceneRefs={previewSceneRefs}
+      project={project}
+      selectingExampleId={selectingExampleId}
+      setCalibrationGuidesVisible={setCalibrationGuidesVisible}
+      setLayersOpen={setLayersOpen}
+      sourceImporting={sourceImporting}
+      t={t}
+      textCompilation={textCompilation}
+      wt={wt}
+    />
+  )
+
+  const layersPanel = layersAvailable && layersOpen && layersRecipe ? (
+    <LayersPanel
+      activeScopeName={activeScopeName}
+      activeTargetName={activeTargetName}
+      compareBaseline={compareBaseline}
+      handleLayersNavigation={handleLayersNavigation}
+      layersBackgroundState={layersBackgroundState}
+      layersForegroundState={layersForegroundState}
+      layersRecipe={layersRecipe}
+      t={t}
+      wt={wt}
+    />
+  ) : null
+
+  const previewStage = (
+    <PreviewStage
+      activeSceneName={activeSceneName}
+      activeScope={activeScope}
+      activeScopeName={activeScopeName}
+      activeTarget={activeTarget}
+      activeTargetName={activeTargetName}
+      baselineCanvasRef={baselineCanvasRef}
+      busy={busy}
+      calibrationLegend={calibrationLegend}
+      canvasRef={canvasRef}
+      clearSourceDragState={clearSourceDragState}
+      compareBaseline={compareBaseline}
+      compareMatchesCurrent={compareMatchesCurrent}
+      handleBrowseIcons={handleBrowseIcons}
+      handleExampleChange={handleExampleChange}
+      handleSourceDragEnter={handleSourceDragEnter}
+      handleSourceDragLeave={handleSourceDragLeave}
+      handleSourceDragOver={handleSourceDragOver}
+      handleSourceDrop={handleSourceDrop}
+      handleSourcePaste={handleSourcePaste}
+      ladderRefs={ladderRefs}
+      previewScene={previewScene}
+      project={project}
+      renderSceneFrame={renderSceneFrame}
+      selectingExampleId={selectingExampleId}
+      sourceDragActive={sourceDragActive}
+      sourceFileInputRef={sourceFileInputRef}
+      sourceImporting={sourceImporting}
+      t={t}
+      wt={wt}
+    />
+  )
+
   const previewPanel = (
     <div
       className={styles.previewPanel}
@@ -3385,254 +3446,9 @@ export function App({
       data-layers={layersAvailable && layersOpen ? 'open' : undefined}
       data-artifact-gallery={project ? 'visible' : undefined}
     >
-      <div className={styles.previewHeading}>
-        <div>
-          <h2>{t('preview.heading')}</h2>
-        </div>
-        <div className={styles.previewMeta}>
-          <span
-            ref={previewContextRef}
-            className={styles.previewContext}
-            data-doctor-fix-destination="preview-context"
-            tabIndex={-1}
-          >
-            {t('preview.context', {
-              target: targets.find((target) => target.id === activeTarget)?.name ?? activeTarget,
-              scope: displayTargetScopeLabel(activeScope),
-              ...(project ? { scene: activeSceneName } : {}),
-            })}
-          </span>
-          {project ? (
-            <div className={styles.sceneSelector} role="radiogroup" aria-label={t('preview.scene.group')}>
-              {previewScenes.map((scene, index) => (
-                <button
-                  ref={(node) => { previewSceneRefs.current[scene.id] = node }}
-                  key={scene.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={previewScene === scene.id}
-                  tabIndex={previewScene === scene.id ? 0 : -1}
-                  disabled={busy}
-                  onClick={() => activatePreviewScene(scene.id)}
-                  onKeyDown={(event) => handlePreviewSceneKeyDown(event, index)}
-                >
-                  {t(scene.messageId)}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {calibrationGuideContext ? (
-            <button
-              className={styles.calibrationToggle}
-              type="button"
-              aria-label={wt('preview.calibration')}
-              aria-pressed={calibrationGuidesVisible}
-              onClick={() => setCalibrationGuidesVisible((visible) => !visible)}
-            >
-              <span>{wt('preview.calibration')}</span>
-              <strong>{calibrationGuidesVisible ? wt('preview.on') : wt('preview.off')}</strong>
-            </button>
-          ) : null}
-          {layersAvailable ? (
-            <button
-              className={styles.layersButton}
-              type="button"
-              aria-expanded={layersOpen}
-              aria-controls="layers-summary"
-              disabled={busy || sourceImporting || selectingExampleId !== undefined || textCompilation.state === 'loading'}
-              onClick={() => setLayersOpen((open) => !open)}
-            >
-              {wt('preview.layers')}
-            </button>
-          ) : null}
-          {compareBaseline ? (
-            <div className={styles.compareActions}>
-              <button
-                type="button"
-                disabled={busy || compareMatchesCurrent}
-                onClick={(event) => dispatchWorkbenchCommand(
-                  { id: 'comparison.update-baseline' },
-                  'visible',
-                  event.currentTarget,
-                )}
-              >
-                {wt('preview.updateBaseline')}
-              </button>
-              <button
-                ref={compareExitButtonRef}
-                type="button"
-                disabled={busy}
-                onClick={(event) => dispatchWorkbenchCommand(
-                  { id: 'comparison.exit' },
-                  'visible',
-                  event.currentTarget,
-                )}
-              >
-                {wt('preview.exitCompare')}
-              </button>
-            </div>
-          ) : compareAvailable ? (
-            <button
-              ref={compareButtonRef}
-              className={styles.compareButton}
-              type="button"
-              onClick={(event) => dispatchWorkbenchCommand(
-                { id: 'comparison.start' },
-                'visible',
-                event.currentTarget,
-              )}
-            >
-              {wt('preview.compare')}
-            </button>
-          ) : null}
-        </div>
-      </div>
-      {layersAvailable && layersOpen && layersRecipe ? (
-        <section
-          id="layers-summary"
-          className={styles.layersSummary}
-          role="region"
-          aria-label={wt('preview.layersLabel', { target: activeTargetName, scope: activeScopeName })}
-        >
-          <div className={styles.layersSummaryHeading}>
-            <div>
-              <strong>{compareBaseline ? wt('preview.layersCurrent') : ''}{activeTargetName} / {activeScopeName}</strong>
-              <span>{wt('preview.layersSummary')}</span>
-            </div>
-            <p>{wt('preview.layersIntro')}</p>
-          </div>
-          <ol className={styles.layersList}>
-            <li>
-              <div>
-                <strong>{wt('foreground.heading')}</strong>
-                <span className={styles.layersState}>
-                  {layersForegroundState === 'Customized' ? wt('preview.layersCustomized') : wt('targets.shared')}
-                </span>
-                <p>{wt('preview.layersForeground', { effect: foregroundEffectDefinition(layersRecipe.foreground.effect).label })}</p>
-              </div>
-              <button type="button" onClick={() => handleLayersNavigation('foreground')}>{wt('preview.goForeground')}</button>
-            </li>
-            <li>
-              <div>
-                <strong>{t('source.heading')}</strong>
-                <span className={styles.layersState}>{wt('targets.shared')}</span>
-                <p>{wt('preview.layersSource')}</p>
-              </div>
-              <button type="button" onClick={() => handleLayersNavigation('source')}>{wt('preview.goSource')}</button>
-            </li>
-            <li>
-              <div>
-                <strong>{wt('background.heading')}</strong>
-                <span className={styles.layersState}>
-                  {layersBackgroundState === 'Customized' ? wt('preview.layersCustomized') : wt('targets.shared')}
-                </span>
-                <p>{wt('preview.layersBackground', { kind: layersRecipe.background.kind === 'solid' ? wt('background.solid') : layersRecipe.background.kind === 'linear-gradient' ? wt('background.linear') : wt('background.image') })}</p>
-              </div>
-              <button type="button" onClick={() => handleLayersNavigation('background')}>{wt('preview.goBackground')}</button>
-            </li>
-          </ol>
-        </section>
-      ) : null}
-      <div
-        className={styles.stage}
-        data-scene={project ? previewScene : undefined}
-        data-compare={compareBaseline ? 'active' : undefined}
-      >
-        <p className={styles.stageSpecCaption} aria-hidden="true">
-          {activeTargetName} · {activeScopeName} · {activeSceneName}
-        </p>
-        {project ? compareBaseline ? (
-          <div className={styles.compareStage}>
-            <div className={styles.compareGrid}>
-              {([
-                { id: 'baseline', label: wt('preview.baseline'), paneProject: compareBaseline, reference: baselineCanvasRef },
-                { id: 'current', label: wt('preview.current'), paneProject: project, reference: canvasRef },
-              ] as const).map((pane) => {
-                const delivery = previewDeliveryState(pane.paneProject, activeTarget, activeScope)
-                const deliveryLabel = delivery === 'Delivered' ? wt('preview.delivered') : wt('preview.previewOnly')
-                const accessibleName = `${pane.label} · ${activeTargetName} · ${activeScopeName} · ${activeSceneName} · ${deliveryLabel}`
-                return (
-                  <div key={pane.id} className={styles.comparePane} role="group" aria-label={accessibleName}>
-                    <div className={styles.comparePaneHeading}>
-                      <h3>{pane.label}</h3>
-                      <p>{activeTargetName} / {activeScopeName} · {activeSceneName}</p>
-                      <strong data-delivery={delivery === 'Delivered' ? 'delivered' : 'preview-only'}>{deliveryLabel}</strong>
-                    </div>
-                    <div className={`${styles.previewComposition} ${styles.compareComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}>
-                      {renderSceneFrame(
-                        pane.reference,
-                        wt('preview.renderedIconPreview', { pane: pane.label }),
-                        `${pane.id}-${previewScene}-scene`,
-                        false,
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-            {compareMatchesCurrent ? <p className={styles.compareMatch}>{wt('preview.noChanges')}</p> : null}
-            {calibrationLegend}
-          </div>
-        ) : (
-          <div className={styles.stageColumn}>
-            <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}>
-              {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true, calibrationLegend)}
-            </div>
-            <div className={styles.sizeLadder} aria-hidden="true">
-              {[48, 32, 16].map((px, index) => (
-                <figure key={px} className={styles.ladderItem}>
-                  <canvas
-                    ref={(node) => { ladderRefs.current[index] = node }}
-                    style={{ width: px, height: px }}
-                  />
-                  <figcaption>{px}px</figcaption>
-                </figure>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div
-            className={styles.stageIntake}
-            role="group"
-            aria-label={wt('stage.intake.label')}
-            aria-busy={sourceImporting}
-            aria-describedby="stage-intake-hint"
-            data-drag-active={sourceDragActive ? 'true' : undefined}
-            tabIndex={busy ? -1 : 0}
-            onDragEnter={handleSourceDragEnter}
-            onDragOver={handleSourceDragOver}
-            onDragLeave={handleSourceDragLeave}
-            onDragEnd={clearSourceDragState}
-            onDrop={handleSourceDrop}
-            onPaste={handleSourcePaste}
-          >
-            <p className={styles.stageIntakeTitle}>
-              {sourceDragActive ? wt('source.image.release') : wt('stage.intake.title')}
-            </p>
-            <p className={styles.stageIntakeHint} id="stage-intake-hint">{wt('stage.intake.hint')}</p>
-            <button
-              className={styles.stageIntakeUpload}
-              type="button"
-              disabled={busy}
-              onClick={() => sourceFileInputRef.current?.click()}
-            >
-              {wt('stage.intake.upload')}
-            </button>
-            <div className={styles.stageIntakeSecondary}>
-              <button
-                type="button"
-                disabled={busy || selectingExampleId !== undefined}
-                onClick={() => { void handleExampleChange(sourceExamples[0].id) }}
-              >
-                {wt('source.image.trySample')}
-              </button>
-              <button type="button" disabled={busy} onClick={handleBrowseIcons}>
-                {wt('stage.intake.browse')}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+      {previewHeading}
+      {layersPanel}
+      {previewStage}
       <p className={styles.previewNote}>
         {project ? (
           <>
