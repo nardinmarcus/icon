@@ -17,37 +17,15 @@ import { IconError } from './core/IconError'
 import { exportService } from './export/export-project'
 import type { ExtrasBundle } from './export/extras-compiler'
 import { createExtrasService } from './export/extras-service'
-import {
-  serializeDoctorDiagnostics,
-  type DoctorIssue,
-} from './diagnostics/issues'
-import {
-  createLivePreflightSnapshot,
-  type LivePreflightSnapshot,
-} from './diagnostics/live-preflight'
+import { serializeDoctorDiagnostics, type DoctorIssue } from './diagnostics/issues'
+import { createLivePreflightSnapshot, type LivePreflightSnapshot } from './diagnostics/live-preflight'
 import { rasterImporter } from './import/raster'
 import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from './import/source-transfer'
 import { importSvgSource } from './import/svg-source'
 import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
 import { resolveTargetDeliveryPlan } from './platforms/delivery-plan'
 import { defaultEnabledTargets, isSupportedTarget, supportedTargets } from './platforms/supported-targets'
-import type {
-  AndroidLegacyShape,
-  BackgroundRecipe,
-  CatalogLicense,
-  Color,
-  ForegroundEffect,
-  ForegroundRecipe,
-  ImportedCatalog,
-  ImportedSource,
-  ProjectDocument,
-  SharedRecipe,
-  SourceOrigin,
-  Target,
-} from './model/types'
-import { resolveAndroidLegacyClip } from './platforms/android/legacy-shape'
-import { fixtureCatalog } from './platforms/fixtures/catalog'
-import { renderIosAppearancePixels } from './platforms/ios/appearance'
+import type { AndroidLegacyShape, BackgroundRecipe, CatalogLicense, Color, ForegroundEffect, ForegroundRecipe, ImportedCatalog, ImportedSource, ProjectDocument, SharedRecipe, SourceOrigin, Target } from './model/types'
 import {
   openIconProject,
   saveIconProject,
@@ -57,8 +35,6 @@ import {
 import { browserProjectShareAdapter } from './project-file/browser-project-share'
 import { shareIconProject, type ProjectShareAdapter } from './project-file/project-share'
 import { recoveryService } from './recovery/recovery'
-import { createRenderPlan, createRenderProject } from './render/plan'
-import { renderPlanPixels, renderProjectPixels } from './render/raster'
 import {
   beginProjectGesture,
   cancelProjectGesture,
@@ -72,11 +48,7 @@ import {
   type ProjectHistory,
 } from './history/project-history'
 import { recipePresetCatalog, type RecipePreset } from './recipe-presets/catalog'
-import {
-  applyRecipePresetToHistory,
-  diffRecipePreset,
-  type RecipePresetDiffValue,
-} from './recipe-presets/recipe-presets'
+import { applyRecipePresetToHistory, diffRecipePreset, type RecipePresetDiffValue } from './recipe-presets/recipe-presets'
 import { sourceExampleCatalog } from './source-examples/catalog'
 import { sourceTextCatalog, sourceTextRenderer } from './source-text/catalog'
 import { sourceTextCompiler } from './source-text/compiler'
@@ -113,7 +85,6 @@ import {
   readDisplayLocale,
   translateDoctorIssue,
   translateLocalizedMessage,
-  type DisplayLocale,
   type LocalizedMessage,
 } from './presentation/display-locale'
 import {
@@ -142,16 +113,8 @@ import {
 } from './presentation/artifact-gallery'
 import { useArtifactPreview } from './presentation/use-artifact-preview'
 import { useDeliveryLifecycle } from './presentation/use-delivery-lifecycle'
-import {
-  reconcileDownloadReviewTreeItemId,
-  type DoctorState,
-  type DeliveryEvent,
-} from './presentation/delivery-lifecycle'
-import {
-  deriveScenarioGallery,
-  type ScenarioGalleryId,
-  type ScenarioGalleryItem,
-} from './presentation/scenario-gallery'
+import { reconcileDownloadReviewTreeItemId, type DoctorState, type DeliveryEvent } from './presentation/delivery-lifecycle'
+import { deriveScenarioGallery, type ScenarioGalleryId, type ScenarioGalleryItem } from './presentation/scenario-gallery'
 import {
   blockedReasonForWorkbenchCommand,
   resolveWorkbenchShortcut,
@@ -163,11 +126,32 @@ import {
   type WorkbenchPlatform,
   type WorkbenchShortcut,
 } from './workbench/command-registry'
+import type { IosAppearance, TargetScope } from './workbench/target-recipe-editor'
 import {
-  createTargetRecipeEditor,
-  type IosAppearance,
-  type TargetScope,
-} from './workbench/target-recipe-editor'
+  type ResponsiveFocusTarget,
+  revealInClosedDetails,
+  captureResponsiveFocusTarget,
+  restoreResponsiveFocusTarget,
+  useSingleColumnLayout,
+  useCompareLayout,
+} from './workbench/app/responsive-layout'
+import {
+  colorHex,
+  colorFromHex,
+  alphaPercentage,
+  percentage,
+} from './workbench/app/format'
+import { RecipeNumericInput, type RecipeNumericInputProps } from './workbench/app/RecipeNumericInput'
+import { recipeNumericFieldLabels, type ForegroundNumericField, type RecipeNumericField, type RecipeNumericDraft } from './workbench/app/recipe-numeric'
+import {
+  androidLegacySpec,
+  targetRecipeEditor,
+  androidAdaptiveSpec,
+  webMaskableSafeZone,
+} from './workbench/app/platform-fixtures'
+import { CatalogIconPreview } from './workbench/app/CatalogIconPreview'
+import { renderPreviewCanvas } from './workbench/app/preview-canvas'
+import { ScenarioPreviewCanvas } from './workbench/app/ScenarioPreviewCanvas'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -178,8 +162,6 @@ const defaultSourceIconsService = createSourceIconsService({
   registry: defaultSourceIconRegistry,
   resolver: compileCatalogSource,
 })
-
-type SourceIconsService = ReturnType<typeof createSourceIconsService>
 
 const targets = supportedTargets
 
@@ -275,17 +257,6 @@ const defaultSourceTextSpacing = sourceTextRenderer.layout.letterSpacing.default
 function textSpacingLabel(value: number): string {
   return `${value} em`
 }
-const androidFixtures = fixtureCatalog.get('android')
-if (androidFixtures.spec.platform !== 'android') throw new Error('Expected Android fixture.')
-const androidLegacySpec = androidFixtures.spec.spec.legacy
-const targetRecipeEditor = createTargetRecipeEditor({
-  defaultAndroidLegacyShape: androidLegacySpec.defaultShape,
-})
-const androidAdaptiveSpec = androidFixtures.spec.spec.adaptive
-const iosFixtures = fixtureCatalog.get('ios')
-const webFixtures = fixtureCatalog.get('web')
-if (webFixtures.spec.platform !== 'web') throw new Error('Expected Web fixture.')
-const webMaskableSafeZone = webFixtures.spec.spec.maskableSafeZone
 const androidLegacyShapes = ['square', 'squircle', 'circle'] as const satisfies readonly AndroidLegacyShape[]
 const defaultTargetScopes = Object.freeze(Object.fromEntries(
   targets.map(({ id }) => [id, targetRecipeEditor.scopeCatalogFor(id).defaultScope]),
@@ -351,22 +322,7 @@ const doctorFixDestinations: Readonly<Record<string, DoctorFixDestination>> = Ob
   }),
 })
 
-const singleColumnQuery = '(max-width: 1179px)'
-const compactEditingQuery = '(max-width: 899px)'
-const compareLayoutQuery = '(min-width: 1180px)'
 const defaultBackgroundColor: Color = { red: 11, green: 107, blue: 211, alpha: 255 }
-
-type ResponsiveFocusTarget = Readonly<{
-  tagName: string
-  recipeNumeric?: boolean
-  id?: string
-  ariaLabel?: string
-  section?: string
-  name?: string
-  value?: string
-  inputType?: string
-  text?: string
-}>
 
 type WorkbenchCopy = string | LocalizedMessage | WorkbenchMessage
 
@@ -377,150 +333,11 @@ type WorkbenchError = Readonly<{
   projectControl?: 'save' | 'share' | 'open' | 'extract' | 'clear'
 }>
 
-function revealInClosedDetails(element: HTMLElement): void {
-  let details = element.closest<HTMLDetailsElement>('details:not([open])')
-  while (details) {
-    details.open = true
-    details = details.parentElement?.closest<HTMLDetailsElement>('details:not([open])') ?? null
-  }
-}
-
-function captureResponsiveFocusTarget(): ResponsiveFocusTarget | undefined {
-  const active = document.activeElement
-  if (!(active instanceof HTMLElement) || active === document.body) return undefined
-  const text = active.textContent?.replace(/\s+/g, ' ').trim()
-  const section = active.closest<HTMLElement>('[data-workbench-section]')?.dataset.workbenchSection
-  const name = active.getAttribute('name')
-  const value = active instanceof HTMLInputElement ? active.value : active.getAttribute('value')
-  const inputType = active instanceof HTMLInputElement ? active.type : undefined
-  return {
-    tagName: active.tagName,
-    ...(active.dataset.recipeNumeric === 'true' ? { recipeNumeric: true } : {}),
-    ...(active.id ? { id: active.id } : {}),
-    ...(active.getAttribute('aria-label') ? { ariaLabel: active.getAttribute('aria-label') ?? undefined } : {}),
-    ...(section ? { section } : {}),
-    ...(name ? { name } : {}),
-    ...(value ? { value } : {}),
-    ...(inputType ? { inputType } : {}),
-    ...(text ? { text } : {}),
-  }
-}
-
-function restoreResponsiveFocusTarget(target: ResponsiveFocusTarget): boolean {
-  const scope = (target.section
-    ? [...document.querySelectorAll<HTMLElement>('[data-workbench-section]')].find((candidate) => (
-        candidate.dataset.workbenchSection === target.section
-      ))
-    : undefined) ?? document
-  const candidates = [...scope.querySelectorAll<HTMLElement>(target.tagName.toLowerCase())]
-  const byId = target.id ? document.getElementById(target.id) : null
-  const byAriaLabel = target.ariaLabel
-    ? candidates.find((candidate) => candidate.getAttribute('aria-label') === target.ariaLabel)
-    : undefined
-  const byFormIdentity = target.name
-    ? candidates.find((candidate) => (
-        candidate.getAttribute('name') === target.name
-        && (!(candidate instanceof HTMLInputElement) || (
-          candidate.value === target.value && candidate.type === target.inputType
-        ))
-      ))
-    : undefined
-  const byText = target.text
-    ? candidates.find((candidate) => (
-        candidate.textContent?.replace(/\s+/g, ' ').trim() === target.text
-      ))
-    : undefined
-  const candidate = byId ?? byAriaLabel ?? byFormIdentity ?? byText
-  if (!candidate || candidate.matches(':disabled')) return false
-  revealInClosedDetails(candidate)
-  candidate.focus({ preventScroll: true })
-  return document.activeElement === candidate
-}
-
 function hasProjectGestureChange(history: ProjectHistory | undefined): boolean {
   return Boolean(
     history?.gestureStart
     && !sameProjectDocument(history.gestureStart, history.present),
   )
-}
-
-function useSingleColumnLayout(onBeforeChange: () => void): { singleColumn: boolean; compactEditing: boolean } {
-  const readLayout = () => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return { singleColumn: false, compactEditing: false }
-    }
-    return {
-      singleColumn: window.matchMedia(singleColumnQuery).matches,
-      compactEditing: window.matchMedia(compactEditingQuery).matches,
-    }
-  }
-  const [layout, setLayout] = useState(readLayout)
-  const onBeforeChangeRef = useRef(onBeforeChange)
-
-  useEffect(() => {
-    onBeforeChangeRef.current = onBeforeChange
-  }, [onBeforeChange])
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const singleColumnMedia = window.matchMedia(singleColumnQuery)
-    const compactEditingMedia = window.matchMedia(compactEditingQuery)
-    const handleChange = () => {
-      onBeforeChangeRef.current()
-      setLayout(readLayout())
-    }
-    singleColumnMedia.addEventListener('change', handleChange)
-    compactEditingMedia.addEventListener('change', handleChange)
-    return () => {
-      singleColumnMedia.removeEventListener('change', handleChange)
-      compactEditingMedia.removeEventListener('change', handleChange)
-    }
-  }, [])
-
-  return layout
-}
-
-function useCompareLayout(onChange: (matches: boolean) => void): boolean {
-  const [matches, setMatches] = useState(() => (
-    typeof window !== 'undefined'
-      && typeof window.matchMedia === 'function'
-      && window.matchMedia(compareLayoutQuery).matches
-  ))
-  const onChangeRef = useRef(onChange)
-
-  useEffect(() => {
-    onChangeRef.current = onChange
-  }, [onChange])
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const media = window.matchMedia(compareLayoutQuery)
-    const handleChange = (event: MediaQueryListEvent) => {
-      onChangeRef.current(event.matches)
-      setMatches(event.matches)
-    }
-    media.addEventListener('change', handleChange)
-    return () => media.removeEventListener('change', handleChange)
-  }, [])
-
-  return matches
-}
-
-function colorHex(color: Color): string {
-  return `#${[color.red, color.green, color.blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
-}
-
-function colorFromHex(hex: string, alpha = 255): Color {
-  return {
-    red: Number.parseInt(hex.slice(1, 3), 16),
-    green: Number.parseInt(hex.slice(3, 5), 16),
-    blue: Number.parseInt(hex.slice(5, 7), 16),
-    alpha,
-  }
-}
-
-function alphaPercentage(alpha: number): string {
-  return `${Math.round((alpha / 255) * 100)}%`
 }
 
 type AppProps = Readonly<{
@@ -534,186 +351,6 @@ type AppProps = Readonly<{
   createLivePreflight?: typeof createLivePreflightSnapshot
 }>
 
-type ForegroundNumericField = 'scale' | 'positionX' | 'positionY' | 'padding'
-type RecipeNumericField =
-  | 'foreground-scale'
-  | 'foreground-position-x'
-  | 'foreground-position-y'
-  | 'foreground-padding'
-  | 'background-angle'
-  | 'background-image-position-x'
-  | 'background-image-position-y'
-const recipeNumericFieldLabels: Readonly<Record<RecipeNumericField, string>> = Object.freeze({
-  'foreground-scale': 'Foreground scale',
-  'foreground-position-x': 'Foreground position X',
-  'foreground-position-y': 'Foreground position Y',
-  'foreground-padding': 'Foreground padding',
-  'background-angle': 'Background angle',
-  'background-image-position-x': 'Background image X',
-  'background-image-position-y': 'Background image Y',
-})
-type RecipeNumericDraft = Readonly<{
-  field: RecipeNumericField
-  value: string
-  error?: WorkbenchMessage
-}>
-type RecipeNumericInputProps = Readonly<{
-  locale: DisplayLocale
-  field: RecipeNumericField
-  label: string
-  value: number
-  min: number
-  max: number
-  unit: '%' | '°'
-  draft?: RecipeNumericDraft
-  disabled: boolean
-  onBegin: (field: RecipeNumericField, value: string) => void
-  onDraft: (draft: RecipeNumericDraft) => void
-  onValidChange: (value: number, startedAt: number) => void
-  onFinish: (field: RecipeNumericField) => void
-  onCancel: (field: RecipeNumericField) => void
-}>
-
-function RecipeNumericInput({
-  locale,
-  field,
-  label,
-  value,
-  min,
-  max,
-  unit,
-  draft,
-  disabled,
-  onBegin,
-  onDraft,
-  onValidChange,
-  onFinish,
-  onCancel,
-}: RecipeNumericInputProps) {
-  const displayedValue = String(Math.round(value))
-  const activeDraft = draft?.field === field ? draft : undefined
-  const errorId = `${field}-numeric-error`
-  // Uncontrolled while editing: the DOM holds the truth, so an interleaved
-  // render (async status, automation fill) can never swallow in-flight input.
-  // External value changes (project load, preset, undo) sync the DOM only when
-  // the field is not focused.
-  const inputRef = useRef<HTMLInputElement | null>(null)
-  const shownValueRef = useRef(displayedValue)
-  useEffect(() => {
-    const element = inputRef.current
-    if (!element) return
-    if (activeDraft) {
-      // Editing: the DOM holds the user's draft and stays untouched.
-      shownValueRef.current = element.value
-      return
-    }
-    if (document.activeElement === element) return
-    if (shownValueRef.current === displayedValue) return
-    element.value = displayedValue
-    shownValueRef.current = displayedValue
-  })
-  const writeShown = (next: string) => {
-    const element = inputRef.current
-    if (element) element.value = next
-    shownValueRef.current = next
-  }
-  return (
-    <div className={styles.recipeNumericControl}>
-      <label className={styles.recipeNumericField}>
-        <span className={styles.visuallyHidden}>{label}</span>
-        <input
-          ref={inputRef}
-          type="text"
-          role="spinbutton"
-          inputMode="text"
-          data-recipe-numeric="true"
-          aria-label={label}
-          aria-valuemin={min}
-          aria-valuemax={max}
-          aria-valuenow={Math.round(value)}
-          aria-valuetext={`${displayedValue}${unit}`}
-          aria-invalid={Boolean(activeDraft?.error)}
-          aria-describedby={activeDraft?.error ? errorId : undefined}
-          defaultValue={displayedValue}
-          disabled={disabled}
-          onFocus={(event) => onBegin(field, event.currentTarget.value)}
-          onChange={(event) => {
-            shownValueRef.current = event.target.value
-            const nextDraft = event.target.value
-            const trimmed = nextDraft.trim()
-            const incomplete = trimmed === ''
-              || /^[+-]$/.test(trimmed)
-              || /^[+-]?\.$/.test(trimmed)
-              || /^[+-]?\d+\.$/.test(trimmed)
-              || /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?$/.test(trimmed)
-            if (incomplete) {
-              onDraft({ field, value: nextDraft, error: workbenchMessage('error.numericComplete', { field }) })
-              return
-            }
-            if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) {
-              onDraft({ field, value: nextDraft, error: workbenchMessage('error.numericValue', { field }) })
-              return
-            }
-            const numeric = Number(trimmed)
-            if (!Number.isFinite(numeric)) {
-              onDraft({ field, value: nextDraft, error: workbenchMessage('error.numericFinite', { field }) })
-              return
-            }
-            if (numeric < min || numeric > max) {
-              onDraft({
-                field,
-                value: nextDraft,
-                error: workbenchMessage('error.numericRange', { field, min, max, unit }),
-              })
-              return
-            }
-            if (Math.abs(numeric - Math.round(numeric)) > Number.EPSILON) {
-              onDraft({
-                field,
-                value: nextDraft,
-                error: workbenchMessage('error.numericStep', { field, value: trimmed, unit }),
-              })
-              return
-            }
-            onDraft({ field, value: nextDraft })
-            onValidChange(numeric, event.timeStamp)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-              event.preventDefault()
-              const parsed = Number(activeDraft?.value ?? displayedValue)
-              const base = Number.isFinite(parsed) && Number.isInteger(parsed) && parsed >= min && parsed <= max
-                ? parsed
-                : Math.round(value)
-              const next = base + (event.key === 'ArrowUp' ? 1 : -1)
-              if (next < min || next > max) return
-              writeShown(String(next))
-              onDraft({ field, value: String(next) })
-              onValidChange(next, event.timeStamp)
-            }
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              onFinish(field)
-              event.currentTarget.blur()
-            }
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              onCancel(field)
-              event.currentTarget.blur()
-            }
-          }}
-          onBlur={() => onFinish(field)}
-        />
-        <span aria-hidden="true">{unit}</span>
-      </label>
-      {activeDraft?.error ? (
-        <p id={errorId} className={styles.fieldError} role="alert">
-          {translateStoredWorkbenchMessage(locale, activeDraft.error)}
-        </p>
-      ) : null}
-    </div>
-  )
-}
 type BackgroundColorField = 'solid' | 'start' | 'end'
 type LivePreflightState = Readonly<
   | { state: 'pending'; project: ProjectDocument }
@@ -764,11 +401,6 @@ function foregroundEffectDefinition(effect: ForegroundEffect) {
   return foregroundEffects.find((candidate) => candidate.value === effect) ?? foregroundEffects[0]
 }
 
-function percentage(value: number, signed = false): string {
-  const rounded = Math.round(value * 100)
-  return `${signed && rounded > 0 ? '+' : ''}${rounded}%`
-}
-
 function sourceViewForProject(project: ProjectDocument): SourceView {
   return project.sourceOrigin.kind === 'catalog'
     ? 'icons'
@@ -784,71 +416,6 @@ function replaceSourceHistory(
 ): ProjectHistory {
   if (!history) return createProjectHistory(createDefaultProject(source, origin))
   return commitProject(history, replaceProjectSource(history.present, source, origin))
-}
-
-function examplePreviewUrl(svg: string): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-}
-
-function CatalogIconPreview({
-  result,
-  sourceIcons,
-}: Readonly<{
-  result: SourceIconResult
-  sourceIcons: SourceIconsService
-}>) {
-  const containerRef = useRef<HTMLSpanElement>(null)
-  const [previewUrl, setPreviewUrl] = useState<string>()
-  const [previewFailed, setPreviewFailed] = useState(false)
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-    const controller = new AbortController()
-    let active = true
-    let requested = false
-    setPreviewFailed(false)
-    const load = () => {
-      if (requested) return
-      requested = true
-      void sourceIcons.preview(result, { signal: controller.signal })
-        .then((svg) => {
-          if (active) setPreviewUrl(examplePreviewUrl(svg))
-        })
-        .catch(() => {
-          if (active && !controller.signal.aborted) setPreviewFailed(true)
-        })
-    }
-    const cleanup = () => {
-      active = false
-      controller.abort()
-    }
-    if (typeof IntersectionObserver === 'undefined') {
-      load()
-      return cleanup
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return
-      observer.disconnect()
-      load()
-    }, { rootMargin: '64px' })
-    observer.observe(container)
-    return () => {
-      cleanup()
-      observer.disconnect()
-    }
-  }, [result, sourceIcons])
-
-  return (
-    <span ref={containerRef} className={styles.iconCatalogGlyph}>
-      {previewUrl ? <img src={previewUrl} alt="" loading="lazy" decoding="async" /> : null}
-      {previewFailed ? (
-        <span className={styles.visuallyHidden} role="status" aria-label={`${result.name} preview unavailable`}>
-          {result.name} preview unavailable.
-        </span>
-      ) : null}
-    </span>
-  )
 }
 
 function sourceFontName(id: string): string {
@@ -884,88 +451,6 @@ function previewDeliveryState(
   const plan = resolveTargetDeliveryPlan(project, target)
   const resolved = plan.scopes.find((candidate) => candidate.scope === deliveryScope)
   return resolved?.delivery === 'preview-only' || !resolved ? 'Preview only' : 'Delivered'
-}
-
-function renderPreviewCanvas(
-  canvas: HTMLCanvasElement,
-  project: ProjectDocument,
-  target: Target,
-  scope: TargetScope,
-  size = 512,
-): void {
-  const inspection = targetRecipeEditor.inspect(project, target, scope)
-  const recipe = inspection.recipe
-  const legacyShape = project.overrides.android?.subconfigs?.legacy?.shape ?? androidLegacySpec.defaultShape
-  const clip = target === 'android' && scope === 'legacy'
-    ? resolveAndroidLegacyClip(androidFixtures, legacyShape)
-    : undefined
-  const renderProject = createRenderProject(project.source, recipe)
-  const pixels = target === 'ios'
-    ? renderIosAppearancePixels(
-        renderProject,
-        inspection.iosAppearance?.id ?? 'any',
-        iosFixtures,
-        size,
-      )
-    : target === 'android' && scope === 'monochrome'
-      ? renderPlanPixels(createRenderPlan(renderProject, {
-          size,
-          safeZoneRatio: 1,
-          composition: 'foreground',
-          monochrome: true,
-        }))
-      : renderProjectPixels(renderProject, { size, safeZoneRatio: 1, clip })
-  const context = canvas.getContext('2d', { colorSpace: 'srgb' })
-  if (!context) throw new Error('Canvas is unavailable.')
-  canvas.width = size
-  canvas.height = size
-  context.putImageData(
-    new ImageData(Uint8ClampedArray.from(pixels), size, size, { colorSpace: 'srgb' }),
-    0,
-    0,
-  )
-}
-
-function ScenarioPreviewCanvas({
-  project,
-  scenario,
-}: Readonly<{
-  project: ProjectDocument | undefined
-  scenario: ScenarioGalleryItem
-}>) {
-  const reference = useRef<HTMLCanvasElement>(null)
-
-  useEffect(() => {
-    const canvas = reference.current
-    if (!canvas) return
-    if (!project) {
-      canvas.width = 0
-      canvas.height = 0
-      return
-    }
-    let frame = window.requestAnimationFrame(() => {
-      try {
-        renderPreviewCanvas(canvas, project, scenario.target, scenario.scope, 64)
-      } catch {
-        canvas.width = 0
-        canvas.height = 0
-      }
-    })
-    return () => {
-      window.cancelAnimationFrame(frame)
-      frame = 0
-    }
-  }, [project, scenario])
-
-  return (
-    <span className={styles.scenarioPreview} aria-hidden="true" data-scenario={scenario.id}>
-      <canvas
-        ref={reference}
-        aria-hidden="true"
-        data-scenario-preview={scenario.id}
-      />
-    </span>
-  )
 }
 
 export function App({
@@ -1251,8 +736,6 @@ export function App({
     return subscribeToSystemAppearance(setSystemAppearance)
   }, [appearancePreference])
 
-
-
   useEffect(() => {
     let active = true
     const catalogBrowseStartedAt = performance.now()
@@ -1321,8 +804,6 @@ export function App({
       if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame)
     }
   }, [catalogSearch])
-
-
 
   useEffect(() => {
     let secondFrame: number | undefined
