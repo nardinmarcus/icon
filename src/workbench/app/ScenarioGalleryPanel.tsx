@@ -23,7 +23,18 @@ type ScenarioGalleryPanelProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function ScenarioGalleryPanel({ activeScenario, activeScenarioId, busy, dispatchWorkbenchCommand, displayLocale, handleGalleryScenarioKeyDown, handleTargetEnabled, project, scenarioGalleryRefs, wt }: ScenarioGalleryPanelProps) {
+export function ScenarioGalleryPanel({
+  activeScenario,
+  activeScenarioId,
+  busy,
+  dispatchWorkbenchCommand,
+  displayLocale,
+  handleGalleryScenarioKeyDown,
+  handleTargetEnabled,
+  project,
+  scenarioGalleryRefs,
+  wt,
+}: ScenarioGalleryPanelProps) {
   return (
     <section
       className={styles.scenarioGallery}

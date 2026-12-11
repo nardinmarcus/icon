@@ -27,7 +27,26 @@ type ProjectFileMenuProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function ProjectFileMenu({ activeTextUnready, activity, busy, dispatchWorkbenchCommand, displayWorkbenchCopy, downloadDisabled, error, handleClearProject, handleOpenProject, handleReviewDownload, handleShareProject, project, projectOpenInputRef, readOnlyProject, saveButtonRef, t, textDraftDirty, wt }: ProjectFileMenuProps) {
+export function ProjectFileMenu({
+  activeTextUnready,
+  activity,
+  busy,
+  dispatchWorkbenchCommand,
+  displayWorkbenchCopy,
+  downloadDisabled,
+  error,
+  handleClearProject,
+  handleOpenProject,
+  handleReviewDownload,
+  handleShareProject,
+  project,
+  projectOpenInputRef,
+  readOnlyProject,
+  saveButtonRef,
+  t,
+  textDraftDirty,
+  wt,
+}: ProjectFileMenuProps) {
   return (
     <details className={styles.fileMenu}>
       <summary>{t('project.menu')}</summary>

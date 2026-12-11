@@ -44,7 +44,35 @@ type TargetPanelProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function TargetPanel({ activeRecipeInspection, activeTarget, busy, compactEditing, customizeOpen, dispatchWorkbenchCommand, displayTargetScopeLabel, displayTargetScopeParentLabel, enabledSupportedTargets, handleCustomizeTarget, handleIosAppearanceEnabled, handleLegacyShapeChange, handleResetTarget, handleResetTargetScope, handleTargetEnabled, handleTargetPreviewKeyDown, handleTargetScope, project, targetButtonRefs, targetCustomizeButtonRefs, targetDiagnosticLabel, targetDiagnosticState, targetRecipeSummary, targetScopes, totalOverrideFields, totalOverrideScopes, wt }: TargetPanelProps) {
+export function TargetPanel({
+  activeRecipeInspection,
+  activeTarget,
+  busy,
+  compactEditing,
+  customizeOpen,
+  dispatchWorkbenchCommand,
+  displayTargetScopeLabel,
+  displayTargetScopeParentLabel,
+  enabledSupportedTargets,
+  handleCustomizeTarget,
+  handleIosAppearanceEnabled,
+  handleLegacyShapeChange,
+  handleResetTarget,
+  handleResetTargetScope,
+  handleTargetEnabled,
+  handleTargetPreviewKeyDown,
+  handleTargetScope,
+  project,
+  targetButtonRefs,
+  targetCustomizeButtonRefs,
+  targetDiagnosticLabel,
+  targetDiagnosticState,
+  targetRecipeSummary,
+  targetScopes,
+  totalOverrideFields,
+  totalOverrideScopes,
+  wt,
+}: TargetPanelProps) {
   return (
     <div className={styles.panel} data-workbench-section="targets">
       <div className={styles.panelHeading}>

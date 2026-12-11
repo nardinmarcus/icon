@@ -39,7 +39,12 @@ type WorkbenchHelpDialogProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function WorkbenchHelpDialog({ closeWorkbenchHelp, helpCloseButtonRef, workbenchPlatform, wt }: WorkbenchHelpDialogProps) {
+export function WorkbenchHelpDialog({
+  closeWorkbenchHelp,
+  helpCloseButtonRef,
+  workbenchPlatform,
+  wt,
+}: WorkbenchHelpDialogProps) {
   return (
     <div
       className={styles.commandHelpBackdrop}

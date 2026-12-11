@@ -16,7 +16,17 @@ type DownloadReviewPanelProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function DownloadReviewPanel({ activeDownloadReview, downloadReviewHeadingRef, downloadReviewProjection, downloadReviewTreeFocusId, downloadReviewTreeRef, handleCloseDownloadReview, handleConfirmDownloadReview, handleDownloadReviewTreeFocus, wt }: DownloadReviewPanelProps) {
+export function DownloadReviewPanel({
+  activeDownloadReview,
+  downloadReviewHeadingRef,
+  downloadReviewProjection,
+  downloadReviewTreeFocusId,
+  downloadReviewTreeRef,
+  handleCloseDownloadReview,
+  handleConfirmDownloadReview,
+  handleDownloadReviewTreeFocus,
+  wt,
+}: DownloadReviewPanelProps) {
   return (
     <aside
       className={styles.downloadReview}

@@ -35,3 +35,7 @@ export type TargetDiagnosticState =
   | 'error'
   | 'stopped'
   | 'ready'
+
+export type BackgroundColorField = 'solid' | 'start' | 'end'
+export type BackgroundDraft = Readonly<{ field: BackgroundColorField; value: string }>
+export type BackgroundFieldError = Readonly<{ field: BackgroundColorField; message: WorkbenchCopy }>

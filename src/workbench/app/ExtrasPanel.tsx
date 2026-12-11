@@ -25,7 +25,26 @@ type ExtrasPanelProps = Readonly<{
   wt: WorkbenchTranslator
 }>
 
-export function ExtrasPanel({ activeExtrasBundleState, displayWorkbenchCopy, extrasGenerateButtonRef, extrasHeartbeat, extrasPngEnabled, extrasProgress, extrasSizeDraft, extrasSvgEnabled, extrasWebpEnabled, handleCancelExtras, handleDownloadExtras, handleGenerateExtras, project, setExtrasPngEnabled, setExtrasSizeDraft, setExtrasSvgEnabled, setExtrasWebpEnabled, wt }: ExtrasPanelProps) {
+export function ExtrasPanel({
+  activeExtrasBundleState,
+  displayWorkbenchCopy,
+  extrasGenerateButtonRef,
+  extrasHeartbeat,
+  extrasPngEnabled,
+  extrasProgress,
+  extrasSizeDraft,
+  extrasSvgEnabled,
+  extrasWebpEnabled,
+  handleCancelExtras,
+  handleDownloadExtras,
+  handleGenerateExtras,
+  project,
+  setExtrasPngEnabled,
+  setExtrasSizeDraft,
+  setExtrasSvgEnabled,
+  setExtrasWebpEnabled,
+  wt,
+}: ExtrasPanelProps) {
   return (
     <section className={styles.panel} role="region" aria-labelledby="extras-bundle-title">
       <div className={styles.panelHeading}>

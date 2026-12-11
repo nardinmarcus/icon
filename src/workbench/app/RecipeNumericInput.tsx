@@ -21,6 +21,11 @@ export type RecipeNumericInputProps = Readonly<{
   onCancel: (field: RecipeNumericField) => void
 }>
 
+export type RecipeNumericSharedProps = Pick<
+  RecipeNumericInputProps,
+  'locale' | 'draft' | 'disabled' | 'onBegin' | 'onDraft' | 'onFinish' | 'onCancel'
+>
+
 export function RecipeNumericInput({
   locale,
   field,
