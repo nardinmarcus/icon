@@ -112,6 +112,9 @@ Ask, and write down answers verbatim:
 
 ## 6. Success metrics
 
+> **Reduced cohort (maintainer decision 2026-12-12).** No 5–10 person cohort is available. #6 may close on a reduced cohort: **2–3 unassisted human sessions** run with this kit against one unchanged deployment, **or** an equivalent number of sessions bought from a remote unmoderated testing service using the same task script and success check. With 2–3 sessions, the median is reported as a directional signal, not a statistically reliable pass. The sorted durations must still be posted, and every stuck point hit by 2 or more participants still becomes an issue. Before this, run the synthetic walkthrough (`synthetic-walkthrough-2026-12.md`) so that obvious defects do not consume human sessions.
+
+
 Compute these across all sessions in the cohort and post them as a comment on #6.
 
 | Metric | How to compute | Target |
