@@ -1575,7 +1575,7 @@ describe('App', () => {
     expect(await screen.findByText(/Saved .*\.icon-project · verified project round trip/)).toBeVisible()
     await downloadZip()
     expect(await screen.findByText('Last export passed')).toBeVisible()
-    expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 verified artifact')
+    expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 icon file + Icon Doctor report')
     fireEvent.click(within(screen.getByRole('region', { name: 'Icon Doctor' })).getByRole('button', { name: 'Show details' }))
     fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
@@ -1610,7 +1610,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存项目' }))
     expect(await screen.findByText(/\u5df2\u4fdd\u5b58 .*\.icon-project · 项目往返验证通过/)).toBeVisible()
     await downloadZip('下载 ZIP')
-    expect(await screen.findByText('已下载 icon-delivery.zip · 1 个已验证产物')).toBeVisible()
+    expect(await screen.findByText('已下载 icon-delivery.zip · 1 个图标文件 + Icon Doctor 报告')).toBeVisible()
 
     expect(exportProject).toHaveBeenCalledTimes(2)
     expect(exportProject.mock.calls[1][0]).toEqual(exportProject.mock.calls[0][0])
@@ -4024,7 +4024,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(within(gallery).getByText('为当前平台生成的文件。', { exact: true })).toBeVisible()
-    expect(within(gallery).getByText('当前平台 2 个文件')).toBeVisible()
+    expect(within(gallery).getByText('Android · 2 个文件')).toBeVisible()
     expect(within(gallery).getByText('已编译', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
     fireEvent.click(screen.getByRole('button', { name: 'EN' }))
@@ -6491,6 +6491,12 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.queryByRole('dialog', { name: 'Download Review' })).not.toBeInTheDocument()
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledTimes(3))
+  })
+
+  it('reads the empty-state platform status as not checked yet, not as unselected (#319)', () => {
+    render(<App />)
+    expect(screen.getAllByText('Not checked yet').length).toBeGreaterThanOrEqual(3)
+    expect(screen.queryByText('Not checked', { exact: true })).not.toBeInTheDocument()
   })
 
   it('keeps internal contract jargon off the Workbench surface in English and Chinese (#295)', async () => {

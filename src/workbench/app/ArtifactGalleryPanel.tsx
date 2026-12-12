@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import sharedStyles from '../../App.module.css'
 import styles from './ArtifactGalleryPanel.module.css'
 import type { Target } from '../../model/types'
+import { supportedTargets } from '../../platforms/supported-targets'
 import {
   isBrowserDisplayableArtifact,
   type ArtifactGalleryEntry,
@@ -90,7 +91,7 @@ export function ArtifactGalleryPanel({
               <span className={styles.artifactGallerySummaryCopy}>
                 <strong>{wt('gallery.heading')}</strong>
                 <span aria-live="polite">
-                  {wt('gallery.summary', { count: artifactGalleryProjection.entries.length })}
+                  {wt('gallery.summary', { target: supportedTargets.find(({ id }) => id === activeTarget)?.name ?? activeTarget, count: artifactGalleryProjection.entries.length })}
                 </span>
               </span>
             <span data-target-status={artifactGalleryProjection.targetState?.status ?? 'pending'}>

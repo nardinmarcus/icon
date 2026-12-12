@@ -98,3 +98,13 @@ test('never scrolls a clipped container when any control receives focus at 1440x
   })
   expect(scrolledClipped).toEqual([])
 })
+
+// #319: the include switch shows its state as visible text, so it does not read as "Customize: on".
+test('labels each platform include switch with visible text at 1440x900', async ({ page }) => {
+  await loadSampleAt1440(page, 'en')
+  const android = page.locator('[data-workbench-section="targets"] li[data-platform="android"]')
+  const label = android.locator('label', { has: page.getByRole('checkbox', { name: 'Include Android in Preview and Download' }) })
+  await expect(label).toContainText('Included')
+  const textBox = await label.getByText('Included', { exact: true }).boundingBox()
+  expect(textBox?.width ?? 0).toBeGreaterThan(20)
+})
