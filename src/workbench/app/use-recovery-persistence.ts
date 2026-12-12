@@ -74,7 +74,11 @@ export function useRecoveryPersistence({
         return
       }
       if (outcome.project.mode === 'editable') {
-        setHistory(createProjectHistory(outcome.project.project))
+        const restoredHistory = createProjectHistory(outcome.project.project)
+        // The snapshot was just read from recovery storage: saving it again is redundant
+        // and would replace the "restored" status with "auto-saved" moments later.
+        skipRecipeRecoveryProjectRef.current = restoredHistory.present
+        setHistory(restoredHistory)
         setSavedProject(undefined)
         setActiveTarget(firstEnabledSupportedTarget(outcome.project.project))
         setCustomizeOpen(false)
@@ -88,7 +92,7 @@ export function useRecoveryPersistence({
       }
     })
     return () => { active = false }
-  }, [recovery, textDraftLifecycle, updateStatus, setActiveTarget, setCustomizeOpen, setHistory, setReadOnlyProject, setSavedProject, setSourceView, sourceViewGeneration, userActionGeneration])
+  }, [recovery, textDraftLifecycle, updateStatus, skipRecipeRecoveryProjectRef, setActiveTarget, setCustomizeOpen, setHistory, setReadOnlyProject, setSavedProject, setSourceView, sourceViewGeneration, userActionGeneration])
 
   useEffect(() => {
     if (!hasUnsavedWork) return
