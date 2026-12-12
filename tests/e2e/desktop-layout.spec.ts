@@ -108,3 +108,14 @@ test('labels each platform include switch with visible text at 1440x900', async 
   const textBox = await label.getByText('Included', { exact: true }).boundingBox()
   expect(textBox?.width ?? 0).toBeGreaterThan(20)
 })
+
+// #323: Icon Doctor details flow at full height in the Inspector instead of a nested scroll box.
+test('shows Icon Doctor details without a nested scroll box in the desktop Inspector', async ({ page }) => {
+  await loadSampleAt1440(page, 'en')
+  const doctor = page.getByRole('region', { name: 'Icon Doctor' })
+  await doctor.getByRole('button', { name: 'Show details' }).click()
+  const details = page.locator('#doctor-details')
+  await expect(details.locator('[data-doctor-issue]').first()).toBeVisible()
+  const metrics = await details.evaluate((element) => ({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }))
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1)
+})

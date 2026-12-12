@@ -1589,6 +1589,9 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Icon 医生' })).toBeVisible()
     expect(screen.getByText('上次导出已通过')).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('已复制 Icon 医生诊断信息 · 已排除项目数据')
+    const canonicalIssue = screen.getByText('诊断问题 · web.canonical.fact').closest('li') as HTMLElement
+    expect(within(canonicalIssue).getByText('web · web.canonical.fact')).not.toBeVisible()
+    fireEvent.click(within(canonicalIssue).getByText('技术细节'))
     expect(screen.getByText('web · web.canonical.fact')).toBeVisible()
     expect(screen.getByText('诊断问题 · web.canonical.fact').closest('li')).toHaveTextContent(
       'web-icon-192 (web/icons/icon-192.png)',
@@ -5876,7 +5879,7 @@ describe('App', () => {
       target: { files: [{ name: 'failed.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
     await expectCurrentUpload('failed')
-    expect(await screen.findByText('Ready to validate')).toBeVisible()
+    expect(await screen.findByText('Checks run when you download')).toBeVisible()
 
     await downloadZip()
 
@@ -5887,6 +5890,7 @@ describe('App', () => {
     expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Stopped')
     expect(screen.getByLabelText('iOS diagnostic')).toHaveTextContent('Stopped')
     expect(screen.getByRole('region', { name: 'Web Doctor issues' })).toBeVisible()
+    fireEvent.click(within(screen.getByRole('region', { name: 'Web Doctor issues' })).getByText('Technical details'))
     expect(screen.getByText('web · web.pwa.maskable.sizes')).toBeVisible()
     expect(screen.getByText('Web maskable dimensions failed')).toBeVisible()
     expect(screen.getByText(/Maskable icons must match/)).toBeVisible()
@@ -6516,6 +6520,42 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.queryByRole('dialog', { name: 'Download Review' })).not.toBeInTheDocument()
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledTimes(3))
+  })
+
+  it('explains Icon Doctor in plain language and keeps technical facts collapsed (#323)', async () => {
+    const clearIssue = testDoctorIssue({
+      issueId: 'ios-clear-info',
+      ruleId: 'ios.appicon.clear-system-derived',
+      severity: 'error',
+      target: 'ios',
+      title: 'Clear appearance is system-derived',
+    })
+    const exporter = attemptExporterForTest(
+      vi.fn(async () => {
+        throw new IconError('ios.appicon.validation', 'iOS validation failed.', { doctorIssue: clearIssue })
+      }),
+    )
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'doctor-plain')
+    const doctor = screen.getByRole('region', { name: 'Icon Doctor' })
+    expect(await within(doctor).findByText('Checks run when you download')).toBeVisible()
+    expect(within(doctor).queryByText('Ready to validate')).not.toBeInTheDocument()
+
+    await downloadZip()
+
+    const card = await waitFor(() => {
+      const issue = container.querySelector<HTMLElement>('[data-doctor-issue="ios-clear-info"]')
+      if (!issue) throw new Error('iOS Clear issue is missing.')
+      return issue
+    })
+    expect(within(card).getByText('Clear appearance is system-derived')).toBeVisible()
+    expect(within(card).getByText(/Nothing to fix\. iOS builds the Clear appearance from your icon/)).toBeVisible()
+    expect(within(card).getByText('ios · ios.appicon.clear-system-derived')).not.toBeVisible()
+    fireEvent.click(within(card).getByText('Technical details'))
+    expect(within(card).getByText('ios · ios.appicon.clear-system-derived')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(within(card).getByText('iOS 会自动生成 Clear 外观')).toBeVisible()
   })
 
   it('reads the empty-state platform status as not checked yet, not as unselected (#319)', () => {

@@ -60,3 +60,18 @@
   font-family: var(--font-mono);
   font-size: var(--type-micro) !important;
 }
+
+.doctorIssueTechnical {
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+}
+
+.doctorIssueTechnical summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.doctorIssueTechnical[open] {
+  display: grid;
+  gap: var(--space-1);
+}
