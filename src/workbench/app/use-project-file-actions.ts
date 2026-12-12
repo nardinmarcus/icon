@@ -11,7 +11,6 @@ import type { recoveryService } from '../../recovery/recovery'
 import type { useDeliveryLifecycle } from '../../presentation/use-delivery-lifecycle'
 import type { useSourceImport } from './use-source-import'
 import type { useTextDraft } from '../../source-text/use-text-draft'
-import { IconError } from '../../core/IconError'
 import { defaultTargetScopes, firstEnabledSupportedTarget, sourceViewForProject } from './app-defaults'
 import { localizedMessage } from '../../presentation/display-locale'
 import { type DoctorIssue, serializeDoctorDiagnostics } from '../../diagnostics/issues'
@@ -186,7 +185,9 @@ export function useProjectFileActions({
     updateStatus(workbenchMessage('status.projectOpening'))
     try {
       if (!file.name.toLowerCase().endsWith('.icon-project')) {
-        throw new IconError('project.extension', 'Choose a file with the .icon-project extension.')
+        setError({ surface: 'project', projectControl: 'open', message: workbenchMessage('error.projectExtension') })
+        updateStatus(workbenchMessage('status.projectOpenNotProject'))
+        return
       }
       const opened = await openIconProject(new Uint8Array(await file.arrayBuffer()))
       if (userActionGenerationRef.current !== generation) return

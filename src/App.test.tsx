@@ -6524,6 +6524,19 @@ describe('App', () => {
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledTimes(3))
   })
 
+  it('explains a rejected Open Project file and points to Upload image (#326)', async () => {
+    render(<App />)
+    fireEvent.change(projectOpenInput(), {
+      target: { files: [{ name: 'app-logo.png', arrayBuffer: async () => new ArrayBuffer(8) }] },
+    })
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(
+      'That file is not an Icon project (.icon-project) · to use an image, choose Upload image',
+    ))
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(screen.getByRole('status')).toHaveTextContent('这不是 Icon 项目文件（.icon-project）· 如需使用图片，请点「上传图像」')
+    expect(document.body.textContent).not.toContain('Choose a file with the .icon-project extension.')
+  })
+
   it('explains Icon Doctor in plain language and keeps technical facts collapsed (#323)', async () => {
     const clearIssue = testDoctorIssue({
       issueId: 'ios-clear-info',
