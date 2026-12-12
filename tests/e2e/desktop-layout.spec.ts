@@ -66,3 +66,35 @@ for (const locale of ['en', 'zh'] as const) {
     expect.soft(lineBreaks, 'Scenario Gallery single-line labels').toEqual([])
   })
 }
+
+// #316: focusing any control must never scroll a container the user cannot scroll back.
+test('never scrolls a clipped container when any control receives focus at 1440x900', async ({ page }) => {
+  test.setTimeout(90_000)
+  await loadSampleAt1440(page, 'en')
+  const scrolledClipped = await page.evaluate(() => {
+    const clipped = (element: Element) => {
+      const { overflowX, overflowY } = getComputedStyle(element)
+      return [overflowX, overflowY].some((value) => value === 'hidden' || value === 'clip')
+    }
+    const containers = [document.documentElement, document.body, ...document.querySelectorAll('body *')].filter(clipped)
+    const focusables = Array.from(document.querySelectorAll<HTMLElement>(
+      'button, input, select, textarea, summary, a[href], [tabindex]:not([tabindex="-1"])',
+    )).filter((element) => !(element as HTMLButtonElement).disabled && element.getClientRects().length > 0)
+    const found = new Set<string>()
+    for (const control of focusables) {
+      control.focus()
+      for (const container of containers) {
+        const { overflowX, overflowY } = getComputedStyle(container)
+        const lockedY = overflowY === 'hidden' || overflowY === 'clip'
+        const lockedX = overflowX === 'hidden' || overflowX === 'clip'
+        if ((lockedY && container.scrollTop > 0) || (lockedX && container.scrollLeft > 0)) {
+          found.add(`${control.getAttribute('aria-label') ?? control.textContent?.trim().slice(0, 30)} scrolled ${container.className || container.tagName}`)
+          container.scrollTop = 0
+          container.scrollLeft = 0
+        }
+      }
+    }
+    return Array.from(found)
+  })
+  expect(scrolledClipped).toEqual([])
+})
