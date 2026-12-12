@@ -1201,8 +1201,6 @@ describe('App', () => {
     render(<App recovery={recovery} />)
 
     await screen.findByText(/Restored recovery snapshot/)
-    await waitFor(() => expect(recoverySave).toHaveBeenCalledOnce(), { timeout: 1_500 })
-    recoverySave.mockClear()
 
     const selector = screen.getByRole('combobox', { name: 'Recipe Preset' })
     expect(within(selector).getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -2271,6 +2269,33 @@ describe('App', () => {
     expect(web).not.toBeChecked()
     expect(screen.getByText('2 enabled')).toBeVisible()
     await waitFor(() => expect(save.mock.calls.at(-1)?.[0].enabledTargets).toEqual(['android', 'macos']))
+  })
+
+  it('keeps the restored recovery status and skips re-saving the snapshot it just restored', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project = createDefaultProject(selected.source, selected.origin)
+    const save = vi.fn(async (projectToSave: ProjectDocument) => {
+      void projectToSave
+      return { mode: 'indexeddb' as const }
+    })
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save,
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    render(<App recovery={recovery} exporter={attemptExporterForTest(vi.fn())} />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    await new Promise((resolve) => window.setTimeout(resolve, 1_000))
+    expect(save).not.toHaveBeenCalled()
+    expect(screen.getByRole('status')).toHaveTextContent(/Restored recovery snapshot/)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include macOS in Preview and Download' }))
+    await waitFor(() => expect(save).toHaveBeenCalledOnce())
+    expect(save.mock.calls[0][0].enabledTargets).toContain('macos')
   })
 
   it('customizes the explicit macOS AppIcon scope without writing an iOS override', async () => {
