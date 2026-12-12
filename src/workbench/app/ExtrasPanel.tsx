@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './ExtrasPanel.module.css'
 import type { ProjectDocument } from '../../model/types'
 import type { WorkbenchTranslator } from './translators'
 import type { ExtrasBundleState, ExtrasProgressFacts, WorkbenchCopy } from './workbench-types'
@@ -46,13 +47,13 @@ export function ExtrasPanel({
   wt,
 }: ExtrasPanelProps) {
   return (
-    <section className={styles.panel} role="region" aria-labelledby="extras-bundle-title">
-      <div className={styles.panelHeading}>
+    <section className={sharedStyles.panel} role="region" aria-labelledby="extras-bundle-title">
+      <div className={sharedStyles.panelHeading}>
         <div>
-          <span className={styles.step}>Extras</span>
+          <span className={sharedStyles.step}>Extras</span>
           <h2 id="extras-bundle-title">{wt('extras.heading')}</h2>
         </div>
-        <span className={styles.fileState}>{wt('extras.separate')}</span>
+        <span className={sharedStyles.fileState}>{wt('extras.separate')}</span>
       </div>
       <div className={styles.extrasBody}>
       <label htmlFor="extras-size-draft">{wt('extras.sizeLabel')}</label>
@@ -65,7 +66,7 @@ export function ExtrasPanel({
         disabled={activeExtrasBundleState?.state === 'pending'}
         onChange={(event) => setExtrasSizeDraft(event.currentTarget.value)}
       />
-      <p id="extras-size-help" className={styles.visuallyHidden}>{wt('extras.sizeHelp')}</p>
+      <p id="extras-size-help" className={sharedStyles.visuallyHidden}>{wt('extras.sizeHelp')}</p>
       <fieldset className={styles.extrasFormats} aria-describedby="extras-formats-help">
         <legend>{wt('extras.formatsLabel')}</legend>
         <label htmlFor="extras-format-png">
@@ -100,8 +101,8 @@ export function ExtrasPanel({
           {' '}{wt('extras.formatSvg')}
         </label>
       </fieldset>
-      <p id="extras-svg-help" className={styles.visuallyHidden}>{wt('extras.svgHelp')}</p>
-      <p id="extras-formats-help" className={styles.visuallyHidden}>{wt('extras.formatsHelp')}</p>
+      <p id="extras-svg-help" className={sharedStyles.visuallyHidden}>{wt('extras.svgHelp')}</p>
+      <p id="extras-formats-help" className={sharedStyles.visuallyHidden}>{wt('extras.formatsHelp')}</p>
       <button
         ref={extrasGenerateButtonRef}
         className={styles.extrasGenerate}

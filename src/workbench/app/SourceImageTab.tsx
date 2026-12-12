@@ -7,7 +7,8 @@ import type {
   RefObject,
   SetStateAction,
 } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './SourceImageTab.module.css'
 import type { ProjectDocument } from '../../model/types'
 import type { SourceView } from './source-catalog'
 import type { WorkbenchTranslator } from './translators'
@@ -61,7 +62,7 @@ export function SourceImageTab({
   return (
     <div
       id="source-panel-image"
-      className={styles.sourceTabPanel}
+      className={sharedStyles.sourceTabPanel}
       role="tabpanel"
       aria-labelledby="source-tab-image"
       hidden={sourceView !== 'image'}

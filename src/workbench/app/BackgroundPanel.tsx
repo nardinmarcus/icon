@@ -1,5 +1,6 @@
 import type { ChangeEvent, ReactElement, RefObject } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './BackgroundPanel.module.css'
 import type { BackgroundRecipe, Color, ForegroundRecipe, Target } from '../../model/types'
 import type { TargetScope } from '../target-recipe-editor'
 import type { DoctorFixControl } from './doctor-fix'
@@ -62,12 +63,12 @@ export function BackgroundPanel({
   wt,
 }: BackgroundPanelProps) {
   return (
-    <div className={styles.panel} data-workbench-section="background">
-      <div className={styles.panelHeading}>
+    <div className={sharedStyles.panel} data-workbench-section="background">
+      <div className={sharedStyles.panelHeading}>
         <div>
           <h2>{wt('background.heading')}</h2>
         </div>
-        <span className={styles.fileState}>
+        <span className={sharedStyles.fileState}>
           {editingScope && activeScope === 'monochrome'
             ? wt('background.inheritedAndroid')
             : background.kind === 'image'
@@ -76,17 +77,17 @@ export function BackgroundPanel({
         </span>
       </div>
       {editingScope && activeScope === 'monochrome' ? (
-        <div className={styles.scopeReadOnly}>
+        <div className={sharedStyles.scopeReadOnly}>
           {wt('background.monochromeInherited')}
         </div>
       ) : (
-        <div className={styles.recipeEditor}>
+        <div className={sharedStyles.recipeEditor}>
         {editingDarkAppearance ? (
-          <div className={styles.scopeReadOnly}>
+          <div className={sharedStyles.scopeReadOnly}>
             <button
               ref={registerAuthoritativeControl('ios-dark-transparent-background')}
               data-doctor-fix-destination="ios-dark-transparent-background"
-              className={styles.scopeAction}
+              className={sharedStyles.scopeAction}
               type="button"
               disabled={busy || (background.kind === 'solid' && background.color.alpha === 0)}
               onClick={handleDarkTransparentBackground}
@@ -113,7 +114,7 @@ export function BackgroundPanel({
           onChange={handleBackgroundImage}
         />
         {editingScope ? (
-          <div className={styles.overrideFieldHeading}>
+          <div className={sharedStyles.overrideFieldHeading}>
             <span>{wt('background.type')}</span>
             {overrideFieldMarker('background', 'background')}
           </div>
@@ -153,18 +154,18 @@ export function BackgroundPanel({
           </button>
         </div>
         {background.kind === 'solid' ? backgroundColorControl('solid', wt('background.heading'), background.color) : background.kind === 'linear-gradient' ? (
-          <div className={styles.gradientControls}>
+          <div className={sharedStyles.gradientControls}>
             {backgroundColorControl('start', wt('background.gradientStart'), background.startColor)}
             {backgroundColorControl('end', wt('background.gradientEnd'), background.endColor)}
-            <div className={styles.recipeControl}>
-              <div className={styles.recipeHeading}>
+            <div className={sharedStyles.recipeControl}>
+              <div className={sharedStyles.recipeHeading}>
                 <label htmlFor="background-angle">{wt('background.angle')}</label>
-                <span className={styles.recipeState}>
-                  <span className={styles.recipeValue}>{background.angleDegrees}°</span>
+                <span className={sharedStyles.recipeState}>
+                  <span className={sharedStyles.recipeValue}>{background.angleDegrees}°</span>
                   {overrideFieldMarker('background', 'background')}
                 </span>
               </div>
-              <div className={styles.recipeInputPair}>
+              <div className={sharedStyles.recipeInputPair}>
                 <input
                   id="background-angle"
                   type="range"
@@ -193,7 +194,7 @@ export function BackgroundPanel({
             </div>
           </div>
         ) : (
-          <div className={styles.backgroundImageControls}>
+          <div className={sharedStyles.backgroundImageControls}>
             <div className={styles.backgroundAsset}>
               <span className={styles.backgroundAssetMark} aria-hidden="true">IMG</span>
               <span className={styles.backgroundAssetName}>
@@ -209,8 +210,8 @@ export function BackgroundPanel({
                 {wt('background.replace')}
               </button>
             </div>
-            <div className={styles.recipeControl}>
-              <div className={styles.recipeHeading}>
+            <div className={sharedStyles.recipeControl}>
+              <div className={sharedStyles.recipeHeading}>
                 <span>{wt('background.fit')}</span>
                 {overrideFieldMarker('background', 'background')}
               </div>
@@ -233,16 +234,16 @@ export function BackgroundPanel({
                 </button>
               </div>
             </div>
-            <div className={styles.framingGrid}>
-              <div className={styles.recipeControl}>
-                <div className={styles.recipeHeading}>
+            <div className={sharedStyles.framingGrid}>
+              <div className={sharedStyles.recipeControl}>
+                <div className={sharedStyles.recipeHeading}>
                   <label htmlFor="background-image-position-x">{wt('background.positionX')}</label>
-                  <span className={styles.recipeState}>
-                    <span className={styles.recipeValue}>{percentage(background.positionX, true)}</span>
+                  <span className={sharedStyles.recipeState}>
+                    <span className={sharedStyles.recipeValue}>{percentage(background.positionX, true)}</span>
                     {overrideFieldMarker('background', 'background')}
                   </span>
                 </div>
-                <div className={styles.recipeInputPair}>
+                <div className={sharedStyles.recipeInputPair}>
                   <input
                     id="background-image-position-x"
                     type="range"
@@ -269,15 +270,15 @@ export function BackgroundPanel({
                   />
                 </div>
               </div>
-              <div className={styles.recipeControl}>
-                <div className={styles.recipeHeading}>
+              <div className={sharedStyles.recipeControl}>
+                <div className={sharedStyles.recipeHeading}>
                   <label htmlFor="background-image-position-y">{wt('background.positionY')}</label>
-                  <span className={styles.recipeState}>
-                    <span className={styles.recipeValue}>{percentage(background.positionY, true)}</span>
+                  <span className={sharedStyles.recipeState}>
+                    <span className={sharedStyles.recipeValue}>{percentage(background.positionY, true)}</span>
                     {overrideFieldMarker('background', 'background')}
                   </span>
                 </div>
-                <div className={styles.recipeInputPair}>
+                <div className={sharedStyles.recipeInputPair}>
                   <input
                     id="background-image-position-y"
                     type="range"
@@ -305,11 +306,11 @@ export function BackgroundPanel({
                 </div>
               </div>
             </div>
-            <small className={styles.controlHint}>{wt('background.positionHelp')}</small>
+            <small className={sharedStyles.controlHint}>{wt('background.positionHelp')}</small>
           </div>
         )}
           {backgroundImageError ? (
-            <p id="background-image-error" className={styles.fieldError} role="alert">
+            <p id="background-image-error" className={sharedStyles.fieldError} role="alert">
               {displayWorkbenchCopy(backgroundImageError)}
             </p>
           ) : null}

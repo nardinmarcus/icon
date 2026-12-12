@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './RecipeNumericInput.module.css'
 import type { DisplayLocale } from '../../presentation/display-locale'
 import { translateStoredWorkbenchMessage, workbenchMessage } from '../../presentation/workbench-messages'
 import type { RecipeNumericDraft, RecipeNumericField } from './recipe-numeric'
@@ -72,7 +73,7 @@ export function RecipeNumericInput({
   return (
     <div className={styles.recipeNumericControl}>
       <label className={styles.recipeNumericField}>
-        <span className={styles.visuallyHidden}>{label}</span>
+        <span className={sharedStyles.visuallyHidden}>{label}</span>
         <input
           ref={inputRef}
           type="text"
@@ -159,7 +160,7 @@ export function RecipeNumericInput({
         <span aria-hidden="true">{unit}</span>
       </label>
       {activeDraft?.error ? (
-        <p id={errorId} className={styles.fieldError} role="alert">
+        <p id={errorId} className={sharedStyles.fieldError} role="alert">
           {translateStoredWorkbenchMessage(locale, activeDraft.error)}
         </p>
       ) : null}

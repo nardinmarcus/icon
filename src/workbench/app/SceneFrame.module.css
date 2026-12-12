@@ -1,0 +1,173 @@
+.previewSurface {
+  aspect-ratio: 1;
+  box-shadow: var(--shadow-product);
+}
+
+.sceneFrame {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.sceneFrame[data-scenario='web-favicon'] {
+  width: 100%;
+  grid-template-columns: 32px minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+}
+
+.sceneFrame[data-scenario='web-favicon']::after {
+  width: min(72%, 240px);
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-hairline-strong);
+  content: '';
+}
+
+.sceneFrame[data-scenario='web-favicon'] .previewSurface {
+  width: 32px;
+  grid-column: 1;
+  grid-row: 1;
+  overflow: hidden;
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+.sceneFrame[data-scenario='web-favicon'] .homeScreenGuidance,
+.sceneFrame[data-scenario='web-favicon'] .canvasPrecision {
+  grid-column: 1 / -1;
+}
+
+.sceneFrame[data-scenario='web-apple-touch'] {
+  width: 100%;
+  padding: clamp(var(--space-6), 7vw, var(--space-10));
+  border: 0;
+  border-radius: var(--radius-container);
+  background:
+    radial-gradient(circle at 22% 24%, color-mix(in srgb, var(--color-action) 22%, transparent) 0 10%, transparent 11%),
+    radial-gradient(circle at 78% 72%, color-mix(in srgb, var(--color-warning) 20%, transparent) 0 12%, transparent 13%),
+    var(--color-surface-raised);
+}
+
+.sceneFrame[data-scenario='web-apple-touch'] .previewSurface {
+  width: min(180px, 50%);
+  overflow: hidden;
+  border-radius: 22%;
+}
+
+.sceneFrame[data-scenario='web-regular-pwa'] {
+  width: 100%;
+  padding: clamp(var(--space-5), 5vw, var(--space-8));
+  border: 0;
+  border-radius: var(--radius-container);
+  background: var(--color-surface-raised);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 10%);
+}
+
+.sceneFrame[data-scenario='web-regular-pwa']::after {
+  width: min(68%, 220px);
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-action-soft);
+  content: '';
+}
+
+.sceneFrame[data-scenario='web-regular-pwa'] .previewSurface {
+  width: min(220px, 64%);
+  overflow: hidden;
+  border-radius: var(--radius-control);
+}
+
+.canvasScene {
+  gap: var(--space-2);
+  padding: clamp(var(--space-3), 2.5vw, var(--space-5));
+}
+
+.canvasScene .previewSurface {
+  width: 100%;
+}
+
+.homeScreenScene {
+  isolation: isolate;
+  gap: var(--space-3);
+  overflow: hidden;
+  padding: clamp(var(--space-3), 2.5vw, var(--space-5));
+  border: 0;
+  border-radius: var(--radius-container);
+  background: var(--color-surface-raised);
+}
+
+.homeScreenScene .previewSurface {
+  z-index: 1;
+  width: 100%;
+}
+
+.homeScreenContext {
+  position: absolute;
+  inset: var(--space-4);
+  z-index: -1;
+}
+
+.homeScreenContext span {
+  position: absolute;
+  width: clamp(28px, 9%, 38px);
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: var(--radius-utility);
+  background: var(--color-surface-subtle);
+}
+
+.homeScreenContext span:nth-child(1) { left: 0; top: 4%; }
+
+.homeScreenContext span:nth-child(2) { right: 0; top: 4%; }
+
+.homeScreenContext span:nth-child(3) { left: 0; top: 42%; }
+
+.homeScreenContext span:nth-child(4) { right: 0; top: 42%; }
+
+.homeScreenContext span:nth-child(5) { left: 0; bottom: 4%; }
+
+.homeScreenContext span:nth-child(6) { right: 0; bottom: 4%; }
+
+.homeScreenGuidance,
+.canvasPrecision {
+  z-index: 1;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.canvasPrecision {
+  color: var(--color-dark-text-secondary);
+}
+
+.homeScreenGuidance {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-frosted);
+}
+
+.previewSurface {
+  position: relative;
+  overflow: visible;
+}
+
+@media (max-width: 479px) {
+  .homeScreenScene {
+    padding-inline: var(--space-3);
+  }
+
+  .homeScreenContext span:nth-child(3),
+  .homeScreenContext span:nth-child(4) {
+    display: none;
+  }
+}

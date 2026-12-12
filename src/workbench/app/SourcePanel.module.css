@@ -1,0 +1,119 @@
+.sourceSummary {
+  display: grid;
+  min-width: 0;
+  min-height: calc(var(--control-h) + 8px);
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.sourceSummaryCopy {
+  display: block;
+  min-width: 0;
+}
+
+.sourceSummaryCopy strong,
+.sourceSummaryCopy small {
+  display: block;
+}
+
+.sourceSummaryCopy strong {
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: var(--type-control);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sourceSummaryCopy small {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalogBadge,
+.sampleBadge,
+.textBadge,
+.uploadBadge {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sampleBadge {
+  background: var(--color-action-soft);
+  color: var(--color-action-hover);
+}
+
+.catalogBadge {
+  background: var(--color-action-soft);
+  color: var(--color-action);
+}
+
+.textBadge {
+  background: var(--color-action-soft);
+  color: var(--color-action);
+}
+
+.uploadBadge {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
+.sourceTabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-hairline);
+  border-radius: 0;
+  background: transparent;
+}
+
+.sourceTab {
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-caption);
+  font-weight: 500;
+}
+
+.sourceTab[aria-selected='true'] {
+  border-bottom-color: var(--color-ink);
+  background: transparent;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.sourceTab:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+}
+
+@media (max-width: 479px) {
+  .sourceSummaryCopy strong,
+  .sourceSummaryCopy small {
+    white-space: normal;
+  }
+}

@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './ArtifactGalleryPanel.module.css'
 import type { Target } from '../../model/types'
 import {
   isBrowserDisplayableArtifact,
@@ -61,7 +62,7 @@ export function ArtifactGalleryPanel({
       data-doctor-state={artifactGalleryDoctorState}
       data-doctor-attempt-id={artifactGalleryDoctorResult?.attempt?.attemptId}
     >
-      <header className={styles.artifactGalleryHeading}>
+      <header className={sharedStyles.artifactGalleryHeading}>
         <div>
           <h3 id="artifact-gallery-title">{wt('gallery.heading')}</h3>
           <p id="artifact-gallery-description">{wt('gallery.description')}</p>
@@ -69,23 +70,23 @@ export function ArtifactGalleryPanel({
         <code>{activeTarget}</code>
       </header>
       {activeArtifactGallery.phase === 'editing' ? (
-        <p className={styles.artifactGalleryState} aria-live="polite">{wt('gallery.editing')}</p>
+        <p className={sharedStyles.artifactGalleryState} aria-live="polite">{wt('gallery.editing')}</p>
       ) : activeArtifactGallery.phase === 'out-of-scope' ? (
-        <div className={styles.artifactGalleryState} aria-live="polite">
+        <div className={sharedStyles.artifactGalleryState} aria-live="polite">
           <strong>{wt('gallery.outOfScope')}</strong>
           <span>{wt('gallery.outOfScopeHelp')}</span>
         </div>
       ) : activeArtifactGallery.phase === 'cancelled' ? (
-        <div className={styles.artifactGalleryState} aria-live="polite">
+        <div className={sharedStyles.artifactGalleryState} aria-live="polite">
           <span>{wt('gallery.cancelled')}</span>
           <button type="button" onClick={handlePrepareAgain}>{wt('gallery.prepareAgain')}</button>
         </div>
       ) : activeArtifactGallery.phase === 'failed' ? (
-        <p className={styles.artifactGalleryState} aria-live="polite">{wt('gallery.failed')}</p>
+        <p className={sharedStyles.artifactGalleryState} aria-live="polite">{wt('gallery.failed')}</p>
       ) : artifactGalleryProjection ? (
         <>
           <details className={styles.artifactGalleryDisclosure}>
-            <summary className={styles.artifactGallerySummary}>
+            <summary className={sharedStyles.artifactGallerySummary}>
               <span className={styles.artifactGallerySummaryCopy}>
                 <strong>{wt('gallery.heading')}</strong>
                 <span aria-live="polite">
@@ -101,7 +102,7 @@ export function ArtifactGalleryPanel({
             </span>
             </summary>
           {artifactGalleryProjection.entries.length > 0 ? (
-            <div className={styles.artifactGalleryBody}>
+            <div className={sharedStyles.artifactGalleryBody}>
               <div
                 className={styles.artifactGalleryList}
                 role="listbox"
@@ -164,7 +165,7 @@ export function ArtifactGalleryPanel({
                   )
                 })}
               </div>
-              <div className={styles.artifactGalleryDetails}>
+              <div className={sharedStyles.artifactGalleryDetails}>
                 {selectedArtifact ? (
                   <>
                     <div className={styles.artifactGalleryVisual}>
@@ -214,13 +215,13 @@ export function ArtifactGalleryPanel({
               </div>
             </div>
           ) : (
-            <p className={styles.artifactGalleryState}>
+            <p className={sharedStyles.artifactGalleryState}>
               {artifactGalleryProjection.targetState?.status === 'failed'
                 ? wt('gallery.failed')
                 : wt('gallery.noFiles')}
             </p>
           )}
-          <p className={styles.artifactGalleryDoctor}>
+          <p className={sharedStyles.artifactGalleryDoctor}>
             {artifactGalleryDoctorState === 'prepared'
               ? wt('gallery.doctorPrepared')
               : artifactGalleryDoctorState === 'reviewing'
@@ -234,9 +235,9 @@ export function ArtifactGalleryPanel({
           </details>
         </>
       ) : (
-        <p className={styles.artifactGalleryState} aria-live="polite">{wt('gallery.preparing')}</p>
+        <p className={sharedStyles.artifactGalleryState} aria-live="polite">{wt('gallery.preparing')}</p>
       )}
-      <p className={styles.artifactGalleryNote}>{wt('gallery.inspectionOnly')}</p>
+      <p className={sharedStyles.artifactGalleryNote}>{wt('gallery.inspectionOnly')}</p>
     </section>
   )
 }

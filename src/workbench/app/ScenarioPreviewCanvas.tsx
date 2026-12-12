@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import styles from '../../App.module.css'
+import styles from './ScenarioPreviewCanvas.module.css'
 import type { ProjectDocument } from '../../model/types'
 import type { ScenarioGalleryItem } from '../../presentation/scenario-gallery'
 import { renderPreviewCanvas } from './preview-canvas'

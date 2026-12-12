@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './SourceIconsTab.module.css'
 import type { CatalogLicense, ProjectDocument } from '../../model/types'
 import { performanceMetricNames } from '../../performance/metrics'
 import type { PwaRuntime } from '../../pwa/runtime'
@@ -62,14 +63,14 @@ export function SourceIconsTab({
   return (
     <div
       id="source-panel-icons"
-      className={styles.sourceTabPanel}
+      className={sharedStyles.sourceTabPanel}
       role="tabpanel"
       aria-labelledby="source-tab-icons"
       hidden={sourceView !== 'icons'}
     >
       <div className={styles.iconCatalog}>
         <div className={styles.iconCatalogSearch}>
-          <label htmlFor="source-icon-search" className={styles.visuallyHidden}>{wt('source.search.label')}</label>
+          <label htmlFor="source-icon-search" className={sharedStyles.visuallyHidden}>{wt('source.search.label')}</label>
           <input
             id="source-icon-search"
             type="search"
@@ -206,7 +207,7 @@ export function SourceIconsTab({
             </span>
           </div>
         ) : null}
-        <p className={`${styles.iconCatalogStatus} ${styles.visuallyHidden}`} aria-live="polite" aria-atomic="true">
+        <p className={`${styles.iconCatalogStatus} ${sharedStyles.visuallyHidden}`} aria-live="polite" aria-atomic="true">
           {catalogAction
             ? wt(catalogAction === 'select' ? 'source.results.selecting' : catalogAction === 'style' ? 'source.results.changingStyle' : 'source.results.changingColor')
             : catalogSearch.state === 'loading'

@@ -1,0 +1,157 @@
+.imageSourceIntake {
+  min-width: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  transition: background var(--motion-color);
+}
+
+.imageSourceIntake:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.imageSourceIntake[data-drag-active='true'] {
+  background: var(--color-action-soft);
+}
+
+.rawSvgSource {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+  margin: 0 var(--space-4) var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.rawSvgSource > label {
+  color: var(--color-ink);
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.rawSvgSource textarea {
+  width: 100%;
+  min-height: 112px;
+  resize: vertical;
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--type-control);
+  line-height: 1.4;
+}
+
+.rawSvgSource textarea:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.rawSvgSource textarea[aria-invalid='true'] {
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface-subtle));
+}
+
+.rawSvgSource textarea:disabled,
+.rawSvgApply:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.rawSvgSource small {
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+.rawSvgApply {
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-action-soft);
+  color: var(--color-action);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.rawSvgApply:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+}
+
+.rawSvgError {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+.filePicker {
+  display: grid;
+  min-height: 72px;
+  cursor: pointer;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.filePicker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.filePicker:has(input:focus-visible) .fileAction {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+}
+
+.fileAction {
+  display: inline-flex;
+  min-height: var(--control-h);
+  align-items: center;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-action-soft);
+  color: var(--color-ink);
+  font-size: var(--type-control);
+  font-weight: 650;
+  transition: background var(--motion-color);
+}
+
+.filePicker:hover .fileAction {
+  background: color-mix(in srgb, var(--color-action) 16%, transparent);
+}
+
+.fileHint {
+  display: grid;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  white-space: normal;
+}
+
+.fileHint small {
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+  line-height: 1.5;
+}
+
+@media (max-width: 479px) {
+  .filePicker {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .fileAction {
+    justify-content: center;
+  }
+}

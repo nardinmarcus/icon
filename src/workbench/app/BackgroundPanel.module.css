@@ -1,0 +1,128 @@
+.backgroundModes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.backgroundModes button {
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--type-caption);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.backgroundModes button[aria-pressed='true'] {
+  background: var(--color-action-soft);
+  color: var(--color-action-hover);
+  font-weight: 600;
+}
+
+.backgroundImageInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+}
+
+.fitModes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.backgroundAsset {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  grid-template-columns: var(--control-h) minmax(0, 1fr) max-content;
+  gap: var(--space-3);
+}
+
+.backgroundAssetMark {
+  display: grid;
+  width: var(--control-h);
+  height: var(--control-h);
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-action);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  font-weight: 700;
+}
+
+.backgroundAssetName {
+  min-width: 0;
+}
+
+.backgroundAssetName strong,
+.backgroundAssetName small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backgroundAssetName strong {
+  color: var(--color-ink);
+  font-size: var(--type-control);
+}
+
+.backgroundAssetName small {
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.backgroundAsset button {
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-action);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.backgroundAsset button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.backgroundModes button[aria-pressed='true'] {
+  background: var(--color-action-soft);
+  color: var(--color-action);
+}
+
+.backgroundModes button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (max-width: 479px) {
+  .backgroundAsset {
+    grid-template-columns: var(--control-h) minmax(0, 1fr);
+  }
+
+  .backgroundAsset button {
+    grid-column: 1 / -1;
+  }
+}

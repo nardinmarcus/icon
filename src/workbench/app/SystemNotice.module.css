@@ -1,0 +1,90 @@
+.systemNotice {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  padding: var(--space-3) max(var(--space-5), calc((100vw - 1440px) / 2 + var(--space-5)));
+  border-bottom: 1px solid var(--color-hairline);
+  background: var(--color-action-soft);
+}
+
+.systemNotice[data-tone='offline'] {
+  background: var(--color-surface-raised);
+}
+
+.systemNotice[data-tone='error'] {
+  background: color-mix(in srgb, var(--color-error) 9%, var(--color-surface));
+}
+
+.systemNoticeCopy {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+  line-height: 1.4;
+}
+
+.systemNoticeCopy strong {
+  color: var(--color-ink);
+  font-size: var(--type-control);
+}
+
+.systemNoticeCopy span,
+.systemNoticeCopy small,
+.systemNoticeCopy p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.systemNoticeCopy small {
+  color: var(--color-warning);
+}
+
+.systemNoticeCopy p {
+  color: var(--color-error);
+}
+
+.systemNotice[data-tone='update'] .systemNoticeCopy span {
+  color: var(--color-text);
+}
+
+.systemNoticeActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.systemNoticeActions button {
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-action);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.systemNoticeActions button:first-child {
+  background: var(--color-action-fill);
+  color: var(--color-on-action-fill);
+}
+
+.systemNoticeActions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@media (max-width: 599px) {
+  .systemNotice {
+    align-items: stretch;
+    grid-template-columns: 1fr;
+    padding-right: var(--space-4);
+    padding-left: var(--space-4);
+  }
+
+  .systemNoticeActions > * {
+    flex: 1;
+  }
+}

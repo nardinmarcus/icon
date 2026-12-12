@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import styles from '../../App.module.css'
+import styles from './DownloadReviewPanel.module.css'
 import type { DownloadReviewState } from '../../presentation/delivery-lifecycle'
 import type { DownloadReviewProjection } from '../../presentation/download-review'
 import type { WorkbenchTranslator } from './translators'

@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './SourceTextTab.module.css'
 import type { ProjectDocument } from '../../model/types'
 import { workbenchMessage } from '../../presentation/workbench-messages'
 import type { PwaRuntime } from '../../pwa/runtime'
@@ -70,7 +71,7 @@ export function SourceTextTab({
   return (
     <div
       id="source-panel-text"
-      className={styles.sourceTabPanel}
+      className={sharedStyles.sourceTabPanel}
       role="tabpanel"
       aria-labelledby="source-tab-text"
       hidden={sourceView !== 'text'}

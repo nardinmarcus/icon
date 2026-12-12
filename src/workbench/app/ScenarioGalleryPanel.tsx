@@ -1,5 +1,6 @@
 import type { KeyboardEvent, RefObject } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './ScenarioGalleryPanel.module.css'
 import type { ProjectDocument, Target } from '../../model/types'
 import { supportedTargets as targets } from '../../platforms/supported-targets'
 import type { DisplayLocale } from '../../presentation/display-locale'
@@ -43,7 +44,7 @@ export function ScenarioGalleryPanel({
       aria-describedby="scenario-gallery-description"
       data-workbench-section="scenarios"
     >
-      <div className={styles.scenarioGalleryHeading}>
+      <div className={sharedStyles.scenarioGalleryHeading}>
         <div>
           <h3 id="scenario-gallery-title">{wt('scenario.heading')}</h3>
           <p id="scenario-gallery-description">{wt('scenario.description')}</p>
@@ -82,14 +83,14 @@ export function ScenarioGalleryPanel({
           const targetName = targets.find(({ id }) => id === group.target)?.name ?? group.target
           const enabled = project?.enabledTargets.includes(group.target) ?? false
           return (
-            <div className={styles.scenarioGroup} key={group.target} data-platform={group.target} data-enabled={enabled}>
-              <div className={styles.scenarioGroupHeading}>
+            <div className={sharedStyles.scenarioGroup} key={group.target} data-platform={group.target} data-enabled={enabled}>
+              <div className={sharedStyles.scenarioGroupHeading}>
                 <h4>{targetName}</h4>
                 <span className={styles.scenarioGroupState} data-enabled={enabled}>
                   {enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}
                 </span>
               </div>
-              <div className={styles.scenarioOptions}>
+              <div className={sharedStyles.scenarioOptions}>
                 {group.scenarios.map((scenario) => {
                   const index = scenarioGalleryScenarios.findIndex(({ id }) => id === scenario.id)
                   const label = wt(scenario.labelMessageId)
@@ -122,7 +123,7 @@ export function ScenarioGalleryPanel({
           )
         })}
       </div>
-      <div className={styles.scenarioAuthority} role="note">
+      <div className={sharedStyles.scenarioAuthority} role="note">
         <span>{wt('scenario.selectionNote')}</span>
         {project && activeScenario ? (
           <code>{translateStoredWorkbenchMessage(displayLocale, activeScenario.authorityMessage)}</code>

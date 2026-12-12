@@ -1,0 +1,171 @@
+.stageIntakeTitle {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--type-heading);
+  font-weight: 650;
+}
+
+.stageIntakeHint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+}
+
+.stageIntakeUpload {
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-action-fill);
+  color: var(--color-on-action-fill);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.stageIntakeSecondary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.stageIntakeSecondary button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+}
+
+.stageIntakeSecondary button:hover {
+  background: var(--color-surface-sunken);
+}
+
+.stageSpecCaption {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-4);
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+}
+
+.compareStage {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  max-width: 920px;
+  gap: var(--space-2);
+}
+
+.compareGrid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.comparePane {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-container);
+  background: var(--color-surface-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 6%);
+}
+
+.comparePaneHeading {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.comparePaneHeading h3,
+.comparePaneHeading p {
+  margin: 0;
+}
+
+.comparePaneHeading h3 {
+  color: var(--color-ink);
+  font-size: var(--type-control);
+}
+
+.comparePaneHeading p {
+  overflow: hidden;
+  grid-column: 1 / -1;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comparePaneHeading strong {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--color-action);
+  font-size: var(--type-micro);
+}
+
+.comparePaneHeading strong[data-delivery='preview-only'] {
+  color: var(--color-text-secondary);
+}
+
+.compareComposition,
+.compareComposition.previewCompositionHome {
+  width: min(100%, 330px, 27dvh);
+  justify-self: center;
+}
+
+.compareMatch {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  text-align: center;
+}
+
+.previewCompositionHome {
+  width: min(480px, 92%, 52dvh);
+}
+
+@media (max-width: 479px) {
+  .previewCompositionHome {
+    width: min(420px, 100%);
+  }
+}
+
+.sizeLadder {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+.ladderItem {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.ladderItem canvas {
+  display: block;
+  border-radius: var(--radius-utility);
+}
+
+.ladderItem figcaption {
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  color: var(--color-text-tertiary);
+}

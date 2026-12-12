@@ -1,4 +1,4 @@
-import styles from '../../App.module.css'
+import styles from './CalibrationLegend.module.css'
 import type { WorkbenchTranslator } from './translators'
 
 type CalibrationLegendProps = Readonly<{

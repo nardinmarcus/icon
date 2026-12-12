@@ -1,5 +1,6 @@
 import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './PreviewHeading.module.css'
 import type { Target, ProjectDocument } from '../../model/types'
 import { supportedTargets } from '../../platforms/supported-targets'
 import type { TextDraftSnapshot } from '../../source-text/draft'
@@ -70,14 +71,14 @@ export function PreviewHeading({
   wt,
 }: PreviewHeadingProps) {
   return (
-    <div className={styles.previewHeading}>
+    <div className={sharedStyles.previewHeading}>
       <div>
         <h2>{t('preview.heading')}</h2>
       </div>
-      <div className={styles.previewMeta}>
+      <div className={sharedStyles.previewMeta}>
         <span
           ref={previewContextRef}
-          className={styles.previewContext}
+          className={sharedStyles.previewContext}
           data-doctor-fix-destination="preview-context"
           tabIndex={-1}
         >
@@ -88,7 +89,7 @@ export function PreviewHeading({
           })}
         </span>
         {project ? (
-          <div className={styles.sceneSelector} role="radiogroup" aria-label={t('preview.scene.group')}>
+          <div className={sharedStyles.sceneSelector} role="radiogroup" aria-label={t('preview.scene.group')}>
             {previewScenes.map((scene, index) => (
               <button
                 ref={(node) => { previewSceneRefs.current[scene.id] = node }}

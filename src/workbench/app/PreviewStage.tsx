@@ -1,5 +1,6 @@
 import type { ClipboardEvent, DragEvent, ReactElement, ReactNode, RefObject } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './PreviewStage.module.css'
 import type { Target, ProjectDocument } from '../../model/types'
 import { resolveTargetDeliveryPlan } from '../../platforms/delivery-plan'
 import { sourceExampleCatalog } from '../../source-examples/catalog'
@@ -89,7 +90,7 @@ export function PreviewStage({
 }: PreviewStageProps) {
   return (
     <div
-      className={styles.stage}
+      className={sharedStyles.stage}
       data-scene={project ? previewScene : undefined}
       data-compare={compareBaseline ? 'active' : undefined}
     >
@@ -113,7 +114,7 @@ export function PreviewStage({
                     <p>{activeTargetName} / {activeScopeName} · {activeSceneName}</p>
                     <strong data-delivery={delivery === 'Delivered' ? 'delivered' : 'preview-only'}>{deliveryLabel}</strong>
                   </div>
-                  <div className={`${styles.previewComposition} ${styles.compareComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}>
+                  <div className={`${sharedStyles.previewComposition} ${styles.compareComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}>
                     {renderSceneFrame(
                       pane.reference,
                       wt('preview.renderedIconPreview', { pane: pane.label }),
@@ -129,8 +130,8 @@ export function PreviewStage({
           {calibrationLegend}
         </div>
       ) : (
-        <div className={styles.stageColumn}>
-          <div className={`${styles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}>
+        <div className={sharedStyles.stageColumn}>
+          <div className={`${sharedStyles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}>
             {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true, calibrationLegend)}
           </div>
           <div className={styles.sizeLadder} aria-hidden="true">
@@ -147,7 +148,7 @@ export function PreviewStage({
         </div>
       ) : (
         <div
-          className={styles.stageIntake}
+          className={sharedStyles.stageIntake}
           role="group"
           aria-label={wt('stage.intake.label')}
           aria-busy={sourceImporting}
