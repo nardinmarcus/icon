@@ -4,54 +4,31 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ChangeEvent,
-  type ClipboardEvent as ReactClipboardEvent,
-  type DragEvent as ReactDragEvent,
-  type FormEvent,
-  type KeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
 import styles from './App.module.css'
-import { IconError } from './core/IconError'
 import { exportService } from './export/export-project'
 import { createExtrasService } from './export/extras-service'
-import { serializeDoctorDiagnostics, type DoctorIssue } from './diagnostics/issues'
+import { type DoctorIssue } from './diagnostics/issues'
 import { createLivePreflightSnapshot } from './diagnostics/live-preflight'
-import { rasterImporter } from './import/raster'
-import { isEditableControl, parseSourceTransfer, type SourceTransferKind } from './import/source-transfer'
-import { importSvgSource } from './import/svg-source'
-import { createDefaultProject, isolateProject, replaceProjectSource } from './model/project'
-import { isSupportedTarget, supportedTargets } from './platforms/supported-targets'
-import type { AndroidLegacyShape, BackgroundRecipe, CatalogLicense, Color, ForegroundEffect, ForegroundRecipe, ImportedCatalog, ImportedSource, ProjectDocument, SharedRecipe, SourceOrigin, Target } from './model/types'
+import type { BackgroundRecipe, CatalogLicense, Color, ForegroundRecipe, ImportedSource, ProjectDocument, Target } from './model/types'
 import {
-  openIconProject,
-  saveIconProject,
-  saveReadOnlyAssets,
   type ReadOnlyProjectOpenResult,
 } from './project-file/icon-project'
 import { browserProjectShareAdapter } from './project-file/browser-project-share'
-import { shareIconProject, type ProjectShareAdapter } from './project-file/project-share'
+import { type ProjectShareAdapter } from './project-file/project-share'
 import { recoveryService } from './recovery/recovery'
 import {
-  beginProjectGesture,
-  cancelProjectGesture,
-  commitProject,
   createProjectHistory,
   endProjectGesture,
-  redoProject,
   sameProjectDocument,
-  undoProject,
-  updateProjectGesture,
   type ProjectHistory,
 } from './history/project-history'
-import { recipePresetCatalog, type RecipePreset } from './recipe-presets/catalog'
-import { applyRecipePresetToHistory, diffRecipePreset, type RecipePresetDiffValue } from './recipe-presets/recipe-presets'
-import { sourceExampleCatalog } from './source-examples/catalog'
-import { sourceTextCatalog, sourceTextRenderer } from './source-text/catalog'
+import { type RecipePreset } from './recipe-presets/catalog'
+import { diffRecipePreset } from './recipe-presets/recipe-presets'
+import { sourceTextCatalog } from './source-text/catalog'
 import { sourceTextCompiler } from './source-text/compiler'
 import { useTextDraft } from './source-text/use-text-draft'
-import { sourceIdentityKey } from './model/source-identity'
 import { isFontAssetCached } from './pwa/font-cache'
 import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
 import {
@@ -63,9 +40,7 @@ import {
 import {
   createSourceIconsService,
   sourceIconResultFromCatalogSource,
-  sourceIconResultIdentity,
   type SourceIconResult,
-  type SourceIconActionOutcome,
   type SourceIconSearchWindow,
 } from './source-icons/service'
 import { offlineSourceIconRegistry } from './source-icons/registry'
@@ -91,7 +66,6 @@ import {
 } from './presentation/appearance-preference'
 import {
   createWorkbenchTranslator,
-  presentExtrasRequestError,
   presentRecoveryWarning,
   translateStoredWorkbenchMessage,
   workbenchMessage,
@@ -101,15 +75,13 @@ import { isBrowserDisplayableArtifact, projectArtifactGallery, type ArtifactGall
 import { useArtifactPreview } from './presentation/use-artifact-preview'
 import { useDeliveryLifecycle } from './presentation/use-delivery-lifecycle'
 import { reconcileDownloadReviewTreeItemId, type DoctorState, type DeliveryEvent } from './presentation/delivery-lifecycle'
-import type { ScenarioGalleryId, ScenarioGalleryItem } from './presentation/scenario-gallery'
+import type { ScenarioGalleryId } from './presentation/scenario-gallery'
 import {
-  blockedReasonForWorkbenchCommand,
-  resolveWorkbenchShortcut,
   type WorkbenchCommand,
-  type WorkbenchCommandBlockedReason,
-  type WorkbenchPlatform,
+  resolveWorkbenchShortcut,
 } from './workbench/command-registry'
-import type { IosAppearance, TargetScope } from './workbench/target-recipe-editor'
+import { isEditableControl } from './import/source-transfer'
+import type { TargetScope } from './workbench/target-recipe-editor'
 import {
   type ResponsiveFocusTarget,
   revealInClosedDetails,
@@ -120,22 +92,17 @@ import {
 } from './workbench/app/responsive-layout'
 import {
   colorHex,
-  colorFromHex,
   alphaPercentage,
-  percentage,
 } from './workbench/app/format'
 import type { RecipeNumericSharedProps } from './workbench/app/RecipeNumericInput'
 import {
-  recipeNumericFieldLabels,
-  type ForegroundNumericField,
-  type RecipeNumericField,
   type RecipeNumericDraft,
 } from './workbench/app/recipe-numeric'
 import { targetRecipeEditor, androidAdaptiveSpec, webMaskableSafeZone } from './workbench/app/platform-fixtures'
 import { renderPreviewCanvas } from './workbench/app/preview-canvas'
 import type { LivePreflightState } from './workbench/app/live-preflight-state'
 import { scenarioGalleryScenarios } from './workbench/app/scenario-catalog'
-import type { BackgroundColorField, BackgroundDraft, BackgroundFieldError, ExtrasBundleState, ExtrasProgressFacts, TargetDiagnosticState, WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench/app/workbench-types'
+import type { BackgroundColorField, BackgroundDraft, BackgroundFieldError, ExtrasBundleState, ExtrasProgressFacts, WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench/app/workbench-types'
 import { PublicFooter } from './workbench/app/PublicFooter'
 import { LivePreflightPanel } from './workbench/app/LivePreflightPanel'
 import { DownloadReviewPanel } from './workbench/app/DownloadReviewPanel'
@@ -145,8 +112,8 @@ import { WorkbenchHelpDialog } from './workbench/app/WorkbenchHelpDialog'
 import { ProjectFileMenu } from './workbench/app/ProjectFileMenu'
 import { ReadOnlyProjectNotice } from './workbench/app/ReadOnlyProjectNotice'
 import { ExtrasPanel } from './workbench/app/ExtrasPanel'
-import { type DoctorFixControl, type DoctorFixDestination, doctorFixDestination } from './workbench/app/doctor-fix'
-import { sourceFonts, foregroundEffectDefinition, sourceFontName } from './workbench/app/recipe-catalog'
+import type { DoctorFixControl } from './workbench/app/doctor-fix'
+import { sourceFonts, sourceFontName } from './workbench/app/recipe-catalog'
 import { DoctorPanel } from './workbench/app/DoctorPanel'
 import { TargetPanel } from './workbench/app/TargetPanel'
 import { ForegroundPanel } from './workbench/app/ForegroundPanel'
@@ -164,6 +131,30 @@ import { previewScenes, type PreviewScene } from './workbench/app/preview-scenes
 import { PreviewHeading } from './workbench/app/PreviewHeading'
 import { LayersPanel } from './workbench/app/LayersPanel'
 import { PreviewStage } from './workbench/app/PreviewStage'
+import type { PendingDoctorFix, PendingArtifactGallerySelection } from './workbench/app/pending-state'
+import { useDoctorFix } from './workbench/app/use-doctor-fix'
+import { useSourceImport } from './workbench/app/use-source-import'
+import { triggerDownload } from './workbench/app/trigger-download'
+import { useDownloadActions } from './workbench/app/use-download-actions'
+import {
+  targets,
+  currentWorkbenchPlatform,
+  enabledSupportedTargetsFor,
+  firstEnabledSupportedTarget,
+  createTargetRefRecord,
+  defaultSourceFontId,
+  defaultSourceTextSpacing,
+  defaultTargetScopes,
+  targetScopeMessageIds,
+  hasProjectGestureChange,
+  sourceViewForProject,
+} from './workbench/app/app-defaults'
+import { useProjectFileActions } from './workbench/app/use-project-file-actions'
+import { useRecipeEditing } from './workbench/app/use-recipe-editing'
+import { useBackgroundEditing } from './workbench/app/use-background-editing'
+import { useTargetControls } from './workbench/app/use-target-controls'
+import { useWorkbenchCommands } from './workbench/app/use-workbench-commands'
+import { useWorkbenchNavigation } from './workbench/app/use-workbench-navigation'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -175,52 +166,6 @@ const defaultSourceIconsService = createSourceIconsService({
   resolver: compileCatalogSource,
 })
 
-const targets = supportedTargets
-
-function currentWorkbenchPlatform(): WorkbenchPlatform {
-  return /^(Mac|iPhone|iPad|iPod)/.test(window.navigator.platform) ? 'macos' : 'other'
-}
-
-function enabledSupportedTargetsFor(project: Pick<ProjectDocument, 'enabledTargets'>): readonly Target[] {
-  return project.enabledTargets.filter(isSupportedTarget)
-}
-
-function firstEnabledSupportedTarget(project: Pick<ProjectDocument, 'enabledTargets'>): Target {
-  return enabledSupportedTargetsFor(project)[0] ?? 'android'
-}
-
-function createTargetRefRecord(): Record<Target, HTMLButtonElement | null> {
-  return Object.fromEntries(targets.map((target) => [target.id, null])) as Record<Target, HTMLButtonElement | null>
-}
-
-const defaultSourceFontId = sourceFonts[0]?.id ?? ''
-const defaultSourceTextSpacing = sourceTextRenderer.layout.letterSpacing.default
-const defaultTargetScopes = Object.freeze(Object.fromEntries(
-  targets.map(({ id }) => [id, targetRecipeEditor.scopeCatalogFor(id).defaultScope]),
-)) as Readonly<Record<Target, TargetScope>>
-const targetScopeMessageIds = {
-  adaptive: 'scope.adaptive',
-  any: 'scope.any',
-  base: 'scope.base',
-  appicon: 'scope.appicon',
-  'win32-appicon': 'scope.win32AppIcon',
-  dark: 'scope.dark',
-  monochrome: 'scope.monochrome',
-  legacy: 'scope.legacy',
-  'play-store': 'scope.playStore',
-  tinted: 'scope.tinted',
-  maskable: 'scope.maskable',
-} as const
-
-const defaultBackgroundColor: Color = { red: 11, green: 107, blue: 211, alpha: 255 }
-
-function hasProjectGestureChange(history: ProjectHistory | undefined): boolean {
-  return Boolean(
-    history?.gestureStart
-    && !sameProjectDocument(history.gestureStart, history.present),
-  )
-}
-
 type AppProps = Readonly<{
   exporter?: typeof exportService
   extrasService?: ReturnType<typeof createExtrasService>
@@ -231,42 +176,6 @@ type AppProps = Readonly<{
   projectShareAdapter?: ProjectShareAdapter
   createLivePreflight?: typeof createLivePreflightSnapshot
 }>
-
-type PendingDoctorFix = Readonly<{
-  phase: 'focus' | 'navigate' | 'refocus' | 'restore'
-  destination: DoctorFixDestination
-  project: ProjectDocument
-  issueId: string
-  previousTarget: Target
-  previousScopes: Readonly<Record<Target, TargetScope>>
-  previousCustomizeOpen: boolean
-}>
-type PendingArtifactGallerySelection = Readonly<{
-  startedAt: number
-  operation: 'target' | 'artifact'
-  projectIdentity: string
-  attemptId: string
-  generation: number
-  target: Target
-  artifactIdentity?: string
-}>
-
-function sourceViewForProject(project: ProjectDocument): SourceView {
-  return project.sourceOrigin.kind === 'catalog'
-    ? 'icons'
-    : project.sourceOrigin.kind === 'text'
-      ? 'text'
-      : 'image'
-}
-
-function replaceSourceHistory(
-  history: ProjectHistory | undefined,
-  source: ImportedSource,
-  origin: SourceOrigin,
-): ProjectHistory {
-  if (!history) return createProjectHistory(createDefaultProject(source, origin))
-  return commitProject(history, replaceProjectSource(history.present, source, origin))
-}
 
 export function App({
   exporter = exportService,
@@ -467,11 +376,14 @@ export function App({
   useLayoutEffect(() => {
     historyRef.current = history
   }, [history])
+  // The lifecycle reads these refs when it syncs, not to render output; kept as-is from the pre-split App.
+  // eslint-disable-next-line react-hooks/refs
   const [delivery, deliverySnapshot] = useDeliveryLifecycle({
     project: history?.present,
     target: activeTarget,
     editing: hasProjectGestureChange(history),
     canExport: () => pwa.updatePolicy.state !== 'blocked' && pwa.canExport(),
+    // eslint-disable-next-line react-hooks/refs
     qualificationStartedAt: pendingArtifactGalleryQualificationEdit.current?.startedAt,
   }, {
     exporter,
@@ -718,6 +630,13 @@ export function App({
   const activeRecipeInspection = project
     ? targetRecipeEditor.inspect(project, activeTarget, activeScope)
     : undefined
+  function focusLayersDestination(destination: 'foreground' | 'background') {
+    const control = destination === 'foreground'
+      ? authoritativeControlRefs.current['foreground-scale']
+      : authoritativeControlRefs.current.background
+    control?.focus({ preventScroll: true })
+    control?.scrollIntoView?.({ block: 'center' })
+  }
   useLayoutEffect(() => {
     const destination = pendingLayersFocus.current
     if (!destination) return
@@ -1236,1479 +1155,357 @@ export function App({
     }
   }, [activeScope, activeTarget, compareBaseline, project, singleColumnLayout])
 
-  function activateSourceView(view: SourceView, focus = false) {
-    clearSourceDragState()
-    sourceViewGeneration.current += 1
-    setSourceView(view)
-    if (focus) sourceTabRefs.current[view]?.focus()
-  }
-
-  function handleBrowseIcons() {
-    activateSourceView('icons')
-    window.setTimeout(() => document.getElementById('source-icon-search')?.focus({ preventScroll: true }), 0)
-  }
-
-  function handleSourceTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
-    let nextIndex: number | undefined
-    if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + sourceTabs.length) % sourceTabs.length
-    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % sourceTabs.length
-    if (event.key === 'Home') nextIndex = 0
-    if (event.key === 'End') nextIndex = sourceTabs.length - 1
-    if (nextIndex === undefined) return
-    event.preventDefault()
-    activateSourceView(sourceTabs[nextIndex].id, true)
-  }
-
-  function activatePreviewScene(scene: PreviewScene, focus = false) {
-    setPreviewScene(scene)
-    if (focus) previewSceneRefs.current[scene]?.focus()
-  }
-
-  function activateGalleryScenario(scenario: ScenarioGalleryItem, focus = false) {
-    if (!project?.enabledTargets.includes(scenario.target)) return
-    setSelectedScenarioId(scenario.id)
-    setActiveTarget(scenario.target)
-    setTargetScopes((current) => ({ ...current, [scenario.target]: scenario.scope }))
-    setCustomizeOpen(false)
-    if (focus) scenarioGalleryRefs.current[scenario.id]?.focus()
-  }
-
   function discardCompareBaseline() {
     setCompareBaseline(undefined)
   }
 
-  async function applyCatalogAction(
-    action: 'select' | 'style' | 'color',
-    result: SourceIconResult,
-    operation: () => Promise<SourceIconActionOutcome<ImportedCatalog>>,
-  ) {
-    if (!sourceIcons || busy) return
-    const generation = userActionGeneration.current + 1
-    userActionGeneration.current = generation
-    clearSupersededSourceImport()
-    setSelectingExampleId(undefined)
-    setCatalogAction(action)
-    setError(undefined)
-    setBackgroundImageError(undefined)
-    try {
-      const outcome = await operation()
-      if (userActionGeneration.current !== generation || outcome.status === 'superseded') return
-      if (outcome.status === 'failed') {
-        setError({ surface: 'source', sourceControl: 'icons', message: outcome.error.message })
-        updateStatus(workbenchMessage('status.catalogFailed'))
-        return
-      }
-      const previous = historyRef.current?.present
-      if (previous && sourceIdentityKey(previous) !== `catalog:${result.sourceReplacementIdentity}`) {
-        discardCompareBaseline()
-      }
-      const nextHistory = replaceSourceHistory(historyRef.current, outcome.value, { kind: 'catalog' })
-      historyRef.current = nextHistory
-      setHistory(nextHistory)
-      setReadOnlyProject(undefined)
-      setSourceView('icons')
-      textDraftLifecycle.reset(undefined)
-      setActiveCatalogResult(result)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
-      updateStatus(workbenchMessage('status.iconSelected', { name: outcome.value.name }))
-    } finally {
-      if (userActionGeneration.current === generation) setCatalogAction(undefined)
-    }
-  }
-
-  function handleCatalogSelect(result: SourceIconResult) {
-    if (!sourceIcons) return
-    void applyCatalogAction('select', result, () => sourceIcons.select(result))
-  }
-
-  function handleCatalogStyle(variant: string) {
-    if (!sourceIcons || !currentCatalogResult) return
-    const selectedVariant = currentCatalogResult.variants.find((candidate) => candidate.id === variant)
-    if (!selectedVariant) return
-    const nextResult: SourceIconResult = {
-      ...currentCatalogResult,
-      variant,
-      asset: selectedVariant.asset,
-      resultIdentity: sourceIconResultIdentity({ ...currentCatalogResult, variant }),
-    }
-    const color = project?.source.kind === 'catalog' && project.source.intent.colorMode === 'monochrome'
-      ? project.source.intent.color
-      : undefined
-    void applyCatalogAction('style', nextResult, () => sourceIcons.style(currentCatalogResult, variant, color))
-  }
-
-  function handleCatalogColor(value: string) {
-    if (!sourceIcons || !currentCatalogResult || project?.source.kind !== 'catalog' || project.source.intent.colorMode !== 'monochrome') return
-    const color = colorFromHex(value, project.source.intent.color.alpha)
-    void applyCatalogAction('color', currentCatalogResult, () => sourceIcons.color(currentCatalogResult, color))
-  }
-
-  function handleStartCompare() {
-    if (!project || !compareAvailable) return
-    pendingCompareEntryFocus.current = true
-    setCompareBaseline(isolateProject(project))
-    updateStatus(workbenchMessage('status.compareCaptured'))
-  }
-
-  function handleUpdateCompareBaseline() {
-    if (!project || !compareBaseline || compareMatchesCurrent || busy) return
-    setCompareBaseline(isolateProject(project))
-    updateStatus(workbenchMessage('status.compareUpdated'))
-  }
-
-  function handleExitCompare() {
-    if (!compareBaseline) return
-    pendingCompareFocus.current = true
-    setCompareBaseline(undefined)
-    updateStatus(workbenchMessage('status.compareExited'))
-  }
-
-  function focusLayersDestination(destination: 'foreground' | 'background') {
-    const control = destination === 'foreground'
-      ? authoritativeControlRefs.current['foreground-scale']
-      : authoritativeControlRefs.current.background
-    control?.focus({ preventScroll: true })
-    control?.scrollIntoView?.({ block: 'center' })
-  }
-
-  function handleLayersNavigation(destination: 'source' | 'foreground' | 'background') {
-    if (!project) return
-    if (destination === 'source') {
-      activateSourceView(sourceViewForProject(project), true)
-      updateStatus(workbenchMessage('status.layersSource'))
-      return
-    }
-    const state = destination === 'foreground' ? layersForegroundState : layersBackgroundState
-    const ownerScope = destination === 'foreground'
-      ? layersForegroundOwnerScope
-      : layersBackgroundOwnerScope
-    const alreadyAtDestination = ownerScope
-      ? customizeOpen && activeScope === ownerScope
-      : !customizeOpen
-    if (alreadyAtDestination) {
-      focusLayersDestination(destination)
-    } else {
-      pendingLayersFocus.current = destination
-      if (ownerScope) {
-        setTargetScopes((current) => ({ ...current, [activeTarget]: ownerScope }))
-        setCustomizeOpen(true)
-      } else {
-        setCustomizeOpen(false)
-      }
-    }
-    updateStatus(workbenchMessage('status.layersDestination', {
-      destination: destination === 'foreground' ? 'Foreground' : 'Background',
-      state,
-    }))
-  }
-
-  function handlePreviewSceneKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
-    let nextIndex: number | undefined
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      nextIndex = (currentIndex - 1 + previewScenes.length) % previewScenes.length
-    }
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      nextIndex = (currentIndex + 1) % previewScenes.length
-    }
-    if (event.key === 'Home') nextIndex = 0
-    if (event.key === 'End') nextIndex = previewScenes.length - 1
-    if (nextIndex === undefined) return
-    event.preventDefault()
-    activatePreviewScene(previewScenes[nextIndex].id, true)
-  }
-
-  function handleGalleryScenarioKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
-    if (!project) return
-    const currentScenario = scenarioGalleryScenarios[currentIndex]
-    const enabledScenarios = scenarioGalleryScenarios.filter(({ target }) => project.enabledTargets.includes(target))
-    const enabledIndex = enabledScenarios.findIndex(({ id }) => id === currentScenario?.id)
-    if (enabledIndex < 0 || enabledScenarios.length === 0) return
-    let nextIndex: number | undefined
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      nextIndex = (enabledIndex - 1 + enabledScenarios.length) % enabledScenarios.length
-    }
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      nextIndex = (enabledIndex + 1) % enabledScenarios.length
-    }
-    if (event.key === 'Home') nextIndex = 0
-    if (event.key === 'End') nextIndex = enabledScenarios.length - 1
-    if (nextIndex === undefined) return
-    event.preventDefault()
-    const nextScenario = enabledScenarios[nextIndex]
-    const accepted = dispatchWorkbenchCommand(
-      { id: 'preview.scenario.select', payload: { scenarioId: nextScenario.id } },
-      'visible',
-      event.currentTarget,
-    )
-    if (accepted) scenarioGalleryRefs.current[nextScenario.id]?.focus()
-  }
-
-  function clearSupersededSourceImport() {
-    clearSourceDragState()
-    if (!sourceImportingRef.current) return
-    sourceImportingRef.current = false
-    pendingImportPerformance.current = undefined
-    setSourceImporting(false)
-  }
-
-  function clearSourceDragState() {
-    sourceDragDepth.current = 0
-    setSourceDragActive(false)
-  }
-
-  function transferContainsFile(transfer: DataTransfer): boolean {
-    return Array.from({ length: transfer.items.length }, (_, index) => transfer.items[index])
-      .some((item) => item?.kind === 'file')
-      || transfer.files.length > 0
-  }
-
-  async function handleSourceFileIntake(file: File, startedAt: number) {
-    clearSourceDragState()
-    if (busy) return
-    discardCompareBaseline()
-    pendingImportPerformance.current = startedAt
-    const generation = userActionGeneration.current + 1
-    userActionGeneration.current = generation
-    sourceImportingRef.current = true
-    setSourceImporting(true)
-    setSelectingExampleId(undefined)
-
-    setError(undefined)
-    setBackgroundImageError(undefined)
-    try {
-      const svgFile = file.name.toLowerCase().endsWith('.svg')
-      const source = svgFile
-        ? await (async () => {
-            if (file.type !== 'image/svg+xml') throw new IconError('svg.mime', 'The file MIME type is not image/svg+xml.')
-            return importSvgSource({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })
-          })()
-        : await rasterImporter.importRaster({
-            name: file.name,
-            mediaType: file.type,
-            bytes: new Uint8Array(await file.arrayBuffer()),
-          })
-      if (userActionGeneration.current !== generation) return
-      const nextHistory = replaceSourceHistory(historyRef.current, source, { kind: 'upload' })
-      historyRef.current = nextHistory
-      setHistory(nextHistory)
-      setReadOnlyProject(undefined)
-      setSourceView('image')
-      textDraftLifecycle.reset(undefined)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
-      updateStatus(workbenchMessage(source.kind === 'raster'
-        ? 'status.sourceRasterReady'
-        : source.kind === 'safe-svg'
-          ? 'status.sourceSafeSvgReady'
-          : 'status.sourceVectorReady'))
-    } catch (caught) {
-      if (userActionGeneration.current !== generation) return
-      pendingImportPerformance.current = undefined
-      setError({
-        surface: 'source',
-        sourceControl: 'image',
-        message: caught instanceof Error ? caught.message : workbenchMessage('error.importSource'),
-      })
-    } finally {
-      if (userActionGeneration.current === generation) {
-        sourceImportingRef.current = false
-        setSourceImporting(false)
-        clearSourceDragState()
-      }
-    }
-  }
-
-  function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (file) void handleSourceFileIntake(file, event.timeStamp)
-  }
-
-  async function handleRawSvgSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy || sourceImporting || rawSvgDraft.length === 0) return
-    discardCompareBaseline()
-    const generation = userActionGeneration.current + 1
-    userActionGeneration.current = generation
-    clearSupersededSourceImport()
-    sourceImportingRef.current = true
-    setSourceImporting(true)
-    setSelectingExampleId(undefined)
-    setError(undefined)
-    setRawSvgError(undefined)
-    setBackgroundImageError(undefined)
-    try {
-      const source = await importSvgSource({ name: 'Pasted SVG.svg', text: rawSvgDraft })
-      if (userActionGeneration.current !== generation) return
-      const nextHistory = replaceSourceHistory(historyRef.current, source, { kind: 'upload' })
-      historyRef.current = nextHistory
-      setHistory(nextHistory)
-      setReadOnlyProject(undefined)
-      setSourceView('image')
-      textDraftLifecycle.reset(undefined)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
-      updateStatus(workbenchMessage(source.kind === 'safe-svg'
-        ? 'status.sourceSafeSvgReady'
-        : 'status.sourceVectorReady'))
-    } catch (caught) {
-      if (userActionGeneration.current !== generation) return
-      setRawSvgError(caught instanceof Error ? caught.message : wt('error.importSource'))
-      updateStatus(workbenchMessage('status.imageRejected'))
-    } finally {
-      if (userActionGeneration.current === generation) {
-        sourceImportingRef.current = false
-        setSourceImporting(false)
-      }
-    }
-  }
-
-  function intakeSourceTransfer(transfer: DataTransfer, kind: SourceTransferKind, startedAt: number) {
-    const decision = parseSourceTransfer(transfer, kind)
-    if (decision.kind === 'ignore') return
-    if (decision.kind === 'reject') {
-      rejectSourceTransfer(decision.message)
-      return
-    }
-    void handleSourceFileIntake(decision.file, startedAt)
-  }
-
-  function handleSourceDragEnter(event: ReactDragEvent<HTMLDivElement>) {
-    if (busy || !transferContainsFile(event.dataTransfer)) return
-    event.preventDefault()
-    sourceDragDepth.current += 1
-    setSourceDragActive(true)
-  }
-
-  function handleSourceDragOver(event: ReactDragEvent<HTMLDivElement>) {
-    if (busy) return
-    event.preventDefault()
-  }
-
-  function handleSourceDragLeave(event: ReactDragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    sourceDragDepth.current = Math.max(0, sourceDragDepth.current - 1)
-    if (sourceDragDepth.current === 0) setSourceDragActive(false)
-  }
-
-  function handleSourceDrop(event: ReactDragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    clearSourceDragState()
-    if (!busy) intakeSourceTransfer(event.dataTransfer, 'drop', event.timeStamp)
-  }
-
-  function handleSourcePaste(event: ReactClipboardEvent<HTMLDivElement>) {
-    if (busy || document.activeElement !== event.currentTarget || isEditableControl(event.target)) return
-    const decision = parseSourceTransfer(event.clipboardData, 'paste')
-    if (decision.kind === 'ignore') return
-    event.preventDefault()
-    if (decision.kind === 'reject') {
-      rejectSourceTransfer(decision.message)
-      return
-    }
-    void handleSourceFileIntake(decision.file, event.timeStamp)
-  }
-
-  function rejectSourceTransfer(message: string) {
-    discardCompareBaseline()
-    userActionGeneration.current += 1
-    clearSupersededSourceImport()
-    setSelectingExampleId(undefined)
-    pendingImportPerformance.current = undefined
-    setError({ surface: 'source', sourceControl: 'image', message })
-    updateStatus(workbenchMessage('status.imageRejected'))
-  }
-
-  async function handleExampleChange(id: string) {
-    if (busy || activeSampleId === id) return
-    discardCompareBaseline()
-    const generation = userActionGeneration.current + 1
-    userActionGeneration.current = generation
-    clearSupersededSourceImport()
-    setSelectingExampleId(id)
-    setError(undefined)
-    setBackgroundImageError(undefined)
-    try {
-      const selected = await sourceExampleCatalog.select(id)
-      if (userActionGeneration.current !== generation) return
-      setHistory((current) => replaceSourceHistory(current, selected.source, selected.origin))
-      setReadOnlyProject(undefined)
-      setSourceView('image')
-      textDraftLifecycle.reset(undefined)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
-      updateStatus(localizedMessage('status.sampleSelected', { sampleName: selected.origin.sampleName }))
-    } catch (caught) {
-      if (userActionGeneration.current !== generation) return
-      setError({
-        surface: 'source',
-        sourceControl: 'image',
-        message: caught instanceof Error ? caught.message : workbenchMessage('error.importSample'),
-      })
-      updateStatus(workbenchMessage('status.sampleFailed'))
-    } finally {
-      if (userActionGeneration.current === generation) setSelectingExampleId(undefined)
-    }
-  }
-
-  function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const source = textDraftLifecycle.sourceForApply(busy)
-    if (!source) return
-    discardCompareBaseline()
-    userActionGeneration.current += 1
-    clearSupersededSourceImport()
-    setSelectingExampleId(undefined)
-    setError(undefined)
-    try {
-      const next = replaceSourceHistory(history, source, { kind: 'text' })
-      textDraftLifecycle.acceptApplied(next.present)
-      setHistory(next)
-      setReadOnlyProject(undefined)
-      setSourceView('text')
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
-      updateStatus(workbenchMessage('status.textApplied', { text: textDraft, font: sourceFontName(textFontId) }))
-    } catch (caught) {
-      setError({
-        surface: 'source',
-        sourceControl: 'text',
-        message: caught instanceof Error ? caught.message : workbenchMessage('error.applyText'),
-      })
-      updateStatus(workbenchMessage('status.textFailed'))
-    }
-  }
-
-  function triggerDownload(bytes: Uint8Array, filename: string, mediaType: string) {
-    const blobBytes = Uint8Array.from(bytes)
-    const url = URL.createObjectURL(new Blob([blobBytes.buffer], { type: mediaType }))
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = filename
-    document.body.append(anchor)
-    anchor.click()
-    anchor.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 0)
-  }
-
-  async function handleGenerateExtras() {
-    if (!project) return
-    const snapshotProject = project
-    const requestedFormats: Array<'png' | 'webp' | 'svg'> = []
-    if (extrasPngEnabled) requestedFormats.push('png')
-    if (extrasWebpEnabled) requestedFormats.push('webp')
-    if (extrasSvgEnabled) requestedFormats.push('svg')
-    if (requestedFormats.length === 0) return
-    setExtrasBundleState({ state: 'pending', project: snapshotProject })
-    setExtrasProgress(undefined)
-    setExtrasHeartbeat(0)
-    try {
-      const bundle = await extrasService.start(snapshotProject, extrasSizeDraft, requestedFormats, {
-        onProgress: (progress) => { setExtrasProgress(progress) },
-      })
-      if (historyRef.current?.present !== snapshotProject) return
-      setExtrasBundleState({ state: 'ready', project: snapshotProject, bundle })
-    } catch (caught) {
-      if (
-        historyRef.current?.present !== snapshotProject
-        || (caught instanceof DOMException && caught.name === 'AbortError')
-      ) return
-      setExtrasBundleState({
-        state: 'error',
-        project: snapshotProject,
-        message: caught instanceof IconError
-          ? presentExtrasRequestError(caught.code) ?? workbenchMessage('extras.error')
-          : workbenchMessage('extras.error'),
-      })
-    } finally {
-      setExtrasProgress(undefined)
-    }
-  }
-
-  function handleCancelExtras() {
-    extrasService.cancel('extras-user-cancelled')
-    setExtrasBundleState(undefined)
-    setExtrasProgress(undefined)
-    window.setTimeout(() => {
-      extrasGenerateButtonRef.current?.focus({ preventScroll: true })
-    }, 0)
-  }
-
-  function handleDownloadExtras() {
-    if (activeExtrasBundleState?.state !== 'ready') return
-    triggerDownload(activeExtrasBundleState.bundle.bytes, activeExtrasBundleState.bundle.filename, 'application/zip')
-  }
-
-  function handleDownload() {
-    if (!project || busy || !pwa.canExport()) return
-    setError(undefined)
-    void delivery.download()
-  }
-
-  function handleReviewDownload() {
-    if (!project || busy || !pwa.canExport()) return
-    setError(undefined)
-    void delivery.download({ review: true })
-  }
-
-  function handleCancelExport(event: ReactMouseEvent<HTMLButtonElement>) {
-    event.currentTarget.focus()
-    updateStatus(workbenchMessage('status.exportCancelling'))
-    delivery.cancel('user-cancelled')
-  }
-
-  function handlePrepareAgain() { delivery.prepareAgain() }
-  function handleCloseDownloadReview() { delivery.closeReview() }
-  function handleConfirmDownloadReview() { delivery.confirmReview() }
-  function handleDownloadReviewTreeFocus(treeItemId: string, artifactIdentity?: string) {
-    delivery.focusReview(treeItemId, artifactIdentity)
-  }
-  function handleReviewWarning(confirmationKey: string) { delivery.reviewWarning(confirmationKey) }
-  function handleContinueWarningReview() { delivery.continueWarnings() }
-
-  function handleDoctorFix(issue: DoctorIssue) {
-    const destination = doctorFixDestination(issue)
-    if (!destination || !doctorResult || (activity !== undefined && activity !== 'export')) return
-    pendingDoctorFix.current = {
-      phase: 'navigate',
-      destination,
-      project: doctorResult.project,
-      issueId: issue.issueId,
-      previousTarget: activeTarget,
-      previousScopes: targetScopes,
-      previousCustomizeOpen: customizeOpen,
-    }
-    setDoctorFixRevision((current) => current + 1)
-    delivery.cancel('doctor-fix')
-  }
-
-  async function handleCopyDiagnostics() {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable.')
-      await navigator.clipboard.writeText(serializeDoctorDiagnostics(doctorState, doctorIssues))
-      updateStatus(localizedMessage('status.diagnosticsCopied'))
-    } catch {
-      updateStatus(localizedMessage('status.diagnosticsCopyFailed'))
-    }
-  }
-
-  async function handleSaveProject() {
-    if (!project || busy) return
-    setActivity('save')
-    setError(undefined)
-    updateStatus(localizedMessage('status.projectSaving'))
-    try {
-      const result = await saveIconProject(project)
-      triggerDownload(result.bytes, result.filename, 'application/vnd.icon-project+zip')
-      setSavedProject(project)
-      updateStatus(localizedMessage('status.projectSaved', { filename: result.filename }))
-    } catch (caught) {
-      setError({
-        surface: 'project',
-        projectControl: 'save',
-        message: caught instanceof Error ? caught.message : workbenchMessage('error.projectSave'),
-      })
-      updateStatus(workbenchMessage('status.projectSaveStopped'))
-    } finally {
-      setActivity(undefined)
-    }
-  }
-
-  async function handleShareProject() {
-    if (!project || busy) return
-    const stopShare = () => {
-      setError({
-        surface: 'project',
-        projectControl: 'share',
-        message: workbenchMessage('error.projectShare'),
-      })
-      updateStatus(workbenchMessage('status.projectShareStopped'))
-      shareReturnFocusPending.current = true
-      setShareReturnFocusRevision((revision) => revision + 1)
-    }
-    setActivity('share')
-    setError(undefined)
-    updateStatus(localizedMessage('status.projectSharing'))
-    try {
-      const result = await shareIconProject(project, { adapter: projectShareAdapter })
-      if (result.kind === 'shared') {
-        updateStatus(localizedMessage('status.projectShared'))
-      } else if (result.kind === 'unavailable') {
-        triggerDownload(result.fallback.bytes, result.fallback.filename, 'application/vnd.icon-project+zip')
-        setSavedProject(project)
-        updateStatus(localizedMessage('status.projectShareFallback', { filename: result.fallback.filename }))
-      } else if (result.kind === 'rejected') {
-        updateStatus(workbenchMessage('status.projectShareRejected'))
-      } else if (result.kind === 'cancelled') {
-        updateStatus(workbenchMessage('status.projectShareCancelled'))
-      } else {
-        stopShare()
-      }
-      if (result.kind === 'rejected' || result.kind === 'cancelled') {
-        shareReturnFocusPending.current = true
-        setShareReturnFocusRevision((revision) => revision + 1)
-      }
-    } catch {
-      stopShare()
-    } finally {
-      setActivity(undefined)
-    }
-  }
-
-  async function handleOpenProject(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file || busy) return
-    discardCompareBaseline()
-    const generation = userActionGeneration.current + 1
-    userActionGeneration.current = generation
-    clearSupersededSourceImport()
-    setSelectingExampleId(undefined)
-    setActivity('open')
-    setError(undefined)
-    updateStatus(workbenchMessage('status.projectOpening'))
-    try {
-      if (!file.name.toLowerCase().endsWith('.icon-project')) {
-        throw new IconError('project.extension', 'Choose a file with the .icon-project extension.')
-      }
-      const opened = await openIconProject(new Uint8Array(await file.arrayBuffer()))
-      if (userActionGeneration.current !== generation) return
-      if (opened.mode === 'read-only') {
-        suppressRecoverySave(true)
-        setHistory(undefined)
-        setSavedProject(undefined)
-        setReadOnlyProject(opened)
-        setSourceView('icons')
-        textDraftLifecycle.reset(undefined)
-        try {
-          await recovery.clear()
-          updateStatus(workbenchMessage('status.projectOpenedReadOnly', { name: opened.name, schema: opened.schemaVersion }))
-        } catch {
-          updateStatus(workbenchMessage('status.projectOpenedReadOnlyCache', { name: opened.name }))
-        } finally {
-          suppressRecoverySave(false)
-        }
-      } else {
-        setHistory(createProjectHistory(opened.project))
-        setSavedProject(opened.project)
-        if (!opened.project.enabledTargets.includes(activeTarget)) {
-          setActiveTarget(firstEnabledSupportedTarget(opened.project))
-          setCustomizeOpen(false)
-        }
-        setReadOnlyProject(undefined)
-        setSourceView(sourceViewForProject(opened.project))
-        textDraftLifecycle.reset(opened.project)
-        setBackgroundDraft(undefined)
-        setBackgroundError(undefined)
-        setBackgroundImageError(undefined)
-        updateStatus(
-          opened.fixtureDifferences.length === 0
-            ? workbenchMessage('status.projectOpened', { name: file.name })
-            : workbenchMessage('status.projectOpenedFixtures', { name: file.name, count: opened.fixtureDifferences.length }),
-        )
-      }
-    } catch (caught) {
-      if (userActionGeneration.current !== generation) return
-      setError({
-        surface: 'project',
-        projectControl: 'open',
-        message: caught instanceof Error ? caught.message : workbenchMessage('error.projectOpen'),
-      })
-      updateStatus(workbenchMessage('status.projectOpenStopped'))
-    } finally {
-      if (userActionGeneration.current === generation) setActivity(undefined)
-    }
-  }
-
-  async function handleClearProject() {
-    if ((!project && !readOnlyProject && !textDraftDirty) || busy) return
-    if (!window.confirm(wt('project.confirmClear'))) return
-
-    discardCompareBaseline()
-    userActionGeneration.current += 1
-    sourceViewGeneration.current += 1
-    suppressRecoverySave(true)
-    clearSupersededSourceImport()
-    setSelectingExampleId(undefined)
-    setActivity('clear')
-    setError(undefined)
-    updateStatus(workbenchMessage('status.projectClearing'))
-    try {
-      await recovery.clear()
-      delivery.clear()
-      setHistory(undefined)
-      setSavedProject(undefined)
-      setReadOnlyProject(undefined)
-      setSourceView('image')
-      textDraftLifecycle.reset(undefined)
-      setActiveTarget('android')
-      setTargetScopes(defaultTargetScopes)
-      setCustomizeOpen(false)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
-      updateStatus(workbenchMessage('status.projectCleared'))
-    } catch (caught) {
-      setError({
-        surface: 'project',
-        projectControl: 'clear',
-        message: caught instanceof Error ? caught.message : workbenchMessage('error.projectClear'),
-      })
-      updateStatus(workbenchMessage('status.projectClearStopped'))
-    } finally {
-      suppressRecoverySave(false)
-      setActivity(undefined)
-    }
-  }
-
-  async function handleApplyUpdate() {
-    if (
-      (!pwa.updateAvailable && !pwa.reloadRequired)
-      || busy
-      || updateBlocker
-      || sourceImportingRef.current
-    ) return
-
-    const checkpointProject = project
-    setActivity('update')
-    setUpdateError(undefined)
-    updateStatus(workbenchMessage(checkpointProject ? 'status.updateSecuring' : 'status.updateApplying'))
-
-    try {
-      if (checkpointProject) {
-        const checkpoint = await recovery.checkpoint(checkpointProject)
-        if (!checkpoint.ok) {
-          setUpdateError(workbenchMessage('error.updateCheckpoint', { detail: checkpoint.message }))
-          updateStatus(workbenchMessage('status.updatePausedHistory'))
-          setActivity(undefined)
-          return
-        }
-      }
-      await pwa.activateUpdate()
-      updateStatus(workbenchMessage('status.updateActivated'))
-    } catch (caught) {
-      setUpdateError(caught instanceof Error
-        ? workbenchMessage('error.updateActivation', { detail: caught.message })
-        : workbenchMessage('error.updateActivationUnknown'))
-      updateStatus(workbenchMessage('status.updatePausedProject'))
-      setActivity(undefined)
-    }
-  }
-
-  function handleExtractAssets() {
-    if (!readOnlyProject || busy) return
-    try {
-      const result = saveReadOnlyAssets(readOnlyProject)
-      triggerDownload(result.bytes, result.filename, 'application/zip')
-      updateStatus(workbenchMessage('status.assetsExtracted', { count: Object.keys(readOnlyProject.assets).length }))
-    } catch (caught) {
-      setError({
-        surface: 'project',
-        projectControl: 'extract',
-        message: caught instanceof Error ? caught.message : workbenchMessage('error.assetExtract'),
-      })
-    }
-  }
-
-  function editProjectRecipe(
-    current: ProjectDocument,
-    edit: (recipe: SharedRecipe) => SharedRecipe,
-  ): ProjectDocument {
-    const recipe = activeRecipeFor(current)
-    const nextRecipe = edit(recipe)
-    return editingScope
-      ? targetRecipeEditor.update(current, {
-          type: 'apply-recipe',
-          target: editingScope.target,
-          scope: editingScope.scope,
-          recipe: nextRecipe,
-        })
-      : { ...current, recipe: nextRecipe }
-  }
-
-  function activeRecipeFor(current: ProjectDocument): SharedRecipe {
-    return editingScope
-      ? targetRecipeEditor.inspect(current, editingScope.target, editingScope.scope).recipe
-      : current.recipe
-  }
-
-  async function handleRecipePresetSelection(id: string): Promise<void> {
-    setSelectedRecipePreset(undefined)
-    if (!id) return
-    setRecipePresetLoading(true)
-    try {
-      setSelectedRecipePreset(await recipePresetCatalog.select(id))
-    } catch {
-      updateStatus(workbenchMessage('status.recipePresetUnavailable'))
-    } finally {
-      setRecipePresetLoading(false)
-    }
-  }
-
-  function handleApplyRecipePreset(): void {
-    if (!selectedRecipePreset || busy || history?.gestureStart) return
-    setHistory((current) => current
-      ? applyRecipePresetToHistory(current, selectedRecipePreset)
-      : current)
-    updateStatus(workbenchMessage('status.recipePresetApplied', { name: selectedRecipePreset.name }))
-  }
-
-  function displayRecipePresetDiffValue(value: RecipePresetDiffValue): string {
-    if (value === null) return wt('recipePreset.value.unset')
-    if (typeof value === 'boolean') {
-      return wt(value ? 'recipePreset.value.on' : 'recipePreset.value.off')
-    }
-    return typeof value === 'number'
-      ? String(value)
-      : wt('recipePreset.value', { value })
-  }
-
-  function editedForegroundProject(
-    current: ProjectDocument,
-    field: ForegroundNumericField,
-    value: number,
-  ): ProjectDocument {
-    return editProjectRecipe(current, (recipe) => ({
-      ...recipe,
-      foreground: { ...recipe.foreground, [field]: value },
-    }))
-  }
-
-  function handleForegroundPointerDown() {
-    setHistory((current) => current && !current.gestureStart ? beginProjectGesture(current) : current)
-  }
-
-  function handleForegroundChange(
-    field: ForegroundNumericField,
-    value: number,
-    label: string,
-    startedAt: number,
-    signed = false,
-  ) {
-    pendingPreviewPerformance.current = startedAt
-    setHistory((current) => {
-      if (!current) return current
-      const next = editedForegroundProject(current.present, field, value)
-      return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
-    })
-    updateStatus(workbenchMessage('status.recipeValue', { label, value: percentage(value, signed) }))
-  }
-
-  function finishRecipeNumericEdit(field: RecipeNumericField) {
-    if (!recipeNumericEditing.current) return
-    const activeHistory = historyRef.current
-    const changed = hasProjectGestureChange(activeHistory)
-    recipeNumericEditing.current = false
-    if (recipeNumericDraft?.error) {
-      updateStatus(workbenchMessage('status.recipeInvalid', { label: recipeNumericFieldLabels[field] }))
-    }
-    setRecipeNumericDraft(undefined)
-    handleForegroundPointerEnd()
-    if (changed) {
-      recoverySaveEpoch.current += 1
-      setRecoverySaveRevision(recoverySaveEpoch.current)
-    }
-  }
-
-  function cancelRecipeNumericEdit(field: RecipeNumericField) {
-    if (!recipeNumericEditing.current) return
-    const activeHistory = historyRef.current
-    if (activeHistory?.gestureStart) skipRecipeRecoveryProject.current = activeHistory.gestureStart
-    recipeNumericEditing.current = false
-    setRecipeNumericDraft(undefined)
-    setHistory((current) => current?.gestureStart ? cancelProjectGesture(current) : current)
-    updateStatus(workbenchMessage('status.recipeRestored', { label: recipeNumericFieldLabels[field] }))
-  }
-
-  const beginRecipeNumericEdit = (field: RecipeNumericField) => {
-    // Focus must not commit state: a render here re-asserts the controlled
-    // value and would clobber a programmatic value fill racing the focus
-    // event (input-mechanism independence for the numeric draft). The field
-    // identity stays part of the shared handler contract.
-    void field
-    recipeNumericEditing.current = true
-    handleForegroundPointerDown()
-  }
-
-  function handleTrimChange(event: ChangeEvent<HTMLInputElement>) {
-    const trim = event.target.checked
-    setHistory((current) => current
-      ? commitProject(current, editProjectRecipe(current.present, (recipe) => ({
-          ...recipe,
-          foreground: { ...recipe.foreground, trim },
-        })))
-      : current)
-    updateStatus(workbenchMessage('status.trim', { enabled: trim }))
-  }
-
-  function handleForegroundEffectChange(event: ChangeEvent<HTMLInputElement>, effect: ForegroundEffect) {
-    const startedAt = event.nativeEvent.timeStamp
-    if (!project || foregroundEffect === effect) return
-    if (readArtifactGalleryQualificationContext()) {
-      pendingArtifactGalleryQualificationEdit.current = Object.freeze({ startedAt })
-    }
-    setHistory((current) => current
-      ? commitProject(current, editProjectRecipe(current.present, (recipe) => ({
-          ...recipe,
-          foreground: { ...recipe.foreground, effect },
-        })))
-      : current)
-    updateStatus(workbenchMessage('status.effect', { effect: foregroundEffectDefinition(effect).label }))
-  }
-
-  function handleForegroundPointerEnd() {
-    setHistory((current) => current?.gestureStart ? endProjectGesture(current) : current)
-  }
-
-  function handleUndo() {
-    if (!history) return
-    userActionGeneration.current += 1
-    clearSupersededSourceImport()
-    setSelectingExampleId(undefined)
-    const next = undoProject(history)
-    textDraftLifecycle.reconcile(next.present)
-    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
-    setHistory(next)
-    if (!next.present.enabledTargets.includes(activeTarget)) {
-      setActiveTarget(firstEnabledSupportedTarget(next.present))
-      setCustomizeOpen(false)
-    }
-    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
-      setSourceView(sourceViewForProject(next.present))
-    }
-    setBackgroundDraft(undefined)
-    setBackgroundError(undefined)
-    setBackgroundImageError(undefined)
-    updateStatus(workbenchMessage('status.undo'))
-  }
-
-  function handleRedo() {
-    if (!history) return
-    userActionGeneration.current += 1
-    clearSupersededSourceImport()
-    setSelectingExampleId(undefined)
-    const next = redoProject(history)
-    textDraftLifecycle.reconcile(next.present)
-    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
-    setHistory(next)
-    if (!next.present.enabledTargets.includes(activeTarget)) {
-      setActiveTarget(firstEnabledSupportedTarget(next.present))
-      setCustomizeOpen(false)
-    }
-    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
-      setSourceView(sourceViewForProject(next.present))
-    }
-    setBackgroundDraft(undefined)
-    setBackgroundError(undefined)
-    setBackgroundImageError(undefined)
-    updateStatus(workbenchMessage('status.redo'))
-  }
-
-  function commitBackgroundKind(kind: ProjectDocument['recipe']['background']['kind']) {
-    if (kind === 'image') {
-      if (background?.kind !== 'image') backgroundImageInputRef.current?.click()
-      return
-    }
-    setHistory((current) => {
-      if (!current) return current
-      const activeRecipe = activeRecipeFor(current.present)
-      if (activeRecipe.background.kind === kind) return current
-      const active = activeRecipe.background
-      const startColor = active.kind === 'solid'
-        ? active.color
-        : active.kind === 'linear-gradient'
-          ? active.startColor
-          : defaultBackgroundColor
-      const endColor = active.kind === 'linear-gradient' ? active.endColor : startColor
-      const nextBackground: ProjectDocument['recipe']['background'] = kind === 'solid'
-        ? { kind: 'solid', color: startColor }
-        : {
-            kind: 'linear-gradient',
-            startColor,
-            endColor,
-            angleDegrees: active.kind === 'linear-gradient' ? active.angleDegrees : 0,
-          }
-      return commitProject(current, editProjectRecipe(current.present, (recipe) => ({
-        ...recipe,
-        background: nextBackground,
-      })))
-    })
-    setBackgroundDraft(undefined)
-    setBackgroundError(undefined)
-    setBackgroundImageError(undefined)
-    updateStatus(workbenchMessage('status.backgroundKind', { kind: kind === 'solid' ? 'Solid' : 'Linear Gradient' }))
-  }
-
-  async function handleBackgroundImage(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file || busy || !project) return
-    const generation = userActionGeneration.current + 1
-    userActionGeneration.current = generation
-    clearSupersededSourceImport()
-    setSelectingExampleId(undefined)
-    setActivity('background')
-    setBackgroundImageError(undefined)
-    updateStatus(workbenchMessage('status.backgroundImporting'))
-    try {
-      const image = await rasterImporter.importRaster({
-        name: file.name,
-        mediaType: file.type,
-        bytes: new Uint8Array(await file.arrayBuffer()),
-      })
-      if (userActionGeneration.current !== generation) return
-      setHistory((current) => {
-        if (!current) return current
-        const activeRecipe = activeRecipeFor(current.present)
-        const active = activeRecipe.background
-        const nextBackground: ProjectDocument['recipe']['background'] = {
-          kind: 'image',
-          image,
-          fit: active.kind === 'image' ? active.fit : 'cover',
-          positionX: active.kind === 'image' ? active.positionX : 0,
-          positionY: active.kind === 'image' ? active.positionY : 0,
-        }
-        return commitProject(current, editProjectRecipe(current.present, (recipe) => ({
-          ...recipe,
-          background: nextBackground,
-        })))
-      })
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      updateStatus(workbenchMessage('status.backgroundImageReady', { width: image.width, height: image.height }))
-    } catch (caught) {
-      if (userActionGeneration.current !== generation) return
-      setBackgroundImageError(caught instanceof Error ? caught.message : workbenchMessage('error.backgroundImport'))
-      updateStatus(workbenchMessage('status.backgroundImportFailed'))
-    } finally {
-      if (userActionGeneration.current === generation) setActivity(undefined)
-    }
-  }
-
-  function commitBackgroundFit(fit: 'cover' | 'contain') {
-    setHistory((current) => {
-      if (!current) return current
-      const activeRecipe = activeRecipeFor(current.present)
-      if (activeRecipe.background.kind !== 'image') return current
-      return commitProject(current, editProjectRecipe(current.present, (recipe) => ({
-        ...recipe,
-        background: recipe.background.kind === 'image' ? { ...recipe.background, fit } : recipe.background,
-      })))
-    })
-    updateStatus(workbenchMessage('status.backgroundFit', { fit: fit === 'cover' ? 'Cover' : 'Contain' }))
-  }
-
-  function handleBackgroundPositionChange(field: 'positionX' | 'positionY', value: number) {
-    setHistory((current) => {
-      if (!current) return current
-      const activeRecipe = activeRecipeFor(current.present)
-      if (activeRecipe.background.kind !== 'image') return current
-      const next = editProjectRecipe(current.present, (recipe) => ({
-        ...recipe,
-        background: recipe.background.kind === 'image'
-          ? { ...recipe.background, [field]: value }
-          : recipe.background,
-      }))
-      return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
-    })
-    updateStatus(workbenchMessage('status.backgroundPosition', { axis: field === 'positionX' ? 'X' : 'Y', value: percentage(value, true) }))
-  }
-
-  function commitBackgroundColor(field: BackgroundColorField, value: string) {
-    const normalized = value.trim().toLowerCase()
-    if (!/^#[0-9a-f]{6}$/.test(normalized)) {
-      setBackgroundDraft({ field, value })
-      setBackgroundError({ field, message: workbenchMessage('error.backgroundHexGuide') })
-      updateStatus(workbenchMessage('status.backgroundHexInvalid'))
-      return
-    }
-    setHistory((current) => {
-      if (!current) return current
-      const activeRecipe = activeRecipeFor(current.present)
-      const active = activeRecipe.background
-      const alpha = active.kind === 'solid' && field === 'solid'
-        ? active.color.alpha
-        : active.kind === 'linear-gradient' && field === 'start'
-          ? active.startColor.alpha
-          : active.kind === 'linear-gradient' && field === 'end'
-            ? active.endColor.alpha
-            : 255
-      const color = colorFromHex(normalized, alpha)
-      const nextBackground: ProjectDocument['recipe']['background'] | undefined = active.kind === 'solid' && field === 'solid'
-        ? { ...active, color }
-        : active.kind === 'linear-gradient' && field === 'start'
-          ? { ...active, startColor: color }
-          : active.kind === 'linear-gradient' && field === 'end'
-            ? { ...active, endColor: color }
-            : undefined
-      if (!nextBackground) return current
-      return commitProject(current, editProjectRecipe(current.present, (recipe) => ({
-        ...recipe,
-        background: nextBackground,
-      })))
-    })
-    setBackgroundDraft(undefined)
-    setBackgroundError(undefined)
-    updateStatus(workbenchMessage('status.backgroundColor', { color: normalized }))
-  }
-
-  function handleBackgroundAngleChange(value: number) {
-    setHistory((current) => {
-      if (!current) return current
-      const activeRecipe = activeRecipeFor(current.present)
-      if (activeRecipe.background.kind !== 'linear-gradient') return current
-      const next = editProjectRecipe(current.present, (recipe) => ({
-        ...recipe,
-        background: recipe.background.kind === 'linear-gradient'
-          ? { ...recipe.background, angleDegrees: value }
-          : recipe.background,
-      }))
-      return current.gestureStart ? updateProjectGesture(current, next) : commitProject(current, next)
-    })
-    updateStatus(workbenchMessage('status.backgroundAngle', { angle: value }))
-  }
-
-  function displayedBackgroundColor(field: BackgroundColorField, color: Color): string {
-    return backgroundDraft?.field === field ? backgroundDraft.value : colorHex(color)
-  }
-
-  function beginArtifactGallerySelection(
-    operation: 'target' | 'artifact',
-    target: Target,
-    startedAt: number | undefined,
-    artifactIdentity?: string,
-  ): void {
-    if (startedAt === undefined || !readArtifactGalleryQualificationContext()) return
-    const run = delivery.observe()
-    const attempt = run?.attempt
-    if (!run || !attempt || run.state !== 'prepared') return
-    const pendingFrames = artifactGallerySelectionFrames.current
-    if (pendingFrames) {
-      window.cancelAnimationFrame(pendingFrames.first)
-      if (pendingFrames.second !== undefined) window.cancelAnimationFrame(pendingFrames.second)
-      artifactGallerySelectionFrames.current = undefined
-    }
-    pendingArtifactGallerySelection.current = Object.freeze({
-      startedAt,
-      operation,
-      projectIdentity: attempt.projectIdentity,
-      attemptId: attempt.attemptId,
-      generation: attempt.generation,
-      target,
-      ...(artifactIdentity ? { artifactIdentity } : {}),
-    })
-  }
-
-  function activateTarget(target: Target, focus = false, startedAt?: number) {
-    if (!project?.enabledTargets.includes(target)) return
-    if (target !== activeTarget) beginArtifactGallerySelection('target', target, startedAt)
-    if (target !== activeTarget) setCustomizeOpen(false)
-    if (focus) {
-      if (target === activeTarget) targetButtonRefs.current[target]?.focus()
-      else pendingTargetFocus.current = target
-    }
-    setActiveTarget(target)
-  }
-
-  function handleTargetPreviewKeyDown(event: KeyboardEvent<HTMLButtonElement>, target: Target) {
-    if (!project) return
-    const enabled = targets.map((candidate) => candidate.id).filter((candidate) => project.enabledTargets.includes(candidate))
-    const index = enabled.indexOf(target)
-    let nextIndex: number | undefined
-    if (event.key === 'ArrowLeft') nextIndex = (index - 1 + enabled.length) % enabled.length
-    if (event.key === 'ArrowRight') nextIndex = (index + 1) % enabled.length
-    if (event.key === 'Home') nextIndex = 0
-    if (event.key === 'End') nextIndex = enabled.length - 1
-    if (nextIndex === undefined) return
-    event.preventDefault()
-    const nextTarget = enabled[nextIndex]
-    const accepted = dispatchWorkbenchCommand(
-      { id: 'preview.target.select', payload: { targetId: nextTarget } },
-      'visible',
-      event.currentTarget,
-      event.nativeEvent.timeStamp,
-    )
-    if (!accepted) return
-    if (nextTarget === activeTarget) targetButtonRefs.current[nextTarget]?.focus()
-    else pendingTargetFocus.current = nextTarget
-  }
-
-  function handleTargetEnabled(target: Target, enabled: boolean) {
-    if (!project || busy) return
-    const currentTargets = project.enabledTargets
-    const currentSupportedTargets = enabledSupportedTargetsFor(project)
-    if (!enabled && currentSupportedTargets.length === 1) return
-    const nextSupportedTargets = targets
-      .map((candidate) => candidate.id)
-      .filter((candidate) => candidate === target ? enabled : currentTargets.includes(candidate))
-    const nextTargets = [
-      ...nextSupportedTargets,
-      ...currentTargets.filter((candidate) => !isSupportedTarget(candidate)),
-    ]
-    setHistory((current) => current
-      ? commitProject(current, { ...current.present, enabledTargets: nextTargets })
-      : current)
-    if (!enabled && target === activeTarget) {
-      const currentIndex = targets.findIndex((candidate) => candidate.id === target)
-      const nextTarget = Array.from({ length: targets.length - 1 }, (_, offset) => (
-        targets[(currentIndex + offset + 1) % targets.length].id
-      )).find((candidate) => nextTargets.includes(candidate))
-      if (nextTarget) {
-        pendingTargetFocus.current = nextTarget
-        setActiveTarget(nextTarget)
-        setCustomizeOpen(false)
-      }
-    }
-    updateStatus(workbenchMessage('status.targetEnabled', {
-      target: targets.find((candidate) => candidate.id === target)?.name ?? target,
-      enabled,
-    }))
-  }
-
-  function handleCustomizeTarget(target: Target) {
-    if (!project?.enabledTargets.includes(target) || compactEditing) return
-    const opening = target !== activeTarget || !customizeOpen
-    setActiveTarget(target)
-    setCustomizeOpen(opening)
-  }
-
-  function handleTargetScope(target: Target, scope: TargetScope) {
-    if (!project?.enabledTargets.includes(target)) return
-    setActiveTarget(target)
-    setTargetScopes((current) => ({ ...current, [target]: scope }))
-    setCustomizeOpen(true)
-  }
-
-  function handleIosAppearanceEnabled(appearance: IosAppearance, enabled: boolean) {
-    setHistory((current) => current
-      ? commitProject(current, targetRecipeEditor.update(current.present, {
-          type: 'set-ios-appearance',
-          appearance,
-          enabled,
-        }))
-      : current)
-    updateStatus(workbenchMessage('status.iosAppearance', {
-      scope: appearance,
-      state: enabled ? 'Enabled for delivery' : 'Disabled; saved recipe preserved',
-    }))
-  }
-
-  function handleDarkTransparentBackground() {
-    if (activeTarget !== 'ios' || activeScope !== 'dark') return
-    setHistory((current) => {
-      if (!current) return current
-      return commitProject(current, editProjectRecipe(current.present, (recipe) => {
-        const active = recipe.background
-        const sourceColor = active.kind === 'solid'
-          ? active.color
-          : active.kind === 'linear-gradient'
-            ? active.startColor
-            : defaultBackgroundColor
-        return {
-          ...recipe,
-          background: {
-            kind: 'solid',
-            color: { ...sourceColor, alpha: 0 },
-          },
-        }
-      }))
-    })
-    setBackgroundDraft(undefined)
-    setBackgroundError(undefined)
-    setBackgroundImageError(undefined)
-    updateStatus(workbenchMessage('status.iosDarkTransparent'))
-  }
-
-  function handleLegacyShapeChange(shape: AndroidLegacyShape) {
-    setHistory((current) => current
-      ? commitProject(current, targetRecipeEditor.update(current.present, {
-          type: 'set-android-legacy-shape',
-          shape,
-        }))
-      : current)
-    updateStatus(workbenchMessage('status.androidLegacyShape', { shape: `${shape[0].toUpperCase()}${shape.slice(1)}` }))
-  }
-
-  function handleResetTargetScope(target: Target) {
-    if (!project || busy) return
-    setHistory((current) => current
-      ? commitProject(current, targetRecipeEditor.update(current.present, {
-          type: 'reset-scope',
-          target,
-          scope: targetScopes[target],
-        }))
-      : current)
-    targetCustomizeButtonRefs.current[target]?.focus()
-    updateStatus(workbenchMessage('status.targetScopeReset', {
-      target: targets.find((candidate) => candidate.id === target)?.name ?? target,
-      scope: targetScopes[target],
-    }))
-  }
-
-  function handleResetTarget(target: Target) {
-    if (!project || busy) return
-    setHistory((current) => current
-      ? commitProject(current, targetRecipeEditor.update(current.present, {
-          type: 'reset-target',
-          target,
-        }))
-      : current)
-    targetCustomizeButtonRefs.current[target]?.focus()
-    updateStatus(workbenchMessage('status.targetReset', { target: targets.find((candidate) => candidate.id === target)?.name ?? target }))
-  }
-
-  function targetDiagnosticState(target: Target): TargetDiagnosticState {
-    if (!project) return 'not-checked'
-    if (!project.enabledTargets.includes(target)) return 'excluded'
-    const targetHasWarning = doctorIssues.some((issue) => issue.severity === 'warning' && issue.target === target)
-    const targetHasError = doctorIssues.some((issue) => issue.severity === 'error' && issue.target === target)
-    if (doctorState === 'validating') return 'validating'
-    if (doctorState === 'reviewing') return targetHasWarning ? 'review' : 'checked'
-    if (doctorState === 'passed') return 'passed'
-    if (doctorState === 'passed-with-warnings') return targetHasWarning ? 'confirmed-warning' : 'passed'
-    if (doctorState === 'failed') return targetHasError ? 'error' : 'stopped'
-    return 'ready'
-  }
-
-  function targetDiagnosticLabel(target: Target): string {
-    const state = targetDiagnosticState(target)
-    return wt({
-      'not-checked': 'targets.state.notChecked',
-      excluded: 'targets.state.excluded',
-      validating: 'targets.state.validating',
-      review: 'targets.state.review',
-      checked: 'targets.state.checked',
-      passed: 'targets.state.passed',
-      'confirmed-warning': 'targets.state.confirmedWarning',
-      error: 'targets.state.error',
-      stopped: 'targets.state.stopped',
-      ready: 'targets.state.ready',
-    }[state] as Parameters<typeof wt>[0])
-  }
-
-  function workbenchCommandDisabled(command: WorkbenchCommand): boolean {
-    switch (command.id) {
-      case 'project.save':
-        return !project || busy || textDraftDirty || activeTextUnready
-      case 'project.open':
-        return busy
-      case 'history.undo':
-        return busy || Boolean(history?.gestureStart) || !history?.past.length
-      case 'history.redo':
-        return busy || Boolean(history?.gestureStart) || !history?.future.length
-      case 'comparison.start':
-        return !compareAvailable
-      case 'comparison.update-baseline':
-        return !project || !compareBaseline || compareMatchesCurrent || busy
-      case 'comparison.exit':
-        return !compareBaseline
-      case 'preview.target.select':
-        return !isSupportedTarget(command.payload.targetId)
-          || !project?.enabledTargets.includes(command.payload.targetId)
-      case 'preview.scenario.select': {
-        const scenario = scenarioGalleryScenarios.find(({ id }) => id === command.payload.scenarioId)
-        return busy || !scenario || !project?.enabledTargets.includes(scenario.target)
-      }
-      case 'download-review.open':
-        return !activeDownloadReview
-      case 'help.open':
-        return helpOpen
-      case 'doctor.open':
-        return false
-    }
-  }
-
-  function announceBlockedWorkbenchCommand(reason: WorkbenchCommandBlockedReason): void {
-    if (reason === 'dialog-open') updateStatus(workbenchMessage('commands.blocked.dialog'))
-    if (reason === 'busy') updateStatus(workbenchMessage('commands.blocked.busy'))
-    if (reason === 'disabled') updateStatus(workbenchMessage('commands.blocked.disabled'))
-  }
-
-  function openWorkbenchHelp(): void {
-    if (helpOpen) return
-    helpReturnFocusRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : helpButtonRef.current
-    setHelpOpen(true)
-  }
-
-  function closeWorkbenchHelp(): void {
-    const returnFocus = helpReturnFocusRef.current
-    setHelpOpen(false)
-    window.setTimeout(() => returnFocus?.focus({ preventScroll: true }), 0)
-  }
-
-  function dispatchWorkbenchCommand(
-    command: WorkbenchCommand,
-    invocation: 'visible' | 'shortcut',
-    eventTarget: EventTarget | null,
-    startedAt?: number,
-  ): boolean {
-    const dialogOpen = helpOpen || Boolean(activeDownloadReview)
-    const blockedReason = blockedReasonForWorkbenchCommand(command, {
-      invocation,
-      textEntry: isEditableControl(eventTarget),
-      dialogOpen: invocation === 'shortcut' && dialogOpen,
-      busy,
-      disabled: workbenchCommandDisabled(command),
-    })
-    if (blockedReason) {
-      announceBlockedWorkbenchCommand(blockedReason)
-      return false
-    }
-
-    switch (command.id) {
-      case 'project.save':
-        void handleSaveProject()
-        break
-      case 'project.open':
-        projectOpenInputRef.current?.click()
-        break
-      case 'history.undo':
-        handleUndo()
-        break
-      case 'history.redo':
-        handleRedo()
-        break
-      case 'comparison.start':
-        handleStartCompare()
-        break
-      case 'comparison.update-baseline':
-        handleUpdateCompareBaseline()
-        break
-      case 'comparison.exit':
-        handleExitCompare()
-        break
-      case 'preview.target.select':
-        if (!isSupportedTarget(command.payload.targetId)) return false
-        activateTarget(command.payload.targetId, false, startedAt)
-        break
-      case 'preview.scenario.select': {
-        const scenario = scenarioGalleryScenarios.find(({ id }) => id === command.payload.scenarioId)
-        if (!scenario) return false
-        activateGalleryScenario(scenario)
-        break
-      }
-      case 'doctor.open':
-        setDoctorExpanded(true)
-        doctorHeadingRef.current?.focus({ preventScroll: true })
-        break
-      case 'download-review.open':
-        downloadReviewHeadingRef.current?.focus({ preventScroll: true })
-        break
-      case 'help.open':
-        openWorkbenchHelp()
-        break
-    }
-    return true
-  }
-
+  const {
+    clearSourceDragState,
+    clearSupersededSourceImport,
+    handleCatalogColor,
+    handleCatalogSelect,
+    handleCatalogStyle,
+    handleExampleChange,
+    handleFile,
+    handleRawSvgSubmit,
+    handleSourceDragEnter,
+    handleSourceDragLeave,
+    handleSourceDragOver,
+    handleSourceDrop,
+    handleSourcePaste,
+    handleTextSubmit,
+  } = useSourceImport({
+    activeSampleId,
+    busy,
+    currentCatalogResult,
+    discardCompareBaseline,
+    history,
+    historyRef,
+    pendingImportPerformanceRef: pendingImportPerformance,
+    project,
+    rawSvgDraft,
+    setActiveCatalogResult,
+    setBackgroundDraft,
+    setBackgroundError,
+    setBackgroundImageError,
+    setCatalogAction,
+    setError,
+    setHistory,
+    setRawSvgError,
+    setReadOnlyProject,
+    setSelectingExampleId,
+    setSourceDragActive,
+    setSourceImporting,
+    setSourceView,
+    sourceDragDepthRef: sourceDragDepth,
+    sourceIcons,
+    sourceImporting,
+    sourceImportingRef,
+    textDraft,
+    textDraftLifecycle,
+    textFontId,
+    updateStatus,
+    userActionGenerationRef: userActionGeneration,
+    wt,
+  })
+
+  const {
+    activateGalleryScenario,
+    activatePreviewScene,
+    activateSourceView,
+    handleBrowseIcons,
+    handleExitCompare,
+    handleGalleryScenarioKeyDown,
+    handleLayersNavigation,
+    handlePreviewSceneKeyDown,
+    handleSourceTabKeyDown,
+    handleStartCompare,
+    handleUpdateCompareBaseline,
+  } = useWorkbenchNavigation({
+    focusLayersDestination,
+    activeScope,
+    activeTarget,
+    busy,
+    clearSourceDragState,
+    compareAvailable,
+    compareBaseline,
+    compareMatchesCurrent,
+    customizeOpen,
+    dispatchWorkbenchCommandRef,
+    layersBackgroundOwnerScope,
+    layersBackgroundState,
+    layersForegroundOwnerScope,
+    layersForegroundState,
+    pendingCompareEntryFocusRef: pendingCompareEntryFocus,
+    pendingCompareFocusRef: pendingCompareFocus,
+    pendingLayersFocusRef: pendingLayersFocus,
+    previewSceneRefsRef: previewSceneRefs,
+    project,
+    scenarioGalleryRefsRef: scenarioGalleryRefs,
+    setActiveTarget,
+    setCompareBaseline,
+    setCustomizeOpen,
+    setPreviewScene,
+    setSelectedScenarioId,
+    setSourceView,
+    setTargetScopes,
+    sourceTabRefsRef: sourceTabRefs,
+    sourceViewGenerationRef: sourceViewGeneration,
+    updateStatus,
+  })
+
+
+  const {
+    handleCancelExport,
+    handleCancelExtras,
+    handleCloseDownloadReview,
+    handleConfirmDownloadReview,
+    handleContinueWarningReview,
+    handleDownload,
+    handleDownloadExtras,
+    handleDownloadReviewTreeFocus,
+    handleGenerateExtras,
+    handlePrepareAgain,
+    handleReviewDownload,
+    handleReviewWarning,
+  } = useDownloadActions({
+    activeExtrasBundleState,
+    busy,
+    delivery,
+    extrasGenerateButtonRef,
+    extrasPngEnabled,
+    extrasService,
+    extrasSizeDraft,
+    extrasSvgEnabled,
+    extrasWebpEnabled,
+    historyRef,
+    project,
+    pwa,
+    setError,
+    setExtrasBundleState,
+    setExtrasHeartbeat,
+    setExtrasProgress,
+    updateStatus,
+  })
+
+  const {
+    handleDoctorFix,
+  } = useDoctorFix({
+    activeTarget,
+    activity,
+    customizeOpen,
+    delivery,
+    doctorResult,
+    pendingDoctorFixRef: pendingDoctorFix,
+    setDoctorFixRevision,
+    targetScopes,
+  })
+
+  const {
+    handleApplyUpdate,
+    handleClearProject,
+    handleCopyDiagnostics,
+    handleOpenProject,
+    handleSaveProject,
+    handleShareProject,
+  } = useProjectFileActions({
+    activeTarget,
+    busy,
+    clearSupersededSourceImport,
+    delivery,
+    discardCompareBaseline,
+    doctorIssues,
+    doctorState,
+    project,
+    projectShareAdapter,
+    pwa,
+    readOnlyProject,
+    recovery,
+    setActiveTarget,
+    setActivity,
+    setBackgroundDraft,
+    setBackgroundError,
+    setBackgroundImageError,
+    setCustomizeOpen,
+    setError,
+    setHistory,
+    setReadOnlyProject,
+    setSavedProject,
+    setSelectingExampleId,
+    setShareReturnFocusRevision,
+    setSourceView,
+    setTargetScopes,
+    setUpdateError,
+    shareReturnFocusPendingRef: shareReturnFocusPending,
+    sourceImportingRef,
+    sourceViewGenerationRef: sourceViewGeneration,
+    suppressRecoverySave,
+    textDraftDirty,
+    textDraftLifecycle,
+    updateBlocker,
+    updateStatus,
+    userActionGenerationRef: userActionGeneration,
+    wt,
+  })
+
+  const {
+    activeRecipeFor,
+    beginRecipeNumericEdit,
+    cancelRecipeNumericEdit,
+    displayRecipePresetDiffValue,
+    editProjectRecipe,
+    finishRecipeNumericEdit,
+    handleApplyRecipePreset,
+    handleExtractAssets,
+    handleForegroundChange,
+    handleForegroundEffectChange,
+    handleForegroundPointerDown,
+    handleForegroundPointerEnd,
+    handleRecipePresetSelection,
+    handleRedo,
+    handleTrimChange,
+    handleUndo,
+  } = useRecipeEditing({
+    activeTarget,
+    busy,
+    clearSupersededSourceImport,
+    discardCompareBaseline,
+    editingScope,
+    foregroundEffect,
+    history,
+    historyRef,
+    pendingArtifactGalleryQualificationEditRef: pendingArtifactGalleryQualificationEdit,
+    pendingPreviewPerformanceRef: pendingPreviewPerformance,
+    project,
+    readOnlyProject,
+    recipeNumericDraft,
+    recipeNumericEditingRef: recipeNumericEditing,
+    recoverySaveEpochRef: recoverySaveEpoch,
+    selectedRecipePreset,
+    setActiveTarget,
+    setBackgroundDraft,
+    setBackgroundError,
+    setBackgroundImageError,
+    setCustomizeOpen,
+    setError,
+    setHistory,
+    setRecipeNumericDraft,
+    setRecipePresetLoading,
+    setRecoverySaveRevision,
+    setSelectedRecipePreset,
+    setSelectingExampleId,
+    setSourceView,
+    skipRecipeRecoveryProjectRef: skipRecipeRecoveryProject,
+    textDraftLifecycle,
+    updateStatus,
+    userActionGenerationRef: userActionGeneration,
+    wt,
+  })
+
+  const {
+    commitBackgroundColor,
+    commitBackgroundFit,
+    commitBackgroundKind,
+    displayedBackgroundColor,
+    handleBackgroundAngleChange,
+    handleBackgroundImage,
+    handleBackgroundPositionChange,
+  } = useBackgroundEditing({
+    activeRecipeFor,
+    background,
+    backgroundDraft,
+    backgroundImageInputRef,
+    busy,
+    clearSupersededSourceImport,
+    editProjectRecipe,
+    project,
+    setActivity,
+    setBackgroundDraft,
+    setBackgroundError,
+    setBackgroundImageError,
+    setHistory,
+    setSelectingExampleId,
+    updateStatus,
+    userActionGenerationRef: userActionGeneration,
+  })
+
+  const {
+    activateTarget,
+    beginArtifactGallerySelection,
+    handleCustomizeTarget,
+    handleDarkTransparentBackground,
+    handleIosAppearanceEnabled,
+    handleLegacyShapeChange,
+    handleResetTarget,
+    handleResetTargetScope,
+    handleTargetEnabled,
+    handleTargetPreviewKeyDown,
+    handleTargetScope,
+    targetDiagnosticLabel,
+    targetDiagnosticState,
+  } = useTargetControls({
+    activeScope,
+    activeTarget,
+    artifactGallerySelectionFramesRef: artifactGallerySelectionFrames,
+    busy,
+    compactEditing,
+    customizeOpen,
+    delivery,
+    dispatchWorkbenchCommandRef,
+    doctorIssues,
+    doctorState,
+    editProjectRecipe,
+    pendingArtifactGallerySelectionRef: pendingArtifactGallerySelection,
+    pendingTargetFocusRef: pendingTargetFocus,
+    project,
+    setActiveTarget,
+    setBackgroundDraft,
+    setBackgroundError,
+    setBackgroundImageError,
+    setCustomizeOpen,
+    setHistory,
+    setTargetScopes,
+    targetButtonRefsRef: targetButtonRefs,
+    targetCustomizeButtonRefsRef: targetCustomizeButtonRefs,
+    targetScopes,
+    updateStatus,
+    wt,
+  })
+
+  const {
+    closeWorkbenchHelp,
+    dispatchWorkbenchCommand,
+  } = useWorkbenchCommands({
+    activateGalleryScenario,
+    activateTarget,
+    activeDownloadReview,
+    activeTextUnready,
+    busy,
+    compareAvailable,
+    compareBaseline,
+    compareMatchesCurrent,
+    doctorHeadingRef,
+    downloadReviewHeadingRef,
+    handleExitCompare,
+    handleRedo,
+    handleSaveProject,
+    handleStartCompare,
+    handleUndo,
+    handleUpdateCompareBaseline,
+    helpButtonRef,
+    helpOpen,
+    helpReturnFocusRef,
+    history,
+    project,
+    projectOpenInputRef,
+    setDoctorExpanded,
+    setHelpOpen,
+    textDraftDirty,
+    updateStatus,
+  })
+
+  // Latest-dispatch ref for the global shortcut listener and target controls; unchanged from the pre-split App.
+  // eslint-disable-next-line react-hooks/refs
   dispatchWorkbenchCommandRef.current = dispatchWorkbenchCommand
 
   useLayoutEffect(() => {
@@ -2726,6 +1523,7 @@ export function App({
     window.addEventListener('keydown', handleGlobalWorkbenchShortcut)
     return () => window.removeEventListener('keydown', handleGlobalWorkbenchShortcut)
   }, [workbenchPlatform])
+
 
   function overrideFieldMarker(
     section: 'background' | 'foreground',
