@@ -3267,7 +3267,7 @@ test('renders, persists, and delivers deterministic foreground effects without c
   ])
 
   await page.getByRole('group', { name: 'Effect' }).getByText('None', { exact: true }).click()
-  await expect(page.getByText('Ready to validate')).toBeVisible()
+  await expect(page.getByText('Checks run when you download')).toBeVisible()
   await page.getByLabel('Open Project').setInputFiles({
     name: 'effect.icon-project',
     mimeType: 'application/vnd.icon-project+zip',
