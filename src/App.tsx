@@ -9,9 +9,8 @@ import {
 import styles from './App.module.css'
 import { exportService } from './export/export-project'
 import { createExtrasService } from './export/extras-service'
-import { type DoctorIssue } from './diagnostics/issues'
 import { createLivePreflightSnapshot } from './diagnostics/live-preflight'
-import type { BackgroundRecipe, CatalogLicense, Color, ForegroundRecipe, ImportedSource, ProjectDocument, Target } from './model/types'
+import type { Color, ForegroundRecipe, ProjectDocument, Target } from './model/types'
 import {
   type ReadOnlyProjectOpenResult,
 } from './project-file/icon-project'
@@ -44,23 +43,16 @@ import { iconifySourceIconRegistry } from './source-icons/iconify-registry'
 import { compileCatalogSource } from './source-icons/compiler'
 import {
   createTranslator,
-  displayLocaleOptions,
   localizedMessage,
-  translateLocalizedMessage,
 } from './presentation/display-locale'
 import {
-  readSystemAppearance,
-} from './presentation/appearance-preference'
-import {
   createWorkbenchTranslator,
-  translateStoredWorkbenchMessage,
   workbenchMessage,
 } from './presentation/workbench-messages'
 import { projectDownloadReview } from './presentation/download-review'
 import { isBrowserDisplayableArtifact, projectArtifactGallery, type ArtifactGalleryProjection } from './presentation/artifact-gallery'
 import { useArtifactPreview } from './presentation/use-artifact-preview'
-import { useDeliveryLifecycle } from './presentation/use-delivery-lifecycle'
-import { reconcileDownloadReviewTreeItemId, type DoctorState, type DeliveryEvent } from './presentation/delivery-lifecycle'
+import { reconcileDownloadReviewTreeItemId, type DoctorState } from './presentation/delivery-lifecycle'
 import type { ScenarioGalleryId } from './presentation/scenario-gallery'
 import {
   type WorkbenchCommand,
@@ -84,8 +76,7 @@ import type { RecipeNumericSharedProps } from './workbench/app/RecipeNumericInpu
 import {
   type RecipeNumericDraft,
 } from './workbench/app/recipe-numeric'
-import { targetRecipeEditor, androidAdaptiveSpec, webMaskableSafeZone } from './workbench/app/platform-fixtures'
-import type { LivePreflightState } from './workbench/app/live-preflight-state'
+import { targetRecipeEditor } from './workbench/app/platform-fixtures'
 import { scenarioGalleryScenarios } from './workbench/app/scenario-catalog'
 import type { BackgroundColorField, BackgroundDraft, BackgroundFieldError, WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench/app/workbench-types'
 import { PublicFooter } from './workbench/app/PublicFooter'
@@ -117,7 +108,6 @@ import { PreviewStage } from './workbench/app/PreviewStage'
 import type { PendingDoctorFix, PendingArtifactGallerySelection } from './workbench/app/pending-state'
 import { useDoctorFix } from './workbench/app/use-doctor-fix'
 import { useSourceImport } from './workbench/app/use-source-import'
-import { triggerDownload } from './workbench/app/trigger-download'
 import { useDownloadActions } from './workbench/app/use-download-actions'
 import {
   targets,
@@ -127,7 +117,6 @@ import {
   defaultSourceFontId,
   defaultSourceTextSpacing,
   defaultTargetScopes,
-  targetScopeMessageIds,
   hasProjectGestureChange,
 } from './workbench/app/app-defaults'
 import { useProjectFileActions } from './workbench/app/use-project-file-actions'
@@ -146,6 +135,13 @@ import { usePreviewCanvasRender } from './workbench/app/use-preview-canvas-rende
 import { useDoctorFixProgress } from './workbench/app/use-doctor-fix-progress'
 import { useArtifactGallerySelectionTiming } from './workbench/app/use-artifact-gallery-selection-timing'
 import { useCatalogBrowsing } from './workbench/app/use-catalog-browsing'
+import { WorkbenchHeader } from './workbench/app/WorkbenchHeader'
+import { SceneFrame } from './workbench/app/SceneFrame'
+import { CalibrationLegend } from './workbench/app/CalibrationLegend'
+import { deriveDoctorPresentation } from './workbench/app/doctor-presentation'
+import { useLivePreflight } from './workbench/app/use-live-preflight'
+import { createWorkbenchDisplay } from './workbench/app/workbench-display'
+import { useWorkbenchDelivery } from './workbench/app/use-workbench-delivery'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -231,7 +227,6 @@ export function App({
   const [recipePresetLoading, setRecipePresetLoading] = useState(false)
   const [status, setStatus] = useState<WorkbenchStatus>(() => localizedMessage('status.chooseSource'))
   const [otherActivity, setActivity] = useState<WorkbenchActivity>()
-  const [livePreflightState, setLivePreflightState] = useState<LivePreflightState>()
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [shareReturnFocusRevision, setShareReturnFocusRevision] = useState(0)
   const [selectedArtifactIdentity, setSelectedArtifactIdentity] = useState<string>()
@@ -318,119 +313,49 @@ export function App({
     statusGeneration.current += 1
     setStatus(value)
   }, [])
-  function receiveDeliveryEvent(event: DeliveryEvent) {
-    switch (event.kind) {
-      case 'reset':
-      case 'inspection-changed':
-        setSelectedArtifactIdentity(undefined)
-        break
-      case 'preparing':
-        pendingArtifactGalleryQualificationEdit.current = undefined
-        setError((current) => current?.surface === 'doctor' ? undefined : current)
-        break
-      case 'download-started':
-        pendingDownloadReviewFocus.current = true
-        setError(undefined)
-        break
-      case 'review-dismissed':
-        pendingDownloadReviewFocus.current = false
-        if (event.destination) window.setTimeout(() => {
-          const destination = event.destination === 'critical-update' ? criticalUpdateNoticeRef : downloadButtonRef
-          destination.current?.focus({ preventScroll: true })
-        }, 0)
-        break
-      case 'failed':
-        if (event.downloading) pendingDoctorFocus.current = true
-        setError({ surface: 'doctor', message: event.error instanceof Error ? event.error.message : workbenchMessage('error.export') })
-        updateStatus(workbenchMessage('status.exportStopped'))
-        break
-      case 'downloaded':
-        pendingDoctorFocus.current = true
-        updateStatus(localizedMessage('status.downloaded', { filename: event.filename, artifactCount: event.artifactCount }))
-        break
-      case 'warning-review':
-        updateStatus(workbenchMessage('status.warningReview', { count: event.count }))
-        break
-      default: {
-        const messages = {
-          'review-ready': 'status.downloadReviewReady',
-          'review-confirmed': 'status.downloadReviewConfirmed',
-          'warning-continued': 'status.warningContinued',
-          cancelled: 'status.exportCancelled',
-          blocked: 'status.exportBlocked',
-        } as const
-        updateStatus(workbenchMessage(messages[event.kind]))
-      }
-    }
-  }
-  useLayoutEffect(() => {
-    historyRef.current = history
-  }, [history])
-  // The lifecycle reads these refs when it syncs, not to render output; kept as-is from the pre-split App.
-  // eslint-disable-next-line react-hooks/refs
-  const [delivery, deliverySnapshot] = useDeliveryLifecycle({
-    project: history?.present,
-    target: activeTarget,
-    editing: hasProjectGestureChange(history),
-    canExport: () => pwa.updatePolicy.state !== 'blocked' && pwa.canExport(),
-    // eslint-disable-next-line react-hooks/refs
-    qualificationStartedAt: pendingArtifactGalleryQualificationEdit.current?.startedAt,
-  }, {
+
+  const {
+    activity,
+    artifactGallery,
+    delivery,
+    deliverySnapshot,
+    doctorResult,
+    downloadReview,
+    warningReview,
+  } = useWorkbenchDelivery({
+    activeTarget,
+    criticalUpdateNoticeRef,
+    downloadButtonRef,
     exporter,
-    handoff: (result) => triggerDownload(result.bytes, result.filename, 'application/zip'),
-    onEvent: receiveDeliveryEvent,
-    isProjectCurrent: (candidate) => historyRef.current?.present === candidate,
+    history,
+    historyRef,
+    otherActivity,
+    pendingArtifactGalleryQualificationEditRef: pendingArtifactGalleryQualificationEdit,
+    pendingDoctorFocusRef: pendingDoctorFocus,
+    pendingDownloadReviewFocusRef: pendingDownloadReviewFocus,
+    pwa,
+    setError,
+    setSelectedArtifactIdentity,
+    updateStatus,
   })
-  const { doctor: doctorResult, gallery: artifactGallery, downloadReview, warningReview } = deliverySnapshot
-  const activity = deliverySnapshot.downloading ? 'export' : otherActivity
+
 
   const t = createTranslator(displayLocale)
   const wt = createWorkbenchTranslator(displayLocale)
   const workbenchPlatform = currentWorkbenchPlatform()
-  const displayWorkbenchCopy = (copy: WorkbenchCopy): string => (
-    typeof copy === 'string'
-      ? copy
-      : 'kind' in copy
-        ? translateStoredWorkbenchMessage(displayLocale, copy)
-        : translateLocalizedMessage(displayLocale, copy)
-  )
-  const displayTargetScopeLabel = (scope: TargetScope): string => wt(targetScopeMessageIds[scope])
-  const displayTargetScopeParentLabel = (target: Target, scope: TargetScope): string => {
-    if ((target === 'android' && scope === 'adaptive')
-      || (target === 'ios' && scope === 'any')
-      || (target === 'web' && scope === 'base')) return wt('targets.sharedParent')
-    if (target === 'android') return wt('scope.adaptive')
-    if (target === 'ios') return wt('scope.any')
-    return wt('scope.base')
-  }
-  const displayCatalogLicenseLabel = (license: CatalogLicense): string => (
-    license.status === 'known' ? license.spdxId ?? license.name : wt('source.licenseUnavailable')
-  )
-  const displaySourceAssetDetail = (source: ImportedSource): string => {
-    if (source.kind === 'catalog') {
-      return source.canonicalAsset.kind === 'path-only-svg'
-        ? wt('source.detail.catalogPaths', { count: source.canonicalAsset.paths.length })
-        : wt('source.detail.catalogElements', { count: source.canonicalAsset.elementCount })
-    }
-    return source.kind === 'path-only-svg'
-      ? wt('source.detail.paths', { count: source.paths.length })
-      : source.kind === 'text'
-        ? wt('source.detail.text', { width: source.canonicalAsset.width, height: source.canonicalAsset.height })
-        : source.kind === 'safe-svg'
-          ? wt('source.detail.svgElements', { count: source.elementCount })
-          : wt('source.detail.raster', { width: source.width, height: source.height })
-  }
-  const displayBackgroundAlphaSummary = (value: BackgroundRecipe): string => {
-    if (value.kind === 'solid') return wt('background.alpha', { value: alphaPercentage(value.color.alpha) })
-    if (value.kind === 'linear-gradient') {
-      const start = alphaPercentage(value.startColor.alpha)
-      const end = alphaPercentage(value.endColor.alpha)
-      return start === end
-        ? wt('background.alpha', { value: start })
-        : wt('background.alphaRange', { start, end })
-    }
-    return wt('background.imageAlpha')
-  }
+
+  const {
+    displayBackgroundAlphaSummary,
+    displayCatalogLicenseLabel,
+    displaySourceAssetDetail,
+    displayTargetScopeLabel,
+    displayTargetScopeParentLabel,
+    displayWorkbenchCopy,
+  } = createWorkbenchDisplay({
+    displayLocale,
+    wt,
+  })
+
 
   useCatalogBrowsing({
     catalogCategory,
@@ -458,6 +383,8 @@ export function App({
 
   const project: ProjectDocument | undefined = history?.present
 
+
+
   const {
     activeExtrasBundleState,
     extrasHeartbeat,
@@ -478,22 +405,15 @@ export function App({
     project,
   })
 
-  useEffect(() => {
-    if (!project) return undefined
-    let active = true
-    // Live Preflight is an external snapshot request; publish pending at its project boundary.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLivePreflightState({ state: 'pending', project })
-    void createLivePreflight(project).then(
-      (snapshot) => {
-        if (active) setLivePreflightState({ state: 'ready', project, snapshot })
-      },
-      () => {
-        if (active) setLivePreflightState({ state: 'rejected', project })
-      },
-    )
-    return () => { active = false }
-  }, [createLivePreflight, project])
+  const {
+    currentLivePreflight,
+    livePreflightDotClass,
+    preflightDetailsVisible,
+    setPreflightDetailsVisible,
+  } = useLivePreflight({
+    createLivePreflight,
+    project,
+  })
 
   const enabledSupportedTargets = project ? enabledSupportedTargetsFor(project) : []
   const { singleColumn: singleColumnLayout, compactEditing } = useSingleColumnLayout(() => {
@@ -1567,47 +1487,6 @@ export function App({
   const activeScopeName = displayTargetScopeLabel(activeScope)
   const activeSceneMessageId = previewScenes.find((scene) => scene.id === previewScene)?.messageId
   const activeSceneName = activeSceneMessageId ? t(activeSceneMessageId) : previewScene
-  const renderCalibrationOverlay = () => (
-    <>
-      {calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
-        <div className={styles.calibrationOverlay} role="group" aria-label={wt('preview.androidGuides')}>
-          <span
-            className={`${styles.calibrationShape} ${styles.androidMaskedViewport}`}
-            role="img"
-            aria-label={wt('preview.androidViewportGuide')}
-            style={{
-              width: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
-              height: `${androidAdaptiveSpec.maskedViewportDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
-            }}
-          />
-          <span
-            className={`${styles.calibrationShape} ${styles.androidSafeZone}`}
-            role="img"
-            aria-label={wt('preview.androidSafeGuide')}
-            style={{
-              width: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
-              height: `${androidAdaptiveSpec.guaranteedSafeZoneDp / androidAdaptiveSpec.layerCanvasDp * 100}%`,
-            }}
-          />
-        </div>
-      ) : null}
-      {calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
-        <div className={styles.calibrationOverlay} role="group" aria-label={wt('preview.webGuides')}>
-          <span
-            className={`${styles.calibrationShape} ${styles.webSafeZone}`}
-            role="img"
-            aria-label={wt('preview.webSafeGuide')}
-            style={{
-              left: `${webMaskableSafeZone.centerXRatio * 100}%`,
-              top: `${webMaskableSafeZone.centerYRatio * 100}%`,
-              width: `${webMaskableSafeZone.radiusOfMinimumDimensionRatio * 200}%`,
-              height: `${webMaskableSafeZone.radiusOfMinimumDimensionRatio * 200}%`,
-            }}
-          />
-        </div>
-      ) : null}
-    </>
-  )
   const renderSceneFrame = (
     reference: typeof canvasRef,
     canvasLabel: string,
@@ -1615,60 +1494,30 @@ export function App({
     includeGuidance: boolean,
     calibrationLegendNode?: ReactNode,
   ) => (
-    <div
-      className={`${styles.sceneFrame} ${previewScene === 'home-screen' ? styles.homeScreenScene : styles.canvasScene}`}
-      data-testid={testId}
-      data-scenario={activeScenarioId}
-    >
-      {previewScene === 'home-screen' ? (
-        <div className={styles.homeScreenContext} aria-hidden="true">
-          {Array.from({ length: 6 }, (_, index) => <span key={index} />)}
-        </div>
-      ) : null}
-      <div className={styles.previewSurface}>
-        <canvas
-          ref={reference}
-          className={styles.previewCanvas}
-          role="img"
-          aria-label={canvasLabel}
-          aria-describedby={error?.surface === 'preview' ? 'preview-error' : undefined}
-        />
-        {renderCalibrationOverlay()}
-      </div>
-      {calibrationLegendNode}
-      {includeGuidance ? previewScene === 'home-screen' ? (
-        <p
-          className={styles.homeScreenGuidance}
-          role="note"
-          aria-label={t('preview.guidance.home')}
-        >
-          {t('preview.guidance.home')}
-        </p>
-      ) : (
-        <p
-          className={styles.canvasPrecision}
-          role="note"
-          aria-label={t('preview.guidance.canvas')}
-        >
-          {t('preview.guidance.canvas')}
-        </p>
-      ) : null}
-    </div>
+    <SceneFrame
+      activeScenarioId={activeScenarioId}
+      calibrationGuideContext={calibrationGuideContext}
+      calibrationGuidesVisible={calibrationGuidesVisible}
+      calibrationLegendNode={calibrationLegendNode}
+      canvasLabel={canvasLabel}
+      error={error}
+      includeGuidance={includeGuidance}
+      previewScene={previewScene}
+      reference={reference}
+      t={t}
+      testId={testId}
+      wt={wt}
+    />
   )
-  const calibrationLegend = calibrationGuidesVisible && calibrationGuideContext === 'android-adaptive' ? (
-    <div className={styles.calibrationLegend} role="note" aria-label={wt('preview.androidLegend')}>
-      <span>{wt('preview.androidLegendContext')}</span>
-      <span><i className={styles.solidKey} />{wt('preview.androidLegendViewport')}</span>
-      <span><i className={styles.dashedKey} />{wt('preview.androidLegendSafe')}</span>
-      <span>{wt('preview.androidLegendCaveat')}</span>
-    </div>
-  ) : calibrationGuidesVisible && calibrationGuideContext === 'web-maskable' ? (
-    <div className={styles.calibrationLegend} role="note" aria-label={wt('preview.webLegend')}>
-      <span>{wt('preview.webLegendContext')}</span>
-      <span><i className={styles.dashedKey} />{wt('preview.webLegendSafe')}</span>
-      <span>{wt('preview.webLegendCaveat')}</span>
-    </div>
-  ) : null
+
+  const calibrationLegend = (
+    <CalibrationLegend
+      calibrationGuideContext={calibrationGuideContext}
+      calibrationGuidesVisible={calibrationGuidesVisible}
+      wt={wt}
+    />
+  )
+
   const artifactGalleryPanel = project && activeArtifactGallery ? (
     <ArtifactGalleryPanel
       activeArtifactGallery={activeArtifactGallery}
@@ -1865,52 +1714,22 @@ export function App({
     />
   ) : null
 
-  const doctorPresentation = !project
-    ? { indicator: styles.doctorIdle, label: t('doctor.waiting') }
-    : doctorState === 'validating'
-      ? { indicator: styles.doctorIdle, label: t('doctor.validating') }
-      : doctorState === 'reviewing'
-        ? { indicator: styles.doctorWarning, label: t('doctor.reviewing') }
-        : doctorState === 'passed'
-          ? { indicator: styles.doctorReady, label: t('doctor.passed') }
-          : doctorState === 'passed-with-warnings'
-            ? { indicator: styles.doctorWarning, label: t('doctor.passedWarnings') }
-            : doctorState === 'failed'
-              ? {
-                  indicator: styles.doctorError,
-                  label: t('doctor.failed', { phase: activeDoctorResult?.phase ?? 'validate' }),
-                }
-              : { indicator: styles.doctorIdle, label: t('doctor.ready') }
-
-  const doctorIssueCounts = {
-    error: doctorIssues.filter((issue) => issue.severity === 'error').length,
-    warning: doctorIssues.filter((issue) => issue.severity === 'warning').length,
-    info: doctorIssues.filter((issue) => issue.severity === 'info').length,
-  }
-  const doctorIssueTargets: readonly Readonly<{ id: DoctorIssue['target']; label: string }>[] = [
-    ...targets.map((target) => ({ id: target.id, label: target.name })),
-    { id: 'export', label: wt('doctor.exportGroup') },
-  ]
-  const doctorIssueGroups = doctorIssueTargets.flatMap(({ id, label }) => {
-    const issues = doctorIssues.filter((issue) => issue.target === id)
-    if (issues.length === 0) return []
-    return [{ target: id, label, issues }]
+  const {
+    doctorDetailsVisible,
+    doctorIssueCounts,
+    doctorIssueGroups,
+    doctorPresentation,
+  } = deriveDoctorPresentation({
+    activeDoctorResult,
+    doctorExpanded,
+    doctorIssues,
+    doctorState,
+    error,
+    project,
+    singleColumnLayout,
+    t,
+    wt,
   })
-  const doctorRequiresDetails = error?.surface === 'doctor'
-    || doctorState === 'reviewing'
-    || doctorState === 'passed-with-warnings'
-    || doctorState === 'failed'
-  const doctorDetailsVisible = singleColumnLayout || doctorExpanded || doctorRequiresDetails
-  const [preflightDetailsVisible, setPreflightDetailsVisible] = useState(false)
-
-  const currentLivePreflight = livePreflightState?.project === project
-    ? livePreflightState
-    : undefined
-  const livePreflightDotClass = currentLivePreflight?.state === 'rejected'
-    ? styles.doctorError
-    : currentLivePreflight?.state === 'ready' && currentLivePreflight.snapshot.issues.length > 0
-      ? styles.doctorWarning
-      : styles.doctorIdle
   const livePreflightPanel = project ? (
     <LivePreflightPanel
       currentLivePreflight={currentLivePreflight}
@@ -1956,91 +1775,32 @@ export function App({
 
   const publicInformation = <PublicFooter wt={wt} />
 
+  const appBar = (
+    <WorkbenchHeader
+      activeDownloadReview={activeDownloadReview}
+      appearancePreference={appearancePreference}
+      busy={busy}
+      dispatchWorkbenchCommand={dispatchWorkbenchCommand}
+      displayLocale={displayLocale}
+      downloadButton={downloadButton}
+      helpButtonRef={helpButtonRef}
+      helpOpen={helpOpen}
+      history={history}
+      projectActions={projectActions}
+      pwa={pwa}
+      setAppearancePreference={setAppearancePreference}
+      setDisplayLocale={setDisplayLocale}
+      setSystemAppearance={setSystemAppearance}
+      singleColumnLayout={singleColumnLayout}
+      t={t}
+      wt={wt}
+    />
+  )
+
+
   return (
     <div className={styles.shell}>
-      <header className={styles.appBar}>
-        <span className={styles.brand}>Icon</span>
-        <h1 id="workbench-title" className={styles.visuallyHidden}>{t('workbench.title')}</h1>
-        <span className={styles.phase} aria-live="polite">
-          {pwa.offline
-            ? wt('workbench.offline')
-            : pwa.offlineReady && !pwa.registrationFailed
-              ? wt('workbench.offlineReady')
-              : t('workbench.online')}
-        </span>
-          <div className={styles.appActions} aria-label={t('workbench.actions')}>
-          {projectActions}
-          {activeDownloadReview ? (
-            <button
-              className={styles.toolbarButton}
-              type="button"
-              onClick={(event) => dispatchWorkbenchCommand(
-                { id: 'download-review.open' },
-                'visible',
-                event.currentTarget,
-              )}
-            >
-              {wt('commands.downloadReview.open')}
-            </button>
-          ) : null}
-          <button
-            className={styles.toolbarButton}
-            type="button"
-            onClick={(event) => dispatchWorkbenchCommand({ id: 'history.undo' }, 'visible', event.currentTarget)}
-            disabled={busy || Boolean(history?.gestureStart) || !history?.past.length}
-          >
-            {t('history.undo')}
-          </button>
-          <button
-            className={styles.toolbarButton}
-            type="button"
-            onClick={(event) => dispatchWorkbenchCommand({ id: 'history.redo' }, 'visible', event.currentTarget)}
-            disabled={busy || Boolean(history?.gestureStart) || !history?.future.length}
-          >
-            {t('history.redo')}
-          </button>
-          <div className={styles.commandSeg} role="group" aria-label={wt('appearance.control.label')}>
-            {(['system', 'light', 'dark'] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={appearancePreference === option}
-                onClick={() => {
-                  if (option === 'system') {
-                    setSystemAppearance(readSystemAppearance())
-                  }
-                  setAppearancePreference(option)
-                }}
-              >
-                {wt(option === 'system' ? 'appearance.system' : option === 'light' ? 'appearance.light' : 'appearance.dark')}
-              </button>
-            ))}
-          </div>
-          <div className={styles.commandSeg} role="group" aria-label={t('locale.control.label')}>
-            {displayLocaleOptions.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={displayLocale === option.id}
-                onClick={() => setDisplayLocale(option.id)}
-              >
-                {option.id === 'en' ? 'EN' : '中文'}
-              </button>
-            ))}
-          </div>
-          {singleColumnLayout ? null : downloadButton}
-          <button
-            ref={helpButtonRef}
-            className={styles.toolbarButton}
-            type="button"
-            aria-label={wt('commands.help.title')}
-            disabled={helpOpen || Boolean(activeDownloadReview)}
-            onClick={(event) => dispatchWorkbenchCommand({ id: 'help.open' }, 'visible', event.currentTarget)}
-          >
-            ?
-          </button>
-        </div>
-      </header>
+      {appBar}
 
       {systemNotice}
 
