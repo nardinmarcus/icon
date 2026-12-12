@@ -2069,7 +2069,7 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
     expect(bytes.byteLength).toBe(artifact.byteLength)
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(artifact.sha256)
   }
-  await expect(page.getByRole('status')).toContainText('28 verified artifacts')
+  await expect(page.getByRole('status')).toContainText('28 icon files + Icon Doctor report')
   await expect(page.getByText('Last export passed')).toBeVisible()
   const objectUrlLedger = await page.evaluate(() => (
     (window as typeof window & {
@@ -3568,7 +3568,7 @@ test('enables and delivers explicit iOS Dark and Tinted appearance variants', as
     expect.objectContaining({ scope: 'dark', delivery: 'mvp', enabled: true }),
     expect.objectContaining({ scope: 'tinted', delivery: 'mvp', enabled: true }),
   ])
-  await expect(page.getByRole('status')).toContainText('30 verified artifacts')
+  await expect(page.getByRole('status')).toContainText('30 icon files + Icon Doctor report')
 })
 
 test('keeps the mobile workflow DOM order aligned with its fixed export rail', async ({ page }) => {

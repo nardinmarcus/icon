@@ -339,7 +339,7 @@ const english = {
   'targets.mobileOverrides': ({ fields, scopes }) => `${fields} custom ${Number(fields) === 1 ? 'field' : 'fields'} across ${scopes} ${Number(scopes) === 1 ? 'scope is' : 'scopes are'} preserved. `,
   'targets.noOverrides': () => 'No target overrides. ',
   'targets.mobileHelp': () => 'Edit overrides at 900px or wider.',
-  'targets.state.notChecked': () => 'Not checked',
+  'targets.state.notChecked': () => 'Not checked yet',
   'targets.state.excluded': () => 'Excluded',
   'targets.state.validating': () => 'Validating',
   'targets.state.review': () => 'Review',
@@ -417,7 +417,7 @@ const english = {
   'gallery.doctorReviewing': () => 'Icon Doctor is reviewing warnings.',
   'gallery.doctorPassed': () => 'Icon Doctor passed after Download.',
   'gallery.doctorFailed': () => 'Icon Doctor found blocking issues.',
-  'gallery.summary': ({ count }) => `${count} files for this platform`,
+  'gallery.summary': ({ target, count }) => `${target} · ${count} ${count === 1 ? 'file' : 'files'}`,
   'gallery.status.compiling': () => 'Compiling',
   'gallery.status.compiled': () => 'Compiled',
   'gallery.status.failed': () => 'Failed',
@@ -734,7 +734,7 @@ type ParameterizedWorkbenchMessageValues = {
   'scenario.authority.webSizes': Readonly<{ sizes: string }>
   'scenario.authority.webPwa': Readonly<{ sizes: string; purpose: 'any' | 'maskable'; safeZone: number | undefined }>
   'scenario.authority.macosAppIcon': Readonly<{ pointSizes: string; scales: string; slotCount: number }>
-  'gallery.summary': Readonly<{ count: number }>
+  'gallery.summary': Readonly<{ target: string; count: number }>
   'gallery.previewAlt': Readonly<{ path: string }>
   'source.selected.provider': Readonly<{ provider: string }>
   'source.results.none': Readonly<{ offline: boolean }>
@@ -1047,7 +1047,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'targets.mobileOverrides': ({ fields, scopes }) => `已保留 ${scopes} 个范围中的 ${fields} 个自定义字段。`,
   'targets.noOverrides': () => '没有目标覆盖。',
   'targets.mobileHelp': () => '请在 900px 或更宽的窗口中编辑覆盖。',
-  'targets.state.notChecked': () => '未检查',
+  'targets.state.notChecked': () => '尚未检查',
   'targets.state.excluded': () => '已排除',
   'targets.state.validating': () => '正在验证',
   'targets.state.review': () => '待复核',
@@ -1125,7 +1125,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'gallery.doctorReviewing': () => 'Icon Doctor 正在复核警告。',
   'gallery.doctorPassed': () => 'Icon Doctor 已在下载后通过。',
   'gallery.doctorFailed': () => 'Icon Doctor 发现了阻断问题。',
-  'gallery.summary': ({ count }) => `当前平台 ${count} 个文件`,
+  'gallery.summary': ({ target, count }) => `${target} · ${count} 个文件`,
   'gallery.status.compiling': () => '编译中',
   'gallery.status.compiled': () => '已编译',
   'gallery.status.failed': () => '失败',
