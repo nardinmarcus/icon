@@ -19,29 +19,23 @@ import { browserProjectShareAdapter } from './project-file/browser-project-share
 import { type ProjectShareAdapter } from './project-file/project-share'
 import { recoveryService } from './recovery/recovery'
 import {
-  createProjectHistory,
   endProjectGesture,
   sameProjectDocument,
   type ProjectHistory,
 } from './history/project-history'
 import { type RecipePreset } from './recipe-presets/catalog'
 import { diffRecipePreset } from './recipe-presets/recipe-presets'
-import { sourceTextCatalog } from './source-text/catalog'
 import { sourceTextCompiler } from './source-text/compiler'
 import { useTextDraft } from './source-text/use-text-draft'
-import { isFontAssetCached } from './pwa/font-cache'
 import { usePwaRuntime, type PwaRuntime } from './pwa/runtime'
 import {
   performanceMetricNames,
-  readArtifactGalleryQualificationContext,
-  recordArtifactGalleryMeasure,
   recordPerformanceMeasure,
 } from './performance/metrics'
 import {
   createSourceIconsService,
   sourceIconResultFromCatalogSource,
   type SourceIconResult,
-  type SourceIconSearchWindow,
 } from './source-icons/service'
 import { offlineSourceIconRegistry } from './source-icons/registry'
 import { openSourceIconRegistry } from './source-icons/open-source-registry'
@@ -52,21 +46,13 @@ import {
   createTranslator,
   displayLocaleOptions,
   localizedMessage,
-  persistDisplayLocale,
-  readDisplayLocale,
   translateLocalizedMessage,
 } from './presentation/display-locale'
 import {
-  applyWorkbenchAppearance,
-  persistAppearancePreference,
-  readAppearancePreference,
   readSystemAppearance,
-  resolveWorkbenchAppearance,
-  subscribeToSystemAppearance,
 } from './presentation/appearance-preference'
 import {
   createWorkbenchTranslator,
-  presentRecoveryWarning,
   translateStoredWorkbenchMessage,
   workbenchMessage,
 } from './presentation/workbench-messages'
@@ -99,10 +85,9 @@ import {
   type RecipeNumericDraft,
 } from './workbench/app/recipe-numeric'
 import { targetRecipeEditor, androidAdaptiveSpec, webMaskableSafeZone } from './workbench/app/platform-fixtures'
-import { renderPreviewCanvas } from './workbench/app/preview-canvas'
 import type { LivePreflightState } from './workbench/app/live-preflight-state'
 import { scenarioGalleryScenarios } from './workbench/app/scenario-catalog'
-import type { BackgroundColorField, BackgroundDraft, BackgroundFieldError, ExtrasBundleState, ExtrasProgressFacts, WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench/app/workbench-types'
+import type { BackgroundColorField, BackgroundDraft, BackgroundFieldError, WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench/app/workbench-types'
 import { PublicFooter } from './workbench/app/PublicFooter'
 import { LivePreflightPanel } from './workbench/app/LivePreflightPanel'
 import { DownloadReviewPanel } from './workbench/app/DownloadReviewPanel'
@@ -113,13 +98,11 @@ import { ProjectFileMenu } from './workbench/app/ProjectFileMenu'
 import { ReadOnlyProjectNotice } from './workbench/app/ReadOnlyProjectNotice'
 import { ExtrasPanel } from './workbench/app/ExtrasPanel'
 import type { DoctorFixControl } from './workbench/app/doctor-fix'
-import { sourceFonts, sourceFontName } from './workbench/app/recipe-catalog'
 import { DoctorPanel } from './workbench/app/DoctorPanel'
 import { TargetPanel } from './workbench/app/TargetPanel'
 import { ForegroundPanel } from './workbench/app/ForegroundPanel'
 import { BackgroundPanel } from './workbench/app/BackgroundPanel'
 import {
-  sourceTabs,
   type SourceView,
   type CatalogCategory,
   type CatalogSearchState,
@@ -140,14 +123,12 @@ import {
   targets,
   currentWorkbenchPlatform,
   enabledSupportedTargetsFor,
-  firstEnabledSupportedTarget,
   createTargetRefRecord,
   defaultSourceFontId,
   defaultSourceTextSpacing,
   defaultTargetScopes,
   targetScopeMessageIds,
   hasProjectGestureChange,
-  sourceViewForProject,
 } from './workbench/app/app-defaults'
 import { useProjectFileActions } from './workbench/app/use-project-file-actions'
 import { useRecipeEditing } from './workbench/app/use-recipe-editing'
@@ -155,6 +136,16 @@ import { useBackgroundEditing } from './workbench/app/use-background-editing'
 import { useTargetControls } from './workbench/app/use-target-controls'
 import { useWorkbenchCommands } from './workbench/app/use-workbench-commands'
 import { useWorkbenchNavigation } from './workbench/app/use-workbench-navigation'
+import { SystemNotice } from './workbench/app/SystemNotice'
+import { SourcePanel } from './workbench/app/SourcePanel'
+import { useFontCache } from './workbench/app/use-font-cache'
+import { useDisplayPreferences } from './workbench/app/use-display-preferences'
+import { useExtrasState } from './workbench/app/use-extras-state'
+import { useRecoveryPersistence } from './workbench/app/use-recovery-persistence'
+import { usePreviewCanvasRender } from './workbench/app/use-preview-canvas-render'
+import { useDoctorFixProgress } from './workbench/app/use-doctor-fix-progress'
+import { useArtifactGallerySelectionTiming } from './workbench/app/use-artifact-gallery-selection-timing'
+import { useCatalogBrowsing } from './workbench/app/use-catalog-browsing'
 
 const defaultSourceIconRegistry = createCompositeSourceIconRegistry({
   offlineCore: offlineSourceIconRegistry,
@@ -191,9 +182,15 @@ export function App({
   const pwa = pwaRuntime ?? contextPwaRuntime
   const [extrasService] = useState(() => injectedExtrasService ?? createExtrasService())
   const [history, setHistory] = useState<ProjectHistory>()
-  const [displayLocale, setDisplayLocale] = useState(readDisplayLocale)
-  const [appearancePreference, setAppearancePreference] = useState(readAppearancePreference)
-  const [systemAppearance, setSystemAppearance] = useState(readSystemAppearance)
+
+  const {
+    appearancePreference,
+    displayLocale,
+    setAppearancePreference,
+    setDisplayLocale,
+    setSystemAppearance,
+  } = useDisplayPreferences()
+
   const historyRef = useRef<ProjectHistory | undefined>(undefined)
   const [savedProject, setSavedProject] = useState<ProjectDocument>()
   const [readOnlyProject, setReadOnlyProject] = useState<ReadOnlyProjectOpenResult>()
@@ -212,6 +209,7 @@ export function App({
   const [selectingExampleId, setSelectingExampleId] = useState<string>()
   const [rawSvgDraft, setRawSvgDraft] = useState('')
   const [rawSvgError, setRawSvgError] = useState<string>()
+  const { cachedFontIds, fontCacheChecked, refreshFontCacheState } = useFontCache({ pwa })
   const [textDraftLifecycle, textDraftSnapshot] = useTextDraft(history?.present, {
     compiler: textCompiler,
     defaults: { fontId: defaultSourceFontId, letterSpacing: defaultSourceTextSpacing },
@@ -221,8 +219,7 @@ export function App({
     composing: textCompositionActive, compilation: textCompilation, dirty: textDraftDirty } = textDraftSnapshot
   const [sourceImporting, setSourceImporting] = useState(false)
   const [sourceDragActive, setSourceDragActive] = useState(false)
-  const [cachedFontIds, setCachedFontIds] = useState<ReadonlySet<string>>(() => new Set())
-  const [fontCacheChecked, setFontCacheChecked] = useState(false)
+
   const [recoverySaveRevision, setRecoverySaveRevision] = useState(0)
   const [error, setError] = useState<WorkbenchError>()
   const [updateError, setUpdateError] = useState<WorkbenchCopy>()
@@ -235,13 +232,6 @@ export function App({
   const [status, setStatus] = useState<WorkbenchStatus>(() => localizedMessage('status.chooseSource'))
   const [otherActivity, setActivity] = useState<WorkbenchActivity>()
   const [livePreflightState, setLivePreflightState] = useState<LivePreflightState>()
-  const [extrasSizeDraft, setExtrasSizeDraft] = useState('64, 128, 256, 512')
-  const [extrasPngEnabled, setExtrasPngEnabled] = useState(true)
-  const [extrasWebpEnabled, setExtrasWebpEnabled] = useState(false)
-  const [extrasSvgEnabled, setExtrasSvgEnabled] = useState(false)
-  const [extrasBundleState, setExtrasBundleState] = useState<ExtrasBundleState>()
-  const [extrasProgress, setExtrasProgress] = useState<ExtrasProgressFacts>()
-  const [extrasHeartbeat, setExtrasHeartbeat] = useState(0)
   const [doctorExpanded, setDoctorExpanded] = useState(false)
   const [shareReturnFocusRevision, setShareReturnFocusRevision] = useState(0)
   const [selectedArtifactIdentity, setSelectedArtifactIdentity] = useState<string>()
@@ -397,10 +387,6 @@ export function App({
   const t = createTranslator(displayLocale)
   const wt = createWorkbenchTranslator(displayLocale)
   const workbenchPlatform = currentWorkbenchPlatform()
-  const resolvedAppearance = resolveWorkbenchAppearance(
-    appearancePreference,
-    systemAppearance,
-  )
   const displayWorkbenchCopy = (copy: WorkbenchCopy): string => (
     typeof copy === 'string'
       ? copy
@@ -446,91 +432,16 @@ export function App({
     return wt('background.imageAlpha')
   }
 
-  useLayoutEffect(() => {
-    const previousLanguage = document.documentElement.lang
-    persistDisplayLocale(displayLocale)
-    document.documentElement.lang = displayLocale
-    return () => { document.documentElement.lang = previousLanguage }
-  }, [displayLocale])
+  useCatalogBrowsing({
+    catalogCategory,
+    catalogPerformanceMeasureRef: catalogPerformanceMeasure,
+    catalogQuery,
+    catalogSearch,
+    pwa,
+    setCatalogSearch,
+    sourceIcons,
+  })
 
-  useLayoutEffect(() => {
-    persistAppearancePreference(appearancePreference)
-    return applyWorkbenchAppearance(resolvedAppearance)
-  }, [appearancePreference, resolvedAppearance])
-
-  useEffect(() => {
-    if (appearancePreference !== 'system') return undefined
-    return subscribeToSystemAppearance(setSystemAppearance)
-  }, [appearancePreference])
-
-  useEffect(() => {
-    let active = true
-    const catalogBrowseStartedAt = performance.now()
-    catalogPerformanceMeasure.current = undefined
-    void Promise.resolve().then(async () => {
-      if (!active) return
-      if (!sourceIcons) {
-        setCatalogSearch({ state: 'idle' })
-        return
-      }
-      setCatalogSearch({ state: 'loading' })
-      if (pwa.offline) {
-        const cachedOutcome = await sourceIcons.searchCached({ query: catalogQuery, category: catalogCategory })
-        if (!active || cachedOutcome.status === 'superseded') return
-        const cachedWindow = cachedOutcome.status === 'applied' ? cachedOutcome.value : undefined
-        if (cachedWindow) setCatalogSearch({ state: 'ready', window: cachedWindow })
-        if (!cachedWindow && cachedOutcome.status === 'failed') {
-          setCatalogSearch({ state: 'error', message: cachedOutcome.error.message })
-        }
-        return
-      }
-      let cachedWindow: SourceIconSearchWindow | undefined
-      const outcome = await sourceIcons.searchProgressive(
-        { query: catalogQuery, category: catalogCategory },
-        (window) => {
-          cachedWindow = window
-          if (active && window.results.length > 0) {
-            setCatalogSearch({ state: 'ready', window, onlineLoading: true })
-          }
-        },
-      )
-      if (!active || outcome.status === 'superseded') return
-      if (outcome.status === 'applied') {
-        catalogPerformanceMeasure.current = Object.freeze({
-          name: performanceMetricNames.catalogBrowseReady,
-          startedAt: catalogBrowseStartedAt,
-          visibleCount: outcome.value.visibleCount,
-        })
-      }
-      setCatalogSearch(outcome.status === 'applied'
-        ? { state: 'ready', window: outcome.value }
-        : cachedWindow
-          ? { state: 'ready', window: cachedWindow }
-          : { state: 'error', message: outcome.error.message })
-    })
-    return () => { active = false }
-  }, [catalogCategory, catalogQuery, pwa.offline, sourceIcons])
-
-  useEffect(() => {
-    const pending = catalogPerformanceMeasure.current
-    if (
-      !pending
-      || catalogSearch.state !== 'ready'
-      || catalogSearch.window.visibleCount !== pending.visibleCount
-    ) return
-    let secondFrame: number | undefined
-    const firstFrame = window.requestAnimationFrame(() => {
-      secondFrame = window.requestAnimationFrame(() => {
-        if (catalogPerformanceMeasure.current !== pending) return
-        recordPerformanceMeasure(pending.name, pending.startedAt)
-        catalogPerformanceMeasure.current = undefined
-      })
-    })
-    return () => {
-      window.cancelAnimationFrame(firstFrame)
-      if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame)
-    }
-  }, [catalogSearch])
 
   useEffect(() => {
     let secondFrame: number | undefined
@@ -546,22 +457,27 @@ export function App({
   }, [])
 
   const project: ProjectDocument | undefined = history?.present
-  const activeExtrasBundleState = extrasBundleState?.project === project
-    ? extrasBundleState
-    : undefined
-  const extrasPending = activeExtrasBundleState?.state === 'pending'
-  useEffect(() => {
-    if (!extrasPending) return undefined
-    const interval = window.setInterval(() => {
-      setExtrasHeartbeat((value) => value + 1)
-    }, 200)
-    return () => {
-      window.clearInterval(interval)
-    }
-  }, [extrasPending])
-  useEffect(() => () => {
-    extrasService.cancel('extras-project-superseded')
-  }, [extrasService, project])
+
+  const {
+    activeExtrasBundleState,
+    extrasHeartbeat,
+    extrasPngEnabled,
+    extrasProgress,
+    extrasSizeDraft,
+    extrasSvgEnabled,
+    extrasWebpEnabled,
+    setExtrasBundleState,
+    setExtrasHeartbeat,
+    setExtrasPngEnabled,
+    setExtrasProgress,
+    setExtrasSizeDraft,
+    setExtrasSvgEnabled,
+    setExtrasWebpEnabled,
+  } = useExtrasState({
+    extrasService,
+    project,
+  })
+
   useEffect(() => {
     if (!project) return undefined
     let active = true
@@ -711,57 +627,15 @@ export function App({
     ? isBrowserDisplayableArtifact(selectedArtifact.entry)
     : false
 
-  useEffect(() => {
-    const pending = pendingArtifactGallerySelection.current
-    if (
-      !pending
-      || activeArtifactGallery?.attempt?.attemptId !== pending.attemptId
-      || activeArtifactGallery.phase !== 'prepared'
-      || activeTarget !== pending.target
-      || (pending.operation === 'artifact'
-        && selectedArtifact?.entry.artifactIdentity !== pending.artifactIdentity)
-    ) return
-    pendingArtifactGallerySelection.current = undefined
-    const first = window.requestAnimationFrame(() => {
-      const second = window.requestAnimationFrame(() => {
-        artifactGallerySelectionFrames.current = undefined
-        const run = delivery.observe()
-        if (
-          run?.attempt?.attemptId !== pending.attemptId
-          || run.attempt.generation !== pending.generation
-          || run.target !== pending.target
-        ) return
-        recordArtifactGalleryMeasure(
-          performanceMetricNames.artifactGallerySelectionPaint,
-          pending.startedAt,
-          performance.now(),
-          {
-            projectIdentity: pending.projectIdentity,
-            attemptId: pending.attemptId,
-            generation: pending.generation,
-            target: pending.target,
-            operation: pending.operation,
-            ...(pending.artifactIdentity ? { artifactIdentity: pending.artifactIdentity } : {}),
-          },
-        )
-      })
-      artifactGallerySelectionFrames.current = { first, second }
-    })
-    artifactGallerySelectionFrames.current = { first }
-    return () => {
-      const frames = artifactGallerySelectionFrames.current
-      if (!frames) return
-      window.cancelAnimationFrame(frames.first)
-      if (frames.second !== undefined) window.cancelAnimationFrame(frames.second)
-      artifactGallerySelectionFrames.current = undefined
-    }
-  }, [
-    delivery,
-    activeArtifactGallery?.attempt?.attemptId,
-    activeArtifactGallery?.phase,
+  useArtifactGallerySelectionTiming({
+    activeArtifactGallery,
     activeTarget,
-    selectedArtifact?.entry.artifactIdentity,
-  ])
+    artifactGallerySelectionFramesRef: artifactGallerySelectionFrames,
+    delivery,
+    pendingArtifactGallerySelectionRef: pendingArtifactGallerySelection,
+    selectedArtifact,
+  })
+
 
   const previewRun = delivery.observe()
   const previewPreparedAt = previewRun?.attempt?.attemptId === artifactPreviewAttempt?.attemptId
@@ -908,197 +782,60 @@ export function App({
     pendingCompareFocus.current = false
     compareButtonRef.current?.focus({ preventScroll: true })
   }, [compareBaseline])
-  useLayoutEffect(() => {
-    const pending = pendingDoctorFix.current
-    if (!pending || activity !== undefined) return
-    const advance = (phase: PendingDoctorFix['phase']) => {
-      pendingDoctorFix.current = { ...pending, phase }
-      setDoctorFixRevision((current) => current + 1)
-    }
 
-    if (project !== pending.project) {
-      pendingDoctorFix.current = undefined
-      const issueItem = doctorIssueRefs.current[pending.issueId]
-      const fallback = issueItem?.isConnected ? issueItem : doctorHeadingRef.current
-      fallback?.focus({ preventScroll: true })
-      updateStatus(workbenchMessage('status.fixUnavailable'))
-      return
-    }
-    const restore = () => {
-      setActiveTarget(pending.previousTarget)
-      setTargetScopes(pending.previousScopes)
-      setCustomizeOpen(pending.previousCustomizeOpen)
-      advance('refocus')
-    }
+  useDoctorFixProgress({
+    activeScope,
+    activeTarget,
+    activity,
+    authoritativeControlRefs,
+    compactEditing,
+    customizeOpen,
+    delivery,
+    doctorFixRevision,
+    doctorHeadingRef,
+    doctorIssueRefs,
+    pendingDoctorFixRef: pendingDoctorFix,
+    previewContextRef,
+    project,
+    setActiveTarget,
+    setCustomizeOpen,
+    setDoctorFixRevision,
+    setTargetScopes,
+    targetScopes,
+    updateStatus,
+  })
 
-    if (pending.phase === 'navigate') {
-      const destinationAvailable = Boolean(
-        project?.enabledTargets.includes(pending.destination.target)
-        && targetRecipeEditor.scopeCatalogFor(pending.destination.target).scopes.includes(pending.destination.scope),
-      )
-      if (!destinationAvailable) {
-        advance('restore')
-        return
-      }
-      pendingDoctorFix.current = { ...pending, phase: 'focus' }
-      setActiveTarget(pending.destination.target)
-      setTargetScopes((current) => ({
-        ...current,
-        [pending.destination.target]: pending.destination.scope,
-      }))
-      setCustomizeOpen(!compactEditing)
-      setDoctorFixRevision((current) => current + 1)
-      return
-    }
-
-    if (pending.phase === 'restore') {
-      restore()
-      return
-    }
-
-    if (pending.phase === 'refocus') {
-      const issueItem = doctorIssueRefs.current[pending.issueId]
-      if (!issueItem?.isConnected) return
-      pendingDoctorFix.current = undefined
-      issueItem.focus({ preventScroll: true })
-      updateStatus(workbenchMessage('status.fixUnavailable'))
-      return
-    }
-
-    const destinationContextReady = activeTarget === pending.destination.target
-      && activeScope === pending.destination.scope
-      && customizeOpen === !compactEditing
-    if (!destinationContextReady) {
-      advance('restore')
-      return
-    }
-    const control = compactEditing
-      ? previewContextRef.current
-      : authoritativeControlRefs.current[pending.destination.control]
-    if (!control?.isConnected) {
-      advance('restore')
-      return
-    }
-    revealInClosedDetails(control)
-    control.focus()
-    if (document.activeElement !== control) {
-      advance('restore')
-      return
-    }
-    control.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-    pendingDoctorFix.current = undefined
-    updateStatus(workbenchMessage(compactEditing ? 'status.fixWideRequired' : 'status.fix', {
-      target: targets.find((target) => target.id === pending.destination.target)?.name ?? pending.destination.target,
-      scope: pending.destination.scope,
-      property: pending.destination.property,
-      alternative: pending.destination.alternative,
-    }))
-  }, [delivery, activity, activeScope, activeTarget, compactEditing, customizeOpen, doctorFixRevision, project, targetScopes, updateStatus])
   useLayoutEffect(() => {
     if (!compareBaseline || !pendingCompareEntryFocus.current) return
     pendingCompareEntryFocus.current = false
     compareExitButtonRef.current?.focus({ preventScroll: true })
   }, [compareBaseline])
-  const suppressRecoverySave = (suppressed: boolean) => {
-    recoverySaveEpoch.current += 1
-    recoverySaveSuppressed.current = suppressed
-    setRecoverySaveRevision(recoverySaveEpoch.current)
-  }
-  const refreshFontCacheState = useCallback(async () => {
-    const states = await Promise.all(sourceFonts.map(async (font) => {
-      try {
-        return [font.id, await isFontAssetCached(sourceTextCatalog.assetUrl(font.id))] as const
-      } catch {
-        return [font.id, false] as const
-      }
-    }))
-    // Merge monotonically: nothing in-session evicts icon-font-assets-v1, so a
-    // transient Cache Storage error must not revoke a font already proven cached
-    // (a revoked set would permanently disable offline text updates).
-    setCachedFontIds((previous) => new Set([...previous, ...states.flatMap(([id, cached]) => cached ? [id] : [])]))
-    setFontCacheChecked(true)
-  }, [])
-  useEffect(() => {
-    if (!pwa.offline) return
-    let active = true
-    void Promise.all(sourceFonts.map(async (font) => {
-      try {
-        return [font.id, await isFontAssetCached(sourceTextCatalog.assetUrl(font.id))] as const
-      } catch {
-        return [font.id, false] as const
-      }
-    })).then((states) => {
-      if (!active) return
-      // Monotonic merge — see refreshFontCacheState: cached cannot honestly
-      // become uncached while the session holds the cache.
-      setCachedFontIds((previous) => new Set([...previous, ...states.flatMap(([id, cached]) => cached ? [id] : [])]))
-      setFontCacheChecked(true)
-    })
-    return () => { active = false }
-  }, [pwa.offline])
 
-  useEffect(() => {
-    let active = true
-    const generation = userActionGeneration.current
-    const viewGeneration = sourceViewGeneration.current
-    const completeTextRestoration = textDraftLifecycle.beginRestoration()
-    void recovery.load().then((outcome) => {
-      if (!active || userActionGeneration.current !== generation || !outcome.project) {
-        if (active && userActionGeneration.current === generation && outcome.warning) {
-          updateStatus(presentRecoveryWarning(outcome.warning))
-        }
-        return
-      }
-      if (outcome.project.mode === 'editable') {
-        setHistory(createProjectHistory(outcome.project.project))
-        setSavedProject(undefined)
-        setActiveTarget(firstEnabledSupportedTarget(outcome.project.project))
-        setCustomizeOpen(false)
-        if (sourceViewGeneration.current === viewGeneration) setSourceView(sourceViewForProject(outcome.project.project))
-        completeTextRestoration(outcome.project.project)
-        updateStatus(workbenchMessage('status.recoveryRestored'))
-      } else {
-        setSavedProject(undefined)
-        setReadOnlyProject(outcome.project)
-        updateStatus(workbenchMessage('status.recoveryRestoredReadOnly', { name: outcome.project.name, schema: outcome.project.schemaVersion }))
-      }
-    })
-    return () => { active = false }
-  }, [recovery, textDraftLifecycle, updateStatus])
+  const {
+    suppressRecoverySave,
+  } = useRecoveryPersistence({
+    hasUnsavedWork,
+    project,
+    recipeNumericEditing,
+    recovery,
+    recoverySaveEpochRef: recoverySaveEpoch,
+    recoverySaveRevision,
+    recoverySaveSuppressedRef: recoverySaveSuppressed,
+    setActiveTarget,
+    setCustomizeOpen,
+    setHistory,
+    setReadOnlyProject,
+    setRecoverySaveRevision,
+    setSavedProject,
+    setSourceView,
+    skipRecipeRecoveryProjectRef: skipRecipeRecoveryProject,
+    sourceViewGeneration,
+    statusGeneration,
+    textDraftLifecycle,
+    updateStatus,
+    userActionGeneration,
+  })
 
-  useEffect(() => {
-    if (!hasUnsavedWork) return
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', warnBeforeUnload)
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
-  }, [hasUnsavedWork])
-
-  useEffect(() => {
-    if (!project || recoverySaveSuppressed.current) return
-    if (skipRecipeRecoveryProject.current === project) {
-      skipRecipeRecoveryProject.current = undefined
-      return
-    }
-    if (recipeNumericEditing.current) return
-    const generation = statusGeneration.current
-    const epoch = recoverySaveEpoch.current
-    const timer = window.setTimeout(() => {
-      if (recoverySaveSuppressed.current || recoverySaveEpoch.current !== epoch) return
-      void recovery.save(project).then((outcome) => {
-        if (statusGeneration.current === generation) {
-          updateStatus(outcome.warning
-            ? presentRecoveryWarning(outcome.warning)
-            : localizedMessage('status.recoverySaved'))
-        }
-      }).catch(() => {
-        if (statusGeneration.current === generation) updateStatus(workbenchMessage('status.recoveryFailed'))
-      })
-    }, 700)
-    return () => window.clearTimeout(timer)
-  }, [project, recovery, recoverySaveRevision, updateStatus])
 
   useEffect(() => {
     const target = pendingTargetFocus.current
@@ -1107,53 +844,20 @@ export function App({
     targetButtonRefs.current[target]?.focus()
   }, [activeTarget, project?.enabledTargets])
 
-  useEffect(() => {
-    if (!project || !canvasRef.current) return
-    let active = true
-    let settleFrame: number | undefined
-    let measureFrame: number | undefined
-    const renderFrame = window.requestAnimationFrame(() => {
-      try {
-        if (!active || !canvasRef.current) return
-        renderPreviewCanvas(canvasRef.current, project, activeTarget, activeScope)
-        if (compareBaseline && baselineCanvasRef.current) {
-          renderPreviewCanvas(baselineCanvasRef.current, compareBaseline, activeTarget, activeScope)
-        }
-        ladderRefs.current.forEach((ladderCanvas, index) => {
-          if (!ladderCanvas || compareBaseline) return
-          renderPreviewCanvas(ladderCanvas, project, activeTarget, activeScope, [48, 32, 16][index])
-        })
-        const importStartedAt = pendingImportPerformance.current
-        const previewStartedAt = pendingPreviewPerformance.current
-        if (importStartedAt === undefined && previewStartedAt === undefined) return
-        settleFrame = window.requestAnimationFrame(() => {
-          measureFrame = window.requestAnimationFrame(() => {
-            if (!active) return
-            if (importStartedAt !== undefined && pendingImportPerformance.current === importStartedAt) {
-              pendingImportPerformance.current = undefined
-              recordPerformanceMeasure(performanceMetricNames.pathOnlyImport, importStartedAt)
-            }
-            if (previewStartedAt !== undefined && pendingPreviewPerformance.current === previewStartedAt) {
-              pendingPreviewPerformance.current = undefined
-              recordPerformanceMeasure(performanceMetricNames.previewResponse, previewStartedAt)
-            }
-          })
-        })
-      } catch {
-        queueMicrotask(() => {
-          if (!active) return
-          setError((current) => current
-            ?? { surface: 'preview', message: workbenchMessage('error.previewRender') })
-        })
-      }
-    })
-    return () => {
-      active = false
-      if (renderFrame !== undefined) window.cancelAnimationFrame(renderFrame)
-      if (settleFrame !== undefined) window.cancelAnimationFrame(settleFrame)
-      if (measureFrame !== undefined) window.cancelAnimationFrame(measureFrame)
-    }
-  }, [activeScope, activeTarget, compareBaseline, project, singleColumnLayout])
+  usePreviewCanvasRender({
+    activeScope,
+    activeTarget,
+    baselineCanvasRef,
+    canvasRef,
+    compareBaseline,
+    ladderRefs,
+    pendingImportPerformanceRef: pendingImportPerformance,
+    pendingPreviewPerformanceRef: pendingPreviewPerformance,
+    project,
+    setError,
+    singleColumnLayout,
+  })
+
 
   function discardCompareBaseline() {
     setCompareBaseline(undefined)
@@ -1548,103 +1252,23 @@ export function App({
   }
 
   const updateNoticeVisible = pwa.updateAvailable || pwa.reloadRequired
-  const systemNotice = pwa.updatePolicy.state === 'blocked' ? (
-    <section
-      ref={criticalUpdateNoticeRef}
-      className={styles.systemNotice}
-      data-tone="error"
-      aria-label={wt('pwa.critical.label')}
-      role="alert"
-      tabIndex={-1}
-    >
-      <div className={styles.systemNoticeCopy}>
-        <strong>{pwa.updatePolicy.reason === 'critical' ? wt('pwa.critical.label') : wt('pwa.exportSafetyUnavailable')}</strong>
-        <span id="export-policy-message">
-          {pwa.updatePolicy.reason === 'critical'
-            ? wt('pwa.critical.required', { version: pwa.updatePolicy.record.targetVersion })
-            : wt('pwa.critical.unverified')}
-        </span>
-        <small>{wt('pwa.custodyAvailable')}</small>
-        {updateNoticeVisible && updateBlocker ? <small>{updateBlocker}</small> : null}
-        {updateError ? <p>{displayWorkbenchCopy(updateError)}</p> : null}
-      </div>
-      {updateNoticeVisible ? (
-        <div className={styles.systemNoticeActions}>
-          <button
-            type="button"
-            disabled={busy || Boolean(updateBlocker)}
-            onClick={() => { void handleApplyUpdate() }}
-          >
-            {activity === 'update'
-              ? wt('pwa.verifyingRecovery')
-              : pwa.reloadRequired ? wt('pwa.secureReload') : wt('pwa.secureUpdate')}
-          </button>
-        </div>
-      ) : null}
-    </section>
-  ) : pwa.updatePolicy.state === 'hydrating' ? (
-    <section className={styles.systemNotice} data-tone="update" aria-label={wt('pwa.exportSafetyLabel')} aria-live="polite">
-      <div className={styles.systemNoticeCopy}>
-        <strong>{wt('pwa.exportSafetyChecking')}</strong>
-        <span id="export-policy-message">{wt('pwa.exportSafetyHelp')}</span>
-      </div>
-    </section>
-  ) : updateNoticeVisible ? (
-    <section
-      className={styles.systemNotice}
-      data-tone={updateError ? 'error' : 'update'}
-      aria-label={wt('pwa.updateLabel')}
-      aria-live="polite"
-    >
-      <div className={styles.systemNoticeCopy}>
-        <strong>{pwa.reloadRequired ? wt('pwa.updateReload') : wt('pwa.updateAvailable')}</strong>
-        <span>
-          {pwa.reloadRequired
-            ? wt('pwa.updateAnotherTab')
-            : wt('pwa.updateCheckpoint')}
-        </span>
-        {updateBlocker ? <small>{updateBlocker}</small> : null}
-        {updateError ? <p role="alert">{displayWorkbenchCopy(updateError)}</p> : null}
-      </div>
-      <div className={styles.systemNoticeActions}>
-        <button
-          type="button"
-          disabled={busy || Boolean(updateBlocker)}
-          onClick={() => { void handleApplyUpdate() }}
-        >
-          {activity === 'update'
-            ? wt('pwa.verifyingRecovery')
-            : pwa.reloadRequired ? wt('pwa.secureReload') : wt('pwa.secureUpdate')}
-        </button>
-        {!pwa.reloadRequired ? (
-          <button
-            type="button"
-            disabled={activity === 'update'}
-            onClick={() => {
-              setUpdateError(undefined)
-              pwa.dismissUpdate()
-            }}
-          >
-            {wt('pwa.later')}
-          </button>
-        ) : null}
-      </div>
-    </section>
-  ) : pwa.offline ? (
-    <section className={styles.systemNotice} data-tone="offline" aria-label={wt('pwa.networkLabel')} aria-live="polite">
-      <div className={styles.systemNoticeCopy}>
-        <strong>{wt('pwa.offline')}</strong>
-        <span>{wt('pwa.offlineHelp')}</span>
-      </div>
-    </section>
-  ) : pwa.registrationFailed ? (
-    <section className={styles.systemNotice} data-tone="error" aria-label={wt('pwa.offlineSetupLabel')} aria-live="polite">
-      <div className={styles.systemNoticeCopy}>
-        <strong>{wt('pwa.offlineSetup')}</strong>
-        <span>{wt('pwa.offlineSetupHelp')}</span>
-      </div>
-    </section>
-  ) : null
+
+  const systemNotice = (
+    <SystemNotice
+      activity={activity}
+      busy={busy}
+      criticalUpdateNoticeRef={criticalUpdateNoticeRef}
+      displayWorkbenchCopy={displayWorkbenchCopy}
+      handleApplyUpdate={handleApplyUpdate}
+      pwa={pwa}
+      setUpdateError={setUpdateError}
+      updateBlocker={updateBlocker}
+      updateError={updateError}
+      updateNoticeVisible={updateNoticeVisible}
+      wt={wt}
+    />
+  )
+
 
   const downloadDisabled = !project
     || activeTextUnready
@@ -1761,106 +1385,25 @@ export function App({
   )
 
   const sourcePanel = (
-    <div className={styles.panel} data-workbench-section="source">
-      <div className={styles.panelHeading}>
-        <div>
-          <h2>{t('source.heading')}</h2>
-        </div>
-        <span className={styles.fileState}>
-          {project?.source.kind === 'catalog'
-            ? wt('source.state.catalog')
-            : project?.source.kind === 'text'
-              ? wt('source.state.text')
-            : project?.sourceOrigin.kind === 'sample'
-              ? t('source.state.sample')
-              : project
-                ? wt('source.state.uploaded')
-                : t('source.state.required')}
-        </span>
-      </div>
-      <div
-        className={styles.sourceSummary}
-        role="group"
-        aria-label={t('source.current')}
-        data-source-alpha-bounds={
-          readArtifactGalleryQualificationContext()
-          && project?.source.kind === 'raster'
-          && project.source.alphaBounds
-            ? [
-                project.source.alphaBounds.minX,
-                project.source.alphaBounds.minY,
-                project.source.alphaBounds.width,
-                project.source.alphaBounds.height,
-              ].join(',')
-            : undefined
-        }
-      >
-        <span className={project?.source.kind === 'catalog'
-          ? styles.catalogBadge
-          : project?.source.kind === 'text'
-            ? styles.textBadge
-          : project?.sourceOrigin.kind === 'sample'
-            ? styles.sampleBadge
-            : styles.uploadBadge}
-        >
-          {project?.source.kind === 'catalog'
-            ? wt('source.badge.icon')
-            : project?.source.kind === 'text'
-              ? wt('source.badge.text')
-            : project?.sourceOrigin.kind === 'sample'
-              ? t('source.badge.sample')
-              : project
-                ? wt('source.badge.upload')
-                : t('source.badge.none')}
-        </span>
-        <span className={styles.sourceSummaryCopy}>
-          <strong>
-            {project?.source.kind === 'catalog'
-              ? project.source.name
-              : project?.source.kind === 'text'
-                ? `“${project.source.intent.text}”`
-              : project?.sourceOrigin.kind === 'sample'
-              ? project.sourceOrigin.sampleName
-              : project?.source.name ?? t('source.none.title')}
-          </strong>
-          <small>
-            {project
-              ? project.source.kind === 'catalog'
-                ? `${project.source.provenance.collectionName} · ${project.source.intent.variant} · ${displayCatalogLicenseLabel(project.source.provenance.license)}${project.source.provenance.brand ? ` · ${wt('source.selected.brand')}` : ''} · ${displaySourceAssetDetail(project.source)}`
-                : project.source.kind === 'text'
-                  ? `${sourceFontName(project.source.intent.font.id)} · ${displaySourceAssetDetail(project.source)}${textDraftDirty ? ` · ${wt('source.text.draftPending')}` : ''}`
-                  : `${displaySourceAssetDetail(project.source)}${project.sourceOrigin.kind === 'sample' ? ` · ${project.sourceOrigin.license}` : ''}${textDraftDirty ? ` · ${wt('source.text.draftPending')}` : ''}`
-              : textDraftDirty
-                ? wt('source.text.draft')
-                : t('source.none.help')}
-          </small>
-        </span>
-      </div>
-      <div className={styles.sourceTabs} role="tablist" aria-label={t('source.type')}>
-        {sourceTabs.map((tab, index) => (
-          <button
-            key={tab.id}
-            ref={(element) => { sourceTabRefs.current[tab.id] = element }}
-            id={`source-tab-${tab.id}`}
-            className={styles.sourceTab}
-            type="button"
-            role="tab"
-            aria-selected={sourceView === tab.id}
-            aria-controls={`source-panel-${tab.id}`}
-            tabIndex={sourceView === tab.id ? 0 : -1}
-            onClick={() => activateSourceView(tab.id)}
-            onKeyDown={(event) => handleSourceTabKeyDown(event, index)}
-          >
-            {t(tab.messageId)}
-          </button>
-        ))}
-      </div>
-      {sourceIconsTab}
-      {sourceImageTab}
-      {sourceTextTab}
-      {error?.surface === 'source' ? <p id="source-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
-    </div>
+    <SourcePanel
+      activateSourceView={activateSourceView}
+      displayCatalogLicenseLabel={displayCatalogLicenseLabel}
+      displaySourceAssetDetail={displaySourceAssetDetail}
+      displayWorkbenchCopy={displayWorkbenchCopy}
+      error={error}
+      handleSourceTabKeyDown={handleSourceTabKeyDown}
+      project={project}
+      sourceIconsTab={sourceIconsTab}
+      sourceImageTab={sourceImageTab}
+      sourceTabRefsRef={sourceTabRefs}
+      sourceTextTab={sourceTextTab}
+      sourceView={sourceView}
+      t={t}
+      textDraftDirty={textDraftDirty}
+      wt={wt}
+    />
   )
+
 
   const registerAuthoritativeControl = (control: DoctorFixControl) => (node: HTMLElement | null) => {
     authoritativeControlRefs.current[control] = node

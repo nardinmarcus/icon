@@ -1,0 +1,130 @@
+import type { ProjectDocument, Target } from '../../model/types'
+import type { ReadOnlyProjectOpenResult } from '../../project-file/icon-project'
+import type { SourceView } from './source-catalog'
+import type { WorkbenchStatus } from './workbench-types'
+import type { recoveryService } from '../../recovery/recovery'
+import type { useTextDraft } from '../../source-text/use-text-draft'
+import { firstEnabledSupportedTarget, sourceViewForProject } from './app-defaults'
+import { localizedMessage } from '../../presentation/display-locale'
+import { presentRecoveryWarning, workbenchMessage } from '../../presentation/workbench-messages'
+import { type Dispatch, type RefObject, type SetStateAction, useEffect } from 'react'
+import { type ProjectHistory, createProjectHistory } from '../../history/project-history'
+
+type UseRecoveryPersistenceDeps = Readonly<{
+  hasUnsavedWork: boolean
+  project: ProjectDocument | undefined
+  recipeNumericEditing: RefObject<boolean>
+  recovery: typeof recoveryService
+  recoverySaveEpochRef: RefObject<number>
+  recoverySaveRevision: number
+  recoverySaveSuppressedRef: RefObject<boolean>
+  setActiveTarget: Dispatch<SetStateAction<Target>>
+  setCustomizeOpen: Dispatch<SetStateAction<boolean>>
+  setHistory: Dispatch<SetStateAction<ProjectHistory | undefined>>
+  setReadOnlyProject: Dispatch<SetStateAction<ReadOnlyProjectOpenResult | undefined>>
+  setRecoverySaveRevision: Dispatch<SetStateAction<number>>
+  setSavedProject: Dispatch<SetStateAction<ProjectDocument | undefined>>
+  setSourceView: Dispatch<SetStateAction<SourceView>>
+  skipRecipeRecoveryProjectRef: RefObject<ProjectDocument | undefined>
+  sourceViewGeneration: RefObject<number>
+  statusGeneration: RefObject<number>
+  textDraftLifecycle: ReturnType<typeof useTextDraft>[0]
+  updateStatus: (value: WorkbenchStatus) => void
+  userActionGeneration: RefObject<number>
+}>
+
+export function useRecoveryPersistence({
+  hasUnsavedWork,
+  project,
+  recipeNumericEditing,
+  recovery,
+  recoverySaveEpochRef,
+  recoverySaveRevision,
+  recoverySaveSuppressedRef,
+  setActiveTarget,
+  setCustomizeOpen,
+  setHistory,
+  setReadOnlyProject,
+  setRecoverySaveRevision,
+  setSavedProject,
+  setSourceView,
+  skipRecipeRecoveryProjectRef,
+  sourceViewGeneration,
+  statusGeneration,
+  textDraftLifecycle,
+  updateStatus,
+  userActionGeneration,
+}: UseRecoveryPersistenceDeps) {
+  const suppressRecoverySave = (suppressed: boolean) => {
+    recoverySaveEpochRef.current += 1
+    recoverySaveSuppressedRef.current = suppressed
+    setRecoverySaveRevision(recoverySaveEpochRef.current)
+  }
+
+  useEffect(() => {
+    let active = true
+    const generation = userActionGeneration.current
+    const viewGeneration = sourceViewGeneration.current
+    const completeTextRestoration = textDraftLifecycle.beginRestoration()
+    void recovery.load().then((outcome) => {
+      if (!active || userActionGeneration.current !== generation || !outcome.project) {
+        if (active && userActionGeneration.current === generation && outcome.warning) {
+          updateStatus(presentRecoveryWarning(outcome.warning))
+        }
+        return
+      }
+      if (outcome.project.mode === 'editable') {
+        setHistory(createProjectHistory(outcome.project.project))
+        setSavedProject(undefined)
+        setActiveTarget(firstEnabledSupportedTarget(outcome.project.project))
+        setCustomizeOpen(false)
+        if (sourceViewGeneration.current === viewGeneration) setSourceView(sourceViewForProject(outcome.project.project))
+        completeTextRestoration(outcome.project.project)
+        updateStatus(workbenchMessage('status.recoveryRestored'))
+      } else {
+        setSavedProject(undefined)
+        setReadOnlyProject(outcome.project)
+        updateStatus(workbenchMessage('status.recoveryRestoredReadOnly', { name: outcome.project.name, schema: outcome.project.schemaVersion }))
+      }
+    })
+    return () => { active = false }
+  }, [recovery, textDraftLifecycle, updateStatus, setActiveTarget, setCustomizeOpen, setHistory, setReadOnlyProject, setSavedProject, setSourceView, sourceViewGeneration, userActionGeneration])
+
+  useEffect(() => {
+    if (!hasUnsavedWork) return
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload)
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
+  }, [hasUnsavedWork])
+
+  useEffect(() => {
+    if (!project || recoverySaveSuppressedRef.current) return
+    if (skipRecipeRecoveryProjectRef.current === project) {
+      skipRecipeRecoveryProjectRef.current = undefined
+      return
+    }
+    if (recipeNumericEditing.current) return
+    const generation = statusGeneration.current
+    const epoch = recoverySaveEpochRef.current
+    const timer = window.setTimeout(() => {
+      if (recoverySaveSuppressedRef.current || recoverySaveEpochRef.current !== epoch) return
+      void recovery.save(project).then((outcome) => {
+        if (statusGeneration.current === generation) {
+          updateStatus(outcome.warning
+            ? presentRecoveryWarning(outcome.warning)
+            : localizedMessage('status.recoverySaved'))
+        }
+      }).catch(() => {
+        if (statusGeneration.current === generation) updateStatus(workbenchMessage('status.recoveryFailed'))
+      })
+    }, 700)
+    return () => window.clearTimeout(timer)
+  }, [project, recovery, recoverySaveRevision, updateStatus, recipeNumericEditing, recoverySaveEpochRef, recoverySaveSuppressedRef, skipRecipeRecoveryProjectRef, statusGeneration])
+
+  return {
+    suppressRecoverySave,
+  }
+}
