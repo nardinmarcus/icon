@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './DoctorPanel.module.css'
 import type { DoctorIssue } from '../../diagnostics/issues'
 import type { CatalogLicense, ForegroundEffect, ProjectDocument } from '../../model/types'
 import type { DoctorState, WarningReviewState } from '../../presentation/delivery-lifecycle'
@@ -71,16 +72,16 @@ export function DoctorPanel({
   wt,
 }: DoctorPanelProps) {
   return (
-    <section className={styles.doctorPanel} data-workbench-section="doctor" aria-labelledby="icon-doctor-title">
-      <div className={styles.doctorSummary}>
+    <section className={sharedStyles.doctorPanel} data-workbench-section="doctor" aria-labelledby="icon-doctor-title">
+      <div className={sharedStyles.doctorSummary}>
         <span className={doctorPresentation.indicator} aria-hidden="true" />
-        <div className={styles.doctorSummaryCopy}>
+        <div className={sharedStyles.doctorSummaryCopy}>
           <h2 ref={doctorHeadingRef} id="icon-doctor-title" tabIndex={-1}>{t('doctor.heading')}</h2>
           <span>{doctorPresentation.label}</span>
         </div>
         {!singleColumnLayout ? (
           <button
-            className={styles.doctorDisclosure}
+            className={sharedStyles.doctorDisclosure}
             type="button"
             aria-expanded={doctorDetailsVisible}
             aria-controls="doctor-details"
@@ -98,18 +99,18 @@ export function DoctorPanel({
         ) : null}
       </div>
       {doctorDetailsVisible ? (
-        <div id="doctor-details" className={styles.doctorDetails}>
-          {error?.surface === 'doctor' ? <p id="doctor-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
-          <p className={styles.atomicNote}>{t('doctor.atomicNote')}</p>
+        <div id="doctor-details" className={sharedStyles.doctorDetails}>
+          {error?.surface === 'doctor' ? <p id="doctor-error" className={sharedStyles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
+          <p className={sharedStyles.atomicNote}>{t('doctor.atomicNote')}</p>
           {project ? (
-            <div className={styles.doctorIntents}>
-              <p className={styles.doctorIntent}>
+            <div className={sharedStyles.doctorIntents}>
+              <p className={sharedStyles.doctorIntent}>
                 {t('doctor.intent.effect', {
                   effect: foregroundEffectDefinition(sharedForegroundEffect).label,
                   monochrome: sharedForegroundEffect === 'none' ? 'none' : 'excluded',
                 })}
               </p>
-              <p className={styles.doctorIntent}>
+              <p className={sharedStyles.doctorIntent}>
                 {project.source.kind === 'text'
                   ? wt('doctor.sourceText', { text: project.source.intent.text, font: sourceFontName(project.source.intent.font.id), version: project.source.intent.font.version, spacing: project.source.intent.letterSpacing })
                   : project.source.kind === 'catalog'
@@ -127,7 +128,7 @@ export function DoctorPanel({
                       })
                     : wt('doctor.sourceUpload')}
               </p>
-              {textDraftDirty ? <p className={styles.doctorIntent}>{wt('doctor.textDraft')}</p> : null}
+              {textDraftDirty ? <p className={sharedStyles.doctorIntent}>{wt('doctor.textDraft')}</p> : null}
             </div>
           ) : null}
           {doctorState !== 'unvalidated' ? (
@@ -146,7 +147,7 @@ export function DoctorPanel({
                   key={group.target}
                 >
                   <h3>{group.label}</h3>
-                  <ul className={styles.doctorIssues}>
+                  <ul className={sharedStyles.doctorIssues}>
                     {group.issues.map((issue) => {
                       const confirmationKey = issue.confirmation?.key
                       const reviewed = Boolean(
@@ -162,17 +163,17 @@ export function DoctorPanel({
                       return (
                         <li
                           ref={(node) => { doctorIssueRefs.current[issue.issueId] = node }}
-                          className={styles.doctorIssue}
+                          className={sharedStyles.doctorIssue}
                           data-doctor-issue={issue.issueId}
                           data-severity={issue.severity}
                           key={issue.issueId}
                           tabIndex={-1}
                         >
-                          <div className={styles.doctorIssueHeader}>
+                          <div className={sharedStyles.doctorIssueHeader}>
                             <span>{issue.severity}</span>
                             <code>{issue.target} · {issue.ruleId}</code>
                           </div>
-                          <strong className={styles.doctorIssueTitle}>{issueTitle}</strong>
+                          <strong className={sharedStyles.doctorIssueTitle}>{issueTitle}</strong>
                           <p>{issuePresentation.summary}</p>
                           <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
                           {issue.appliesTo.length > 0 ? (
@@ -194,7 +195,7 @@ export function DoctorPanel({
                           ) : null}
                           {canReview ? (
                             <button
-                              className={styles.reviewWarning}
+                              className={sharedStyles.reviewWarning}
                               type="button"
                               aria-label={wt('doctor.reviewedLabel', {
                                 state: reviewed ? wt('doctor.reviewedWarning') : wt('doctor.reviewWarning'),
@@ -208,7 +209,7 @@ export function DoctorPanel({
                           ) : null}
                           {fixDestination ? (
                             <button
-                              className={styles.doctorFix}
+                              className={sharedStyles.doctorFix}
                               type="button"
                               aria-label={wt('doctor.fixLabel', {
                                 title: issueTitle,
@@ -228,7 +229,7 @@ export function DoctorPanel({
             </div>
           ) : null}
           {activeWarningReview ? (
-            <div className={styles.warningReviewActions} role="group" aria-label={wt('doctor.reviewActions')}>
+            <div className={sharedStyles.warningReviewActions} role="group" aria-label={wt('doctor.reviewActions')}>
               <span>
                 {wt('doctor.reviewCount', { reviewed: activeWarningReview.reviewedConfirmationKeys.length, total: activeWarningReview.warnings.length })}
               </span>
@@ -238,7 +239,7 @@ export function DoctorPanel({
             </div>
           ) : null}
           {doctorIssues.length > 0 ? (
-            <button className={styles.copyDiagnostics} type="button" onClick={() => void handleCopyDiagnostics()}>
+            <button className={sharedStyles.copyDiagnostics} type="button" onClick={() => void handleCopyDiagnostics()}>
               {t('doctor.copy')}
             </button>
           ) : null}
@@ -246,7 +247,7 @@ export function DoctorPanel({
           ) : null}
         </div>
       ) : null}
-      <p className={styles.status} role="status" aria-live="polite">
+      <p className={sharedStyles.status} role="status" aria-live="polite">
         {typeof status === 'string'
           ? status
           : 'kind' in status

@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import styles from '../../App.module.css'
+import styles from './WorkbenchHelpDialog.module.css'
 import type { WorkbenchMessageId } from '../../presentation/workbench-messages'
 import {
   workbenchCommandIds,

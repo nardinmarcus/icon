@@ -1,4 +1,5 @@
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './WorkbenchHeader.module.css'
 import type { Dispatch, ReactElement, RefObject, SetStateAction } from 'react'
 import type { DownloadReviewState } from '../../presentation/delivery-lifecycle'
 import type { ProjectHistory } from '../../history/project-history'
@@ -49,10 +50,10 @@ export function WorkbenchHeader({
   wt,
 }: WorkbenchHeaderProps) {
   return (
-    <header className={styles.appBar}>
+    <header className={sharedStyles.appBar}>
       <span className={styles.brand}>Icon</span>
-      <h1 id="workbench-title" className={styles.visuallyHidden}>{t('workbench.title')}</h1>
-      <span className={styles.phase} aria-live="polite">
+      <h1 id="workbench-title" className={sharedStyles.visuallyHidden}>{t('workbench.title')}</h1>
+      <span className={sharedStyles.phase} aria-live="polite">
         {pwa.offline
           ? wt('workbench.offline')
           : pwa.offlineReady && !pwa.registrationFailed
@@ -63,7 +64,7 @@ export function WorkbenchHeader({
         {projectActions}
         {activeDownloadReview ? (
           <button
-            className={styles.toolbarButton}
+            className={sharedStyles.toolbarButton}
             type="button"
             onClick={(event) => dispatchWorkbenchCommand(
               { id: 'download-review.open' },
@@ -75,7 +76,7 @@ export function WorkbenchHeader({
           </button>
         ) : null}
         <button
-          className={styles.toolbarButton}
+          className={sharedStyles.toolbarButton}
           type="button"
           onClick={(event) => dispatchWorkbenchCommand({ id: 'history.undo' }, 'visible', event.currentTarget)}
           disabled={busy || Boolean(history?.gestureStart) || !history?.past.length}
@@ -83,7 +84,7 @@ export function WorkbenchHeader({
           {t('history.undo')}
         </button>
         <button
-          className={styles.toolbarButton}
+          className={sharedStyles.toolbarButton}
           type="button"
           onClick={(event) => dispatchWorkbenchCommand({ id: 'history.redo' }, 'visible', event.currentTarget)}
           disabled={busy || Boolean(history?.gestureStart) || !history?.future.length}
@@ -122,7 +123,7 @@ export function WorkbenchHeader({
         {singleColumnLayout ? null : downloadButton}
         <button
           ref={helpButtonRef}
-          className={styles.toolbarButton}
+          className={sharedStyles.toolbarButton}
           type="button"
           aria-label={wt('commands.help.title')}
           disabled={helpOpen || Boolean(activeDownloadReview)}

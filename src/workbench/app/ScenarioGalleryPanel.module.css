@@ -1,0 +1,103 @@
+.scenarioGallery {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-hairline);
+  border-bottom: 0;
+  background: var(--color-surface);
+}
+
+.scenarioGalleryMeta {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.scenarioPlatformChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.scenarioPlatformChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-micro);
+  font-weight: 650;
+  transition: border-color var(--motion-color), background var(--motion-color), color var(--motion-color);
+}
+
+.scenarioPlatformChip::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-hairline-strong);
+}
+
+.scenarioPlatformChip[data-enabled='true'] {
+  border-color: transparent;
+  background: var(--color-action-soft);
+  color: var(--color-action);
+}
+
+.scenarioPlatformChip[data-enabled='true']::before {
+  background: var(--color-success);
+}
+
+.scenarioPlatformChip:hover:not(:disabled) {
+  border-color: var(--color-action);
+}
+
+.scenarioPlatformChip:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+}
+
+.scenarioScopeCaption {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  white-space: nowrap;
+}
+
+.scenarioGroups {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+  scrollbar-gutter: stable;
+}
+
+.scenarioGroupState {
+  flex: none;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+}
+
+.scenarioGroupState[data-enabled='true'] {
+  color: var(--color-success);
+}
+
+@media (max-width: 1179px) {
+  .scenarioGroups {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: var(--space-2);
+    scroll-snap-type: inline proximity;
+  }
+}

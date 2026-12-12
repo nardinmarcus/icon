@@ -1,4 +1,4 @@
-import styles from '../../App.module.css'
+import styles from './CalibrationOverlay.module.css'
 import { androidAdaptiveSpec, webMaskableSafeZone } from './platform-fixtures'
 import type { WorkbenchTranslator } from './translators'
 

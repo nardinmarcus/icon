@@ -1,4 +1,4 @@
-import styles from '../../App.module.css'
+import styles from './SystemNotice.module.css'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { PwaRuntime } from '../../pwa/runtime'
 import type { WorkbenchActivity, WorkbenchCopy } from './workbench-types'

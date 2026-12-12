@@ -1,4 +1,5 @@
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './SourcePanel.module.css'
 import type { CatalogLicense, ImportedSource, ProjectDocument } from '../../model/types'
 import type { ReactElement, RefObject } from 'react'
 import type { Translator, WorkbenchTranslator } from './translators'
@@ -45,12 +46,12 @@ export function SourcePanel({
   wt,
 }: SourcePanelProps) {
   return (
-    <div className={styles.panel} data-workbench-section="source">
-      <div className={styles.panelHeading}>
+    <div className={sharedStyles.panel} data-workbench-section="source">
+      <div className={sharedStyles.panelHeading}>
         <div>
           <h2>{t('source.heading')}</h2>
         </div>
-        <span className={styles.fileState}>
+        <span className={sharedStyles.fileState}>
           {project?.source.kind === 'catalog'
             ? wt('source.state.catalog')
             : project?.source.kind === 'text'
@@ -142,7 +143,7 @@ export function SourcePanel({
       {sourceIconsTab}
       {sourceImageTab}
       {sourceTextTab}
-      {error?.surface === 'source' ? <p id="source-error" className={styles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
+      {error?.surface === 'source' ? <p id="source-error" className={sharedStyles.error} role="alert">{displayWorkbenchCopy(error.message)}</p> : null}
     </div>
   )
 }

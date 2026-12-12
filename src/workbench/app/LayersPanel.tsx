@@ -1,4 +1,4 @@
-import styles from '../../App.module.css'
+import styles from './LayersPanel.module.css'
 import type { ProjectDocument, SharedRecipe } from '../../model/types'
 import type { RecipeIntentState } from '../target-recipe-editor'
 import { foregroundEffectDefinition } from './recipe-catalog'

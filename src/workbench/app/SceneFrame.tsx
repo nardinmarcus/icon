@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './SceneFrame.module.css'
 import type { ScenarioGalleryId } from '../../presentation/scenario-gallery'
 import { CalibrationOverlay } from './CalibrationOverlay'
 import type { PreviewScene } from './preview-scenes'
@@ -49,7 +50,7 @@ export function SceneFrame({
       <div className={styles.previewSurface}>
         <canvas
           ref={reference}
-          className={styles.previewCanvas}
+          className={sharedStyles.previewCanvas}
           role="img"
           aria-label={canvasLabel}
           aria-describedby={error?.surface === 'preview' ? 'preview-error' : undefined}

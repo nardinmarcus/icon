@@ -1,0 +1,106 @@
+.artifactGallery {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+  border-top: 1px solid var(--color-hairline);
+  background: var(--color-surface);
+}
+
+.artifactGalleryDisclosure {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+}
+
+.artifactGallerySummaryCopy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.artifactGallerySummaryCopy strong {
+  color: var(--color-ink);
+  font-size: var(--type-caption);
+}
+
+.artifactGallerySummaryCopy span {
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+}
+
+.artifactGalleryList {
+  display: grid;
+  grid-auto-rows: max-content;
+  max-height: 220px;
+  align-content: start;
+  gap: var(--space-2);
+  overflow: auto;
+}
+
+.artifactGalleryList button {
+  display: grid;
+  min-height: var(--control-h);
+  min-width: 0;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-utility);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: left;
+}
+
+.artifactGalleryList button:hover {
+  background: var(--color-action-soft);
+}
+
+.artifactGalleryList button[aria-selected='true'] {
+  background: var(--color-action-soft);
+}
+
+.artifactGalleryList button:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.artifactGalleryList code,
+.artifactGalleryList span {
+  overflow: hidden;
+  font-size: var(--type-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artifactGalleryList span {
+  color: var(--color-text-secondary);
+}
+
+.artifactGalleryVisual {
+  display: grid;
+  min-height: 112px;
+  place-items: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-utility);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+  text-align: center;
+}
+
+.artifactGalleryVisual img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 180px;
+  object-fit: contain;
+}
+
+@media (max-width: 479px) {
+  .artifactGalleryList {
+    max-height: 180px;
+  }
+}

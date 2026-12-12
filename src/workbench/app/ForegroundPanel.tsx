@@ -1,5 +1,6 @@
 import type { ChangeEvent, ReactElement } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './ForegroundPanel.module.css'
 import type { ProjectHistory } from '../../history/project-history'
 import type { ForegroundEffect, ForegroundRecipe, ProjectDocument, SharedRecipe, Target } from '../../model/types'
 import { supportedTargets as targets } from '../../platforms/supported-targets'
@@ -69,12 +70,12 @@ export function ForegroundPanel({
   wt,
 }: ForegroundPanelProps) {
   return (
-    <div className={styles.panel} data-workbench-section="foreground">
-      <div className={styles.panelHeading}>
+    <div className={sharedStyles.panel} data-workbench-section="foreground">
+      <div className={sharedStyles.panelHeading}>
         <div>
           <h2>{wt('foreground.heading')}</h2>
         </div>
-        <span className={styles.fileState}>
+        <span className={sharedStyles.fileState}>
           {editingScope
             ? wt('authoring.customizing', {
                 target: targets.find((target) => target.id === activeTarget)?.name ?? activeTarget,
@@ -152,16 +153,16 @@ export function ForegroundPanel({
           ) : null}
         </section>
       ) : null}
-      <div className={styles.recipeEditor}>
-        <div className={styles.recipeControl}>
-          <div className={styles.recipeHeading}>
+      <div className={sharedStyles.recipeEditor}>
+        <div className={sharedStyles.recipeControl}>
+          <div className={sharedStyles.recipeHeading}>
             <label htmlFor="foreground-scale">{wt('foreground.scale')}</label>
-            <span className={styles.recipeState}>
-              <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.scale)}</span>
+            <span className={sharedStyles.recipeState}>
+              <span className={sharedStyles.recipeValue}>{percentage(editingRecipe.foreground.scale)}</span>
               {overrideFieldMarker('foreground', 'scale')}
             </span>
           </div>
-          <div className={styles.recipeInputPair}>
+          <div className={sharedStyles.recipeInputPair}>
             <input
               ref={registerAuthoritativeControl('foreground-scale')}
               data-doctor-fix-destination="foreground-scale"
@@ -198,16 +199,16 @@ export function ForegroundPanel({
             />
           </div>
         </div>
-        <div className={styles.framingGrid}>
-          <div className={styles.recipeControl}>
-            <div className={styles.recipeHeading}>
+        <div className={sharedStyles.framingGrid}>
+          <div className={sharedStyles.recipeControl}>
+            <div className={sharedStyles.recipeHeading}>
               <label htmlFor="foreground-position-x">{wt('foreground.positionX')}</label>
-              <span className={styles.recipeState}>
-                <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.positionX, true)}</span>
+              <span className={sharedStyles.recipeState}>
+                <span className={sharedStyles.recipeValue}>{percentage(editingRecipe.foreground.positionX, true)}</span>
                 {overrideFieldMarker('foreground', 'positionX')}
               </span>
             </div>
-            <div className={styles.recipeInputPair}>
+            <div className={sharedStyles.recipeInputPair}>
               <input
                 id="foreground-position-x"
                 type="range"
@@ -242,15 +243,15 @@ export function ForegroundPanel({
               />
             </div>
           </div>
-          <div className={styles.recipeControl}>
-            <div className={styles.recipeHeading}>
+          <div className={sharedStyles.recipeControl}>
+            <div className={sharedStyles.recipeHeading}>
               <label htmlFor="foreground-position-y">{wt('foreground.positionY')}</label>
-              <span className={styles.recipeState}>
-                <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.positionY, true)}</span>
+              <span className={sharedStyles.recipeState}>
+                <span className={sharedStyles.recipeValue}>{percentage(editingRecipe.foreground.positionY, true)}</span>
                 {overrideFieldMarker('foreground', 'positionY')}
               </span>
             </div>
-            <div className={styles.recipeInputPair}>
+            <div className={sharedStyles.recipeInputPair}>
               <input
                 id="foreground-position-y"
                 type="range"
@@ -287,15 +288,15 @@ export function ForegroundPanel({
           </div>
         </div>
         {!editingScope || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
-          <div className={styles.recipeControl}>
-            <div className={styles.recipeHeading}>
+          <div className={sharedStyles.recipeControl}>
+            <div className={sharedStyles.recipeHeading}>
               <label htmlFor="foreground-padding">{wt('foreground.padding')}</label>
-              <span className={styles.recipeState}>
-                <span className={styles.recipeValue}>{percentage(editingRecipe.foreground.padding)}</span>
+              <span className={sharedStyles.recipeState}>
+                <span className={sharedStyles.recipeValue}>{percentage(editingRecipe.foreground.padding)}</span>
                 {overrideFieldMarker('foreground', 'padding')}
               </span>
             </div>
-            <div className={styles.recipeInputPair}>
+            <div className={sharedStyles.recipeInputPair}>
               <input
                 id="foreground-padding"
                 type="range"
@@ -331,7 +332,7 @@ export function ForegroundPanel({
           </div>
         ) : null}
         {!editingScope || (activeScope !== 'maskable' && activeScope !== 'play-store') ? (
-          <label className={styles.trimControl}>
+          <label className={sharedStyles.trimControl}>
             <input
               type="checkbox"
               aria-label={wt('foreground.trim')}
@@ -349,15 +350,15 @@ export function ForegroundPanel({
           <fieldset
             ref={registerAuthoritativeControl('effect')}
             data-doctor-fix-destination="effect"
-            className={styles.effectControl}
+            className={sharedStyles.effectControl}
             disabled={busy}
             tabIndex={-1}
             aria-describedby="foreground-effect-help"
           >
             <legend><span>{wt('foreground.effect')}</span>{overrideFieldMarker('foreground', 'effect')}</legend>
-            <div className={styles.effectModes}>
+            <div className={sharedStyles.effectModes}>
               {foregroundEffects.map((effect) => (
-                <label className={styles.effectOption} key={effect.value}>
+                <label className={sharedStyles.effectOption} key={effect.value}>
                   <input
                     type="radio"
                     name="foreground-effect"
@@ -377,7 +378,7 @@ export function ForegroundPanel({
             </div>
           </fieldset>
         ) : (
-          <small className={styles.controlHint}>
+          <small className={sharedStyles.controlHint}>
             {activeScope === 'monochrome'
               ? wt('foreground.effect.monochromeHelp')
               : activeScope === 'play-store'

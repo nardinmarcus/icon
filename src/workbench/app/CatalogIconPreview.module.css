@@ -1,0 +1,17 @@
+.iconCatalogGlyph {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: calc(var(--radius-tile) - 2px);
+  color: var(--color-text-secondary);
+  font-size: var(--type-title);
+  font-weight: 700;
+}
+
+.iconCatalogGlyph img {
+  display: block;
+  width: 76%;
+  height: 76%;
+  object-fit: contain;
+}

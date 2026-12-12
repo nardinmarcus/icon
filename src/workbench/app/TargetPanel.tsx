@@ -1,5 +1,6 @@
 import type { KeyboardEvent, RefObject } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './TargetPanel.module.css'
 import type { AndroidLegacyShape, ProjectDocument, Target } from '../../model/types'
 import { defaultEnabledTargets, supportedTargets as targets } from '../../platforms/supported-targets'
 import type { WorkbenchCommand } from '../command-registry'
@@ -74,12 +75,12 @@ export function TargetPanel({
   wt,
 }: TargetPanelProps) {
   return (
-    <div className={styles.panel} data-workbench-section="targets">
-      <div className={styles.panelHeading}>
+    <div className={sharedStyles.panel} data-workbench-section="targets">
+      <div className={sharedStyles.panelHeading}>
         <div>
           <h2>{wt('targets.heading')}</h2>
         </div>
-        <span className={styles.fileState}>{project ? wt('targets.enabled', { count: enabledSupportedTargets.length }) : wt('targets.default')}</span>
+        <span className={sharedStyles.fileState}>{project ? wt('targets.enabled', { count: enabledSupportedTargets.length }) : wt('targets.default')}</span>
       </div>
       <ul className={styles.targetList} aria-label={wt('targets.list')} tabIndex={project ? undefined : 0}>
         {targets.map((target) => {
@@ -140,7 +141,7 @@ export function TargetPanel({
               {!compactEditing ? (
                 <button
                   ref={(node) => { targetCustomizeButtonRefs.current[target.id] = node }}
-                  className={styles.targetCustomize}
+                  className={sharedStyles.targetCustomize}
                   type="button"
                   aria-label={wt('targets.customizeLabel', { target: target.name })}
                   aria-expanded={expanded}
@@ -162,8 +163,8 @@ export function TargetPanel({
                 <span>{enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}</span>
               </label>
               {expanded ? (
-                <div id={`target-customize-${target.id}`} className={styles.targetDisclosure}>
-                  <div className={styles.targetScopes} role="group" aria-label={wt('targets.scopeLabel', { target: target.name })}>
+                <div id={`target-customize-${target.id}`} className={sharedStyles.targetDisclosure}>
+                  <div className={sharedStyles.targetScopes} role="group" aria-label={wt('targets.scopeLabel', { target: target.name })}>
                     {scopeCatalog.scopes.map((scope) => (
                       <button
                         key={scope}
@@ -177,14 +178,14 @@ export function TargetPanel({
                   </div>
                   <p>{wt('targets.scopeHelp')}</p>
                   {target.id === 'ios' ? iosAppearance ? (
-                    <div className={styles.scopeReadOnly}>
+                    <div className={sharedStyles.scopeReadOnly}>
                       <p>
                         {iosAppearance.enabled
                           ? wt('targets.delivered', { target: 'iOS', scope: displayTargetScopeLabel(selectedScope) })
                           : wt('targets.notDelivered', { target: 'iOS', scope: displayTargetScopeLabel(selectedScope) })}
                       </p>
                       <button
-                        className={styles.scopeAction}
+                        className={sharedStyles.scopeAction}
                         type="button"
                         aria-label={wt('targets.enableAppearance', {
                           action: iosAppearance.enabled ? wt('targets.disable') : wt('targets.enable'),
@@ -205,11 +206,11 @@ export function TargetPanel({
                     <p>{wt('targets.delivered', { target: 'iOS', scope: 'Any' })}</p>
                   ) : null}
                   {target.id === 'android' && selectedScope === 'legacy' ? (
-                    <fieldset className={styles.effectControl} disabled={busy}>
+                    <fieldset className={sharedStyles.effectControl} disabled={busy}>
                       <legend><span>{wt('targets.legacyShape')}</span></legend>
-                      <div className={`${styles.effectModes} ${styles.legacyShapeModes}`}>
+                      <div className={`${sharedStyles.effectModes} ${styles.legacyShapeModes}`}>
                         {androidLegacyShapes.map((shape) => (
-                          <label className={styles.effectOption} key={shape}>
+                          <label className={sharedStyles.effectOption} key={shape}>
                             <input
                               type="radio"
                               name="android-legacy-shape"
@@ -226,7 +227,7 @@ export function TargetPanel({
                       </small>
                     </fieldset>
                   ) : null}
-                  <div className={styles.targetResetActions}>
+                  <div className={sharedStyles.targetResetActions}>
                     <button
                       type="button"
                       aria-label={wt('targets.resetScopeLabel', { target: target.name, scope: displayTargetScopeLabel(selectedScope), parent: displayTargetScopeParentLabel(target.id, selectedScope) })}
@@ -251,7 +252,7 @@ export function TargetPanel({
         })}
       </ul>
       {compactEditing ? (
-        <p className={styles.targetMobileNote}>
+        <p className={sharedStyles.targetMobileNote}>
           {totalOverrideFields > 0
             ? wt('targets.mobileOverrides', { fields: totalOverrideFields, scopes: totalOverrideScopes })
             : wt('targets.noOverrides')}

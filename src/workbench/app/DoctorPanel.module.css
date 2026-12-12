@@ -1,0 +1,62 @@
+.doctorResults {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.doctorCounts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.doctorCounts span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+}
+
+.doctorCounts span[data-severity='error'] strong {
+  color: var(--color-error);
+}
+
+.doctorCounts span[data-severity='warning'] strong {
+  color: var(--color-warning);
+}
+
+.doctorCounts span[data-severity='info'] strong {
+  color: var(--color-action);
+}
+
+.doctorIssueGroups,
+.doctorIssueGroup {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.doctorIssueGroup {
+  gap: var(--space-2);
+}
+
+.doctorIssueGroup h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--type-caption);
+}
+
+.doctorIssueMeta {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--type-micro) !important;
+}

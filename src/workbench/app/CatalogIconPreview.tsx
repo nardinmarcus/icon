@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import styles from '../../App.module.css'
+import sharedStyles from '../../App.module.css'
+import styles from './CatalogIconPreview.module.css'
 import type { createSourceIconsService, SourceIconResult } from '../../source-icons/service'
 import { examplePreviewUrl } from './format'
 
@@ -58,7 +59,7 @@ export function CatalogIconPreview({
     <span ref={containerRef} className={styles.iconCatalogGlyph}>
       {previewUrl ? <img src={previewUrl} alt="" loading="lazy" decoding="async" /> : null}
       {previewFailed ? (
-        <span className={styles.visuallyHidden} role="status" aria-label={`${result.name} preview unavailable`}>
+        <span className={sharedStyles.visuallyHidden} role="status" aria-label={`${result.name} preview unavailable`}>
           {result.name} preview unavailable.
         </span>
       ) : null}

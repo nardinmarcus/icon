@@ -1,0 +1,128 @@
+.textSourceForm {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.textSourceField {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.textSourceField > label,
+.textSourceLabel label {
+  color: var(--color-ink);
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.textSourceLabel {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.textSourceLabel span {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.textSourceField input,
+.textSourceField select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--type-control);
+}
+
+.textSourceField select {
+  height: var(--control-h);
+}
+
+.textSourceField input:focus-visible,
+.textSourceField select:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.textSourceField input[aria-invalid='true'],
+.textSourceField select[aria-invalid='true'] {
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface-subtle));
+}
+
+.textSourceField input:disabled,
+.textSourceField select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.textSourceField small {
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+.textSourceState {
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.textSourceStatus,
+.textSourceError,
+.textDraftNote {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+
+.textSourceStatus {
+  color: var(--color-text-secondary);
+}
+
+.textSourceError {
+  color: var(--color-error);
+}
+
+.textDraftNote {
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary);
+}
+
+.textSourceApply {
+  display: inline-flex;
+  min-height: var(--control-h);
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-action-soft);
+  color: var(--color-action);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--type-control);
+  font-weight: 650;
+}
+
+.textSourceApply:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 3px;
+}
+
+.textSourceApply:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
