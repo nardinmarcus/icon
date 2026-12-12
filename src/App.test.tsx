@@ -4491,8 +4491,10 @@ describe('App', () => {
     // The real pipeline publishes the active-target manifest (phase 'prepared')
     // before the measured prepare settles, so the first preview load carries no
     // visibleStartedAt and must not record the measure.
+    // The region remounts for the new attempt, so query the live one: the `gallery`
+    // captured before the edit is detached and may never receive this preview.
     const firstPreview = await waitFor(() => {
-      const image = gallery.querySelector('img')
+      const image = screen.getByRole('region', { name: 'Generated files' }).querySelector('img')
       expect(image).not.toBeNull()
       return image as HTMLImageElement
     })
@@ -6595,7 +6597,9 @@ describe('App', () => {
 
   it('dispatches visible and keyboard project commands once while preserving native text editing', async () => {
     vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
-    const { container } = render(<App exporter={attemptExporterForTest(vi.fn())} />)
+    // Isolated recovery: the real autosave also calls saveIconProject ~700 ms after the upload,
+    // which would race the explicit-save call count asserted below.
+    const { container } = render(<App exporter={attemptExporterForTest(vi.fn())} recovery={memoryRecovery().service} />)
     const downloadClick = mockZipDownload()
 
     const disabledUndo = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true })
