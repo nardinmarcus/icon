@@ -3161,119 +3161,126 @@ test('embeds, positions, restores, and delivers one normalized background image'
   }
 })
 
-test('renders, persists, and delivers deterministic foreground effects without changing monochrome', async ({ page }) => {
-  await page.goto('/')
-  await importPathOnlySource(page)
-  const effectGroup = page.getByRole('group', { name: 'Effect' })
-  await expect(effectGroup.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+// #321: this test never depends on offline delivery, but the service worker it would install makes
+// Firefox route the reload through a freshly activated worker, which can stall past the test timeout
+// under load. Blocking registration keeps the reload a plain network navigation.
+test.describe(() => {
+  test.use({ serviceWorkers: 'block' })
 
-  await effectGroup.getByText('Drop Shadow', { exact: true }).click()
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(effectGroup.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
-  await page.getByRole('button', { name: 'Redo' }).click()
-  await expect(effectGroup.getByRole('radio', { name: 'Drop Shadow', exact: true })).toBeChecked()
+  test('renders, persists, and delivers deterministic foreground effects without changing monochrome', async ({ page }) => {
+    await page.goto('/')
+    await importPathOnlySource(page)
+    const effectGroup = page.getByRole('group', { name: 'Effect' })
+    await expect(effectGroup.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
 
-  let monochromeHash: string | undefined
-  for (const effect of ['Drop Shadow', 'Cast Shadow', 'Score'] as const) {
-    const expectedWarningRuleIds = effect === 'Drop Shadow'
-      ? ['android.play.icon.no-outer-shadow']
-      : effect === 'Cast Shadow'
-        ? ['android.play.icon.no-outer-shadow', 'web.maskable.safe-zone']
-        : []
-    await effectGroup.getByText(effect, { exact: true }).click()
-    await expect(effectGroup.getByRole('radio', { name: effect, exact: true })).toBeChecked()
-    const downloadPromise = page.waitForEvent('download')
-    await compileEnabledTargets(page)
-    if (expectedWarningRuleIds.length > 0) await reviewWarnings(page, expectedWarningRuleIds.length)
-    const entries = unzipSync(await downloadBytes(await downloadPromise))
-    const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
-      status: string
-      issues: Array<{ severity: string; ruleId: string; confirmation?: { acknowledged: boolean } }>
-      artifacts: unknown[]
-      vectorEligibility: Record<string, string>
-      effectRendering: { foreground: string; androidForeground: string; monochrome: string; monochromePolicy: string }
-      renderingFixtures: Array<{ id: string; version: string; hash: string }>
+    await effectGroup.getByText('Drop Shadow', { exact: true }).click()
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(effectGroup.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+    await page.getByRole('button', { name: 'Redo' }).click()
+    await expect(effectGroup.getByRole('radio', { name: 'Drop Shadow', exact: true })).toBeChecked()
+
+    let monochromeHash: string | undefined
+    for (const effect of ['Drop Shadow', 'Cast Shadow', 'Score'] as const) {
+      const expectedWarningRuleIds = effect === 'Drop Shadow'
+        ? ['android.play.icon.no-outer-shadow']
+        : effect === 'Cast Shadow'
+          ? ['android.play.icon.no-outer-shadow', 'web.maskable.safe-zone']
+          : []
+      await effectGroup.getByText(effect, { exact: true }).click()
+      await expect(effectGroup.getByRole('radio', { name: effect, exact: true })).toBeChecked()
+      const downloadPromise = page.waitForEvent('download')
+      await compileEnabledTargets(page)
+      if (expectedWarningRuleIds.length > 0) await reviewWarnings(page, expectedWarningRuleIds.length)
+      const entries = unzipSync(await downloadBytes(await downloadPromise))
+      const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+        status: string
+        issues: Array<{ severity: string; ruleId: string; confirmation?: { acknowledged: boolean } }>
+        artifacts: unknown[]
+        vectorEligibility: Record<string, string>
+        effectRendering: { foreground: string; androidForeground: string; monochrome: string; monochromePolicy: string }
+        renderingFixtures: Array<{ id: string; version: string; hash: string }>
+      }
+      const intent = effect === 'Drop Shadow' ? 'drop-shadow' : effect === 'Cast Shadow' ? 'cast-shadow' : 'score'
+      expect(report.status).toBe(expectedWarningRuleIds.length === 0 ? 'passed' : 'passed-with-warnings')
+      const warnings = report.issues.filter(({ severity }) => severity === 'warning')
+      expect(warnings.map((issue) => issue.ruleId)).toEqual(expectedWarningRuleIds)
+      expect(warnings.every((issue) => issue.confirmation?.acknowledged === true)).toBe(true)
+      expect(report.artifacts).toHaveLength(32)
+      expect(report.vectorEligibility).toMatchObject({
+        foreground: 'ineligible:foreground-effect',
+        background: 'eligible',
+        monochrome: 'eligible',
+      })
+      expect(report.effectRendering).toEqual({
+        foreground: intent,
+        androidForeground: intent,
+        monochrome: 'none',
+        monochromePolicy: 'shared-effects-excluded',
+      })
+      expect(report.renderingFixtures).toEqual([
+        expect.objectContaining({ id: 'foreground-effects', version: '1.0.0' }),
+      ])
+      expect(entries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
+      expect(entries['android/res/mipmap-mdpi/ic_launcher_foreground.png']).toBeDefined()
+      expect(entries['android/res/drawable/ic_launcher_monochrome.xml']).toBeDefined()
+      const adaptive = new TextDecoder().decode(entries['android/res/mipmap-anydpi-v26/ic_launcher.xml'])
+      expect(adaptive).toContain('@mipmap/ic_launcher_foreground')
+      expect(adaptive).toContain('@drawable/ic_launcher_monochrome')
+
+      const monochrome = entries['android/res/drawable/ic_launcher_monochrome.xml']
+      const currentMonochromeHash = createHash('sha256').update(monochrome).digest('hex')
+      monochromeHash ??= currentMonochromeHash
+      expect(currentMonochromeHash).toBe(monochromeHash)
+
+      const foreground = decodeCanonicalRgbaPng(entries['android/res/mipmap-mdpi/ic_launcher_foreground.png'])
+      if (effect === 'Drop Shadow') {
+        expect(pixelAt(foreground.rgba, foreground.width, 54, 78)[3]).toBeGreaterThan(0)
+        expect(pixelAt(foreground.rgba, foreground.width, 54, 25)[3]).toBe(0)
+      } else if (effect === 'Cast Shadow') {
+        expect(pixelAt(foreground.rgba, foreground.width, 80, 80)[3]).toBeGreaterThan(0)
+        expect(pixelAt(foreground.rgba, foreground.width, 54, 25)[3]).toBe(0)
+      } else {
+        const score = pixelAt(foreground.rgba, foreground.width, 39, 54)
+        const unchanged = pixelAt(foreground.rgba, foreground.width, 39, 48)
+        expect(score[3]).toBe(255)
+        expect(score[0]).toBeLessThan(230)
+        expect(unchanged).toEqual([255, 255, 255, 255])
+      }
     }
-    const intent = effect === 'Drop Shadow' ? 'drop-shadow' : effect === 'Cast Shadow' ? 'cast-shadow' : 'score'
-    expect(report.status).toBe(expectedWarningRuleIds.length === 0 ? 'passed' : 'passed-with-warnings')
-    const warnings = report.issues.filter(({ severity }) => severity === 'warning')
-    expect(warnings.map((issue) => issue.ruleId)).toEqual(expectedWarningRuleIds)
-    expect(warnings.every((issue) => issue.confirmation?.acknowledged === true)).toBe(true)
-    expect(report.artifacts).toHaveLength(32)
-    expect(report.vectorEligibility).toMatchObject({
-      foreground: 'ineligible:foreground-effect',
-      background: 'eligible',
-      monochrome: 'eligible',
-    })
-    expect(report.effectRendering).toEqual({
-      foreground: intent,
-      androidForeground: intent,
-      monochrome: 'none',
-      monochromePolicy: 'shared-effects-excluded',
-    })
-    expect(report.renderingFixtures).toEqual([
-      expect.objectContaining({ id: 'foreground-effects', version: '1.0.0' }),
+
+    await expect(page.getByText('Last export passed')).toBeVisible()
+    await openDoctorDetails(page)
+    await expect(page.getByText('Effect intent · Score · Monochrome excluded')).toBeVisible()
+    await effectGroup.getByText('Cast Shadow', { exact: true }).click()
+    await effectGroup.getByText('Score', { exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
+    await page.reload()
+    await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
+
+    const savePromise = page.waitForEvent('download')
+    await clickProjectAction(page, 'Save Project')
+    const projectBytes = await downloadBytes(await savePromise)
+    const projectEntries = unzipSync(projectBytes)
+    const document = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
+      schemaVersion: number
+      recipe: { foreground: { effect: string } }
+      renderingBaselines: Array<{ fixtureId: string; fixtureVersion: string }>
+    }
+    expect(document.schemaVersion).toBe(11)
+    expect(document.recipe.foreground.effect).toBe('score')
+    expect(document.renderingBaselines).toEqual([
+      expect.objectContaining({ fixtureId: 'foreground-effects', fixtureVersion: '1.0.0' }),
     ])
-    expect(entries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
-    expect(entries['android/res/mipmap-mdpi/ic_launcher_foreground.png']).toBeDefined()
-    expect(entries['android/res/drawable/ic_launcher_monochrome.xml']).toBeDefined()
-    const adaptive = new TextDecoder().decode(entries['android/res/mipmap-anydpi-v26/ic_launcher.xml'])
-    expect(adaptive).toContain('@mipmap/ic_launcher_foreground')
-    expect(adaptive).toContain('@drawable/ic_launcher_monochrome')
 
-    const monochrome = entries['android/res/drawable/ic_launcher_monochrome.xml']
-    const currentMonochromeHash = createHash('sha256').update(monochrome).digest('hex')
-    monochromeHash ??= currentMonochromeHash
-    expect(currentMonochromeHash).toBe(monochromeHash)
-
-    const foreground = decodeCanonicalRgbaPng(entries['android/res/mipmap-mdpi/ic_launcher_foreground.png'])
-    if (effect === 'Drop Shadow') {
-      expect(pixelAt(foreground.rgba, foreground.width, 54, 78)[3]).toBeGreaterThan(0)
-      expect(pixelAt(foreground.rgba, foreground.width, 54, 25)[3]).toBe(0)
-    } else if (effect === 'Cast Shadow') {
-      expect(pixelAt(foreground.rgba, foreground.width, 80, 80)[3]).toBeGreaterThan(0)
-      expect(pixelAt(foreground.rgba, foreground.width, 54, 25)[3]).toBe(0)
-    } else {
-      const score = pixelAt(foreground.rgba, foreground.width, 39, 54)
-      const unchanged = pixelAt(foreground.rgba, foreground.width, 39, 48)
-      expect(score[3]).toBe(255)
-      expect(score[0]).toBeLessThan(230)
-      expect(unchanged).toEqual([255, 255, 255, 255])
-    }
-  }
-
-  await expect(page.getByText('Last export passed')).toBeVisible()
-  await openDoctorDetails(page)
-  await expect(page.getByText('Effect intent · Score · Monochrome excluded')).toBeVisible()
-  await effectGroup.getByText('Cast Shadow', { exact: true }).click()
-  await effectGroup.getByText('Score', { exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
-  await page.reload()
-  await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
-
-  const savePromise = page.waitForEvent('download')
-  await clickProjectAction(page, 'Save Project')
-  const projectBytes = await downloadBytes(await savePromise)
-  const projectEntries = unzipSync(projectBytes)
-  const document = JSON.parse(new TextDecoder().decode(projectEntries['project.json'])) as {
-    schemaVersion: number
-    recipe: { foreground: { effect: string } }
-    renderingBaselines: Array<{ fixtureId: string; fixtureVersion: string }>
-  }
-  expect(document.schemaVersion).toBe(11)
-  expect(document.recipe.foreground.effect).toBe('score')
-  expect(document.renderingBaselines).toEqual([
-    expect.objectContaining({ fixtureId: 'foreground-effects', fixtureVersion: '1.0.0' }),
-  ])
-
-  await page.getByRole('group', { name: 'Effect' }).getByText('None', { exact: true }).click()
-  await expect(page.getByText('Checks run when you download')).toBeVisible()
-  await page.getByLabel('Open Project').setInputFiles({
-    name: 'effect.icon-project',
-    mimeType: 'application/vnd.icon-project+zip',
-    buffer: projectBytes,
+    await page.getByRole('group', { name: 'Effect' }).getByText('None', { exact: true }).click()
+    await expect(page.getByText('Checks run when you download')).toBeVisible()
+    await page.getByLabel('Open Project').setInputFiles({
+      name: 'effect.icon-project',
+      mimeType: 'application/vnd.icon-project+zip',
+      buffer: projectBytes,
+    })
+    await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
   })
-  await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
 })
 
 test('cancels an ExportAttempt while a warning is awaiting review', async ({ page }) => {
