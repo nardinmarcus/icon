@@ -2148,11 +2148,12 @@ describe('App', () => {
 
   it('reports late offline readiness without inserting a banner above active controls', () => {
     const view = render(<App pwaRuntime={testPwaRuntime()} />)
-    expect(screen.getByText('Online · Shared recipe')).toBeVisible()
+    expect(screen.getByText('Online', { exact: true })).toBeVisible()
+    expect(screen.queryByText(/Shared recipe/)).not.toBeInTheDocument()
 
     view.rerender(<App pwaRuntime={testPwaRuntime({ offlineReady: true })} />)
 
-    expect(screen.getByText('Online · Offline ready')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByText('Online · works offline too')).toHaveAttribute('aria-live', 'polite')
     expect(screen.queryByRole('region', { name: 'Offline setup status' })).not.toBeInTheDocument()
   })
 
@@ -6657,6 +6658,18 @@ describe('App', () => {
     render(<App />)
     expect(screen.getAllByText('Not checked yet').length).toBeGreaterThanOrEqual(3)
     expect(screen.queryByText('Not checked', { exact: true })).not.toBeInTheDocument()
+  })
+
+  it('explains the calibration lines in plain words and keeps a short Doctor label in the dock (#328)', async () => {
+    const exporter = attemptExporterForTest(vi.fn(async () => ({})))
+    const { container } = render(<App exporter={exporter} />)
+    await uploadSvg(container, 'plain-legend')
+    expect(screen.getByText('Solid line · what launchers show (72dp)')).toBeVisible()
+    expect(screen.getByText('Dashed line · keep your logo inside (66dp)')).toBeVisible()
+    const dockDoctor = await screen.findByRole('button', { name: 'Icon Doctor · No problems found so far · final check runs when you download' })
+    expect(dockDoctor.querySelector('[data-status]')).toHaveAttribute('data-status', 'No problems so far')
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(screen.getByText('虚线 · 标志请放在这里面（66dp）')).toBeVisible()
   })
 
   it('lets Icon Doctor details collapse again and reports a clean pre-check (#328)', async () => {

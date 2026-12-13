@@ -35,28 +35,30 @@ export function deriveDoctorPresentation({
     info: doctorIssues.filter((issue) => issue.severity === 'info').length,
   }
   const doctorPresentation = !project
-    ? { indicator: styles.doctorIdle, label: t('doctor.waiting') }
+    ? { indicator: styles.doctorIdle, label: t('doctor.waiting'), dockLabel: t('doctor.waiting') }
     : doctorState === 'validating'
-      ? { indicator: styles.doctorIdle, label: t('doctor.validating') }
+      ? { indicator: styles.doctorIdle, label: t('doctor.validating'), dockLabel: t('doctor.dock.checking') }
       : doctorState === 'reviewing'
-        ? { indicator: styles.doctorWarning, label: t('doctor.reviewing') }
+        ? { indicator: styles.doctorWarning, label: t('doctor.reviewing'), dockLabel: t('doctor.reviewing') }
         : doctorState === 'passed'
-          ? { indicator: styles.doctorReady, label: t('doctor.passed') }
+          ? { indicator: styles.doctorReady, label: t('doctor.passed'), dockLabel: t('doctor.passed') }
           : doctorState === 'passed-with-warnings'
-            ? { indicator: styles.doctorWarning, label: t('doctor.passedWarnings') }
+            ? { indicator: styles.doctorWarning, label: t('doctor.passedWarnings'), dockLabel: t('doctor.dock.passedWarnings') }
             : doctorState === 'failed'
               ? {
                   indicator: styles.doctorError,
                   label: t('doctor.failed', { phase: activeDoctorResult?.phase ?? 'validate' }),
+                  dockLabel: t('doctor.dock.failed'),
                 }
               : doctorState === 'prepared'
-                ? {
-                    indicator: styles.doctorIdle,
-                    label: doctorIssueCounts.warning > 0
-                      ? t('doctor.precheckedWarnings', { count: doctorIssueCounts.warning })
-                      : t('doctor.prechecked'),
-                  }
-                : { indicator: styles.doctorIdle, label: t('doctor.ready') }
+                ? doctorIssueCounts.warning > 0
+                  ? {
+                      indicator: styles.doctorIdle,
+                      label: t('doctor.precheckedWarnings', { count: doctorIssueCounts.warning }),
+                      dockLabel: t('doctor.dock.precheckedWarnings', { count: doctorIssueCounts.warning }),
+                    }
+                  : { indicator: styles.doctorIdle, label: t('doctor.prechecked'), dockLabel: t('doctor.dock.prechecked') }
+                : { indicator: styles.doctorIdle, label: t('doctor.ready'), dockLabel: t('doctor.dock.ready') }
 
   const doctorIssueTargets: readonly Readonly<{ id: DoctorIssue['target']; label: string }>[] = [
     ...targets.map((target) => ({ id: target.id, label: target.name })),

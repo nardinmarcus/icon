@@ -1,6 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openWorkbenchSheet, type WorkbenchSheetName } from './helpers/workbench-sheets'
 
-// #293: no clipped or overflowing Workbench surface at the reference desktop viewport.
+// Layout regressions for the scene-wall Workbench (#293, #316, #319, #323, #328) at the reference desktop viewport.
+test.use({ serviceWorkers: 'block' })
+
+const sheetNames: readonly WorkbenchSheetName[] = ['Source', 'Foreground', 'Background', 'Targets', 'Extra sizes', 'Icon Doctor']
 
 async function overflowingDescendants(container: Locator): Promise<string[]> {
   return container.evaluate((root) => {
@@ -10,98 +14,113 @@ async function overflowingDescendants(container: Locator): Promise<string[]> {
       const rect = element.getBoundingClientRect()
       if (rect.width === 0 || rect.height === 0) continue
       if (element.closest('[aria-hidden="true"]') || getComputedStyle(element).clipPath === 'inset(50%)') continue
-      const { display, overflowX, overflowY, textOverflow } = getComputedStyle(element)
-      const scrolls = (value: string) => value === 'auto' || value === 'scroll'
+      const { display, overflowX, textOverflow } = getComputedStyle(element)
+      const scrollsX = overflowX === 'auto' || overflowX === 'scroll'
       const leaf = element.children.length === 0 && display !== 'inline'
-      const truncated = leaf && (
-        (!scrolls(overflowX) && textOverflow !== 'ellipsis' && element.scrollWidth > element.clientWidth + 1)
-        || (!scrolls(overflowY) && element.scrollHeight > element.clientHeight + 1)
-      )
-      if (rect.right > bounds.right + 1 || rect.left < bounds.left - 1 || truncated) {
+      // Horizontal only: the sheets scroll vertically by design. Long file paths in the
+      // Generated files list are shortened on purpose; the selected file shows its full path.
+      const shortenedPath = element.tagName === 'CODE' && Boolean(element.closest('[role="option"]'))
+      const cutOff = !scrollsX && !shortenedPath && (leaf || textOverflow === 'ellipsis')
+        && element.scrollWidth > element.clientWidth + 1
+      if (rect.right > bounds.right + 1 || rect.left < bounds.left - 1 || cutOff) {
         const text = (element.textContent || element.getAttribute('aria-label') || element.tagName).trim().slice(0, 40)
-        found.push(`${element.tagName} "${text}"`)
+        found.push(`${element.tagName} "${text}"${cutOff && textOverflow === 'ellipsis' ? ' (ellipsis)' : ''}`)
       }
     }
     return Array.from(new Set(found))
   })
 }
 
-async function loadSampleAt1440(page: Page, locale: 'en' | 'zh'): Promise<void> {
+async function loadSampleAt1440(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  if (locale === 'zh') await page.getByRole('button', { name: '中文' }).click()
-  await page.getByRole('button', { name: locale === 'zh' ? '试用示例' : 'Try a sample' }).first().click()
-  await expect(page.getByRole('group', { name: locale === 'zh' ? '当前来源' : 'Current source' })).toContainText('Orbit')
+  await page.getByRole('button', { name: 'Try a sample' }).first().click()
+  await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
 
-for (const locale of ['en', 'zh'] as const) {
-  test(`keeps every desktop Workbench surface unclipped at 1440x900 (${locale})`, async ({ page }) => {
-    test.setTimeout(90_000)
-    await loadSampleAt1440(page, locale)
-
-    const inspector = page.getByRole('complementary', { name: locale === 'zh' ? '检查器' : 'Inspector' })
-    const gallery = inspector.getByRole('region', { name: locale === 'zh' ? '生成的文件' : 'Generated files' })
-    await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
-    await gallery.locator('summary').click()
-    await expect(gallery.locator('[role="option"]').first()).toBeVisible()
-    expect.soft(await overflowingDescendants(inspector), 'Artifact Gallery inside Inspector').toEqual([])
-
-    const extras = page.getByRole('region', { name: locale === 'zh' ? '额外尺寸' : 'Extra sizes' })
-    expect.soft(await overflowingDescendants(extras), 'Extra sizes').toEqual([])
-
-    const background = page.locator('[data-workbench-section="background"]')
-    expect.soft(await overflowingDescendants(background), 'Background').toEqual([])
-
-    const ladder = await page.locator('[class*="sizeLadder"]').evaluate((element) => {
-      const stage = element.closest('[class*="_stage_"]') as HTMLElement
-      return { ladderBottom: element.getBoundingClientRect().bottom, stageBottom: stage.getBoundingClientRect().bottom }
-    })
-    expect.soft(ladder.ladderBottom, 'size ladder inside the stage').toBeLessThanOrEqual(ladder.stageBottom)
-
-    const scenarios = page.getByRole('region', { name: locale === 'zh' ? '场景预览' : 'Scenario preview' })
-    const lineBreaks = await scenarios.evaluate((root) => Array.from(
-      root.querySelectorAll<HTMLElement>('[class*="scenarioGroupState"], [class*="scenarioScopeCaption"]'),
-    ).filter((element) => element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).fontSize) * 2)
-      .map((element) => element.textContent))
-    expect.soft(lineBreaks, 'Scenario Gallery single-line labels').toEqual([])
-  })
+function openSheet(page: Page): Locator {
+  return page.locator('[data-sheet-host][data-sheet-open="true"]')
 }
 
-// #316: focusing any control must never scroll a container the user cannot scroll back.
-test('never scrolls a clipped container when any control receives focus at 1440x900', async ({ page }) => {
+test('keeps every sheet free of clipped or cut-off content at 1440x900', async ({ page }) => {
   test.setTimeout(90_000)
-  await loadSampleAt1440(page, 'en')
-  const scrolledClipped = await page.evaluate(() => {
-    const clipped = (element: Element) => {
-      const { overflowX, overflowY } = getComputedStyle(element)
-      return [overflowX, overflowY].some((value) => value === 'hidden' || value === 'clip')
-    }
-    const containers = [document.documentElement, document.body, ...document.querySelectorAll('body *')].filter(clipped)
-    const focusables = Array.from(document.querySelectorAll<HTMLElement>(
-      'button, input, select, textarea, summary, a[href], [tabindex]:not([tabindex="-1"])',
-    )).filter((element) => !(element as HTMLButtonElement).disabled && element.getClientRects().length > 0)
-    const found = new Set<string>()
-    for (const control of focusables) {
-      control.focus()
-      for (const container of containers) {
-        const { overflowX, overflowY } = getComputedStyle(container)
-        const lockedY = overflowY === 'hidden' || overflowY === 'clip'
-        const lockedX = overflowX === 'hidden' || overflowX === 'clip'
-        if ((lockedY && container.scrollTop > 0) || (lockedX && container.scrollLeft > 0)) {
-          found.add(`${control.getAttribute('aria-label') ?? control.textContent?.trim().slice(0, 30)} scrolled ${container.className || container.tagName}`)
-          container.scrollTop = 0
-          container.scrollLeft = 0
-        }
-      }
-    }
-    return Array.from(found)
-  })
-  expect(scrolledClipped).toEqual([])
+  await loadSampleAt1440(page)
+  for (const name of sheetNames) {
+    await openWorkbenchSheet(page, name)
+    const sheet = openSheet(page)
+    await expect(sheet).toBeVisible()
+    expect.soft(await overflowingDescendants(sheet), `${name} sheet`).toEqual([])
+  }
 })
 
-// #319: the include switch shows its state as visible text, so it does not read as "Customize: on".
-test('labels each platform include switch with visible text at 1440x900', async ({ page }) => {
-  await loadSampleAt1440(page, 'en')
+test('keeps Android, iOS, and Web on the scene wall in view while a sheet is open', async ({ page }) => {
+  await loadSampleAt1440(page)
+  await openWorkbenchSheet(page, 'Foreground')
+  const wall = page.getByRole('region', { name: 'Scenario preview' })
+  const view = await page.locator('[class*="wallScroll"]').boundingBox()
+  if (!view) throw new Error('Scene wall is missing.')
+  for (const scenario of ['Android · Adaptive', 'iOS · Any', 'Web · maskable PWA']) {
+    const tile = await wall.getByRole('radio', { name: new RegExp(`^${scenario} `) }).boundingBox()
+    if (!tile) throw new Error(`${scenario} tile is missing.`)
+    expect.soft(tile.y, `${scenario} top`).toBeGreaterThanOrEqual(view.y - 1)
+    expect.soft(tile.y + tile.height, `${scenario} bottom`).toBeLessThanOrEqual(view.y + view.height + 1)
+    expect.soft(tile.x + tile.width, `${scenario} right`).toBeLessThanOrEqual(view.x + view.width + 1)
+  }
+})
+
+test('keeps the dock the same width while the Icon Doctor status changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const dock = page.getByRole('group', { name: 'Workbench tools' })
+  const doctor = dock.getByRole('button', { name: /^Icon Doctor · / })
+  const widthOf = async () => Math.round((await doctor.boundingBox())?.width ?? 0)
+  const waiting = await widthOf()
+  await page.getByRole('button', { name: 'Try a sample' }).first().click()
+  await expect(doctor).toHaveAccessibleName(/No problems found so far/)
+  expect(await widthOf()).toBe(waiting)
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download ZIP' }).click()
+  await downloadPromise
+  await expect(doctor).toHaveAccessibleName(/Last export passed/)
+  expect(await widthOf()).toBe(waiting)
+})
+
+test('never scrolls a clipped container when any control receives focus at 1440x900', async ({ page }) => {
+  test.setTimeout(90_000)
+  await loadSampleAt1440(page)
+  for (const name of sheetNames) {
+    await openWorkbenchSheet(page, name)
+    const scrolledClipped = await page.evaluate(() => {
+      const locked = (value: string) => value === 'hidden' || value === 'clip'
+      const containers = [document.documentElement, document.body, ...document.querySelectorAll('body *')].filter((element) => {
+        const { overflowX, overflowY } = getComputedStyle(element)
+        return locked(overflowX) || locked(overflowY)
+      })
+      const focusables = Array.from(document.querySelectorAll<HTMLElement>(
+        'button, input, select, textarea, summary, a[href], [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => !(element as HTMLButtonElement).disabled && element.getClientRects().length > 0)
+      const found = new Set<string>()
+      for (const control of focusables) {
+        control.focus()
+        for (const container of containers) {
+          const { overflowX, overflowY } = getComputedStyle(container)
+          if ((locked(overflowY) && container.scrollTop > 0) || (locked(overflowX) && container.scrollLeft > 0)) {
+            found.add(`${control.getAttribute('aria-label') ?? control.textContent?.trim().slice(0, 30)} scrolled ${container.className || container.tagName}`)
+            container.scrollTop = 0
+            container.scrollLeft = 0
+          }
+        }
+      }
+      return Array.from(found)
+    })
+    expect.soft(scrolledClipped, `${name} sheet`).toEqual([])
+  }
+})
+
+test('labels each platform include switch with visible text', async ({ page }) => {
+  await loadSampleAt1440(page)
+  await openWorkbenchSheet(page, 'Targets')
   const android = page.locator('[data-workbench-section="targets"] li[data-platform="android"]')
   const label = android.locator('label', { has: page.getByRole('checkbox', { name: 'Include Android in Preview and Download' }) })
   await expect(label).toContainText('Included')
@@ -109,11 +128,9 @@ test('labels each platform include switch with visible text at 1440x900', async 
   expect(textBox?.width ?? 0).toBeGreaterThan(20)
 })
 
-// #323: Icon Doctor details flow at full height in the Inspector instead of a nested scroll box.
-test('shows Icon Doctor details without a nested scroll box in the desktop Inspector', async ({ page }) => {
-  await loadSampleAt1440(page, 'en')
-  const doctor = page.getByRole('region', { name: 'Icon Doctor' })
-  await doctor.getByRole('button', { name: 'Show details' }).click()
+test('shows Icon Doctor details without a nested scroll box in the Inspector', async ({ page }) => {
+  await loadSampleAt1440(page)
+  await openWorkbenchSheet(page, 'Icon Doctor')
   const details = page.locator('#doctor-details')
   await expect(details.locator('[data-doctor-issue]').first()).toBeVisible()
   const metrics = await details.evaluate((element) => ({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }))
