@@ -18,6 +18,7 @@ colors:
   measure-hover: "#1f5a91"
   construct-line: "rgb(63 143 210 / 42%)"
   success: "#1d7344"
+  success-on-tint: "#1a6b3f"
   warning: "#8f5200"
   error: "#c0172a"
   platform-android: "#3ddc84"

@@ -130,6 +130,12 @@
   color: var(--color-success);
 }
 
+/* The selected row sits on the action-soft tint; keep the success label at AA there (#342). */
+.targetPreview[aria-pressed='true'] .targetDiagnostic[data-state='ready'],
+.targetPreview[aria-pressed='true'] .targetDiagnostic[data-state='passed'] {
+  color: var(--color-success-on-tint);
+}
+
 .targetDiagnostic[data-state='review'],
 .targetDiagnostic[data-state='confirmed warning'] {
   color: var(--color-warning);
