@@ -40,7 +40,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run preview -- --host 127.0.0.1 --port ${e2ePort} --strictPort`,
+    command: 'npm run preview -- --host 127.0.0.1 --strictPort --port ' + e2ePort,
     reuseExistingServer: !process.env.CI,
     url: `http://127.0.0.1:${e2ePort}`,
   },
