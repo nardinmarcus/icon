@@ -3250,7 +3250,7 @@ test.describe(() => {
 
     await expect(page.getByText('Last export passed')).toBeVisible()
     await openDoctorDetails(page)
-    await expect(page.getByText('Effect intent · Score · Monochrome excluded')).toBeVisible()
+    await expect(page.getByText('Foreground effect · Score · not applied to the Android monochrome icon')).toBeVisible()
     await effectGroup.getByText('Cast Shadow', { exact: true }).click()
     await effectGroup.getByText('Score', { exact: true }).click()
     await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
