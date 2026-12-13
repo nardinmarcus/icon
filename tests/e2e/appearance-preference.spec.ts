@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openDisplayMenu } from './helpers/workbench-sheets'
 
 type AppearanceSnapshot = Readonly<{
   tokens: Readonly<{
@@ -179,6 +180,7 @@ test('retains focus, contrast, reduced motion, and the 360px responsive boundary
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/')
+  await openDisplayMenu(page, { keyboard: true })
 
   const appearance = page.getByRole('group', { name: 'Workbench Appearance' })
   for (const name of ['Light', 'Dark'] as const) {

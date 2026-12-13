@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { compileEnabledTargets } from './helpers/download-flow'
+import { openDisplayMenu, openWorkbenchSheet } from './helpers/workbench-sheets'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 
@@ -87,6 +88,7 @@ function deliveryEntries(bytes: Buffer): Readonly<Record<string, readonly number
 
 async function selectOrbitSample(page: Page, locale: 'en' | 'zh-CN' = 'en'): Promise<void> {
   const imageTab = page.getByRole('tab', { name: locale === 'zh-CN' ? '图像' : 'Image' })
+  await openWorkbenchSheet(page, 'Source', { locale })
   if (!(await imageTab.isVisible())) {
     await page.getByText(locale === 'zh-CN' ? '来源与设置' : 'Source and settings', { exact: true }).click()
   }
@@ -112,6 +114,7 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
 
   const englishProject = await saveProject(page, 'en')
   const englishDelivery = await exportProject(page, 'en')
+  await openWorkbenchSheet(page, 'Icon Doctor')
   await page.getByRole('region', { name: 'Icon Doctor' }).getByRole('button', { name: 'Show details' }).click()
   await expect(page.getByText('Clear appearance is system-derived')).toBeVisible()
   await expect(page.getByText(/The ZIP includes the icon list for your web app manifest/)).toBeVisible()
@@ -123,13 +126,19 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
   const chineseOptionAfter = page.getByRole('group', { name: '显示语言' }).getByRole('button', { name: '中文' })
   await expect(chineseOptionAfter).toBeFocused()
   await expect(chineseOptionAfter).toHaveAttribute('aria-pressed', 'true')
+  // Desktop editors are one-at-a-time dock sheets; open each localized sheet in turn.
+  await openWorkbenchSheet(page, 'Foreground', { locale: 'zh-CN' })
   await expect(page.getByRole('slider', { name: '前景缩放', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '来源' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '前景' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '背景' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '目标' })).toBeVisible()
+  await openWorkbenchSheet(page, 'Source', { locale: 'zh-CN' })
+  await expect(page.getByRole('heading', { name: '来源' })).toBeVisible()
   await expect(page.getByRole('tab', { name: '图像' })).toHaveAttribute('aria-selected', 'true')
+  await openWorkbenchSheet(page, 'Background', { locale: 'zh-CN' })
+  await expect(page.getByRole('heading', { name: '背景' })).toBeVisible()
+  await openWorkbenchSheet(page, 'Targets', { locale: 'zh-CN' })
+  await expect(page.getByRole('heading', { name: '目标' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '实时预览' })).toBeVisible()
+  await openWorkbenchSheet(page, 'Icon Doctor', { locale: 'zh-CN' })
   await expect(page.getByRole('heading', { name: 'Icon 医生' })).toBeVisible()
   await expect(page.getByText('iOS 会自动生成 Clear 外观')).toBeVisible()
   const clearAppearanceIssue = page.locator('[data-doctor-issue="ios:ios.appicon.clear-system-derived"]')
@@ -184,6 +193,7 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
 
   await page.reload()
   await expect(page.getByRole('group', { name: '显示语言' }).getByRole('button', { name: '中文' })).toHaveAttribute('aria-pressed', 'true')
+  await openWorkbenchSheet(page, 'Source', { locale: 'zh-CN' })
   await expect(page.getByRole('group', { name: '当前来源' })).toContainText('Orbit')
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
 })
@@ -191,6 +201,7 @@ test('Display Locale preserves one complete Source to Doctor delivery journey', 
 test('Display Locale stays keyboard and focus usable without compact overflow', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   await page.goto('/')
+  await openDisplayMenu(page, { keyboard: true })
 
   const locale = page.getByRole('group', { name: 'Display Locale' })
   const englishOption = locale.getByRole('button', { name: 'EN' })
@@ -246,7 +257,15 @@ test('Scenario Gallery stays bilingual, keyboard-operable, responsive, and previ
   await expect(gallery).toContainText('Preview only; it does not change the Download.')
   const selector = gallery.getByRole('radiogroup', { name: 'Preview scenarios' })
   const scenarios = selector.getByRole('radio')
-  await expect(scenarios).toHaveCount(12)
+  // 12 scenarios across four targets; tiles of the default-excluded macOS target stay in the
+  // radiogroup but are hidden once a project is ready, leaving 11 operable tiles.
+  await expect(scenarios).toHaveCount(11)
+  const macosGroup = selector.locator('[data-platform="macos"]')
+  await expect(macosGroup.getByRole('heading', { name: 'macOS' })).toBeVisible()
+  await expect(macosGroup).toContainText('Off')
+  const macosScenario = selector.getByRole('radio', { name: 'macOS · AppIcon · Preview only', includeHidden: true })
+  await expect(macosScenario).toHaveCount(1)
+  await expect(macosScenario).toBeHidden()
 
   const favicon = selector.getByRole('radio', { name: 'Web · favicon · Preview only' })
   const appleTouch = selector.getByRole('radio', { name: 'Web · Apple Touch · Preview only' })
@@ -284,6 +303,7 @@ test('Scenario Gallery stays bilingual, keyboard-operable, responsive, and previ
   expect(await page.getByRole('region', { name: 'Icon Doctor' }).textContent()).toBe(doctorBefore)
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
+  await openDisplayMenu(page)
   await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   const chineseGallery = page.getByRole('region', { name: '场景预览' })
   await expect(chineseGallery).toContainText('仅供预览，不影响下载内容')

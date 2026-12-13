@@ -2,6 +2,7 @@ import path from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { compileEnabledTargets, openDownloadReview } from './helpers/download-flow'
+import { openWorkbenchSheet } from './helpers/workbench-sheets'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 /* WCAG 2.5.8 Target Size Minimum (AA) floor. The compact desktop workbench uses
@@ -21,6 +22,7 @@ test.beforeEach(async ({ page }) => {
 async function importPathOnlySource(page: Page): Promise<void> {
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
   const drawer = page.locator('details').filter({ has: page.getByText('Source and settings', { exact: true }) })
+  await openWorkbenchSheet(page, 'Source')
   // State-based open: the drawer open attribute is the controlled product state.
   // Under full-suite load a summary click can land on a node a recovery remount
   // just replaced, so the click is retried until the drawer actually opens.
@@ -36,6 +38,7 @@ async function importPathOnlySource(page: Page): Promise<void> {
     path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
   )
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
@@ -120,6 +123,8 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('heading', { name: 'Icon workbench' })).toBeVisible()
     if (viewport.width < 1180) {
       await page.getByText('Source and settings', { exact: true }).click()
+    } else {
+      await openWorkbenchSheet(page, 'Source')
     }
     await expect(page.getByRole('group', { name: 'Start with your icon' })).toBeVisible()
     await page.getByRole('tab', { name: 'Icons', exact: true }).click()
@@ -171,12 +176,13 @@ for (const viewport of VIEWPORTS) {
 
     await importPathOnlySource(page)
     if (viewport.width >= 1180) {
-      await expect(page.getByRole('button', { name: 'Compare' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Layers' })).toBeVisible()
     } else {
-      await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Compare', exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0)
     }
+    await openWorkbenchSheet(page, 'Source')
     await expect(intake).toHaveAccessibleDescription(/PNG.*JPEG.*static WebP.*safe SVG.*20 MB.*8192 px.*50 MP/i)
     await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
     const sceneSelector = page.getByRole('radiogroup', { name: 'Preview scene' })
@@ -185,6 +191,7 @@ for (const viewport of VIEWPORTS) {
     await expect(sceneSelector.getByRole('radio', { name: 'Home Screen' })).toHaveAttribute('aria-checked', 'false')
     await expect(sceneSelector.getByRole('radio', { name: 'Canvas' })).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByRole('note', { name: 'Exact view · 512 × 512 pixels.' })).toBeVisible()
+    await openWorkbenchSheet(page, 'Foreground')
     const numericControls = page.getByRole('spinbutton')
     await expect(numericControls).toHaveCount(4)
     const numericMetrics = await numericControls.evaluateAll((controls) => controls.map((control) => {
@@ -206,11 +213,13 @@ for (const viewport of VIEWPORTS) {
     const calibrationBounds = await calibrationGuides.boundingBox()
     expect(calibrationBounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
     expect(calibrationBounds?.height ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR - 0.001)
+    await openWorkbenchSheet(page, 'Icon Doctor')
     await expect(page.getByRole('heading', { name: 'Icon Doctor', level: 2 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Preview Android' })).toHaveAccessibleDescription(
+    await openWorkbenchSheet(page, 'Targets')
+    await expect(page.getByRole('button', { name: 'Preview Android', exact: true })).toHaveAccessibleDescription(
       /Active preview.*Included in Preview and Download.*Diagnostic Ready.*Uses the shared recipe.*preview-only/i,
     )
-    await expect(page.getByRole('button', { name: 'Preview iOS' })).toHaveAccessibleDescription(
+    await expect(page.getByRole('button', { name: 'Preview iOS', exact: true })).toHaveAccessibleDescription(
       /Not active preview.*Included in Preview and Download.*Diagnostic Ready.*Uses the shared recipe.*preview-only/i,
     )
     // Present the scenario chips clear of the sticky app bar for the gate.
@@ -224,6 +233,10 @@ for (const viewport of VIEWPORTS) {
         const tile = button.getBoundingClientRect()
         const canvas = button.querySelector('canvas[data-scenario-preview]')?.getBoundingClientRect()
         return {
+          // Tiles of a target excluded from the project (macOS by default) are not rendered.
+          rendered: button.getClientRects().length > 0,
+          platform: button.closest('[data-platform]')?.getAttribute('data-platform'),
+          scenario: button.querySelector('[data-scenario]')?.getAttribute('data-scenario'),
           contained: Boolean(canvas)
             && (canvas?.left ?? 0) >= tile.left
             && (canvas?.right ?? 0) <= tile.right
@@ -237,9 +250,17 @@ for (const viewport of VIEWPORTS) {
         }
       }))
     expect(scenarioGeometry).toHaveLength(12)
-    expect(scenarioGeometry.every(({ contained, centeredX, width, height }) => (
-      contained && centeredX && width >= 34 && height >= 34
+    const renderedScenarios = scenarioGeometry.filter(({ rendered }) => rendered)
+    expect(renderedScenarios).toHaveLength(11)
+    expect(scenarioGeometry.filter(({ rendered }) => !rendered).map(({ platform }) => platform)).toEqual(['macos'])
+    expect(renderedScenarios.every(({ contained }) => contained)).toBe(true)
+    // The favicon tile is a browser-tab mock: the favicon sits top-left at its true 16-20px size.
+    expect(renderedScenarios.filter(({ scenario }) => scenario !== 'web-favicon').every(({ centeredX, width, height }) => (
+      centeredX && width >= 34 && height >= 34
     ))).toBe(true)
+    const favicon = renderedScenarios.find(({ scenario }) => scenario === 'web-favicon')
+    expect(favicon?.width ?? 0).toBeGreaterThanOrEqual(16)
+    expect(favicon?.height).toBe(favicon?.width)
 
     const targetHitAreas = await page
       .locator('[data-workbench-section="targets"] button, [data-workbench-section="targets"] label')
@@ -256,10 +277,11 @@ for (const viewport of VIEWPORTS) {
       const sectionOrder = await page.locator('[data-workbench-section]').evaluateAll((sections) => (
         sections.map((section) => section.getAttribute('data-workbench-section'))
       ))
-      expect(sectionOrder).toEqual(['preview', 'doctor', 'scenarios', 'source', 'foreground', 'background', 'targets'])
+      // Scene-wall redesign: the scenario rail precedes the Inspector (Doctor) in the single column.
+      expect(sectionOrder).toEqual(['preview', 'scenarios', 'doctor', 'source', 'foreground', 'background', 'targets'])
 
       const positions = await Promise.all(
-        ['preview', 'doctor', 'scenarios', 'source', 'foreground', 'background', 'targets'].map(async (name) => {
+        ['preview', 'scenarios', 'doctor', 'source', 'foreground', 'background', 'targets'].map(async (name) => {
           const box = await page.locator(`[data-workbench-section="${name}"]`).boundingBox()
           return box?.y ?? Number.POSITIVE_INFINITY
         }),
@@ -284,6 +306,10 @@ for (const viewport of VIEWPORTS) {
         expect(await targetRail.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
       }
     } else {
+      // Desktop editors are content-sized sheets (max-height: workspace - 176px); a shorter
+      // window makes the tallest sheet (Foreground) overflow so its own scrolling is exercised.
+      await openWorkbenchSheet(page, 'Foreground')
+      await page.setViewportSize({ width: viewport.width, height: 720 })
       const editor = page.getByRole('complementary', { name: 'Source and settings' })
       const previewPanel = page.locator('[data-workbench-section="preview"]')
       const previewBefore = await previewPanel.boundingBox()
@@ -300,6 +326,7 @@ for (const viewport of VIEWPORTS) {
       expect(Math.round(previewAfter?.y ?? -1)).toBe(Math.round(previewBefore?.y ?? -2))
       expect(Math.round(previewAfter?.height ?? -1)).toBe(Math.round(previewBefore?.height ?? -2))
       await expect(previewPanel).toBeInViewport()
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
 
       const workspace = await page.locator('main').boundingBox()
       expect(workspace?.width ?? 0).toBeGreaterThanOrEqual(1400)
@@ -336,6 +363,7 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
 test('keeps the bounded Catalog result window and Show more focus keyboard-stable', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
+  await openWorkbenchSheet(page, 'Source')
   // Activate Icons from the keyboard so focus-visible modality stays keyboard.
   await page.getByRole('tab', { name: 'Image', exact: true }).focus()
   await page.keyboard.press('ArrowLeft')
@@ -406,7 +434,7 @@ test('keeps desktop Compare accessible, equal-width, focus-visible, and motion-f
   // is the Home Screen scene, so select it explicitly.
   await page.getByRole('radiogroup', { name: 'Preview scene' }).getByRole('radio', { name: 'Home Screen' }).click()
 
-  const compare = page.getByRole('button', { name: 'Compare' })
+  const compare = page.getByRole('button', { name: 'Compare', exact: true })
   expect(await compare.evaluate((element) => element.tagName)).toBe('BUTTON')
   const compareBounds = await compare.boundingBox()
   expect(compareBounds?.width ?? 0).toBeGreaterThanOrEqual(TARGET_SIZE_FLOOR)
@@ -487,7 +515,7 @@ test('keeps desktop Layers read-only, reachable, and bound to B · Current', asy
   await expect(summary).toContainText(/Foreground.*Shared.*Source.*Shared.*Background.*Shared/)
   await expectNoWcagViolations(page, 'desktop Layers light', '#layers-summary')
 
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await expect(summary).toContainText('B · Current · Android / Adaptive')
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toBeVisible()
   await summary.getByRole('button', { name: 'Go to Source' }).click()
@@ -503,7 +531,7 @@ for (const width of [1179, 900, 768, 390, 360]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
     await importPathOnlySource(page)
-    await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Compare', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Layers' })).toHaveCount(0)
     await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toHaveCount(1)
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
@@ -514,6 +542,7 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
 
+  await openWorkbenchSheet(page, 'Source')
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
   const textTab = page.getByRole('tab', { name: 'Text', exact: true })
@@ -561,8 +590,9 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await page.keyboard.press('Space')
   await expect(calibrationGuides).toHaveAttribute('aria-pressed', 'true')
 
-  const android = page.getByRole('button', { name: 'Preview Android' })
-  const ios = page.getByRole('button', { name: 'Preview iOS' })
+  await openWorkbenchSheet(page, 'Targets', { keyboard: true })
+  const android = page.getByRole('button', { name: 'Preview Android', exact: true })
+  const ios = page.getByRole('button', { name: 'Preview iOS', exact: true })
   await android.focus()
   await page.keyboard.press('ArrowRight')
   await expect(ios).toBeFocused()
@@ -573,17 +603,19 @@ test('keeps source tabs, target previews, and focus indication keyboard-operable
   await includeIos.focus()
   await page.keyboard.press('Space')
   await expect(includeIos).not.toBeChecked()
-  await expect(page.getByRole('button', { name: 'Preview Web' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Preview Web', exact: true })).toBeFocused()
 
   const customizeAndroid = page.getByRole('button', { name: 'Customize Android' })
   await customizeAndroid.click()
+  await openWorkbenchSheet(page, 'Foreground')
   await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.83')
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('button', { name: 'Reset Android Adaptive to shared' }).click()
   await expect(customizeAndroid).toBeFocused()
 
   await page.setViewportSize({ width: 390, height: 844 })
-  const mobileAndroid = page.getByRole('button', { name: 'Preview Android' })
-  const mobileWeb = page.getByRole('button', { name: 'Preview Web' })
+  const mobileAndroid = page.getByRole('button', { name: 'Preview Android', exact: true })
+  const mobileWeb = page.getByRole('button', { name: 'Preview Web', exact: true })
   await expect(mobileAndroid).toBeFocused()
   await page.keyboard.press('End')
   await expect(mobileWeb).toBeFocused()
@@ -618,7 +650,7 @@ test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduce
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await importPathOnlySource(page)
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await expect(page.getByRole('img', { name: /rendered icon preview/ })).toHaveCount(2)
   expect(await page.getByRole('img', { name: /rendered icon preview/ }).evaluateAll((elements) => (
     elements.every((element) => {
@@ -629,7 +661,7 @@ test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduce
 
   await page.setViewportSize({ width: 720, height: 450 })
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toHaveCount(0)
   await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toHaveCount(1)
   // The source rail (with the Image source intake) lives in the settings drawer at ≤1179px.
   await page.getByText('Source and settings', { exact: true }).click()
@@ -666,7 +698,7 @@ test('keeps calibration guides stable for 200% zoom-equivalent reflow and reduce
 
   await guides.click()
   await guides.click()
-  await page.getByRole('button', { name: 'Preview Web' }).click()
+  await page.getByRole('button', { name: 'Preview Web', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(720)
 })
@@ -717,6 +749,7 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
   test(`associates validation errors at ${viewport.label}`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await page.goto('/')
+    await openWorkbenchSheet(page, 'Source')
 
     const sourceInput = page.getByLabel('Choose source image')
     await sourceInput.setInputFiles({
@@ -744,6 +777,7 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
     await expectNoWcagViolations(page, `${viewport.label} project error`)
 
     await page.reload()
+    await openWorkbenchSheet(page, 'Source')
     const textTab = page.getByRole('tab', { name: 'Text', exact: true })
     if (!(await textTab.isVisible())) {
       await page.getByText('Source and settings', { exact: true }).click()
@@ -767,6 +801,7 @@ for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
     await expect(numeric).toHaveAttribute('aria-invalid', 'false')
     await expect(numeric).toHaveValue('73')
 
+    await openWorkbenchSheet(page, 'Background')
     const hexInput = page.getByRole('textbox', { name: 'Background hex value' })
     await hexInput.fill('invalid')
     await hexInput.blur()
@@ -878,7 +913,8 @@ test('keeps Doctor Fix reachable and focus-visible across responsive and zoom-eq
     )).toBe(true)
 
     if (scenario.width >= 900) {
-      await expect(page.getByRole('button', { name: 'Customize Android' })).toHaveAttribute('aria-expanded', 'true')
+      // The Fix lands in the Foreground sheet; Customize Android lives in the (closed) Targets sheet.
+      await expect(page.getByRole('button', { name: 'Customize Android', includeHidden: true })).toHaveAttribute('aria-expanded', 'true')
       await expect(page.getByRole('status')).toContainText('Fix · Android / Adaptive / Effect · make the correction')
     } else {
       await expect(page.getByRole('button', { name: 'Customize Android' })).toHaveCount(0)
@@ -914,6 +950,7 @@ test('keeps the blocked Service Worker update notice above AA contrast', async (
 
   const notice = page.getByRole('region', { name: 'Application update' })
   await expect(notice).toContainText('Update available')
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('tab', { name: 'Text', exact: true }).click()
   await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Blocked update draft')
   await expect(notice).toContainText('Apply or discard the pending Text draft first.')
