@@ -1496,7 +1496,7 @@ describe('App', () => {
     expect(screen.getByRole('checkbox', { name: '在预览和下载中包含 Web' })).not.toBeChecked()
     const foregroundPanel = screen.getByRole('heading', { name: '前景' }).closest('[data-workbench-section="foreground"]')
     expect(foregroundPanel).not.toBeNull()
-    expect(within(foregroundPanel as HTMLElement).getByText('共享')).toBeVisible()
+    expect(within(foregroundPanel as HTMLElement).getByText('所有平台共用')).toBeVisible()
     expect(screen.getByRole('textbox', { name: '背景十六进制值' })).toBeVisible()
     const exactScale = screen.getByRole('spinbutton', { name: '前景缩放精确值' })
     fireEvent.change(exactScale, { target: { value: 'not-a-number' } })
@@ -1596,7 +1596,7 @@ describe('App', () => {
     expect(screen.getByText('诊断问题 · web.canonical.fact').closest('li')).toHaveTextContent(
       'web-icon-192 (web/icons/icon-192.png)',
     )
-    expect(screen.getByText('效果意图 · 无 · 单色 无')).toBeVisible()
+    expect(screen.getByText('前景效果 · 无')).toBeVisible()
     expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled()
 
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
@@ -6029,12 +6029,12 @@ describe('App', () => {
     expect(within(group).getAllByRole('radio')).toHaveLength(4)
     expect(none).toBeChecked()
     openDoctorDetails()
-    expect(screen.getByText('Effect intent · None · Monochrome none')).toBeVisible()
+    expect(screen.getByText('Foreground effect · None')).toBeVisible()
 
     fireEvent.click(dropShadow)
     expect(dropShadow).toBeChecked()
     expect(screen.getByRole('status')).toHaveTextContent('Foreground effect · Drop Shadow')
-    expect(screen.getByText('Effect intent · Drop Shadow · Monochrome excluded')).toBeVisible()
+    expect(screen.getByText('Foreground effect · Drop Shadow · not applied to the Android monochrome icon')).toBeVisible()
 
     fireEvent.click(dropShadow)
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -6522,6 +6522,17 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(screen.queryByRole('dialog', { name: 'Download Review' })).not.toBeInTheDocument()
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledTimes(3))
+  })
+
+  it('speaks foreground slider values as percentages and explains the shared recipe (#328)', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'slider-valuetext')
+    expect(screen.getByRole('slider', { name: 'Foreground scale' })).toHaveAttribute('aria-valuetext', '73%')
+    expect(screen.getByRole('slider', { name: 'Position X' })).toHaveAttribute('aria-valuetext', '0%')
+    const foreground = container.querySelector<HTMLElement>('[data-workbench-section="foreground"]')
+    expect(foreground).toHaveTextContent('Shared by all platforms')
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(foreground).toHaveTextContent('所有平台共用')
   })
 
   it('explains a rejected Open Project file and points to Upload image (#326)', async () => {
