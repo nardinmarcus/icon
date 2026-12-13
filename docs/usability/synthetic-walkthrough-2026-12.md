@@ -45,3 +45,45 @@ Everyone found the upload entry, the Scale control, and the Download button with
 The interim walkthrough found no blocking defect on the default path once #316 was fixed. All participants produced the same valid ZIP. #6 still needs real people. See the reduced protocol in `first-use-study.md`, section 6.
 
 Raw logs and screenshots were kept outside the repository. They contain no personal data and can be regenerated with the method above.
+
+## Round 2 on the redesigned Workbench (2026-12-13)
+
+The Workbench was redesigned in #335 (hero specimen, scene wall, bottom dock with on-demand sheets), so the walkthrough was repeated on main `6899e93` with the same task, source, personas (A, B, C), and success check, plus a new expert review (E).
+
+**Harness notes.** The file-picker stand-in now targets the input by the kind of file it accepts, which removed the round 1 artifact. A new artifact appeared: the browser tool's mouse-wheel command always fires at the top-left corner of the page, so all three agents reported that the Inspector "does not scroll". With a real wheel event at the pointer position, both the Inspector and the scene wall scroll, so this was not a product bug.
+
+### Outcomes
+
+| | A | B | C | E |
+| --- | --- | --- | --- | --- |
+| Outcome | complete | complete | complete | complete |
+| Valid ZIP (29 entries, passed, upload, same sha as round 1) | yes | yes | yes | yes |
+| How the size was changed | number box, 73 → 65 | number box, 73 → 65 | corner drag to 63, then number box to 68 | number box, 73 → 65 |
+| Confidence the files work | 7/10 | 7/10 | 7/10 | n/a |
+
+Everyone again found upload, the size control, the platform state, and Download without help. Nobody was blocked. The time lost went into reading Icon Doctor and into doubts about what the ZIP contains.
+
+### Findings and status
+
+| # | Finding | Hit by | Status |
+| --- | --- | --- | --- |
+| 1 | "Generated files" lists only the previewed platform ("Android · 17 files"), so participants feared iOS and Web were missing from the ZIP | A, B, C | Fixed in #337: "In the ZIP: Android 17 · iOS 3 · Web 8" |
+| 2 | "Checks run when you download" contradicted the counts already shown in the panel | B, C (A wanted results before Download) | Fixed in #337: "No problems found so far · final check runs when you download" |
+| 3 | "Details open" is a disabled button; the details could not be collapsed | A, B, C | Fixed in #337: Hide details / Show details |
+| 4 | Download success was one small grey line; participants wanted to know what the ZIP holds | B, C | Fixed in #337: success pill with per-platform file counts |
+| 5 | Chinese UI mixed "Icon 医生" and "Icon Doctor" | B | Fixed in #337 |
+| 6 | Opening any sheet squeezed the scene wall to two columns and pushed Web off screen | A, B, C | Fixed in #338: compact tiles while a sheet is open |
+| 7 | "Masked viewport · 72dp · solid" and "Conservative safe zone · 66dp · dashed" were not understood | A, C | Fixed in #338: plain wording |
+| 8 | Header status "Online · Shared recipe" / "Online · Offline ready" | B, C | Fixed in #338 |
+| 9 | Targets sheet cut off names and details ("Windows Wi…") | B, C, E | Fixed in #338 |
+| 10 | The dock changed width and shifted when the Doctor status changed | C | Fixed in #338 |
+| 11 | WCAG AA colour-contrast failures on the scene wall (axe, found by running the stale accessibility spec) | E | Fixed in #336 |
+| 12 | The hero "Home Screen" view shows a large square icon and reads as unfinished; the scene wall already shows real contexts | B | Backlog #328 (same as before the redesign) |
+| 13 | Dragging a corner has no live percentage near the pointer, so "slightly smaller" overshot | C | Backlog #328 |
+| 14 | "Generated files" is a disclosure with no visible affordance, and "COMPILED" looks like a button | B | Backlog #328 |
+| 15 | The caption "Exact view · 512 × 512 pixels." overlaps the construction lines for iOS | B | Backlog #328 |
+
+### Not covered by pull-request CI
+
+Pull-request CI runs seven smoke journeys. After #335, 69 of the 103 Chromium end-to-end tests fail on main because they still drive the three-panel layout; the redesign rebound only the smoke journeys. `docs/agents/verification.md` assigns the complete suite to the frozen Release Qualification tier, so nobody maintains it by default. The colour-contrast failures above were found only because that stale suite was run by hand. `tests/e2e/desktop-layout.spec.ts` was rewritten for the new layout in #338; the rest is a maintainer decision.
+
