@@ -5950,7 +5950,7 @@ describe('App', () => {
       target: { files: [{ name: 'failed.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
     await expectCurrentUpload('failed')
-    expect(await within(screen.getByRole('region', { name: 'Icon Doctor' })).findByText('Checks run when you download')).toBeVisible()
+    expect(await within(screen.getByRole('region', { name: 'Icon Doctor' })).findByText('No problems found so far · final check runs when you download')).toBeVisible()
 
     await downloadZip()
 
@@ -6634,7 +6634,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'doctor-plain')
     const doctor = screen.getByRole('region', { name: 'Icon Doctor' })
-    expect(await within(doctor).findByText('Checks run when you download')).toBeVisible()
+    expect(await within(doctor).findByText('No problems found so far · final check runs when you download')).toBeVisible()
     expect(within(doctor).queryByText('Ready to validate')).not.toBeInTheDocument()
 
     await downloadZip()
