@@ -315,8 +315,11 @@ test('inspects actual active-target bytes from one eager attempt with accessible
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await selectOrbitSample(page)
+  await openWorkbenchSheet(page, 'Icon Doctor')
 
   const gallery = page.getByRole('region', { name: 'Generated files' })
+  // Phase checks while another dock sheet holds the shared slot.
+  const galleryState = page.getByRole('region', { name: 'Generated files', includeHidden: true })
   await expect(gallery).toBeVisible()
   await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
   await expect(gallery.locator('details')).not.toHaveAttribute('open', '')
@@ -400,14 +403,16 @@ test('inspects actual active-target bytes from one eager attempt with accessible
     .analyze()
   expect(axe.violations, JSON.stringify(axe.violations, null, 2)).toEqual([])
 
+  await openWorkbenchSheet(page, 'Foreground')
   await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
-  await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
+  await expect(galleryState).toHaveAttribute('data-gallery-phase', 'prepared')
   await openDownloadReview(page)
   const cancellationReview = page.getByRole('dialog', { name: 'Download Review' })
   await cancellationReview.getByRole('button', { name: 'Confirm & Download' }).click()
   await expect(page.getByRole('button', { name: /^Review warning:/ })).toHaveCount(1)
   await page.getByRole('button', { name: 'Cancel Export' }).click()
-  await expect(gallery).toHaveAttribute('data-gallery-phase', 'cancelled')
+  await expect(galleryState).toHaveAttribute('data-gallery-phase', 'cancelled')
+  await openWorkbenchSheet(page, 'Icon Doctor')
   const prepareAgain = gallery.getByRole('button', { name: 'Prepare again' })
   const prepareAgainTouchMetrics = await prepareAgain.evaluate((element) => ({
     height: element.getBoundingClientRect().height,
@@ -424,8 +429,8 @@ test('inspects actual active-target bytes from one eager attempt with accessible
   await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   await expect(page.getByRole('region', { name: '生成的文件' })).toBeVisible()
   await expect(page.getByText('选中文件只用于查看详情。')).toBeVisible()
-  await expect(page.getByText('为当前平台生成的文件。', { exact: true })).toBeVisible()
-  await expect(page.getByRole('region', { name: '生成的文件' })).toContainText('当前平台')
+  await expect(page.getByText('这里显示你正在预览的平台的文件。ZIP 会包含所有已启用的平台。', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '生成的文件' })).toContainText('正在预览的平台')
   expect(await page.getByRole('region', { name: '生成的文件' }).innerText()).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
 
   await page.setViewportSize({ width: 390, height: 844 })
@@ -475,6 +480,7 @@ test('rejects the real recovered Orbit prepare through the source-examples diges
   await installSourceExampleDigestGate(page, 'reject')
   await page.reload()
 
+  await openWorkbenchSheet(page, 'Icon Doctor')
   const gallery = page.getByRole('region', { name: 'Generated files' })
   await expect(gallery).toBeVisible()
   await expect(gallery).toHaveAttribute('data-attempt-id', /^delivery-attempt-/)
