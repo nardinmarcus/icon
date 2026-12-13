@@ -49,7 +49,7 @@
 .scenarioPlatformChip[data-enabled='true'] {
   border-color: transparent;
   background: var(--color-action-soft);
-  color: var(--color-action);
+  color: var(--color-action-hover);
 }
 
 .scenarioPlatformChip[data-enabled='true']::before {
@@ -72,7 +72,7 @@
 
 .scenarioScopeCaption {
   margin-left: auto;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font-size: var(--type-micro);
   white-space: nowrap;
 }

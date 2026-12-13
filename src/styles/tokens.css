@@ -33,7 +33,7 @@
   --color-text-tertiary: var(--ramp-500);
   --color-hairline: var(--ramp-200);
   --color-hairline-strong: var(--ramp-300);
-  --color-action: #2a6fae;
+  --color-action: #2563a0;
   --color-action-fill: var(--ramp-800);
   --color-on-action-fill: var(--ramp-0);
   --color-action-hover: #1f5a91;
@@ -42,7 +42,7 @@
   --color-success: #1d7344;
   --color-warning: #8f5200;
   --color-error: #c0172a;
-  --color-info: #2a6fae;
+  --color-info: #2563a0;
 
   --platform-android: #3ddc84;
   --platform-ios: #3f8fd2;
