@@ -44,8 +44,16 @@ async function clickProjectAction(page: Page, name: 'Save Project' | 'Clear Proj
 }
 
 async function openDoctorDetails(page: Page): Promise<void> {
+  await openWorkbenchSheet(page, 'Icon Doctor')
   const disclosure = page.getByRole('region', { name: 'Icon Doctor' }).getByRole('button', { name: 'Show details' })
   if (await disclosure.count()) await disclosure.click()
+}
+
+// Customize follows the previewed platform in the scene-wall Workbench, so only click it while it is off.
+async function customizeTarget(page: Page, target: string): Promise<void> {
+  await openWorkbenchSheet(page, 'Targets')
+  const customize = page.getByRole('button', { name: `Customize ${target}`, exact: true })
+  if (await customize.getAttribute('aria-expanded') !== 'true') await customize.click()
 }
 
 async function startStaticTestServer(): Promise<StaticTestServer> {
@@ -239,10 +247,12 @@ async function importPathOnlySource(page: Page): Promise<void> {
   if (!(await imageTab.isVisible())) {
     await page.getByText('Source and settings', { exact: true }).click()
   }
+  await openWorkbenchSheet(page, 'Source')
   await imageTab.click()
   await page.getByLabel('Choose source image').setInputFiles(
     path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
   )
+  await openWorkbenchSheet(page, 'Source')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
   await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toBeVisible()
@@ -294,6 +304,7 @@ async function previewPixelEvidence(page: Page): Promise<Readonly<{
 
 async function expectCurrentSource(page: Page, name: string, detail: string, timeout = 5_000): Promise<void> {
   const currentSource = page.getByRole('group', { name: 'Current source' })
+  await openWorkbenchSheet(page, 'Source')
   await expect(currentSource).toContainText(name, { timeout })
   await expect(currentSource).toContainText(detail, { timeout })
 }
@@ -304,11 +315,13 @@ async function importPathOnlySourceVia(page: Page, transport: ImageSourceTranspo
   const name = 'path-only.svg'
   const mimeType = 'image/svg+xml'
   const bytes = [...readFileSync(path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'))]
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('tab', { name: 'Image', exact: true }).click()
   if (transport === 'choose') {
     await page.getByLabel('Choose source image').setInputFiles({ name, mimeType, buffer: Buffer.from(bytes) })
   } else {
     const intake = page.getByRole('group', { name: 'Image source intake' })
+    await openWorkbenchSheet(page, 'Source')
     await intake.focus()
     await intake.evaluate((element, payload) => {
       const transfer = new DataTransfer()
@@ -326,7 +339,9 @@ async function importPathOnlySourceVia(page: Page, transport: ImageSourceTranspo
       }
     }, { bytes, mimeType, name, transport })
   }
+  await openWorkbenchSheet(page, 'Source')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toBeVisible()
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
@@ -341,6 +356,7 @@ async function sourceTransportEvidence(browser: Browser, transport: ImageSourceT
     await importPathOnlySourceVia(page, transport)
     await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
     await openDoctorDetails(page)
+    await openWorkbenchSheet(page, 'Icon Doctor')
     await expect(page.getByText('Source · Uploaded asset')).toBeVisible()
     const previewSha256 = (await previewPixelEvidence(page)).sha256
     const recovery = await recoverySnapshot(page)
@@ -358,6 +374,7 @@ async function sourceTransportEvidence(browser: Browser, transport: ImageSourceT
     await compileEnabledTargets(page)
     const zipBytes = await downloadBytes(await exportPromise)
     const entries = unzipSync(zipBytes)
+    await openWorkbenchSheet(page, 'Icon Doctor')
     await expect(page.getByText('Last export passed')).toBeVisible()
     return {
       artifactHashes: artifactEntryHashes(entries),
@@ -385,12 +402,15 @@ async function exactScaleEvidence(browser: Browser, authoring: RecipeAuthoringSu
     const before = await previewPixelEvidence(page)
 
     if (authoring === 'slider') {
+      await openWorkbenchSheet(page, 'Foreground')
       await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.72')
     } else {
       const numeric = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+      await openWorkbenchSheet(page, 'Foreground')
       await numeric.fill('72')
       await numeric.press('Enter')
     }
+    await openWorkbenchSheet(page, 'Foreground')
     await expect(page.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toHaveValue('72')
     await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.72')
     const edited = await previewPixelEvidence(page)
@@ -417,6 +437,7 @@ async function exactScaleEvidence(browser: Browser, authoring: RecipeAuthoringSu
     await compileEnabledTargets(page)
     const zipBytes = await downloadBytes(await exportPromise)
     const entries = unzipSync(zipBytes)
+    await openWorkbenchSheet(page, 'Icon Doctor')
     await expect(page.getByText('Last export passed')).toBeVisible()
     return {
       artifactHashes: artifactEntryHashes(entries),
@@ -539,6 +560,7 @@ for (const preset of representativeRecipePresets) {
 
       const downloadProject = async (page: Page, warningCount: number) => {
         const gallery = page.getByRole('region', { name: 'Generated files', includeHidden: true })
+        await openWorkbenchSheet(page, 'Icon Doctor')
         await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
         const downloadPromise = page.waitForEvent('download')
         await openDownloadReview(page)
@@ -565,18 +587,22 @@ for (const preset of representativeRecipePresets) {
       const beforeSaveOpen = await withCleanPage(async (page) => {
         await importPathOnlySource(page)
         const gallery = page.getByRole('region', { name: 'Generated files', includeHidden: true })
+        await openWorkbenchSheet(page, 'Icon Doctor')
         await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
         const initialAttemptId = await gallery.getAttribute('data-attempt-id')
         if (!initialAttemptId) throw new Error('Expected the initial Delivery Compilation Attempt.')
 
         await openWorkbenchSheet(page, 'Foreground')
         const selector = page.getByRole('combobox', { name: 'Recipe Preset' })
+        await openWorkbenchSheet(page, 'Foreground')
         await selector.selectOption(preset.id)
         await expect(selector).toHaveValue(preset.id)
         const recipeReview = page.getByRole('region', { name: 'Review Recipe changes' })
+        await openWorkbenchSheet(page, 'Foreground')
         await expect(recipeReview).toBeVisible()
         await recipeReview.getByRole('button', { name: 'Apply Recipe' }).click()
         await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
+        await openWorkbenchSheet(page, 'Icon Doctor')
         await expect(gallery).not.toHaveAttribute('data-attempt-id', initialAttemptId)
 
         const download = await downloadProject(page, preset.warningCount)
@@ -615,6 +641,7 @@ for (const preset of representativeRecipePresets) {
         await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
         await openWorkbenchSheet(page, 'Foreground')
         const selector = page.getByRole('combobox', { name: 'Recipe Preset' })
+        await openWorkbenchSheet(page, 'Foreground')
         await selector.selectOption(preset.id)
         await expect(selector).toHaveValue(preset.id)
         await expect(page.getByRole('region', { name: 'Review Recipe changes' })
@@ -641,9 +668,12 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await page.goto(staticServer.origin)
 
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
+  await openWorkbenchSheet(page, 'Source')
   await iconsTab.click()
+  await openWorkbenchSheet(page, 'Source')
   await expect(iconsTab).toHaveAttribute('aria-selected', 'true')
   const search = page.getByRole('searchbox', { name: 'Search icons' })
+  await openWorkbenchSheet(page, 'Source')
   await search.fill('home')
   const materialFilled = page.getByLabel('Icon results').getByRole('button', {
     name: 'Home material-symbols · Material Symbols · filled Apache-2.0',
@@ -655,7 +685,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
   await expect(materialFilled.locator('img')).toBeVisible({ timeout: 15_000 })
   const filledPreview = await previewPixelEvidence(page)
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   const baseline = page.getByRole('group', { name: /A · Baseline/ })
   await expect(baseline).toContainText('Canvas')
 
@@ -713,6 +743,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   const emojiCategory = page.getByRole('radio', { name: 'Emoji' })
   await page.locator('label').filter({ has: emojiCategory }).click()
   await expect(emojiCategory).toBeChecked()
+  await openWorkbenchSheet(page, 'Source')
   await search.fill('grinning face')
   const twemoji = page.getByLabel('Icon results').getByRole('button', {
     name: 'Grinning face twemoji · Twemoji · color CC-BY-4.0 Twemoji graphics are licensed under CC-BY-4.0 by the Twemoji contributors and Twitter.',
@@ -786,6 +817,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   const onlineEntries = unzipSync(onlineZip)
   expect(onlineEntries['SOURCE-LICENSES.txt']).toBeDefined()
   expect(onlineEntries['LICENSES/Apache-2.0.txt']).toBeDefined()
+  await openWorkbenchSheet(page, 'Icon Doctor')
   await expect(page.getByText('Last export passed')).toBeVisible()
 
   const selfContainedContext = await browser.newContext()
@@ -829,6 +861,7 @@ test('selects, saves, reopens, recovers, and exports the verified offline icon c
   await expect(page.getByRole('combobox', { name: 'Icon style' })).toHaveValue('round')
   await expect(page.getByLabel('Icon color')).toHaveValue('#123456')
   await page.locator('label').filter({ has: page.getByRole('radio', { name: 'Emoji' }) }).click()
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('searchbox', { name: 'Search icons' }).fill('grinning face')
   // Offline hydration reads the registry, routing, index and asset shards from
   // Cache Storage sequentially; under full-suite load this can exceed the
@@ -876,13 +909,16 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     await route.fulfill({ response, body })
   })
   await page.goto(staticServer.origin)
+  await openWorkbenchSheet(page, 'Source')
   const initialSource = await page.getByRole('group', { name: 'Current source' }).textContent()
 
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('tab', { name: 'Icons', exact: true }).click()
   const openSourceCategory = page.getByRole('radio', { name: 'Open source' })
   await page.locator('label').filter({ has: openSourceCategory }).click()
   await expect(page.getByText('Open-source catalogs unavailable · verified cached results remain available.')).toBeVisible()
   expect(tamperedIndexPath).toMatch(/\/catalog\/open-source\/lucide-index-\d{3}\.json$/)
+  await openWorkbenchSheet(page, 'Source')
   expect(await page.getByRole('group', { name: 'Current source' }).textContent()).toBe(initialSource)
   expect(catalogRequests.some((request) => /\/lucide-assets-\d{3}\.json$/.test(new URL(request).pathname))).toBe(false)
   const tamperedCachePaths = await cachedRequestPaths(page)
@@ -895,8 +931,10 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   expect(catalogRequests).toEqual([])
   await page.goto(staticServer.origin)
 
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('tab', { name: 'Icons', exact: true }).click()
   const search = page.getByRole('searchbox', { name: 'Search icons' })
+  await openWorkbenchSheet(page, 'Source')
   await search.fill('air vent')
   const lucide = page.getByLabel('Icon results').getByRole('button', {
     name: 'Air Vent lucide · Lucide · outline ISC',
@@ -922,6 +960,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   expect(requestUrls.some((url) => /\/lucide-index-\d{3}\.json$/.test(url.pathname))).toBe(true)
   expect(requestUrls.some((url) => /\/lucide-assets-\d{3}\.json$/.test(url.pathname))).toBe(true)
 
+  await openWorkbenchSheet(page, 'Source')
   await expect.poll(
     async () => (await cachedRequestPaths(page))[openSourceCacheName] ?? [],
     {
@@ -1015,6 +1054,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
     await selfContainedContext.close()
   }
 
+  await openWorkbenchSheet(page, 'Source')
   await search.fill('home')
   await expect(page.getByText(/^Loading Iconify results…/)).not.toBeVisible()
   const material = page.getByLabel('Icon results').getByRole('button')
@@ -1033,6 +1073,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   await expect(page.getByRole('region', { name: 'Network status' })).toContainText('Offline')
   await expectCurrentSource(page, 'Icon', 'Material Symbols · filled · Apache-2.0')
 
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('searchbox', { name: 'Search icons' }).fill('air vent')
   const cachedLucide = page.getByLabel('Icon results').getByRole('button', {
     name: 'Air Vent lucide · Lucide · outline ISC',
@@ -1058,6 +1099,7 @@ test('fetches a pinned open-source icon from an empty verified cache and repeats
   await closeFileMenu(page)
   expect(offlineProjectBytes).toEqual(projectBytes)
 
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('searchbox', { name: 'Search icons' }).fill('home')
   await page.getByLabel('Icon results').getByRole('button', {
     name: 'Home material-symbols · Material Symbols · filled Apache-2.0',
@@ -1087,16 +1129,19 @@ test('isolates one exact sparse scale edit through project, recovery, Preview, D
   await page.goto('/')
   await importPathOnlySource(page)
   await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
-  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'Android')
   await page.getByRole('button', { name: 'Play Store', exact: true }).click()
 
   const previewByTarget = async () => {
     const evidence: Record<string, Awaited<ReturnType<typeof previewPixelEvidence>>> = {}
     for (const target of ['Android', 'iOS', 'Web']) {
-      await page.getByRole('button', { name: `Preview ${target}` }).click()
+      await openWorkbenchSheet(page, 'Targets')
+      await page.getByRole('button', { name: `Preview ${target}`, exact: true }).click()
       evidence[target] = await previewPixelEvidence(page)
     }
-    await page.getByRole('button', { name: 'Preview Android' }).click()
+    await openWorkbenchSheet(page, 'Targets')
+    await page.getByRole('button', { name: 'Preview Android', exact: true }).click()
     return evidence
   }
   const saveProject = async () => {
@@ -1111,6 +1156,7 @@ test('isolates one exact sparse scale edit through project, recovery, Preview, D
     await compileEnabledTargets(page)
     const zipBytes = await downloadBytes(await download)
     const entries = unzipSync(zipBytes)
+    await openWorkbenchSheet(page, 'Icon Doctor')
     await expect(page.getByText('Last export passed')).toBeVisible()
     return {
       entries,
@@ -1142,9 +1188,11 @@ test('isolates one exact sparse scale edit through project, recovery, Preview, D
   const baselineRecovery = await recoverySnapshot(page)
   const baselineClosure = await downloadClosure()
 
-  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'Android')
   await page.getByRole('button', { name: 'Play Store', exact: true }).click()
   const exactScale = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+  await openWorkbenchSheet(page, 'Foreground')
   await exactScale.fill('90')
   await exactScale.press('Enter')
   await expect(page.getByLabel('Android Play Store scale override status')).toHaveText('Custom')
@@ -1211,26 +1259,36 @@ test('settles valid and invalid numeric sessions before Preview Context and resp
   await importPathOnlySource(page)
   const exactScale = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
 
+  await openWorkbenchSheet(page, 'Foreground')
   await exactScale.fill('80')
-  await page.getByRole('button', { name: 'Preview iOS' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await page.getByRole('button', { name: 'Preview iOS', exact: true }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(exactScale).toHaveValue('80')
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(exactScale).toHaveValue('73')
 
   await exactScale.fill('151')
   await expect(exactScale).toHaveAttribute('aria-invalid', 'true')
-  await page.getByRole('button', { name: 'Preview Web' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await page.getByRole('button', { name: 'Preview Web', exact: true }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(exactScale).toHaveValue('73')
   await expect(exactScale).toHaveAttribute('aria-invalid', 'false')
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
-  await page.getByRole('button', { name: 'Preview Android' }).click()
-  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await page.getByRole('button', { name: 'Preview Android', exact: true }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'Android')
+  await openWorkbenchSheet(page, 'Foreground')
   await exactScale.fill('72')
   await page.setViewportSize({ width: 768, height: 1024 })
   await page.getByText('Source and settings', { exact: true }).click()
   await expect(page.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByRole('spinbutton', { name: 'Foreground scale exact value' })).toHaveValue('73')
   await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled()
 })
@@ -1240,7 +1298,7 @@ test('captures a desktop baseline while Current remains the only editable projec
   await page.goto('/')
   await importPathOnlySource(page)
 
-  const compare = page.getByRole('button', { name: 'Compare' })
+  const compare = page.getByRole('button', { name: 'Compare', exact: true })
   await expect(compare).toBeVisible()
   await compare.click()
 
@@ -1260,6 +1318,7 @@ test('captures a desktop baseline while Current remains the only editable projec
   await expect(page.getByRole('button', { name: 'Update baseline' })).toBeDisabled()
 
   const exactScale = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+  await openWorkbenchSheet(page, 'Foreground')
   await exactScale.fill('72')
   await exactScale.press('Enter')
   await expect(page.getByRole('button', { name: 'Update baseline' })).toBeEnabled()
@@ -1299,10 +1358,14 @@ test('freezes Baseline across sparse scope edits, target enablement, and their h
   await page.goto('/')
   await importPathOnlySource(page)
   const includeIos = page.getByRole('checkbox', { name: 'Include iOS in Preview and Download' })
+  await openWorkbenchSheet(page, 'Targets')
   await includeIos.click()
+  await openWorkbenchSheet(page, 'Targets')
   await expect(includeIos).not.toBeChecked()
-  await page.getByRole('button', { name: 'Compare' }).click()
-  await page.getByRole('button', { name: 'Customize Web' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'Web')
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('group', { name: 'Web override scope' }).getByRole('button', { name: 'Maskable' }).click()
 
   const baselineCanvas = page.getByRole('img', { name: 'A · Baseline rendered icon preview' })
@@ -1310,7 +1373,9 @@ test('freezes Baseline across sparse scope edits, target enablement, and their h
   const capturedPixels = await canvasPixelEvidence(baselineCanvas)
   expect(await canvasPixelEvidence(currentCanvas)).toEqual(capturedPixels)
 
+  await openWorkbenchSheet(page, 'Foreground')
   await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.61')
+  await openWorkbenchSheet(page, 'Targets')
   await expect(page.getByLabel('Web overrides')).toHaveText('Custom · 1')
   const sparsePixels = await canvasPixelEvidence(currentCanvas)
   expect(sparsePixels.sha256).not.toBe(capturedPixels.sha256)
@@ -1323,9 +1388,11 @@ test('freezes Baseline across sparse scope edits, target enablement, and their h
   expect(await canvasPixelEvidence(currentCanvas)).toEqual(sparsePixels)
   expect(await canvasPixelEvidence(baselineCanvas)).toEqual(capturedPixels)
 
+  await openWorkbenchSheet(page, 'Targets')
   await includeIos.click()
+  await openWorkbenchSheet(page, 'Targets')
   await expect(includeIos).toBeChecked()
-  await page.getByRole('button', { name: 'Preview iOS' }).click()
+  await page.getByRole('button', { name: 'Preview iOS', exact: true }).click()
   await expect(page.getByRole('group', {
     name: 'A · Baseline · iOS · Any · Canvas · Preview only',
   })).toBeVisible()
@@ -1333,11 +1400,13 @@ test('freezes Baseline across sparse scope edits, target enablement, and their h
     name: 'B · Current · iOS · Any · Canvas · Delivered',
   })).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Targets')
   await expect(includeIos).not.toBeChecked()
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toBeVisible()
   await page.getByRole('button', { name: 'Redo' }).click()
+  await openWorkbenchSheet(page, 'Targets')
   await expect(includeIos).toBeChecked()
-  await page.getByRole('button', { name: 'Preview iOS' }).click()
+  await page.getByRole('button', { name: 'Preview iOS', exact: true }).click()
   await expect(page.getByRole('group', {
     name: 'A · Baseline · iOS · Any · Canvas · Preview only',
   })).toBeVisible()
@@ -1350,7 +1419,7 @@ test('shares every Preview Context and calibration authority across both compare
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await importPathOnlySource(page)
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await page.getByRole('radio', { name: 'Home Screen' }).click()
 
   const contexts = [
@@ -1360,6 +1429,7 @@ test('shares every Preview Context and calibration authority across both compare
   ] as const
 
   for (const context of contexts) {
+    await openWorkbenchSheet(page, 'Targets')
     await page.getByRole('button', { name: `Customize ${context.target}` }).click()
     const scopes = page.getByRole('group', { name: `${context.target} override scope` })
     for (const scope of context.scopes) {
@@ -1397,9 +1467,11 @@ test('keeps captured and current delivery truth separate for iOS appearances', a
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await importPathOnlySource(page)
-  await page.getByRole('button', { name: 'Customize iOS' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'iOS')
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('group', { name: 'iOS override scope' }).getByRole('button', { name: 'Dark' }).click()
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
 
   await expect(page.getByRole('group', {
     name: 'A · Baseline · iOS · Dark · Canvas · Preview only',
@@ -1407,6 +1479,8 @@ test('keeps captured and current delivery truth separate for iOS appearances', a
   await expect(page.getByRole('group', {
     name: 'B · Current · iOS · Dark · Canvas · Preview only',
   })).toBeVisible()
+
+  await openWorkbenchSheet(page, 'Targets')
 
   await page.getByRole('button', { name: 'Enable iOS Dark appearance' }).click()
   await expect(page.getByRole('group', {
@@ -1423,35 +1497,37 @@ test('discards the session baseline for every source-changing action and desktop
   await importPathOnlySource(page)
 
   for (const transport of ['choose', 'drop', 'paste'] as const) {
-    await page.getByRole('button', { name: 'Compare' }).click()
+    await page.getByRole('button', { name: 'Compare', exact: true }).click()
     await importPathOnlySourceVia(page, transport)
     await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
   }
 
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('tab', { name: 'Text', exact: true }).click()
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('textbox', { name: 'Text' }).fill('COMPARE')
   await expect(page.getByText('Coverage complete · 7 grapheme clusters')).toBeVisible()
   await page.getByRole('button', { name: 'Use Text' }).click()
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await page.setViewportSize({ width: 1179, height: 900 })
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toHaveCount(0)
   await expect(page.getByRole('img', { name: 'Rendered icon preview' })).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(1179)
 
   await page.setViewportSize({ width: 1180, height: 900 })
-  await expect(page.getByRole('button', { name: 'Compare' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeVisible()
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
 })
 
@@ -1464,7 +1540,7 @@ test('discards baseline on Open and confirmed Clear while Save keeps Compare act
   await clickProjectAction(page, 'Save Project')
   const projectBytes = await downloadBytes(await firstSave)
 
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   const compareSave = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
   await downloadBytes(await compareSave)
@@ -1478,12 +1554,12 @@ test('discards baseline on Open and confirmed Clear while Save keeps Compare act
   await expect(page.getByRole('status')).toContainText('Opened compare.icon-project')
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   page.once('dialog', (dialog) => void dialog.accept())
   await clickProjectAction(page, 'Clear Project')
   await expect(page.getByRole('status')).toContainText('Project cleared')
   await expect(page.getByRole('group', { name: /A · Baseline/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Compare' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toHaveCount(0)
 })
 
 test('keeps canonical preview pixels identical between Home Screen and Canvas for every target scope', async ({ page }) => {
@@ -1503,8 +1579,10 @@ test('keeps canonical preview pixels identical between Home Screen and Canvas fo
   ] as const
 
   for (const { target, names } of scopes) {
-    await page.getByRole('button', { name: `Preview ${target}` }).click()
-    await page.getByRole('button', { name: `Customize ${target}` }).click()
+    await openWorkbenchSheet(page, 'Targets')
+    await page.getByRole('button', { name: `Preview ${target}`, exact: true }).click()
+    await openWorkbenchSheet(page, 'Targets')
+    await customizeTarget(page, target)
     const scopeGroup = page.getByRole('group', { name: `${target} override scope` })
     for (const scope of names) {
       await scopeGroup.getByRole('button', { name: scope, exact: true }).click()
@@ -1531,6 +1609,7 @@ test('cancels non-file dragover before atomically rejecting the subsequent drop'
   await importPathOnlySource(page)
   const intake = page.getByRole('group', { name: 'Image source intake' })
 
+  await openWorkbenchSheet(page, 'Source')
   const dragover = await intake.evaluate((element) => {
     const transfer = new DataTransfer()
     transfer.setData('text/uri-list', 'https://example.invalid/icon.png')
@@ -1544,6 +1623,7 @@ test('cancels non-file dragover before atomically rejecting the subsequent drop'
   })
 
   expect(dragover).toEqual({ defaultPrevented: true, dispatchResult: false })
+  await openWorkbenchSheet(page, 'Source')
   await expect(intake).not.toHaveAttribute('data-drag-active')
   await expect(intake).toContainText('Replace Image')
 
@@ -1620,19 +1700,25 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   await control.click()
   await expect(control).toHaveAttribute('aria-pressed', 'true')
 
-  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'Android')
   const androidScopes = page.getByRole('group', { name: 'Android override scope' })
   for (const scope of ['Monochrome', 'Legacy', 'Play Store']) {
+    await openWorkbenchSheet(page, 'Targets')
     await androidScopes.getByRole('button', { name: scope, exact: true }).click()
     await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
     await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toHaveCount(0)
   }
+  await openWorkbenchSheet(page, 'Targets')
   await androidScopes.getByRole('button', { name: 'Adaptive', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveAttribute('aria-pressed', 'true')
 
-  await page.getByRole('button', { name: 'Preview Web' }).click()
-  await page.getByRole('button', { name: 'Customize Web' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await page.getByRole('button', { name: 'Preview Web', exact: true }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'Web')
   const webScopes = page.getByRole('group', { name: 'Web override scope' })
+  await openWorkbenchSheet(page, 'Targets')
   await webScopes.getByRole('button', { name: 'Maskable' }).click()
   await expect(control).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('group', { name: 'Web Maskable calibration guides' })).toBeVisible()
@@ -1660,21 +1746,27 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   expect((webCanvasGuideBox?.width ?? 0) / (webCanvasSurfaceBox?.width ?? 1)).toBeCloseTo(0.8, 2)
   await page.getByRole('radio', { name: 'Home Screen' }).click()
 
+  await openWorkbenchSheet(page, 'Targets')
   await webScopes.getByRole('button', { name: 'Base' }).click()
   await expect(control).toHaveCount(0)
   await expect(page.getByText(/fixture-defined safe zone is presented as geometric authority/)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Preview iOS' }).click()
-  await page.getByRole('button', { name: 'Customize iOS' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await page.getByRole('button', { name: 'Preview iOS', exact: true }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'iOS')
   const iosScopes = page.getByRole('group', { name: 'iOS override scope' })
   for (const scope of ['Any', 'Dark', 'Tinted']) {
+    await openWorkbenchSheet(page, 'Targets')
     await iosScopes.getByRole('button', { name: scope, exact: true }).click()
     await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
     await expect(page.getByLabel('72dp masked viewport guide')).toHaveCount(0)
     await expect(page.getByLabel('Centered 80% diameter maskable safe zone guide')).toHaveCount(0)
   }
 
-  await page.getByRole('button', { name: 'Preview Android' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await page.getByRole('button', { name: 'Preview Android', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveAttribute('aria-pressed', 'true')
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('checkbox', { name: 'Include Android in Preview and Download' }).click()
   await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveCount(0)
 })
@@ -1707,6 +1799,7 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   const firstEntries = unzipSync(firstZipBytes)
   const firstDoctor = new TextDecoder().decode(firstEntries['icon-doctor.json'])
   const firstArtifactHashes = artifactEntryHashes(firstEntries)
+  await openWorkbenchSheet(page, 'Icon Doctor')
   await expect(page.getByText('Last export passed')).toBeVisible()
 
   const guides = page.getByRole('button', { name: 'Calibration guides' })
@@ -1719,12 +1812,16 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   await expect(canvasScene).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByText('Preview · Android / Adaptive · Canvas', { exact: true })).toBeVisible()
   expect(await previewPixelEvidence(page)).toEqual(firstPreviewPixels)
-  await page.getByRole('button', { name: 'Preview Web' }).click()
-  await page.getByRole('button', { name: 'Customize Web' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await page.getByRole('button', { name: 'Preview Web', exact: true }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'Web')
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('group', { name: 'Web override scope' }).getByRole('button', { name: 'Maskable' }).click()
   await expect(guides).toHaveAttribute('aria-pressed', 'false')
   await guides.click()
-  await page.getByRole('button', { name: 'Preview Android' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await page.getByRole('button', { name: 'Preview Android', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Calibration guides' })).toHaveAttribute('aria-pressed', 'true')
   expect(await previewPixelEvidence(page)).toEqual(firstPreviewPixels)
   await page.waitForTimeout(800)
@@ -1751,6 +1848,7 @@ test('keeps scene and calibration UI state out of project, history, recovery, Do
   expect(new TextDecoder().decode(secondEntries['icon-doctor.json'])).toBe(firstDoctor)
   expect(artifactEntryHashes(secondEntries)).toEqual(firstArtifactHashes)
   expect(secondZipBytes).toEqual(firstZipBytes)
+  await openWorkbenchSheet(page, 'Icon Doctor')
   await expect(page.getByText('Last export passed')).toBeVisible()
 })
 
@@ -1760,6 +1858,7 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   await page.clock.setFixedTime(new Date('2026-07-26T00:00:00.000Z'))
   await page.goto('/')
   await importPathOnlySource(page)
+  await openWorkbenchSheet(page, 'Foreground')
   await page.getByRole('slider', { name: 'Foreground scale', exact: true }).focus()
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
@@ -1786,6 +1885,7 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
     await compileEnabledTargets(page)
     const zipBytes = await downloadBytes(await download)
     const entries = unzipSync(zipBytes)
+    await openWorkbenchSheet(page, 'Icon Doctor')
     await expect(page.getByText('Last export passed')).toBeVisible()
     return {
       doctor: new TextDecoder().decode(entries['icon-doctor.json']),
@@ -1800,13 +1900,16 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   expect(authorityBeforeEntry).toMatchObject({ undoDisabled: false, redoDisabled: true, beforeUnloadPrevented: false })
   const closureBeforeEntry = await readExportClosure()
 
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
   expect(await readSessionAuthority()).toEqual(authorityBeforeEntry)
   expect(await saveFormalProject()).toEqual(projectBeforeEntry)
 
-  await page.getByRole('button', { name: 'Preview Web' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await page.getByRole('button', { name: 'Preview Web', exact: true }).click()
   expect(await readSessionAuthority()).toEqual(authorityBeforeEntry)
-  await page.getByRole('button', { name: 'Customize Web' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'Web')
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('group', { name: 'Web override scope' }).getByRole('button', { name: 'Maskable' }).click()
   expect(await readSessionAuthority()).toEqual(authorityBeforeEntry)
   const baselineCanvas = page.getByRole('img', { name: 'A · Baseline rendered icon preview' })
@@ -1824,6 +1927,7 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   expect(await saveFormalProject()).toEqual(projectBeforeEntry)
   expect(await readExportClosure()).toEqual(closureBeforeEntry)
 
+  await openWorkbenchSheet(page, 'Foreground')
   await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.61')
   await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   expect(await canvasPixelEvidence(baselineCanvas)).toEqual(capturedPixels)
@@ -1842,15 +1946,17 @@ test('keeps Compare update and exit out of formal project, recovery, history, Do
   expect(await readExportClosure()).toEqual(closureBeforeUpdate)
 
   await page.getByRole('button', { name: 'Exit compare' }).click()
-  await expect(page.getByRole('button', { name: 'Compare' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeFocused()
   expect(await readSessionAuthority()).toEqual(authorityBeforeUpdate)
   expect(await saveFormalProject()).toEqual(projectBeforeUpdate)
   expect(await readExportClosure()).toEqual(closureBeforeUpdate)
 
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.72')
   await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled()
   await page.getByRole('button', { name: 'Redo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.61')
 })
 
@@ -2075,6 +2181,7 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(artifact.sha256)
   }
   await expect(page.getByRole('status')).toContainText('28 icon files (Android 17 · iOS 3 · Web 8) + Icon Doctor report')
+  await openWorkbenchSheet(page, 'Icon Doctor')
   await expect(page.getByText('Last export passed')).toBeVisible()
   const objectUrlLedger = await page.evaluate(() => (
     (window as typeof window & {
@@ -2109,16 +2216,21 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   await page.goto('/')
   const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
+  await openWorkbenchSheet(page, 'Source')
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
   await iconsTab.click()
+  await openWorkbenchSheet(page, 'Source')
   await imageTab.click()
+  await openWorkbenchSheet(page, 'Source')
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
 
   await page.getByRole('button', { name: 'Try a sample' }).click()
+  await openWorkbenchSheet(page, 'Source')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Sample')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('CC0-1.0')
   await openDoctorDetails(page)
+  await openWorkbenchSheet(page, 'Icon Doctor')
   await expect(page.getByText('Source · Sample Orbit · CC0-1.0')).toBeVisible()
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
 
@@ -2142,10 +2254,12 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   })
   expect(Object.keys(sampleEntries).some((entry) => entry.includes('source-examples'))).toBe(false)
 
+  await openWorkbenchSheet(page, 'Source')
   await imageTab.click()
   await page.getByLabel('Choose source image').setInputFiles(
     path.join(process.cwd(), 'fixtures/source-examples/assets/orbit.svg'),
   )
+  await openWorkbenchSheet(page, 'Source')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Upload')
 
   const uploadExportPromise = page.waitForEvent('download')
@@ -2158,10 +2272,12 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
   expect(artifactEntryHashes(uploadEntries)).toEqual(artifactEntryHashes(sampleEntries))
 
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Source')
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
   await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
   await page.reload()
+  await openWorkbenchSheet(page, 'Source')
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
 
@@ -2187,194 +2303,219 @@ test('uses one bundled Sample as an ordinary, self-contained project source', as
     mimeType: 'application/vnd.icon-project+zip',
     buffer: savedBytes,
   })
+  await openWorkbenchSheet(page, 'Source')
   await expect(imageTab).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
 })
 
-test('compiles one bundled font into a self-contained Text source and bitmap-only platform output', async ({ page }) => {
-  const fontRequests: string[] = []
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname.endsWith('.ttf')) fontRequests.push(request.url())
-  })
+// #321: no offline delivery here; blocking the service worker keeps Firefox reloads plain network navigations.
+test.describe(() => {
+  test.use({ serviceWorkers: 'block' })
 
-  await page.goto('/')
-  const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
-  const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
-  const textTab = page.getByRole('tab', { name: 'Text', exact: true })
-  await expect(imageTab).toHaveAttribute('aria-selected', 'true')
-  await iconsTab.focus()
-  await iconsTab.press('End')
-  await expect(textTab).toBeFocused()
-  await expect(textTab).toHaveAttribute('aria-selected', 'true')
-  await textTab.press('ArrowRight')
-  await expect(iconsTab).toBeFocused()
-  await iconsTab.press('ArrowLeft')
-  await expect(textTab).toBeFocused()
-  await textTab.press('Home')
-  await expect(iconsTab).toBeFocused()
-  await iconsTab.press('ArrowRight')
-  await expect(imageTab).toBeFocused()
-  await imageTab.press('ArrowRight')
-  await expect(textTab).toBeFocused()
-  await expect(textTab).toHaveAttribute('aria-selected', 'true')
-  const fontSelect = page.getByRole('combobox', { name: 'Font' })
-  await expect(fontSelect.locator('option')).toHaveCount(17)
-  await fontSelect.selectOption('press-start-2p')
-  const textInput = page.getByRole('textbox', { name: 'Text' })
-  await textInput.fill('ICON42')
-  await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
-  await expect.poll(() => fontRequests.length).toBe(1)
-  expect(new URL(fontRequests[0]).origin).toBe(new URL(page.url()).origin)
+  test('compiles one bundled font into a self-contained Text source and bitmap-only platform output', async ({ page }) => {
+    const fontRequests: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('.ttf')) fontRequests.push(request.url())
+    })
 
-  await page.getByRole('button', { name: 'Use Text' }).click()
-  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Text')
-  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON42')
-  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Press Start 2P')
-  await openDoctorDetails(page)
-  await expect(page.getByText(/Source · Text “ICON42” · Press Start 2P/)).toBeVisible()
+    await page.goto('/')
+    const iconsTab = page.getByRole('tab', { name: 'Icons', exact: true })
+    const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
+    const textTab = page.getByRole('tab', { name: 'Text', exact: true })
+    await openWorkbenchSheet(page, 'Source')
+    await expect(imageTab).toHaveAttribute('aria-selected', 'true')
+    await iconsTab.focus()
+    await iconsTab.press('End')
+    await expect(textTab).toBeFocused()
+    await expect(textTab).toHaveAttribute('aria-selected', 'true')
+    await textTab.press('ArrowRight')
+    await expect(iconsTab).toBeFocused()
+    await iconsTab.press('ArrowLeft')
+    await expect(textTab).toBeFocused()
+    await textTab.press('Home')
+    await expect(iconsTab).toBeFocused()
+    await iconsTab.press('ArrowRight')
+    await expect(imageTab).toBeFocused()
+    await imageTab.press('ArrowRight')
+    await expect(textTab).toBeFocused()
+    await expect(textTab).toHaveAttribute('aria-selected', 'true')
+    const fontSelect = page.getByRole('combobox', { name: 'Font' })
+    await openWorkbenchSheet(page, 'Source')
+    await expect(fontSelect.locator('option')).toHaveCount(17)
+    await fontSelect.selectOption('press-start-2p')
+    const textInput = page.getByRole('textbox', { name: 'Text' })
+    await openWorkbenchSheet(page, 'Source')
+    await textInput.fill('ICON42')
+    await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
+    await expect.poll(() => fontRequests.length).toBe(1)
+    expect(new URL(fontRequests[0]).origin).toBe(new URL(page.url()).origin)
 
-  await textInput.fill('ICON43')
-  await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
-  await expect(page.getByText('Draft not applied · Download uses the current source; apply before Save.')).toBeVisible()
-  await openFileMenu(page)
-  await expect(page.getByRole('button', { name: 'Save Project' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-  await page.getByRole('button', { name: 'Update Text' }).click()
-  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON43')
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(textInput).toHaveValue('ICON42')
-  await page.getByRole('button', { name: 'Redo' }).click()
-  await expect(textInput).toHaveValue('ICON43')
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(textInput).toHaveValue('ICON42')
-  expect(fontRequests).toHaveLength(1)
+    await openWorkbenchSheet(page, 'Source')
+    await page.getByRole('button', { name: 'Use Text' }).click()
+    await openWorkbenchSheet(page, 'Source')
+    await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Text')
+    await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON42')
+    await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Press Start 2P')
+    await openDoctorDetails(page)
+    await openWorkbenchSheet(page, 'Icon Doctor')
+    await expect(page.getByText(/Source · Text “ICON42” · Press Start 2P/)).toBeVisible()
 
-  const textExportPromise = page.waitForEvent('download')
-  await compileEnabledTargets(page)
-  const textEntries = unzipSync(await downloadBytes(await textExportPromise))
-  const textReport = JSON.parse(new TextDecoder().decode(textEntries['icon-doctor.json'])) as {
-    schemaVersion: number
-    project: {
+    await openWorkbenchSheet(page, 'Source')
+    await textInput.fill('ICON43')
+    await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
+    await expect(page.getByText('Draft not applied · Download uses the current source; apply before Save.')).toBeVisible()
+    await openFileMenu(page)
+    await expect(page.getByRole('button', { name: 'Save Project' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    await openWorkbenchSheet(page, 'Source')
+    await page.getByRole('button', { name: 'Update Text' }).click()
+    await openWorkbenchSheet(page, 'Source')
+    await expect(page.getByRole('group', { name: 'Current source' })).toContainText('ICON43')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await openWorkbenchSheet(page, 'Source')
+    await expect(textInput).toHaveValue('ICON42')
+    await page.getByRole('button', { name: 'Redo' }).click()
+    await openWorkbenchSheet(page, 'Source')
+    await expect(textInput).toHaveValue('ICON43')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await openWorkbenchSheet(page, 'Source')
+    await expect(textInput).toHaveValue('ICON42')
+    expect(fontRequests).toHaveLength(1)
+
+    const textExportPromise = page.waitForEvent('download')
+    await compileEnabledTargets(page)
+    const textEntries = unzipSync(await downloadBytes(await textExportPromise))
+    const textReport = JSON.parse(new TextDecoder().decode(textEntries['icon-doctor.json'])) as {
+      schemaVersion: number
+      project: {
+        schemaVersion: number
+        sourceOrigin: Record<string, unknown>
+        sourceSha256: string
+        text: {
+          intent: { text: string; font: { id: string; version: string; fingerprint: string } }
+          compilation: { registryId: string; rendererId: string }
+          canonicalAssetSha256: string
+        }
+      }
+      vectorEligibility: Record<string, string>
+      artifacts: unknown[]
+    }
+    expect(textReport.schemaVersion).toBe(7)
+    expect(textReport.project).toMatchObject({
+      schemaVersion: 11,
+      sourceOrigin: { kind: 'text' },
+      text: {
+        intent: { text: 'ICON42', font: { id: 'press-start-2p', version: '3.000' } },
+        compilation: { registryId: 'source-text-fonts', rendererId: 'source-text-renderer' },
+      },
+    })
+    expect(textReport.project.text.intent.font.fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(textReport.project.text.canonicalAssetSha256).toBe(textReport.project.sourceSha256)
+    expect(textReport.vectorEligibility).toEqual({
+      foreground: 'ineligible:text-source',
+      background: 'eligible',
+      monochrome: 'ineligible:text-source',
+    })
+    expect(textReport.artifacts).toHaveLength(36)
+    expect(Object.keys(textEntries)).toHaveLength(37)
+    expect(Object.keys(textEntries).some((entry) => /\.ttf$|source-text-fonts/.test(entry))).toBe(false)
+    expect(textEntries['android/res/mipmap-mdpi/ic_launcher_foreground.png']).toBeDefined()
+    expect(textEntries['android/res/mipmap-mdpi/ic_launcher_monochrome.png']).toBeDefined()
+    expect(textEntries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
+    expect(textEntries['android/res/drawable/ic_launcher_monochrome.xml']).toBeUndefined()
+
+    const savePromise = page.waitForEvent('download')
+    await clickProjectAction(page, 'Save Project')
+    const savedBytes = await downloadBytes(await savePromise)
+    const savedEntries = unzipSync(savedBytes)
+    expect(Object.keys(savedEntries).sort()).toEqual(['assets/source.png', 'project.json'])
+    const savedDocument = JSON.parse(new TextDecoder().decode(savedEntries['project.json'])) as {
       schemaVersion: number
       sourceOrigin: Record<string, unknown>
-      sourceSha256: string
-      text: {
-        intent: { text: string; font: { id: string; version: string; fingerprint: string } }
+      source: {
+        kind: string
+        intent: { text: string; font: { id: string; fingerprint: string } }
         compilation: { registryId: string; rendererId: string }
-        canonicalAssetSha256: string
+        asset: { path: string; sha256: string }
+        sha256: string
       }
     }
-    vectorEligibility: Record<string, string>
-    artifacts: unknown[]
-  }
-  expect(textReport.schemaVersion).toBe(7)
-  expect(textReport.project).toMatchObject({
-    schemaVersion: 11,
-    sourceOrigin: { kind: 'text' },
-    text: {
-      intent: { text: 'ICON42', font: { id: 'press-start-2p', version: '3.000' } },
-      compilation: { registryId: 'source-text-fonts', rendererId: 'source-text-renderer' },
-    },
-  })
-  expect(textReport.project.text.intent.font.fingerprint).toMatch(/^[a-f0-9]{64}$/)
-  expect(textReport.project.text.canonicalAssetSha256).toBe(textReport.project.sourceSha256)
-  expect(textReport.vectorEligibility).toEqual({
-    foreground: 'ineligible:text-source',
-    background: 'eligible',
-    monochrome: 'ineligible:text-source',
-  })
-  expect(textReport.artifacts).toHaveLength(36)
-  expect(Object.keys(textEntries)).toHaveLength(37)
-  expect(Object.keys(textEntries).some((entry) => /\.ttf$|source-text-fonts/.test(entry))).toBe(false)
-  expect(textEntries['android/res/mipmap-mdpi/ic_launcher_foreground.png']).toBeDefined()
-  expect(textEntries['android/res/mipmap-mdpi/ic_launcher_monochrome.png']).toBeDefined()
-  expect(textEntries['android/res/drawable/ic_launcher_foreground.xml']).toBeUndefined()
-  expect(textEntries['android/res/drawable/ic_launcher_monochrome.xml']).toBeUndefined()
+    expect(savedDocument).toMatchObject({
+      schemaVersion: 11,
+      sourceOrigin: { kind: 'text' },
+      source: {
+        kind: 'text',
+        intent: { text: 'ICON42', font: { id: 'press-start-2p' } },
+        compilation: { registryId: 'source-text-fonts', rendererId: 'source-text-renderer' },
+        asset: { path: 'assets/source.png' },
+      },
+    })
+    expect(savedDocument.source.intent.font.fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(savedDocument.source.sha256).toBe(savedDocument.source.asset.sha256)
 
-  const savePromise = page.waitForEvent('download')
-  await clickProjectAction(page, 'Save Project')
-  const savedBytes = await downloadBytes(await savePromise)
-  const savedEntries = unzipSync(savedBytes)
-  expect(Object.keys(savedEntries).sort()).toEqual(['assets/source.png', 'project.json'])
-  const savedDocument = JSON.parse(new TextDecoder().decode(savedEntries['project.json'])) as {
-    schemaVersion: number
-    sourceOrigin: Record<string, unknown>
-    source: {
-      kind: string
-      intent: { text: string; font: { id: string; fingerprint: string } }
-      compilation: { registryId: string; rendererId: string }
-      asset: { path: string; sha256: string }
-      sha256: string
-    }
-  }
-  expect(savedDocument).toMatchObject({
-    schemaVersion: 11,
-    sourceOrigin: { kind: 'text' },
-    source: {
-      kind: 'text',
-      intent: { text: 'ICON42', font: { id: 'press-start-2p' } },
-      compilation: { registryId: 'source-text-fonts', rendererId: 'source-text-renderer' },
-      asset: { path: 'assets/source.png' },
-    },
+    await openWorkbenchSheet(page, 'Source')
+    await page.getByRole('tab', { name: 'Image', exact: true }).click()
+    await page.getByLabel('Choose source image').setInputFiles({
+      name: 'text-canonical.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(savedEntries['assets/source.png']),
+    })
+    await openWorkbenchSheet(page, 'Source')
+    await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Upload')
+    const uploadExportPromise = page.waitForEvent('download')
+    await compileEnabledTargets(page)
+    const uploadEntries = unzipSync(await downloadBytes(await uploadExportPromise))
+    const comparableHashes = (entries: Readonly<Record<string, Uint8Array>>) => Object.fromEntries(
+      Object.entries(entries)
+        .filter(([relativePath]) => relativePath !== 'icon-doctor.json' && !relativePath.endsWith('/README.md'))
+        .map(([relativePath, bytes]) => [relativePath, createHash('sha256').update(bytes).digest('hex')]),
+    )
+    expect(comparableHashes(uploadEntries)).toEqual(comparableHashes(textEntries))
+
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await openWorkbenchSheet(page, 'Source')
+    await expect(textTab).toHaveAttribute('aria-selected', 'true')
+    await expect(textInput).toHaveValue('ICON42')
+    await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
+    const compiledFontRequestCount = fontRequests.length
+    await page.reload()
+    await openWorkbenchSheet(page, 'Source')
+    await expect(textTab).toHaveAttribute('aria-selected', 'true')
+    await expect(textInput).toHaveValue('ICON42')
+    await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    expect(fontRequests).toHaveLength(compiledFontRequestCount)
+
+    await page.getByLabel('Open Project').setInputFiles({
+      name: 'ICON-42.icon-project',
+      mimeType: 'application/vnd.icon-project+zip',
+      buffer: savedBytes,
+    })
+    await openWorkbenchSheet(page, 'Source')
+    await expect(textTab).toHaveAttribute('aria-selected', 'true')
+    await expect(textInput).toHaveValue('ICON42')
+    expect(fontRequests).toHaveLength(compiledFontRequestCount)
+
+    await openWorkbenchSheet(page, 'Source')
+    await textInput.fill('中')
+    // The bundled-font compile is debounced and heavy; under full-suite serial
+    // load it can exceed the default 5s actionability window on slower engines.
+    // Since #271 Han is inside the Unicode 17 script allowlist, so this sample
+    // is rejected by the font-bound glyph check, not the script policy.
+    await expect
+      .poll(async () => page.getByRole('alert').textContent(), { timeout: 20_000 })
+      .toContain('The selected registered font does not provide this glyph.')
+    await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    // The first post-reload draft compile may fetch the font bytes once (the
+    // module cache restarts with the page; the glyph check needs them). After
+    // that first fetch, further draft compiles must not re-fetch.
+    const postReloadFontRequests = fontRequests.length
+    expect(postReloadFontRequests).toBeLessThanOrEqual(compiledFontRequestCount + 1)
+    await openWorkbenchSheet(page, 'Source')
+    await textInput.fill('ICON42')
+    await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    expect(fontRequests).toHaveLength(postReloadFontRequests)
   })
-  expect(savedDocument.source.intent.font.fingerprint).toMatch(/^[a-f0-9]{64}$/)
-  expect(savedDocument.source.sha256).toBe(savedDocument.source.asset.sha256)
-
-  await page.getByRole('tab', { name: 'Image', exact: true }).click()
-  await page.getByLabel('Choose source image').setInputFiles({
-    name: 'text-canonical.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from(savedEntries['assets/source.png']),
-  })
-  await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Upload')
-  const uploadExportPromise = page.waitForEvent('download')
-  await compileEnabledTargets(page)
-  const uploadEntries = unzipSync(await downloadBytes(await uploadExportPromise))
-  const comparableHashes = (entries: Readonly<Record<string, Uint8Array>>) => Object.fromEntries(
-    Object.entries(entries)
-      .filter(([relativePath]) => relativePath !== 'icon-doctor.json' && !relativePath.endsWith('/README.md'))
-      .map(([relativePath, bytes]) => [relativePath, createHash('sha256').update(bytes).digest('hex')]),
-  )
-  expect(comparableHashes(uploadEntries)).toEqual(comparableHashes(textEntries))
-
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(textTab).toHaveAttribute('aria-selected', 'true')
-  await expect(textInput).toHaveValue('ICON42')
-  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
-  const compiledFontRequestCount = fontRequests.length
-  await page.reload()
-  await expect(textTab).toHaveAttribute('aria-selected', 'true')
-  await expect(textInput).toHaveValue('ICON42')
-  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-  expect(fontRequests).toHaveLength(compiledFontRequestCount)
-
-  await page.getByLabel('Open Project').setInputFiles({
-    name: 'ICON-42.icon-project',
-    mimeType: 'application/vnd.icon-project+zip',
-    buffer: savedBytes,
-  })
-  await expect(textTab).toHaveAttribute('aria-selected', 'true')
-  await expect(textInput).toHaveValue('ICON42')
-  expect(fontRequests).toHaveLength(compiledFontRequestCount)
-
-  await textInput.fill('中')
-  // The bundled-font compile is debounced and heavy; under full-suite serial
-  // load it can exceed the default 5s actionability window on slower engines.
-  // Since #271 Han is inside the Unicode 17 script allowlist, so this sample
-  // is rejected by the font-bound glyph check, not the script policy.
-  await expect
-    .poll(async () => page.getByRole('alert').textContent(), { timeout: 20_000 })
-    .toContain('The selected registered font does not provide this glyph.')
-  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-  // The first post-reload draft compile may fetch the font bytes once (the
-  // module cache restarts with the page; the glyph check needs them). After
-  // that first fetch, further draft compiles must not re-fetch.
-  const postReloadFontRequests = fontRequests.length
-  expect(postReloadFontRequests).toBeLessThanOrEqual(compiledFontRequestCount + 1)
-  await textInput.fill('ICON42')
-  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
-  expect(fontRequests).toHaveLength(postReloadFontRequests)
 })
 
 test('saves and reopens the authoritative .icon-project container', async ({ page, browser }) => {
@@ -2462,8 +2603,8 @@ test('imports, exports, saves, and reopens a full safe SVG through the internal 
   await page.goto('/')
   await page.getByLabel('Choose source image').setInputFiles(path.join(process.cwd(), 'tests/e2e/fixtures/full-safe.svg'))
 
-  await expectCurrentSource(page, 'full-safe', '12 SVG elements · sRGB work copy')
   await expect(page.getByRole('status')).toContainText('safe SVG uses raster platform fallback')
+  await expectCurrentSource(page, 'full-safe', '12 SVG elements · sRGB work copy')
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
 
   const exportPromise = page.waitForEvent('download')
@@ -2509,8 +2650,8 @@ test('imports, exports, saves, and reopens a full safe SVG through the internal 
     mimeType: 'application/vnd.icon-project+zip',
     buffer: projectBytes,
   })
-  await expectCurrentSource(page, 'full-safe', '12 SVG elements · sRGB work copy')
   await expect(page.getByRole('status')).toContainText('ready to export')
+  await expectCurrentSource(page, 'full-safe', '12 SVG elements · sRGB work copy')
   await expect(page.getByLabel('Rendered icon preview')).toBeVisible()
 })
 
@@ -2629,6 +2770,7 @@ test('normalizes PNG, JPEG, and static WebP before exporting raster-safe platfor
 
   if (!pngBytes) throw new Error('PNG browser fixture is missing.')
   await input.setInputFiles({ name: 'effect-raster.png', mimeType: 'image/png', buffer: pngBytes })
+  await openWorkbenchSheet(page, 'Foreground')
   await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
 
   const downloadPromise = page.waitForEvent('download')
@@ -2682,15 +2824,20 @@ test('coalesces a foreground scale gesture and preserves the edited intent in a 
   await importPathOnlySource(page)
   const scale = page.getByRole('slider', { name: 'Foreground scale', exact: true })
 
+  await openWorkbenchSheet(page, 'Foreground')
   await scale.dispatchEvent('pointerdown')
+  await openWorkbenchSheet(page, 'Foreground')
   await scale.fill('0.8')
   await scale.fill('0.9')
   await scale.dispatchEvent('pointerup')
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByText('90%', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByText('73%', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Redo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByText('90%', { exact: true })).toBeVisible()
 
   const savePromise = page.waitForEvent('download')
@@ -2702,6 +2849,7 @@ test('coalesces a foreground scale gesture and preserves the edited intent in a 
     mimeType: 'application/vnd.icon-project+zip',
     buffer: bytes,
   })
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByText('90%', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
 })
@@ -2711,6 +2859,7 @@ test('edits one solid background through preview, history, recovery, project, an
   await importPathOnlySource(page)
   const picker = page.getByLabel('Background color')
 
+  await openWorkbenchSheet(page, 'Background')
   await picker.fill('#ff0000')
   await expect(page.getByLabel('Background hex value')).toHaveValue('#ff0000')
   await expect.poll(() => page.getByLabel('Rendered icon preview').evaluate((canvas) => {
@@ -2719,25 +2868,30 @@ test('edits one solid background through preview, history, recovery, project, an
   })).toEqual([255, 0, 0, 255])
 
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Background')
   await expect(picker).toHaveValue('#0b6bd3')
   await page.getByRole('button', { name: 'Redo' }).click()
+  await openWorkbenchSheet(page, 'Background')
   await expect(picker).toHaveValue('#ff0000')
   await expect(page.getByRole('status')).toContainText('Auto-saved in this browser', { timeout: 30_000 })
 
   await page.reload()
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await openWorkbenchSheet(page, 'Background')
   await expect(picker).toHaveValue('#ff0000')
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
   const savePromise = page.waitForEvent('download')
   await clickProjectAction(page, 'Save Project')
   const projectBytes = await downloadBytes(await savePromise)
+  await openWorkbenchSheet(page, 'Background')
   await picker.fill('#0000ff')
   await page.getByLabel('Open Project').setInputFiles({
     name: 'path-only.icon-project',
     mimeType: 'application/vnd.icon-project+zip',
     buffer: projectBytes,
   })
+  await openWorkbenchSheet(page, 'Background')
   await expect(picker).toHaveValue('#ff0000')
   await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
 
@@ -2761,13 +2915,16 @@ test('persists normalized position and padding through RenderPlan platform outpu
   const positionX = page.getByRole('slider', { name: 'Position X' }).first()
   const padding = page.getByRole('slider', { name: 'Padding' })
 
+  await openWorkbenchSheet(page, 'Foreground')
   await positionX.fill('0.25')
   await padding.fill('0.1')
   await expect(page.getByText('+25%', { exact: true })).toBeVisible()
   await expect(page.getByText('10%', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(padding).toHaveValue('0')
   await page.getByRole('button', { name: 'Redo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(padding).toHaveValue('0.1')
 
   const savePromise = page.waitForEvent('download')
@@ -2787,6 +2944,7 @@ test('persists normalized position and padding through RenderPlan platform outpu
     mimeType: 'application/vnd.icon-project+zip',
     buffer: projectBytes,
   })
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(positionX).toHaveValue('0.25')
   await expect(padding).toHaveValue('0.1')
 
@@ -2830,11 +2988,14 @@ test('trims transparent raster edges from the canonical alpha work copy', async 
   })
 
   const trim = page.getByLabel('Trim transparent edges')
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).toBeEnabled()
   await trim.check()
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).not.toBeChecked()
   await page.getByRole('button', { name: 'Redo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).toBeChecked()
 
   const savePromise = page.waitForEvent('download')
@@ -2846,6 +3007,7 @@ test('trims transparent raster edges from the canonical alpha work copy', async 
     mimeType: 'application/vnd.icon-project+zip',
     buffer: projectBytes,
   })
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).toBeChecked()
 
   const exportPromise = page.waitForEvent('download')
@@ -2880,16 +3042,20 @@ test('trims path-only SVG from canonical filled bounds through recovery, project
   await page.goto('/')
   await importPathOnlySource(page)
   const trim = page.getByLabel('Trim transparent edges')
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).toBeEnabled()
   await trim.check()
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).not.toBeChecked()
   await page.getByRole('button', { name: 'Redo' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).toBeChecked()
   await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
 
   await page.reload()
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).toBeChecked()
 
   const savePromise = page.waitForEvent('download')
@@ -2902,12 +3068,14 @@ test('trims path-only SVG from canonical filled bounds through recovery, project
   expect(projectDocument.recipe.foreground.trim).toBe(true)
   expect(projectDocumentText).not.toContain('filledBounds')
 
+  await openWorkbenchSheet(page, 'Foreground')
   await trim.uncheck()
   await page.getByLabel('Open Project').setInputFiles({
     name: 'path-only.icon-project',
     mimeType: 'application/vnd.icon-project+zip',
     buffer: projectBytes,
   })
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).toBeChecked()
 
   const exportPromise = page.waitForEvent('download')
@@ -2937,6 +3105,7 @@ test('intersects and clips path-only Trim to the root SVG viewport', async ({ pa
   })
   await expectCurrentSource(page, 'clipped', '1 paths')
   const trim = page.getByLabel('Trim transparent edges')
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(trim).toBeEnabled()
   await trim.check()
 
@@ -2961,6 +3130,7 @@ test('intersects and clips path-only Trim to the root SVG viewport', async ({ pa
 test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)
+  await openWorkbenchSheet(page, 'Background')
   await page.getByRole('button', { name: 'Linear' }).click()
   await page.getByLabel('Gradient start color').fill('#ff0000')
   await page.getByLabel('Gradient end color').fill('#0000ff')
@@ -3000,6 +3170,7 @@ test('edits and delivers one RenderPlan-backed linear gradient', async ({ page }
     angleDegrees: 0,
   })
 
+  await openWorkbenchSheet(page, 'Background')
   await page.getByRole('button', { name: 'Solid' }).click()
   await page.getByLabel('Open Project').setInputFiles({
     name: 'path-only.icon-project',
@@ -3050,15 +3221,19 @@ test('embeds, positions, restores, and delivers one normalized background image'
   })
 
   const chooserPromise = page.waitForEvent('filechooser')
+  await openWorkbenchSheet(page, 'Background')
   await page.getByRole('button', { name: 'Image', exact: true }).click()
   const chooser = await chooserPromise
   await chooser.setFiles({ name: 'wide-background.png', mimeType: 'image/png', buffer: Buffer.from(encoded) })
+  await openWorkbenchSheet(page, 'Background')
   await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Image', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Background')
   await expect(page.getByLabel('Background hex value')).toBeVisible()
   await page.getByRole('button', { name: 'Redo' }).click()
+  await openWorkbenchSheet(page, 'Background')
   await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Contain' }).click()
@@ -3067,8 +3242,10 @@ test('embeds, positions, restores, and delivers one normalized background image'
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(page.getByRole('button', { name: 'Contain' })).toHaveAttribute('aria-pressed', 'true')
 
+  await openWorkbenchSheet(page, 'Background')
   await expect(page.getByRole('spinbutton', { name: 'Background image position X exact value' })).toBeVisible()
   const exactPositionY = page.getByRole('spinbutton', { name: 'Background image position Y exact value' })
+  await openWorkbenchSheet(page, 'Background')
   await exactPositionY.fill('50')
   await exactPositionY.fill('100')
   await exactPositionY.press('Enter')
@@ -3082,10 +3259,12 @@ test('embeds, positions, restores, and delivers one normalized background image'
     buffer: Buffer.from('<svg/>'),
   })
   await expect(page.getByRole('alert')).toContainText('PNG, JPEG, or WebP')
+  await openWorkbenchSheet(page, 'Background')
   await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
 
   await page.reload()
   await expect(page.getByRole('status')).toContainText('Restored recovery snapshot')
+  await openWorkbenchSheet(page, 'Background')
   await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Contain' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('slider', { name: 'Position Y' }).last()).toHaveValue('1')
@@ -3108,12 +3287,14 @@ test('embeds, positions, restores, and delivers one normalized background image'
     image: { asset: { path: 'assets/background.png', mediaType: 'image/png' } },
   })
 
+  await openWorkbenchSheet(page, 'Background')
   await page.getByRole('button', { name: 'Solid' }).click()
   await page.getByLabel('Open Project').setInputFiles({
     name: 'background.icon-project',
     mimeType: 'application/vnd.icon-project+zip',
     buffer: projectBytes,
   })
+  await openWorkbenchSheet(page, 'Background')
   await expect(page.getByText('wide-background', { exact: true })).toBeVisible()
   await expect(page.getByRole('slider', { name: 'Position Y' }).last()).toHaveValue('1')
 
@@ -3176,12 +3357,15 @@ test.describe(() => {
     await page.goto('/')
     await importPathOnlySource(page)
     const effectGroup = page.getByRole('group', { name: 'Effect' })
+    await openWorkbenchSheet(page, 'Foreground')
     await expect(effectGroup.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
 
     await effectGroup.getByText('Drop Shadow', { exact: true }).click()
     await page.getByRole('button', { name: 'Undo' }).click()
+    await openWorkbenchSheet(page, 'Foreground')
     await expect(effectGroup.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
     await page.getByRole('button', { name: 'Redo' }).click()
+    await openWorkbenchSheet(page, 'Foreground')
     await expect(effectGroup.getByRole('radio', { name: 'Drop Shadow', exact: true })).toBeChecked()
 
     let monochromeHash: string | undefined
@@ -3191,7 +3375,9 @@ test.describe(() => {
         : effect === 'Cast Shadow'
           ? ['android.play.icon.no-outer-shadow', 'web.maskable.safe-zone']
           : []
+      await openWorkbenchSheet(page, 'Foreground')
       await effectGroup.getByText(effect, { exact: true }).click()
+      await openWorkbenchSheet(page, 'Foreground')
       await expect(effectGroup.getByRole('radio', { name: effect, exact: true })).toBeChecked()
       const downloadPromise = page.waitForEvent('download')
       await compileEnabledTargets(page)
@@ -3253,13 +3439,18 @@ test.describe(() => {
       }
     }
 
+    await openWorkbenchSheet(page, 'Icon Doctor')
     await expect(page.getByText('Last export passed')).toBeVisible()
     await openDoctorDetails(page)
+    await openWorkbenchSheet(page, 'Icon Doctor')
     await expect(page.getByText('Foreground effect · Score · not applied to the Android monochrome icon')).toBeVisible()
+    await openWorkbenchSheet(page, 'Foreground')
     await effectGroup.getByText('Cast Shadow', { exact: true }).click()
+    await openWorkbenchSheet(page, 'Foreground')
     await effectGroup.getByText('Score', { exact: true }).click()
     await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
     await page.reload()
+    await openWorkbenchSheet(page, 'Foreground')
     await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
 
     const savePromise = page.waitForEvent('download')
@@ -3277,13 +3468,16 @@ test.describe(() => {
       expect.objectContaining({ fixtureId: 'foreground-effects', fixtureVersion: '1.0.0' }),
     ])
 
+    await openWorkbenchSheet(page, 'Foreground')
     await page.getByRole('group', { name: 'Effect' }).getByText('None', { exact: true }).click()
+    await openWorkbenchSheet(page, 'Icon Doctor')
     await expect(page.getByText('No problems found so far · final check runs when you download')).toBeVisible()
     await page.getByLabel('Open Project').setInputFiles({
       name: 'effect.icon-project',
       mimeType: 'application/vnd.icon-project+zip',
       buffer: projectBytes,
     })
+    await openWorkbenchSheet(page, 'Foreground')
     await expect(page.getByRole('radio', { name: 'Score', exact: true })).toBeChecked()
   })
 })
@@ -3293,6 +3487,7 @@ test('cancels an ExportAttempt while a warning is awaiting review', async ({ pag
   page.on('download', () => { downloads += 1 })
   await page.goto('/')
   await importPathOnlySource(page)
+  await openWorkbenchSheet(page, 'Foreground')
   await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
 
   await compileEnabledTargets(page)
@@ -3304,164 +3499,189 @@ test('cancels an ExportAttempt while a warning is awaiting review', async ({ pag
   expect(downloads).toBe(0)
 })
 
-test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP', async ({ page }) => {
-  test.slow()
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.clock.setFixedTime(new Date('2026-07-27T00:00:00.000Z'))
-  const zipDownloads: import('@playwright/test').Download[] = []
-  page.on('download', (download) => {
-    if (download.suggestedFilename().endsWith('.zip')) zipDownloads.push(download)
+// #321: no offline delivery here; blocking the service worker keeps Firefox reloads plain network navigations.
+test.describe(() => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('returns from Doctor Fix to Current and delivers one corrected atomic ZIP', async ({ page }) => {
+    test.slow()
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.clock.setFixedTime(new Date('2026-07-27T00:00:00.000Z'))
+    const zipDownloads: import('@playwright/test').Download[] = []
+    page.on('download', (download) => {
+      if (download.suggestedFilename().endsWith('.zip')) zipDownloads.push(download)
+    })
+
+    await page.goto('/')
+    await importPathOnlySource(page)
+    const effect = page.getByRole('group', { name: 'Effect' })
+    await openWorkbenchSheet(page, 'Foreground')
+    await effect.getByText('Drop Shadow', { exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
+
+    const firstSave = page.waitForEvent('download')
+    await clickProjectAction(page, 'Save Project')
+    const projectBeforeFix = await downloadBytes(await firstSave)
+    await closeFileMenu(page)
+    await page.getByRole('button', { name: 'Compare', exact: true }).click()
+    const baselineCanvas = page.getByRole('img', { name: 'A · Baseline rendered icon preview' })
+    const currentCanvas = page.getByRole('img', { name: 'B · Current rendered icon preview' })
+    const warningPixels = await canvasPixelEvidence(baselineCanvas)
+    expect(await canvasPixelEvidence(currentCanvas)).toEqual(warningPixels)
+    const recoveryBeforeFix = await recoverySnapshot(page)
+    const authorityBeforeFix = {
+      undoDisabled: await page.getByRole('button', { name: 'Undo' }).isDisabled(),
+      redoDisabled: await page.getByRole('button', { name: 'Redo' }).isDisabled(),
+      beforeUnloadPrevented: await page.evaluate(() => {
+        const event = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(event)
+        return event.defaultPrevented
+      }),
+      enabledTargets: await page.getByRole('checkbox', { name: /in Preview and Download/ }).evaluateAll((inputs) => (
+        inputs.map((input) => (input as HTMLInputElement).checked)
+      )),
+    }
+
+    await compileEnabledTargets(page)
+    const shadowIssue = page.getByRole('region', { name: 'Icon Doctor' }).getByRole('listitem').filter({ hasText: 'android.play.icon.no-outer-shadow' })
+    await openWorkbenchSheet(page, 'Icon Doctor')
+    await expect(shadowIssue).toBeVisible()
+    const doctorIdentityBeforeFix = await shadowIssue.getAttribute('data-doctor-issue')
+    await openWorkbenchSheet(page, 'Icon Doctor')
+    await shadowIssue.getByRole('button', { name: 'Fix: Google Play outer-shadow review' }).click()
+
+    await expect(page.getByRole('button', { name: 'Cancel Export' })).toHaveCount(0)
+    await expect(page.getByRole('status')).toContainText('Fix · Android / Adaptive / Effect · make the correction')
+    await openWorkbenchSheet(page, 'Foreground')
+    await expect(effect).toBeFocused()
+    expect(zipDownloads).toHaveLength(0)
+    await expect(page.getByRole('group', { name: /A · Baseline · Android · Adaptive/ })).toBeVisible()
+    expect(await canvasPixelEvidence(baselineCanvas)).toEqual(warningPixels)
+    expect(await canvasPixelEvidence(currentCanvas)).toEqual(warningPixels)
+    await openWorkbenchSheet(page, 'Icon Doctor')
+    await expect(shadowIssue).toHaveAttribute('data-doctor-issue', doctorIdentityBeforeFix ?? '')
+    expect(await recoverySnapshot(page)).toEqual(recoveryBeforeFix)
+    expect({
+      undoDisabled: await page.getByRole('button', { name: 'Undo' }).isDisabled(),
+      redoDisabled: await page.getByRole('button', { name: 'Redo' }).isDisabled(),
+      beforeUnloadPrevented: await page.evaluate(() => {
+        const event = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(event)
+        return event.defaultPrevented
+      }),
+      enabledTargets: await page.getByRole('checkbox', { name: /in Preview and Download/ }).evaluateAll((inputs) => (
+        inputs.map((input) => (input as HTMLInputElement).checked)
+      )),
+    }).toEqual(authorityBeforeFix)
+    const secondSave = page.waitForEvent('download')
+    await clickProjectAction(page, 'Save Project')
+    expect(await downloadBytes(await secondSave)).toEqual(projectBeforeFix)
+    await closeFileMenu(page)
+
+    await openWorkbenchSheet(page, 'Foreground')
+    await effect.getByText('None', { exact: true }).click()
+    const correctedPixels = await canvasPixelEvidence(currentCanvas)
+    expect(correctedPixels.sha256).not.toBe(warningPixels.sha256)
+    expect(await canvasPixelEvidence(baselineCanvas)).toEqual(warningPixels)
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await openWorkbenchSheet(page, 'Foreground')
+    await expect(effect.getByRole('radio', { name: 'Drop Shadow', exact: true })).toBeChecked()
+    expect(await canvasPixelEvidence(currentCanvas)).toEqual(warningPixels)
+    await page.getByRole('button', { name: 'Redo' }).click()
+    await openWorkbenchSheet(page, 'Foreground')
+    await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+    expect(await canvasPixelEvidence(currentCanvas)).toEqual(correctedPixels)
+    await openWorkbenchSheet(page, 'Foreground')
+    await expect.poll(async () => {
+      const snapshot = await recoverySnapshot(page)
+      const recoveredProject = JSON.parse(new TextDecoder().decode(
+        unzipSync(Uint8Array.from(snapshot.bytes))['project.json'],
+      )) as { overrides: { android?: { recipe?: { foreground?: { effect?: string } } } } }
+      return recoveredProject.overrides.android?.recipe?.foreground?.effect
+    }).toBe('none')
+
+    await page.reload()
+    await openWorkbenchSheet(page, 'Targets')
+    await customizeTarget(page, 'Android')
+    await openWorkbenchSheet(page, 'Foreground')
+    await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+    const correctedProjectSave = page.waitForEvent('download')
+    await clickProjectAction(page, 'Save Project')
+    const correctedProjectBytes = await downloadBytes(await correctedProjectSave)
+    const correctedProject = JSON.parse(new TextDecoder().decode(
+      unzipSync(correctedProjectBytes)['project.json'],
+    )) as {
+      schemaVersion: number
+      recipe: { foreground: { effect: string } }
+      overrides: { android?: { recipe?: { foreground?: { effect?: string } } } }
+    }
+    expect(correctedProject).toMatchObject({
+      schemaVersion: 11,
+      recipe: { foreground: { effect: 'drop-shadow' } },
+      overrides: { android: { recipe: { foreground: { effect: 'none' } } } },
+    })
+    await closeFileMenu(page)
+    await openWorkbenchSheet(page, 'Foreground')
+    await effect.getByText('Drop Shadow', { exact: true }).click()
+    await openFileMenu(page)
+    await page.getByLabel('Open Project').setInputFiles({
+      name: 'doctor-fix-corrected.icon-project',
+      mimeType: 'application/vnd.icon-project+zip',
+      buffer: correctedProjectBytes,
+    })
+    await openWorkbenchSheet(page, 'Foreground')
+    await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
+
+    const correctedDownload = page.waitForEvent('download')
+    await compileEnabledTargets(page)
+    const entries = unzipSync(await downloadBytes(await correctedDownload))
+    const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
+      issues: Array<{ ruleId: string }>
+    }
+    expect(report.issues.some((issue) => issue.ruleId === 'android.play.icon.no-outer-shadow')).toBe(false)
+    expect(zipDownloads).toHaveLength(1)
+    expect(Object.keys(entries)).toContain('icon-doctor.json')
   })
-
-  await page.goto('/')
-  await importPathOnlySource(page)
-  const effect = page.getByRole('group', { name: 'Effect' })
-  await effect.getByText('Drop Shadow', { exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Auto-saved in this browser')
-
-  const firstSave = page.waitForEvent('download')
-  await clickProjectAction(page, 'Save Project')
-  const projectBeforeFix = await downloadBytes(await firstSave)
-  await closeFileMenu(page)
-  await page.getByRole('button', { name: 'Compare' }).click()
-  const baselineCanvas = page.getByRole('img', { name: 'A · Baseline rendered icon preview' })
-  const currentCanvas = page.getByRole('img', { name: 'B · Current rendered icon preview' })
-  const warningPixels = await canvasPixelEvidence(baselineCanvas)
-  expect(await canvasPixelEvidence(currentCanvas)).toEqual(warningPixels)
-  const recoveryBeforeFix = await recoverySnapshot(page)
-  const authorityBeforeFix = {
-    undoDisabled: await page.getByRole('button', { name: 'Undo' }).isDisabled(),
-    redoDisabled: await page.getByRole('button', { name: 'Redo' }).isDisabled(),
-    beforeUnloadPrevented: await page.evaluate(() => {
-      const event = new Event('beforeunload', { cancelable: true })
-      window.dispatchEvent(event)
-      return event.defaultPrevented
-    }),
-    enabledTargets: await page.getByRole('checkbox', { name: /in Preview and Download/ }).evaluateAll((inputs) => (
-      inputs.map((input) => (input as HTMLInputElement).checked)
-    )),
-  }
-
-  await compileEnabledTargets(page)
-  const shadowIssue = page.getByRole('region', { name: 'Icon Doctor' }).getByRole('listitem').filter({ hasText: 'android.play.icon.no-outer-shadow' })
-  await expect(shadowIssue).toBeVisible()
-  const doctorIdentityBeforeFix = await shadowIssue.getAttribute('data-doctor-issue')
-  await shadowIssue.getByRole('button', { name: 'Fix: Google Play outer-shadow review' }).click()
-
-  await expect(page.getByRole('button', { name: 'Cancel Export' })).toHaveCount(0)
-  await expect(page.getByRole('status')).toContainText('Fix · Android / Adaptive / Effect · make the correction')
-  await expect(effect).toBeFocused()
-  expect(zipDownloads).toHaveLength(0)
-  await expect(page.getByRole('group', { name: /A · Baseline · Android · Adaptive/ })).toBeVisible()
-  expect(await canvasPixelEvidence(baselineCanvas)).toEqual(warningPixels)
-  expect(await canvasPixelEvidence(currentCanvas)).toEqual(warningPixels)
-  await expect(shadowIssue).toHaveAttribute('data-doctor-issue', doctorIdentityBeforeFix ?? '')
-  expect(await recoverySnapshot(page)).toEqual(recoveryBeforeFix)
-  expect({
-    undoDisabled: await page.getByRole('button', { name: 'Undo' }).isDisabled(),
-    redoDisabled: await page.getByRole('button', { name: 'Redo' }).isDisabled(),
-    beforeUnloadPrevented: await page.evaluate(() => {
-      const event = new Event('beforeunload', { cancelable: true })
-      window.dispatchEvent(event)
-      return event.defaultPrevented
-    }),
-    enabledTargets: await page.getByRole('checkbox', { name: /in Preview and Download/ }).evaluateAll((inputs) => (
-      inputs.map((input) => (input as HTMLInputElement).checked)
-    )),
-  }).toEqual(authorityBeforeFix)
-  const secondSave = page.waitForEvent('download')
-  await clickProjectAction(page, 'Save Project')
-  expect(await downloadBytes(await secondSave)).toEqual(projectBeforeFix)
-  await closeFileMenu(page)
-
-  await effect.getByText('None', { exact: true }).click()
-  const correctedPixels = await canvasPixelEvidence(currentCanvas)
-  expect(correctedPixels.sha256).not.toBe(warningPixels.sha256)
-  expect(await canvasPixelEvidence(baselineCanvas)).toEqual(warningPixels)
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(effect.getByRole('radio', { name: 'Drop Shadow', exact: true })).toBeChecked()
-  expect(await canvasPixelEvidence(currentCanvas)).toEqual(warningPixels)
-  await page.getByRole('button', { name: 'Redo' }).click()
-  await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
-  expect(await canvasPixelEvidence(currentCanvas)).toEqual(correctedPixels)
-  await expect.poll(async () => {
-    const snapshot = await recoverySnapshot(page)
-    const recoveredProject = JSON.parse(new TextDecoder().decode(
-      unzipSync(Uint8Array.from(snapshot.bytes))['project.json'],
-    )) as { overrides: { android?: { recipe?: { foreground?: { effect?: string } } } } }
-    return recoveredProject.overrides.android?.recipe?.foreground?.effect
-  }).toBe('none')
-
-  await page.reload()
-  await page.getByRole('button', { name: 'Customize Android' }).click()
-  await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
-  const correctedProjectSave = page.waitForEvent('download')
-  await clickProjectAction(page, 'Save Project')
-  const correctedProjectBytes = await downloadBytes(await correctedProjectSave)
-  const correctedProject = JSON.parse(new TextDecoder().decode(
-    unzipSync(correctedProjectBytes)['project.json'],
-  )) as {
-    schemaVersion: number
-    recipe: { foreground: { effect: string } }
-    overrides: { android?: { recipe?: { foreground?: { effect?: string } } } }
-  }
-  expect(correctedProject).toMatchObject({
-    schemaVersion: 11,
-    recipe: { foreground: { effect: 'drop-shadow' } },
-    overrides: { android: { recipe: { foreground: { effect: 'none' } } } },
-  })
-  await closeFileMenu(page)
-  await effect.getByText('Drop Shadow', { exact: true }).click()
-  await openFileMenu(page)
-  await page.getByLabel('Open Project').setInputFiles({
-    name: 'doctor-fix-corrected.icon-project',
-    mimeType: 'application/vnd.icon-project+zip',
-    buffer: correctedProjectBytes,
-  })
-  await expect(effect.getByRole('radio', { name: 'None', exact: true })).toBeChecked()
-
-  const correctedDownload = page.waitForEvent('download')
-  await compileEnabledTargets(page)
-  const entries = unzipSync(await downloadBytes(await correctedDownload))
-  const report = JSON.parse(new TextDecoder().decode(entries['icon-doctor.json'])) as {
-    issues: Array<{ ruleId: string }>
-  }
-  expect(report.issues.some((issue) => issue.ruleId === 'android.play.icon.no-outer-shadow')).toBe(false)
-  expect(zipDownloads).toHaveLength(1)
-  expect(Object.keys(entries)).toContain('icon-doctor.json')
 })
 
 test('keeps target lifecycle session state separate from sparse project overrides', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)
 
-  const androidPreview = page.getByRole('button', { name: 'Preview Android' })
-  const iosPreview = page.getByRole('button', { name: 'Preview iOS' })
+  const androidPreview = page.getByRole('button', { name: 'Preview Android', exact: true })
+  const iosPreview = page.getByRole('button', { name: 'Preview iOS', exact: true })
   const androidEnabled = page.getByRole('checkbox', { name: 'Include Android in Preview and Download' })
+  await openWorkbenchSheet(page, 'Targets')
   await expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByLabel('Android diagnostic')).toHaveText('Ready')
+  await expect(page.getByLabel('Android diagnostic', { exact: true })).toHaveText('Ready')
   await expect(page.getByLabel('Android overrides')).toHaveText('Shared')
 
   await androidEnabled.uncheck()
   await expect(iosPreview).toHaveAttribute('aria-pressed', 'true')
   await expect(iosPreview).toBeFocused()
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Targets')
   await expect(androidEnabled).toBeChecked()
   await expect(iosPreview).toHaveAttribute('aria-pressed', 'true')
 
   await androidPreview.click()
-  await page.getByRole('button', { name: 'Customize Android' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'Android')
   await expect(page.getByLabel('Android Adaptive scale override status')).toHaveText('Inherited')
   const exactScale = page.getByRole('spinbutton', { name: 'Foreground scale exact value' })
+  await openWorkbenchSheet(page, 'Foreground')
   await exactScale.fill('90')
   await exactScale.press('Enter')
   await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.9')
+  await openWorkbenchSheet(page, 'Targets')
   await expect(page.getByLabel('Android overrides')).toHaveText('Custom · 1')
   await expect(page.getByLabel('Android Adaptive scale override status')).toHaveText('Custom')
 
   await page.getByRole('button', { name: 'Reset Android Adaptive to shared' }).click()
+  await openWorkbenchSheet(page, 'Targets')
   await expect(page.getByLabel('Android overrides')).toHaveText('Shared')
   await page.getByRole('button', { name: 'Undo' }).click()
+  await openWorkbenchSheet(page, 'Targets')
   await expect(page.getByLabel('Android overrides')).toHaveText('Custom · 1')
 
   const exportPromise = page.waitForEvent('download')
@@ -3477,6 +3697,7 @@ test('keeps target lifecycle session state separate from sparse project override
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByText('Source and settings', { exact: true }).click()
+  await openWorkbenchSheet(page, 'Targets')
   await expect(page.getByRole('button', { name: 'Customize Android' })).toHaveCount(0)
   await expect(page.getByText('1 custom field across 1 scope is preserved. Edit overrides at 900px or wider.')).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
@@ -3491,13 +3712,17 @@ test('keeps target lifecycle session state separate from sparse project override
 test('enables and delivers explicit iOS Dark and Tinted appearance variants', async ({ page }) => {
   await page.goto('/')
   await importPathOnlySource(page)
-  await page.getByRole('button', { name: 'Customize iOS' }).click()
+  await openWorkbenchSheet(page, 'Targets')
+  await customizeTarget(page, 'iOS')
   const scopes = page.getByRole('group', { name: 'iOS override scope' })
 
+  await openWorkbenchSheet(page, 'Targets')
   await scopes.getByRole('button', { name: 'Dark' }).click()
   await expect(page.getByText('Preview · iOS / Dark · Canvas')).toBeVisible()
+  await openWorkbenchSheet(page, 'Targets')
   await expect(page.getByRole('button', { name: 'Enable iOS Dark appearance' })).toBeVisible()
   await page.getByRole('button', { name: 'Enable iOS Dark appearance' }).click()
+  await openWorkbenchSheet(page, 'Background')
   await expect(page.getByText('Dark appearance requires a transparent background', { exact: false }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Use transparent background' }).click()
   await expect(page.getByText('Dark appearance background transparency is explicit in this scope.')).toBeVisible()
@@ -3507,12 +3732,18 @@ test('enables and delivers explicit iOS Dark and Tinted appearance variants', as
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(page.getByText('Dark appearance background transparency is explicit in this scope.')).toBeVisible()
 
+  await openWorkbenchSheet(page, 'Targets')
   await scopes.getByRole('button', { name: 'Tinted' }).click()
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('button', { name: 'Enable iOS Tinted appearance' }).click()
+  await openWorkbenchSheet(page, 'Foreground')
   await page.getByRole('slider', { name: 'Foreground scale', exact: true }).fill('0.83')
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('button', { name: 'Disable iOS Tinted appearance' }).click()
   await expect(page.getByText('Not delivered · iOS / Tinted is disabled')).toBeVisible()
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toHaveValue('0.83')
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('button', { name: 'Enable iOS Tinted appearance' }).click()
 
   const savePromise = page.waitForEvent('download')
@@ -3591,9 +3822,9 @@ test('keeps the mobile workflow DOM order aligned with its fixed export rail', a
   const sectionOrder = await page.locator('[data-workbench-section]').evaluateAll((sections) => (
     sections.map((section) => section.getAttribute('data-workbench-section'))
   ))
-  expect(sectionOrder).toEqual(['preview', 'doctor', 'scenarios', 'source', 'foreground', 'background', 'targets'])
+  expect(sectionOrder).toEqual(['preview', 'scenarios', 'doctor', 'source', 'foreground', 'background', 'targets'])
 
-  const positions = await Promise.all(['preview', 'doctor', 'scenarios', 'source', 'foreground', 'background', 'targets'].map(async (name) => {
+  const positions = await Promise.all(['preview', 'scenarios', 'doctor', 'source', 'foreground', 'background', 'targets'].map(async (name) => {
     const box = await page.locator(`[data-workbench-section="${name}"]`).boundingBox()
     return box?.y ?? Number.POSITIVE_INFINITY
   }))
@@ -3606,15 +3837,20 @@ test('keeps the mobile workflow DOM order aligned with its fixed export rail', a
   expect(Math.round((railBox?.y ?? 0) + (railBox?.height ?? 0))).toBe(844)
   await expect(rail.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
   const effectLabels = page.getByRole('group', { name: 'Effect' }).locator('label')
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(effectLabels).toHaveCount(4)
   for (let index = 0; index < 4; index += 1) {
     // Gecko/blink report bounding boxes in fractional layout units; compare at whole-pixel precision.
+    await openWorkbenchSheet(page, 'Foreground')
     await expect.poll(async () => Math.round((await effectLabels.nth(index).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   }
+  await openWorkbenchSheet(page, 'Foreground')
   const firstEffect = await effectLabels.nth(0).boundingBox()
+  await openWorkbenchSheet(page, 'Foreground')
   const thirdEffect = await effectLabels.nth(2).boundingBox()
   expect(thirdEffect?.y ?? 0).toBeGreaterThan(firstEffect?.y ?? Number.POSITIVE_INFINITY)
 
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('tab', { name: 'Text', exact: true }).click()
   const textInput = page.getByRole('textbox', { name: 'Text' })
   const fontSelect = page.getByRole('combobox', { name: 'Font' })
@@ -3623,7 +3859,9 @@ test('keeps the mobile workflow DOM order aligned with its fixed export rail', a
     // Same whole-pixel precision: firefox can report 43.99996px for a min-height:44px control.
     await expect.poll(async () => Math.round((await control.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   }
+  await openWorkbenchSheet(page, 'Source')
   expect(await textInput.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')
+  await openWorkbenchSheet(page, 'Source')
   expect(await fontSelect.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
@@ -3664,6 +3902,7 @@ test('reloads the recovered workbench offline and exports the default three targ
   ).toContainText('Restored recovery snapshot')
   await expect(offlinePage.getByLabel('Current source')).toContainText('path-only')
   const offlineTrim = offlinePage.getByLabel('Trim transparent edges')
+  await openWorkbenchSheet(offlinePage, 'Foreground')
   await expect(offlineTrim).toBeEnabled()
   await offlineTrim.check()
 
@@ -3743,7 +3982,9 @@ test('edits with one verified cached font and exports while offline', async ({ p
   const staticServer = await startStaticTestServer()
   await page.goto(staticServer.origin)
   await waitForControlledOfflineShell(page)
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('tab', { name: 'Text', exact: true }).click()
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('combobox', { name: 'Font' }).selectOption('press-start-2p')
   await page.getByRole('textbox', { name: 'Text' }).fill('ICON42')
   await expect(page.getByText('Coverage complete · 6 grapheme clusters')).toBeVisible()
@@ -3764,8 +4005,10 @@ test('edits with one verified cached font and exports while offline', async ({ p
   await reloadFromStoppedServerOffline(page, context, () => staticServer.close(), { browserName })
   const offlinePage = page
   await expect(offlinePage.getByRole('status')).toContainText('Restored recovery snapshot')
+  await openWorkbenchSheet(offlinePage, 'Source')
   await offlinePage.getByRole('tab', { name: 'Text', exact: true }).click()
   const fontSelect = offlinePage.getByRole('combobox', { name: 'Font' })
+  await openWorkbenchSheet(offlinePage, 'Source')
   await expect(fontSelect.locator('option[value="press-start-2p"]')).toContainText('Cached')
   await expect(fontSelect.locator('option[value="abeezee"]')).toContainText('Unavailable offline')
 

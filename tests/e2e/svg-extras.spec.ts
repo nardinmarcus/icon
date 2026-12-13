@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { unzipSync } from 'fflate'
 import { expect, test } from '@playwright/test'
+import { openWorkbenchSheet } from './helpers/workbench-sheets'
 
 /*
  * Issue #120 browser evidence: the committed Extras SVG golden vectors are
@@ -19,8 +20,10 @@ const goldenSvg = new Uint8Array(readFileSync(path.join(goldenRoot, 'golden.svg'
 test('an eligible path-only project reproduces the committed SVG golden byte-for-byte', async ({ page }) => {
   await page.goto('/')
   await page.locator('input[accept^=".svg"]').setInputFiles(path.join(goldenRoot, 'golden-source.svg'))
+  await openWorkbenchSheet(page, 'Source')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('golden-source')
 
+  await openWorkbenchSheet(page, 'Extra sizes')
   const panel = page.getByRole('region', { name: 'Extra sizes' })
   await expect(panel.getByRole('button', { name: 'Generate extra sizes' })).toBeEnabled()
   await panel.getByRole('checkbox', { name: 'PNG' }).uncheck()
@@ -45,11 +48,13 @@ test('an eligible path-only project reproduces the committed SVG golden byte-for
 
 test('an ineligible raster project reports the typed SVG reason with the recovery path', async ({ page }) => {
   await page.goto('/')
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('tab', { name: 'Image' }).click()
   const imageIntake = page.getByRole('group', { name: 'Image source intake' })
   await imageIntake.locator('input[type="file"]').setInputFiles(path.join(goldenRoot, 'golden-ineligible-source.png'))
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('golden-ineligible-source')
 
+  await openWorkbenchSheet(page, 'Extra sizes')
   const panel = page.getByRole('region', { name: 'Extra sizes' })
   await expect(panel.getByRole('button', { name: 'Generate extra sizes' })).toBeEnabled()
   await panel.getByRole('checkbox', { name: 'SVG (vector)' }).check()

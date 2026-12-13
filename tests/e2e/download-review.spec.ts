@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { openDownloadReview } from './helpers/download-flow'
+import { openWorkbenchSheet } from './helpers/workbench-sheets'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 
@@ -18,9 +19,19 @@ async function downloadBytes(download: Download): Promise<Buffer> {
   return Buffer.concat(chunks)
 }
 
+// Below 1180px the appearance and locale controls sit inside the header's Display menu.
+async function revealLocaleControl(page: Page): Promise<void> {
+  const localeGroup = page.getByRole('group', { name: 'Display Locale' })
+  if (await localeGroup.isVisible()) return
+  await page.locator('header details')
+    .filter({ has: page.getByRole('group', { name: 'Display Locale', includeHidden: true }) })
+    .locator('summary')
+    .click()
+}
+
 async function selectOrbitSample(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Image' }).click()
   await page.getByRole('button', { name: 'Try a sample' }).click()
+  await openWorkbenchSheet(page, 'Source')
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
 }
 
@@ -91,6 +102,7 @@ test('downloads one atomic ZIP scoped to the Targets panel with a single Downloa
   await page.goto('/')
   await selectOrbitSample(page)
 
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('checkbox', { name: 'Include iOS in Preview and Download' }).uncheck()
   await page.getByRole('checkbox', { name: 'Include Web in Preview and Download' }).uncheck()
 
@@ -119,6 +131,7 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await selectOrbitSample(page)
+  await openWorkbenchSheet(page, 'Foreground')
   await page.getByRole('group', { name: 'Effect' }).getByText('Drop Shadow', { exact: true }).click()
 
   let observedDownloads = 0
@@ -211,6 +224,7 @@ test('reviews one immutable Manifest attempt and delivers those exact bytes with
   // reopen the (deterministic) review in Chinese for the bilingual assertions.
   await page.getByRole('button', { name: 'Close Download Review' }).click()
   await expect(page.getByRole('dialog', { name: 'Download Review' })).toHaveCount(0)
+  await revealLocaleControl(page)
   await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
 
@@ -263,6 +277,7 @@ test('pauses an ordinary no-warning attempt for explicit bilingual Review confir
   const reviewed = await reviewedEntries(page)
   expect(reviewed.length).toBeGreaterThan(0)
 
+  await revealLocaleControl(page)
   await page.getByRole('group', { name: 'Display Locale' }).getByRole('button', { name: '中文' }).click()
   const chineseReview = page.getByRole('dialog', { name: '下载复核' })
   await expect(chineseReview.getByRole('button', { name: '确认并下载' })).toBeEnabled()
