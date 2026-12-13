@@ -80,7 +80,8 @@
 @media (min-width: 1180px) {
   .systemNotice {
     position: relative;
-    z-index: 36;
+    /* Below the app bar, so the File menu and other app-bar menus open over a notice (#346). */
+    z-index: calc(var(--layer-sticky) - 1);
     margin: 0 var(--space-4) var(--space-3);
     padding: var(--space-3) var(--space-4);
     border: 0;
