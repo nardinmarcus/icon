@@ -2143,7 +2143,7 @@ export function App({
                   <span className={`${styles.inspectorMiniDot} ${doctorPresentation.indicator}`} aria-hidden="true" />
                   <strong aria-hidden="true">{t('doctor.heading')}</strong>
                   {/* Status text is drawn from the attribute so the Doctor panel stays its only text source. */}
-                  <span className={styles.statusDoctorLabel} data-status={doctorPresentation.label} aria-hidden="true" />
+                  <span className={styles.statusDoctorLabel} data-status={doctorPresentation.dockLabel} aria-hidden="true" />
                 </button>
                 {downloadButton}
               </div>

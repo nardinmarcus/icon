@@ -2724,6 +2724,21 @@
     right: calc(var(--space-4) + 380px + var(--space-3));
   }
 
+  /* A narrow wall uses compact tiles so every enabled platform stays in view while editing (#328). */
+  .wall[data-sheet-open='true'] .scenarioGroup {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+
+  .wall[data-sheet-open='true'] .scenarioOptions button {
+    height: 104px;
+    border-radius: 12px;
+  }
+
+  .wall[data-sheet-open='true'] [data-workbench-section='scenarios'] span[data-scenario] canvas {
+    width: 44px;
+    height: 44px;
+  }
+
   .sheetSection:not([data-open='true']) {
     display: none;
   }
@@ -2898,6 +2913,15 @@
   .statusDoctor strong {
     color: var(--color-ink);
     font-size: var(--type-control);
+  }
+
+  /* Fixed width: the dock must not resize or shift when the Doctor status changes (#328). */
+  .statusDoctorLabel {
+    display: inline-block;
+    width: 152px;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
   }
 
   .statusDoctorLabel::after {

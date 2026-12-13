@@ -105,28 +105,24 @@
 }
 
 .targetList strong {
-  overflow: hidden;
   color: var(--color-ink);
   font-size: var(--type-control);
   font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .targetList small {
-  overflow: hidden;
   margin-top: 2px;
   color: var(--color-text-secondary);
   font-size: var(--type-micro);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .targetDiagnostic,
 .targetOverrides {
   color: var(--color-text-secondary);
   font-size: var(--type-micro);
-  white-space: nowrap;
 }
 
 .targetDiagnostic[data-state='ready'],

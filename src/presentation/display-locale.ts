@@ -61,6 +61,12 @@ type MessageValues = Readonly<{
   'doctor.passedWarnings': undefined
   'doctor.ready': undefined
   'doctor.prechecked': undefined
+  'doctor.dock.ready': undefined
+  'doctor.dock.checking': undefined
+  'doctor.dock.prechecked': undefined
+  'doctor.dock.precheckedWarnings': Readonly<{ count: number }>
+  'doctor.dock.passedWarnings': undefined
+  'doctor.dock.failed': undefined
   'doctor.precheckedWarnings': Readonly<{ count: number }>
   'doctor.failed': Readonly<{ phase: DisplayExportPhase }>
   'doctor.details.open': undefined
@@ -195,7 +201,7 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'locale.control.label': () => 'Display Locale',
     'workbench.title': () => 'Icon workbench',
     'workbench.actions': () => 'Workbench actions',
-    'workbench.online': () => 'Online · Shared recipe',
+    'workbench.online': () => 'Online',
     'workbench.output': () => 'Preview and export',
     'workbench.exportActions': () => 'Export actions',
     'project.menu': () => 'File',
@@ -243,6 +249,12 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'doctor.passedWarnings': () => 'Passed with confirmed warnings',
     'doctor.ready': () => 'Checks run when you download',
     'doctor.prechecked': () => 'No problems found so far · final check runs when you download',
+    'doctor.dock.ready': () => 'Checks on download',
+    'doctor.dock.checking': () => 'Checking…',
+    'doctor.dock.prechecked': () => 'No problems so far',
+    'doctor.dock.precheckedWarnings': ({ count }) => `${count} ${count === 1 ? 'warning' : 'warnings'} to review`,
+    'doctor.dock.passedWarnings': () => 'Passed with warnings',
+    'doctor.dock.failed': () => 'Export failed',
     'doctor.precheckedWarnings': ({ count }) => `${count} ${count === 1 ? 'warning' : 'warnings'} to review when you download`,
     'doctor.failed': ({ phase }) => `Export failed during ${englishFailedPhases[phase]}`,
     'doctor.details.open': () => 'Details open',
@@ -307,7 +319,7 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'locale.control.label': () => '显示语言',
     'workbench.title': () => 'Icon 工作台',
     'workbench.actions': () => '工作台操作',
-    'workbench.online': () => '在线 · 共享配方',
+    'workbench.online': () => '在线',
     'workbench.output': () => '预览与导出',
     'workbench.exportActions': () => '导出操作',
     'project.menu': () => '文件',
@@ -355,6 +367,12 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'doctor.passedWarnings': () => '已通过，包含已确认警告',
     'doctor.ready': () => '下载时自动检查',
     'doctor.prechecked': () => '目前未发现问题 · 下载时做最终检查',
+    'doctor.dock.ready': () => '下载时检查',
+    'doctor.dock.checking': () => '正在检查…',
+    'doctor.dock.prechecked': () => '目前未发现问题',
+    'doctor.dock.precheckedWarnings': ({ count }) => `${count} 条警告待确认`,
+    'doctor.dock.passedWarnings': () => '已通过，有警告',
+    'doctor.dock.failed': () => '导出失败',
     'doctor.precheckedWarnings': ({ count }) => `下载时有 ${count} 条警告需要确认`,
     'doctor.failed': ({ phase }) => `导出失败 · ${chineseFailedPhases[phase]}`,
     'doctor.details.open': () => '详情已展开',

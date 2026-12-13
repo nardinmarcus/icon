@@ -1572,8 +1572,8 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   await expect(control).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toBeVisible()
   await expect(page.getByText('Android adaptive · 108dp layer canvas', { exact: true })).toBeVisible()
-  await expect(page.getByText('Masked viewport · 72dp · solid', { exact: true })).toBeVisible()
-  await expect(page.getByText('Conservative safe zone · 66dp · dashed', { exact: true })).toBeVisible()
+  await expect(page.getByText('Solid line · what launchers show (72dp)', { exact: true })).toBeVisible()
+  await expect(page.getByText('Dashed line · keep your logo inside (66dp)', { exact: true })).toBeVisible()
   await expect(page.getByText(
     'Launcher masks vary by device; this is a guide, not a guarantee.',
     { exact: true },
@@ -1637,7 +1637,7 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   await expect(control).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('group', { name: 'Web Maskable calibration guides' })).toBeVisible()
   await expect(page.getByText('Web maskable · mask guide', { exact: true })).toBeVisible()
-  await expect(page.getByText('Safe zone · centered 80% diameter · dashed', { exact: true })).toBeVisible()
+  await expect(page.getByText('Dashed line · keep your logo inside (80% of the icon)', { exact: true })).toBeVisible()
   await expect(page.getByText(
     'Browsers crop to different shapes. Keep important content inside the safe zone.',
     { exact: true },
