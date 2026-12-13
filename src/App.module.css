@@ -2355,7 +2355,6 @@
   .wall {
     position: absolute;
     inset: 72px var(--space-4) 104px;
-    transition: right var(--motion-panel);
     display: grid;
     grid-template-columns: clamp(400px, 34vw, 560px) minmax(0, 1fr);
     gap: var(--space-3);
@@ -2721,7 +2720,7 @@
   }
 
   /* The wall gives way to an open sheet; the hero never moves. */
-  .workspace:has([data-sheet-host][data-sheet-open='true']) .wall {
+  .wall[data-sheet-open='true'] {
     right: calc(var(--space-4) + 380px + var(--space-3));
   }
 

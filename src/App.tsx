@@ -2017,7 +2017,7 @@ export function App({
           </section>
         ) : (
           <>
-            <div className={styles.wall}>
+            <div className={styles.wall} data-sheet-open={sheetOpen ? 'true' : undefined}>
               <section className={styles.previewRail} aria-label={t('preview.heading')}>
                 {previewPanel}
                 {project ? (
