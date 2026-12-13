@@ -12,6 +12,7 @@ import type { ArtifactPreviewView } from '../../presentation/artifact-preview'
 import type { ArtifactGalleryState, DoctorResult } from '../../presentation/delivery-lifecycle'
 import type { WorkbenchMessageId } from '../../presentation/workbench-messages'
 import type { WorkbenchTranslator } from './translators'
+import { targetFileBreakdown } from './format'
 
 const artifactGalleryAppearanceMessageIds = Object.freeze({
   Any: 'gallery.appearance.any',
@@ -93,6 +94,11 @@ export function ArtifactGalleryPanel({
                 <span aria-live="polite">
                   {wt('gallery.summary', { target: supportedTargets.find(({ id }) => id === activeTarget)?.name ?? activeTarget, count: artifactGalleryProjection.entries.length })}
                 </span>
+                {artifactGalleryProjection.manifest.targets.every((state) => state.status === 'ready') ? (
+                  <span>
+                    {wt('gallery.zipSummary', { breakdown: targetFileBreakdown(artifactGalleryProjection.manifest.entries.map((entry) => entry.target)) })}
+                  </span>
+                ) : null}
               </span>
             <span data-target-status={artifactGalleryProjection.targetState?.status ?? 'pending'}>
               {artifactGalleryProjection.targetState?.status === 'ready'

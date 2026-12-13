@@ -170,7 +170,7 @@ describe('Scenario Gallery workbench messages', () => {
       '退出对比',
       '选择预览上下文',
       '选择场景',
-      '打开 Icon Doctor',
+      '打开 Icon 医生',
       '打开下载复核',
       '打开键盘快捷键',
       '未分配',

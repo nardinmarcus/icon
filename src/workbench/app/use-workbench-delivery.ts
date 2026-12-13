@@ -5,6 +5,7 @@ import type { Target } from '../../model/types'
 import type { WorkbenchActivity, WorkbenchError, WorkbenchStatus } from './workbench-types'
 import type { exportService } from '../../export/export-project'
 import { hasProjectGestureChange } from './app-defaults'
+import { targetFileBreakdown } from './format'
 import { localizedMessage } from '../../presentation/display-locale'
 import { triggerDownload } from './trigger-download'
 import { type Dispatch, type RefObject, type SetStateAction, useLayoutEffect } from 'react'
@@ -74,7 +75,11 @@ export function useWorkbenchDelivery({
         break
       case 'downloaded':
         pendingDoctorFocusRef.current = true
-        updateStatus(localizedMessage('status.downloaded', { filename: event.filename, artifactCount: event.artifactCount }))
+        updateStatus(localizedMessage('status.downloaded', {
+          filename: event.filename,
+          artifactCount: event.artifactCount,
+          breakdown: targetFileBreakdown(event.artifactTargets),
+        }))
         break
       case 'warning-review':
         updateStatus(workbenchMessage('status.warningReview', { count: event.count }))

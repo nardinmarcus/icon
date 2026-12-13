@@ -117,7 +117,7 @@ export type DeliveryEvent =
   | Readonly<{ kind: 'reset' | 'inspection-changed' | 'preparing' | 'download-started' | 'review-ready' | 'review-confirmed' | 'warning-continued' | 'cancelled' | 'blocked' }>
   | Readonly<{ kind: 'warning-review'; count: number }>
   | Readonly<{ kind: 'failed'; error: unknown; downloading: boolean }>
-  | Readonly<{ kind: 'downloaded'; filename: string; artifactCount: number }>
+  | Readonly<{ kind: 'downloaded'; filename: string; artifactCount: number; artifactTargets: readonly string[] }>
   | Readonly<{ kind: 'review-dismissed'; destination?: 'download' | 'critical-update' }>
 export type DeliverySnapshot = Readonly<{
   gallery?: ArtifactGalleryState
@@ -448,7 +448,7 @@ export function createDeliveryLifecycle(dependencies: Readonly<{
       if (!isDownloading()) return
       if (reviewing) review(run, attempt.manifest, 'complete')
       if (!isDownloading()) return
-      event({ kind: 'downloaded', filename: result.filename, artifactCount: result.report.artifacts.length }, run)
+      event({ kind: 'downloaded', filename: result.filename, artifactCount: result.report.artifacts.length, artifactTargets: result.report.artifacts.map((artifact) => artifact.target) }, run)
     } catch (error) {
       if (!isDownloading()) return
       if (isAbortError(error)) cancel('finalization-cancelled')

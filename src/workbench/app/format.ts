@@ -1,4 +1,5 @@
 import type { Color } from '../../model/types'
+import { supportedTargets } from '../../platforms/supported-targets'
 
 export function colorHex(color: Color): string {
   return `#${[color.red, color.green, color.blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
@@ -24,4 +25,12 @@ export function percentage(value: number, signed = false): string {
 
 export function examplePreviewUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+export function targetFileBreakdown(artifactTargets: readonly string[]): string {
+  const known = supportedTargets.flatMap((target) => {
+    const count = artifactTargets.filter((artifactTarget) => artifactTarget === target.id).length
+    return count > 0 ? [`${target.name} ${count}`] : []
+  })
+  return known.join(' · ')
 }

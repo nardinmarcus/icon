@@ -2074,7 +2074,7 @@ test('imports a safe SVG and downloads one verified atomic ZIP', async ({ page }
     expect(bytes.byteLength).toBe(artifact.byteLength)
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(artifact.sha256)
   }
-  await expect(page.getByRole('status')).toContainText('28 icon files + Icon Doctor report')
+  await expect(page.getByRole('status')).toContainText('28 icon files (Android 17 · iOS 3 · Web 8) + Icon Doctor report')
   await expect(page.getByText('Last export passed')).toBeVisible()
   const objectUrlLedger = await page.evaluate(() => (
     (window as typeof window & {
@@ -3278,7 +3278,7 @@ test.describe(() => {
     ])
 
     await page.getByRole('group', { name: 'Effect' }).getByText('None', { exact: true }).click()
-    await expect(page.getByText('Checks run when you download')).toBeVisible()
+    await expect(page.getByText('No problems found so far · final check runs when you download')).toBeVisible()
     await page.getByLabel('Open Project').setInputFiles({
       name: 'effect.icon-project',
       mimeType: 'application/vnd.icon-project+zip',
@@ -3580,7 +3580,7 @@ test('enables and delivers explicit iOS Dark and Tinted appearance variants', as
     expect.objectContaining({ scope: 'dark', delivery: 'mvp', enabled: true }),
     expect.objectContaining({ scope: 'tinted', delivery: 'mvp', enabled: true }),
   ])
-  await expect(page.getByRole('status')).toContainText('30 icon files + Icon Doctor report')
+  await expect(page.getByRole('status')).toContainText(/30 icon files \(Android \d+ · iOS \d+ · Web \d+\) \+ Icon Doctor report/)
 })
 
 test('keeps the mobile workflow DOM order aligned with its fixed export rail', async ({ page }) => {

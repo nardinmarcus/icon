@@ -1812,6 +1812,7 @@ export function App({
   ) : null
 
   const {
+    doctorDetailsCollapsible,
     doctorDetailsVisible,
     doctorIssueCounts,
     doctorIssueGroups,
@@ -1846,6 +1847,8 @@ export function App({
       displayCatalogLicenseLabel={displayCatalogLicenseLabel}
       displayLocale={displayLocale}
       displayWorkbenchCopy={displayWorkbenchCopy}
+      handleCollapseDoctorDetails={() => setDoctorExpanded(false)}
+      doctorDetailsCollapsible={doctorDetailsCollapsible}
       doctorDetailsVisible={doctorDetailsVisible}
       doctorHeadingRef={doctorHeadingRef}
       doctorIssueCounts={doctorIssueCounts}

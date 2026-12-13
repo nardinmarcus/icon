@@ -19,6 +19,7 @@ type DoctorPanelProps = Readonly<{
   displayCatalogLicenseLabel: (license: CatalogLicense) => string
   displayLocale: DisplayLocale
   displayWorkbenchCopy: (copy: WorkbenchCopy) => string
+  doctorDetailsCollapsible: boolean
   doctorDetailsVisible: boolean
   doctorHeadingRef: RefObject<HTMLHeadingElement | null>
   doctorIssueCounts: Readonly<{ error: number; warning: number; info: number }>
@@ -30,6 +31,7 @@ type DoctorPanelProps = Readonly<{
   error: WorkbenchError | undefined
   handleContinueWarningReview: () => void
   handleCopyDiagnostics: () => Promise<void>
+  handleCollapseDoctorDetails: () => void
   handleDoctorFix: (issue: DoctorIssue) => void
   handleReviewWarning: (confirmationKey: string) => void
   project: ProjectDocument | undefined
@@ -50,6 +52,7 @@ export function DoctorPanel({
   displayCatalogLicenseLabel,
   displayLocale,
   displayWorkbenchCopy,
+  doctorDetailsCollapsible,
   doctorDetailsVisible,
   doctorHeadingRef,
   doctorIssueCounts,
@@ -61,6 +64,7 @@ export function DoctorPanel({
   error,
   handleContinueWarningReview,
   handleCopyDiagnostics,
+  handleCollapseDoctorDetails,
   handleDoctorFix,
   handleReviewWarning,
   project,
@@ -87,16 +91,17 @@ export function DoctorPanel({
             type="button"
             aria-expanded={doctorDetailsVisible}
             aria-controls="doctor-details"
-            disabled={doctorDetailsVisible}
-            onClick={(event) => dispatchWorkbenchCommand(
-              { id: 'doctor.open' },
-              'visible',
-              event.currentTarget,
-            )}
+            disabled={doctorDetailsVisible && !doctorDetailsCollapsible}
+            onClick={(event) => {
+              if (doctorDetailsCollapsible) handleCollapseDoctorDetails()
+              else dispatchWorkbenchCommand({ id: 'doctor.open' }, 'visible', event.currentTarget)
+            }}
           >
-            {doctorDetailsVisible
-              ? t('doctor.details.open')
-              : t('doctor.details.show')}
+            {doctorDetailsCollapsible
+              ? t('doctor.details.hide')
+              : doctorDetailsVisible
+                ? t('doctor.details.open')
+                : t('doctor.details.show')}
           </button>
         ) : null}
       </div>
@@ -278,7 +283,12 @@ export function WorkbenchStatusLine({
   status,
 }: Readonly<{ className?: string; displayLocale: DisplayLocale; status: WorkbenchStatus }>) {
   return (
-    <p className={className ?? sharedStyles.status} role="status" aria-live="polite">
+    <p
+      className={className ?? sharedStyles.status}
+      role="status"
+      aria-live="polite"
+      data-tone={typeof status !== 'string' && 'id' in status && status.id === 'status.downloaded' ? 'success' : undefined}
+    >
       {typeof status === 'string'
         ? status
         : 'kind' in status
