@@ -7,11 +7,14 @@ import type { useTextDraft } from '../../source-text/use-text-draft'
 import { firstEnabledSupportedTarget, sourceViewForProject } from './app-defaults'
 import { localizedMessage } from '../../presentation/display-locale'
 import { presentRecoveryWarning, workbenchMessage } from '../../presentation/workbench-messages'
-import { type Dispatch, type RefObject, type SetStateAction, useEffect } from 'react'
-import { type ProjectHistory, createProjectHistory } from '../../history/project-history'
+import { type Dispatch, type RefObject, type SetStateAction, useEffect, useState } from 'react'
+import { type ProjectHistory, createProjectHistory, sameProjectDocument } from '../../history/project-history'
 
 type UseRecoveryPersistenceDeps = Readonly<{
-  hasUnsavedWork: boolean
+  /** Uncommitted editor input (Text draft, background hex) that recovery never captures. */
+  hasUncommittedDraft: boolean
+  /** The project differs from the last formal Open/Save baseline. */
+  projectDirty: boolean
   project: ProjectDocument | undefined
   recipeNumericEditing: RefObject<boolean>
   recovery: typeof recoveryService
@@ -34,7 +37,8 @@ type UseRecoveryPersistenceDeps = Readonly<{
 }>
 
 export function useRecoveryPersistence({
-  hasUnsavedWork,
+  hasUncommittedDraft,
+  projectDirty,
   project,
   recipeNumericEditing,
   recovery,
@@ -55,7 +59,13 @@ export function useRecoveryPersistence({
   updateStatus,
   userActionGeneration,
 }: UseRecoveryPersistenceDeps) {
+  // The project snapshot last confirmed in persistent (IndexedDB) recovery.
+  // A refresh restores it, so it does not need a leave-page warning.
+  const [persistedProject, setPersistedProject] = useState<ProjectDocument>()
+
   const suppressRecoverySave = (suppressed: boolean) => {
+    // Suppression precedes clearing recovery storage: stop trusting the old checkpoint.
+    if (suppressed) setPersistedProject(undefined)
     recoverySaveEpochRef.current += 1
     recoverySaveSuppressedRef.current = suppressed
     setRecoverySaveRevision(recoverySaveEpochRef.current)
@@ -78,6 +88,7 @@ export function useRecoveryPersistence({
         // The snapshot was just read from recovery storage: saving it again is redundant
         // and would replace the "restored" status with "auto-saved" moments later.
         skipRecipeRecoveryProjectRef.current = restoredHistory.present
+        if (outcome.mode === 'indexeddb') setPersistedProject(restoredHistory.present)
         setHistory(restoredHistory)
         setSavedProject(undefined)
         setActiveTarget(firstEnabledSupportedTarget(outcome.project.project))
@@ -94,15 +105,23 @@ export function useRecoveryPersistence({
     return () => { active = false }
   }, [recovery, textDraftLifecycle, updateStatus, skipRecipeRecoveryProjectRef, setActiveTarget, setCustomizeOpen, setHistory, setReadOnlyProject, setSavedProject, setSourceView, sourceViewGeneration, userActionGeneration])
 
+  // Warn only when a refresh would actually lose work: an uncommitted draft, or project
+  // changes not yet confirmed in persistent recovery (debounce pending, recovery failed,
+  // or memory-only fallback). Recovered work still reads as unsaved in the UI until a
+  // formal project Save, but leaving the page no longer loses it.
+  const refreshWouldLoseWork = hasUncommittedDraft || Boolean(
+    projectDirty && project && !(persistedProject && sameProjectDocument(persistedProject, project)),
+  )
+
   useEffect(() => {
-    if (!hasUnsavedWork) return
+    if (!refreshWouldLoseWork) return
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', warnBeforeUnload)
     return () => window.removeEventListener('beforeunload', warnBeforeUnload)
-  }, [hasUnsavedWork])
+  }, [refreshWouldLoseWork])
 
   useEffect(() => {
     if (!project || recoverySaveSuppressedRef.current) return
@@ -116,6 +135,7 @@ export function useRecoveryPersistence({
     const timer = window.setTimeout(() => {
       if (recoverySaveSuppressedRef.current || recoverySaveEpochRef.current !== epoch) return
       void recovery.save(project).then((outcome) => {
+        if (outcome.mode === 'indexeddb' && recoverySaveEpochRef.current === epoch) setPersistedProject(project)
         if (statusGeneration.current === generation) {
           updateStatus(outcome.warning
             ? presentRecoveryWarning(outcome.warning)

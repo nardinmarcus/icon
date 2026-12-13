@@ -727,7 +727,6 @@ export function App({
       ? background.startColor.alpha < 255 || background.endColor.alpha < 255
       : false
   const projectDirty = Boolean(project && (!savedProject || !sameProjectDocument(savedProject, project)))
-  const hasUnsavedWork = projectDirty || textDraftDirty || backgroundDraft !== undefined
   const activeTextUnready = project?.source.kind === 'text'
     && !textDraftDirty
     && textCompilation.state !== 'ready'
@@ -812,7 +811,8 @@ export function App({
   const {
     suppressRecoverySave,
   } = useRecoveryPersistence({
-    hasUnsavedWork,
+    hasUncommittedDraft: textDraftDirty || backgroundDraft !== undefined,
+    projectDirty,
     project,
     recipeNumericEditing,
     recovery,
