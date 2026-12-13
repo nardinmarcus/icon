@@ -173,28 +173,31 @@ export function DoctorPanel({
                         >
                           <div className={sharedStyles.doctorIssueHeader}>
                             <span>{issue.severity}</span>
-                            <code>{issue.target} · {issue.ruleId}</code>
                           </div>
                           <strong className={sharedStyles.doctorIssueTitle}>{issueTitle}</strong>
                           <p>{issuePresentation.summary}</p>
                           <p><b>{t('doctor.issue.nextAction')}</b> · {issuePresentation.nextAction}</p>
-                          {issue.appliesTo.length > 0 ? (
-                            <p className={styles.doctorIssueMeta}><b>{t('doctor.issue.appliesTo')}</b> · {issue.appliesTo.join(', ')}</p>
-                          ) : null}
-                          {issue.affectedArtifacts.length > 0 ? (
-                            <p className={styles.doctorIssueMeta}>
-                              <b>{t('doctor.issue.affectedArtifacts')}</b> · {issue.affectedArtifacts
-                                .map((artifact) => `${artifact.artifactId} (${artifact.path})`)
-                                .join(', ')}
-                            </p>
-                          ) : null}
-                          {issue.sourceDetails.length > 0 ? (
-                            <p className={styles.doctorIssueMeta}>
-                              <b>{t('doctor.issue.sources')}</b> · {issue.sourceDetails
-                                .map((source) => `${source.title} · ${source.locator} · ${source.documentVersion}`)
-                                .join(', ')}
-                            </p>
-                          ) : null}
+                          <details className={styles.doctorIssueTechnical}>
+                            <summary>{t('doctor.issue.technical')}</summary>
+                            <p className={styles.doctorIssueMeta}><code>{issue.target} · {issue.ruleId}</code></p>
+                            {issue.appliesTo.length > 0 ? (
+                              <p className={styles.doctorIssueMeta}><b>{t('doctor.issue.appliesTo')}</b> · {issue.appliesTo.join(', ')}</p>
+                            ) : null}
+                            {issue.affectedArtifacts.length > 0 ? (
+                              <p className={styles.doctorIssueMeta}>
+                                <b>{t('doctor.issue.affectedArtifacts')}</b> · {issue.affectedArtifacts
+                                  .map((artifact) => `${artifact.artifactId} (${artifact.path})`)
+                                  .join(', ')}
+                              </p>
+                            ) : null}
+                            {issue.sourceDetails.length > 0 ? (
+                              <p className={styles.doctorIssueMeta}>
+                                <b>{t('doctor.issue.sources')}</b> · {issue.sourceDetails
+                                  .map((source) => `${source.title} · ${source.locator} · ${source.documentVersion}`)
+                                  .join(', ')}
+                              </p>
+                            ) : null}
+                          </details>
                           {canReview ? (
                             <button
                               className={sharedStyles.reviewWarning}

@@ -1201,8 +1201,6 @@ describe('App', () => {
     render(<App recovery={recovery} />)
 
     await screen.findByText(/Restored recovery snapshot/)
-    await waitFor(() => expect(recoverySave).toHaveBeenCalledOnce(), { timeout: 1_500 })
-    recoverySave.mockClear()
 
     const selector = screen.getByRole('combobox', { name: 'Recipe Preset' })
     expect(within(selector).getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -1498,7 +1496,7 @@ describe('App', () => {
     expect(screen.getByRole('checkbox', { name: '在预览和下载中包含 Web' })).not.toBeChecked()
     const foregroundPanel = screen.getByRole('heading', { name: '前景' }).closest('[data-workbench-section="foreground"]')
     expect(foregroundPanel).not.toBeNull()
-    expect(within(foregroundPanel as HTMLElement).getByText('共享')).toBeVisible()
+    expect(within(foregroundPanel as HTMLElement).getByText('所有平台共用')).toBeVisible()
     expect(screen.getByRole('textbox', { name: '背景十六进制值' })).toBeVisible()
     const exactScale = screen.getByRole('spinbutton', { name: '前景缩放精确值' })
     fireEvent.change(exactScale, { target: { value: 'not-a-number' } })
@@ -1575,7 +1573,7 @@ describe('App', () => {
     expect(await screen.findByText(/Saved .*\.icon-project · verified project round trip/)).toBeVisible()
     await downloadZip()
     expect(await screen.findByText('Last export passed')).toBeVisible()
-    expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 verified artifact')
+    expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 icon file + Icon Doctor report')
     fireEvent.click(within(screen.getByRole('region', { name: 'Icon Doctor' })).getByRole('button', { name: 'Show details' }))
     fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
@@ -1591,11 +1589,14 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Icon 医生' })).toBeVisible()
     expect(screen.getByText('上次导出已通过')).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('已复制 Icon 医生诊断信息 · 已排除项目数据')
+    const canonicalIssue = screen.getByText('诊断问题 · web.canonical.fact').closest('li') as HTMLElement
+    expect(within(canonicalIssue).getByText('web · web.canonical.fact')).not.toBeVisible()
+    fireEvent.click(within(canonicalIssue).getByText('技术细节'))
     expect(screen.getByText('web · web.canonical.fact')).toBeVisible()
     expect(screen.getByText('诊断问题 · web.canonical.fact').closest('li')).toHaveTextContent(
       'web-icon-192 (web/icons/icon-192.png)',
     )
-    expect(screen.getByText('效果意图 · 无 · 单色 无')).toBeVisible()
+    expect(screen.getByText('前景效果 · 无')).toBeVisible()
     expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled()
 
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
@@ -1610,7 +1611,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存项目' }))
     expect(await screen.findByText(/\u5df2\u4fdd\u5b58 .*\.icon-project · 项目往返验证通过/)).toBeVisible()
     await downloadZip('下载 ZIP')
-    expect(await screen.findByText('已下载 icon-delivery.zip · 1 个已验证产物')).toBeVisible()
+    expect(await screen.findByText('已下载 icon-delivery.zip · 1 个图标文件 + Icon Doctor 报告')).toBeVisible()
 
     expect(exportProject).toHaveBeenCalledTimes(2)
     expect(exportProject.mock.calls[1][0]).toEqual(exportProject.mock.calls[0][0])
@@ -2254,7 +2255,11 @@ describe('App', () => {
   })
 
   it('keeps target preview, inclusion, diagnostic, and override state independent', async () => {
-    const { container } = render(<App />)
+    // #333: the default exporter's eager prepare always fails in jsdom (no 2D
+    // canvas), so whether "Ready" was observed depended on beating that failure.
+    // A deterministic exporter keeps this test about independent target state.
+    const exporter = attemptExporterForTest(vi.fn(async () => ({})))
+    const { container } = render(<App exporter={exporter} />)
     await uploadSvg(container, 'targets')
 
     const androidPreview = screen.getByRole('button', { name: 'Preview Android' })
@@ -2277,14 +2282,8 @@ describe('App', () => {
 
     expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
     expect(androidEnabled).toBeChecked()
-    // The Android diagnostic compile is the heaviest async step in this file;
-    // the RTL 1s default margin has flaked twice inside the parallel full-suite
-    // run under host load (Gate 0 r13b evidence:auto attempts 3-4) while the
-    // same test passes standalone and full-file at calm load. Budget 3s.
-    await waitFor(
-      () => expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready'),
-      { timeout: 3000 },
-    )
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready'))
     expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
 
     fireEvent.click(iosPreview)
@@ -2340,6 +2339,33 @@ describe('App', () => {
     expect(web).not.toBeChecked()
     expect(screen.getByText('2 enabled')).toBeVisible()
     await waitFor(() => expect(save.mock.calls.at(-1)?.[0].enabledTargets).toEqual(['android', 'macos']))
+  })
+
+  it('keeps the restored recovery status and skips re-saving the snapshot it just restored', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const project = createDefaultProject(selected.source, selected.origin)
+    const save = vi.fn(async (projectToSave: ProjectDocument) => {
+      void projectToSave
+      return { mode: 'indexeddb' as const }
+    })
+    const recovery = {
+      load: vi.fn(async () => ({
+        mode: 'indexeddb' as const,
+        project: { mode: 'editable' as const, project, fixtureDifferences: [] },
+      })),
+      save,
+      clear: vi.fn(async () => {}),
+    } as unknown as typeof RecoveryService
+    render(<App recovery={recovery} exporter={attemptExporterForTest(vi.fn())} />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    await new Promise((resolve) => window.setTimeout(resolve, 1_000))
+    expect(save).not.toHaveBeenCalled()
+    expect(screen.getByRole('status')).toHaveTextContent(/Restored recovery snapshot/)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include macOS in Preview and Download' }))
+    await waitFor(() => expect(save).toHaveBeenCalledOnce())
+    expect(save.mock.calls[0][0].enabledTargets).toContain('macos')
   })
 
   it('customizes the explicit macOS AppIcon scope without writing an iOS override', async () => {
@@ -4093,7 +4119,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(within(gallery).getByText('为当前平台生成的文件。', { exact: true })).toBeVisible()
-    expect(within(gallery).getByText('当前平台 2 个文件')).toBeVisible()
+    expect(within(gallery).getByText('Android · 2 个文件')).toBeVisible()
     expect(within(gallery).getByText('已编译', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
     fireEvent.click(screen.getByRole('button', { name: 'EN' }))
@@ -4535,8 +4561,10 @@ describe('App', () => {
     // The real pipeline publishes the active-target manifest (phase 'prepared')
     // before the measured prepare settles, so the first preview load carries no
     // visibleStartedAt and must not record the measure.
+    // The region remounts for the new attempt, so query the live one: the `gallery`
+    // captured before the edit is detached and may never receive this preview.
     const firstPreview = await waitFor(() => {
-      const image = gallery.querySelector('img')
+      const image = screen.getByRole('region', { name: 'Generated files' }).querySelector('img')
       expect(image).not.toBeNull()
       return image as HTMLImageElement
     })
@@ -5920,7 +5948,7 @@ describe('App', () => {
       target: { files: [{ name: 'failed.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
     await expectCurrentUpload('failed')
-    expect(await within(screen.getByRole('region', { name: 'Icon Doctor' })).findByText('Ready to validate')).toBeVisible()
+    expect(await within(screen.getByRole('region', { name: 'Icon Doctor' })).findByText('Checks run when you download')).toBeVisible()
 
     await downloadZip()
 
@@ -5931,6 +5959,7 @@ describe('App', () => {
     expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Stopped')
     expect(screen.getByLabelText('iOS diagnostic')).toHaveTextContent('Stopped')
     expect(screen.getByRole('region', { name: 'Web Doctor issues' })).toBeVisible()
+    fireEvent.click(within(screen.getByRole('region', { name: 'Web Doctor issues' })).getByText('Technical details'))
     expect(screen.getByText('web · web.pwa.maskable.sizes')).toBeVisible()
     expect(screen.getByText('Web maskable dimensions failed')).toBeVisible()
     expect(screen.getByText(/Maskable icons must match/)).toBeVisible()
@@ -6067,12 +6096,12 @@ describe('App', () => {
     expect(within(group).getAllByRole('radio')).toHaveLength(4)
     expect(none).toBeChecked()
     openDoctorDetails()
-    expect(screen.getByText('Effect intent · None · Monochrome none')).toBeVisible()
+    expect(screen.getByText('Foreground effect · None')).toBeVisible()
 
     fireEvent.click(dropShadow)
     expect(dropShadow).toBeChecked()
     expect(screen.getByRole('status')).toHaveTextContent('Foreground effect · Drop Shadow')
-    expect(screen.getByText('Effect intent · Drop Shadow · Monochrome excluded')).toBeVisible()
+    expect(screen.getByText('Foreground effect · Drop Shadow · not applied to the Android monochrome icon')).toBeVisible()
 
     fireEvent.click(dropShadow)
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -6562,6 +6591,72 @@ describe('App', () => {
     await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalledTimes(3))
   })
 
+  it('speaks foreground slider values as percentages and explains the shared recipe (#328)', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'slider-valuetext')
+    expect(screen.getByRole('slider', { name: 'Foreground scale' })).toHaveAttribute('aria-valuetext', '73%')
+    expect(screen.getByRole('slider', { name: 'Position X' })).toHaveAttribute('aria-valuetext', '0%')
+    const foreground = container.querySelector<HTMLElement>('[data-workbench-section="foreground"]')
+    expect(foreground).toHaveTextContent('Shared by all platforms')
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(foreground).toHaveTextContent('所有平台共用')
+  })
+
+  it('explains a rejected Open Project file and points to Upload image (#326)', async () => {
+    render(<App />)
+    fireEvent.change(projectOpenInput(), {
+      target: { files: [{ name: 'app-logo.png', arrayBuffer: async () => new ArrayBuffer(8) }] },
+    })
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(
+      'That file is not an Icon project (.icon-project) · to use an image, choose Upload image',
+    ))
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(screen.getByRole('status')).toHaveTextContent('这不是 Icon 项目文件（.icon-project）· 如需使用图片，请点「上传图像」')
+    expect(document.body.textContent).not.toContain('Choose a file with the .icon-project extension.')
+  })
+
+  it('explains Icon Doctor in plain language and keeps technical facts collapsed (#323)', async () => {
+    const clearIssue = testDoctorIssue({
+      issueId: 'ios-clear-info',
+      ruleId: 'ios.appicon.clear-system-derived',
+      severity: 'error',
+      target: 'ios',
+      title: 'Clear appearance is system-derived',
+    })
+    const exporter = attemptExporterForTest(
+      vi.fn(async () => {
+        throw new IconError('ios.appicon.validation', 'iOS validation failed.', { doctorIssue: clearIssue })
+      }),
+    )
+    const { service } = memoryRecovery()
+    const { container } = render(<App exporter={exporter} recovery={service} />)
+    await uploadSvg(container, 'doctor-plain')
+    const doctor = screen.getByRole('region', { name: 'Icon Doctor' })
+    expect(await within(doctor).findByText('Checks run when you download')).toBeVisible()
+    expect(within(doctor).queryByText('Ready to validate')).not.toBeInTheDocument()
+
+    await downloadZip()
+
+    const card = await waitFor(() => {
+      const issue = container.querySelector<HTMLElement>('[data-doctor-issue="ios-clear-info"]')
+      if (!issue) throw new Error('iOS Clear issue is missing.')
+      return issue
+    })
+    expect(within(card).getByText('Clear appearance is system-derived')).toBeVisible()
+    expect(within(card).getByText(/Nothing to fix\. iOS builds the Clear appearance from your icon/)).toBeVisible()
+    expect(within(card).getByText('ios · ios.appicon.clear-system-derived')).not.toBeVisible()
+    fireEvent.click(within(card).getByText('Technical details'))
+    expect(within(card).getByText('ios · ios.appicon.clear-system-derived')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(within(card).getByText('iOS 会自动生成 Clear 外观')).toBeVisible()
+  })
+
+  it('reads the empty-state platform status as not checked yet, not as unselected (#319)', () => {
+    render(<App />)
+    expect(screen.getAllByText('Not checked yet').length).toBeGreaterThanOrEqual(3)
+    expect(screen.queryByText('Not checked', { exact: true })).not.toBeInTheDocument()
+  })
+
   it('keeps internal contract jargon off the Workbench surface in English and Chinese (#295)', async () => {
     const { container } = render(<App />)
     await uploadSvg(container, 'plain-copy')
@@ -6639,7 +6734,9 @@ describe('App', () => {
 
   it('dispatches visible and keyboard project commands once while preserving native text editing', async () => {
     vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
-    const { container } = render(<App exporter={attemptExporterForTest(vi.fn())} />)
+    // Isolated recovery: the real autosave also calls saveIconProject ~700 ms after the upload,
+    // which would race the explicit-save call count asserted below.
+    const { container } = render(<App exporter={attemptExporterForTest(vi.fn())} recovery={memoryRecovery().service} />)
     const downloadClick = mockZipDownload()
 
     const disabledUndo = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true })

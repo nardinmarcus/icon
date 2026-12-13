@@ -98,3 +98,24 @@ test('never scrolls a clipped container when any control receives focus at 1440x
   })
   expect(scrolledClipped).toEqual([])
 })
+
+// #319: the include switch shows its state as visible text, so it does not read as "Customize: on".
+test('labels each platform include switch with visible text at 1440x900', async ({ page }) => {
+  await loadSampleAt1440(page, 'en')
+  const android = page.locator('[data-workbench-section="targets"] li[data-platform="android"]')
+  const label = android.locator('label', { has: page.getByRole('checkbox', { name: 'Include Android in Preview and Download' }) })
+  await expect(label).toContainText('Included')
+  const textBox = await label.getByText('Included', { exact: true }).boundingBox()
+  expect(textBox?.width ?? 0).toBeGreaterThan(20)
+})
+
+// #323: Icon Doctor details flow at full height in the Inspector instead of a nested scroll box.
+test('shows Icon Doctor details without a nested scroll box in the desktop Inspector', async ({ page }) => {
+  await loadSampleAt1440(page, 'en')
+  const doctor = page.getByRole('region', { name: 'Icon Doctor' })
+  await doctor.getByRole('button', { name: 'Show details' }).click()
+  const details = page.locator('#doctor-details')
+  await expect(details.locator('[data-doctor-issue]').first()).toBeVisible()
+  const metrics = await details.evaluate((element) => ({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }))
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1)
+})

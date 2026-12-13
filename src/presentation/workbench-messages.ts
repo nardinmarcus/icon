@@ -340,7 +340,7 @@ const english = {
   'targets.mobileOverrides': ({ fields, scopes }) => `${fields} custom ${Number(fields) === 1 ? 'field' : 'fields'} across ${scopes} ${Number(scopes) === 1 ? 'scope is' : 'scopes are'} preserved. `,
   'targets.noOverrides': () => 'No target overrides. ',
   'targets.mobileHelp': () => 'Edit overrides at 900px or wider.',
-  'targets.state.notChecked': () => 'Not checked',
+  'targets.state.notChecked': () => 'Not checked yet',
   'targets.state.excluded': () => 'Excluded',
   'targets.state.validating': () => 'Validating',
   'targets.state.review': () => 'Review',
@@ -354,7 +354,7 @@ const english = {
   'authoring.custom': () => 'Custom',
   'authoring.inherited': () => 'Inherited',
   'authoring.customizing': ({ target, scope }) => `Customizing: ${target} / ${scope}`,
-  'authoring.shared': () => 'Shared',
+  'authoring.shared': () => 'Shared by all platforms',
   'preview.calibration': () => 'Calibration guides',
   'preview.androidGuides': () => 'Android Adaptive calibration guides',
   'preview.androidViewportGuide': () => '72dp masked viewport guide',
@@ -436,7 +436,7 @@ const english = {
   'gallery.doctorReviewing': () => 'Icon Doctor is reviewing warnings.',
   'gallery.doctorPassed': () => 'Icon Doctor passed after Download.',
   'gallery.doctorFailed': () => 'Icon Doctor found blocking issues.',
-  'gallery.summary': ({ count }) => `${count} files for this platform`,
+  'gallery.summary': ({ target, count }) => `${target} · ${count} ${count === 1 ? 'file' : 'files'}`,
   'gallery.status.compiling': () => 'Compiling',
   'gallery.status.compiled': () => 'Compiled',
   'gallery.status.failed': () => 'Failed',
@@ -657,6 +657,7 @@ const english = {
   'error.projectSave': () => 'Project save failed.',
   'error.projectShare': () => 'Project share failed. The project is unchanged; use Save Project to keep it.',
   'error.projectOpen': () => 'Project open failed.',
+  'error.projectExtension': () => 'Choose a file with the .icon-project extension.',
   'error.projectClear': () => 'The project could not be cleared.',
   'error.assetExtract': () => 'Asset extraction failed.',
   'error.backgroundImport': () => 'The background image could not be imported.',
@@ -702,6 +703,7 @@ const english = {
   'status.projectShareStopped': () => 'Project share stopped · project unchanged',
   'status.projectOpening': () => 'Opening project · validating container',
   'status.projectOpenStopped': () => 'Project open stopped · current project unchanged',
+  'status.projectOpenNotProject': () => 'That file is not an Icon project (.icon-project) · to use an image, choose Upload image',
   'status.projectClearing': () => 'Clearing project · deleting automatic recovery snapshot',
   'status.projectCleared': () => 'Project cleared · automatic recovery snapshot deleted',
   'status.projectClearStopped': () => 'Clear stopped · current project and recovery snapshot remain available',
@@ -758,7 +760,7 @@ type ParameterizedWorkbenchMessageValues = {
   'scenario.authority.webSizes': Readonly<{ sizes: string }>
   'scenario.authority.webPwa': Readonly<{ sizes: string; purpose: 'any' | 'maskable'; safeZone: number | undefined }>
   'scenario.authority.macosAppIcon': Readonly<{ pointSizes: string; scales: string; slotCount: number }>
-  'gallery.summary': Readonly<{ count: number }>
+  'gallery.summary': Readonly<{ target: string; count: number }>
   'gallery.previewAlt': Readonly<{ path: string }>
   'source.selected.provider': Readonly<{ provider: string }>
   'source.results.none': Readonly<{ offline: boolean }>
@@ -1072,7 +1074,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'targets.mobileOverrides': ({ fields, scopes }) => `已保留 ${scopes} 个范围中的 ${fields} 个自定义字段。`,
   'targets.noOverrides': () => '没有目标覆盖。',
   'targets.mobileHelp': () => '请在 900px 或更宽的窗口中编辑覆盖。',
-  'targets.state.notChecked': () => '未检查',
+  'targets.state.notChecked': () => '尚未检查',
   'targets.state.excluded': () => '已排除',
   'targets.state.validating': () => '正在验证',
   'targets.state.review': () => '待复核',
@@ -1086,7 +1088,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'authoring.custom': () => '自定义',
   'authoring.inherited': () => '继承',
   'authoring.customizing': ({ target, scope }) => `正在自定义：${target} / ${scope}`,
-  'authoring.shared': () => '共享',
+  'authoring.shared': () => '所有平台共用',
   'preview.calibration': () => '校准参考线',
   'preview.androidGuides': () => 'Android Adaptive 校准参考线',
   'preview.androidViewportGuide': () => '72dp 遮罩视口参考线',
@@ -1168,7 +1170,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'gallery.doctorReviewing': () => 'Icon Doctor 正在复核警告。',
   'gallery.doctorPassed': () => 'Icon Doctor 已在下载后通过。',
   'gallery.doctorFailed': () => 'Icon Doctor 发现了阻断问题。',
-  'gallery.summary': ({ count }) => `当前平台 ${count} 个文件`,
+  'gallery.summary': ({ target, count }) => `${target} · ${count} 个文件`,
   'gallery.status.compiling': () => '编译中',
   'gallery.status.compiled': () => '已编译',
   'gallery.status.failed': () => '失败',
@@ -1389,6 +1391,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'error.projectSave': () => '项目保存失败。',
   'error.projectShare': () => '项目共享失败。项目未改变；请使用“保存项目”保留此项目。',
   'error.projectOpen': () => '项目打开失败。',
+  'error.projectExtension': () => '请选择扩展名为 .icon-project 的文件。',
   'error.projectClear': () => '无法清除项目。',
   'error.assetExtract': () => '资源提取失败。',
   'error.backgroundImport': () => '无法导入背景图像。',
@@ -1434,6 +1437,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'status.projectShareStopped': () => '项目共享已停止 · 项目未改变',
   'status.projectOpening': () => '正在打开项目 · 验证容器',
   'status.projectOpenStopped': () => '项目打开已停止 · 当前项目未改变',
+  'status.projectOpenNotProject': () => '这不是 Icon 项目文件（.icon-project）· 如需使用图片，请点「上传图像」',
   'status.projectClearing': () => '正在清除项目 · 删除自动恢复快照',
   'status.projectCleared': () => '项目已清除 · 自动恢复快照已删除',
   'status.projectClearStopped': () => '清除已停止 · 当前项目和恢复快照仍可用',

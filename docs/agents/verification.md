@@ -13,6 +13,11 @@ This is the inner loop for an implementation issue:
 
 An issue checkpoint is part of this tier. It does not require the full repository, browser matrix, or release evidence suite.
 
+E2E flake notes:
+
+- A Playwright E2E test that does not exercise offline delivery should run with `test.use({ serviceWorkers: 'block' })`. Under host load, Firefox can stall a reload that goes through a freshly activated service worker past the test timeout (#321).
+- Playwright auto-accepts `beforeunload` dialogs when no handler is registered, and a cancelled navigation makes `reload()` throw rather than hang. A hanging `reload()` is therefore not a `beforeunload` race.
+
 ## 2. Pull-request verification
 
 Pull requests and pushes to `main` run the repository workflow. It performs lint, typecheck, the complete Vitest suite, one production build, and the same bounded smoke journeys in Chromium, Firefox, and WebKit against the uploaded `dist` artifact. The smoke journeys cover the accessible entry point, production startup/theme behavior, and the core SVG-to-atomic-ZIP path. The stable aggregate check name is `PR verification`.

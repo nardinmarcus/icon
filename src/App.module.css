@@ -2290,6 +2290,14 @@
   flex-shrink: 0;
 }
 
+.inspectorDrawer .doctorPanel {
+  max-height: none;
+}
+
+.inspectorDrawer .doctorDetails {
+  overflow: visible;
+}
+
 .inspectorDrawer .artifactGalleryBody,
 .inspectorDrawer .artifactGalleryDetails {
   grid-template-columns: minmax(0, 1fr);

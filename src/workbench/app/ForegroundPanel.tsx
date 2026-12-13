@@ -168,6 +168,7 @@ export function ForegroundPanel({
               data-doctor-fix-destination="foreground-scale"
               id="foreground-scale"
               aria-label={wt('foreground.scaleLabel')}
+              aria-valuetext={percentage(editingRecipe.foreground.scale)}
               type="range"
               min="0.25"
               max="1.5"
@@ -211,6 +212,7 @@ export function ForegroundPanel({
             <div className={sharedStyles.recipeInputPair}>
               <input
                 id="foreground-position-x"
+                aria-valuetext={percentage(editingRecipe.foreground.positionX, true)}
                 type="range"
                 min="-1"
                 max="1"
@@ -254,6 +256,7 @@ export function ForegroundPanel({
             <div className={sharedStyles.recipeInputPair}>
               <input
                 id="foreground-position-y"
+                aria-valuetext={percentage(editingRecipe.foreground.positionY, true)}
                 type="range"
                 min="-1"
                 max="1"
@@ -299,6 +302,7 @@ export function ForegroundPanel({
             <div className={sharedStyles.recipeInputPair}>
               <input
                 id="foreground-padding"
+                aria-valuetext={percentage(editingRecipe.foreground.padding)}
                 type="range"
                 min="0"
                 max="0.45"
