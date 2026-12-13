@@ -2155,33 +2155,102 @@ describe('App', () => {
     expect(screen.queryByRole('region', { name: 'Offline setup status' })).not.toBeInTheDocument()
   })
 
-  it('renders the approved desktop Platform ledger as a settings rail plus a unified preview column', async () => {
+  it('renders the desktop scene wall with a hero specimen, on-demand sheets, and a tool dock', async () => {
     const { container } = render(<App />)
-    await uploadSvg(container, 'platform-ledger')
+    await uploadSvg(container, 'scene-wall')
 
     const settings = screen.getByRole('complementary', { name: 'Source and settings' })
     const preview = screen.getByRole('region', { name: 'Live Preview' })
-    const scenarios = within(preview).getByRole('region', { name: 'Scenario preview' })
+    const scenarios = screen.getByRole('region', { name: 'Scenario preview' })
     const inspector = screen.getByRole('complementary', { name: 'Inspector' })
+    const dock = screen.getByRole('group', { name: 'Workbench tools' })
 
     expect(settings).toContainElement(screen.getByRole('heading', { name: 'Source' }))
     expect(preview).toContainElement(screen.getByRole('heading', { name: 'Live Preview' }))
-    expect(preview).toContainElement(scenarios)
     expect(preview).toContainElement(screen.getByTestId('canvas-scene'))
-    // Platform toggle chips live in the filmstrip header.
+    expect(preview).not.toContainElement(scenarios)
+    expect(within(preview).getByRole('group', { name: 'Edits apply to' })).toBeInTheDocument()
+    expect(within(dock).getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+    // Nothing covers the wall after a source arrives; one sheet slot is shared by editors and the Inspector.
+    expect(within(dock).getByRole('button', { name: 'Foreground' })).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(within(dock).getByRole('button', { name: 'Foreground' }))
+    expect(within(dock).getByRole('button', { name: 'Foreground' })).toHaveAttribute('aria-expanded', 'true')
+    const doctorToggle = within(dock).getByRole('button', { name: /^Icon Doctor · / })
+    expect(doctorToggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(doctorToggle)
+    expect(doctorToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(dock).getByRole('button', { name: 'Foreground' })).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(within(dock).getByRole('button', { name: 'Background' }))
+    expect(within(dock).getByRole('button', { name: 'Background' })).toHaveAttribute('aria-expanded', 'true')
+    expect(doctorToggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(within(dock).getByRole('button', { name: 'Background' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(dock).getByRole('button', { name: 'Background' })).toHaveFocus()
     const platformChips = within(scenarios).getAllByRole('button', { pressed: true })
       .filter((chip) => /Android|iOS|Web|macOS/.test(chip.textContent ?? ''))
     expect(platformChips.length).toBeGreaterThanOrEqual(3)
-    // Readiness and compiled artifacts live in the right inspector drawer.
     expect(within(inspector).getByRole('region', { name: 'Quick check' })).toBeInTheDocument()
     expect(within(inspector).getByRole('heading', { name: 'Icon Doctor' })).toBeInTheDocument()
     const artifactGallery = await within(inspector).findByRole('region', { name: 'Generated files' })
     expect(inspector).toContainElement(artifactGallery)
     expect(preview).not.toContainElement(screen.getByRole('heading', { name: 'Icon Doctor' }))
     const previewStage = preview.querySelector('[data-scene]')
-    expect(previewStage).not.toBeNull()
     expect(previewStage?.compareDocumentPosition(scenarios)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(container.querySelectorAll('[data-workbench-step]')).toHaveLength(0)
+  })
+
+  it('moves and scales the foreground by dragging the hero specimen as single undoable gestures', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'direct-manipulation')
+    const canvas = within(screen.getByRole('region', { name: 'Live Preview' })).getByRole('img', { name: 'Rendered icon preview' })
+    const surface = canvas.parentElement as HTMLElement
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 200))
+    const scale = screen.getByRole('slider', { name: 'Foreground scale' }) as HTMLInputElement
+    const startScale = Number(scale.value)
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 150, clientY: 100 })
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 150, clientY: 100 })
+    expect(Number((screen.getAllByRole('slider')[1] as HTMLInputElement).value)).toBeCloseTo(0.5)
+
+    const handle = surface.querySelector<HTMLElement>('[data-corner="se"]')
+    if (!handle) throw new Error('Scale handle is missing.')
+    // Scaling is measured from the moved foreground's centre (x = 150, y = 100).
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 2, clientX: 250, clientY: 200 })
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 200, clientY: 150 })
+    fireEvent.pointerUp(window, { pointerId: 2, clientX: 200, clientY: 150 })
+    expect(Number(scale.value)).toBeCloseTo(Math.round(startScale * 0.5 * 100) / 100)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(Number(scale.value)).toBeCloseTo(startScale)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(Number((screen.getAllByRole('slider')[1] as HTMLInputElement).value)).toBeCloseTo(0)
+  })
+
+  it('jumps to settings sections and preview targets from the command palette', async () => {
+    const { container } = render(<App />)
+    await uploadSvg(container, 'command-palette')
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+
+    fireEvent.keyDown(window, { key: 'k', metaKey: true })
+    const palette = screen.getByRole('combobox', { name: 'Command' })
+    expect(palette).toHaveFocus()
+    fireEvent.change(palette, { target: { value: 'background' } })
+    expect(within(screen.getByRole('listbox', { name: 'Command' })).getAllByRole('option').map((option) => option.textContent)).toEqual(['Go to Background'])
+    fireEvent.keyDown(palette, { key: 'Enter' })
+    expect(screen.queryByRole('combobox', { name: 'Command' })).toBeNull()
+    expect(scrollIntoView).toHaveBeenCalledOnce()
+
+    fireEvent.click(screen.getByRole('button', { name: /Command/ }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Command' }), { target: { value: 'preview ios' } })
+    fireEvent.click(within(screen.getByRole('listbox', { name: 'Command' })).getByRole('option', { name: 'Preview iOS' }))
+    expect(screen.getByRole('button', { name: 'Preview iOS' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: /Command/ }))
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Command' }), { key: 'Escape' })
+    expect(screen.queryByRole('combobox', { name: 'Command' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Command/ })).toHaveFocus()
   })
 
   it('keeps target preview, inclusion, diagnostic, and override state independent', async () => {
@@ -5359,7 +5428,7 @@ describe('App', () => {
       kind: 'confirm',
       confirmationKeys: ['confirmation-maskable-transparency', 'confirmation-play-pre-mask'],
     }])
-    expect(screen.getByText('Passed with confirmed warnings')).toBeVisible()
+    expect(within(screen.getByRole('region', { name: 'Icon Doctor' })).getByText('Passed with confirmed warnings')).toBeVisible()
     expect(screen.getByLabelText('Web diagnostic')).toHaveTextContent('Confirmed warning')
     expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Confirmed warning')
     expect(screen.getByLabelText('iOS diagnostic')).toHaveTextContent('Passed')
@@ -5851,7 +5920,7 @@ describe('App', () => {
       target: { files: [{ name: 'failed.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
     await expectCurrentUpload('failed')
-    expect(await screen.findByText('Ready to validate')).toBeVisible()
+    expect(await within(screen.getByRole('region', { name: 'Icon Doctor' })).findByText('Ready to validate')).toBeVisible()
 
     await downloadZip()
 

@@ -16,7 +16,7 @@ type WorkbenchHeaderProps = Readonly<{
   busy: boolean
   dispatchWorkbenchCommand: ReturnType<typeof useWorkbenchCommands>['dispatchWorkbenchCommand']
   displayLocale: ReturnType<typeof useDisplayPreferences>['displayLocale']
-  downloadButton: ReactElement
+  commandBar: ReactElement
   helpButtonRef: RefObject<HTMLButtonElement | null>
   helpOpen: boolean
   history: ProjectHistory | undefined
@@ -34,9 +34,9 @@ export function WorkbenchHeader({
   activeDownloadReview,
   appearancePreference,
   busy,
+  commandBar,
   dispatchWorkbenchCommand,
   displayLocale,
-  downloadButton,
   helpButtonRef,
   helpOpen,
   history,
@@ -51,15 +51,26 @@ export function WorkbenchHeader({
 }: WorkbenchHeaderProps) {
   return (
     <header className={sharedStyles.appBar}>
-      <span className={styles.brand}>Icon</span>
-      <h1 id="workbench-title" className={sharedStyles.visuallyHidden}>{t('workbench.title')}</h1>
-      <span className={sharedStyles.phase} aria-live="polite">
-        {pwa.offline
-          ? wt('workbench.offline')
-          : pwa.offlineReady && !pwa.registrationFailed
-            ? wt('workbench.offlineReady')
-            : t('workbench.online')}
-      </span>
+      <div className={styles.brandChip}>
+        <span className={styles.brand}>
+          <svg className={styles.brandMark} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M11 11H2a9 9 0 0 1 9-9z" fill="var(--platform-android)" />
+            <path d="M13 2a9 9 0 0 1 9 9h-9z" fill="var(--platform-ios)" />
+            <path d="M22 13a9 9 0 0 1-9 9v-9z" fill="var(--platform-web)" />
+            <path d="M11 22a9 9 0 0 1-9-9h9z" fill="var(--color-ink)" />
+          </svg>
+          <span className={styles.brandText}>Icon</span>
+        </span>
+        <h1 id="workbench-title" className={sharedStyles.visuallyHidden}>{t('workbench.title')}</h1>
+        <span className={sharedStyles.phase} aria-live="polite">
+          {pwa.offline
+            ? wt('workbench.offline')
+            : pwa.offlineReady && !pwa.registrationFailed
+              ? wt('workbench.offlineReady')
+              : t('workbench.online')}
+        </span>
+      </div>
+      {singleColumnLayout ? null : <div className={styles.commandSlot}>{commandBar}</div>}
         <div className={styles.appActions} aria-label={t('workbench.actions')}>
         {projectActions}
         {activeDownloadReview ? (
@@ -91,6 +102,43 @@ export function WorkbenchHeader({
         >
           {t('history.redo')}
         </button>
+        {singleColumnLayout ? (
+          <details className={styles.displayMenu}>
+            <summary>{wt('display.menu')}</summary>
+            <div className={styles.displayMenuPanel}>
+          <div className={styles.commandSeg} role="group" aria-label={wt('appearance.control.label')}>
+            {(['system', 'light', 'dark'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={appearancePreference === option}
+                onClick={() => {
+                  if (option === 'system') {
+                    setSystemAppearance(readSystemAppearance())
+                  }
+                  setAppearancePreference(option)
+                }}
+              >
+                {wt(option === 'system' ? 'appearance.system' : option === 'light' ? 'appearance.light' : 'appearance.dark')}
+              </button>
+            ))}
+          </div>
+          <div className={styles.commandSeg} role="group" aria-label={t('locale.control.label')}>
+            {displayLocaleOptions.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={displayLocale === option.id}
+                onClick={() => setDisplayLocale(option.id)}
+              >
+                {option.id === 'en' ? 'EN' : '中文'}
+              </button>
+            ))}
+          </div>
+            </div>
+          </details>
+        ) : (
+          <>
         <div className={styles.commandSeg} role="group" aria-label={wt('appearance.control.label')}>
           {(['system', 'light', 'dark'] as const).map((option) => (
             <button
@@ -120,7 +168,8 @@ export function WorkbenchHeader({
             </button>
           ))}
         </div>
-        {singleColumnLayout ? null : downloadButton}
+          </>
+        )}
         <button
           ref={helpButtonRef}
           className={sharedStyles.toolbarButton}

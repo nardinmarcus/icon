@@ -11,6 +11,8 @@ import { sourceViewForProject } from './app-defaults'
 import { type PreviewScene, previewScenes } from './preview-scenes'
 import { type SourceView, sourceTabs } from './source-catalog'
 import { workbenchMessage } from '../../presentation/workbench-messages'
+import { revealInClosedSheet } from './responsive-layout'
+import { targetRecipeEditor } from './platform-fixtures'
 
 type UseWorkbenchNavigationDeps = Readonly<{
   focusLayersDestination: (destination: 'foreground' | 'background') => void
@@ -85,10 +87,16 @@ export function useWorkbenchNavigation({
     clearSourceDragState()
     sourceViewGenerationRef.current += 1
     setSourceView(view)
-    if (focus) sourceTabRefsRef.current[view]?.focus()
+    const tab = sourceTabRefsRef.current[view]
+    if (focus && tab) {
+      revealInClosedSheet(tab)
+      tab.focus()
+    }
   }
 
   function handleBrowseIcons() {
+    const tab = sourceTabRefsRef.current.icons
+    if (tab) revealInClosedSheet(tab)
     activateSourceView('icons')
     window.setTimeout(() => document.getElementById('source-icon-search')?.focus({ preventScroll: true }), 0)
   }
@@ -114,7 +122,9 @@ export function useWorkbenchNavigation({
     setSelectedScenarioId(scenario.id)
     setActiveTarget(scenario.target)
     setTargetScopes((current) => ({ ...current, [scenario.target]: scenario.scope }))
-    setCustomizeOpen(false)
+    // Customize follows the user to another platform's root scene, but never silently into a
+    // non-default variant: editing iOS Dark, for example, makes that appearance part of delivery.
+    if (scenario.scope !== targetRecipeEditor.scopeCatalogFor(scenario.target).defaultScope) setCustomizeOpen(false)
     if (focus) scenarioGalleryRefsRef.current[scenario.id]?.focus()
   }
 

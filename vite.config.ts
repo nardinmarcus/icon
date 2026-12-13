@@ -26,8 +26,8 @@ export default defineConfig({
         short_name: 'Icon',
         description: 'A local-first workbench for compiling and validating app icon assets.',
         display: 'standalone',
-        background_color: '#f4f4f2',
-        theme_color: '#f4f4f2',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
         icons: [
           { src: '/favicon.ico', type: 'image/x-icon', sizes: '16x16 32x32' },
           { src: '/icon-192.png', type: 'image/png', sizes: '192x192' },

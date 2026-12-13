@@ -251,6 +251,7 @@ const english = {
   'foreground.effect.monochromeHelp': () => 'Monochrome is effect-free and only stores foreground framing differences.',
   'foreground.effect.playStoreHelp': () => 'Play Store stores scale and position differences; padding, trim, and effects inherit Adaptive.',
   'foreground.effect.maskableHelp': () => 'Maskable stores scale and position differences; padding, trim, and effects inherit Base.',
+  'foreground.effect.iosAppearanceHelp': () => 'This iOS appearance stores scale and position differences; padding, trim, and effects inherit Any.',
   'background.heading': () => 'Background',
   'background.inheritedAndroid': () => 'Inherited from Android Base',
   'background.monochromeInherited': () => 'Android Monochrome does not produce a separate background. It inherits Android Base.',
@@ -376,6 +377,24 @@ const english = {
   'workbench.inspectorRegion': () => 'Inspector',
   'workbench.inspector': () => 'Inspector',
   'workbench.collapse': () => 'Collapse inspector',
+  'workbench.sectionNav': () => 'Settings sections',
+  'workbench.statusDock': () => 'Readiness and download',
+  'command.label': () => 'Command',
+  'scope.label': () => 'Edits apply to',
+  'scope.all': () => 'Shared · all platforms',
+  'scope.only': ({ target }) => `Customize: ${target}`,
+  'scenario.overrides': ({ count }) => (count === 1 ? '1 custom setting' : `${count} custom settings`),
+  'sheet.close': ({ section }) => `Close ${section}`,
+  'display.menu': () => 'Display',
+  'dock.label': () => 'Workbench tools',
+  'canvas.dragHint': () => 'Drag the icon to move it · drag a corner to scale',
+  'command.placeholder': () => 'Type a command: go to Background, preview iOS, compare…',
+  'command.empty': () => 'No matching command',
+  'command.group.go': () => 'Go to',
+  'command.group.preview': () => 'Preview',
+  'command.group.project': () => 'Project',
+  'command.goTo': ({ section }) => `Go to ${section}`,
+  'command.previewTarget': ({ target }) => `Preview ${target}`,
   'scenario.description': () => 'See how your icon looks in common platform contexts. Preview only; it does not change the Download.',
   'scenario.group': () => 'Preview scenarios',
   'scenario.selectionNote': () => 'Selecting a scenario only changes this preview.',
@@ -726,6 +745,11 @@ export type WorkbenchMessageId = keyof typeof english
 
 type ParameterizedWorkbenchMessageValues = {
   'scenario.scopeCaption': Readonly<{ count: number }>
+  'command.goTo': Readonly<{ section: string }>
+  'scope.only': Readonly<{ target: string }>
+  'scenario.overrides': Readonly<{ count: number }>
+  'sheet.close': Readonly<{ section: string }>
+  'command.previewTarget': Readonly<{ target: string }>
   'scenario.authority.androidAdaptive': Readonly<{ layerCanvasDp: number; maskedViewportDp: number; safeZoneDp: number }>
   'scenario.authority.androidThemed': Readonly<{ minimumApi: number; explicitMonochrome: boolean }>
   'scenario.authority.androidLegacy': Readonly<{ baseSizeDp: number; densityCount: number }>
@@ -959,6 +983,7 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'foreground.effect.monochromeHelp': () => '单色不使用效果，只存储前景构图差异。',
   'foreground.effect.playStoreHelp': () => 'Play Store 存储缩放和位置差异；内边距、裁剪和效果继承 Adaptive。',
   'foreground.effect.maskableHelp': () => 'Maskable 存储缩放和位置差异；内边距、裁剪和效果继承 Base。',
+  'foreground.effect.iosAppearanceHelp': () => '该 iOS 外观只存储缩放和位置差异；内边距、裁剪和效果继承 Any。',
   'background.heading': () => '背景',
   'background.inheritedAndroid': () => '继承自 Android Base',
   'background.monochromeInherited': () => 'Android Monochrome 不生成独立背景，而是继承 Android Base。',
@@ -1084,6 +1109,24 @@ const chinese: Record<WorkbenchMessageId, MessageTemplate> = {
   'workbench.inspectorRegion': () => '检查器',
   'workbench.inspector': () => '检查器',
   'workbench.collapse': () => '收起检查器',
+  'workbench.sectionNav': () => '设置分区',
+  'workbench.statusDock': () => '就绪状态与下载',
+  'command.label': () => '命令',
+  'scope.label': () => '改动应用于',
+  'scope.all': () => '共享 · 全部平台',
+  'scope.only': ({ target }) => `自定义：${target}`,
+  'scenario.overrides': ({ count }) => `${count} 项自定义设置`,
+  'sheet.close': ({ section }) => `关闭${section}`,
+  'display.menu': () => '显示',
+  'dock.label': () => '工作台工具',
+  'canvas.dragHint': () => '拖动图标移动 · 拖动角点缩放',
+  'command.placeholder': () => '输入命令：跳到背景、预览 iOS、对比…',
+  'command.empty': () => '没有匹配的命令',
+  'command.group.go': () => '跳转',
+  'command.group.preview': () => '预览',
+  'command.group.project': () => '项目',
+  'command.goTo': ({ section }) => `跳到${section}`,
+  'command.previewTarget': ({ target }) => `预览 ${target}`,
   'scenario.description': () => '看看图标在常见平台场景中的效果。仅供预览，不影响下载内容。',
   'scenario.group': () => '预览场景',
   'scenario.selectionNote': () => '选择场景只会改变此预览。',

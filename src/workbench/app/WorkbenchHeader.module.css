@@ -1,9 +1,19 @@
 .brand {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: var(--type-heading);
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+.brandMark {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
 }
 
 .appActions {
@@ -16,8 +26,8 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--color-hairline);
+  padding: 3px;
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--color-surface-subtle);
 }
@@ -28,12 +38,13 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   cursor: pointer;
   font: inherit;
   font-size: var(--type-caption);
   font-weight: 650;
   transition: background var(--motion-color), color var(--motion-color);
+  white-space: nowrap;
 }
 
 .commandSeg button:hover {
@@ -41,8 +52,9 @@
 }
 
 .commandSeg button[aria-pressed='true'] {
-  background: var(--color-action-soft);
-  color: var(--color-action);
+  background: var(--color-surface-raised);
+  box-shadow: 0 1px 3px rgb(28 43 69 / 14%);
+  color: var(--color-ink);
 }
 
 .commandSeg button:focus-visible {
@@ -56,5 +68,119 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-1);
+  }
+}
+
+.brandChip {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.commandSlot {
+  min-width: 0;
+}
+
+@media (min-width: 1180px) {
+  .commandSlot {
+    width: 100%;
+    max-width: 400px;
+    justify-self: center;
+  }
+}
+
+@media (min-width: 1180px) {
+  .brandChip {
+    justify-self: start;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 0 var(--space-4) 0 var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-float);
+  }
+
+  .brand {
+    font-size: 16px;
+  }
+
+  .appActions {
+    justify-self: end;
+    gap: 2px;
+    white-space: nowrap;
+    min-height: 40px;
+    padding: 4px;
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-float);
+  }
+}
+
+@media (max-width: 1024px) {
+  .commandSeg button {
+    min-width: var(--control-h);
+    min-height: var(--control-h);
+  }
+}
+
+.displayMenu {
+  position: relative;
+}
+
+.displayMenu > summary {
+  display: inline-flex;
+  min-width: var(--control-h);
+  min-height: var(--control-h);
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-utility);
+  color: var(--color-ink);
+  cursor: pointer;
+  font-size: var(--type-control);
+  font-weight: 650;
+  list-style: none;
+}
+
+.displayMenu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.displayMenu[open] > summary {
+  background: var(--color-action-soft);
+}
+
+.displayMenu > summary:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.displayMenuPanel {
+  position: absolute;
+  z-index: var(--layer-popover);
+  top: calc(100% + var(--space-2));
+  right: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-popover);
+}
+
+@media (max-width: 479px) {
+  .brandText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .appActions {
+    flex-wrap: nowrap;
+    gap: 0;
   }
 }

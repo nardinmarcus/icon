@@ -1,59 +1,54 @@
 ---
 name: Icon
-description: A mineral platform-ledger workbench where the Source is the exhibit and delivery evidence stays explicit.
+description: A pictogram-manual workbench where every mark is measured on its construction sheet and shown across the platform bands it ships to.
 colors:
-  canvas: "#eeeff1"
-  surface: "#f7f8f9"
-  surface-raised: "#ffffff"
-  surface-subtle: "#f2f3f4"
-  surface-sunken: "#e3e5e8"
-  preview-well: "#121316"
-  ink: "#121316"
-  text: "rgb(18 19 22 / 88%)"
-  text-secondary: "#5d616a"
-  text-tertiary: "#8b909a"
-  hairline: "#d5d7dc"
-  hairline-strong: "#b9bdc5"
-  measure: "#0b7a8a"
-  measure-hover: "#095f6b"
-  measure-soft: "rgb(11 122 138 / 14%)"
-  action-fill: "#121316"
-  on-action-fill: "#eeeff1"
-  success: "#1f7a45"
-  warning: "#8a4b00"
+  sheet: "#ffffff"
+  rail: "#e8f1fa"
+  sheet-well: "#fbfdff"
+  ramp-50: "#f6f9fc"
+  ramp-100: "#edf3f9"
+  ramp-150: "#e4eef7"
+  ramp-200: "#d5e2ef"
+  ramp-300: "#b9cbde"
+  ramp-500: "#5f7189"
+  ramp-600: "#4a5c74"
+  night-ink: "#1c2b45"
+  munich-blue: "#3f8fd2"
+  measure-text: "#2a6fae"
+  measure-hover: "#1f5a91"
+  construct-line: "rgb(63 143 210 / 42%)"
+  success: "#1d7344"
+  warning: "#8f5200"
   error: "#c0172a"
-  dark-canvas: "#121316"
-  dark-surface: "#1a1b1e"
-  dark-surface-raised: "#24262b"
-  dark-surface-subtle: "#202227"
-  dark-surface-sunken: "#0c0d0f"
-  dark-ink: "#eeeff1"
-  dark-text: "rgb(238 239 241 / 88%)"
-  dark-text-secondary: "#aeb2ba"
-  dark-hairline: "#303239"
-  dark-measure: "#45bdca"
-  dark-measure-hover: "#76d3dc"
-  dark-measure-soft: "rgb(69 189 202 / 16%)"
-  dark-success: "#53b979"
-  dark-warning: "#ffb14a"
-  dark-error: "#ff7f8c"
+  platform-android: "#3ddc84"
+  platform-ios: "#3f8fd2"
+  platform-web: "#f97316"
+  platform-macos: "#9eabb9"
+  dark-sheet: "#0f1828"
+  dark-rail: "#132037"
+  dark-surface: "#111b2e"
+  dark-raised: "#1b2a44"
+  dark-well: "#0e1729"
+  dark-hairline: "#24344f"
+  dark-ink: "#edf3f9"
+  dark-text-secondary: "#a9b9cc"
+  dark-measure: "#7db8ec"
 typography:
-  display:
+  wordmark:
     fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', sans-serif"
-    fontSize: "32px"
-    fontWeight: 650
-    lineHeight: 1.13
+    fontSize: "18px"
+    fontWeight: 720
+    lineHeight: 1
     letterSpacing: "-0.02em"
-  title:
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', sans-serif"
-    fontSize: "22px"
-    fontWeight: 650
-    lineHeight: 1.2
-    letterSpacing: "-0.015em"
   headline:
     fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', sans-serif"
     fontSize: "17px"
     fontWeight: 630
+    lineHeight: 1.3
+  title:
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', sans-serif"
+    fontSize: "15px"
+    fontWeight: 680
     lineHeight: 1.3
     letterSpacing: "-0.01em"
   body:
@@ -61,30 +56,26 @@ typography:
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
-    letterSpacing: "normal"
   control:
     fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif"
     fontSize: "14px"
     fontWeight: 650
     lineHeight: 1.43
-    letterSpacing: "normal"
   caption:
     fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.4
-    letterSpacing: "normal"
-  mono:
+  measure:
     fontFamily: "'SF Mono', 'Cascadia Code', 'Cascadia Mono', ui-monospace, monospace"
     fontSize: "11px"
     fontWeight: 500
     lineHeight: 1.4
-    letterSpacing: "normal"
 rounded:
-  none: "0"
   utility: "8px"
+  tile: "10px"
   control: "11px"
-  container: "18px"
+  well: "12px"
   pill: "999px"
   round: "50%"
 spacing:
@@ -97,168 +88,182 @@ spacing:
   "8": "32px"
   "10": "40px"
   "12": "48px"
-  "16": "64px"
 components:
-  button-primary:
-    backgroundColor: "{colors.action-fill}"
-    textColor: "{colors.on-action-fill}"
+  button-download:
+    backgroundColor: "{colors.night-ink}"
+    textColor: "{colors.sheet}"
     typography: "{typography.control}"
     rounded: "{rounded.utility}"
     padding: "0 16px"
-    height: "44px"
-  button-secondary:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    typography: "{typography.control}"
-    rounded: "{rounded.control}"
-    padding: "0 16px"
-    height: "44px"
-  input:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
+    height: "32px"
+  button-download-hover:
+    backgroundColor: "{colors.measure-hover}"
+  button-soft:
+    backgroundColor: "{colors.ramp-100}"
+    textColor: "{colors.night-ink}"
     typography: "{typography.control}"
     rounded: "{rounded.control}"
     padding: "0 12px"
-    height: "44px"
-  panel:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.none}"
-    padding: "16px"
-  scenario-tile:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
+    height: "32px"
+  input-rail:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.night-ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.control}"
+    padding: "0 12px"
+    height: "32px"
+  segmented-selected:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.night-ink}"
     typography: "{typography.caption}"
-    rounded: "{rounded.none}"
+    rounded: "{rounded.utility}"
+  scenario-tile:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.night-ink}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.tile}"
     padding: "8px"
-    height: "76px"
+    width: "132px"
+  platform-band-ios:
+    backgroundColor: "rgb(63 143 210 / 13%)"
+    rounded: "{rounded.well}"
+    padding: "8px"
 ---
 
 # Design System: Icon
 
-> **Revision v2 (workbench homepage) adopted.** This revision relocates readiness into a
-> right-side collapsible Inspector drawer, converts the preview environment to a bright
-> fine-dot mineral stage, and compacts the recipe rail typography. Authoritative delta:
-> `designs/workbench-redesign/DESIGN-REVISION.md`. Unchanged rules below still bind.
-
 ## Overview
 
-**Creative North Star: "The Platform Ledger"**
+**Creative North Star: "The Pictogram Manual"**
 
-Icon is an operational compiler workbench: a quiet mineral instrument surrounds one calibrated Source and a legible ledger of platform contexts. The built world is dense but not decorative—hairlines organize evidence, a bright fine-dot mineral stage outlines the specimen's canvas, and cyan is reserved for measurement, selection metadata, links, and focus.
+Icon presents every mark the way Otl Aicher's 1972 Munich identity manual presented its pictograms: drawn on a white construction sheet, measured against a square module with its quarters, diagonals, and inscribed circles, then shown in use across colour-coded bands. The Workbench keeps its three operational zones (recipe rail, specimen sheet, inspector) and its standard web controls; the world arrives only through palette, type, density, and that one signature move, the construction module behind the specimen.
 
-The interface must keep preview, partial preflight, compiled artifacts, and Download authority visually distinct. Light and Dark are equal expressions of one system; public information pages use the same materials in a calmer reading layout.
+The palette is cool and clear: white sheets, a pale sky-blue instrument rail, deep night-blue ink in place of black, and Munich light blue for measurement. Platform identity colours (Android green, iOS blue, Web orange, macOS silver) are flat wayfinding bands, never status. Light and Dark are equal expressions of the same system; Dark is a night-blue sheet, never pure black.
 
 **Key Characteristics:**
-- Mineral paper surfaces with an ink-black preview well.
-- A 280px / fluid / 320px desktop ledger: recipe, specimen, platform index.
-- Cyan calibration voltage; ink owns the primary Download action.
-- Compact system typography with monospaced technical evidence.
-- Hairline structure, restrained depth, and immediate state changes.
+- White construction sheet with a 24px pale-blue grid and a hairline sheet edge.
+- Aicher construction module (square, quarters, diagonals, two circles) concentric with the specimen.
+- Tinted recipe rail whose sections are flat, separated by blue hairlines, with white controls.
+- Scenario gallery as platform colour bands holding fixed-scale tiles.
+- Night-blue ink owns text and the single filled Download action.
 
 ## Colors
 
-The palette is a cool mineral ladder anchored by ink and a single measure cyan. Dark appearance remaps the same roles through the `dark-*` tokens; semantic colors report status and never become brand accents.
+One blue-grey ramp (hue ≈ 212°) carries every neutral; colour beyond it has a job.
 
 ### Primary
-- **Measure Cyan:** Use `measure` for calibration, focus, links, selected metadata, and inspection states—never for the Download fill.
-- **Ledger Ink:** Use `action-fill` for the unique primary action and `ink` for high-emphasis structure.
+- **Night Ink** (#1c2b45): all primary text, the Download ZIP fill, selected-tile outlines. It replaces black everywhere.
+- **Munich Blue** (#3f8fd2): construction lines, calibration graphics, slider fills, platform-iOS identity. Graphic use only; too light for small text.
+- **Measure Text** (#2a6fae): links, focus rings, disclosure buttons ("Show details"), selected metadata text. Hover deepens to #1f5a91.
+
+### Tertiary
+- **Platform bands**: Android (#3ddc84), iOS (#3f8fd2), Web (#f97316), macOS (#9eabb9). Rendered as 10px dots and as 12–18% tinted band grounds in the scenario gallery and target chips.
 
 ### Neutral
-- **Mineral Canvas:** `canvas` surrounds the three instruments and separates the center rail.
-- **Instrument Surface:** `surface` and its raised, subtle, and sunken steps organize controls without card shadows.
-- **Ledger Lines:** `hairline` and `hairline-strong` define columns, rows, inputs, and selected boundaries.
+- **Sheet** (#ffffff): app bar, preview panel, inspector, tiles, rail inputs.
+- **Rail Sky** (#e8f1fa): the left recipe rail ground.
+- **Sheet Well** (#fbfdff): the construction sheet under the 24px grid.
+- **Ramp 100 / 150** (#edf3f9 / #e4eef7): soft control fills and hover outside the rail.
+- **Ramp 200 / 300** (#d5e2ef / #b9cbde): hairlines and strong hairlines.
+- **Ramp 500 / 600** (#5f7189 / #4a5c74): tertiary and secondary text.
 
 ### Named Rules
-**The Cyan Measures Rule.** Cyan identifies calibration, focus, links, and inspection; it does not compete with the ink Download action.
+**The No Black Rule.** Pure black never appears in chrome, text, or shadow. Ink is #1c2b45; shadows tint from rgb(28 43 69). The only black is the calibration overlay's legibility halo.
 
-**The Source Outranks Chrome Rule.** User artwork may carry any color. Interface chroma remains scarce so the Source stays visually dominant.
+**The Bands Are Wayfinding Rule.** Platform colours identify a platform; they never mean enabled, passed, or selected. State uses fill, outline, text, and the success/warning/error colours.
+
+**The Ink Owns Download Rule.** Exactly one filled primary action exists: Download ZIP in night ink. Blue never fills a button.
 
 ## Typography
 
-**Display Font:** the system display stack
-**Body Font:** the system UI stack
-**Label/Mono Font:** SF Mono / Cascadia / ui-monospace fallback
+**Display Font:** System UI display stack (SF Pro Display, Segoe UI Variable Display)
+**Body Font:** System UI text stack (SF Pro Text, Segoe UI Variable); PingFang SC / Noto Sans SC for Chinese
+**Measure Font:** SF Mono / Cascadia, for measurements only
 
-**Character:** Compact, direct, and operational. Display type names surfaces and platforms; body type carries instructions; mono makes IDs, hashes, dimensions, phases, and Doctor counts read like ledger evidence.
+**Character:** A neutral grotesk set tight and sentence-case, in the spirit of the manual's Univers labels; hierarchy comes from weight steps, not decoration.
 
 ### Hierarchy
-- **Display:** Reserved for empty or document-scale headings, not routine workbench chrome.
-- **Title:** Used by dialogs and public-document section moments.
-- **Headline:** Used for the brand, panel headings, and Live Preview.
-- **Body:** Used for sustained instructions and public reading copy.
-- **Control:** Used for buttons, labels, tabs, and platform names.
-- **Caption / Mono:** Used for supporting context, states, rule IDs, paths, hashes, and counts.
+- **Wordmark** (720, 18px, -0.02em): the "Icon" mark beside the four-quadrant glyph.
+- **Headline** (630, 17px): panel titles such as Live Preview and Inspector.
+- **Title** (680, 15px, -0.01em): rail section titles (Source, Foreground, Background, Targets).
+- **Control** (650, 14px): buttons, target names, band headings.
+- **Body / Caption** (400, 15px / 12px): guidance, status lines, crumbs.
+- **Measure** (500, 11px, tabular): pixel sizes, hex values, Doctor counts, rule codes.
 
 ### Named Rules
-**The Bilingual Rhythm Rule.** Simplified Chinese uses zero letter-spacing, no italics, no synthetic emphasis, and generous line-height; negative tracking is English-only.
+**The Measure-Only Mono Rule.** Monospace appears only for numbers, codes, paths, and hex: never for labels, status words, or captions.
+
+**The Bilingual Rhythm Rule.** Chinese uses zero letter-spacing, no italics, no synthetic emphasis; negative tracking is English-only (`:lang(zh)` resets it).
 
 ## Layout
 
-Desktop at 1180px and above uses a 52px command bar over `320px / minmax(0, 1fr)` plus a right-side collapsible **Inspector drawer** (320px expanded, 64px collapsed rail). The recipe rail and inspector scroll independently; the center column stacks the Live Preview stage, the Scenario Gallery filmstrip, and nothing else. Below 1180px the workspace collapses to one column (preview and evidence first, then a labeled settings drawer). The 4px spacing base produces a compact recipe rhythm; rail panel titles are 15px/650 and helper sentences are prohibited in rails.
+**Scene wall (≥1180px).** The page is a cool wall (`--wall-bg`) holding two things side by side, 72px below the floating header chips and 92px above the dock: the **hero** (left, `minmax(400px, 36%)`), a 20px-radius construction sheet with the editable specimen, preview toolbar on top and the "Edits apply to" switch (Shared · all platforms / Customize {target} / {scope}) and the preview note at the bottom; and the **scene wall** (right), every enabled platform's contexts as 168px tiles grouped under platform headings with a Doctor badge. Editing lives in a floating **dock** at the bottom centre (Source, Foreground, Background, Targets, Extra sizes, Icon Doctor, Download ZIP). Each dock button opens an on-demand **sheet** (380px) above the dock at right; editors and the Inspector share that one slot, so opening one closes the other. While a sheet is open the wall shrinks to make room, so no platform is hidden and the hero never moves. A one-line live status sits above the dock at all times. Nothing opens automatically on load or import.
 
-Below 1180px the workbench becomes one column: preview and evidence first, then a horizontal scenario strip, followed by settings in a labeled drawer. The Download rail remains visible. At 479px and below outer padding tightens while controls retain a 44px minimum target; mobile text controls rise to 16px. Public information pages use a centered reading column rather than reproducing the workbench grid.
+**Single column (<1180px).** Hero, then the scene wall at two contexts per row, then readiness (Quick check, Doctor, Generated files), then the "Source and settings" drawer; Download stays in a fixed bottom rail. Controls are 32px on desktop and 44px at ≤1024px. Spacing rhythm is the 4px scale.
 
-**The One Delivery Axis Rule.** Source → Preview → Doctor → Download must remain legible at desktop, mobile, 200% zoom, and in both locales without horizontal page scrolling.
+### Named Rules
+**The Context Is The Preview Rule.** Platform results are shown in the places they will live (home screens, tabs, docks, store cards), never as bare thumbnails in a list.
+
+**The Hero Stays Visible Rule.** Sheets and menus may cover the wall, never the hero specimen being edited.
 
 ## Elevation & Depth
 
-Depth is mostly structural: tonal surface steps and 1px seams recess the center well and separate ledger regions. The compiled or previewed icon owns the main product shadow (`rgb(0 0 0 / 42%) 0 18px 40px -12px`). Popovers and Download Review may use a bounded ambient shadow; ordinary panels, tiles, buttons, and fields stay flat. Frosted bars use blur only with the built opaque fallback.
+Flat by default: hierarchy comes from the rail tint, the sheet edge, and hairlines. Shadow marks only the exhibit or a temporary layer.
 
 ### Shadow Vocabulary
-- **Product Exhibit:** The only strong shadow; attached to the icon specimen inside the preview world.
-- **Popover Ambient:** A quiet temporary separation for menus above busy content.
-- **Review Lift:** A stronger temporary layer for Download Review, never a default panel treatment.
+- **Specimen** (`rgb(28 43 69 / 34%) 0 22px 44px -14px`): the rendered icon and the empty intake squircle on the sheet.
+- **Float** (`rgb(28 43 69 / 14%) 0 10px 28px -10px, rgb(28 43 69 / 9%) 0 1px 3px`): every floating card and chip on the command canvas.
+- **Popover** (`rgb(28 43 69 / 16%) 0 12px 32px -6px`): File menu, command palette popover.
+- **Segment lift** (`0 1px 3px rgb(28 43 69 / 14%)`): the selected item in a segmented control.
+- **Tile hover** (`0 6px 16px -8px rgb(28 43 69 / 30%)`): scenario tiles on fine-pointer hover.
 
-**The Flat Ledger Rule.** Resting hierarchy comes from tone and hairlines; shadow indicates an exhibit or a temporary layer, not a card collection.
+### Named Rules
+**The Exhibit Shadow Rule.** Only the specimen casts a strong shadow. Floating cards take the soft float shadow; rail sections and bands inside them never add their own.
 
 ## Shapes
 
-Square seams are the default structural language. Gallery tiles and column joins use no radius; fields and compact controls use gently curved utility or control corners; dialogs and comparison panes use the container radius. Pills are limited to compact state labels, and circles to icon-only controls or platform-mask previews. Download remains a compact rounded rectangle, not a capsule.
+Gently geometric: controls 8–11px, tiles 10px, sheet and bands 12px, switches and chips pill, dots round. The construction module is drawn as a CSS mask (`--construct-mask`) tinted by `--construct-line`, so it follows appearance without extra assets. The intake squircle uses a 1.5px dashed Munich-blue border at 25% radius.
 
 ## Components
 
 ### Buttons
-- **Primary:** Ink fill, contrasting mineral text, 44px height, utility corners; reserved for Download or the active Compile confirmation.
-- **Secondary:** Surface fill, strong hairline, 44px height, control corners.
-- **Hover / Focus:** Fine-pointer hover may shift to measure cyan; focus-visible is a 2px measure ring with 3px offset. Press feedback is 120ms and subtle.
+- **Download ZIP:** night-ink fill, white text, 8px radius, 32px tall; hover #1f5a91; disabled 45% opacity.
+- **Soft buttons:** ramp-100 fill (white inside the rail), ink or measure-text label, no border.
+- **Focus:** 2px measure-text outline, 3px offset, everywhere.
 
-### Chips
-- **Style:** Compact mono labels use a pill or round silhouette with a hairline or measure-soft fill.
-- **State:** They report provenance, scope, or status; they do not replace explicit text or controls.
-
-### Cards / Containers
-- **Corner Style:** Structural panels and scenario tiles are square; bounded editor groups use control corners; dialogs use container corners.
-- **Background:** Build hierarchy from the mineral surface steps.
-- **Shadow Strategy:** Flat by default; use Elevation rules for temporary layers only.
-- **Internal Padding:** Usually 12–16px, with 20px for dialog framing.
+### Segmented controls
+Borderless ramp-100 track with 3px padding; the selected segment is a white chip with segment lift and ink text (appearance, locale, Home Screen / Canvas).
 
 ### Inputs / Fields
-- **Style:** Surface background, strong hairline, 44px minimum height, control corners; numeric evidence uses mono.
-- **Focus:** Measure border plus a visible 2px measure outline.
-- **Error / Disabled:** Error changes the border and adds nearby explanatory text; disabled state reduces opacity but preserves legibility.
+White fields on the rail ground, borderless, 11px radius; numeric readouts in measure type. Sliders use a Munich-blue fill with a circular white thumb.
 
 ### Navigation
-- The 52px command bar uses a frosted mineral surface and bottom hairline. File, locale, appearance, history, and help remain quiet; Download is the only filled action.
+On desktop the header is three floating chips: brand (four-quadrant circle plus status crumb), the ⌘K command bar, and the action chip (File / Undo / Redo / appearance / locale / Help).
 
-### Scenario Gallery
-- Scenarios render as a single horizontal filmstrip beneath the stage. Platform toggle chips (Enabled Targets) head the strip; each tile keeps a mini rendered thumb, name, platform caption, and inspection-only selection. Excluded targets dim their tiles and leave Download scope.
+### Command Palette
+A white 40px bar with a search glyph and a `⌘K` key hint. Opening it (click or Primary+K) shows a combobox over grouped options (Go to / Preview / Project); arrow keys move, Enter runs, Escape closes and returns focus. "Go to" options open the matching dock sheet.
 
-### Live Preview & Doctor
-- The stage presents one large specimen inside a dashed canvas frame with a mono spec caption and a 48/32/16 size ladder. Readiness lives in the right Inspector drawer as collapsible sections: Live Preflight (partial, snapshot-bound) and Icon Doctor (counts, issues, Confirm), plus the Artifact Gallery manifest row. Drawer collapse keeps colored status dots glanceable; Live Preflight stays explicitly partial and Icon Doctor remains the sole Download-readiness authority.
+### Hero Specimen (signature)
+The construction sheet with the specimen on its Aicher module. Dragging the canvas moves the foreground; dragging one of four 14px corner handles (measure-blue outline, 8px outside the canvas) scales it. Each drag is one undoable gesture. The selection frame and handles sit on the foreground's own bounds (scale × (1 − 2 × padding), offset by position), and scaling is measured from the foreground centre. The "Edits apply to" pill switch (Shared · all platforms / Customize {target} / {scope}) chooses between the Shared Recipe and a Target Override; it uses Icon Doctor's own "Customize" wording, names only the platform for its default variant, follows the user to another platform's default scene, and falls back to Shared when the user enters a non-default variant such as iOS Dark (editing that variant makes it part of delivery). Platforms with overrides show an "n customized" badge on the wall.
+
+### Scene Tiles (signature)
+16px-radius tiles whose ground is the platform context itself: Android home screen (green wallpaper with ghost app circles), Themed (muted blue-grey), Legacy (night gradient), Play Store and PWA (white or night splash), iOS Any / Dark / Tinted wallpapers with ghost squares, a browser tab strip for favicon, a dock bar for macOS. The icon renders at 64px (20px for favicon, 80px for store and splash). The label sits in a white pill bottom-left; the selected tile carries a 3px night-ink ring.
+
+### Dock & Sheets
+The dock is a 20px-radius white bar with popover plus float shadow; buttons are 44px, the open one takes action-soft fill. Values (scale, enabled-target count) appear in small mono beside labels. Sheets are 18px-radius cards with the same shadow and scroll internally. Opening one from the dock moves focus to its heading; Escape closes it and returns focus to its dock button. Doctor Fix, Layers navigation, Browse icons, and command-palette jumps open the sheet that holds their destination before focusing it. The Icon Doctor button shows the state dot and short state next to the night-ink Download ZIP.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** preserve the three-part ledger: recipe instrument, calibrated specimen, platform index.
-- **Do** keep cyan scarce and functional while ink owns Download.
-- **Do** use exact platform language to distinguish Preview Contexts, compiled Artifacts, Doctor readiness, and Enabled Targets.
-- **Do** retain 44px targets, visible focus, reduced-motion behavior, and bilingual resilience.
-- **Do** organize dense information with surface tone, hairlines, spacing, and mono evidence.
+- **Do** keep the construction module concentric with the specimen and tinted from `--construct-line`.
+- **Do** derive every neutral from the ramp tokens (`--ramp-*`) and tint shadows from rgb(28 43 69).
+- **Do** keep platform colours as dots and tinted bands only.
+- **Do** keep Download ZIP as the only filled action, in night ink.
 
 ### Don't:
-- **Don't** restore Compiler Blue, Linear lavender, Cursor orange, or a second filled primary action.
-- **Don't** turn sections into numbered steps, rounded card soup, device frames, or marketing composition.
-- **Don't** imply that Scenario Gallery tiles are compiled artifacts, certification, or Download file pickers.
-- **Don't** animate preview changes with crossfades, morphs, tile slides, or fake progress.
-- **Don't** enable Reserved targets or imply Public MVP qualification through visual polish.
+- **Don't** use pure black, cyan, or red as decoration; red is reserved for errors.
+- **Don't** use monospace for labels or status words.
+- **Don't** box settings sections as white cards; they stay flat on the rail tint inside the settings card.
+- **Don't** add permanent side panels on desktop; editors open as sheets from the dock.
+- **Don't** let platform colours carry enabled, passed, or selected meaning.
+- **Don't** animate preview changes with crossfades, morphs, or tile slides; preview swaps are instant.

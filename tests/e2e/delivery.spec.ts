@@ -8,6 +8,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { unzipSync } from 'fflate'
 import { decodeCanonicalRgbaPng } from '../../src/export/png'
 import { compileEnabledTargets, openDownloadReview } from './helpers/download-flow'
+import { openWorkbenchSheet } from './helpers/workbench-sheets'
 import { reloadFromStoppedServerOffline, waitForControlledOfflineShell } from './helpers/service-worker-readiness'
 
 const packageVersion = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version
@@ -234,6 +235,7 @@ async function cachedRequestPaths(page: Page): Promise<Readonly<Record<string, r
 
 async function importPathOnlySource(page: Page): Promise<void> {
   const imageTab = page.getByRole('tab', { name: 'Image', exact: true })
+  await openWorkbenchSheet(page, 'Source')
   if (!(await imageTab.isVisible())) {
     await page.getByText('Source and settings', { exact: true }).click()
   }
@@ -242,6 +244,7 @@ async function importPathOnlySource(page: Page): Promise<void> {
     path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg'),
   )
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('path-only')
+  await openWorkbenchSheet(page, 'Foreground')
   await expect(page.getByRole('slider', { name: 'Foreground scale', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
 }
@@ -535,7 +538,7 @@ for (const preset of representativeRecipePresets) {
       }
 
       const downloadProject = async (page: Page, warningCount: number) => {
-        const gallery = page.getByRole('region', { name: 'Generated files' })
+        const gallery = page.getByRole('region', { name: 'Generated files', includeHidden: true })
         await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
         const downloadPromise = page.waitForEvent('download')
         await openDownloadReview(page)
@@ -561,11 +564,12 @@ for (const preset of representativeRecipePresets) {
 
       const beforeSaveOpen = await withCleanPage(async (page) => {
         await importPathOnlySource(page)
-        const gallery = page.getByRole('region', { name: 'Generated files' })
+        const gallery = page.getByRole('region', { name: 'Generated files', includeHidden: true })
         await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
         const initialAttemptId = await gallery.getAttribute('data-attempt-id')
         if (!initialAttemptId) throw new Error('Expected the initial Delivery Compilation Attempt.')
 
+        await openWorkbenchSheet(page, 'Foreground')
         const selector = page.getByRole('combobox', { name: 'Recipe Preset' })
         await selector.selectOption(preset.id)
         await expect(selector).toHaveValue(preset.id)
@@ -609,6 +613,7 @@ for (const preset of representativeRecipePresets) {
           buffer: beforeSaveOpen.projectBytes,
         })
         await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+        await openWorkbenchSheet(page, 'Foreground')
         const selector = page.getByRole('combobox', { name: 'Recipe Preset' })
         await selector.selectOption(preset.id)
         await expect(selector).toHaveValue(preset.id)

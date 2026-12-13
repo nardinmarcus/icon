@@ -12,6 +12,7 @@ type SceneFrameProps = Readonly<{
   calibrationGuideContext: 'android-adaptive' | 'web-maskable' | undefined
   calibrationGuidesVisible: boolean
   calibrationLegendNode?: ReactNode
+  surfaceOverlay?: ReactNode
   canvasLabel: string
   error: WorkbenchError | undefined
   includeGuidance: boolean
@@ -27,6 +28,7 @@ export function SceneFrame({
   calibrationGuideContext,
   calibrationGuidesVisible,
   calibrationLegendNode,
+  surfaceOverlay,
   canvasLabel,
   error,
   includeGuidance,
@@ -60,6 +62,7 @@ export function SceneFrame({
           calibrationGuidesVisible={calibrationGuidesVisible}
           wt={wt}
         />
+        {surfaceOverlay}
       </div>
       {calibrationLegendNode}
       {includeGuidance ? previewScene === 'home-screen' ? (

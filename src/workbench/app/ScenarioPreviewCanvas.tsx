@@ -23,7 +23,7 @@ export function ScenarioPreviewCanvas({
     }
     let frame = window.requestAnimationFrame(() => {
       try {
-        renderPreviewCanvas(canvas, project, scenario.target, scenario.scope, 64)
+        renderPreviewCanvas(canvas, project, scenario.target, scenario.scope, 160)
       } catch {
         canvas.width = 0
         canvas.height = 0
