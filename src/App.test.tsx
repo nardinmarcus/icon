@@ -2186,7 +2186,11 @@ describe('App', () => {
   })
 
   it('keeps target preview, inclusion, diagnostic, and override state independent', async () => {
-    const { container } = render(<App />)
+    // #333: the default exporter's eager prepare always fails in jsdom (no 2D
+    // canvas), so whether "Ready" was observed depended on beating that failure.
+    // A deterministic exporter keeps this test about independent target state.
+    const exporter = attemptExporterForTest(vi.fn(async () => ({})))
+    const { container } = render(<App exporter={exporter} />)
     await uploadSvg(container, 'targets')
 
     const androidPreview = screen.getByRole('button', { name: 'Preview Android' })
@@ -2209,14 +2213,8 @@ describe('App', () => {
 
     expect(androidPreview).toHaveAttribute('aria-pressed', 'true')
     expect(androidEnabled).toBeChecked()
-    // The Android diagnostic compile is the heaviest async step in this file;
-    // the RTL 1s default margin has flaked twice inside the parallel full-suite
-    // run under host load (Gate 0 r13b evidence:auto attempts 3-4) while the
-    // same test passes standalone and full-file at calm load. Budget 3s.
-    await waitFor(
-      () => expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready'),
-      { timeout: 3000 },
-    )
+    await waitFor(() => expect(exporter.createAttempt).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByLabelText('Android diagnostic')).toHaveTextContent('Ready'))
     expect(screen.getByLabelText('Android overrides')).toHaveTextContent('Shared')
 
     fireEvent.click(iosPreview)
