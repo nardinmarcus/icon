@@ -40,6 +40,8 @@
   --color-action-soft: rgb(63 143 210 / 14%);
   --color-measure: #3f8fd2;
   --color-success: #1d7344;
+  /* Success text on the action-soft tint (selected rows): #1d7344 is 4.45:1 there; this is 4.96:1 (#342). */
+  --color-success-on-tint: #1a6b3f;
   --color-warning: #8f5200;
   --color-error: #c0172a;
   --color-info: #2563a0;
@@ -150,6 +152,7 @@
   --color-action-soft: rgb(125 184 236 / 16%);
   --color-measure: #7db8ec;
   --color-success: #5cc489;
+  --color-success-on-tint: var(--color-success);
   --color-warning: #ffb14a;
   --color-error: #ff7f8c;
   --color-info: #7db8ec;
@@ -202,6 +205,7 @@
     --color-action-soft: rgb(125 184 236 / 16%);
     --color-measure: #7db8ec;
     --color-success: #5cc489;
+    --color-success-on-tint: var(--color-success);
     --color-warning: #ffb14a;
     --color-error: #ff7f8c;
     --color-info: #7db8ec;
