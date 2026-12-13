@@ -55,3 +55,20 @@ test('keeps the desktop update notice visible and clickable below the app bar', 
     return wallTop >= noticeBottom
   })).toBe(true)
 })
+
+// #346: a system notice must never cover a menu opened from the app bar.
+test('keeps the File menu usable while a desktop system notice is showing', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try a sample' }).click()
+  await expect(page.getByRole('region', { name: 'Offline setup status' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download ZIP' })).toBeEnabled()
+
+  await page.locator('details').filter({ has: page.getByText('File', { exact: true }) }).locator('summary').click()
+  const save = page.getByRole('button', { name: 'Save Project' })
+  await expect(save).toBeVisible()
+  expect(await receivesPointerAtCentre(save)).toBe(true)
+  const downloadPromise = page.waitForEvent('download')
+  await save.click()
+  expect((await downloadPromise).suggestedFilename()).toMatch(/\.icon-project$/)
+})
