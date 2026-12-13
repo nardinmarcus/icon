@@ -136,3 +136,27 @@ test('shows Icon Doctor details without a nested scroll box in the Inspector', a
   const metrics = await details.evaluate((element) => ({ scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }))
   expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1)
 })
+
+// #328: dragging a corner shows the live scale next to the pointer.
+test('shows the live scale while a corner handle is dragged', async ({ page }) => {
+  await loadSampleAt1440(page)
+  const handle = page.locator('[data-corner="se"]')
+  const box = await handle.boundingBox()
+  if (!box) throw new Error('Scale handle is missing.')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x - 10, box.y - 10, { steps: 4 })
+  await expect(page.locator('[data-stage-readout]')).toHaveText(/^\d+%$/)
+  await page.mouse.up()
+  await expect(page.locator('[data-stage-readout]')).toHaveCount(0)
+})
+
+// #328: the Home Screen view shows an app-sized icon among neighbours, not a full-bleed square.
+test('shows an app-sized icon in the Home Screen view', async ({ page }) => {
+  await loadSampleAt1440(page)
+  await page.getByRole('radio', { name: 'Home Screen' }).click()
+  const scene = await page.getByTestId('home-screen-scene').boundingBox()
+  const icon = await page.getByRole('img', { name: 'Rendered icon preview' }).boundingBox()
+  if (!scene || !icon) throw new Error('Home Screen scene is missing.')
+  expect(icon.width).toBeLessThan(scene.width * 0.6)
+})

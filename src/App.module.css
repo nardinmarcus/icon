@@ -1626,10 +1626,39 @@
 
 .artifactGallerySummary [data-target-status] {
   flex: none;
-  color: var(--color-action);
+  /* A status, not a button: neutral text, no action colour (#328). */
+  color: var(--color-text-secondary);
   font-size: var(--type-micro);
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.artifactGallerySummary [data-target-status='ready'] {
+  color: var(--color-success);
+}
+
+/* Show that the summary opens the file list (#328). */
+.artifactGallerySummary {
+  list-style: none;
+}
+
+.artifactGallerySummary::-webkit-details-marker {
+  display: none;
+}
+
+.artifactGallerySummary::after {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--space-2);
+  border-right: 1.5px solid var(--color-text-secondary);
+  border-bottom: 1.5px solid var(--color-text-secondary);
+  content: '';
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform var(--motion-press, 120ms);
+}
+
+details[open] > .artifactGallerySummary::after {
+  transform: rotate(-135deg) translateY(-2px);
 }
 
 .artifactGalleryBody {

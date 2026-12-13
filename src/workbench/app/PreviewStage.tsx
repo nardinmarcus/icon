@@ -160,6 +160,9 @@ export function PreviewStage({
                     onPointerDown={(event) => manipulation.onPointerDown(event, 'scale')}
                   />
                 ))}
+                {manipulation.dragging === 'scale' ? (
+                  <span className={styles.manipulationReadout} data-stage-readout="">{`${Math.round(manipulation.scale * 100)}%`}</span>
+                ) : null}
               </span>
             ) : null)}
           </div>
