@@ -4123,7 +4123,7 @@ describe('App', () => {
     expect(within(gallery).getByText('这里显示你正在预览的平台的文件。ZIP 会包含所有已启用的平台。', { exact: true })).toBeVisible()
     expect(within(gallery).getByText('Android · 2 个文件')).toBeVisible()
     expect(within(gallery).getByText('ZIP 内容：Android 2 · iOS 1 · Web 1')).toBeVisible()
-    expect(within(gallery).getByText('已编译', { exact: true })).toBeVisible()
+    expect(within(gallery).getByText('已生成', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
     fireEvent.click(screen.getByRole('button', { name: 'EN' }))
 

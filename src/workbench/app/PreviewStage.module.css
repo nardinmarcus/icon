@@ -192,6 +192,20 @@
 .manipulationHandle[data-corner='sw'] { bottom: -8px; left: -8px; cursor: nesw-resize; }
 .manipulationHandle[data-corner='se'] { right: -8px; bottom: -8px; cursor: nwse-resize; }
 
+.manipulationReadout {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-surface-raised);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .manipulationHint {
   margin: 0;
   color: var(--color-text-tertiary);

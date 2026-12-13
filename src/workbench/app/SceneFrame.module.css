@@ -104,7 +104,10 @@
 
 .homeScreenScene .previewSurface {
   z-index: 1;
-  width: 100%;
+  /* An app icon among neighbours, not a full-bleed square (#328). */
+  width: min(46%, 200px);
+  overflow: hidden;
+  border-radius: 22%;
 }
 
 .homeScreenContext {
@@ -145,6 +148,10 @@
 }
 
 .canvasPrecision {
+  /* Stays legible over the construction lines that extend past the icon (#328). */
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-frosted);
   color: var(--color-text-secondary);
 }
 

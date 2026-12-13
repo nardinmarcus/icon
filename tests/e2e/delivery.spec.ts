@@ -1690,13 +1690,14 @@ test('shows fixture-backed calibration guides only in supported Live Preview con
   expect((canvasLegendBox?.y ?? 0) + (canvasLegendBox?.height ?? 0)).toBeLessThanOrEqual(canvasPreviewNoteBox?.y ?? 0)
   await page.getByRole('radio', { name: 'Home Screen' }).click()
   await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toBeVisible()
+  const homeSurfaceBox = await surface.boundingBox()
 
   await control.click()
   await expect(control).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByRole('group', { name: 'Android Adaptive calibration guides' })).toHaveCount(0)
   const guidesOffSurfaceBox = await surface.boundingBox()
-  expect(Math.abs((guidesOffSurfaceBox?.width ?? 0) - (surfaceBox?.width ?? 0))).toBeLessThanOrEqual(0.001)
-  expect(Math.abs((guidesOffSurfaceBox?.height ?? 0) - (surfaceBox?.height ?? 0))).toBeLessThanOrEqual(0.001)
+  expect(Math.abs((guidesOffSurfaceBox?.width ?? 0) - (homeSurfaceBox?.width ?? 0))).toBeLessThanOrEqual(0.001)
+  expect(Math.abs((guidesOffSurfaceBox?.height ?? 0) - (homeSurfaceBox?.height ?? 0))).toBeLessThanOrEqual(0.001)
   await control.click()
   await expect(control).toHaveAttribute('aria-pressed', 'true')
 

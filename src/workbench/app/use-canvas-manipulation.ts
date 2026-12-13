@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { ForegroundNumericField } from './recipe-numeric'
 
 export type CanvasManipulationMode = 'move' | 'scale'
@@ -7,6 +7,9 @@ type Foreground = Readonly<{ scale: number; positionX: number; positionY: number
 
 export type CanvasManipulation = Readonly<{
   hint: string
+  /** The gesture in progress, so the stage can show a live readout next to the pointer. */
+  dragging: CanvasManipulationMode | undefined
+  scale: number
   /** Foreground bounds as fractions of the canvas, matching the preview render plan (safe-zone ratio 1). */
   bounds: Readonly<{ left: number; top: number; size: number }>
   onPointerDown: (event: ReactPointerEvent<HTMLElement>, mode: CanvasManipulationMode) => void
@@ -52,6 +55,7 @@ export function useCanvasManipulation({
   onGestureStart: () => void
 }>): CanvasManipulation | undefined {
   const gestureRef = useRef<Gesture | undefined>(undefined)
+  const [dragging, setDragging] = useState<CanvasManipulationMode | undefined>(undefined)
   const callbacksRef = useRef({ onChange, onGestureEnd })
 
   useEffect(() => {
@@ -96,6 +100,7 @@ export function useCanvasManipulation({
       if (latest) applyMove(latest)
       latest = undefined
       gestureRef.current = undefined
+      setDragging(undefined)
       callbacksRef.current.onGestureEnd()
     }
     window.addEventListener('pointermove', handleMove)
@@ -113,6 +118,7 @@ export function useCanvasManipulation({
   useEffect(() => {
     if (active || !gestureRef.current) return
     gestureRef.current = undefined
+    setDragging(undefined)
     callbacksRef.current.onGestureEnd()
   }, [active])
 
@@ -120,6 +126,8 @@ export function useCanvasManipulation({
 
   return {
     hint,
+    dragging,
+    scale: foreground.scale,
     bounds: foregroundBounds(foreground),
     onPointerDown: (event, mode) => {
       if (event.button !== 0 || gestureRef.current) return
@@ -147,6 +155,7 @@ export function useCanvasManipulation({
         startDistance: Math.hypot(event.clientX - centerX, event.clientY - centerY),
         foreground,
       }
+      setDragging(mode)
       onGestureStart()
     },
   }
