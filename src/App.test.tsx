@@ -1716,7 +1716,8 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 800)))
     expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
-    expect(beforeUnloadPrevented()).toBe(true)
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(false), { timeout: 3_000 })
+    const leaveWarningBefore = beforeUnloadPrevented()
     recoverySave.mockClear()
     const doctorBefore = screen.getByLabelText('Android diagnostic').textContent
     const storageBefore = Array.from({ length: window.localStorage.length }, (_, index) => {
@@ -1740,8 +1741,8 @@ describe('App', () => {
       const key = window.localStorage.key(index)
       return key ? [key, window.localStorage.getItem(key)] : undefined
     }).filter(Boolean)).toEqual(storageBefore)
-    expect(beforeUnloadPrevented()).toBe(true)
-  })
+    expect(beforeUnloadPrevented()).toBe(leaveWarningBefore)
+  }, 10_000)
 
   it.each([
     ['rejected', 'System sharing was not allowed · use Save Project to keep this project', false],
@@ -1830,13 +1831,52 @@ describe('App', () => {
     expect(beforeUnloadPrevented()).toBe(false)
   })
 
-  it('keeps recovered autosave work dirty until a formal project Save', async () => {
+  it('stops warning on leave once unsaved work is confirmed in persistent recovery', async () => {
     const { service, save } = memoryRecovery()
     const { container } = render(<App recovery={service} />)
     await uploadSvg(container, 'recovery-is-not-save')
 
-    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 1_500 })
+    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 3_000 })
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(false), { timeout: 3_000 })
+    // Recovery is not a formal Save: the project still offers Save Project.
+    expect(screen.getByRole('button', { name: 'Save Project' })).toBeEnabled()
+
+    // Inside the autosave debounce a refresh would lose the edit.
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
     expect(beforeUnloadPrevented()).toBe(true)
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(false), { timeout: 3_000 })
+  }, 10_000)
+
+  it('keeps warning on leave when recovery falls back to memory or fails', async () => {
+    const { service, save } = memoryRecovery()
+    save.mockImplementation(async () => ({
+      mode: 'memory' as const,
+      warning: 'Automatic recovery is unavailable after refresh; save a project file to keep your work.',
+    }) as never)
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'recovery-memory-only')
+    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 3_000 })
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 50)))
+    expect(beforeUnloadPrevented()).toBe(true)
+
+    save.mockClear()
+    save.mockImplementation(async () => { throw new Error('quota') })
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 3_000 })
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 50)))
+    expect(beforeUnloadPrevented()).toBe(true)
+  }, 10_000)
+
+  it('does not warn on leave for a project just restored from persistent recovery', async () => {
+    const selected = await sourceExampleCatalog.select('orbit')
+    const saved = await iconProject.saveIconProject(createDefaultProject(selected.source, selected.origin))
+    const restored = await iconProject.openIconProject(saved.bytes)
+    const { service } = memoryRecovery()
+    vi.mocked(service.load).mockResolvedValue({ mode: 'indexeddb', project: restored })
+    render(<App recovery={service} />)
+
+    await screen.findByText(/Restored recovery snapshot/)
+    expect(beforeUnloadPrevented()).toBe(false)
   })
 
   it('warns for an unapplied Text draft', () => {
@@ -2607,6 +2647,8 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'scenario-gallery')
     await waitFor(() => expect(save).toHaveBeenCalled())
+    // Let autosave confirm the project in persistent recovery so the leave warning is stable.
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(false), { timeout: 3_000 })
     save.mockClear()
 
     const authorityBeforeSelection = {
@@ -2677,7 +2719,7 @@ describe('App', () => {
     expect(within(chineseGallery).getByText('选择场景只会改变此预览。')).toBeVisible()
     expect(within(chineseGallery).getByText('192/512px · 可遮罩 · 80% 安全区', { exact: false })).toBeVisible()
     expect(save).not.toHaveBeenCalled()
-  })
+  }, 10_000)
 
   it('keeps disabled target scenarios visible but unavailable for Preview Context selection', async () => {
     const { container } = render(<App recovery={memoryRecovery().service} />)
@@ -5721,6 +5763,8 @@ describe('App', () => {
     await uploadSvg(container, `fix-${target}-${scope}`)
     await waitFor(() => expect(beforeUnloadPrevented()).toBe(true))
     await waitFor(() => expect(save).toHaveBeenCalledOnce())
+    // Let autosave confirm the project in persistent recovery so the leave warning is stable.
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(false), { timeout: 3_000 })
     const authorityBeforeFix = {
       beforeUnloadPrevented: beforeUnloadPrevented(),
       undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
@@ -5744,7 +5788,7 @@ describe('App', () => {
       undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
       recoverySaves: save.mock.calls.length,
     }).toEqual(authorityBeforeFix)
-  })
+  }, 10_000)
 
   it('fails closed when a mapped warning target is no longer enabled', async () => {
     const warning = testDoctorIssue({
@@ -5767,6 +5811,8 @@ describe('App', () => {
     await uploadSvg(container, 'fix-disabled-target')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Include Android in Preview and Download' }))
     expect(screen.getByRole('button', { name: 'Preview iOS' })).toHaveAttribute('aria-pressed', 'true')
+    // Let autosave confirm the project in persistent recovery so the leave warning is stable.
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(false), { timeout: 3_000 })
     const authorityBeforeFix = {
       beforeUnloadPrevented: beforeUnloadPrevented(),
       undoDisabled: screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
@@ -5787,7 +5833,7 @@ describe('App', () => {
       enabledTargets: screen.getAllByRole('checkbox', { name: /in Preview and Download/ })
         .map((checkbox) => (checkbox as HTMLInputElement).checked),
     }).toEqual(authorityBeforeFix)
-  })
+  }, 10_000)
 
   it('fails closed and restores Doctor item focus when the mapped control is missing', async () => {
     const warning = testDoctorIssue({
