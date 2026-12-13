@@ -16,6 +16,8 @@ An issue checkpoint is part of this tier. It does not require the full repositor
 E2E flake notes:
 
 - A Playwright E2E test that does not exercise offline delivery should run with `test.use({ serviceWorkers: 'block' })`. Under host load, Firefox can stall a reload that goes through a freshly activated service worker past the test timeout (#321).
+- Outside CI, Playwright reuses whatever server already listens on the E2E port. When several worktrees run E2E at the same time, give each its own port with `E2E_PORT=<port>` (default 4173), or one worktree silently tests another's build.
+- Desktop editors and the Inspector are on-demand sheets since #335. Open the sheet with `openWorkbenchSheet` (`tests/e2e/helpers/workbench-sheets.ts`) before touching a control in it; role locators ignore hidden sheets.
 - Playwright auto-accepts `beforeunload` dialogs when no handler is registered, and a cancelled navigation makes `reload()` throw rather than hang. A hanging `reload()` is therefore not a `beforeunload` race.
 
 ## 2. Pull-request verification

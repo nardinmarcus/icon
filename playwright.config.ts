@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// Parallel worktrees must not test each other's build: outside CI an existing
+// server on the port is reused, so give each worktree its own E2E_PORT.
+const e2ePort = Number(process.env.E2E_PORT ?? 4173)
+
 export default defineConfig({
   testDir: './tests/e2e',
   // iconify-offline.spec.ts is the #109 R5 direct-seam harness: it requires
@@ -18,7 +22,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: 'html',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: `http://127.0.0.1:${e2ePort}`,
     trace: 'retain-on-failure',
   },
   projects: [
@@ -36,8 +40,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173',
+    command: 'npm run preview -- --host 127.0.0.1 --strictPort --port ' + e2ePort,
     reuseExistingServer: !process.env.CI,
-    url: 'http://127.0.0.1:4173',
+    url: `http://127.0.0.1:${e2ePort}`,
   },
 })

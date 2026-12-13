@@ -437,7 +437,8 @@ export async function reloadFromStoppedServerOffline(
         )
         if (originFallbacks !== 0) throw new Error('Stopped origin received an uncontrolled navigation.')
         record('reload-document-observed')
-        await page.locator('[role="tab"]:not([disabled])').first().click({
+        // Source tabs live in an on-demand sheet now, so probe an always-visible header control instead.
+        await page.locator('header button:not([disabled]):visible').first().click({
           trial: true,
           timeout: remainingFirefoxReloadMs(deadline),
         })
