@@ -2323,6 +2323,8 @@
 @media (min-width: 1180px) {
   .shell {
     position: relative;
+    /* Reserve the floating app bar's row so system notices flow below it (#341). */
+    padding-top: 72px;
     background: var(--wall-bg);
   }
 
@@ -2346,15 +2348,19 @@
     pointer-events: auto;
   }
 
+  /* The workspace is the containing block for the wall, sheets, status line and dock,
+     so a visible system notice pushes them down instead of sitting under the app bar. */
   .workspace {
+    position: relative;
     display: block;
-    height: 100%;
+    height: auto;
+    min-height: 0;
     flex: 1 1 auto;
   }
 
   .wall {
     position: absolute;
-    inset: 72px var(--space-4) 104px;
+    inset: 0 var(--space-4) 104px;
     display: grid;
     grid-template-columns: clamp(400px, 34vw, 560px) minmax(0, 1fr);
     gap: var(--space-3);
@@ -2701,7 +2707,7 @@
     right: var(--space-4);
     bottom: 104px;
     display: none;
-    max-height: calc(100% - 72px - 104px);
+    max-height: calc(100% - 104px);
     overflow-y: auto;
     overscroll-behavior: contain;
     border: 0;

@@ -76,6 +76,19 @@
   opacity: 0.45;
 }
 
+/* Desktop: a floating card between the app bar and the scene wall (#341). */
+@media (min-width: 1180px) {
+  .systemNotice {
+    position: relative;
+    z-index: 36;
+    margin: 0 var(--space-4) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-radius: 14px;
+    box-shadow: var(--shadow-float);
+  }
+}
+
 @media (max-width: 599px) {
   .systemNotice {
     align-items: stretch;
