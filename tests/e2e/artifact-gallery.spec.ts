@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Download, type Page } from '@playwright/test'
 import { openDownloadReview } from './helpers/download-flow'
+import { openWorkbenchSheet } from './helpers/workbench-sheets'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 
@@ -66,6 +67,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function selectOrbitSample(page: Page): Promise<void> {
+  await openWorkbenchSheet(page, 'Source')
   await page.getByRole('tab', { name: 'Image' }).click()
   await page.getByRole('button', { name: 'Try a sample' }).click()
   await expect(page.getByRole('group', { name: 'Current source' })).toContainText('Orbit')
@@ -289,6 +291,7 @@ async function saveProjectBytes(page: Page): Promise<Buffer> {
 async function establishOrbitRecovery(page: Page): Promise<void> {
   await page.goto('/')
   await selectOrbitSample(page)
+  await openWorkbenchSheet(page, 'Icon Doctor')
   const gallery = page.getByRole('region', { name: 'Generated files' })
   await expect(gallery).toBeVisible()
   await expect(gallery).toHaveAttribute('data-gallery-phase', 'prepared')
@@ -296,8 +299,10 @@ async function establishOrbitRecovery(page: Page): Promise<void> {
 }
 
 async function expectReloadedAttemptPreparing(page: Page): Promise<ReturnType<Page['getByRole']>> {
-  const gallery = page.getByRole('region', { name: 'Generated files' })
-  await expect(gallery).toBeVisible()
+  await openWorkbenchSheet(page, 'Icon Doctor')
+  await expect(page.getByRole('region', { name: 'Generated files' })).toBeVisible()
+  // State checks below keep working while other dock sheets take the shared slot.
+  const gallery = page.getByRole('region', { name: 'Generated files', includeHidden: true })
   await expect(gallery).toHaveAttribute('data-attempt-id', /^delivery-attempt-/)
   await expect(gallery).toHaveAttribute('data-manifest-revision', /^\d+$/)
   await expect(gallery).toHaveAttribute('data-gallery-phase', 'preparing')
@@ -485,9 +490,10 @@ test('rejects the real recovered Orbit prepare through the source-examples diges
 
 test('cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs', async ({ page }) => {
   await establishOrbitRecovery(page)
-  const effectGroup = page.getByRole('group', { name: 'Effect' })
-  const noEffect = effectGroup.getByRole('radio', { name: 'None', exact: true })
-  const dropShadow = effectGroup.getByRole('radio', { name: 'Drop Shadow', exact: true })
+  await openWorkbenchSheet(page, 'Foreground')
+  const effectGroup = page.getByRole('group', { name: 'Effect', includeHidden: true })
+  const noEffect = effectGroup.getByRole('radio', { name: 'None', exact: true, includeHidden: true })
+  const dropShadow = effectGroup.getByRole('radio', { name: 'Drop Shadow', exact: true, includeHidden: true })
   await expect(noEffect).toBeChecked()
   const projectBytes = await saveProjectBytes(page)
   await effectGroup.getByText('Drop Shadow', { exact: true }).click()
@@ -508,6 +514,7 @@ test('cancels obsolete Artifact Gallery work across rapid target switching, Open
   }
   await expect(dropShadow).toBeChecked()
 
+  await openWorkbenchSheet(page, 'Targets')
   await page.getByRole('button', { name: 'Preview Android' }).click()
   await expect(page.getByRole('button', { name: 'Preview Android' })).toHaveAttribute('aria-pressed', 'true')
   await expect(gallery).toHaveAttribute('data-attempt-id', obsoleteAttemptId)

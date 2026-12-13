@@ -53,7 +53,6 @@
   left: var(--space-4);
   margin: 0;
   color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
   font-size: var(--type-micro);
 }
 
@@ -81,7 +80,7 @@
   border: 0;
   border-radius: var(--radius-container);
   background: var(--color-surface-raised);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 6%);
+  box-shadow: 0 8px 24px rgb(28 43 69 / 6%);
 }
 
 .comparePaneHeading {
@@ -106,7 +105,6 @@
   overflow: hidden;
   grid-column: 1 / -1;
   color: var(--color-text-secondary);
-  font-family: var(--font-mono);
   font-size: var(--type-micro);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -168,4 +166,44 @@
   font-family: var(--font-mono);
   font-size: var(--type-micro);
   color: var(--color-text-tertiary);
+}
+
+.manipulationFrame {
+  position: absolute;
+  z-index: 2;
+  border: 1.5px solid var(--color-measure);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.manipulationHandle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--color-measure);
+  border-radius: 4px;
+  background: var(--color-surface-raised);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.manipulationHandle[data-corner='nw'] { top: -8px; left: -8px; cursor: nwse-resize; }
+.manipulationHandle[data-corner='ne'] { top: -8px; right: -8px; cursor: nesw-resize; }
+.manipulationHandle[data-corner='sw'] { bottom: -8px; left: -8px; cursor: nesw-resize; }
+.manipulationHandle[data-corner='se'] { right: -8px; bottom: -8px; cursor: nwse-resize; }
+
+.manipulationHint {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-micro);
+  text-align: center;
+}
+
+:global(canvas):has(~ .manipulationFrame) {
+  cursor: grab;
+  touch-action: none;
+}
+
+:global(canvas):has(~ .manipulationFrame):active {
+  cursor: grabbing;
 }

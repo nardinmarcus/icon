@@ -387,7 +387,9 @@ export function ForegroundPanel({
               ? wt('foreground.effect.monochromeHelp')
               : activeScope === 'play-store'
                 ? wt('foreground.effect.playStoreHelp')
-                : wt('foreground.effect.maskableHelp')}
+                : activeScope === 'dark' || activeScope === 'tinted'
+                  ? wt('foreground.effect.iosAppearanceHelp')
+                  : wt('foreground.effect.maskableHelp')}
           </small>
         )}
       </div>

@@ -1,157 +1,322 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-08-13T10:18:05Z",
+  "generatedAt": "2026-12-12T12:27:39.169502Z",
   "title": "Design System: Icon",
   "extensions": {
     "colorMeta": {
-      "canvas": { "role": "neutral", "displayName": "Mineral Canvas", "canonical": "#eeeff1", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
-      "surface": { "role": "neutral", "displayName": "Instrument Surface", "canonical": "#f7f8f9", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
-      "surface-raised": { "role": "neutral", "displayName": "Raised Paper", "canonical": "#ffffff", "tonalRamp": ["oklch(15% 0 0)", "oklch(27% 0 0)", "oklch(39% 0 0)", "oklch(51% 0 0)", "oklch(63% 0 0)", "oklch(75% 0 0)", "oklch(87% 0 0)", "oklch(95% 0 0)"] },
-      "surface-subtle": { "role": "neutral", "displayName": "Subtle Instrument", "canonical": "#f2f3f4", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
-      "surface-sunken": { "role": "neutral", "displayName": "Sunken Mineral", "canonical": "#e3e5e8", "tonalRamp": ["oklch(15% 0.008 255)", "oklch(27% 0.008 255)", "oklch(39% 0.008 255)", "oklch(51% 0.008 255)", "oklch(63% 0.008 255)", "oklch(75% 0.008 255)", "oklch(87% 0.008 255)", "oklch(95% 0.008 255)"] },
-      "preview-well": { "role": "neutral", "displayName": "Preview Well", "canonical": "#121316", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
-      "ink": { "role": "neutral", "displayName": "Ledger Ink", "canonical": "#121316", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
-      "text": { "role": "neutral", "displayName": "Operational Text", "canonical": "rgb(18 19 22 / 88%)", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
-      "text-secondary": { "role": "neutral", "displayName": "Secondary Graphite", "canonical": "#5d616a", "tonalRamp": ["oklch(15% 0.016 260)", "oklch(27% 0.016 260)", "oklch(39% 0.016 260)", "oklch(51% 0.016 260)", "oklch(63% 0.016 260)", "oklch(75% 0.016 260)", "oklch(87% 0.016 260)", "oklch(95% 0.016 260)"] },
-      "text-tertiary": { "role": "neutral", "displayName": "Tertiary Graphite", "canonical": "#8b909a", "tonalRamp": ["oklch(15% 0.014 260)", "oklch(27% 0.014 260)", "oklch(39% 0.014 260)", "oklch(51% 0.014 260)", "oklch(63% 0.014 260)", "oklch(75% 0.014 260)", "oklch(87% 0.014 260)", "oklch(95% 0.014 260)"] },
-      "hairline": { "role": "neutral", "displayName": "Ledger Hairline", "canonical": "#d5d7dc", "tonalRamp": ["oklch(15% 0.008 255)", "oklch(27% 0.008 255)", "oklch(39% 0.008 255)", "oklch(51% 0.008 255)", "oklch(63% 0.008 255)", "oklch(75% 0.008 255)", "oklch(87% 0.008 255)", "oklch(95% 0.008 255)"] },
-      "hairline-strong": { "role": "neutral", "displayName": "Strong Ledger Hairline", "canonical": "#b9bdc5", "tonalRamp": ["oklch(15% 0.012 255)", "oklch(27% 0.012 255)", "oklch(39% 0.012 255)", "oklch(51% 0.012 255)", "oklch(63% 0.012 255)", "oklch(75% 0.012 255)", "oklch(87% 0.012 255)", "oklch(95% 0.012 255)"] },
-      "measure": { "role": "primary", "displayName": "Measure Cyan", "canonical": "#0b7a8a", "tonalRamp": ["oklch(15% 0.055 205)", "oklch(27% 0.07 205)", "oklch(39% 0.085 205)", "oklch(51% 0.1 205)", "oklch(63% 0.09 205)", "oklch(75% 0.075 205)", "oklch(87% 0.05 205)", "oklch(95% 0.025 205)"] },
-      "measure-hover": { "role": "primary", "displayName": "Deep Measure Cyan", "canonical": "#095f6b", "tonalRamp": ["oklch(15% 0.05 205)", "oklch(27% 0.065 205)", "oklch(39% 0.08 205)", "oklch(51% 0.09 205)", "oklch(63% 0.08 205)", "oklch(75% 0.065 205)", "oklch(87% 0.045 205)", "oklch(95% 0.02 205)"] },
-      "action-fill": { "role": "primary", "displayName": "Ink Action", "canonical": "#121316", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
-      "success": { "role": "tertiary", "displayName": "Ready Green", "canonical": "#1f7a45", "tonalRamp": ["oklch(15% 0.06 150)", "oklch(27% 0.08 150)", "oklch(39% 0.1 150)", "oklch(51% 0.12 150)", "oklch(63% 0.105 150)", "oklch(75% 0.085 150)", "oklch(87% 0.055 150)", "oklch(95% 0.025 150)"] },
-      "warning": { "role": "tertiary", "displayName": "Review Amber", "canonical": "#8a4b00", "tonalRamp": ["oklch(15% 0.07 65)", "oklch(27% 0.09 65)", "oklch(39% 0.11 65)", "oklch(51% 0.13 65)", "oklch(63% 0.115 65)", "oklch(75% 0.09 65)", "oklch(87% 0.06 65)", "oklch(95% 0.03 65)"] },
-      "error": { "role": "tertiary", "displayName": "Blocking Red", "canonical": "#c0172a", "tonalRamp": ["oklch(15% 0.08 25)", "oklch(27% 0.12 25)", "oklch(39% 0.16 25)", "oklch(51% 0.2 25)", "oklch(63% 0.17 25)", "oklch(75% 0.13 25)", "oklch(87% 0.08 25)", "oklch(95% 0.04 25)"] },
-      "measure-soft": { "role": "primary", "displayName": "Measure Wash", "canonical": "rgb(11 122 138 / 14%)", "tonalRamp": ["oklch(15% 0.03 205)", "oklch(27% 0.04 205)", "oklch(39% 0.05 205)", "oklch(51% 0.06 205)", "oklch(63% 0.05 205)", "oklch(75% 0.04 205)", "oklch(87% 0.025 205)", "oklch(95% 0.012 205)"] },
-      "on-action-fill": { "role": "neutral", "displayName": "Mineral on Ink", "canonical": "#eeeff1", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
-      "dark-canvas": { "role": "neutral", "displayName": "Dark Mineral Canvas", "canonical": "#121316", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
-      "dark-surface": { "role": "neutral", "displayName": "Dark Instrument Surface", "canonical": "#1a1b1e", "tonalRamp": ["oklch(15% 0.01 260)", "oklch(27% 0.01 260)", "oklch(39% 0.01 260)", "oklch(51% 0.01 260)", "oklch(63% 0.01 260)", "oklch(75% 0.01 260)", "oklch(87% 0.01 260)", "oklch(95% 0.01 260)"] },
-      "dark-surface-raised": { "role": "neutral", "displayName": "Dark Raised Surface", "canonical": "#24262b", "tonalRamp": ["oklch(15% 0.012 260)", "oklch(27% 0.012 260)", "oklch(39% 0.012 260)", "oklch(51% 0.012 260)", "oklch(63% 0.012 260)", "oklch(75% 0.012 260)", "oklch(87% 0.012 260)", "oklch(95% 0.012 260)"] },
-      "dark-surface-subtle": { "role": "neutral", "displayName": "Dark Subtle Surface", "canonical": "#202227", "tonalRamp": ["oklch(15% 0.012 260)", "oklch(27% 0.012 260)", "oklch(39% 0.012 260)", "oklch(51% 0.012 260)", "oklch(63% 0.012 260)", "oklch(75% 0.012 260)", "oklch(87% 0.012 260)", "oklch(95% 0.012 260)"] },
-      "dark-surface-sunken": { "role": "neutral", "displayName": "Dark Sunken Surface", "canonical": "#0c0d0f", "tonalRamp": ["oklch(15% 0.008 260)", "oklch(27% 0.008 260)", "oklch(39% 0.008 260)", "oklch(51% 0.008 260)", "oklch(63% 0.008 260)", "oklch(75% 0.008 260)", "oklch(87% 0.008 260)", "oklch(95% 0.008 260)"] },
-      "dark-ink": { "role": "neutral", "displayName": "Dark Ledger Ink", "canonical": "#eeeff1", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
-      "dark-text": { "role": "neutral", "displayName": "Dark Operational Text", "canonical": "rgb(238 239 241 / 88%)", "tonalRamp": ["oklch(15% 0.006 255)", "oklch(27% 0.006 255)", "oklch(39% 0.006 255)", "oklch(51% 0.006 255)", "oklch(63% 0.006 255)", "oklch(75% 0.006 255)", "oklch(87% 0.006 255)", "oklch(95% 0.006 255)"] },
-      "dark-text-secondary": { "role": "neutral", "displayName": "Dark Secondary Graphite", "canonical": "#aeb2ba", "tonalRamp": ["oklch(15% 0.012 255)", "oklch(27% 0.012 255)", "oklch(39% 0.012 255)", "oklch(51% 0.012 255)", "oklch(63% 0.012 255)", "oklch(75% 0.012 255)", "oklch(87% 0.012 255)", "oklch(95% 0.012 255)"] },
-      "dark-hairline": { "role": "neutral", "displayName": "Dark Ledger Hairline", "canonical": "#303239", "tonalRamp": ["oklch(15% 0.012 260)", "oklch(27% 0.012 260)", "oklch(39% 0.012 260)", "oklch(51% 0.012 260)", "oklch(63% 0.012 260)", "oklch(75% 0.012 260)", "oklch(87% 0.012 260)", "oklch(95% 0.012 260)"] },
-      "dark-measure": { "role": "primary", "displayName": "Dark Measure Cyan", "canonical": "#45bdca", "tonalRamp": ["oklch(15% 0.055 205)", "oklch(27% 0.07 205)", "oklch(39% 0.085 205)", "oklch(51% 0.1 205)", "oklch(63% 0.09 205)", "oklch(75% 0.075 205)", "oklch(87% 0.05 205)", "oklch(95% 0.025 205)"] },
-      "dark-measure-hover": { "role": "primary", "displayName": "Light Measure Cyan", "canonical": "#76d3dc", "tonalRamp": ["oklch(15% 0.05 205)", "oklch(27% 0.065 205)", "oklch(39% 0.08 205)", "oklch(51% 0.09 205)", "oklch(63% 0.08 205)", "oklch(75% 0.065 205)", "oklch(87% 0.045 205)", "oklch(95% 0.02 205)"] },
-      "dark-measure-soft": { "role": "primary", "displayName": "Dark Measure Wash", "canonical": "rgb(69 189 202 / 16%)", "tonalRamp": ["oklch(15% 0.03 205)", "oklch(27% 0.04 205)", "oklch(39% 0.05 205)", "oklch(51% 0.06 205)", "oklch(63% 0.05 205)", "oklch(75% 0.04 205)", "oklch(87% 0.025 205)", "oklch(95% 0.012 205)"] },
-      "dark-success": { "role": "tertiary", "displayName": "Dark Ready Green", "canonical": "#53b979", "tonalRamp": ["oklch(15% 0.06 150)", "oklch(27% 0.08 150)", "oklch(39% 0.1 150)", "oklch(51% 0.12 150)", "oklch(63% 0.105 150)", "oklch(75% 0.085 150)", "oklch(87% 0.055 150)", "oklch(95% 0.025 150)"] },
-      "dark-warning": { "role": "tertiary", "displayName": "Dark Review Amber", "canonical": "#ffb14a", "tonalRamp": ["oklch(15% 0.07 65)", "oklch(27% 0.09 65)", "oklch(39% 0.11 65)", "oklch(51% 0.13 65)", "oklch(63% 0.115 65)", "oklch(75% 0.09 65)", "oklch(87% 0.06 65)", "oklch(95% 0.03 65)"] },
-      "dark-error": { "role": "tertiary", "displayName": "Dark Blocking Red", "canonical": "#ff7f8c", "tonalRamp": ["oklch(15% 0.08 25)", "oklch(27% 0.12 25)", "oklch(39% 0.16 25)", "oklch(51% 0.2 25)", "oklch(63% 0.17 25)", "oklch(75% 0.13 25)", "oklch(87% 0.08 25)", "oklch(95% 0.04 25)"] }
+      "night-ink": {
+        "role": "primary",
+        "displayName": "Night Ink",
+        "tonalRamp": [
+          "#121d31",
+          "#1c2b45",
+          "#33445c",
+          "#4a5c74",
+          "#5f7189",
+          "#8fa4bb",
+          "#b9cbde",
+          "#edf3f9"
+        ]
+      },
+      "munich-blue": {
+        "role": "primary",
+        "displayName": "Munich Blue",
+        "tonalRamp": [
+          "#123150",
+          "#1a4673",
+          "#1f5a91",
+          "#2a6fae",
+          "#3f8fd2",
+          "#7db8ec",
+          "#a5cff4",
+          "#e3f0fb"
+        ]
+      },
+      "measure-text": {
+        "role": "primary",
+        "displayName": "Measure Text",
+        "tonalRamp": [
+          "#123150",
+          "#1a4673",
+          "#1f5a91",
+          "#2a6fae",
+          "#3f8fd2",
+          "#7db8ec",
+          "#a5cff4",
+          "#e3f0fb"
+        ]
+      },
+      "rail": {
+        "role": "neutral",
+        "displayName": "Rail Sky",
+        "tonalRamp": [
+          "#121d31",
+          "#1c2b45",
+          "#33445c",
+          "#4a5c74",
+          "#5f7189",
+          "#8fa4bb",
+          "#b9cbde",
+          "#edf3f9"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Sheet",
+        "tonalRamp": [
+          "#121d31",
+          "#1c2b45",
+          "#33445c",
+          "#4a5c74",
+          "#5f7189",
+          "#8fa4bb",
+          "#b9cbde",
+          "#edf3f9"
+        ]
+      },
+      "sheet-well": {
+        "role": "neutral",
+        "displayName": "Sheet Well",
+        "tonalRamp": [
+          "#121d31",
+          "#1c2b45",
+          "#33445c",
+          "#4a5c74",
+          "#5f7189",
+          "#8fa4bb",
+          "#b9cbde",
+          "#edf3f9"
+        ]
+      },
+      "platform-android": {
+        "role": "tertiary",
+        "displayName": "Android Green"
+      },
+      "platform-ios": {
+        "role": "tertiary",
+        "displayName": "iOS Blue"
+      },
+      "platform-web": {
+        "role": "tertiary",
+        "displayName": "Web Orange"
+      },
+      "platform-macos": {
+        "role": "tertiary",
+        "displayName": "macOS Silver"
+      }
     },
     "typographyMeta": {
-      "display": { "displayName": "Display", "purpose": "Empty-state and document-scale headings." },
-      "title": { "displayName": "Title", "purpose": "Dialog and public-document titles." },
-      "headline": { "displayName": "Headline", "purpose": "Brand, panel, and Live Preview headings." },
-      "body": { "displayName": "Body", "purpose": "Operational explanations and reading copy." },
-      "control": { "displayName": "Control", "purpose": "Buttons, fields, tabs, and platform labels." },
-      "caption": { "displayName": "Caption", "purpose": "Secondary context and compact metadata." },
-      "mono": { "displayName": "Ledger Mono", "purpose": "IDs, paths, hashes, dimensions, phases, and counts." }
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "Brand name beside the four-quadrant glyph."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Panel titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Rail section titles."
+      },
+      "measure": {
+        "displayName": "Measure",
+        "purpose": "Numbers, codes, hex, pixel sizes only."
+      }
     },
     "shadows": [
-      { "name": "product-exhibit", "value": "rgb(0 0 0 / 42%) 0 18px 40px -12px", "purpose": "The icon specimen inside the preview world." },
-      { "name": "popover-ambient", "value": "0 12px 32px rgb(0 0 0 / 12%)", "purpose": "Menus temporarily floating over workbench content." },
-      { "name": "review-lift", "value": "0 18px 60px rgb(0 0 0 / 24%)", "purpose": "Download Review above the workbench." }
+      {
+        "name": "specimen",
+        "value": "rgb(28 43 69 / 34%) 0 22px 44px -14px",
+        "purpose": "The rendered icon and empty intake on the sheet."
+      },
+      {
+        "name": "float",
+        "value": "rgb(28 43 69 / 14%) 0 10px 28px -10px, rgb(28 43 69 / 9%) 0 1px 3px",
+        "purpose": "Every floating card and chip on the command canvas."
+      },
+      {
+        "name": "popover",
+        "value": "rgb(28 43 69 / 16%) 0 12px 32px -6px",
+        "purpose": "Menus and the overlaid inspector."
+      },
+      {
+        "name": "segment-lift",
+        "value": "0 1px 3px rgb(28 43 69 / 14%)",
+        "purpose": "Selected segment in segmented controls."
+      },
+      {
+        "name": "tile-hover",
+        "value": "0 6px 16px -8px rgb(28 43 69 / 30%)",
+        "purpose": "Scenario tile hover."
+      }
     ],
     "motion": [
-      { "name": "press", "value": "120ms cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Subtle pressed feedback." },
-      { "name": "color", "value": "150ms ease", "purpose": "Background, border, and text state changes." },
-      { "name": "popover", "value": "180ms cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Popover entrances." },
-      { "name": "panel", "value": "200ms cubic-bezier(0.77, 0, 0.175, 1)", "purpose": "Panels and dialogs; reduced motion resolves to zero." }
+      {
+        "name": "press",
+        "value": "120ms cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Button press and switch thumb."
+      },
+      {
+        "name": "color",
+        "value": "150ms ease",
+        "purpose": "Colour and shadow state changes."
+      },
+      {
+        "name": "panel",
+        "value": "200ms cubic-bezier(0.77, 0, 0.175, 1)",
+        "purpose": "Inspector collapse."
+      }
     ],
     "breakpoints": [
-      { "name": "mobile-compact", "value": "479px" },
-      { "name": "mobile-wide", "value": "599px" },
-      { "name": "single-column", "value": "1179px" },
-      { "name": "desktop-ledger", "value": "1180px" }
+      {
+        "name": "mobile",
+        "value": "479px"
+      },
+      {
+        "name": "compact",
+        "value": "767px"
+      },
+      {
+        "name": "touch",
+        "value": "1024px"
+      },
+      {
+        "name": "desktop",
+        "value": "1180px"
+      }
     ]
   },
   "components": [
     {
-      "name": "Primary Download Button",
+      "name": "Download ZIP",
       "kind": "button",
-      "refersTo": "button-primary",
-      "description": "The unique filled action for Download or Compile confirmation.",
-      "html": "<button class=\"ds-btn-primary\">Download ZIP</button>",
-      "css": ".ds-btn-primary { min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius-utility, 8px); background: var(--color-action-fill, #121316); color: var(--color-on-action-fill, #eeeff1); font: 700 14px/1.43 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif; cursor: pointer; transition: background 150ms ease, transform 120ms cubic-bezier(.23,1,.32,1); } .ds-btn-primary:hover { background: var(--color-action-hover, #095f6b); } .ds-btn-primary:active { transform: scale(.99); } .ds-btn-primary:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+      "refersTo": "button-download",
+      "description": "The single filled primary action.",
+      "html": "<button class=\"ds-btn-download\">Download ZIP</button>",
+      "css": ".ds-btn-download{min-height:32px;padding:0 16px;border:0;border-radius:8px;background:var(--color-action-fill,#1c2b45);color:var(--color-on-action-fill,#fff);font:700 14px -apple-system,sans-serif;cursor:pointer;transition:background 150ms ease}.ds-btn-download:hover{background:var(--color-action-hover,#1f5a91)}.ds-btn-download:focus-visible{outline:2px solid var(--color-action,#2a6fae);outline-offset:3px}"
     },
     {
-      "name": "Secondary Button",
+      "name": "Soft Button",
       "kind": "button",
-      "refersTo": "button-secondary",
-      "description": "Quiet operational actions such as Save, Cancel, and Show details.",
-      "html": "<button class=\"ds-btn-secondary\">Show details</button>",
-      "css": ".ds-btn-secondary { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-hairline-strong, #b9bdc5); border-radius: var(--radius-control, 11px); background: var(--color-surface, #f7f8f9); color: var(--color-ink, #121316); font: 650 14px/1.43 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif; cursor: pointer; } .ds-btn-secondary:hover { border-color: var(--color-action, #0b7a8a); color: var(--color-action, #0b7a8a); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+      "refersTo": "button-soft",
+      "description": "Secondary actions such as Show details.",
+      "html": "<button class=\"ds-btn-soft\">Show details</button>",
+      "css": ".ds-btn-soft{min-height:32px;padding:0 12px;border:0;border-radius:8px;background:var(--color-surface-subtle,#edf3f9);color:var(--color-action,#2a6fae);font:650 12px -apple-system,sans-serif;cursor:pointer}.ds-btn-soft:hover{background:var(--color-surface-sunken,#e4eef7)}.ds-btn-soft:focus-visible{outline:2px solid var(--color-action,#2a6fae);outline-offset:3px}"
     },
     {
-      "name": "Search Field",
-      "kind": "input",
-      "refersTo": "input",
-      "description": "A compact mineral field for catalog search and recipe values.",
-      "html": "<label class=\"ds-field\"><span>Search icons</span><input placeholder=\"Try home, star, or smile\"></label>",
-      "css": ".ds-field { display: grid; gap: 8px; color: var(--color-ink, #121316); font: 650 14px/1.43 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif; } .ds-field input { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-hairline-strong, #b9bdc5); border-radius: var(--radius-control, 11px); background: var(--color-surface, #f7f8f9); color: var(--color-ink, #121316); font-size: 16px; } .ds-field input:focus-visible { border-color: var(--color-action, #0b7a8a); outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 2px; }"
-    },
-    {
-      "name": "Source Tabs",
+      "name": "Segmented Control",
       "kind": "nav",
-      "description": "Four mutually exclusive Source modes in one compact control.",
-      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">Icons</button><button role=\"tab\">Image</button><button role=\"tab\">Text</button><button role=\"tab\">Examples</button></div>",
-      "css": ".ds-tabs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 2px; padding: 2px; border: 1px solid var(--color-hairline, #d5d7dc); border-radius: var(--radius-control, 11px); background: var(--color-surface, #f7f8f9); } .ds-tabs button { min-height: 44px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--color-text-secondary, #5d616a); font: 650 14px/1.25 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif; } .ds-tabs button[aria-selected='true'] { border-color: color-mix(in srgb, var(--color-action, #0b7a8a) 30%, var(--color-hairline, #d5d7dc)); background: var(--color-action-soft, rgb(11 122 138 / 14%)); color: var(--color-action, #0b7a8a); } .ds-tabs button:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+      "refersTo": "segmented-selected",
+      "description": "Appearance, locale and scene switches.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">System</button><button>Light</button><button>Dark</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:#edf3f9}.ds-seg button{min-height:26px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#5f7189;font:650 12px -apple-system,sans-serif;cursor:pointer}.ds-seg button:hover{color:#1c2b45}.ds-seg button[aria-pressed=true]{background:#fff;color:#1c2b45;box-shadow:0 1px 3px rgb(28 43 69/14%)}.ds-seg button:focus-visible{outline:2px solid #2a6fae;outline-offset:2px}"
     },
     {
-      "name": "Scenario Tile",
-      "kind": "card",
-      "refersTo": "scenario-tile",
-      "description": "A square index row for one governed Preview Context.",
-      "html": "<button class=\"ds-scenario\" aria-checked=\"true\" role=\"radio\"><span aria-hidden=\"true\"></span><strong>Adaptive</strong><small>Selected</small></button>",
-      "css": ".ds-scenario { display: grid; width: 100%; min-height: 76px; grid-template-columns: 28px minmax(0,1fr); align-items: center; gap: 0 8px; padding: 8px; border: 1px solid transparent; border-radius: 0; background: var(--color-canvas, #eeeff1); color: var(--color-ink, #121316); text-align: left; } .ds-scenario > span { width: 28px; height: 28px; grid-row: 1 / span 2; border: 1px solid currentColor; border-radius: 7px; background: color-mix(in srgb, var(--color-action, #0b7a8a) 18%, var(--color-surface, #f7f8f9)); } .ds-scenario strong { font-size: 12px; } .ds-scenario small { color: var(--color-text-secondary, #5d616a); font-size: 11px; } .ds-scenario[aria-checked='true'] { border-color: var(--color-ink, #121316); background: color-mix(in srgb, var(--color-action, #0b7a8a) 8%, var(--color-canvas, #eeeff1)); } .ds-scenario:hover { border-color: var(--color-hairline-strong, #b9bdc5); } .ds-scenario:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+      "name": "Rail Field",
+      "kind": "input",
+      "refersTo": "input-rail",
+      "description": "White borderless field on the rail tint.",
+      "html": "<div class=\"ds-rail\"><input class=\"ds-input\" value=\"73\"></div>",
+      "css": ".ds-rail{padding:16px;background:#e8f1fa}.ds-input{height:32px;padding:0 12px;border:0;border-radius:11px;background:#fff;color:#1c2b45;font:500 14px 'SF Mono',ui-monospace,monospace}.ds-input:focus-visible{outline:2px solid #2a6fae;outline-offset:3px}"
     },
     {
-      "name": "Status Chip",
-      "kind": "chip",
-      "description": "A compact provenance or scope label, never the sole state signal.",
-      "html": "<span class=\"ds-chip\">Preview only</span>",
-      "css": ".ds-chip { display: inline-flex; min-height: 22px; align-items: center; padding: 0 8px; border: 1px solid var(--color-hairline-strong, #b9bdc5); border-radius: var(--radius-pill, 999px); color: var(--color-text-secondary, #5d616a); font: 650 11px/1 'SF Mono', 'Cascadia Code', ui-monospace, monospace; } .ds-chip:hover { border-color: var(--color-action, #0b7a8a); } .ds-chip:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
-    },
-    {
-      "name": "Doctor Summary",
+      "name": "Platform Band",
       "kind": "custom",
-      "description": "Persistent readiness evidence using status color plus explicit text.",
-      "html": "<section class=\"ds-doctor\"><span class=\"ds-doctor-dot\" aria-hidden=\"true\"></span><div><strong>Icon Doctor</strong><small>Ready to validate</small></div><button>Show details</button></section>",
-      "css": ".ds-doctor { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 16px; border-top: 1px solid var(--color-hairline, #d5d7dc); background: var(--color-surface, #f7f8f9); color: var(--color-text, rgb(18 19 22 / 88%)); } .ds-doctor-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--color-text-tertiary, #8b909a); } .ds-doctor div { display: grid; min-width: 0; flex: 1; gap: 2px; } .ds-doctor strong { color: var(--color-ink, #121316); font-size: 14px; } .ds-doctor small { color: var(--color-text-secondary, #5d616a); font-size: 12px; } .ds-doctor button { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-hairline-strong, #b9bdc5); border-radius: var(--radius-utility, 8px); background: var(--color-surface, #f7f8f9); color: var(--color-action, #0b7a8a); font-weight: 650; } .ds-doctor button:hover { border-color: var(--color-action, #0b7a8a); } .ds-doctor button:focus-visible { outline: 2px solid var(--color-action, #0b7a8a); outline-offset: 3px; }"
+      "refersTo": "platform-band-ios",
+      "description": "Scenario gallery band with identity dot and fixed-scale tiles.",
+      "html": "<div class=\"ds-band\"><strong><i></i>iOS</strong><button class=\"ds-tile\" aria-checked=\"true\">Light</button><button class=\"ds-tile\">Dark</button></div>",
+      "css": ".ds-band{display:flex;gap:8px;padding:8px;border-radius:12px;background:rgb(63 143 210/13%);font:14px -apple-system,sans-serif;color:#1c2b45}.ds-band strong{display:flex;align-items:center;gap:8px;min-width:76px}.ds-band i{width:10px;height:10px;border-radius:50%;background:#3f8fd2}.ds-tile{width:96px;height:72px;border:1px solid transparent;border-radius:10px;background:#fff;color:#1c2b45;font:600 12px -apple-system,sans-serif;cursor:pointer;transition:box-shadow 150ms ease}.ds-tile:hover{box-shadow:0 6px 16px -8px rgb(28 43 69/30%)}.ds-tile[aria-checked=true]{border-color:#1c2b45;box-shadow:0 0 0 1px #1c2b45}.ds-tile:focus-visible{outline:2px solid #2a6fae;outline-offset:3px}"
+    },
+    {
+      "name": "Construction Sheet",
+      "kind": "custom",
+      "refersTo": "scenario-tile",
+      "description": "Signature stage: grid sheet with the construction module concentric with the specimen.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-spec\"></div></div>",
+      "css": ".ds-sheet{position:relative;isolation:isolate;display:grid;place-items:center;height:260px;border-radius:12px;background:#fbfdff linear-gradient(rgb(63 143 210/9%) 1px,transparent 1px) 0 0/24px 24px,#fbfdff linear-gradient(90deg,rgb(63 143 210/9%) 1px,transparent 1px) 0 0/24px 24px;box-shadow:inset 0 0 0 1px #d5e2ef}.ds-spec{position:relative;width:120px;height:120px;border-radius:26px;background:#1565d8;box-shadow:rgb(28 43 69/34%) 0 22px 44px -14px}.ds-spec::before{content:'';position:absolute;z-index:-1;inset:-22%;border:1px solid rgb(63 143 210/42%);border-radius:50%}"
+    },
+    {
+      "name": "Command Bar",
+      "kind": "custom",
+      "refersTo": "input-rail",
+      "description": "Floating ⌘K command trigger.",
+      "html": "<button class=\"ds-cmd\"><span>Type a command: go to Background, preview iOS…</span><kbd>⌘K</kbd></button>",
+      "css": ".ds-cmd{display:flex;align-items:center;gap:8px;width:360px;min-height:40px;padding:0 8px 0 12px;border:0;border-radius:11px;background:#fff;box-shadow:rgb(28 43 69/14%) 0 10px 28px -10px,rgb(28 43 69/9%) 0 1px 3px;color:#5f7189;font:12px -apple-system,sans-serif;cursor:pointer}.ds-cmd span{flex:1;text-align:left}.ds-cmd kbd{padding:2px 6px;border-radius:6px;background:#edf3f9;font:500 11px 'SF Mono',monospace}.ds-cmd:hover{color:#4a5c74}.ds-cmd:focus-visible{outline:2px solid #2a6fae;outline-offset:3px}"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "custom",
+      "refersTo": "button-download",
+      "description": "Doctor state paired with Download ZIP at the bottom of the canvas.",
+      "html": "<div class=\"ds-pill\"><button class=\"ds-doc\"><i></i><b>Icon Doctor</b> Ready to validate</button><button class=\"ds-dl\">Download ZIP</button></div>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;gap:8px;padding:6px;border-radius:999px;background:#fff;box-shadow:rgb(28 43 69/14%) 0 10px 28px -10px,rgb(28 43 69/9%) 0 1px 3px;font:12px -apple-system,sans-serif}.ds-doc{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:#4a5c74;cursor:pointer}.ds-doc:hover{background:#edf3f9}.ds-doc i{width:10px;height:10px;border-radius:50%;background:#5f7189}.ds-doc b{color:#1c2b45;font-size:14px}.ds-dl{min-height:36px;padding:0 20px;border:0;border-radius:999px;background:#1c2b45;color:#fff;font:700 14px -apple-system,sans-serif;cursor:pointer}.ds-dl:hover{background:#1f5a91}.ds-dl:focus-visible,.ds-doc:focus-visible{outline:2px solid #2a6fae;outline-offset:2px}"
     }
   ],
   "narrative": {
-    "northStar": "The Platform Ledger",
-    "overview": "Icon is an operational compiler workbench: a quiet mineral instrument surrounds one calibrated Source and a legible ledger of platform contexts. The built world is dense but not decorative—hairlines organize evidence, a recessed near-black well isolates the specimen, and cyan is reserved for measurement, selection metadata, links, and focus.\n\nThe interface must keep preview, partial preflight, compiled artifacts, and Download authority visually distinct. Light and Dark are equal expressions of one system; public information pages use the same materials in a calmer reading layout.",
+    "northStar": "The Pictogram Manual",
+    "overview": "Icon presents every mark the way Otl Aicher's 1972 Munich identity manual presented its pictograms: drawn on a white construction sheet, measured against a square module with its quarters, diagonals, and inscribed circles, then shown in use across colour-coded bands. The Workbench keeps its three operational zones (recipe rail, specimen sheet, inspector) and its standard web controls; the world arrives only through palette, type, density, and that one signature move, the construction module behind the specimen.\n\nThe palette is cool and clear: white sheets, a pale sky-blue instrument rail, deep night-blue ink in place of black, and Munich light blue for measurement. Platform identity colours (Android green, iOS blue, Web orange, macOS silver) are flat wayfinding bands, never status. Light and Dark are equal expressions of the same system; Dark is a night-blue sheet, never pure black.",
     "keyCharacteristics": [
-      "Mineral paper surfaces with an ink-black preview well.",
-      "A 280px / fluid / 320px desktop ledger: recipe, specimen, platform index.",
-      "Cyan calibration voltage; ink owns the primary Download action.",
-      "Compact system typography with monospaced technical evidence.",
-      "Hairline structure, restrained depth, and immediate state changes."
+      "White construction sheet with a 24px pale-blue grid and a hairline sheet edge.",
+      "Aicher construction module (square, quarters, diagonals, two circles) concentric with the specimen.",
+      "Tinted recipe rail whose sections are flat, separated by blue hairlines, with white controls.",
+      "Scenario gallery as platform colour bands holding fixed-scale tiles.",
+      "Night-blue ink owns text and the single filled Download action."
     ],
     "rules": [
-      { "name": "The Cyan Measures Rule", "body": "Cyan identifies calibration, focus, links, and inspection; it does not compete with the ink Download action.", "section": "colors" },
-      { "name": "The Source Outranks Chrome Rule", "body": "User artwork may carry any color. Interface chroma remains scarce so the Source stays visually dominant.", "section": "colors" },
-      { "name": "The Bilingual Rhythm Rule", "body": "Simplified Chinese uses zero letter-spacing, no italics, no synthetic emphasis, and generous line-height; negative tracking is English-only.", "section": "typography" },
-      { "name": "The One Delivery Axis Rule", "body": "Source → Preview → Doctor → Download must remain legible at desktop, mobile, 200% zoom, and in both locales without horizontal page scrolling.", "section": "layout" },
-      { "name": "The Flat Ledger Rule", "body": "Resting hierarchy comes from tone and hairlines; shadow indicates an exhibit or a temporary layer, not a card collection.", "section": "elevation" }
+      {
+        "name": "The No Black Rule",
+        "body": "Pure black never appears in chrome, text, or shadow. Ink is #1c2b45; shadows tint from rgb(28 43 69). The only black is the calibration overlay's legibility halo.",
+        "section": "colors"
+      },
+      {
+        "name": "The Bands Are Wayfinding Rule",
+        "body": "Platform colours identify a platform; they never mean enabled, passed, or selected. State uses fill, outline, text, and the success/warning/error colours.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Owns Download Rule",
+        "body": "Exactly one filled primary action exists: Download ZIP in night ink. Blue never fills a button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Measure-Only Mono Rule",
+        "body": "Monospace appears only for numbers, codes, paths, and hex: never for labels, status words, or captions.",
+        "section": "typography"
+      },
+      {
+        "name": "The Bilingual Rhythm Rule",
+        "body": "Chinese uses zero letter-spacing, no italics, no synthetic emphasis; negative tracking is English-only (`:lang(zh)` resets it).",
+        "section": "typography"
+      },
+      {
+        "name": "The Exhibit Shadow Rule",
+        "body": "Only the specimen casts a strong shadow. Floating cards take the soft float shadow; rail sections and bands inside them never add their own.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Context Is The Preview Rule",
+        "body": "Platform results are shown in the places they will live (home screens, tabs, docks, store cards), never as bare thumbnails in a list.",
+        "section": "layout"
+      },
+      {
+        "name": "The Hero Stays Visible Rule",
+        "body": "Sheets and menus may cover the wall, never the hero specimen being edited.",
+        "section": "layout"
+      }
     ],
     "dos": [
-      "Do preserve the three-part ledger: recipe instrument, calibrated specimen, platform index.",
-      "Do keep cyan scarce and functional while ink owns Download.",
-      "Do use exact platform language to distinguish Preview Contexts, compiled Artifacts, Doctor readiness, and Enabled Targets.",
-      "Do retain 44px targets, visible focus, reduced-motion behavior, and bilingual resilience.",
-      "Do organize dense information with surface tone, hairlines, spacing, and mono evidence."
+      "**Do** keep the construction module concentric with the specimen and tinted from `--construct-line`.",
+      "**Do** derive every neutral from the ramp tokens (`--ramp-*`) and tint shadows from rgb(28 43 69).",
+      "**Do** keep platform colours as dots and tinted bands only.",
+      "**Do** keep Download ZIP as the only filled action, in night ink."
     ],
     "donts": [
-      "Don't restore Compiler Blue, Linear lavender, Cursor orange, or a second filled primary action.",
-      "Don't turn sections into numbered steps, rounded card soup, device frames, or marketing composition.",
-      "Don't imply that Scenario Gallery tiles are compiled artifacts, certification, or Download file pickers.",
-      "Don't animate preview changes with crossfades, morphs, tile slides, or fake progress.",
-      "Don't enable Reserved targets or imply Public MVP qualification through visual polish."
+      "**Don't** use pure black, cyan, or red as decoration; red is reserved for errors.",
+      "**Don't** use monospace for labels or status words.",
+      "**Don't** box settings sections as white cards; they stay flat on the rail tint inside the settings card.",
+      "**Don't** add permanent side panels on desktop; editors open as sheets from the dock.",
+      "**Don't** let platform colours carry enabled, passed, or selected meaning.",
+      "**Don't** animate preview changes with crossfades, morphs, or tile slides; preview swaps are instant."
     ]
   }
 }

@@ -63,6 +63,8 @@ import type { TargetScope } from './workbench/target-recipe-editor'
 import {
   type ResponsiveFocusTarget,
   revealInClosedDetails,
+  revealInClosedSheet,
+  workbenchSheetRevealEvent,
   captureResponsiveFocusTarget,
   restoreResponsiveFocusTarget,
   useSingleColumnLayout,
@@ -136,6 +138,9 @@ import { useDoctorFixProgress } from './workbench/app/use-doctor-fix-progress'
 import { useArtifactGallerySelectionTiming } from './workbench/app/use-artifact-gallery-selection-timing'
 import { useCatalogBrowsing } from './workbench/app/use-catalog-browsing'
 import { WorkbenchHeader } from './workbench/app/WorkbenchHeader'
+import { CommandPalette, type CommandPaletteItem } from './workbench/app/CommandPalette'
+import { useCanvasManipulation } from './workbench/app/use-canvas-manipulation'
+import { WorkbenchStatusLine } from './workbench/app/DoctorPanel'
 import { SceneFrame } from './workbench/app/SceneFrame'
 import { CalibrationLegend } from './workbench/app/CalibrationLegend'
 import { deriveDoctorPresentation } from './workbench/app/doctor-presentation'
@@ -163,6 +168,8 @@ type AppProps = Readonly<{
   projectShareAdapter?: ProjectShareAdapter
   createLivePreflight?: typeof createLivePreflightSnapshot
 }>
+
+type WorkbenchSheet = 'source' | 'foreground' | 'background' | 'targets' | 'extras'
 
 export function App({
   exporter = exportService,
@@ -235,7 +242,11 @@ export function App({
   const [targetScopes, setTargetScopes] = useState<Readonly<Record<Target, TargetScope>>>(defaultTargetScopes)
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false)
-  const [inspectorOpen, setInspectorOpen] = useState(true)
+  const [inspectorOpen, setInspectorOpen] = useState(false)
+  const [settingsSheet, setSettingsSheetState] = useState<WorkbenchSheet | undefined>(undefined)
+  const dockButtonRefs = useRef<Partial<Record<WorkbenchSheet | 'inspector', HTMLButtonElement | null>>>({})
+  const pendingSheetFocus = useRef<WorkbenchSheet | 'inspector' | undefined>(undefined)
+  const [inspectorExportSeen, setInspectorExportSeen] = useState(false)
   const [calibrationGuidesVisible, setCalibrationGuidesVisible] = useState(true)
   const [previewScene, setPreviewScene] = useState<PreviewScene>('canvas')
   const [selectedScenarioId, setSelectedScenarioId] = useState<ScenarioGalleryId>('android-adaptive')
@@ -407,7 +418,6 @@ export function App({
 
   const {
     currentLivePreflight,
-    livePreflightDotClass,
     preflightDetailsVisible,
     setPreflightDetailsVisible,
   } = useLivePreflight({
@@ -470,6 +480,7 @@ export function App({
     const control = destination === 'foreground'
       ? authoritativeControlRefs.current['foreground-scale']
       : authoritativeControlRefs.current.background
+    if (control) revealInClosedSheet(control)
     control?.focus({ preventScroll: true })
     control?.scrollIntoView?.({ block: 'center' })
   }
@@ -482,6 +493,63 @@ export function App({
   const editingScope = customizeOpen && !compactEditing
     ? { target: activeTarget, scope: activeScope }
     : undefined
+  // Settings sheets and the Inspector share one slot above the dock: opening one closes the other.
+  const setSettingsSheet = (next: WorkbenchSheet | undefined, focusInside = false) => {
+    setSettingsSheetState(next)
+    if (next) setInspectorOpen(false)
+    pendingSheetFocus.current = focusInside ? next : undefined
+  }
+  const setInspectorVisible = (open: boolean, focusInside = false) => {
+    setInspectorOpen(open)
+    if (open) setSettingsSheetState(undefined)
+    pendingSheetFocus.current = open && focusInside ? 'inspector' : undefined
+  }
+  useLayoutEffect(() => {
+    const target = pendingSheetFocus.current
+    if (!target) return
+    pendingSheetFocus.current = undefined
+    const container = target === 'inspector'
+      ? document.querySelector<HTMLElement>('[data-sheet-host="inspector"]')
+      : document.getElementById(`workbench-sheet-${target}`)
+    container?.querySelector<HTMLElement>('h2, h3')?.setAttribute('tabindex', '-1')
+    container?.querySelector<HTMLElement>('h2, h3')?.focus({ preventScroll: true })
+  }, [settingsSheet, inspectorOpen])
+  useEffect(() => {
+    const handleReveal = (event: Event) => {
+      const detail = (event as CustomEvent<{ host?: string; sheet?: string }>).detail
+      if (detail.host === 'inspector') {
+        setInspectorOpen(true)
+        setSettingsSheetState(undefined)
+      } else if (detail.host === 'settings' && detail.sheet) {
+        setSettingsSheetState(detail.sheet as WorkbenchSheet)
+        setInspectorOpen(false)
+      }
+    }
+    window.addEventListener(workbenchSheetRevealEvent, handleReveal)
+    return () => window.removeEventListener(workbenchSheetRevealEvent, handleReveal)
+  }, [])
+  const sheetOpen = settingsSheet ?? (inspectorOpen ? 'inspector' : undefined)
+  useEffect(() => {
+    if (!sheetOpen || singleColumnLayout) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (document.querySelector('[role="dialog"]')) return
+      event.preventDefault()
+      setSettingsSheetState(undefined)
+      setInspectorOpen(false)
+      dockButtonRefs.current[sheetOpen]?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [sheetOpen, singleColumnLayout])
+  const exportActive = activity === 'export'
+  if (inspectorExportSeen !== exportActive) {
+    setInspectorExportSeen(exportActive)
+    if (exportActive) {
+      setInspectorOpen(true)
+      setSettingsSheetState(undefined)
+    }
+  }
   const editingRecipe = project
     ? editingScope ? activeRecipeInspection?.recipe : project.recipe
     : undefined
@@ -636,6 +704,16 @@ export function App({
     ? warningReview
     : undefined
   const warningReviewReady = Boolean(activeWarningReview && deliverySnapshot.canContinueWarnings)
+  const warningReviewOpen = Boolean(activeWarningReview)
+  useEffect(() => {
+    if (!warningReviewOpen || singleColumnLayout) return
+    // Download paused on warnings: bring the first review action into view inside the Inspector sheet.
+    const frame = window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-sheet-host="inspector"] .${styles.reviewWarning}`)
+        ?.scrollIntoView({ block: 'center' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [warningReviewOpen, singleColumnLayout])
   const background = editingRecipe?.background
   const editingDarkAppearance = editingScope?.target === 'ios' && editingScope.scope === 'dark'
   const darkBackgroundIsOpaque = background?.kind === 'solid'
@@ -1485,6 +1563,10 @@ export function App({
 
   const activeTargetName = targets.find((target) => target.id === activeTarget)?.name ?? activeTarget
   const activeScopeName = displayTargetScopeLabel(activeScope)
+  // The default scope is the platform root: its edits flow to every variant, so name the platform only.
+  const scopeTargetLabel = activeScope === targetRecipeEditor.scopeCatalogFor(activeTarget).defaultScope
+    ? activeTargetName
+    : `${activeTargetName} / ${activeScopeName}`
   const activeSceneMessageId = previewScenes.find((scene) => scene.id === previewScene)?.messageId
   const activeSceneName = activeSceneMessageId ? t(activeSceneMessageId) : previewScene
   const renderSceneFrame = (
@@ -1493,9 +1575,11 @@ export function App({
     testId: string,
     includeGuidance: boolean,
     calibrationLegendNode?: ReactNode,
+    surfaceOverlay?: ReactNode,
   ) => (
     <SceneFrame
       activeScenarioId={activeScenarioId}
+      surfaceOverlay={surfaceOverlay}
       calibrationGuideContext={calibrationGuideContext}
       calibrationGuidesVisible={calibrationGuidesVisible}
       calibrationLegendNode={calibrationLegendNode}
@@ -1545,6 +1629,9 @@ export function App({
       handleTargetEnabled={handleTargetEnabled}
       project={project}
       scenarioGalleryRefs={scenarioGalleryRefs}
+      targetDiagnosticLabel={targetDiagnosticLabel}
+      targetDiagnosticState={targetDiagnosticState}
+      targetOverrideCount={(target) => targetRecipeSummary.targetOverrideFields[target] ?? 0}
       wt={wt}
     />
   )
@@ -1595,6 +1682,15 @@ export function App({
     />
   ) : null
 
+  const canvasManipulation = useCanvasManipulation({
+    enabled: Boolean(project) && !busy && !compareBaseline && previewScene !== 'home-screen',
+    foreground: editingRecipe?.foreground,
+    hint: wt('canvas.dragHint'),
+    onChange: handleForegroundChange,
+    onGestureEnd: handleForegroundPointerEnd,
+    onGestureStart: handleForegroundPointerDown,
+  })
+
   const previewStage = (
     <PreviewStage
       activeSceneName={activeSceneName}
@@ -1625,6 +1721,7 @@ export function App({
       sourceFileInputRef={sourceFileInputRef}
       sourceImporting={sourceImporting}
       t={t}
+      manipulation={singleColumnLayout ? undefined : canvasManipulation}
       wt={wt}
     />
   )
@@ -1766,6 +1863,7 @@ export function App({
       sharedForegroundEffect={sharedForegroundEffect}
       singleColumnLayout={singleColumnLayout}
       status={status}
+      renderStatus={singleColumnLayout}
       t={t}
       textDraftDirty={textDraftDirty}
       warningReviewReady={warningReviewReady}
@@ -1775,6 +1873,77 @@ export function App({
 
   const publicInformation = <PublicFooter wt={wt} />
 
+  const settingsSections = [
+    { id: 'source', label: t('source.heading') },
+    { id: 'foreground', label: wt('foreground.heading') },
+    { id: 'background', label: wt('background.heading') },
+    { id: 'targets', label: wt('targets.heading') },
+    { id: 'extras', label: wt('extras.heading') },
+  ] as const
+
+  const jumpToSettingsSection = (sectionId: (typeof settingsSections)[number]['id']) => {
+    const section = sectionId === 'extras'
+      ? document.querySelector<HTMLElement>('[aria-labelledby="extras-bundle-title"]')
+      : document.querySelector<HTMLElement>(`[data-workbench-section="${sectionId}"]`)
+    if (!section) return
+    revealInClosedSheet(section)
+    section.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    window.setTimeout(() => [...section.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled):not([type="file"]), select:not(:disabled), textarea:not(:disabled)')]
+      .find((control) => control.getClientRects().length > 0)
+      ?.focus({ preventScroll: true }), 0)
+  }
+
+  const openDoctor = (eventTarget: EventTarget | null) => {
+    setInspectorVisible(true)
+    window.setTimeout(() => dispatchWorkbenchCommand({ id: 'doctor.open' }, 'visible', eventTarget), 0)
+  }
+
+  const commandItems: CommandPaletteItem[] = [
+    ...settingsSections.map((section) => ({
+      id: `go-${section.id}`,
+      group: wt('command.group.go'),
+      label: wt('command.goTo', { section: section.label }),
+      run: () => jumpToSettingsSection(section.id),
+    })),
+    ...targets.filter((target) => project?.enabledTargets.includes(target.id)).map((target) => ({
+      id: `preview-${target.id}`,
+      group: wt('command.group.preview'),
+      label: wt('command.previewTarget', { target: target.name }),
+      run: () => { dispatchWorkbenchCommand({ id: 'preview.target.select', payload: { targetId: target.id } }, 'visible', null) },
+    })),
+    {
+      id: 'compare',
+      group: wt('command.group.preview'),
+      label: wt(compareBaseline ? 'commands.comparison.exit' : 'commands.comparison.start'),
+      disabled: !compareBaseline && !compareAvailable,
+      run: () => { dispatchWorkbenchCommand({ id: compareBaseline ? 'comparison.exit' : 'comparison.start' }, 'visible', null) },
+    },
+    {
+      id: 'scope',
+      group: wt('command.group.preview'),
+      label: editingScope ? wt('scope.all') : wt('scope.only', { target: scopeTargetLabel }),
+      disabled: !project || busy || singleColumnLayout,
+      run: () => handleCustomizeTarget(activeTarget),
+    },
+    { id: 'doctor', group: wt('command.group.preview'), label: wt('commands.doctor.open'), disabled: !project, run: () => openDoctor(null) },
+    { id: 'download', group: wt('command.group.project'), label: t('download.action'), disabled: downloadDisabled || activity === 'export', run: () => { void handleDownload() } },
+    { id: 'save', group: wt('command.group.project'), label: wt('commands.project.save'), disabled: !project || busy, run: () => { dispatchWorkbenchCommand({ id: 'project.save' }, 'visible', null) } },
+    { id: 'open', group: wt('command.group.project'), label: wt('commands.project.open'), disabled: busy, run: () => { dispatchWorkbenchCommand({ id: 'project.open' }, 'visible', null) } },
+    { id: 'undo', group: wt('command.group.project'), label: wt('commands.history.undo'), disabled: busy || !history?.past.length, run: () => { dispatchWorkbenchCommand({ id: 'history.undo' }, 'visible', null) } },
+    { id: 'redo', group: wt('command.group.project'), label: wt('commands.history.redo'), disabled: busy || !history?.future.length, run: () => { dispatchWorkbenchCommand({ id: 'history.redo' }, 'visible', null) } },
+    { id: 'help', group: wt('command.group.project'), label: wt('commands.help.open'), run: () => { dispatchWorkbenchCommand({ id: 'help.open' }, 'visible', null) } },
+  ]
+
+  const commandBar = (
+    <CommandPalette
+      items={commandItems}
+      label={wt('command.label')}
+      placeholder={wt('command.placeholder')}
+      emptyLabel={wt('command.empty')}
+      blocked={helpOpen || Boolean(activeDownloadReview)}
+    />
+  )
+
   const appBar = (
     <WorkbenchHeader
       activeDownloadReview={activeDownloadReview}
@@ -1782,7 +1951,7 @@ export function App({
       busy={busy}
       dispatchWorkbenchCommand={dispatchWorkbenchCommand}
       displayLocale={displayLocale}
-      downloadButton={downloadButton}
+      commandBar={commandBar}
       helpButtonRef={helpButtonRef}
       helpOpen={helpOpen}
       history={history}
@@ -1810,13 +1979,15 @@ export function App({
             {readOnlyNotice}
             <section className={styles.previewRail} aria-label={t('preview.heading')}>
               {previewPanel}
-              {livePreflightPanel}
-              {doctorPanel}
-              {artifactGalleryPanel}
             </section>
             <aside className={styles.scenarioRail} aria-label={wt('workbench.scenarioRegion')}>
               {scenarioGalleryPanel}
             </aside>
+            <section className={styles.mobileReadiness} aria-label={wt('workbench.inspectorRegion')}>
+              {livePreflightPanel}
+              {doctorPanel}
+              {artifactGalleryPanel}
+            </section>
             <details
               className={styles.mobileSettingsDrawer}
               open={mobileSettingsOpen}
@@ -1846,62 +2017,134 @@ export function App({
           </section>
         ) : (
           <>
-            <aside className={styles.settingsRail} aria-label={wt('workbench.settingsRegion')}>
-              {readOnlyNotice}
-              {sourcePanel}
-              {foregroundPanel}
-              {backgroundPanel}
-              {targetPanel}
-              {extrasPanel}
-              {publicInformation}
-            </aside>
-            <section className={styles.previewRail} aria-label={t('preview.heading')}>
-              {previewPanel}
-              {scenarioGalleryPanel}
-            </section>
-            <aside
-              className={`${styles.inspectorDrawer} ${inspectorOpen ? '' : styles.inspectorCollapsed}`}
-              aria-label={wt('workbench.inspectorRegion')}
-            >
-              {inspectorOpen ? (
-                <>
-                  <div className={styles.inspectorHead}>
-                    <h2>{wt('workbench.inspector')}</h2>
+            <div className={styles.wall} data-sheet-open={sheetOpen ? 'true' : undefined}>
+              <section className={styles.previewRail} aria-label={t('preview.heading')}>
+                {previewPanel}
+                {project ? (
+                  <div className={styles.scopeSwitch} role="group" aria-label={wt('scope.label')}>
+                    <span aria-hidden="true">{wt('scope.label')}</span>
                     <button
                       type="button"
-                      className={styles.inspectorToggle}
-                      aria-label={wt('workbench.collapse')}
-                      onClick={() => setInspectorOpen(false)}
+                      aria-pressed={!editingScope}
+                      disabled={busy}
+                      onClick={() => { if (editingScope) handleCustomizeTarget(activeTarget) }}
                     >
-                      »
+                      {wt('scope.all')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={Boolean(editingScope)}
+                      disabled={busy || !project.enabledTargets.includes(activeTarget)}
+                      onClick={() => { if (!editingScope) handleCustomizeTarget(activeTarget) }}
+                    >
+                      {wt('scope.only', { target: scopeTargetLabel })}
                     </button>
                   </div>
-                  {livePreflightPanel}
-                  {doctorPanel}
-                  {artifactGalleryPanel}
-                </>
-              ) : (
-                <div className={styles.inspectorMini}>
-                  {[
-                    { key: 'preflight', label: wt('livePreflight.heading'), dot: livePreflightDotClass },
-                    { key: 'doctor', label: t('doctor.heading'), dot: doctorPresentation.indicator },
-                    { key: 'artifacts', label: wt('gallery.heading'), dot: styles.doctorIdle },
-                  ].map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      className={styles.inspectorMiniTab}
-                      aria-label={tab.label}
-                      title={tab.label}
-                      onClick={() => setInspectorOpen(true)}
-                    >
-                      <span className={`${styles.inspectorMiniDot} ${tab.dot}`} aria-hidden="true" />
-                      <span className={styles.inspectorMiniLabel}>{tab.label}</span>
-                    </button>
-                  ))}
+                ) : null}
+              </section>
+              <div className={styles.wallScroll}>
+                {scenarioGalleryPanel}
+                {publicInformation}
+              </div>
+            </div>
+            <aside
+              className={styles.settingsRail}
+              aria-label={wt('workbench.settingsRegion')}
+              data-sheet-host="settings"
+              data-sheet-open={settingsSheet ? 'true' : undefined}
+            >
+              {readOnlyNotice}
+              {([
+                ['source', sourcePanel],
+                ['foreground', foregroundPanel],
+                ['background', backgroundPanel],
+                ['targets', targetPanel],
+                ['extras', extrasPanel],
+              ] as const).map(([id, panel]) => (
+                <div key={id} id={`workbench-sheet-${id}`} className={styles.sheetSection} data-workbench-sheet={id} data-open={settingsSheet === id ? 'true' : undefined}>
+                  <button
+                    type="button"
+                    className={styles.sheetClose}
+                    aria-label={wt('sheet.close', { section: settingsSections.find((section) => section.id === id)?.label ?? id })}
+                    onClick={() => {
+                      setSettingsSheet(undefined)
+                      dockButtonRefs.current[id]?.focus({ preventScroll: true })
+                    }}
+                  >
+                    <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                  </button>
+                  {panel}
                 </div>
-              )}
+              ))}
             </aside>
+            <aside
+              className={styles.inspectorDrawer}
+              aria-label={wt('workbench.inspectorRegion')}
+              data-sheet-host="inspector"
+              data-sheet-open={inspectorOpen ? 'true' : undefined}
+            >
+              <div className={styles.inspectorHead}>
+                <h2>{wt('workbench.inspector')}</h2>
+                <button
+                  type="button"
+                  className={styles.inspectorToggle}
+                  aria-label={wt('workbench.collapse')}
+                  onClick={() => {
+                    setInspectorOpen(false)
+                    dockButtonRefs.current.inspector?.focus({ preventScroll: true })
+                  }}
+                >
+                  <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" focusable="false"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                </button>
+              </div>
+              {livePreflightPanel}
+              {doctorPanel}
+              {artifactGalleryPanel}
+            </aside>
+            <WorkbenchStatusLine className={styles.statusLine} displayLocale={displayLocale} status={status} />
+            <div className={styles.dock} role="group" aria-label={wt('dock.label')}>
+              {settingsSections.map((section) => (
+                <button
+                  key={section.id}
+                  ref={(node) => { dockButtonRefs.current[section.id] = node }}
+                  type="button"
+                  className={styles.dockButton}
+                  aria-expanded={settingsSheet === section.id}
+                  aria-controls={`workbench-sheet-${section.id}`}
+                  onClick={() => setSettingsSheet(settingsSheet === section.id ? undefined : section.id, settingsSheet !== section.id)}
+                >
+                  {section.id === 'source' && project ? <span className={styles.dockSourceSwatch} aria-hidden="true" /> : null}
+                  <span>{section.label}</span>
+                  {section.id === 'foreground' && editingRecipe ? (
+                    <small className={styles.dockValue} data-value={`${Math.round(editingRecipe.foreground.scale * 100)}%`} aria-hidden="true" />
+                  ) : null}
+                  {section.id === 'targets' && project ? (
+                    <small className={styles.dockValue} data-value={String(project.enabledTargets.length)} aria-hidden="true" />
+                  ) : null}
+                </button>
+              ))}
+              <span className={styles.dockDivider} aria-hidden="true" />
+              <div className={styles.statusPill} role="group" aria-label={wt('workbench.statusDock')}>
+                <button
+                  ref={(node) => { dockButtonRefs.current.inspector = node }}
+                  type="button"
+                  className={styles.statusDoctor}
+                  aria-label={`${t('doctor.heading')} · ${doctorPresentation.label}`}
+                  aria-expanded={inspectorOpen}
+                  disabled={!project}
+                  onClick={(event) => {
+                    if (inspectorOpen) setInspectorOpen(false)
+                    else openDoctor(event.currentTarget)
+                  }}
+                >
+                  <span className={`${styles.inspectorMiniDot} ${doctorPresentation.indicator}`} aria-hidden="true" />
+                  <strong aria-hidden="true">{t('doctor.heading')}</strong>
+                  {/* Status text is drawn from the attribute so the Doctor panel stays its only text source. */}
+                  <span className={styles.statusDoctorLabel} data-status={doctorPresentation.label} aria-hidden="true" />
+                </button>
+                {downloadButton}
+              </div>
+            </div>
           </>
         )}
       </main>

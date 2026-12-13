@@ -18,7 +18,7 @@
   border: 0;
   border-radius: var(--radius-control);
   background: var(--color-surface-raised);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+  box-shadow: 0 8px 24px rgb(28 43 69 / 8%);
 }
 
 .sceneFrame[data-scenario='web-favicon']::after {
@@ -66,7 +66,7 @@
   border: 0;
   border-radius: var(--radius-container);
   background: var(--color-surface-raised);
-  box-shadow: 0 12px 30px rgb(0 0 0 / 10%);
+  box-shadow: 0 12px 30px rgb(28 43 69 / 10%);
 }
 
 .sceneFrame[data-scenario='web-regular-pwa']::after {
@@ -139,14 +139,13 @@
   z-index: 1;
   margin: 0;
   color: var(--color-text-secondary);
-  font-family: var(--font-mono);
   font-size: var(--type-micro);
   line-height: 1.4;
   text-align: center;
 }
 
 .canvasPrecision {
-  color: var(--color-dark-text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .homeScreenGuidance {
@@ -159,6 +158,21 @@
 .previewSurface {
   position: relative;
   overflow: visible;
+}
+
+.canvasScene > .previewSurface {
+  isolation: isolate;
+}
+
+/* Pictogram-manual construction module: square, quarters, diagonals, inscribed circles. */
+.canvasScene:not([data-scenario='web-favicon'], [data-scenario='web-apple-touch'], [data-scenario='web-regular-pwa']) > .previewSurface::before {
+  position: absolute;
+  z-index: -1;
+  inset: -22%;
+  background: var(--construct-line);
+  content: '';
+  pointer-events: none;
+  mask: var(--construct-mask) center / 100% 100% no-repeat;
 }
 
 @media (max-width: 479px) {

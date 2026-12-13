@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  background: rgb(0 0 0 / 38%);
+  background: rgb(28 43 69 / 38%);
 }
 
 .commandHelp {

@@ -107,7 +107,6 @@ export function useTargetControls({
   function activateTarget(target: Target, focus = false, startedAt?: number) {
     if (!project?.enabledTargets.includes(target)) return
     if (target !== activeTarget) beginArtifactGallerySelection('target', target, startedAt)
-    if (target !== activeTarget) setCustomizeOpen(false)
     if (focus) {
       if (target === activeTarget) targetButtonRefsRef.current[target]?.focus()
       else pendingTargetFocusRef.current = target

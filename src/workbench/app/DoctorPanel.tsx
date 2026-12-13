@@ -36,6 +36,7 @@ type DoctorPanelProps = Readonly<{
   sharedForegroundEffect: ForegroundEffect
   singleColumnLayout: boolean
   status: WorkbenchStatus
+  renderStatus?: boolean
   t: Translator
   textDraftDirty: boolean
   warningReviewReady: boolean
@@ -66,6 +67,7 @@ export function DoctorPanel({
   sharedForegroundEffect,
   singleColumnLayout,
   status,
+  renderStatus = true,
   t,
   textDraftDirty,
   warningReviewReady,
@@ -205,7 +207,13 @@ export function DoctorPanel({
                                 title: issueTitle,
                               })}
                               disabled={reviewed}
-                              onClick={() => { if (confirmationKey) handleReviewWarning(confirmationKey) }}
+                              onClick={(event) => {
+                                if (!confirmationKey) return
+                                const panel = event.currentTarget.closest<HTMLElement>('[data-workbench-section="doctor"]')
+                                handleReviewWarning(confirmationKey)
+                                // The reviewed button disables itself; hand focus to the next review step.
+                                window.setTimeout(() => advanceWarningReviewFocus(panel), 0)
+                              }}
                             >
                               {reviewed ? wt('doctor.reviewed') : wt('doctor.reviewWarning')}
                             </button>
@@ -250,13 +258,32 @@ export function DoctorPanel({
           ) : null}
         </div>
       ) : null}
-      <p className={sharedStyles.status} role="status" aria-live="polite">
-        {typeof status === 'string'
-          ? status
-          : 'kind' in status
-            ? translateStoredWorkbenchMessage(displayLocale, status)
-            : translateLocalizedMessage(displayLocale, status)}
-      </p>
+      {renderStatus ? <WorkbenchStatusLine displayLocale={displayLocale} status={status} /> : null}
     </section>
+  )
+}
+
+function advanceWarningReviewFocus(panel: HTMLElement | null) {
+  if (!panel) return
+  const next = panel.querySelector<HTMLButtonElement>(`.${sharedStyles.reviewWarning}:not(:disabled)`)
+    ?? panel.querySelector<HTMLButtonElement>(`.${sharedStyles.warningReviewActions} button:not(:disabled)`)
+  if (!next) return
+  next.scrollIntoView({ block: 'center' })
+  next.focus({ preventScroll: true })
+}
+
+export function WorkbenchStatusLine({
+  className,
+  displayLocale,
+  status,
+}: Readonly<{ className?: string; displayLocale: DisplayLocale; status: WorkbenchStatus }>) {
+  return (
+    <p className={className ?? sharedStyles.status} role="status" aria-live="polite">
+      {typeof status === 'string'
+        ? status
+        : 'kind' in status
+          ? translateStoredWorkbenchMessage(displayLocale, status)
+          : translateLocalizedMessage(displayLocale, status)}
+    </p>
   )
 }

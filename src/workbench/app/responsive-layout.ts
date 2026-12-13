@@ -16,7 +16,25 @@ export type ResponsiveFocusTarget = Readonly<{
   text?: string
 }>
 
+export const workbenchSheetRevealEvent = 'icon:reveal-workbench-sheet'
+
+/** Opens the on-demand desktop sheet holding `element` synchronously, so focus can land at once. */
+export function revealInClosedSheet(element: HTMLElement): void {
+  const section = element.closest<HTMLElement>('[data-workbench-sheet]')
+  const host = element.closest<HTMLElement>('[data-sheet-host]')
+  if (!host) return
+  if (section && section.dataset.open !== 'true') {
+    host.querySelectorAll<HTMLElement>('[data-workbench-sheet][data-open="true"]').forEach((open) => { delete open.dataset.open })
+    section.dataset.open = 'true'
+  }
+  if (host.dataset.sheetOpen !== 'true') host.dataset.sheetOpen = 'true'
+  window.dispatchEvent(new CustomEvent(workbenchSheetRevealEvent, {
+    detail: { host: host.dataset.sheetHost, sheet: section?.dataset.workbenchSheet },
+  }))
+}
+
 export function revealInClosedDetails(element: HTMLElement): void {
+  revealInClosedSheet(element)
   let details = element.closest<HTMLDetailsElement>('details:not([open])')
   while (details) {
     details.open = true

@@ -53,8 +53,13 @@
 }
 
 .scenarioPlatformChip[data-enabled='true']::before {
-  background: var(--color-success);
+  background: var(--chip-platform, var(--color-success));
 }
+
+.scenarioPlatformChip[data-platform='android'] { --chip-platform: var(--platform-android); }
+.scenarioPlatformChip[data-platform='ios'] { --chip-platform: var(--platform-ios); }
+.scenarioPlatformChip[data-platform='web'] { --chip-platform: var(--platform-web); }
+.scenarioPlatformChip[data-platform='macos'] { --chip-platform: var(--platform-macos); }
 
 .scenarioPlatformChip:hover:not(:disabled) {
   border-color: var(--color-action);
@@ -68,7 +73,6 @@
 .scenarioScopeCaption {
   margin-left: auto;
   color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
   font-size: var(--type-micro);
   white-space: nowrap;
 }
@@ -85,7 +89,6 @@
   flex: none;
   color: var(--color-text-secondary);
   white-space: nowrap;
-  font-family: var(--font-mono);
   font-size: var(--type-micro);
 }
 
@@ -100,4 +103,52 @@
     padding-bottom: var(--space-2);
     scroll-snap-type: inline proximity;
   }
+}
+
+.scenarioGroupDiagnostic {
+  display: inline-flex;
+  min-height: 20px;
+  align-items: center;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--type-micro);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.scenarioGroupDiagnostic::after {
+  content: attr(data-label);
+}
+
+.scenarioGroupDiagnostic[data-state='checked'],
+.scenarioGroupDiagnostic[data-state='passed'] {
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  color: var(--color-success);
+}
+
+.scenarioGroupDiagnostic[data-state='review'],
+.scenarioGroupDiagnostic[data-state='confirmed-warning'] {
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  color: var(--color-warning);
+}
+
+.scenarioGroupDiagnostic[data-state='stopped'],
+.scenarioGroupDiagnostic[data-state='error'] {
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
+}
+
+.scenarioGroupOverrides {
+  display: inline-flex;
+  min-height: 20px;
+  align-items: center;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-action-soft);
+  color: var(--color-action);
+  font-size: var(--type-micro);
+  font-weight: 650;
+  white-space: nowrap;
 }

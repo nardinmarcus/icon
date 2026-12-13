@@ -42,7 +42,7 @@ Canonical domain language is defined in `CONTEXT.md`; product scope and delivery
 
 The product name is **Icon**. Human-visible Workbench copy is bilingual; machine identifiers, serialized contracts, Artifact paths, packaged files, and copied diagnostics remain canonical English. Interface language is direct and operational: Upload, Download, Save, Open, Cancel, Fix, Review warning.
 
-The approved replacement direction and surface contract live in `design-packs/2026-08-13-workbench-rebuild/` and `.impeccable/surfaces/route.md`. Linear is the primary craft reference and Cursor the contrast reference, but their names, colors, proprietary fonts, navigation, and marketing compositions are not product assets.
+The current visual world is "The Pictogram Manual" (adopted 2026-12-12), recorded in `DESIGN.md`; the Workbench surface contract lives in `.impeccable/surfaces/route.md`. The earlier Platform Ledger pack in `design-packs/2026-08-13-workbench-rebuild/` is historical reference only.
 
 ## Evidence on Hand
 
@@ -51,7 +51,7 @@ The approved replacement direction and surface contract live in `design-packs/20
 - Public product explanation: `README.md`, `README.zh-CN.md`
 - Governed scenarios: `src/presentation/scenario-gallery.ts`
 - Platform fixtures and compilers: `src/platforms/`
-- Approved Workbench design: `design-packs/2026-08-13-workbench-rebuild/approved.html`
+- Visual system: `DESIGN.md`
 - Approved route contract: `.impeccable/surfaces/route.md`
 
 No customer claims, testimonials, benchmark claims, or device-certification claims are available and none may be fabricated.

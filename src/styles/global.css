@@ -74,6 +74,6 @@ a {
 
   /* Keep auto-scrolled content clear of the sticky app bar. */
   html {
-    scroll-padding-top: calc(52px + env(safe-area-inset-top));
+    scroll-padding-top: calc(56px + env(safe-area-inset-top));
   }
 }

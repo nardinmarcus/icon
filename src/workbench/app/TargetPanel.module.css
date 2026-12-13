@@ -34,7 +34,7 @@
   display: grid;
   min-width: 0;
   min-height: var(--control-h);
-  flex: 1 1 auto;
+  flex: 1 1 0;
   align-content: center;
   padding: 4px 8px;
   border: 0;
@@ -107,10 +107,8 @@
 .targetList strong {
   overflow: hidden;
   color: var(--color-ink);
-  font-size: var(--type-caption);
-  font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  font-size: var(--type-control);
+  font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -119,7 +117,6 @@
   overflow: hidden;
   margin-top: 2px;
   color: var(--color-text-secondary);
-  font-family: var(--font-mono);
   font-size: var(--type-micro);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -128,7 +125,6 @@
 .targetDiagnostic,
 .targetOverrides {
   color: var(--color-text-secondary);
-  font-family: var(--font-mono);
   font-size: var(--type-micro);
   white-space: nowrap;
 }
@@ -180,7 +176,7 @@
   height: 14px;
   border-radius: var(--radius-round);
   background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 24%);
+  box-shadow: 0 1px 2px rgb(28 43 69 / 24%);
   content: '';
 }
 

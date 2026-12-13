@@ -21,6 +21,9 @@ type ScenarioGalleryPanelProps = Readonly<{
   handleTargetEnabled: (target: Target, enabled: boolean) => void
   project: ProjectDocument | undefined
   scenarioGalleryRefs: RefObject<Partial<Record<ScenarioGalleryId, HTMLButtonElement | null>>>
+  targetDiagnosticLabel?: (target: Target) => string
+  targetDiagnosticState?: (target: Target) => string
+  targetOverrideCount?: (target: Target) => number
   wt: WorkbenchTranslator
 }>
 
@@ -34,6 +37,9 @@ export function ScenarioGalleryPanel({
   handleTargetEnabled,
   project,
   scenarioGalleryRefs,
+  targetDiagnosticLabel,
+  targetDiagnosticState,
+  targetOverrideCount,
   wt,
 }: ScenarioGalleryPanelProps) {
   return (
@@ -43,6 +49,7 @@ export function ScenarioGalleryPanel({
       aria-labelledby="scenario-gallery-title"
       aria-describedby="scenario-gallery-description"
       data-workbench-section="scenarios"
+      data-project-ready={project ? 'true' : undefined}
     >
       <div className={sharedStyles.scenarioGalleryHeading}>
         <div>
@@ -59,6 +66,7 @@ export function ScenarioGalleryPanel({
                   type="button"
                   className={styles.scenarioPlatformChip}
                   data-enabled={enabled}
+                  data-platform={target.id}
                   aria-pressed={enabled}
                   disabled={busy || !project}
                   onClick={() => handleTargetEnabled(target.id, !enabled)}
@@ -86,9 +94,25 @@ export function ScenarioGalleryPanel({
             <div className={sharedStyles.scenarioGroup} key={group.target} data-platform={group.target} data-enabled={enabled}>
               <div className={sharedStyles.scenarioGroupHeading}>
                 <h4>{targetName}</h4>
-                <span className={styles.scenarioGroupState} data-enabled={enabled}>
-                  {enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}
-                </span>
+                {project ? (
+                  <span className={styles.scenarioGroupState} data-enabled={enabled}>
+                    {enabled ? wt('downloadScope.included') : wt('downloadScope.excluded')}
+                  </span>
+                ) : null}
+                {enabled && targetDiagnosticLabel && targetDiagnosticState ? (
+                  <span
+                    className={styles.scenarioGroupDiagnostic}
+                    role="img"
+                    aria-label={wt('targets.diagnosticLabel', { target: targetName }) + ': ' + targetDiagnosticLabel(group.target)}
+                    data-state={targetDiagnosticState(group.target)}
+                    data-label={targetDiagnosticLabel(group.target)}
+                  />
+                ) : null}
+                {enabled && (targetOverrideCount?.(group.target) ?? 0) > 0 ? (
+                  <span className={styles.scenarioGroupOverrides}>
+                    {wt('scenario.overrides', { count: targetOverrideCount?.(group.target) ?? 0 })}
+                  </span>
+                ) : null}
               </div>
               <div className={sharedStyles.scenarioOptions}>
                 {group.scenarios.map((scenario) => {

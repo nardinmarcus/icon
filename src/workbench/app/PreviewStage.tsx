@@ -7,6 +7,7 @@ import { sourceExampleCatalog } from '../../source-examples/catalog'
 import type { TargetScope } from '../target-recipe-editor'
 import type { PreviewScene } from './preview-scenes'
 import type { Translator, WorkbenchTranslator } from './translators'
+import type { CanvasManipulation } from './use-canvas-manipulation'
 
 const sourceExamples = sourceExampleCatalog.list()
 
@@ -48,12 +49,13 @@ type PreviewStageProps = Readonly<{
   ladderRefs: RefObject<(HTMLCanvasElement | null)[]>
   previewScene: PreviewScene
   project: ProjectDocument | undefined
-  renderSceneFrame: (reference: RefObject<HTMLCanvasElement | null>, canvasLabel: string, testId: string, includeGuidance: boolean, calibrationLegendNode?: ReactNode) => ReactElement
+  renderSceneFrame: (reference: RefObject<HTMLCanvasElement | null>, canvasLabel: string, testId: string, includeGuidance: boolean, calibrationLegendNode?: ReactNode, surfaceOverlay?: ReactNode) => ReactElement
   selectingExampleId: string | undefined
   sourceDragActive: boolean
   sourceFileInputRef: RefObject<HTMLInputElement | null>
   sourceImporting: boolean
   t: Translator
+  manipulation?: CanvasManipulation
   wt: WorkbenchTranslator
 }>
 
@@ -86,6 +88,7 @@ export function PreviewStage({
   sourceFileInputRef,
   sourceImporting,
   t,
+  manipulation,
   wt,
 }: PreviewStageProps) {
   return (
@@ -94,7 +97,7 @@ export function PreviewStage({
       data-scene={project ? previewScene : undefined}
       data-compare={compareBaseline ? 'active' : undefined}
     >
-      <p className={styles.stageSpecCaption} aria-hidden="true">
+      <p className={styles.stageSpecCaption} data-stage-caption="" aria-hidden="true">
         {activeTargetName} · {activeScopeName} · {activeSceneName}
       </p>
       {project ? compareBaseline ? (
@@ -131,10 +134,37 @@ export function PreviewStage({
         </div>
       ) : (
         <div className={sharedStyles.stageColumn}>
-          <div className={`${sharedStyles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}>
-            {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true, calibrationLegend)}
+          <div
+            className={`${sharedStyles.previewComposition} ${previewScene === 'home-screen' ? styles.previewCompositionHome : ''}`}
+            title={manipulation?.hint}
+            onPointerDown={manipulation ? (event) => {
+              if ((event.target as HTMLElement).closest('canvas')) manipulation.onPointerDown(event, 'move')
+            } : undefined}
+          >
+            {renderSceneFrame(canvasRef, t('preview.canvas'), `${previewScene}-scene`, true, calibrationLegend, manipulation ? (
+              <span
+                className={styles.manipulationFrame}
+                aria-hidden="true"
+                style={{
+                  left: `${manipulation.bounds.left * 100}%`,
+                  top: `${manipulation.bounds.top * 100}%`,
+                  width: `${manipulation.bounds.size * 100}%`,
+                  height: `${manipulation.bounds.size * 100}%`,
+                }}
+              >
+                {(['nw', 'ne', 'sw', 'se'] as const).map((corner) => (
+                  <span
+                    key={corner}
+                    className={styles.manipulationHandle}
+                    data-corner={corner}
+                    onPointerDown={(event) => manipulation.onPointerDown(event, 'scale')}
+                  />
+                ))}
+              </span>
+            ) : null)}
           </div>
-          <div className={styles.sizeLadder} aria-hidden="true">
+          {manipulation ? <p className={styles.manipulationHint} data-stage-hint="">{manipulation.hint}</p> : null}
+          <div className={styles.sizeLadder} data-stage-ladder="" aria-hidden="true">
             {[48, 32, 16].map((px, index) => (
               <figure key={px} className={styles.ladderItem}>
                 <canvas
