@@ -495,6 +495,14 @@ test('rejects the real recovered Orbit prepare through the source-examples diges
 })
 
 test('cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs', async ({ page }) => {
+  // Same budget as the held/rejected digest-gate journeys above, which this
+  // one extends. Delivery Compilation and Target previews raster on the main
+  // thread; on Linux WebKit (software rendering) each raster is a 250-800 ms
+  // task, so every actionability check waits out frames. The journey runs two
+  // compilations plus three preview switches and took 25-35 s on CI WebKit,
+  // straddling the default 30 s test timeout; no single wait was near its own
+  // 15 s limit and every state assertion below is unchanged.
+  test.setTimeout(120_000)
   await establishOrbitRecovery(page)
   await openWorkbenchSheet(page, 'Foreground')
   const effectGroup = page.getByRole('group', { name: 'Effect', includeHidden: true })
