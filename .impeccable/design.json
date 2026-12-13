@@ -25,7 +25,7 @@
           "#123150",
           "#1a4673",
           "#1f5a91",
-          "#2a6fae",
+          "#2563a0",
           "#3f8fd2",
           "#7db8ec",
           "#a5cff4",
@@ -39,7 +39,7 @@
           "#123150",
           "#1a4673",
           "#1f5a91",
-          "#2a6fae",
+          "#2563a0",
           "#3f8fd2",
           "#7db8ec",
           "#a5cff4",
@@ -193,7 +193,7 @@
       "refersTo": "button-download",
       "description": "The single filled primary action.",
       "html": "<button class=\"ds-btn-download\">Download ZIP</button>",
-      "css": ".ds-btn-download{min-height:32px;padding:0 16px;border:0;border-radius:8px;background:var(--color-action-fill,#1c2b45);color:var(--color-on-action-fill,#fff);font:700 14px -apple-system,sans-serif;cursor:pointer;transition:background 150ms ease}.ds-btn-download:hover{background:var(--color-action-hover,#1f5a91)}.ds-btn-download:focus-visible{outline:2px solid var(--color-action,#2a6fae);outline-offset:3px}"
+      "css": ".ds-btn-download{min-height:32px;padding:0 16px;border:0;border-radius:8px;background:var(--color-action-fill,#1c2b45);color:var(--color-on-action-fill,#fff);font:700 14px -apple-system,sans-serif;cursor:pointer;transition:background 150ms ease}.ds-btn-download:hover{background:var(--color-action-hover,#1f5a91)}.ds-btn-download:focus-visible{outline:2px solid var(--color-action,#2563a0);outline-offset:3px}"
     },
     {
       "name": "Soft Button",
@@ -201,7 +201,7 @@
       "refersTo": "button-soft",
       "description": "Secondary actions such as Show details.",
       "html": "<button class=\"ds-btn-soft\">Show details</button>",
-      "css": ".ds-btn-soft{min-height:32px;padding:0 12px;border:0;border-radius:8px;background:var(--color-surface-subtle,#edf3f9);color:var(--color-action,#2a6fae);font:650 12px -apple-system,sans-serif;cursor:pointer}.ds-btn-soft:hover{background:var(--color-surface-sunken,#e4eef7)}.ds-btn-soft:focus-visible{outline:2px solid var(--color-action,#2a6fae);outline-offset:3px}"
+      "css": ".ds-btn-soft{min-height:32px;padding:0 12px;border:0;border-radius:8px;background:var(--color-surface-subtle,#edf3f9);color:var(--color-action,#2563a0);font:650 12px -apple-system,sans-serif;cursor:pointer}.ds-btn-soft:hover{background:var(--color-surface-sunken,#e4eef7)}.ds-btn-soft:focus-visible{outline:2px solid var(--color-action,#2563a0);outline-offset:3px}"
     },
     {
       "name": "Segmented Control",
@@ -209,7 +209,7 @@
       "refersTo": "segmented-selected",
       "description": "Appearance, locale and scene switches.",
       "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">System</button><button>Light</button><button>Dark</button></div>",
-      "css": ".ds-seg{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:#edf3f9}.ds-seg button{min-height:26px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#5f7189;font:650 12px -apple-system,sans-serif;cursor:pointer}.ds-seg button:hover{color:#1c2b45}.ds-seg button[aria-pressed=true]{background:#fff;color:#1c2b45;box-shadow:0 1px 3px rgb(28 43 69/14%)}.ds-seg button:focus-visible{outline:2px solid #2a6fae;outline-offset:2px}"
+      "css": ".ds-seg{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:#edf3f9}.ds-seg button{min-height:26px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#5f7189;font:650 12px -apple-system,sans-serif;cursor:pointer}.ds-seg button:hover{color:#1c2b45}.ds-seg button[aria-pressed=true]{background:#fff;color:#1c2b45;box-shadow:0 1px 3px rgb(28 43 69/14%)}.ds-seg button:focus-visible{outline:2px solid #2563a0;outline-offset:2px}"
     },
     {
       "name": "Rail Field",
@@ -217,7 +217,7 @@
       "refersTo": "input-rail",
       "description": "White borderless field on the rail tint.",
       "html": "<div class=\"ds-rail\"><input class=\"ds-input\" value=\"73\"></div>",
-      "css": ".ds-rail{padding:16px;background:#e8f1fa}.ds-input{height:32px;padding:0 12px;border:0;border-radius:11px;background:#fff;color:#1c2b45;font:500 14px 'SF Mono',ui-monospace,monospace}.ds-input:focus-visible{outline:2px solid #2a6fae;outline-offset:3px}"
+      "css": ".ds-rail{padding:16px;background:#e8f1fa}.ds-input{height:32px;padding:0 12px;border:0;border-radius:11px;background:#fff;color:#1c2b45;font:500 14px 'SF Mono',ui-monospace,monospace}.ds-input:focus-visible{outline:2px solid #2563a0;outline-offset:3px}"
     },
     {
       "name": "Platform Band",
@@ -225,7 +225,7 @@
       "refersTo": "platform-band-ios",
       "description": "Scenario gallery band with identity dot and fixed-scale tiles.",
       "html": "<div class=\"ds-band\"><strong><i></i>iOS</strong><button class=\"ds-tile\" aria-checked=\"true\">Light</button><button class=\"ds-tile\">Dark</button></div>",
-      "css": ".ds-band{display:flex;gap:8px;padding:8px;border-radius:12px;background:rgb(63 143 210/13%);font:14px -apple-system,sans-serif;color:#1c2b45}.ds-band strong{display:flex;align-items:center;gap:8px;min-width:76px}.ds-band i{width:10px;height:10px;border-radius:50%;background:#3f8fd2}.ds-tile{width:96px;height:72px;border:1px solid transparent;border-radius:10px;background:#fff;color:#1c2b45;font:600 12px -apple-system,sans-serif;cursor:pointer;transition:box-shadow 150ms ease}.ds-tile:hover{box-shadow:0 6px 16px -8px rgb(28 43 69/30%)}.ds-tile[aria-checked=true]{border-color:#1c2b45;box-shadow:0 0 0 1px #1c2b45}.ds-tile:focus-visible{outline:2px solid #2a6fae;outline-offset:3px}"
+      "css": ".ds-band{display:flex;gap:8px;padding:8px;border-radius:12px;background:rgb(63 143 210/13%);font:14px -apple-system,sans-serif;color:#1c2b45}.ds-band strong{display:flex;align-items:center;gap:8px;min-width:76px}.ds-band i{width:10px;height:10px;border-radius:50%;background:#3f8fd2}.ds-tile{width:96px;height:72px;border:1px solid transparent;border-radius:10px;background:#fff;color:#1c2b45;font:600 12px -apple-system,sans-serif;cursor:pointer;transition:box-shadow 150ms ease}.ds-tile:hover{box-shadow:0 6px 16px -8px rgb(28 43 69/30%)}.ds-tile[aria-checked=true]{border-color:#1c2b45;box-shadow:0 0 0 1px #1c2b45}.ds-tile:focus-visible{outline:2px solid #2563a0;outline-offset:3px}"
     },
     {
       "name": "Construction Sheet",
@@ -241,7 +241,7 @@
       "refersTo": "input-rail",
       "description": "Floating ⌘K command trigger.",
       "html": "<button class=\"ds-cmd\"><span>Type a command: go to Background, preview iOS…</span><kbd>⌘K</kbd></button>",
-      "css": ".ds-cmd{display:flex;align-items:center;gap:8px;width:360px;min-height:40px;padding:0 8px 0 12px;border:0;border-radius:11px;background:#fff;box-shadow:rgb(28 43 69/14%) 0 10px 28px -10px,rgb(28 43 69/9%) 0 1px 3px;color:#5f7189;font:12px -apple-system,sans-serif;cursor:pointer}.ds-cmd span{flex:1;text-align:left}.ds-cmd kbd{padding:2px 6px;border-radius:6px;background:#edf3f9;font:500 11px 'SF Mono',monospace}.ds-cmd:hover{color:#4a5c74}.ds-cmd:focus-visible{outline:2px solid #2a6fae;outline-offset:3px}"
+      "css": ".ds-cmd{display:flex;align-items:center;gap:8px;width:360px;min-height:40px;padding:0 8px 0 12px;border:0;border-radius:11px;background:#fff;box-shadow:rgb(28 43 69/14%) 0 10px 28px -10px,rgb(28 43 69/9%) 0 1px 3px;color:#5f7189;font:12px -apple-system,sans-serif;cursor:pointer}.ds-cmd span{flex:1;text-align:left}.ds-cmd kbd{padding:2px 6px;border-radius:6px;background:#edf3f9;font:500 11px 'SF Mono',monospace}.ds-cmd:hover{color:#4a5c74}.ds-cmd:focus-visible{outline:2px solid #2563a0;outline-offset:3px}"
     },
     {
       "name": "Status Pill",
@@ -249,7 +249,7 @@
       "refersTo": "button-download",
       "description": "Doctor state paired with Download ZIP at the bottom of the canvas.",
       "html": "<div class=\"ds-pill\"><button class=\"ds-doc\"><i></i><b>Icon Doctor</b> Ready to validate</button><button class=\"ds-dl\">Download ZIP</button></div>",
-      "css": ".ds-pill{display:inline-flex;align-items:center;gap:8px;padding:6px;border-radius:999px;background:#fff;box-shadow:rgb(28 43 69/14%) 0 10px 28px -10px,rgb(28 43 69/9%) 0 1px 3px;font:12px -apple-system,sans-serif}.ds-doc{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:#4a5c74;cursor:pointer}.ds-doc:hover{background:#edf3f9}.ds-doc i{width:10px;height:10px;border-radius:50%;background:#5f7189}.ds-doc b{color:#1c2b45;font-size:14px}.ds-dl{min-height:36px;padding:0 20px;border:0;border-radius:999px;background:#1c2b45;color:#fff;font:700 14px -apple-system,sans-serif;cursor:pointer}.ds-dl:hover{background:#1f5a91}.ds-dl:focus-visible,.ds-doc:focus-visible{outline:2px solid #2a6fae;outline-offset:2px}"
+      "css": ".ds-pill{display:inline-flex;align-items:center;gap:8px;padding:6px;border-radius:999px;background:#fff;box-shadow:rgb(28 43 69/14%) 0 10px 28px -10px,rgb(28 43 69/9%) 0 1px 3px;font:12px -apple-system,sans-serif}.ds-doc{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:#4a5c74;cursor:pointer}.ds-doc:hover{background:#edf3f9}.ds-doc i{width:10px;height:10px;border-radius:50%;background:#5f7189}.ds-doc b{color:#1c2b45;font-size:14px}.ds-dl{min-height:36px;padding:0 20px;border:0;border-radius:999px;background:#1c2b45;color:#fff;font:700 14px -apple-system,sans-serif;cursor:pointer}.ds-dl:hover{background:#1f5a91}.ds-dl:focus-visible,.ds-doc:focus-visible{outline:2px solid #2563a0;outline-offset:2px}"
     }
   ],
   "narrative": {

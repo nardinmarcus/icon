@@ -14,7 +14,7 @@ colors:
   ramp-600: "#4a5c74"
   night-ink: "#1c2b45"
   munich-blue: "#3f8fd2"
-  measure-text: "#2a6fae"
+  measure-text: "#2563a0"
   measure-hover: "#1f5a91"
   construct-line: "rgb(63 143 210 / 42%)"
   success: "#1d7344"
@@ -154,7 +154,7 @@ One blue-grey ramp (hue ≈ 212°) carries every neutral; colour beyond it has a
 ### Primary
 - **Night Ink** (#1c2b45): all primary text, the Download ZIP fill, selected-tile outlines. It replaces black everywhere.
 - **Munich Blue** (#3f8fd2): construction lines, calibration graphics, slider fills, platform-iOS identity. Graphic use only; too light for small text.
-- **Measure Text** (#2a6fae): links, focus rings, disclosure buttons ("Show details"), selected metadata text. Hover deepens to #1f5a91.
+- **Measure Text** (#2563a0): links, focus rings, disclosure buttons ("Show details"), selected metadata text. Hover deepens to #1f5a91.
 
 ### Tertiary
 - **Platform bands**: Android (#3ddc84), iOS (#3f8fd2), Web (#f97316), macOS (#9eabb9). Rendered as 10px dots and as 12–18% tinted band grounds in the scenario gallery and target chips.
