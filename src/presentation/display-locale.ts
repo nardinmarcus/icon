@@ -60,6 +60,8 @@ type MessageValues = Readonly<{
   'doctor.passed': undefined
   'doctor.passedWarnings': undefined
   'doctor.ready': undefined
+  'doctor.prechecked': undefined
+  'doctor.precheckedWarnings': Readonly<{ count: number }>
   'doctor.failed': Readonly<{ phase: DisplayExportPhase }>
   'doctor.details.open': undefined
   'doctor.details.hide': undefined
@@ -115,7 +117,7 @@ type MessageValues = Readonly<{
   'status.projectShared': undefined
   'status.projectShareFallback': Readonly<{ filename: string }>
   'status.exportProgress': Readonly<{ phase: DisplayExportPhase; target?: string }>
-  'status.downloaded': Readonly<{ filename: string; artifactCount: number }>
+  'status.downloaded': Readonly<{ filename: string; artifactCount: number; breakdown: string }>
   'status.diagnosticsCopied': undefined
   'status.diagnosticsCopyFailed': undefined
 }>
@@ -240,6 +242,8 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'doctor.passed': () => 'Last export passed',
     'doctor.passedWarnings': () => 'Passed with confirmed warnings',
     'doctor.ready': () => 'Checks run when you download',
+    'doctor.prechecked': () => 'No problems found so far · final check runs when you download',
+    'doctor.precheckedWarnings': ({ count }) => `${count} ${count === 1 ? 'warning' : 'warnings'} to review when you download`,
     'doctor.failed': ({ phase }) => `Export failed during ${englishFailedPhases[phase]}`,
     'doctor.details.open': () => 'Details open',
     'doctor.details.hide': () => 'Hide details',
@@ -295,7 +299,7 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'status.projectShared': () => 'Project shared · exact project file handed to the system',
     'status.projectShareFallback': ({ filename }) => `File sharing unavailable · saved ${filename} instead`,
     'status.exportProgress': ({ phase, target }) => `${englishPhases[phase]}${target ? ` · ${target}` : ''}`,
-    'status.downloaded': ({ filename, artifactCount }) => `Downloaded ${filename} · ${artifactCount} icon ${artifactCount === 1 ? 'file' : 'files'} + Icon Doctor report`,
+    'status.downloaded': ({ filename, artifactCount, breakdown }) => `Downloaded ${filename} · ${artifactCount} icon ${artifactCount === 1 ? 'file' : 'files'}${breakdown ? ` (${breakdown})` : ''} + Icon Doctor report`,
     'status.diagnosticsCopied': () => 'Doctor diagnostics copied · project data excluded',
     'status.diagnosticsCopyFailed': () => 'Doctor diagnostics could not be copied · project unchanged',
   }),
@@ -350,6 +354,8 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'doctor.passed': () => '上次导出已通过',
     'doctor.passedWarnings': () => '已通过，包含已确认警告',
     'doctor.ready': () => '下载时自动检查',
+    'doctor.prechecked': () => '目前未发现问题 · 下载时做最终检查',
+    'doctor.precheckedWarnings': ({ count }) => `下载时有 ${count} 条警告需要确认`,
     'doctor.failed': ({ phase }) => `导出失败 · ${chineseFailedPhases[phase]}`,
     'doctor.details.open': () => '详情已展开',
     'doctor.details.hide': () => '隐藏详情',
@@ -405,7 +411,7 @@ const catalogs: Readonly<Record<DisplayLocale, MessageCatalog>> = Object.freeze(
     'status.projectShared': () => '项目已共享 · 已将精确项目文件交给系统',
     'status.projectShareFallback': ({ filename }) => `文件共享不可用 · 已改为保存 ${filename}`,
     'status.exportProgress': ({ phase, target }) => `${chinesePhases[phase]}${target ? ` · ${target}` : ''}`,
-    'status.downloaded': ({ filename, artifactCount }) => `已下载 ${filename} · ${artifactCount} 个图标文件 + Icon Doctor 报告`,
+    'status.downloaded': ({ filename, artifactCount, breakdown }) => `已下载 ${filename} · ${artifactCount} 个图标文件${breakdown ? `（${breakdown}）` : ''}+ Icon 医生报告`,
     'status.diagnosticsCopied': () => '已复制 Icon 医生诊断信息 · 已排除项目数据',
     'status.diagnosticsCopyFailed': () => '无法复制 Icon 医生诊断信息 · 项目未改变',
   }),

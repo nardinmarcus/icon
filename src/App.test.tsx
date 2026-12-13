@@ -1149,7 +1149,7 @@ describe('App', () => {
       await rejectedRequest.promise.catch(() => undefined)
     })
     expect(within(region).getByRole('alert')).toHaveTextContent(
-      '快速检查未能运行。项目没有变化；下载前 Icon Doctor 仍会完整检查。',
+      '快速检查未能运行。项目没有变化；下载前 Icon 医生仍会完整检查。',
     )
     expect(region).not.toHaveTextContent('current-snapshot-identity')
   })
@@ -1573,7 +1573,7 @@ describe('App', () => {
     expect(await screen.findByText(/Saved .*\.icon-project · verified project round trip/)).toBeVisible()
     await downloadZip()
     expect(await screen.findByText('Last export passed')).toBeVisible()
-    expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 icon file + Icon Doctor report')
+    expect(screen.getByRole('status')).toHaveTextContent('Downloaded icon-delivery.zip · 1 icon file (Web 1) + Icon Doctor report')
     fireEvent.click(within(screen.getByRole('region', { name: 'Icon Doctor' })).getByRole('button', { name: 'Show details' }))
     fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
@@ -1611,7 +1611,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存项目' }))
     expect(await screen.findByText(/\u5df2\u4fdd\u5b58 .*\.icon-project · 项目往返验证通过/)).toBeVisible()
     await downloadZip('下载 ZIP')
-    expect(await screen.findByText('已下载 icon-delivery.zip · 1 个图标文件 + Icon Doctor 报告')).toBeVisible()
+    expect(await screen.findByText('已下载 icon-delivery.zip · 1 个图标文件（Web 1）+ Icon 医生报告')).toBeVisible()
 
     expect(exportProject).toHaveBeenCalledTimes(2)
     expect(exportProject.mock.calls[1][0]).toEqual(exportProject.mock.calls[0][0])
@@ -4108,6 +4108,7 @@ describe('App', () => {
     expect(within(gallery).getAllByRole('option')).toHaveLength(2)
     expect(within(gallery).queryByText(/AppIcon-1024|favicon\.png/)).not.toBeInTheDocument()
     expect(within(gallery).getByText('Icon Doctor is ready. The final check runs when you download.')).toBeVisible()
+    expect(within(gallery).getByText('In the ZIP: Android 2 · iOS 1 · Web 1')).toBeVisible()
     expect(screen.queryByText('Last export passed')).not.toBeInTheDocument()
     expect(within(gallery).getByText('Default', { exact: true })).toBeVisible()
     expect(readArtifactBytes).toHaveBeenCalledWith('android:first')
@@ -4118,8 +4119,9 @@ describe('App', () => {
     expect(finalize).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
-    expect(within(gallery).getByText('为当前平台生成的文件。', { exact: true })).toBeVisible()
+    expect(within(gallery).getByText('这里显示你正在预览的平台的文件。ZIP 会包含所有已启用的平台。', { exact: true })).toBeVisible()
     expect(within(gallery).getByText('Android · 2 个文件')).toBeVisible()
+    expect(within(gallery).getByText('ZIP 内容：Android 2 · iOS 1 · Web 1')).toBeVisible()
     expect(within(gallery).getByText('已编译', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
     fireEvent.click(screen.getByRole('button', { name: 'EN' }))
@@ -4801,7 +4803,7 @@ describe('App', () => {
     const summary = gallery.querySelector('summary')
     if (!summary) throw new Error('Artifact Gallery summary is missing.')
     fireEvent.click(summary)
-    expect(within(gallery).getByText('Icon Doctor 尚未就绪。', { exact: true })).toBeVisible()
+    expect(within(gallery).getByText('Icon 医生尚未就绪。', { exact: true })).toBeVisible()
     expect(gallery.textContent).not.toMatch(/\b(?:attempt|revision|pending|ready|failed)\b/i)
 
     resolvePrepare({ manifest, issues: [] })
@@ -5948,7 +5950,7 @@ describe('App', () => {
       target: { files: [{ name: 'failed.svg', type: 'image/svg+xml', size: svg.length, arrayBuffer: async () => new TextEncoder().encode(svg).buffer }] },
     })
     await expectCurrentUpload('failed')
-    expect(await within(screen.getByRole('region', { name: 'Icon Doctor' })).findByText('Checks run when you download')).toBeVisible()
+    expect(await within(screen.getByRole('region', { name: 'Icon Doctor' })).findByText('No problems found so far · final check runs when you download')).toBeVisible()
 
     await downloadZip()
 
@@ -6632,7 +6634,7 @@ describe('App', () => {
     const { container } = render(<App exporter={exporter} recovery={service} />)
     await uploadSvg(container, 'doctor-plain')
     const doctor = screen.getByRole('region', { name: 'Icon Doctor' })
-    expect(await within(doctor).findByText('Checks run when you download')).toBeVisible()
+    expect(await within(doctor).findByText('No problems found so far · final check runs when you download')).toBeVisible()
     expect(within(doctor).queryByText('Ready to validate')).not.toBeInTheDocument()
 
     await downloadZip()
@@ -6657,6 +6659,24 @@ describe('App', () => {
     expect(screen.queryByText('Not checked', { exact: true })).not.toBeInTheDocument()
   })
 
+  it('lets Icon Doctor details collapse again and reports a clean pre-check (#328)', async () => {
+    const exporter = attemptExporterForTest(vi.fn(async () => ({})))
+    const { container } = render(<App exporter={exporter} />)
+    await uploadSvg(container, 'doctor-toggle')
+    const doctor = screen.getByRole('region', { name: 'Icon Doctor' })
+    expect(await within(doctor).findByText('No problems found so far · final check runs when you download')).toBeVisible()
+    fireEvent.click(within(doctor).getByRole('button', { name: 'Show details' }))
+    const hide = within(doctor).getByRole('button', { name: 'Hide details' })
+    expect(hide).toBeEnabled()
+    expect(hide).toHaveAttribute('aria-expanded', 'true')
+    expect(within(doctor).getByText(/Download checks every platform first/)).toBeVisible()
+    fireEvent.click(hide)
+    expect(within(doctor).getByRole('button', { name: 'Show details' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(doctor).queryByText(/Download checks every platform first/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '中文' }))
+    expect(within(screen.getByRole('region', { name: 'Icon 医生' })).getByText('目前未发现问题 · 下载时做最终检查')).toBeVisible()
+  })
+
   it('keeps internal contract jargon off the Workbench surface in English and Chinese (#295)', async () => {
     const { container } = render(<App />)
     await uploadSvg(container, 'plain-copy')
@@ -6665,6 +6685,7 @@ describe('App', () => {
     expect(container.textContent).not.toMatch(/snapshot-bound|readiness authority|fixture|attempt|Manifest revision|immutable|canonical/i)
     fireEvent.click(screen.getByRole('button', { name: '中文' }))
     expect(container.textContent).not.toMatch(/权威|编译尝试|不可变|清单修订|fixture/i)
+    expect(container.textContent).not.toMatch(/Icon Doctor/)
   })
 
   it('shows the new-project default targets, disabled, before a source exists (#291)', () => {

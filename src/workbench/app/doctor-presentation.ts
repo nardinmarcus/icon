@@ -29,6 +29,11 @@ export function deriveDoctorPresentation({
   t,
   wt,
 }: DeriveDoctorPresentationDeps) {
+  const doctorIssueCounts = {
+    error: doctorIssues.filter((issue) => issue.severity === 'error').length,
+    warning: doctorIssues.filter((issue) => issue.severity === 'warning').length,
+    info: doctorIssues.filter((issue) => issue.severity === 'info').length,
+  }
   const doctorPresentation = !project
     ? { indicator: styles.doctorIdle, label: t('doctor.waiting') }
     : doctorState === 'validating'
@@ -44,13 +49,15 @@ export function deriveDoctorPresentation({
                   indicator: styles.doctorError,
                   label: t('doctor.failed', { phase: activeDoctorResult?.phase ?? 'validate' }),
                 }
-              : { indicator: styles.doctorIdle, label: t('doctor.ready') }
+              : doctorState === 'prepared'
+                ? {
+                    indicator: styles.doctorIdle,
+                    label: doctorIssueCounts.warning > 0
+                      ? t('doctor.precheckedWarnings', { count: doctorIssueCounts.warning })
+                      : t('doctor.prechecked'),
+                  }
+                : { indicator: styles.doctorIdle, label: t('doctor.ready') }
 
-  const doctorIssueCounts = {
-    error: doctorIssues.filter((issue) => issue.severity === 'error').length,
-    warning: doctorIssues.filter((issue) => issue.severity === 'warning').length,
-    info: doctorIssues.filter((issue) => issue.severity === 'info').length,
-  }
   const doctorIssueTargets: readonly Readonly<{ id: DoctorIssue['target']; label: string }>[] = [
     ...targets.map((target) => ({ id: target.id, label: target.name })),
     { id: 'export', label: wt('doctor.exportGroup') },
@@ -67,6 +74,7 @@ export function deriveDoctorPresentation({
   const doctorDetailsVisible = singleColumnLayout || doctorExpanded || doctorRequiresDetails
 
   return {
+    doctorDetailsCollapsible: doctorDetailsVisible && !singleColumnLayout && !doctorRequiresDetails,
     doctorDetailsVisible,
     doctorIssueCounts,
     doctorIssueGroups,

@@ -462,7 +462,7 @@ test('holds the real recovered Orbit prepare pending until the exact Chinese Doc
   const details = chineseGallery.locator('details')
   await details.locator('summary').click()
   await expect(details).toHaveAttribute('open', '')
-  await expect(chineseGallery.getByText('Icon Doctor 尚未就绪。', { exact: true })).toBeVisible()
+  await expect(chineseGallery.getByText('Icon 医生尚未就绪。', { exact: true })).toBeVisible()
 
   await releaseSourceExampleDigestGate(page)
   await expect(chineseGallery).toHaveAttribute('data-gallery-phase', 'prepared')
