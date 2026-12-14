@@ -13,8 +13,8 @@
 [PLAN.md](PLAN.md) 保留完整实施账本；全部工作的实时状态以完整的 [GitHub Issues tracker](https://github.com/nardinmarcus/icon/issues) 为准。[#100](https://github.com/nardinmarcus/icon/issues/100) 只负责其产品 program 与子票，不覆盖独立的维护、交付或资格工作。
 
 - **当前 Supported：** Android、iOS、Web 与 opt-in macOS、Windows Win32；新项目默认启用前三个目标，显式启用 macOS 后交付正式 AppIcon Asset Catalog，显式启用 Windows Win32 后交付经官方 Windows 工具链验证的正式 ICO 与 Win32 resource integration。
-- **已交付的 Workbench 增量：** Live Preflight 与 Pasted SVG 已进入 `main`，#111/#115 均已关闭。PNG Extras 已有 deterministic compiler/service、双语 Workbench 和六类受治理的请求错误表面。
-- **本基线尚未完成：** 真实支持设备 Project Share 证据、完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras 的显式 Cancel/focus 与有 authority 的 maximum-request performance 证据、WebP Extras、完整 SVG Extras、combined Extras Bundle、跨能力收口和 Public MVP Release Qualification。
+- **已交付的 Workbench 增量：** Live Preflight、Pasted SVG、覆盖全部 Enabled Targets 的 Artifact Gallery、by-value Recipe Presets、含中日韩字体的 Unicode Text 与 Registered Fonts，以及双语 Extras Bundle（PNG、WebP 与 canonical SVG，含显式 Cancel/focus 和强制的最大请求性能合同）。#100 的能力票据 #109 与 #116–#126 均已关闭。
+- **尚未完成：** 真实支持设备的 Project Share 证据（[#114](https://github.com/nardinmarcus/icon/issues/114)）、首次使用用户研究（[#6](https://github.com/nardinmarcus/icon/issues/6)），以及 Public MVP Release Qualification（已冻结，#297）。
 - **交付状态：** [icon.namooca.com](https://icon.namooca.com) 上的 Web Technical Preview 由 `main` 部署到 Cloudflare Pages（项目 `icon`，生产分支 `main`），每次生产部署都记录来源 commit。这不是 Public MVP Release Qualification。[#157](https://github.com/nardinmarcus/icon/issues/157) 建立了可追溯的交付通道。
 
 ## 快速开始
