@@ -57,8 +57,8 @@
 | Supported Targets | Android、iOS、Web；新项目默认全部启用。`macos` 与 `windows-win32` 也是 Supported，但新项目默认关闭；显式启用后进入 Preview、Delivery Compiler、Download Review、Artifact Gallery、Icon Doctor 和原子 Download，分别交付正式 AppIcon Asset Catalog 与正式 Win32 ICO/resource 交付。 |
 | Reserved Targets | 当前无 Reserved Target。Windows Win32 的 candidate compiler、fixture、materializer 与验证 harness 已由 #125 官方工具链验收（WINDOWS_NATIVE_RUN_TERMINAL/v1.3 PASS）后晋级为 default-off Supported Target；历史 candidate fixture 仅作为候选边界保留。 |
 | 已进入 Workbench | 中英文 Display Locale、System/Light/Dark Appearance、命令 registry 与快捷键帮助、Scenario Gallery、Manifest-backed Download Review、覆盖全部 Enabled Targets 的 Artifact Gallery（按所选 target 展示）、Project Share、A/B Compare、Layers、Icon Doctor Fix、snapshot-bound Live Preflight、Pasted SVG、by-value Recipe Presets、Unicode Text Source 与 Registered Fonts，以及含 PNG/WebP/SVG、显式 Cancel/focus 的双语 Extras Bundle。 |
-| 已有部分核心、尚未形成完整用户能力 | #114 Project Share 的浏览器集成已由 PR #147 合入，但真实支持设备的系统 Share Sheet 成功、取消与接收文件重开证据尚未记录。 |
-| 仍需闭合 | #114 的真实设备 Share Sheet 证据（`ready-for-human`）与 #6 的 5–10 人首次使用研究（`ready-for-human`）。#100 的其余能力票据 #109、#116–#121、#123、#125、#126 及 hardening #204 均已按各自验收关闭：#109 核心旅程（2026-08-12）与 #204 全目标资格（PR #270）、#116 Unicode Text（PR #271）、#117 Recipe Presets、#118 PNG Extras 含 Cancel/focus（PR #221）与性能阈值、#119 WebP（PR #259）、#120 SVG（PR #260）、#121 最大组合 Bundle（PR #261）、#126 跨能力验收（PR #273）。 |
+| 已有部分核心、尚未形成完整用户能力 | 当前无。#114 Project Share 的浏览器集成已由 PR #147 合入，真实设备证据（iPhone Chrome：系统 Share Sheet 分享成功、取消无报错且不改项目、AirDrop 接收文件在 Mac 上重开内容一致）已于 2026-12-14 记录，票据已关闭。 |
+| 仍需闭合 | 仅 #6 的 5–10 人首次使用研究（`ready-for-human`）。#114 已于 2026-12-14 凭真实设备 Share Sheet 证据关闭。#100 的其余能力票据 #109、#116–#121、#123、#125、#126 及 hardening #204 均已按各自验收关闭：#109 核心旅程（2026-08-12）与 #204 全目标资格（PR #270）、#116 Unicode Text（PR #271）、#117 Recipe Presets、#118 PNG Extras 含 Cancel/focus（PR #221）与性能阈值、#119 WebP（PR #259）、#120 SVG（PR #260）、#121 最大组合 Bundle（PR #261）、#126 跨能力验收（PR #273）。 |
 | Tracker 对账 | #78 Layers、#111 Live Preflight 与 #115 Pasted SVG 的能力已在 `main`，三票均已 CLOSED。#109、#118、#157、#100、#120、#121、#126 也均已 CLOSED（completed，2026-08-12 至 2026-09-10）。 |
 | 发布状态 | Product MVP 核心链可作为 Web Technical Preview 使用；线上 Web Technical Preview（icon.namooca.com）由 `main` 部署到 Cloudflare Pages（项目 `icon`，生产分支 `main`），每次生产部署都记录来源 commit；#157 已建立该可追溯交付通道并关闭。Public MVP 的 fresh-candidate 全量资格是另一条独立路线，目前未获声明。 |
 
@@ -148,7 +148,7 @@ Text 只在一个版本锁定的 compiler seam 中读取内置字体、逐 code 
 以下承诺按依赖推进，但无阻塞且文件边界独立的 Issue 可以在不同 task/worktree 中并行。每一项仍由自己的 Issue 验收，不能用本表代替 tracker：
 
 1. **交付检查闭环**：#111 已交付 canonical Icon Doctor Live Preflight 并关闭；#109 的全部 Enabled Targets Artifact Gallery 核心旅程已关闭，严格性能与 retained ownership 资格由 #204 验收（PR #270）。
-2. **受控创作与工作流**：#115 已交付经同一 safe-SVG 合同的 Pasted SVG 并关闭；#114 仍待真实支持设备 Share Sheet 证据；#116 已完成 Unicode Text 与 Registered Fonts；#117 已完成 preset diff、UI、Undo/Redo、recovery 与 Save/Open 生命周期。
+2. **受控创作与工作流**：#115 已交付经同一 safe-SVG 合同的 Pasted SVG 并关闭；#114 已交付 exact-byte Project Share 并凭真实设备证据关闭；#116 已完成 Unicode Text 与 Registered Fonts；#117 已完成 preset diff、UI、Undo/Redo、recovery 与 Save/Open 生命周期。
 3. **独立 Extras Compiler**：#118（PNG，含显式 Cancel/focus 与有 authority 的性能阈值）、#119（deterministic WebP）、#120（canonical SVG）与 #121（三格式最大请求、archive bound、取消和性能合同）均已关闭。Extras 始终独立于平台 Delivery Manifest 与 Download。
 4. **独立平台 Target Slices**：macOS Asset Catalog 与 Windows Win32 ICO/resource 交付均已以 default-off Supported Target 进入 Workbench；#125 的 UI integration slice 已合入。它们不与 watchOS/tvOS/Android TV 捆绑成一次批次。
 5. **跨能力收口**：#126 已于 2026-09-10 关闭（PR #273），做了代表性的 real-build、offline、accessibility、performance 与 cross-browser 一致性验证；这些高成本门禁不复制到每个普通 Issue。
@@ -414,7 +414,7 @@ MVP 内置字体项目只保存文本、内置 font ID、版本与 fingerprint�
 
 JSON 使用稳定键顺序，项目与产物 hash 使用 SHA-256。可复现合同是恢复用户意图、规范化素材和所用规范版本，不要求不同应用版本生成字节完全相同的 ZIP。
 
-Project Share 只能调用 canonical Save 一次并把返回的同一组 `.icon-project` bytes 交给系统 file sharing。系统能力不可用时回退到 Save；拒绝、取消或失败不改变项目。它不产生 hosted project、share URL、recipe URL、loose JSON 或第二套项目 schema。#114 在 current `main` 已完成浏览器集成，但票据仍等待真实支持设备的 Share Sheet 成功、取消和接收文件重开证据。
+Project Share 只能调用 canonical Save 一次并把返回的同一组 `.icon-project` bytes 交给系统 file sharing。系统能力不可用时回退到 Save；拒绝、取消或失败不改变项目。它不产生 hosted project、share URL、recipe URL、loose JSON 或第二套项目 schema。#114 已完成浏览器集成，并于 2026-12-14 记录 iPhone Chrome 真实设备的 Share Sheet 成功、取消和接收文件重开证据后关闭。
 
 ### 10.2 版本兼容
 
@@ -617,7 +617,7 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 #100 已经是 parent specification，#101–#126 已经是带依赖边的 tracer-bullet tickets；不得重新运行 `/to-spec` 或 `/to-tickets` 复制同一计划。当前执行规则如下：
 
 1. 账本/文档对账与只读信息收集可在独立 task/worktree 中并行。
-2. #101–#126 中除 #114 外均已关闭；#114 只剩真实支持设备的人工证据（`ready-for-human`），#6 首次使用研究同样需要人工执行。新的产品增量以经批准的 GitHub Issue 为事实源；只有标记为 `ready-for-agent` 的 Issue 才可自动派发，任何触及 `App.tsx` 的实现仍须服从同一时刻单写者约束。
+2. #101–#126 均已关闭（#114 于 2026-12-14 凭真实设备证据关闭）；#6 首次使用研究仍需人工执行。新的产品增量以经批准的 GitHub Issue 为事实源；只有标记为 `ready-for-agent` 的 Issue 才可自动派发，任何触及 `App.tsx` 的实现仍须服从同一时刻单写者约束。
 3. Public MVP Release Qualification 冻结（#297），普通工作不运行、维护或修复其门禁。
 4. canonical main 合并、部署、candidate freeze 与最终 release evidence 始终由一个 active executor 严格串行；Public MVP Qualification 独立排期，且不作为普通产品 Issue 的前置。
 
@@ -713,8 +713,8 @@ Read-only observer 可以检查文件、状态和日志，但不得运行会修�
 - [x] 已交付完整桌面 A/B Compare：以同一 Preview Context 并排比较临时冻结的 Baseline 与当前可编辑项目，同时保持 ProjectDocument、Doctor 与 Download 权威不变。
 - [x] 已交付 deterministic Icon Doctor Fix navigation：从 Doctor 返回获批的 Preview 目标、scope 与控件，由用户修正 B · Current 后重新发起 Download，且不改变 ProjectDocument、A · Baseline 或原子 ZIP 权威。
 - [x] #78 Layers、#111 Live Preflight 与 #115 Pasted SVG 已完成 tracker/code 对账；三票均已关闭。
-- [ ] 所有 #100 剩余票据均进入完成、明确暂停或明确延期之一（当前仅 #114 待真实设备证据）。
-- [ ] #109、#114、#116–#121、#123、#125、#126 及 triage 后保留的原始 backlog 已按各自验收闭合；部分核心模块不再被误当完整用户能力。（除 #114 外均已关闭。）
+- [x] 所有 #100 剩余票据均进入完成、明确暂停或明确延期之一（#114 已于 2026-12-14 关闭）。
+- [x] #109、#114、#116–#121、#123、#125、#126 及 triage 后保留的原始 backlog 已按各自验收闭合；部分核心模块不再被误当完整用户能力。（均已关闭。）
 - [x] canonical current `main` 的 Web Technical Preview 已部署且可由 source SHA、build/deployment identity 与线上验证追溯；#157 已关闭，生产部署记录来源 commit。
 - 后续 Product MVP 增量以 GitHub Issue tracker 中经批准的票据为事实源；普通 Issue 遵守第 14.0 节的比例验证预算。
 
