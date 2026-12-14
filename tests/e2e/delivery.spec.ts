@@ -543,6 +543,12 @@ const representativeRecipePresets = [
 for (const preset of representativeRecipePresets) {
   test.describe(`Recipe Preset ${preset.id}`, () => {
     test('preserves representative Recipe Preset Doctor and Download bytes through schema 11 Save/Open', async ({ browser, baseURL }) => {
+      // Two clean pages, each with a full Delivery Compilation, Download Review and
+      // Save/Open round trip. Compilation and previews raster on the main thread;
+      // on Linux WebKit (software rendering) that is 3-4x slower than locally
+      // (7-11 s), straddling the default 30 s test timeout. Same budget as the
+      // Artifact Gallery journeys (#348); every assertion below is unchanged.
+      test.setTimeout(120_000)
       if (!baseURL) throw new Error('Expected the Workbench base URL.')
 
       const withCleanPage = async <Result>(run: (page: Page) => Promise<Result>): Promise<Result> => {
