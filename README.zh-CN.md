@@ -15,7 +15,7 @@
 - **当前 Supported：** Android、iOS、Web 与 opt-in macOS、Windows Win32；新项目默认启用前三个目标，显式启用 macOS 后交付正式 AppIcon Asset Catalog，显式启用 Windows Win32 后交付经官方 Windows 工具链验证的正式 ICO 与 Win32 resource integration。
 - **已交付的 Workbench 增量：** Live Preflight 与 Pasted SVG 已进入 `main`，#111/#115 均已关闭。PNG Extras 已有 deterministic compiler/service、双语 Workbench 和六类受治理的请求错误表面。
 - **本基线尚未完成：** 真实支持设备 Project Share 证据、完整 Unicode Registered Font authoring、Recipe Preset UI/lifecycle、PNG Extras 的显式 Cancel/focus 与有 authority 的 maximum-request performance 证据、WebP Extras、完整 SVG Extras、combined Extras Bundle、跨能力收口和 Public MVP Release Qualification。
-- **交付状态：** 现有线上部署是否对应 current `main` 仍为 stale / UNPROVEN。[#157](https://github.com/nardinmarcus/icon/issues/157) 是独立的 `needs-info` current-main Web Technical Preview delivery lane，不是 Public MVP Release Qualification。
+- **交付状态：** [icon.namooca.com](https://icon.namooca.com) 上的 Web Technical Preview 由 `main` 部署到 Cloudflare Pages（项目 `icon`，生产分支 `main`），每次生产部署都记录来源 commit。这不是 Public MVP Release Qualification。[#157](https://github.com/nardinmarcus/icon/issues/157) 建立了可追溯的交付通道。
 
 ## 快速开始
 
