@@ -59,7 +59,7 @@
 | 已进入 Workbench | 中英文 Display Locale、System/Light/Dark Appearance、命令 registry 与快捷键帮助、Scenario Gallery、Manifest-backed Download Review、active-target Artifact Gallery、Project Share、A/B Compare、Layers、Icon Doctor Fix、snapshot-bound Live Preflight、Pasted SVG，以及 PNG Extras Bundle 双语 Workbench。 |
 | 已有部分核心、尚未形成完整用户能力 | #109 的 lazy Enabled Target coordinator 已合入，但 App 表面仍只完整展示 active target；#116 的 Unicode grapheme policy；#117 的 preset catalog/diff/apply-by-value domain；#118 的 deterministic PNG compiler/service 与双语 Workbench 已存在，但显式 Cancel/focus 与 maximum-request performance authority 未闭合；#120 的 Extras SVG eligibility/serializer core；#122/#124 及后续合入的 macOS/Windows candidate infrastructure。 |
 | 仍需闭合 | #84、#109、#114、#116–#121、#123、#125、#126，以及 triage 后继续保留的原始 backlog。#118 已提供 1–20 个唯一正方形 PNG 尺寸、inventory/provenance 与六类双语验证错误；PR #174 已关闭且未合入，因此 current `main` 仍缺显式 Cancel/focus，最大请求性能阈值也没有 authority。 |
-| Tracker 对账 | #78 Layers、#111 Live Preflight 与 #115 Pasted SVG 的能力已在 `main`，三票均已 CLOSED。#109 仍为 `ready-for-agent`，#118 与 #157 为 `needs-info`，#100/#120/#121/#126 为 `needs-triage`。 |
+| Tracker 对账 | #78 Layers、#111 Live Preflight 与 #115 Pasted SVG 的能力已在 `main`，三票均已 CLOSED。#109、#118、#157、#100、#120、#121、#126 也均已 CLOSED（completed，2026-08-12 至 2026-09-10）。 |
 | 发布状态 | Product MVP 核心链可作为 Web Technical Preview 使用；线上 Web Technical Preview（icon.namooca.com）由 `main` 部署到 Cloudflare Pages（项目 `icon`，生产分支 `main`），每次生产部署都记录来源 commit；#157 已建立该可追溯交付通道并关闭。Public MVP 的 fresh-candidate 全量资格是另一条独立路线，目前未获声明。 |
 
 ## 3. 用户目标与成功指标
