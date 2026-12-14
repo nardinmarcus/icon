@@ -15,7 +15,7 @@ Status: **Web technical preview / limited release** (`v0.1.0`, private package).
 - **Supported now:** Android, iOS, Web, and opt-in macOS plus Windows Win32. New projects enable Android, iOS, and Web by default; enable macOS explicitly for the formal AppIcon Asset Catalog, or Windows Win32 explicitly for the formal ICO and Win32 resource integration validated by the official Windows toolchain.
 - **Delivered Workbench additions:** Live Preflight and Pasted SVG are in `main`, and #111/#115 are closed. PNG Extras has a deterministic compiler/service, a bilingual Workbench, and six governed request-error surfaces.
 - **Not complete in this baseline:** supported-device Project Share evidence, full Unicode Registered Font authoring, the Recipe Preset UI/lifecycle, explicit PNG Extras Cancel/focus and authorized maximum-request performance evidence, WebP Extras, complete SVG Extras, the combined Extras Bundle, cross-capability closure, and Public MVP Release Qualification.
-- **Delivery status:** whether the existing online deployment corresponds to current `main` remains stale / UNPROVEN. [#157](https://github.com/nardinmarcus/icon/issues/157) is the independent `needs-info` current-main Web Technical Preview delivery lane, not Public MVP Release Qualification.
+- **Delivery status:** the Web Technical Preview at [icon.namooca.com](https://icon.namooca.com) is deployed from `main` to Cloudflare Pages (project `icon`, production branch `main`); each production deployment records its source commit. This is not Public MVP Release Qualification. [#157](https://github.com/nardinmarcus/icon/issues/157) established the traceable delivery lane.
 
 ## Quick start
 
