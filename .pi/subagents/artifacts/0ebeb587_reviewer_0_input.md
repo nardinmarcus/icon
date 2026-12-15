@@ -1,3 +1,0 @@
-# Task for reviewer
-
-Read-only inspect /Users/dapeng/projects/icon. Compare the current workbench implementation in src/App.tsx and src/App.module.css with design-packs/2026-08-13-workbench-rebuild/approved.html and .impeccable/surfaces/route.md. Focus on why the supplied screenshot looks cluttered and unlike the approved direction. Return concrete ranked findings with exact symbols/classes/line ranges and the smallest coherent repair plan. Do not modify files.
