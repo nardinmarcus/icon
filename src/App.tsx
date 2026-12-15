@@ -49,10 +49,8 @@ import {
   createWorkbenchTranslator,
   workbenchMessage,
 } from './presentation/workbench-messages'
-import { projectDownloadReview } from './presentation/download-review'
-import { isBrowserDisplayableArtifact, projectArtifactGallery, type ArtifactGalleryProjection } from './presentation/artifact-gallery'
 import { useArtifactPreview } from './presentation/use-artifact-preview'
-import { reconcileDownloadReviewTreeItemId, type DoctorState } from './presentation/delivery-lifecycle'
+import { projectDeliveryView } from './presentation/delivery-view'
 import type { ScenarioGalleryId } from './presentation/scenario-gallery'
 import {
   type WorkbenchCommand,
@@ -327,12 +325,9 @@ export function App({
 
   const {
     activity,
-    artifactGallery,
     delivery,
     deliverySnapshot,
     doctorResult,
-    downloadReview,
-    warningReview,
   } = useWorkbenchDelivery({
     activeTarget,
     criticalUpdateNoticeRef,
@@ -588,32 +583,27 @@ export function App({
     : undefined
   const foregroundEffect = editingRecipe?.foreground.effect ?? 'none'
   const sharedForegroundEffect = project?.recipe.foreground.effect ?? 'none'
-  const doctorState: DoctorState = doctorResult && doctorResult.project === project
-    ? doctorResult.state
-    : 'unvalidated'
-  const activeArtifactGallery = artifactGallery && artifactGallery.project === project
-    ? artifactGallery.phase === 'editing'
-      ? { ...artifactGallery, target: activeTarget }
-      : artifactGallery.target === activeTarget
-        ? artifactGallery
-        : undefined
-    : undefined
-  const artifactGalleryProjection: ArtifactGalleryProjection | undefined = activeArtifactGallery?.manifest
-    ? projectArtifactGallery(
-        activeArtifactGallery.manifest,
-        activeTarget,
-        selectedArtifactIdentity,
-      )
-    : undefined
+  const {
+    activeArtifactGallery,
+    activeDoctorResult,
+    activeDownloadReview,
+    activeWarningReview,
+    artifactGalleryDoctorResult,
+    artifactGalleryDoctorState,
+    artifactGalleryProjection,
+    artifactPreviewRequest,
+    doctorIssues,
+    doctorState,
+    downloadReviewProjection,
+    downloadReviewTreeFocusId,
+    warningReviewReady,
+  } = projectDeliveryView(deliverySnapshot, {
+    project,
+    activeTarget,
+    selectedArtifactIdentity,
+    observation: delivery.observe(),
+  })
   const selectedArtifact = artifactGalleryProjection?.selected
-  const artifactPreviewAttempt = activeArtifactGallery?.attempt
-  const artifactPreviewPhase = activeArtifactGallery?.phase
-  const artifactPreviewIdentity = selectedArtifact?.entry.artifactIdentity
-  const artifactPreviewMediaType = selectedArtifact?.entry.mediaType
-  const artifactPreviewByteLength = selectedArtifact?.entry.byteLength
-  const artifactPreviewIsDisplayable = selectedArtifact
-    ? isBrowserDisplayableArtifact(selectedArtifact.entry)
-    : false
 
   useArtifactGallerySelectionTiming({
     activeArtifactGallery,
@@ -625,41 +615,10 @@ export function App({
   })
 
 
-  const previewRun = delivery.observe()
-  const previewPreparedAt = previewRun?.attempt?.attemptId === artifactPreviewAttempt?.attemptId
-    && previewRun?.attempt?.generation === artifactPreviewAttempt?.generation
-    && previewRun?.attempt?.projectIdentity === artifactPreviewAttempt?.projectIdentity
-    && previewRun?.target === activeTarget
-    ? previewRun?.qualificationTiming?.activeTargetPreparedAt
-    : undefined
   const { preview: artifactPreview, imageLoaded: handleArtifactPreviewLoad } = useArtifactPreview(
-    artifactPreviewPhase === 'prepared' && artifactPreviewAttempt && artifactPreviewIdentity
-      && artifactPreviewMediaType && artifactPreviewByteLength !== undefined && artifactPreviewIsDisplayable
-      ? {
-          reader: artifactPreviewAttempt,
-          target: activeTarget,
-          artifactIdentity: artifactPreviewIdentity,
-          mediaType: artifactPreviewMediaType,
-          byteLength: artifactPreviewByteLength,
-          visibleStartedAt: previewPreparedAt,
-        }
-      : undefined,
+    artifactPreviewRequest,
     delivery,
   )
-
-  const activeDownloadReview = downloadReview && downloadReview.project === project
-    ? downloadReview
-    : undefined
-  const downloadReviewProjection = activeDownloadReview
-    ? projectDownloadReview(activeDownloadReview.manifest, activeDownloadReview.selectedArtifactIdentity)
-    : undefined
-  const downloadReviewTreeFocusId = activeDownloadReview && downloadReviewProjection
-    ? reconcileDownloadReviewTreeItemId(
-        downloadReviewProjection,
-        activeDownloadReview.focusedTreeItemId,
-        activeDownloadReview.phase === 'complete',
-      )
-    : undefined
 
   useLayoutEffect(() => {
     if (!pendingDownloadReviewFocus.current || !activeDownloadReview) return
@@ -686,24 +645,6 @@ export function App({
     pendingDoctorFocus.current = false
     doctorHeadingRef.current?.focus()
   }, [doctorState])
-  const doctorIssues = doctorResult && doctorResult.project === project
-    ? doctorResult.issues
-    : []
-  const activeDoctorResult = doctorResult && doctorResult.project === project
-    ? doctorResult
-    : undefined
-  const artifactGalleryDoctorResult = activeArtifactGallery?.phase !== 'cancelled'
-    && activeArtifactGallery?.attempt
-    && activeDoctorResult?.attempt === activeArtifactGallery.attempt
-    ? activeDoctorResult
-    : undefined
-  const artifactGalleryDoctorState = artifactGalleryDoctorResult?.state ?? 'pending'
-  const activeWarningReview = warningReview
-    && warningReview.project === project
-    && delivery.observe()?.attempt === warningReview.attempt
-    ? warningReview
-    : undefined
-  const warningReviewReady = Boolean(activeWarningReview && deliverySnapshot.canContinueWarnings)
   const warningReviewOpen = Boolean(activeWarningReview)
   useEffect(() => {
     if (!warningReviewOpen || singleColumnLayout) return
