@@ -1,8 +1,7 @@
-import type { BackgroundDraft, BackgroundFieldError, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench-types'
+import type { TransitionProject } from './use-project-transition'
+import type { WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench-types'
 import type { ChangeEvent, ClipboardEvent as ReactClipboardEvent, Dispatch, DragEvent as ReactDragEvent, FormEvent, RefObject, SetStateAction } from 'react'
 import type { ImportedCatalog, ImportedSource, ProjectDocument, SourceOrigin } from '../../model/types'
-import type { ReadOnlyProjectOpenResult } from '../../project-file/icon-project'
-import type { SourceView } from './source-catalog'
 import type { WorkbenchTranslator } from './translators'
 import type { useTextDraft } from '../../source-text/use-text-draft'
 import { IconError } from '../../core/IconError'
@@ -13,7 +12,6 @@ import { localizedMessage } from '../../presentation/display-locale'
 import { rasterImporter } from '../../import/raster'
 import { sourceExampleCatalog } from '../../source-examples/catalog'
 import { sourceFontName } from './recipe-catalog'
-import { sourceIdentityKey } from '../../model/source-identity'
 import { type ProjectHistory, commitProject, createProjectHistory } from '../../history/project-history'
 import { type SourceIconActionOutcome, type SourceIconResult, type createSourceIconsService, sourceIconResultIdentity } from '../../source-icons/service'
 import { type SourceTransferKind, isEditableControl, parseSourceTransfer } from '../../import/source-transfer'
@@ -29,6 +27,7 @@ function replaceSourceHistory(
 }
 
 type UseSourceImportDeps = Readonly<{
+  transitionProject: TransitionProject
   activeSampleId: string | undefined
   busy: boolean
   currentCatalogResult: SourceIconResult | undefined
@@ -39,18 +38,13 @@ type UseSourceImportDeps = Readonly<{
   project: ProjectDocument | undefined
   rawSvgDraft: string
   setActiveCatalogResult: Dispatch<SetStateAction<SourceIconResult | undefined>>
-  setBackgroundDraft: Dispatch<SetStateAction<BackgroundDraft | undefined>>
-  setBackgroundError: Dispatch<SetStateAction<BackgroundFieldError | undefined>>
   setBackgroundImageError: Dispatch<SetStateAction<WorkbenchCopy | undefined>>
   setCatalogAction: Dispatch<SetStateAction<'select' | 'style' | 'color' | undefined>>
   setError: Dispatch<SetStateAction<WorkbenchError | undefined>>
-  setHistory: Dispatch<SetStateAction<ProjectHistory | undefined>>
   setRawSvgError: Dispatch<SetStateAction<string | undefined>>
-  setReadOnlyProject: Dispatch<SetStateAction<ReadOnlyProjectOpenResult | undefined>>
   setSelectingExampleId: Dispatch<SetStateAction<string | undefined>>
   setSourceDragActive: Dispatch<SetStateAction<boolean>>
   setSourceImporting: Dispatch<SetStateAction<boolean>>
-  setSourceView: Dispatch<SetStateAction<SourceView>>
   sourceDragDepthRef: RefObject<number>
   sourceIcons: ReturnType<typeof createSourceIconsService>
   sourceImporting: boolean
@@ -74,18 +68,13 @@ export function useSourceImport({
   project,
   rawSvgDraft,
   setActiveCatalogResult,
-  setBackgroundDraft,
-  setBackgroundError,
   setBackgroundImageError,
   setCatalogAction,
   setError,
-  setHistory,
   setRawSvgError,
-  setReadOnlyProject,
   setSelectingExampleId,
   setSourceDragActive,
   setSourceImporting,
-  setSourceView,
   sourceDragDepthRef,
   sourceIcons,
   sourceImporting,
@@ -96,6 +85,7 @@ export function useSourceImport({
   updateStatus,
   userActionGenerationRef,
   wt,
+  transitionProject,
 }: UseSourceImportDeps) {
   async function applyCatalogAction(
     action: 'select' | 'style' | 'color',
@@ -118,20 +108,12 @@ export function useSourceImport({
         updateStatus(workbenchMessage('status.catalogFailed'))
         return
       }
-      const previous = historyRef.current?.present
-      if (previous && sourceIdentityKey(previous) !== `catalog:${result.sourceReplacementIdentity}`) {
-        discardCompareBaseline()
-      }
-      const nextHistory = replaceSourceHistory(historyRef.current, outcome.value, { kind: 'catalog' })
-      historyRef.current = nextHistory
-      setHistory(nextHistory)
-      setReadOnlyProject(undefined)
-      setSourceView('icons')
-      textDraftLifecycle.reset(undefined)
+      transitionProject({
+        kind: 'replace-source',
+        history: replaceSourceHistory(historyRef.current, outcome.value, { kind: 'catalog' }),
+        sourceView: 'icons',
+      })
       setActiveCatalogResult(result)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
       updateStatus(workbenchMessage('status.iconSelected', { name: outcome.value.name }))
     } finally {
       if (userActionGenerationRef.current === generation) setCatalogAction(undefined)
@@ -210,15 +192,11 @@ export function useSourceImport({
             bytes: new Uint8Array(await file.arrayBuffer()),
           })
       if (userActionGenerationRef.current !== generation) return
-      const nextHistory = replaceSourceHistory(historyRef.current, source, { kind: 'upload' })
-      historyRef.current = nextHistory
-      setHistory(nextHistory)
-      setReadOnlyProject(undefined)
-      setSourceView('image')
-      textDraftLifecycle.reset(undefined)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
+      transitionProject({
+        kind: 'replace-source',
+        history: replaceSourceHistory(historyRef.current, source, { kind: 'upload' }),
+        sourceView: 'image',
+      })
       updateStatus(workbenchMessage(source.kind === 'raster'
         ? 'status.sourceRasterReady'
         : source.kind === 'safe-svg'
@@ -263,15 +241,11 @@ export function useSourceImport({
     try {
       const source = await importSvgSource({ name: 'Pasted SVG.svg', text: rawSvgDraft })
       if (userActionGenerationRef.current !== generation) return
-      const nextHistory = replaceSourceHistory(historyRef.current, source, { kind: 'upload' })
-      historyRef.current = nextHistory
-      setHistory(nextHistory)
-      setReadOnlyProject(undefined)
-      setSourceView('image')
-      textDraftLifecycle.reset(undefined)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
+      transitionProject({
+        kind: 'replace-source',
+        history: replaceSourceHistory(historyRef.current, source, { kind: 'upload' }),
+        sourceView: 'image',
+      })
       updateStatus(workbenchMessage(source.kind === 'safe-svg'
         ? 'status.sourceSafeSvgReady'
         : 'status.sourceVectorReady'))
@@ -355,13 +329,11 @@ export function useSourceImport({
     try {
       const selected = await sourceExampleCatalog.select(id)
       if (userActionGenerationRef.current !== generation) return
-      setHistory((current) => replaceSourceHistory(current, selected.source, selected.origin))
-      setReadOnlyProject(undefined)
-      setSourceView('image')
-      textDraftLifecycle.reset(undefined)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
+      transitionProject({
+        kind: 'replace-source',
+        history: replaceSourceHistory(historyRef.current, selected.source, selected.origin),
+        sourceView: 'image',
+      })
       updateStatus(localizedMessage('status.sampleSelected', { sampleName: selected.origin.sampleName }))
     } catch (caught) {
       if (userActionGenerationRef.current !== generation) return
@@ -386,14 +358,11 @@ export function useSourceImport({
     setSelectingExampleId(undefined)
     setError(undefined)
     try {
-      const next = replaceSourceHistory(history, source, { kind: 'text' })
-      textDraftLifecycle.acceptApplied(next.present)
-      setHistory(next)
-      setReadOnlyProject(undefined)
-      setSourceView('text')
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
+      transitionProject({
+        kind: 'replace-source',
+        history: replaceSourceHistory(history, source, { kind: 'text' }),
+        sourceView: 'text',
+      })
       updateStatus(workbenchMessage('status.textApplied', { text: textDraft, font: sourceFontName(textFontId) }))
     } catch (caught) {
       setError({
