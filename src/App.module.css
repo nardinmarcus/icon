@@ -2359,7 +2359,7 @@ details[open] > .artifactGallerySummary::after {
 
   .appBar {
     position: absolute;
-    z-index: 35;
+    z-index: calc(var(--layer-popover) + 5);
     inset: 0 0 auto;
     display: grid;
     min-height: 0;

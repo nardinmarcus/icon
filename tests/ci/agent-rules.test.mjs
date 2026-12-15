@@ -59,3 +59,27 @@ test('Vitest disables Node built-in Web Storage so jsdom localStorage is used on
   const config = await readFile(new URL('vite.config.ts', root), 'utf8')
   assert.match(config, /execArgv: \['--no-experimental-webstorage'\]/)
 })
+
+test('global stacking order uses the --layer-* tokens, not raw z-index numbers (#346)', async () => {
+  // Small raw values (-1..3) order siblings inside one component. Anything that
+  // competes with app-level layers (app bar, notices, menus, sheets, toasts)
+  // must be expressed through src/styles/tokens.css so the order stays legible.
+  const files = []
+  const walk = async (dir) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir)
+      if (entry.isDirectory()) await walk(url)
+      else if (entry.name.endsWith('.css')) files.push(url)
+    }
+  }
+  await walk(new URL('src/', root))
+  const offenders = []
+  for (const file of files) {
+    const lines = (await readFile(file, 'utf8')).split('\n')
+    lines.forEach((line, index) => {
+      const raw = line.match(/z-index:\s*(-?\d+)\s*;/)
+      if (raw && Math.abs(Number(raw[1])) > 3) offenders.push(`${file.pathname.split('/src/')[1]}:${index + 1} ${line.trim()}`)
+    })
+  }
+  assert.deepEqual(offenders, [], 'use var(--layer-*) (optionally in calc()) for app-level z-index')
+})
