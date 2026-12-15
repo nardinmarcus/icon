@@ -1847,6 +1847,29 @@ describe('App', () => {
     await waitFor(() => expect(beforeUnloadPrevented()).toBe(false), { timeout: 3_000 })
   }, 10_000)
 
+  it('keeps warning on leave when an older autosave completes after a newer edit', async () => {
+    const { service, save } = memoryRecovery()
+    const pending: Array<() => void> = []
+    save.mockImplementation(async () => {
+      await new Promise<void>((resolve) => { pending.push(resolve) })
+      return { mode: 'indexeddb' as const }
+    })
+    const { container } = render(<App recovery={service} />)
+    await uploadSvg(container, 'recovery-overlap')
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1), { timeout: 1_500 })
+
+    // A newer edit lands while the first autosave is still in flight; that save
+    // confirms only the older snapshot, so a refresh would still lose the edit.
+    fireEvent.change(screen.getByLabelText('Foreground scale'), { target: { value: '0.9' } })
+    await act(async () => { pending.shift()?.() })
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 50)))
+    expect(beforeUnloadPrevented()).toBe(true)
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2), { timeout: 1_500 })
+    await act(async () => { pending.shift()?.() })
+    await waitFor(() => expect(beforeUnloadPrevented()).toBe(false))
+  })
+
   it('keeps warning on leave when recovery falls back to memory or fails', async () => {
     const { service, save } = memoryRecovery()
     save.mockImplementation(async () => ({
