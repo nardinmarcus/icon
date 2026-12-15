@@ -3,6 +3,8 @@ import { expect, test, type Download, type Page } from '@playwright/test'
 import path from 'node:path'
 import { waitForControlledServiceWorker } from './helpers/service-worker-readiness'
 
+test.use({ serviceWorkers: 'allow' }) // exercises the offline service worker
+
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 const fixture = path.join(process.cwd(), 'tests/e2e/fixtures/path-only.svg')
 

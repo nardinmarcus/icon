@@ -7,7 +7,7 @@
  * Manifest entries plus icon-doctor.json, and byte closure holds per entry.
  *
  * Run locally: npm run test:headless-api (requires Chromium from Playwright).
- * Not part of the PR CI job (Tier 1 verification, see docs/agents/verification.md).
+ * Not part of the PR CI job (focused verification tier).
  */
 
 import { strict as assert } from 'node:assert'

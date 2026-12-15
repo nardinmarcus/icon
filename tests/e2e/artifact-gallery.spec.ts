@@ -4,6 +4,8 @@ import { expect, test, type Download, type Page } from '@playwright/test'
 import { openDownloadReview } from './helpers/download-flow'
 import { openWorkbenchSheet } from './helpers/workbench-sheets'
 
+test.use({ serviceWorkers: 'block' })
+
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 
 type ArtifactUrlLog = Readonly<{

@@ -6,6 +6,8 @@ import type { DeliveryManifestRevision, DoctorArtifactProjection } from '../../s
 import type { CatalogLicense } from '../../src/model/types'
 import type { ProjectFileV10 } from '../../src/project-file/schema'
 
+test.use({ serviceWorkers: 'allow' }) // direct-seam harness on the dev server; keeps the default
+
 const fixedTime = new Date('2026-07-28T00:00:00.000Z')
 const alternateTime = new Date('2026-07-29T00:00:00.000Z')
 type Mode = 'generic' | 'brand'

@@ -4,6 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { compileEnabledTargets, openDownloadReview } from './helpers/download-flow'
 import { openWorkbenchSheet } from './helpers/workbench-sheets'
 
+test.use({ serviceWorkers: 'allow' }) // offline journeys; keeps the default
+
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 /* WCAG 2.5.8 Target Size Minimum (AA) floor. The compact desktop workbench uses
    32px controls; tablet and phone viewports keep 44px physical targets via --control-h. */

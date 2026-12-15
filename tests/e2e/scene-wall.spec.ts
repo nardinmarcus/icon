@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { openWorkbenchSheet } from './helpers/workbench-sheets'
 
+test.use({ serviceWorkers: 'block' })
+
 test('advances focus through warning review to Continue & Download with the mouse', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')

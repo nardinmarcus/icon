@@ -3,6 +3,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 
+test.use({ serviceWorkers: 'block' })
+
 /*
  * Issue #119 browser evidence: the committed, pinned libwebp 1.6.0 encoder worker
  * runs in the real browser engine and reproduces the committed lossless goldens

@@ -104,7 +104,6 @@ Use focused tests while developing; pull-request CI runs the full unit suite, on
 | [public/integration.html](public/integration.html) | Integration copy |
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Third-party notices |
 | [AGENTS.md](AGENTS.md) | Agent / contributor routing |
-| [docs/agents/verification.md](docs/agents/verification.md) | Development, PR, and release verification tiers |
 
 ## License
 
