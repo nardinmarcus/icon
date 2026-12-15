@@ -104,7 +104,6 @@ npm run preview      # 预览生产构建
 | [public/integration.html](public/integration.html) | 集成说明文案 |
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | 第三方声明 |
 | [AGENTS.md](AGENTS.md) | Agent / 协作入口 |
-| [docs/agents/verification.md](docs/agents/verification.md) | 开发、PR 与发布验证分层 |
 
 ## 许可证
 

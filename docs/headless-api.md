@@ -99,7 +99,7 @@ Two mutually exclusive input shapes:
 ## Verification
 
 - Contract unit tests (fake engine): `node --test tests/ci/headless-api.server.test.mjs` — also runs in PR CI via `test:ci-contract`.
-- Real-engine integration (Vite + Chromium, delivery-closure assertions + CLI end-to-end): `npm run test:headless-api` (run locally; not part of PR CI per the Tier 1 verification policy in `docs/agents/verification.md`).
+- Real-engine integration (Vite + Chromium, delivery-closure assertions + CLI end-to-end): `npm run test:headless-api` (run locally; not part of PR CI).
 
 ## Non-goals
 

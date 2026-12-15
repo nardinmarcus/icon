@@ -8,10 +8,6 @@ Issues and PRDs live in GitHub Issues for `nardinmarcus/icon`; use the `gh` CLI.
 
 `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` (each label string equals its role).
 
-### Domain docs
+## Verification
 
-This is a single-context repository using root `CONTEXT.md` and `docs/adr/`. See `docs/agents/domain.md`.
-
-### Verification
-
-Follow `docs/agents/verification.md`.
+Use the smallest check that proves the claim: a failing test at the public seam you change, make it pass, then affected tests plus `npm run lint` and `npm run typecheck`. Before handing off, run `npm test` and `npm run build` once; CI (`PR verification`) is the canonical result.

@@ -534,7 +534,6 @@ tests/
   toolchains/
 tasks/
   todo.md
-  lessons.md
 ```
 
 ### 13.4 Fixture 边界
@@ -555,7 +554,7 @@ tasks/
 - 不为降低耗时而删除仍验证有效外部行为的回归测试。只有已经证明绑定旧文件结构、与当前产品合同无关的 stale contract 才随所属 Issue 删除或迁移。
 - #126 可以聚合 #100 的代表性高成本跨能力验证；Public MVP Qualification 必须从 fresh candidate 运行第 14.2–14.5 节和第 17.1 节要求的完整证据，不能复用普通 PR 的窄绿灯。
 
-具体命令分层以 `docs/agents/verification.md` 为执行准则。
+具体命令分层以 `AGENTS.md` 与 `tests/ci/` 中的合同测试为准。
 
 ### 14.1 自动合同覆盖范围（按变更影响选择）
 
