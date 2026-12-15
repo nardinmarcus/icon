@@ -1,17 +1,15 @@
+import type { TransitionProject } from './use-project-transition'
 import { triggerDownload } from './trigger-download'
-import type { BackgroundDraft, BackgroundFieldError, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench-types'
+import type { WorkbenchError, WorkbenchStatus } from './workbench-types'
 import type { ChangeEvent, Dispatch, RefObject, SetStateAction } from 'react'
 import type { ForegroundEffect, ProjectDocument, SharedRecipe, Target } from '../../model/types'
-import type { SourceView } from './source-catalog'
 import type { TargetScope } from '../target-recipe-editor'
 import type { WorkbenchTranslator } from './translators'
 import type { useSourceImport } from './use-source-import'
-import type { useTextDraft } from '../../source-text/use-text-draft'
-import { firstEnabledSupportedTarget, hasProjectGestureChange, sourceViewForProject } from './app-defaults'
+import { hasProjectGestureChange } from './app-defaults'
 import { foregroundEffectDefinition } from './recipe-catalog'
 import { percentage } from './format'
 import { readArtifactGalleryQualificationContext } from '../../performance/metrics'
-import { sourceIdentityKey } from '../../model/source-identity'
 import { targetRecipeEditor } from './platform-fixtures'
 import { type ForegroundNumericField, type RecipeNumericDraft, type RecipeNumericField, recipeNumericFieldLabels } from './recipe-numeric'
 import { type ProjectHistory, beginProjectGesture, cancelProjectGesture, commitProject, endProjectGesture, redoProject, undoProject, updateProjectGesture } from '../../history/project-history'
@@ -21,10 +19,9 @@ import { type RecipePresetDiffValue, applyRecipePresetToHistory } from '../../re
 import { workbenchMessage } from '../../presentation/workbench-messages'
 
 type UseRecipeEditingDeps = Readonly<{
-  activeTarget: Target
+  transitionProject: TransitionProject
   busy: boolean
   clearSupersededSourceImport: ReturnType<typeof useSourceImport>['clearSupersededSourceImport']
-  discardCompareBaseline: () => void
   editingScope: { target: Target; scope: TargetScope } | undefined
   foregroundEffect: ForegroundEffect
   history: ProjectHistory | undefined
@@ -39,11 +36,6 @@ type UseRecipeEditingDeps = Readonly<{
   recipeNumericEditingRef: RefObject<boolean>
   recoverySaveEpochRef: RefObject<number>
   selectedRecipePreset: RecipePreset | undefined
-  setActiveTarget: Dispatch<SetStateAction<Target>>
-  setBackgroundDraft: Dispatch<SetStateAction<BackgroundDraft | undefined>>
-  setBackgroundError: Dispatch<SetStateAction<BackgroundFieldError | undefined>>
-  setBackgroundImageError: Dispatch<SetStateAction<WorkbenchCopy | undefined>>
-  setCustomizeOpen: Dispatch<SetStateAction<boolean>>
   setError: Dispatch<SetStateAction<WorkbenchError | undefined>>
   setHistory: Dispatch<SetStateAction<ProjectHistory | undefined>>
   setRecipeNumericDraft: Dispatch<SetStateAction<RecipeNumericDraft | undefined>>
@@ -51,19 +43,15 @@ type UseRecipeEditingDeps = Readonly<{
   setRecoverySaveRevision: Dispatch<SetStateAction<number>>
   setSelectedRecipePreset: Dispatch<SetStateAction<RecipePreset | undefined>>
   setSelectingExampleId: Dispatch<SetStateAction<string | undefined>>
-  setSourceView: Dispatch<SetStateAction<SourceView>>
   skipRecipeRecoveryProjectRef: RefObject<ProjectDocument | undefined>
-  textDraftLifecycle: ReturnType<typeof useTextDraft>[0]
   updateStatus: (value: WorkbenchStatus) => void
   userActionGenerationRef: RefObject<number>
   wt: WorkbenchTranslator
 }>
 
 export function useRecipeEditing({
-  activeTarget,
   busy,
   clearSupersededSourceImport,
-  discardCompareBaseline,
   editingScope,
   foregroundEffect,
   history,
@@ -76,11 +64,6 @@ export function useRecipeEditing({
   recipeNumericEditingRef,
   recoverySaveEpochRef,
   selectedRecipePreset,
-  setActiveTarget,
-  setBackgroundDraft,
-  setBackgroundError,
-  setBackgroundImageError,
-  setCustomizeOpen,
   setError,
   setHistory,
   setRecipeNumericDraft,
@@ -88,12 +71,11 @@ export function useRecipeEditing({
   setRecoverySaveRevision,
   setSelectedRecipePreset,
   setSelectingExampleId,
-  setSourceView,
   skipRecipeRecoveryProjectRef,
-  textDraftLifecycle,
   updateStatus,
   userActionGenerationRef,
   wt,
+  transitionProject,
 }: UseRecipeEditingDeps) {
   function handleExtractAssets() {
     if (!readOnlyProject || busy) return
@@ -265,20 +247,7 @@ export function useRecipeEditing({
     userActionGenerationRef.current += 1
     clearSupersededSourceImport()
     setSelectingExampleId(undefined)
-    const next = undoProject(history)
-    textDraftLifecycle.reconcile(next.present)
-    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
-    setHistory(next)
-    if (!next.present.enabledTargets.includes(activeTarget)) {
-      setActiveTarget(firstEnabledSupportedTarget(next.present))
-      setCustomizeOpen(false)
-    }
-    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
-      setSourceView(sourceViewForProject(next.present))
-    }
-    setBackgroundDraft(undefined)
-    setBackgroundError(undefined)
-    setBackgroundImageError(undefined)
+    transitionProject({ kind: 'step', history: undoProject(history) })
     updateStatus(workbenchMessage('status.undo'))
   }
 
@@ -287,20 +256,7 @@ export function useRecipeEditing({
     userActionGenerationRef.current += 1
     clearSupersededSourceImport()
     setSelectingExampleId(undefined)
-    const next = redoProject(history)
-    textDraftLifecycle.reconcile(next.present)
-    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) discardCompareBaseline()
-    setHistory(next)
-    if (!next.present.enabledTargets.includes(activeTarget)) {
-      setActiveTarget(firstEnabledSupportedTarget(next.present))
-      setCustomizeOpen(false)
-    }
-    if (sourceIdentityKey(next.present) !== sourceIdentityKey(history.present)) {
-      setSourceView(sourceViewForProject(next.present))
-    }
-    setBackgroundDraft(undefined)
-    setBackgroundError(undefined)
-    setBackgroundImageError(undefined)
+    transitionProject({ kind: 'step', history: redoProject(history) })
     updateStatus(workbenchMessage('status.redo'))
   }
 

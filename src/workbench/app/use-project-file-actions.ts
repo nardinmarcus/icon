@@ -1,26 +1,24 @@
+import type { TransitionProject } from './use-project-transition'
 import { triggerDownload } from './trigger-download'
-import type { BackgroundDraft, BackgroundFieldError, WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench-types'
+import type { WorkbenchActivity, WorkbenchCopy, WorkbenchError, WorkbenchStatus } from './workbench-types'
 import type { ChangeEvent, Dispatch, RefObject, SetStateAction } from 'react'
 import type { DoctorState } from '../../presentation/delivery-lifecycle'
-import type { ProjectDocument, Target } from '../../model/types'
+import type { ProjectDocument } from '../../model/types'
 import type { PwaRuntime } from '../../pwa/runtime'
-import type { SourceView } from './source-catalog'
-import type { TargetScope } from '../target-recipe-editor'
 import type { WorkbenchTranslator } from './translators'
 import type { recoveryService } from '../../recovery/recovery'
 import type { useDeliveryLifecycle } from '../../presentation/use-delivery-lifecycle'
 import type { useSourceImport } from './use-source-import'
 import type { useTextDraft } from '../../source-text/use-text-draft'
-import { defaultTargetScopes, firstEnabledSupportedTarget, sourceViewForProject } from './app-defaults'
 import { localizedMessage } from '../../presentation/display-locale'
 import { type DoctorIssue, serializeDoctorDiagnostics } from '../../diagnostics/issues'
-import { type ProjectHistory, createProjectHistory } from '../../history/project-history'
+import { createProjectHistory } from '../../history/project-history'
 import { type ProjectShareAdapter, shareIconProject } from '../../project-file/project-share'
 import { type ReadOnlyProjectOpenResult, openIconProject, saveIconProject } from '../../project-file/icon-project'
 import { workbenchMessage } from '../../presentation/workbench-messages'
 
 type UseProjectFileActionsDeps = Readonly<{
-  activeTarget: Target
+  transitionProject: TransitionProject
   busy: boolean
   clearSupersededSourceImport: ReturnType<typeof useSourceImport>['clearSupersededSourceImport']
   delivery: ReturnType<typeof useDeliveryLifecycle>[0]
@@ -32,27 +30,17 @@ type UseProjectFileActionsDeps = Readonly<{
   pwa: PwaRuntime
   readOnlyProject: ReadOnlyProjectOpenResult | undefined
   recovery: typeof recoveryService
-  setActiveTarget: Dispatch<SetStateAction<Target>>
   setActivity: Dispatch<SetStateAction<WorkbenchActivity | undefined>>
-  setBackgroundDraft: Dispatch<SetStateAction<BackgroundDraft | undefined>>
-  setBackgroundError: Dispatch<SetStateAction<BackgroundFieldError | undefined>>
-  setBackgroundImageError: Dispatch<SetStateAction<WorkbenchCopy | undefined>>
-  setCustomizeOpen: Dispatch<SetStateAction<boolean>>
   setError: Dispatch<SetStateAction<WorkbenchError | undefined>>
-  setHistory: Dispatch<SetStateAction<ProjectHistory | undefined>>
-  setReadOnlyProject: Dispatch<SetStateAction<ReadOnlyProjectOpenResult | undefined>>
   setSavedProject: Dispatch<SetStateAction<ProjectDocument | undefined>>
   setSelectingExampleId: Dispatch<SetStateAction<string | undefined>>
   setShareReturnFocusRevision: Dispatch<SetStateAction<number>>
-  setSourceView: Dispatch<SetStateAction<SourceView>>
-  setTargetScopes: Dispatch<SetStateAction<Readonly<Record<Target, TargetScope>>>>
   setUpdateError: Dispatch<SetStateAction<WorkbenchCopy | undefined>>
   shareReturnFocusPendingRef: RefObject<boolean>
   sourceImportingRef: RefObject<boolean>
   sourceViewGenerationRef: RefObject<number>
   suppressRecoverySave: (suppressed: boolean) => void
   textDraftDirty: ReturnType<typeof useTextDraft>[1]['dirty']
-  textDraftLifecycle: ReturnType<typeof useTextDraft>[0]
   updateBlocker: string | undefined
   updateStatus: (value: WorkbenchStatus) => void
   userActionGenerationRef: RefObject<number>
@@ -60,7 +48,6 @@ type UseProjectFileActionsDeps = Readonly<{
 }>
 
 export function useProjectFileActions({
-  activeTarget,
   busy,
   clearSupersededSourceImport,
   delivery,
@@ -72,31 +59,22 @@ export function useProjectFileActions({
   pwa,
   readOnlyProject,
   recovery,
-  setActiveTarget,
   setActivity,
-  setBackgroundDraft,
-  setBackgroundError,
-  setBackgroundImageError,
-  setCustomizeOpen,
   setError,
-  setHistory,
-  setReadOnlyProject,
   setSavedProject,
   setSelectingExampleId,
   setShareReturnFocusRevision,
-  setSourceView,
-  setTargetScopes,
   setUpdateError,
   shareReturnFocusPendingRef,
   sourceImportingRef,
   sourceViewGenerationRef,
   suppressRecoverySave,
   textDraftDirty,
-  textDraftLifecycle,
   updateBlocker,
   updateStatus,
   userActionGenerationRef,
   wt,
+  transitionProject,
 }: UseProjectFileActionsDeps) {
   async function handleCopyDiagnostics() {
     try {
@@ -193,11 +171,7 @@ export function useProjectFileActions({
       if (userActionGenerationRef.current !== generation) return
       if (opened.mode === 'read-only') {
         suppressRecoverySave(true)
-        setHistory(undefined)
-        setSavedProject(undefined)
-        setReadOnlyProject(opened)
-        setSourceView('icons')
-        textDraftLifecycle.reset(undefined)
+        transitionProject({ kind: 'open-read-only', readOnlyProject: opened })
         try {
           await recovery.clear()
           updateStatus(workbenchMessage('status.projectOpenedReadOnly', { name: opened.name, schema: opened.schemaVersion }))
@@ -207,18 +181,7 @@ export function useProjectFileActions({
           suppressRecoverySave(false)
         }
       } else {
-        setHistory(createProjectHistory(opened.project))
-        setSavedProject(opened.project)
-        if (!opened.project.enabledTargets.includes(activeTarget)) {
-          setActiveTarget(firstEnabledSupportedTarget(opened.project))
-          setCustomizeOpen(false)
-        }
-        setReadOnlyProject(undefined)
-        setSourceView(sourceViewForProject(opened.project))
-        textDraftLifecycle.reset(opened.project)
-        setBackgroundDraft(undefined)
-        setBackgroundError(undefined)
-        setBackgroundImageError(undefined)
+        transitionProject({ kind: 'open', history: createProjectHistory(opened.project) })
         updateStatus(
           opened.fixtureDifferences.length === 0
             ? workbenchMessage('status.projectOpened', { name: file.name })
@@ -254,17 +217,7 @@ export function useProjectFileActions({
     try {
       await recovery.clear()
       delivery.clear()
-      setHistory(undefined)
-      setSavedProject(undefined)
-      setReadOnlyProject(undefined)
-      setSourceView('image')
-      textDraftLifecycle.reset(undefined)
-      setActiveTarget('android')
-      setTargetScopes(defaultTargetScopes)
-      setCustomizeOpen(false)
-      setBackgroundDraft(undefined)
-      setBackgroundError(undefined)
-      setBackgroundImageError(undefined)
+      transitionProject({ kind: 'clear' })
       updateStatus(workbenchMessage('status.projectCleared'))
     } catch (caught) {
       setError({
