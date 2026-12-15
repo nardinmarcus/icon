@@ -58,7 +58,7 @@ test('PR verification builds once and reuses the artifact across three browsers'
   assert.deepEqual(runSteps(browser), [
     'npm ci',
     'npx playwright install --with-deps "${{ matrix.browser }}"',
-    'npx playwright test --project="${{ matrix.browser }}" --workers=1 --retries=0 --grep="keeps Open Project as the single visible Tab stop|keeps exactly one OS-matching theme color when all built modules abort|imports a safe SVG and downloads one verified atomic ZIP|preserves representative Recipe Preset Doctor and Download bytes through schema 11 Save/Open|advances focus through warning review to Continue & Download with the mouse|cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs$|keeps the desktop update notice visible and clickable below the app bar|keeps the File menu usable while a desktop system notice is showing"',
+    'npx playwright test --project="${{ matrix.browser }}" --workers=1 --retries=0 --reporter=list,html --grep="keeps Open Project as the single visible Tab stop|keeps exactly one OS-matching theme color when all built modules abort|imports a safe SVG and downloads one verified atomic ZIP|preserves representative Recipe Preset Doctor and Download bytes through schema 11 Save/Open|advances focus through warning review to Continue & Download with the mouse|cancels obsolete Artifact Gallery work across rapid target switching, Open, and Clear without leaking object URLs$|keeps the desktop update notice visible and clickable below the app bar|keeps the File menu usable while a desktop system notice is showing"',
   ])
   assert.equal(allRunSteps.filter((step) => step === 'npm run build').length, 1)
   assert.match(browser, /needs: quality/)
@@ -68,7 +68,7 @@ test('PR verification builds once and reuses the artifact across three browsers'
   assert.match(quality, /name: production-dist\s*\n\s+path: dist/)
   assert.match(quality, /include-hidden-files: true/)
   assert.match(browser, /name: production-dist\s*\n\s+path: dist/)
-  assert.match(browser, /playwright test --project="\$\{\{ matrix\.browser \}\}" --workers=1 --retries=0 --grep=/)
+  assert.match(browser, /playwright test --project="\$\{\{ matrix\.browser \}\}" --workers=1 --retries=0 --reporter=list,html --grep=/)
   assert.match(browser, /name: playwright-report-\$\{\{ matrix\.browser \}\}/)
   assert.match(verification, /name: PR verification/)
   assert.match(verification, /needs: \[quality, browser\]/)
