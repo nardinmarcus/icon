@@ -11,6 +11,8 @@ import { compileEnabledTargets, openDownloadReview } from './helpers/download-fl
 import { openWorkbenchSheet } from './helpers/workbench-sheets'
 import { reloadFromStoppedServerOffline, waitForControlledOfflineShell } from './helpers/service-worker-readiness'
 
+test.use({ serviceWorkers: 'allow' }) // exercises the offline service worker
+
 const packageVersion = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version
 
 type StaticTestServer = Readonly<{

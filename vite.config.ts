@@ -62,6 +62,8 @@ export default defineConfig({
   test: {
     css: true,
     environment: 'jsdom',
+    // Node 25+ ships a global localStorage that shadows jsdom's and breaks Storage-backed tests.
+    execArgv: ['--no-experimental-webstorage'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
   },

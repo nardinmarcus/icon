@@ -5,6 +5,8 @@ import { unzipSync } from 'fflate'
 import { expect, test } from '@playwright/test'
 import { openWorkbenchSheet } from './helpers/workbench-sheets'
 
+test.use({ serviceWorkers: 'block' })
+
 /*
  * Issue #120 browser evidence: the committed Extras SVG golden vectors are
  * reproduced through the real Workbench request path (upload → Extras service

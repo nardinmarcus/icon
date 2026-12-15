@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openDisplayMenu } from './helpers/workbench-sheets'
 
+test.use({ serviceWorkers: 'block' })
+
 type AppearanceSnapshot = Readonly<{
   tokens: Readonly<{
     ink: string

@@ -5,6 +5,8 @@ import { unzipSync } from 'fflate'
 import { openDownloadReview } from './helpers/download-flow'
 import { openWorkbenchSheet } from './helpers/workbench-sheets'
 
+test.use({ serviceWorkers: 'block' })
+
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] as const
 
 test.beforeEach(async ({ page }) => {
