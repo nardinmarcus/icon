@@ -42,7 +42,9 @@ test('PR verification builds once and reuses the artifact across three browsers'
   const allRunSteps = runSteps(workflow)
 
   assert.match(workflow, /pull_request:/)
-  assert.match(workflow, /push:\s*\n\s+branches: \[main\]/)
+  assert.match(workflow, /workflow_dispatch:/)
+  assert.doesNotMatch(workflow, /^\s+push:/m, 'main is verified on its PR; do not rerun the full suite on push')
+  assert.match(workflow, /paths-ignore:\s*\n\s+- '\*\*\/\*\.md'\s*\n\s+- 'docs\/\*\*'/)
   assert.match(workflow, /permissions:\s*\n\s+contents: read/)
   assert.match(workflow, /cancel-in-progress: true/)
   assert.doesNotMatch(quality, /^\s+- run: [|>]/m)
