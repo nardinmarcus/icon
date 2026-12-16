@@ -107,6 +107,6 @@ Use focused tests while developing; pull-request CI runs the full unit suite, on
 
 ## License
 
-This package is **private** (`"private": true` in `package.json`). There is no public open-source license file in the repo root.
+MIT — see [LICENSE](LICENSE). The npm package itself stays unpublished (`"private": true` in `package.json` only prevents accidental npm publishing); the source code is MIT-licensed.
 
 Bundled third-party materials are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the generated public notices pages.
