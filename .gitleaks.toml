@@ -1,0 +1,10 @@
+title = "icon gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Deployment evidence JSON records git commit SHAs (for example cloudflareLatestSourceCommit) that match credential patterns by shape only; they are commit identifiers, not secrets."
+paths = [
+  '''tasks/release-evidence/.*\.json$''',
+]

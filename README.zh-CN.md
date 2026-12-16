@@ -107,6 +107,6 @@ npm run preview      # 预览生产构建
 
 ## 许可证
 
-本包为 **私有**（`package.json` 中 `"private": true`）。仓库根目录没有公开开源许可证文件。
+MIT——见 [LICENSE](LICENSE)。npm 包本身不发布（`package.json` 中的 `"private": true` 仅用于防止误发到 npm）；源代码按 MIT 许可证开放。
 
 捆绑的第三方材料见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与生成的 public notices 页面。
