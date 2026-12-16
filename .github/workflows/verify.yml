@@ -1,9 +1,14 @@
 name: Verify
 
+# PRs only: merged code was already verified on its PR, and a second full run
+# on main doubled the private-repo Actions minutes. Docs-only PRs skip CI.
+# Run it by hand on any branch with workflow_dispatch.
 on:
   pull_request:
-  push:
-    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
